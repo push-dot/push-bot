@@ -14,7 +14,9 @@ import {
   invitesLeftText,
   monthDayText,
   OK,
+  parseTenure,
   percentText,
+  REPLY_COPY,
   refillText,
   replyFor,
   skillsFromText,
@@ -74,7 +76,7 @@ export const meSources = {
       initial: initialOf(profile?.displayName ?? ''),
       role: (profile && currentRole(profile)) || '희망 직무',
       tenure: tenureText(profile?.tenureYears),
-      plan: billing?.plan ?? ' ',
+      plan: billing?.plan ?? 'FREE',
       usage: percent < 0 ? '' : usageLineText(percent),
       toneKey: settings?.defaultTone ?? 'as_is',
       accessKey: settings?.aiAccessMode ?? DEFAULT_ACCESS_MODE,
@@ -133,7 +135,11 @@ export const meSources = {
   },
   meSaveProfile: ([section, name, headline, years, intro, skills], store) =>
     write(() => {
-      if (section === 'basic') return meOf(store).updateProfile({ displayName: name, headline, tenureYears: years === '' ? null : Number(years) })
+      if (section === 'basic') {
+        const tenureYears = parseTenure(years)
+        if (tenureYears === undefined) throw new DomainError({ kind: 'invalid', status: 422, code: 'TENURE_INVALID', message: 'invalid tenure', details: null })
+        return meOf(store).updateProfile({ displayName: name, headline, tenureYears })
+      }
       if (section === 'intro') return meOf(store).updateProfile({ intro })
       return meOf(store).updateProfile({ skills: skillsFromText(skills) })
     }),
@@ -175,14 +181,26 @@ export const meSources = {
   meSetNotify: ([key, on], store) => write(() => meOf(store).updateSettings({ [key]: on })),
   meLogout: (_args, store) => write(() => meOf(store).logout()),
 
-  meSendCode: (_args, store) => write(() => meOf(store).sendCode()),
+  meSendCode: async (_args, store) => {
+    try {
+      await meOf(store).sendCode()
+      return OK
+    } catch (error) {
+      return replyFor(error)
+    }
+  },
   meDeleteAccount: async ([code], store) => {
     const api = meOf(store)
     try {
       await api.reauthenticate(code)
     } catch (error) {
-      return replyFor(error)
+      return replyFor(error, REPLY_COPY.deleteFailed, REPLY_COPY.codeWrong)
     }
-    return write(() => api.deleteAccount())
+    try {
+      await api.deleteAccount()
+      return OK
+    } catch (error) {
+      return replyFor(error, REPLY_COPY.deleteFailed)
+    }
   },
 } satisfies Partial<Sources>

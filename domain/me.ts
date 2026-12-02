@@ -122,21 +122,25 @@ export const REPLY_COPY = {
   inviteLimit: '초대 링크를 모두 만들었어요.',
   inviteClosed: '입장한 뒤에 초대 링크를 만들 수 있어요.',
   career: '기간은 2024.02 형식으로, 시작이 종료보다 앞서게 적어 주세요.',
+  noPhone: '인증번호를 보낼 수 없어요. 계정에 등록된 전화번호를 확인해 주세요.',
+  tenure: '연차는 0~20 사이 숫자로 적어 주세요.',
   deleteFailed: '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.',
 } as const
 
 /** The reason a write failed, in words a person can act on. */
-export const replyFor = (error: unknown): Reply => {
+export const replyFor = (error: unknown, other: string = REPLY_COPY.later, invalid: string = REPLY_COPY.later): Reply => {
   const failure = error instanceof DomainError ? error.failure : null
   const code = failure?.code ?? ''
   if (code === 'REAUTH_REQUIRED') return { ok: false, error: REPLY_COPY.reauth }
+  if (code === 'TENURE_INVALID') return { ok: false, error: REPLY_COPY.tenure }
+  if (code === 'PHONE_MISSING') return { ok: false, error: REPLY_COPY.noPhone }
   if (code === 'CAREER_INVALID') return { ok: false, error: REPLY_COPY.career }
   if (code === 'INVITE_LIMIT') return { ok: false, error: REPLY_COPY.inviteLimit }
   if (code === 'BOT_ACCESS_REQUIRED') return { ok: false, error: REPLY_COPY.inviteClosed }
   if (failure?.kind === 'network') return { ok: false, error: REPLY_COPY.network }
   if (failure?.kind === 'rateLimited') return { ok: false, error: REPLY_COPY.later }
-  if (failure?.kind === 'invalid') return { ok: false, error: REPLY_COPY.codeWrong }
-  return { ok: false, error: REPLY_COPY.later }
+  if (failure?.kind === 'invalid') return { ok: false, error: invalid }
+  return { ok: false, error: other }
 }
 
 export type Career = { company: string; role: string; startedOn: string; endedOn: string | null; description: string }
@@ -175,4 +179,11 @@ export const toCareer = (d: CareerDraft): Career | null => {
 export const careersFromDrafts = (drafts: CareerDraft[]) => {
   const careers = drafts.map(toCareer)
   return careers.every((c): c is Career => c !== null) ? careers : null
+}
+
+/** Whole years 0..20, `null` for an empty field, `undefined` for anything else. */
+export const parseTenure = (text: string) => {
+  if (text.trim() === '') return null
+  const n = Number(text)
+  return Number.isInteger(n) && n >= 0 && n <= 20 ? n : undefined
 }

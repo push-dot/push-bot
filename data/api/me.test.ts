@@ -81,4 +81,11 @@ describe('me api', () => {
     expect(isReauthRequired(error)).toBe(true)
     expect(stale.sessions.load()).not.toBeNull()
   })
+
+  test('send code refuses without a phone on the account and sends nothing', async () => {
+    const { me, calls } = setup(({ url }) => (url.endsWith('/me/contact') ? json(200, { data: { phone: null } }) : json(200, { data: {} })))
+    const error = await me.sendCode().catch((e: unknown) => e)
+    expect((error as DomainError).failure.code).toBe('PHONE_MISSING')
+    expect(at(calls, 'POST', 'auth/phone/send')).toBeUndefined()
+  })
 })

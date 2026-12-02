@@ -67,6 +67,7 @@ export const createMeApi = ({ api, sessions, now, pushToken }: MeApiDeps) => {
     phone,
     sendCode: async () => {
       const e164 = toE164(await phone())
+      if (!e164) throw new DomainError({ kind: 'invalid', status: 422, code: 'PHONE_MISSING', message: 'no phone on the account', details: null })
       return api.post<{ cooldownSeconds: number; expiresAt: string }>('auth/phone/send', { body: { phone: e164 } })
     },
     /** Signs in again with the phone code; the fresh session is what makes the delete recent enough. */

@@ -21,6 +21,7 @@ component MeMemoriesScreen
   state editing = ""
   state draft = ""
   state original = ""
+  derive writeError = match changed { case some(r) => r.error, case none => "" }
   derive saveable = draft.trim() != "" and draft.trim().length <= 300 and draft.trim() != original
   action reload
     refresh memories
@@ -80,6 +81,8 @@ component MeMemoriesScreen
                     text m.text class=b1 color="push.t1" text-align="left"
                     text m.ago color="push.t3" class=c1
           MeNote(text="눌러서 고치거나 지울 수 있어요.", testId="memories-hint")
+        if writeError != ""
+          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MeButton(label="모두 지우기", kind="quiet", disabled=pending(changed), press=askClear, testId="memories-clear")
       dialog id="clear-memories" role="alertdialog" aria-label="기억을 모두 지울까요?"

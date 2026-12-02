@@ -7,6 +7,7 @@ import {
   currentRole,
   memoryDraft,
   monthDayText,
+  parseTenure,
   parseYm,
   refillText,
   replyFor,
@@ -123,5 +124,23 @@ describe('careers', () => {
     const c = { company: 'A', role: 'dev', startedOn: '2020-03', endedOn: '2021-04', description: '' }
     expect(careerPeriod(c)).toBe('2020.03 – 2021.04')
     expect(toCareer(toCareerDraft(c))).toEqual(c)
+  })
+})
+
+describe('tenure and send-code copy', () => {
+  test('tenure is whole years 0..20, empty clears, anything else is refused', () => {
+    expect(parseTenure('')).toBeNull()
+    expect(parseTenure('3')).toBe(3)
+    expect(parseTenure('20')).toBe(20)
+    expect(parseTenure('3.5')).toBeUndefined()
+    expect(parseTenure('21')).toBeUndefined()
+    expect(parseTenure('abc')).toBeUndefined()
+  })
+  test('invalid means the code is wrong only where the caller says so', () => {
+    const invalid = new DomainError({ kind: 'invalid', status: 400, code: 'X', message: 'x', details: null })
+    expect(replyFor(invalid).error).toBe('잠시 뒤에 다시 시도해 주세요.')
+    expect(replyFor(invalid, undefined, '인증번호가 맞지 않아요. 다시 확인해 주세요.').error).toContain('인증번호')
+    expect(replyFor(new Error('x'), '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.').error).toContain('탈퇴')
+    expect(replyFor(new DomainError({ kind: 'invalid', status: 422, code: 'PHONE_MISSING', message: 'x', details: null })).error).toContain('전화번호')
   })
 })

@@ -23,6 +23,7 @@ component MeSettingsScreen
   resource settings = meSettings() as shape MeSettings else empty()
   mutation changed as shape Reply refreshes settings
   mutation leaving as shape Reply then afterLogout
+  derive writeError = match changed { case some(r) => r.error, case none => "" }
   action reload
     refresh settings
   action toggle(key: string, on: bool)
@@ -53,6 +54,8 @@ component MeSettingsScreen
                   if n.sub != ""
                     text n.sub color="push.t3" class=c1
                 input type="checkbox" switch checked=n.on change=toggle(n.key) aria-label=n.label testId=`notify-${n.key}`
+        if writeError != ""
+          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="settings-error"
         MeTitle(label="기타")
         MeGroup()
           link href=path("terms", "termsOfService") display="flex" align-items="center" gap=12 min-height=56 testId="settings-terms"

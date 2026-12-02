@@ -210,3 +210,61 @@ test "settings: the terms open in the app as text"
   clock settle
   clock data
   expect text "terms-title" == "서비스 이용약관"
+
+test "home: a failed read says so and retries"
+  fail source meHome
+  tap "tab-me"
+  clock data
+  expect tree has "home-failed"
+  expect tree missing "me-name"
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "이번 달 사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  clock data
+  expect text "me-name" == "김푸시"
+
+test "usage: a failed read says so and retries"
+  fail source meBilling
+  tap "tab-me"
+  clock data
+  tap "me-usage"
+  clock settle
+  clock data
+  expect tree has "usage-failed"
+  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "bots": [{"name": "이력서 Bot", "percent": "30%"}]}
+  clock data
+  expect text "usage-percent" == "42%"
+
+test "plan: a failed read says so and retries"
+  fail source mePlans
+  tap "tab-me"
+  clock data
+  tap "me-plan"
+  clock settle
+  clock data
+  expect tree has "plan-failed"
+  answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "cards": [{"key": "PRO", "price": "$30 / 월", "badge": "지금 쓰는 중", "current": true, "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "features": ["기본 사용량"]}]}
+  clock data
+  expect tree has "plan-PRO"
+
+test "memories: a refused write says why"
+  answer source meEditMemory with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  tap "tab-me"
+  clock data
+  tap "me-memories"
+  clock settle
+  clock data
+  tap "memory-0"
+  type "memory-input" "다른 내용"
+  tap "memory-save"
+  clock data
+  expect tree has "memories-error"
+
+test "settings: a refused switch says why"
+  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "notify-notifyOffer" "true"
+  clock data
+  expect tree has "settings-error"
