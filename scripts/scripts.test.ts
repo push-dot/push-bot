@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test'
-import { pinnedCommit } from './exact-checkout'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pinnedCommit, withLock } from './exact-checkout'
 import { pickTypes } from './sync-contract'
 import { formaBody, mobilePairs, stylesBody } from './sync-tokens'
 
@@ -57,4 +60,18 @@ test('design tokens become forma colors and Contract styles', () => {
     '',
   ])
   expect(stylesBody(tokens)).toBe('style h1\n  font-size=26 line-height="36px" font-weight=800 letter-spacing=-0.78\n\nstyle radiusCard\n  border-radius=20\n')
+})
+
+test('the install lock is released after work and taken over from a dead holder', () => {
+  const lock = join(mkdtempSync(join(tmpdir(), 'exact-lock-')), '.lock')
+  expect(withLock(lock, () => 'first')).toBe('first')
+  mkdirSync(lock)
+  writeFileSync(join(lock, 'pid'), '999999')
+  expect(withLock(lock, () => 'after a crash')).toBe('after a crash')
+  expect(() =>
+    withLock(lock, () => {
+      throw new Error('boom')
+    }),
+  ).toThrow('boom')
+  expect(withLock(lock, () => 'released on error')).toBe('released on error')
 })
