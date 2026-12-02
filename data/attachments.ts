@@ -27,3 +27,19 @@ export type AttachmentStage = ReturnType<typeof createAttachmentStage>
 
 // One stage for the app: the chat tab reads it with `attachmentStage.peek(botId)` and `take(botId)`.
 export const attachmentStage = createAttachmentStage()
+
+// Text a sheet adds to a chat's draft (fo-mobile appendDraftText): the chat takes it when it shows again.
+export const createDraftInbox = () => {
+  const byBot = new Map<string, string[]>()
+  return {
+    add: (botId: string, text: string) => byBot.set(botId, [...(byBot.get(botId) ?? []), text]),
+    take: (botId: string): string[] => {
+      const texts = byBot.get(botId) ?? []
+      byBot.delete(botId)
+      return texts
+    },
+    clear: () => byBot.clear(),
+  }
+}
+
+export const draftInbox = createDraftInbox()

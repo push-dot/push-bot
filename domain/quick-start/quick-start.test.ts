@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { quickStartsFor } from './catalog'
 import { docChoices, HUB_DOC_ID, itemsOf, pickedOf } from './items'
-import { filterMentions, insertMention, mentionQuery } from './mention'
+import { filterMentions, firstMention, insertMention, mentionGroups, mentionQuery } from './mention'
 import { NO_INPUT, startOf } from './start'
 
 const now = new Date('2026-12-03T00:00:00Z')
@@ -93,12 +93,44 @@ describe('mention', () => {
     expect(insertMention('이 공고 @토', '백엔드')).toBe('이 공고 @백엔드 ')
   })
 
-  test('the filter matches the title or the company line', () => {
-    const items = [
-      { id: 'p1', title: '백엔드', sub: '토스 · 서울', mark: '토', color: '#000' },
-      { id: 'p2', title: '디자이너', sub: '당근 · 서울', mark: '당', color: '#000' },
-    ]
-    expect(filterMentions(items, '토스').map((i) => i.id)).toEqual(['p1'])
-    expect(filterMentions(items, '').length).toBe(2)
+  const groups = mentionGroups(
+    {
+      postings: [
+        { id: 'p1', company: '토스', title: '백엔드 개발자', location: '서울' },
+        { id: 'p2', company: '당근', title: '디자이너', location: '서울' },
+      ],
+      docs: [
+        { id: 's1', fileName: '이력서.pdf', size: 120_400, createdAt: '2026-12-03T11:30:00Z' },
+        { id: 's2', fileName: '카카오 자소서.docx', size: 9_000, createdAt: '2026-12-03T09:00:00Z', origin: 'AI' },
+      ],
+      links: [{ id: 'l1', title: '내 깃허브', url: 'https://github.com/me/', kind: 'github' }],
+    },
+    Date.parse('2026-12-03T12:00:00Z'),
+  )
+
+  test('three groups in fo-mobile order with their sub lines, and a pick stages the matching attachment kind', () => {
+    expect(groups.map((g) => g.title)).toEqual(['북마크 공고', '마이 › 서류', '내 링크'])
+    expect(groups[0]?.items[0]).toMatchObject({ kind: 'posting', sub: '토스 · 서울', mark: '토' })
+    expect(groups[1]?.items.map((i) => [i.kind, i.title, i.sub])).toEqual([
+      ['file', '이력서', '30분 전 · 120KB'],
+      ['file', '카카오 자소서', 'Bot으로 만듦 · 3시간 전'],
+    ])
+    expect(groups[2]?.items[0]).toMatchObject({ kind: 'link', sub: 'GitHub · github.com/me' })
+  })
+
+  test('the search finds 초성, partial syllables and the English layout, and drops groups left empty', () => {
+    const ids = (q: string) => filterMentions(groups, q).flatMap((g) => g.items.map((i) => i.id))
+    expect(ids('')).toEqual(['p1', 'p2', 's1', 's2', 'l1'])
+    expect(ids('토스')).toEqual(['p1'])
+    expect(ids('ㅋㅋㅇ')).toEqual(['s2'])
+    expect(ids('ㅇㄹㅅ')).toEqual(['s1'])
+    expect(ids('깃')).toEqual(['l1'])
+    expect(ids('rltgjqm')).toEqual(['l1'])
+    expect(filterMentions(groups, '없는말').length).toBe(0)
+  })
+
+  test('the first row is lit only once something is typed', () => {
+    expect(firstMention(filterMentions(groups, ''), '')).toBeNull()
+    expect(firstMention(filterMentions(groups, '디'), '디')?.id).toBe('p2')
   })
 })

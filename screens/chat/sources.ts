@@ -1,22 +1,42 @@
+import { readText } from '@exact/clipboard'
 import type { Result, Sources } from '../../app.contract.d.ts'
 import { a2uiSources } from '../../components/a2ui/sources'
 import { refusalReply, uploadSourceId } from '../../components/files/sources'
-import { fetchBot, findInChat } from '../../data/api/chat'
+import { convertToProfile, fetchBot, findInChat } from '../../data/api/chat'
 import { changeState, undoChange } from '../../data/api/profile-changes'
-import { createQuickStartApi, MENTION_BOOKMARK_LIMIT } from '../../data/api/quick-start'
-import { attachmentStage } from '../../data/attachments'
+import { createQuickStartApi } from '../../data/api/quick-start'
+import { attachmentStage, draftInbox } from '../../data/attachments'
 import { createChatSessions } from '../../data/chat-session'
-import { createQuickStarts, mentionItems } from '../../data/quick-start'
+import { createCopiedLinks } from '../../data/clipboard'
+import { postingLinks } from '../../data/links'
+import { createQuickStarts, loadMentionGroups } from '../../data/quick-start'
 import { servicesFor } from '../../data/runtime'
 import type { ModelEdit } from '../../domain/a2ui'
-import { creditBanner, headerOf, REVIEW_COPY, type ReviewLine, reviewView } from '../../domain/chat'
+import { creditBanner, headerOf, REVIEW_COPY, type ReviewLine, refusalCleared, reviewView } from '../../domain/chat'
 import { TRY_LATER } from '../../domain/files'
-import { filterMentions, insertMention, mentionEmpty, mentionQuery, quickStartsFor } from '../../domain/quick-start'
+import type { BillingLike } from '../../domain/me'
+import {
+  changeView,
+  filterMentions,
+  firstMention,
+  insertMention,
+  type MentionGroup,
+  mentionEmpty,
+  mentionQuery,
+  pickSections,
+  quickStartsFor,
+  withMaterial,
+  withoutScheme,
+} from '../../domain/quick-start'
 
 let chats: ReturnType<typeof createChatSessions> | null = null
 
 // The lines the review sheet shows, per bot: the chat puts them here and opens /bots/:botId/review (fo-mobile useReviewPage).
 const reviews = new Map<string, ReviewLine[]>()
+// The material a card's 바꾸기 names, per bot, for the change sheet's message.
+const changing = new Map<string, string>()
+// The plan as it was read when a send was refused for credits, per bot.
+const refusedAt = new Map<string, BillingLike>()
 
 const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
   if (chats === null) {
@@ -31,6 +51,9 @@ const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
     sessions.onSignInOrOut(() => {
       created.clearAll()
       reviews.clear()
+      changing.clear()
+      refusedAt.clear()
+      draftInbox.clear()
     })
     chats = created
   }
@@ -38,7 +61,8 @@ const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
 }
 
 let quick: ReturnType<typeof createQuickStarts> | null = null
-let bookmarks: { at: number; rows: Promise<ReturnType<typeof mentionItems>> } | null = null
+const copied = createCopiedLinks(readText)
+let mentionable: { at: number; groups: Promise<MentionGroup[]> } | null = null
 const MENTION_FRESH_MS = 30_000
 
 const quickOf = (store: Parameters<typeof servicesFor>[0]) => {
@@ -47,24 +71,26 @@ const quickOf = (store: Parameters<typeof servicesFor>[0]) => {
     const created = createQuickStarts(createQuickStartApi(api), () => new Date())
     sessions.onSignInOrOut(() => {
       created.clear()
-      bookmarks = null
+      mentionable = null
+      copied.clear()
     })
     quick = created
   }
   return quick
 }
 
-// The bookmarked postings an @ lists: read once and kept for a short while, so typing after the @ filters without a request per key.
-const mentionRows = (store: Parameters<typeof servicesFor>[0]) => {
+// What an @ lists: read once and kept for a short while, so typing after the @ filters without a request per key.
+const mentionGroupsOf = (store: Parameters<typeof servicesFor>[0]) => {
   const now = Date.now()
-  if (bookmarks === null || now - bookmarks.at > MENTION_FRESH_MS) {
-    const rows = createQuickStartApi(servicesFor(store).api).bookmarks(MENTION_BOOKMARK_LIMIT).then(mentionItems)
-    rows.catch(() => {
-      bookmarks = null
+  if (mentionable === null || now - mentionable.at > MENTION_FRESH_MS) {
+    quickOf(store) // registers the sign-out reset that forgets these lists
+    const groups = loadMentionGroups(createQuickStartApi(servicesFor(store).api), now)
+    groups.catch(() => {
+      mentionable = null
     })
-    bookmarks = { at: now, rows }
+    mentionable = { at: now, groups }
   }
-  return bookmarks.rows
+  return mentionable.groups
 }
 
 export const chatSources = {
@@ -83,12 +109,15 @@ export const chatSources = {
   chatMarked: ([botId, query, want, ordinal], store): Promise<Result<'chatMarked'>> => chatsOf(store).marked(botId, query, want, ordinal),
   chatGrant: async ([botId], store): Promise<Result<'chatGrant'>> => ({ ok: await chatsOf(store).grant(botId) }),
   // fo-mobile useChatLimit: the plan and its credits, read again when the chat shows or a send is refused for credits.
-  chatCredits: async ([_botId, _refused, _active], store): Promise<Result<'chatCredits'>> =>
-    creditBanner(
-      await servicesFor(store)
-        .me.billing()
-        .catch(() => null),
-    ),
+  // A failed read fails the resource, which keeps its last banner. A refusal keeps the composer locked until the plan
+  // read after it shows more room (refusalCleared): a plan raised on the plan screen opens it when the chat shows again.
+  chatCredits: async ([botId, refused, _active], store): Promise<Result<'chatCredits'>> => {
+    const billing = await servicesFor(store).me.billing()
+    if (!refused) refusedAt.delete(botId)
+    else if (!refusedAt.has(botId)) refusedAt.set(botId, billing)
+    const at = refusedAt.get(botId)
+    return { ...creditBanner(billing), cleared: at !== undefined && refusalCleared(at, billing) }
+  },
   chatConsent: async ([_botId, _step], store): Promise<Result<'chatConsent'>> => ({ off: await chatsOf(store).consentOff() }),
   chatMatches: ([botId, q], store): Promise<Result<'chatMatches'>> => findInChat(servicesFor(store).api, botId, q),
   chatStaged: ([botId, _step]): Promise<Result<'chatStaged'>> =>
@@ -101,6 +130,15 @@ export const chatSources = {
   chatChips: ([kind]): Promise<Result<'chatChips'>> =>
     Promise.resolve({ items: quickStartsFor(kind).map(({ key, label, icon, instant }) => ({ key, label, icon, instant })) }),
   chatQuick: ([botId, key], store): Promise<Result<'chatQuick'>> => quickOf(store).read(botId, key),
+  chatReadClipboard: async ([botId, key], store): Promise<Result<'chatReadClipboard'>> => {
+    quickOf(store) // registers the sign-out reset that forgets a read link
+    await copied.read(botId, key)
+    return { ok: true }
+  },
+  chatCopiedLink: async ([botId]): Promise<Result<'chatCopiedLink'>> => {
+    const url = await copied.of(botId)
+    return { url, label: withoutScheme(url) }
+  },
   chatQuickStart: async ([botId, key, ids, url, chips, option, docId, task, custom], store): Promise<Result<'chatQuickStart'>> => {
     const chat = chatsOf(store)
     try {
@@ -111,17 +149,18 @@ export const chatSources = {
   },
   chatMentions: async ([draft], store): Promise<Result<'chatMentions'>> => {
     const query = mentionQuery(draft)
-    if (query === null) return { open: false, empty: '', items: [] }
+    const closed = { open: false, empty: '', groups: [], firstId: '' }
+    if (query === null) return closed
     try {
-      const items = filterMentions(await mentionRows(store), query)
-      return { open: true, empty: items.length === 0 ? mentionEmpty(query) : '', items }
+      const groups = filterMentions(await mentionGroupsOf(store), query)
+      return { open: true, empty: groups.length === 0 ? mentionEmpty(query) : '', groups, firstId: firstMention(groups, query)?.id ?? '' }
     } catch {
-      return { open: false, empty: '', items: [] }
+      return closed
     }
   },
-  // A picked posting is attached like one picked in the materials tab (the chat's staged chips), and its title replaces the typed @query.
-  chatMention: ([botId, id, title, draft]): Promise<Result<'chatMention'>> => {
-    attachmentStage.stage(botId, { kind: 'posting', id, title })
+  // fo-mobile puts only the title in place of the typed @query. A posting is also staged as before (#14); a file or a link is not.
+  chatMention: ([botId, kind, id, title, draft]): Promise<Result<'chatMention'>> => {
+    if (kind === 'posting') attachmentStage.stage(botId, { kind, id, title })
     return Promise.resolve({ draft: insertMention(draft, title) })
   },
   // 파일에서 고르기 (fo-mobile useAttachFile, attachDraftFile): the picked file waits as the draft's one file and
@@ -132,6 +171,39 @@ export const chatSources = {
     if (reply.ok) attachmentStage.stage(botId, { kind: 'picked', id: 'file', title: name, file })
     return Promise.resolve(reply)
   },
+  chatPostingLink: ([postingId]): Promise<Result<'chatPostingLink'>> => {
+    const { app, web } = postingLinks(postingId)
+    return Promise.resolve({ appUrl: app, webUrl: web })
+  },
+  // 자료 고르기: the uploaded files and the bookmarked postings; a list that fails is left out, as fo-mobile's queries are.
+  chatPickList: async ([_botId], store): Promise<Result<'chatPickList'>> => {
+    const api = createQuickStartApi(servicesFor(store).api)
+    const [docs, postings] = await Promise.all([api.documents().catch(() => []), api.bookmarks().catch(() => [])])
+    return { sections: pickSections(docs, postings, new Date()) }
+  },
+  chatConvert: async ([documentId], store): Promise<Result<'chatConvert'>> => {
+    try {
+      const made = await convertToProfile(servicesFor(store).api, documentId)
+      return { ok: made.documentId !== '', documentId: made.documentId }
+    } catch {
+      return { ok: false, documentId: '' }
+    }
+  },
+  chatChangeOpen: ([botId, label]): Promise<Result<'chatChangeOpen'>> => {
+    changing.set(botId, label)
+    return Promise.resolve({ ok: true })
+  },
+  chatChange: async ([botId, step], store): Promise<Result<'chatChange'>> => {
+    const api = createQuickStartApi(servicesFor(store).api)
+    const docs = step === 'docs' ? await api.documents().catch(() => []) : []
+    const postings = step === 'bookmarks' ? await api.bookmarks().catch(() => []) : []
+    return changeView(step, changing.get(botId) ?? '', docs, postings, new Date())
+  },
+  chatDraftAdd: ([botId, text]): Promise<Result<'chatDraftAdd'>> => {
+    draftInbox.add(botId, text)
+    return Promise.resolve({ draft: '' })
+  },
+  chatDraftTake: ([botId, draft]): Promise<Result<'chatDraftTake'>> => Promise.resolve({ draft: draftInbox.take(botId).reduce(withMaterial, draft) }),
   chatOpenReview: ([botId, lines]): Promise<Result<'chatOpenReview'>> => {
     reviews.set(botId, lines)
     return Promise.resolve({ ok: true })

@@ -8,11 +8,13 @@ import { type BillingLike, monthDayText } from '../me'
  */
 export type CreditBanner = { spent: boolean; text: string; label: string }
 
+/** A refused send locks the composer until the plan changes, its allowance grows or credits come back (bought or refilled). */
+export const refusalCleared = (atRefusal: BillingLike, now: BillingLike) =>
+  now.plan !== atRefusal.plan || now.monthlyMicroCredits > atRefusal.monthlyMicroCredits || now.spentMicroCredits < atRefusal.spentMicroCredits
+
 export const CREDIT_COPY = { spent: '사용량을 모두 썼어요', refill: '에 채워져요', plan: '플랜 업그레이드', credits: '크레딧 구매' } as const
 
-/** `billing` null: the plan could not be read, so the banner says only that the credits are spent. */
-export const creditBanner = (billing: BillingLike | null): CreditBanner => {
-  if (billing === null) return { spent: false, text: CREDIT_COPY.spent, label: '' }
+export const creditBanner = (billing: BillingLike): CreditBanner => {
   const spent = billing.monthlyMicroCredits > 0 && billing.spentMicroCredits >= billing.monthlyMicroCredits
   // fo-mobile paymentsOpen: payments are open unless the server says they are not.
   const open = billing.paymentsEnabled !== false

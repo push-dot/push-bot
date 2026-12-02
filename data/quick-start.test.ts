@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { QuickStartApi } from './api/quick-start'
-import { createQuickStarts } from './quick-start'
+import { createQuickStarts, loadMentionGroups } from './quick-start'
 
 const posting = { id: 'p1', company: '토스', title: '백엔드', location: '서울', careerMin: 3, careerMax: 5 }
 const NOW = new Date('2026-12-03T00:00:00Z')
@@ -73,5 +73,17 @@ describe('quick starts', () => {
     const reply = await quick.send('b1', 'gap', { ids: '', url: '', chips: '', option: false, docId: '', task: '', custom: '' }, (text) => posts.push(text))
     expect(reply).toEqual({ ok: false })
     expect(posts).toEqual([])
+  })
+})
+
+describe('@ list', () => {
+  const down = async () => {
+    throw new Error('down')
+  }
+
+  test('a list that fails leaves its group out; all three failing rejects so nothing empty is kept', async () => {
+    const groups = await loadMentionGroups(apiWith({ documents: down, links: async () => [] }), NOW.getTime())
+    expect(groups.map((g) => g.items.length)).toEqual([1, 0, 0])
+    await expect(loadMentionGroups(apiWith({ bookmarks: down, documents: down, links: down }), NOW.getTime())).rejects.toThrow('down')
   })
 })

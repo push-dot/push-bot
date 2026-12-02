@@ -1,0 +1,87 @@
+// fo-mobile useMaterialChange (features/chat/hooks.ts, 9d2047a4) drawn as its choice sheet (screens/choice): a card's 바꾸기
+// asks 어떤 자료로 바꿀까요? under the material's name. 내 서류에서 and 북마크한 공고에서 list the three newest (전체 보기 opens
+// 자료 고르기), 파일에서 고르기 picks the draft's file, 링크 붙여넣기 takes an address. A pick joins the draft and closes.
+use h3, b1, b2, c1 from "../../theme/tokens.contract"
+use ChangeSheetView, Mentioned from "./shapes.contract"
+use Uploaded from "../../components/files/shapes.contract"
+
+component ChangeSheet
+  props
+    botId: string
+    step: string
+    back: action
+    swap: action
+  state text = ""
+  state alertTitle = ""
+  state alertBody = ""
+  resource c = chatChange(botId, step) as shape ChangeSheetView else empty()
+  mutation added as shape Mentioned then afterAdd
+  mutation attached as shape Uploaded then afterAttach
+  derive canInsert = text.trim() != "" and not pending(added)
+  action row(id: string, label: string)
+    if step == "menu" and id == "file"
+      showPicker("change-input")
+    else if step == "menu"
+      swap(path("chatChange", botId, id))
+    else if not pending(added)
+      send added = chatDraftAdd(botId, label)
+  action seeAll
+    swap(path("chatPick", botId))
+  action edit(v: string)
+    text = v
+  action insert
+    if canInsert
+      send added = chatDraftAdd(botId, text.trim())
+  action afterAdd
+    back()
+  action picked(files: Picked[])
+    match files.at(0)
+      case some(f)
+        send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
+      case none
+        text = text
+  action afterAttach
+    match attached
+      case some(u)
+        if u.ok
+          back()
+        else
+          alertTitle = u.errorTitle
+          alertBody = u.errorBody
+          showModal("change-alert")
+      case none
+        text = text
+  view
+    column flex=1 min-height=0 padding="16px 16px 16px" gap=4 background-color="push.bg" color="push.t1" testId="change-sheet"
+      row align-items="center" min-height=52
+        column width=44
+        text c.title role="heading" aria-level=2 class=h3 font-weight=600 flex=1 text-align="center" testId="change-title"
+        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+          image "symbol:close"
+      scroll flex=1 min-height=0
+        column gap=6
+          if c.message != ""
+            text c.message class=(c.rows.length > 0 ? b2 : b1) color="push.t2" padding="0 4px" margin-bottom=(c.rows.length > 0 ? 2 : 0) testId="change-message"
+          for r, n in c.rows key=r.id
+            button press=row(r.id, r.label) aria-label=r.label testId=`change-${r.id}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=50 padding="0 4px" border-bottom=(n == c.rows.length - 1 and not c.more ? "none" : "1px solid push.line") text-align="left"
+              column flex=1 min-width=0
+                text r.label class=h3 font-weight=400 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                if r.sub != ""
+                  text r.sub class=c1 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+              if r.chevron
+                text "›" class=b2 color="push.t3" aria-hidden=true
+          if c.more
+            button press=seeAll aria-label="전체 보기" testId="change-all" display="flex" flex-direction="row" align-items="center" gap=12 min-height=50 padding="0 4px" text-align="left"
+              text "전체 보기" class=h3 font-weight=400 flex=1
+              text "›" class=b2 color="push.t3" aria-hidden=true
+          if step == "link"
+            input value=text input=edit submit=insert placeholder="https://" aria-label="https://" inputmode="url" autocapitalize="none" autocorrect="off" autofocus=true testId="change-url" padding="14px 16px" border-radius=16 background-color="push.bg2"
+      if step == "link"
+        button press=insert disabled=(not canInsert) padding="14px 0" border-radius=999 background-color=(canInsert ? "push.ac" : "push.fill2") testId="change-insert"
+          text "넣기" class=h3 color=(canInsert ? "push.onFill" : "push.t4") text-align="center"
+      input type="file" id="change-input" change=picked display="none" aria-label="첨부할 파일" testId="change-input"
+      dialog id="change-alert" role="alertdialog" aria-label=alertTitle
+        text alertTitle role="heading" aria-level=2 class=h3 testId="change-alert-title"
+        text alertBody testId="change-alert-body"
+        button commandfor="change-alert" command="close"
+          text "확인"

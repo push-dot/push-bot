@@ -39,12 +39,12 @@ for c in row.card key=row.id
 | `openDocument` | `documentId` | 서류 열기(`result_action view`, 파일 행) |
 | `share` | `documentId`, `name` | 서류 파일 공유 |
 | `openPlan` | | 플랜 화면(`/me/plan`) |
-| `openPosting` | `postingId` | 공고 열기 |
-| `change` | `text` (바꿀 자료 이름) | 자료 고르기 |
-| `convert` | `documentId` | `POST documents/{documentId}/profile` |
+| `openPosting` | `postingId` | 공고 열기: Push 앱(`push://postings/:id`), 안 열리면 웹 페이지(`data/links.ts` `postingLinks`) |
+| `change` | `text` (바꿀 자료 이름) | `어떤 자료로 바꿀까요?` 시트(`/bots/:botId/change/menu`): 내 서류·북마크한 공고(최근 3개, 전체 보기는 자료 고르기), 파일, 링크 |
+| `convert` | `documentId` | `POST documents/{documentId}/profile` 뒤 만든 서류 열기(fo-mobile `useConvertDocument`) |
 | `send` | `text` | 이 문장을 채팅 메시지로 보내기(`apply`, `retry_save`) |
 
-채팅은 지금 `send`, `openPlan`, `openDocument` 를 처리해요. 나머지(`openReview`, `share`, `openPosting`, `change`, `convert`)는 아직 갈 화면이 없어 아무 일도 하지 않아요.
+채팅(`screens/chat/chat.contract` `onCardEffect`)이 여덟 가지를 모두 처리해요.
 
 ## 렌더러가 스스로 하는 것
 

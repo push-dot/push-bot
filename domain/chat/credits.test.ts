@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { creditBanner } from './credits'
+import { creditBanner, refusalCleared } from './credits'
 
 const billing = (over: Record<string, unknown> = {}) => ({
   plan: 'FREE' as const,
@@ -25,6 +25,15 @@ describe('credit banner (fo-mobile creditBanner)', () => {
     expect(creditBanner(billing({ spentMicroCredits: 1 })).spent).toBe(false)
     expect(creditBanner(billing({ monthlyMicroCredits: 0, spentMicroCredits: 0 })).spent).toBe(false)
     expect(creditBanner(billing({ plan: null }))).toMatchObject({ text: '사용량을 모두 썼어요', label: '' })
-    expect(creditBanner(null)).toEqual({ spent: false, text: '사용량을 모두 썼어요', label: '' })
+  })
+})
+
+describe('refusal lock', () => {
+  test('a refusal stays until the plan, its allowance or the spent credits move the right way', () => {
+    const at = billing({ plan: 'FREE', spentMicroCredits: 599_000 })
+    expect(refusalCleared(at, at)).toBe(false)
+    expect(refusalCleared(at, billing({ plan: 'PRO', spentMicroCredits: 599_000 }))).toBe(true)
+    expect(refusalCleared(at, billing({ plan: 'FREE', spentMicroCredits: 0 }))).toBe(true)
+    expect(refusalCleared(at, billing({ plan: 'FREE', spentMicroCredits: 600_000 }))).toBe(false)
   })
 })

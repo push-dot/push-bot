@@ -16,7 +16,8 @@ fs.read app:/tmp/picked
 fs.read app:/tmp/upload
 fs.write app:/tmp/upload
 fs.read app:/cache/share
-fs.write app:/cache/share`
+fs.write app:/cache/share
+clipboard.read`
 
 const sources: Sources = {
   ...authSources,

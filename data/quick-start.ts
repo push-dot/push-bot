@@ -1,9 +1,9 @@
-import { brandColor } from '../domain/applications'
 import {
   docChoices,
   HUB_DOC_ID,
   itemsOf,
-  type MentionItem,
+  type MentionGroup,
+  mentionGroups,
   NEEDS,
   NO_INPUT,
   pickedOf,
@@ -14,7 +14,7 @@ import {
   startOf,
 } from '../domain/quick-start'
 import type { Intent } from './api/contract/bot-contract'
-import type { QuickStartApi } from './api/quick-start'
+import { MENTION_BOOKMARK_LIMIT, type QuickStartApi } from './api/quick-start'
 
 export type QuickStartView = {
   loaded: boolean
@@ -141,5 +141,11 @@ export const createQuickStarts = (api: QuickStartApi, now: () => Date) => {
   }
 }
 
-export const mentionItems = (rows: { id: string; company: string; title: string; location: string }[]): MentionItem[] =>
-  rows.map((p) => ({ id: p.id, title: p.title, sub: `${p.company} · ${p.location}`, mark: [...p.company][0] ?? '', color: brandColor(p.company) }))
+// fo-mobile useMentionGroups reads the three lists apart: one that fails leaves its group out, the others still list.
+// All three failing rejects, so the caller closes the list and reads again instead of keeping empty groups.
+export const loadMentionGroups = async (api: QuickStartApi, now: number): Promise<MentionGroup[]> => {
+  const [postings, docs, links] = await Promise.allSettled([api.bookmarks(MENTION_BOOKMARK_LIMIT), api.documents(), api.links()])
+  if (postings.status === 'rejected' && docs.status === 'rejected' && links.status === 'rejected') throw postings.reason
+  const ok = <T>(r: PromiseSettledResult<T[]>): T[] => (r.status === 'fulfilled' ? r.value : [])
+  return mentionGroups({ postings: ok(postings), docs: ok(docs), links: ok(links) }, now)
+}

@@ -102,6 +102,7 @@ shape CreditBanner
   spent: bool
   text: string
   label: string
+  cleared: bool
 
 shape MarkedView
   rows: ChatRow[]
@@ -151,20 +152,67 @@ shape QuickView
   items: QsItem[]
   docs: QsDoc[]
 
+// The 자료 고르기 sheet's lists (domain/quick-start/picker.ts).
+shape PickRow
+  id: string
+  title: string
+  meta: string
+
+shape PickSection
+  title: string
+  rows: PickRow[]
+
+shape PickView
+  sections: PickSection[]
+
+// A card's 바꾸기 sheet, one step of it (domain/quick-start/picker.ts changeView).
+shape ChangeRow
+  id: string
+  label: string
+  sub: string
+  chevron: bool
+
+shape ChangeSheetView
+  title: string
+  message: string
+  rows: ChangeRow[]
+  more: bool
+
+// The address the clipboard held when the link sheet opened, and how the chip shows it.
+shape CopiedLink
+  url: string
+  label: string
+
 shape MentionItem
   id: string
+  kind: string
   title: string
   sub: string
   mark: string
   color: string
 
+shape MentionGroup
+  title: string
+  items: MentionItem[]
+
 shape MentionView
   open: bool
   empty: string
-  items: MentionItem[]
+  groups: MentionGroup[]
+  firstId: string
 
 shape Mentioned
   draft: string
+
+// The application profile a card's 지원용 프로필로 made (fo-mobile useConvertDocument).
+shape Converted
+  ok: bool
+  documentId: string
+
+// Where a posting opens: the Push app, else its web page (data/links.ts).
+shape PostingLink
+  appUrl: string
+  webUrl: string
 
 // The review sheet (domain/chat/review.ts): a diff's lines, read as rows.
 shape ReviewLine

@@ -98,13 +98,13 @@ fo-mobile은 네이티브 모듈이 필요한 dev client라 web으로 띄울 수
 |---|---|---|---|
 | ![](chat/light-thread.png) | ![](chat/dark-thread.png) | ![](chat/light-running.png) | ![](chat/light-empty.png) |
 
-| `+` 메뉴 | 더 보기 메뉴 | 찾기 |
+| `+` 자료 고르기 | 더 보기 메뉴 | 찾기 |
 |---|---|---|
-| ![](chat/light-attach.png) | ![](chat/light-menu.png) | ![](chat/light-find.png) |
+| ![](chat-materials/light-pick.png) | ![](chat/light-menu.png) | ![](chat/light-find.png) |
 
 ## 빠른 시작과 @멘션
 
-fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기)와 `mention-popover` 를 옮겼어요. 빈 채팅의 입력창 위에 칩이 뜨고, 칩을 누르면 시트가 열려요. 입력창의 `@` 는 북마크 공고를 골라 붙여요.
+fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기)와 `mention-popover` 를 옮겼어요. 빈 채팅의 입력창 위에 칩이 뜨고, 칩을 누르면 시트가 열려요. 입력창의 `@` 는 북마크 공고·올린 서류·내 링크를 골라 붙여요.
 
 | 조각 | 위치 |
 |---|---|
@@ -125,7 +125,7 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 | coffee | `GET me/follows` | `coffee_chat` |
 | hub | `GET me/profile` (경력·기술 개수) | `hub_profile` + 허브 문서 |
 | link · match · calendar · exp · post | 읽는 목록 없음 | `match_posting` · `find_postings` · `calendar` · `experience` · `career_post` |
-| @멘션 | `GET me/bookmarks?limit=20` (30초 동안 다시 쓰고, 로그인이 바뀌면 비워요) | 첨부로 붙어요(`posting`) |
+| @멘션 | `GET me/bookmarks?limit=20`, `sources?kind=UPLOAD&limit=100`, `me/links?limit=100` (30초 동안 다시 쓰고, 로그인이 바뀌면 비워요. 하나가 실패하면 그 묶음만 빠지고, 셋 다 실패하면 목록을 닫고 다음 입력에 다시 읽어요) | 제목만 들어가요(공고는 첨부 칩도, #14) |
 
 ### fo-mobile과 비교
 
@@ -143,10 +143,12 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 | 캘린더 | 할 일 4개 알약, 높이 48, 고르면 `acSoft` + `ac` 1.5 테두리 | 같음 |
 | 읽기 실패 | 닫았다가 다시 열라는 문구 | "불러오지 못했어요." 와 "다시 시도" 버튼(홈·사용 내역과 같게). 닫았다가 다시 여는 안내는 뺐어요 |
 | 보내기 버튼 | 시트 아래 `Button`(`ac`) | `ac` 알약 `h3`, 못 보낼 때 `fill2` |
-| 멘션 목록 | 카드 `bg`·`line` 1·`shadow.pop`·모서리 26, 안쪽 8, 그룹 제목 `c2` 700 `t3` 9/10/5 | 같은 값 |
-| 멘션 행 | 안쪽 10, 로고 36(모서리 4, 회사 색), 제목 `b2` 600, 부제 `c2` `t3`, 한 줄 | 같음. 모서리는 `radiusSm` |
+| 멘션 목록 | 카드 `bg`·`line` 1·`shadow.pop`·모서리 26, 안쪽 8, 묶음 `북마크 공고`·`마이 › 서류`·`내 링크`, 그룹 제목 `c2` 700 `t3` 9/10/5, 빈 묶음은 숨겨요 | 같은 값 |
+| 멘션 행 | 안쪽 10, 공고만 로고 36(모서리 4, 회사 색), 제목 `b2` 600, 부제 `c2` `t3`, 한 줄. 서류 부제 `<n분 전> · <n>KB`(Bot이 만든 건 `Bot으로 만듦 · <n분 전>`), 링크 부제 `<종류> · <주소>` | 같음. 모서리는 `radiusSm` |
+| 검색 | `searchHangul`: 같음·앞부분·포함, 초성(`ㅋㅋㅇ`), 자모(`칵`), 영문 자판(`zkzkdh`) 순 | 같은 순서(`domain/hangul-search.ts`, `es-hangul` 2.4.0) |
+| 첫 항목 | 검색어가 있으면 첫 행을 `fill` 로 칠하고 부제를 700으로 | 같음 |
 | 비었을 때 | “<검색어>”에 맞는 항목이 없어요 | 같은 문구 |
-| 고르면 | 글 끝 `@검색어` 를 `@제목 ` 으로 바꿔요 | 같음. 거기에 공고를 첨부 칩(`posting`)으로 올려요 |
+| 고르면 | 글 끝 `@검색어` 를 `@제목 ` 으로 바꿔요 | 같음. 공고만 #14 대로 첨부 칩(`posting`)으로도 올려요 |
 | `@` 버튼 | 글 끝에 `@` 를 붙이고(앞이 공백이 아니면 공백도) 목록을 열어요 | 같음 |
 
 ### 옮기지 않은 것, 다르게 한 것
@@ -154,10 +156,6 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 | 항목 | 이유 |
 |---|---|
 | 추천 프로필(코피챗의 "허브 추천" 칸) | owner 결정으로 뺐어요 |
-| 멘션의 "마이 › 서류", "내 링크" 묶음 | 이번 범위는 북마크 공고예요. 목록 API(`documents`, `me/links`)는 이미 붙일 수 있어서 이어서 더하기 쉬워요 |
-| 한글 초성 검색 | `@push/shared` 의 `searchHangul` 이 없어서 제목·회사를 포함 검색으로 했어요 |
-| 첫 항목 강조와 Enter로 고르기 | 입력창 키 이벤트가 아직 없어요 |
-| "복사한 링크" 붙여넣기 칩 | 클립보드 grant 를 아직 두지 않았어요 |
 | 캘린더 일정 목록 | fo-mobile 도 `QS_DATA.calendar` 가 빈 목록이라 머리글은 "이번 주 0건" 이에요. 같은 값을 그려요 |
 | 시트 모양 | fo-mobile 은 네이티브 시트예요. 여기는 자료함 시트와 같은 `modal` 라우트예요 |
 | 새 채팅 열기 | fo-mobile 은 `useStartChat` 으로 채팅을 열어 보내요. 여기는 이미 열린 채팅에 보내요 |
@@ -175,6 +173,63 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 |---|---|---|---|
 | ![](chat/dark-quick-chips.png) | ![](chat/dark-quick-sheet.png) | ![](chat/light-mention.png) | ![](chat/dark-mention.png) |
 
+## 자료 고르기, 카드의 바꾸기·공고·프로필 전환 (차이 조사 7·8·10)
+
+fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/chat/hooks.ts` `useMaterialChange`·`useSurfaceActions`·`useCopiedLink`, `utils/mention-groups.ts`·`mentions.ts` 를 옮겼어요.
+
+| 무엇 | 동작 | 파일 |
+|---|---|---|
+| `+` 자료 고르기 | `/bots/:botId/pick` 시트. 서류(올린 파일)·북마크 두 묶음을 `선택`/`선택됨` 으로 여러 개 고르고 `n개 추가` 하면 제목들이 `, ` 로 이어져 입력창 끝에 붙어요. `다른 곳에서` 의 `파일에서 고르기` 는 초안의 파일 하나로 두고, `링크 붙여넣기` 는 주소 칸으로 바뀌어 `넣기` 로 붙여요 | `screens/chat/material-pick.contract`, `domain/quick-start/picker.ts` |
+| 카드의 `변경`(`change`) | `/bots/:botId/change/:step` 시트. `어떤 자료로 바꿀까요?` 아래 자료 이름, `내 서류에서`·`북마크한 공고에서`(최근 3개, 넘으면 `전체 보기` → 자료 고르기), `파일에서 고르기`, `링크 붙여넣기`(`링크를 붙여넣어 주세요`, `넣기`). 고른 이름이 입력창 끝에 붙어요 | `screens/chat/change.contract`, `changeView` |
+| 카드의 공고(`open_posting`) | Push 앱 `push://postings/:id`, 안 열리면 웹 페이지(`data/links.ts` `postingLinks`, 봇 프로필의 공고 행과 같아요) | `chat.contract` `afterPostingLink` |
+| 카드의 `지원용 프로필로`(`convert`) | fo-mobile처럼 시트 없이 `POST documents/:id/profile` 을 보내고, 만든 서류를 열어요. 실패하면 `지원용 프로필을 만들지 못했어요` / `잠시 뒤에 다시 해 주세요.` | `chat.contract` `afterConvert`, `data/api/chat.ts` `convertToProfile` |
+| 링크 시트의 `복사한 링크` | 칩을 누르는 순간 클립보드를 읽어 주소 하나면 `acSoft` 카드로 보여 주고, 누르면 칸에 넣어요. 칸이 비어 있으면 보낼 때 그 주소를 써요(fo-mobile `startLink`) | `data/clipboard.ts`, `quick.contract` |
+
+시트가 고른 글은 `draftInbox` 에 두고, 채팅이 다시 보일 때(`afterSheet`) `chatDraftTake` 가 입력창 끝에 이어 붙여요(fo-mobile `appendDraftText`, 앞 글과 공백 하나).
+
+### fo-mobile 코드·토큰 대조 (9d2047a4)
+
+| 항목 | fo-mobile | push-bot |
+|---|---|---|
+| 자료 고르기 머리 | `Sheet` 제목 `자료 고르기` `h3` 가운데, 아래 `Button` 액션 | `h3` 600 가운데, 닫기 44 `thin`, 아래 `ac` 알약 `h3`(못 누를 때 `fill2` · `t4`) |
+| 묶음 제목 | `GroupTitle`: `c1` 700 `t3` + 개수, 간격 6, 위 18 · 아래 6 · 가로 20 | 같은 값 |
+| 고르기 행 | `MaterialPickRow`: 최소 높이 68, 위아래 10 · 왼 20 · 오른 16, 간격 12, 제목 `b1` 600(줄 높이 21), 메타 `c1` `t3`, 글 간격 2 | 같은 값 |
+| `선택` 알약 | 최소 높이 34, 모서리 `chip` 17, 가로 13, `fill`, 고르면 `fill2` + `c1` 700 `ac` `선택됨` | 같은 값 |
+| `다른 곳에서` 행 | `MaterialNavRow`: 최소 높이 56, 위아래 10 · 왼 20 · 오른 16, `b1` 600, 꺾쇠 16 `t3` | 같은 값(`symbol:forward-chevron`) |
+| 서류 메타 | `docMeta`: `<n>KB`(1MB 넘으면 `<n.n>MB`) · `<월> <일>` | 같음 |
+| 공고 메타 | `postingMeta`: 지역 · `경력 3–5년`(신입은 `신입`) · `D-n`(당일 `D-Day`, 지나면 `마감`) | 같음 |
+| 바꾸기 시트 | `ChoiceSheet`: 제목 `h3` 600 가운데(머리 52), 메시지 `b2` `t2` 가로 4 · 아래 2, 행 최소 높이 50 · 가로 4 · 사이 6 · 아래 `line` 1(마지막 빼고), 글 `h3` 400, 부제 `c1` `t3`, 꺾쇠 `›` `b2` `t3` | 같은 값 |
+| 바꾸기 목록 | `MATERIAL_RECENT` 3개 + `전체 보기`(꺾쇠) → 자료 고르기, 비면 `올린 서류가 아직 없어요` / `북마크한 공고가 아직 없어요` | 같음 |
+| 복사한 링크 | `LinkInput`: `acSoft`, 모서리 `md` 16, 위아래 12 · 가로 16, 간격 12, 복사 아이콘 18 `t1`, `c2` 700 `복사한 링크` + `b2` 주소 한 줄(스킴 뺌), 오른쪽 `b2` 700 `붙여넣기`. 칸과 같은 주소면 숨겨요 | 같은 값(`symbol:copy`) |
+
+### 다르게 한 것
+
+| 곳 | 이유 |
+|---|---|
+| 클립보드 읽는 때 | fo-mobile 은 링크 시트가 열릴 때 읽어요. Exact 는 사람이 누른 동작에서만 클립보드를 읽게 해서(`person-required`), 시트를 여는 `공고 링크` 칩 누름에서 읽어요. iOS 붙여넣기 허용 묻기는 같은 때 떠요 |
+| `+` 메뉴 | 이전 PR 의 `자료함에서 첨부`·`파일에서 고르기` 메뉴를 fo-mobile 처럼 자료 고르기 시트로 바꿨어요. 자료함에서 서류를 보내는 길(`보내기` → Bot 고르기)은 그대로예요 |
+| 시트 모양 | fo-mobile 은 내용 높이의 네이티브 시트예요. 여기는 다른 채팅 시트와 같은 `modal` 라우트라 화면 높이를 다 써요 |
+| 바꾸기를 띄우는 때 | fo-mobile 은 기다리는 카드에 자료 행이 있을 때만 목록을 미리 읽어요. 여기는 시트를 열 때 그 칸의 목록만 읽어요 |
+
+### 스크린샷
+
+390×844, Exact web 호스트, 가짜 push-be 로 찍었어요(시계가 테스트 시계라 `방금`, `D-14` 로 보여요). fo-mobile 은 네이티브 dev client 라 web 으로 띄울 수 없어 위 표처럼 코드·토큰으로 맞췄어요.
+
+| @멘션 묶음 | 초성 검색, 첫 항목 | 자료 고르기 | 링크 붙여넣기 |
+|---|---|---|---|
+| ![](chat-materials/light-mention.png) | ![](chat-materials/light-mention-search.png) | ![](chat-materials/light-pick.png) | ![](chat-materials/light-pick-paste.png) |
+| ![](chat-materials/dark-mention.png) | ![](chat-materials/dark-mention-search.png) | ![](chat-materials/dark-pick.png) | ![](chat-materials/dark-pick-paste.png) |
+
+| 카드의 `변경` | 어떤 자료로 바꿀까요? | 내 서류 | 링크를 붙여넣어 주세요 | 복사한 링크 |
+|---|---|---|---|---|
+| ![](chat-materials/light-change-card.png) | ![](chat-materials/light-change.png) | ![](chat-materials/light-change-docs.png) | ![](chat-materials/light-change-link.png) | ![](chat-materials/light-link-clip.png) |
+| ![](chat-materials/dark-change-card.png) | ![](chat-materials/dark-change.png) | ![](chat-materials/dark-change-docs.png) | ![](chat-materials/dark-change-link.png) | ![](chat-materials/dark-link-clip.png) |
+
+### iOS에서 확인할 것
+
+- [ ] `공고 링크` 칩을 누르면 iOS 붙여넣기 허용을 묻고, 허용하면 `복사한 링크` 카드가 떠요
+- [ ] 카드의 공고가 Push 앱을 열고, 앱이 없으면 웹 페이지를 열어요
+
 ## 파일과 문서 검토 (W6-2)
 
 | 무엇 | 파일 |
@@ -185,7 +240,7 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 | 프로필 변경 되돌리기 | `data/api/profile-changes.ts`, `domain/chat/reducer.ts`(`update_my_profile` → 되돌리기 줄), `ProfileUndo` |
 | 문서 검토 시트 `/bots/:botId/review` | `screens/chat/review.contract`, `domain/chat/review.ts` |
 
-- **파일에서 고르기**: `+` 메뉴 → 파일 선택 → `chatAttach` 가 이름·크기만 보고 입력창 위 칩(초안의 파일 하나)으로 둬요. fo-mobile `attachDraftFile` 처럼 파일을 고르면 다른 칩이 빠지고, 자료함 칩을 붙이면 파일이 빠져요. 파일은 메시지를 보낼 때 세션이 `POST sources` 로 올리고 `attachments: [{kind: 'file', id}]` 로 보내요(fo-mobile `withUpload`). 칩을 빼거나 보내지 않으면 아무것도 올라가지 않아 자료함에 남지 않아요. 올리기가 실패하면 실행이 끝나고 스레드에 `파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.`(400·415·422는 `올릴 수 없는 파일이에요…`, 413은 `16MB까지…`)가 남아요. 이름이 `.pdf/.docx/.txt/.md` 가 아니면 고를 때 `올릴 수 없는 파일이에요`, 16MB를 넘으면 `16MB까지 올릴 수 있어요` 알림이에요. 보내는 형식은 확장자에서 정해요(iOS가 `.md` 에 `text/x-markdown` 을 붙여도 push-be가 받는 `text/markdown` 으로).
+- **파일에서 고르기**: `+` → 자료 고르기 → `파일에서 고르기` → `chatAttach` 가 이름·크기만 보고 입력창 위 칩(초안의 파일 하나)으로 둬요. fo-mobile `attachDraftFile` 처럼 파일을 고르면 다른 칩이 빠지고, 자료함 칩을 붙이면 파일이 빠져요. 파일은 메시지를 보낼 때 세션이 `POST sources` 로 올리고 `attachments: [{kind: 'file', id}]` 로 보내요(fo-mobile `withUpload`). 칩을 빼거나 보내지 않으면 아무것도 올라가지 않아 자료함에 남지 않아요. 올리기가 실패하면 실행이 끝나고 스레드에 `파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.`(400·415·422는 `올릴 수 없는 파일이에요…`, 413은 `16MB까지…`)가 남아요. 이름이 `.pdf/.docx/.txt/.md` 가 아니면 고를 때 `올릴 수 없는 파일이에요`, 16MB를 넘으면 `16MB까지 올릴 수 있어요` 알림이에요. 보내는 형식은 확장자에서 정해요(iOS가 `.md` 에 `text/x-markdown` 을 붙여도 push-be가 받는 `text/markdown` 으로).
 - **본문 조립**: Exact에는 `FormData` 가 없어서 `kind=RESUME` 필드와 `file` 파트를 직접 써요. 머리·꼬리 사이에 파일 바이트가 들어가요. 합쳐서 4 MiB(URL·헤더 여유 64 KiB 뺌) 이하면 바이트로 보내고, 넘으면 `app:/tmp/upload/<id>.multipart` 에 머리 → 파일 → 꼬리 순서로 쓴 뒤 `exactBodyFrom` 으로 보내고 지워요. 4 MiB가 넘는 파일도 보낼 때만 디스크에서 스트리밍하고, 그 전에 `readFile` 로 한 번 JS에 읽어 본문 파일에 붙여요(최대 16 MiB, Hermes 힙 64 MiB 안).
 - **크기 상한 16MB (owner 확인 필요)**: fo-mobile·push-be는 20MB예요. Exact `readFile` 이 16 MiB까지만 돌려주고 `copyFile` 로는 이어 붙일 수 없어서, 본문 파일을 만들 수 있는 16 MiB까지로 낮췄어요. 같은 계정이어도 Push 앱에서 올라가던 16~20MB 파일이 push-bot에서는 `16MB까지 올릴 수 있어요 / 크기를 줄여서 다시 올려 주세요.` 로 막혀요. Exact에 "읽지 않고 이어 붙이기"나 `exactBodyFrom` 여러 조각이 생기면 20MB로 올려요(피드백 노트로 남겼어요).
 - **결과 파일**: 실행이 만든 파일(`file` 프레임) 카드에 `미리보기` 와 공유 버튼이 있어요. 둘 다 `saveFile("artifact", downloadUrl, name)` 로 `app:/cache/share/<id>/<이름>` 에 받고 `share(files=[path])` 를 열어요. `downloadUrl` 은 `/api/v1` 아래만 받아요(앱 grant가 API 주소만 열려 있어요).
@@ -215,7 +270,7 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 | 업로드 진행 | fo-mobile 자료함은 목록에 진행 막대 행을 그려요. 여기서는 `<이름> 올리는 중` 알림 줄이에요(Exact `exactUploadProgress` 는 iOS 검증 뒤에). 채팅은 fo-mobile처럼 보낼 때 올려서 따로 그리지 않아요 |
 | 자료함 `서류 올리기` | fo-mobile처럼 빈 목록 버튼과 `+` 메뉴 둘 다 `서류 가져오기`(파일에서 고르기 / Bot 채팅에서 새로 만들기)를 열어요. fo-mobile은 액션 시트, 여기서는 대화상자예요 |
 | 선택기 형식 거르기 | fo-mobile은 선택기가 PDF·Word·텍스트만 보여 줘요. Exact `accept` 에 문서 형식을 쓰려면 app.json `file_handlers` 로 앱을 그 파일의 "열기" 대상으로 등록해야 해서, 모든 파일을 보여 주고 이름으로 막아요 |
-| 채팅 `+` 메뉴 | fo-mobile `+` 는 자료 고르기 페이지예요(W6-1 범위). 여기서는 메뉴에 `자료함에서 첨부`, `파일에서 고르기` 둘이에요. `문서 검토`·`결과 받기` 자리는 지웠어요(둘 다 카드와 파일 카드에서 열려요) |
+| 채팅 `+` | fo-mobile 처럼 자료 고르기 시트예요(아래 "자료 고르기" 절). `문서 검토`·`결과 받기` 자리는 없어요(둘 다 카드와 파일 카드에서 열려요) |
 
 | 파일 카드 · 되돌리기 · 첨부 칩 (라이트) | 다크 | 받을 수 없는 파일 | 검토 시트 (라이트) | 검토 시트 (다크) |
 |---|---|---|---|---|
@@ -225,7 +280,7 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 
 web 화면 테스트는 `pick` 으로 파일 선택을 대신하고, 공유 시트와 `exactBodyTo` 는 web 테스트가 흉내 내지 못해서 소스 답(`answer source saveFile`)으로 대신했어요. iOS 빌드(Xcode 27.1)가 생기면 확인해요.
 
-- [ ] `+` → 파일에서 고르기가 문서 선택기를 열고, 고른 PDF가 칩이 되고, 보낼 때 `POST sources` 201 뒤 메시지가 나가요
+- [ ] `+` → 자료 고르기 → 파일에서 고르기가 문서 선택기를 열고, 고른 PDF가 칩이 되고, 보낼 때 `POST sources` 201 뒤 메시지가 나가요
 - [ ] 4 MiB 아래 파일이 바이트 본문으로, 4 MiB~16 MiB 파일이 `exactBodyFrom` 으로 `POST sources` 201을 받아요(staging). 한글 파일 이름이 서버에 그대로 저장돼요
 - [ ] 16 MiB 넘는 파일은 올리기 전에 `16MB까지 올릴 수 있어요` 알림이에요
 - [ ] 결과 파일 카드 `미리보기`·공유가 `exactBodyTo` 로 받고 공유 시트에 파일 이름 그대로 떠요(파일 앱 저장, 메일 첨부)
@@ -241,14 +296,14 @@ fo-mobile `9d2047a4` 의 `features/chat` 에서 옮겼어요(차이 조사 표 2
 
 | 항목 | fo-mobile (파일) | push-bot |
 |---|---|---|
-| 배너가 뜨는 때 | `hooks.ts useChatLimit`: 마지막 항목이 `FEATURE_DISABLED`·`INSUFFICIENT_CREDITS` 오류거나 `credits.used >= credits.total` | `threadOf` 의 `creditsOut`(마지막 항목) 또는 `chatCredits` 가 읽은 `GET billing` 의 `spentMicroCredits >= monthlyMicroCredits`. 채팅이 다시 보이거나 거절될 때 다시 읽어요 |
-| 배너 문구 | `header-state.ts creditBanner`: `사용량을 모두 썼어요`, 플랜이 FREE·PRO면 둘째 줄 `n월 n일에 채워져요`, 플랜을 모르면 첫 줄만 | `domain/chat/credits.ts creditBanner` 가 같은 규칙. `GET billing` 이 실패하면 첫 줄만 |
+| 배너가 뜨는 때 | `hooks.ts useChatLimit`: 마지막 항목이 `FEATURE_DISABLED`·`INSUFFICIENT_CREDITS` 오류거나 `credits.used >= credits.total` | `threadOf` 의 `creditsOut`(마지막 항목) 또는 `chatCredits` 가 읽은 `GET billing` 의 `spentMicroCredits >= monthlyMicroCredits`. 채팅이 다시 보이거나 거절될 때 다시 읽어요. 거절로 잠긴 입력창은 그 뒤 읽은 billing 의 플랜·월 한도·쓴 양이 나아졌을 때(`refusalCleared`) 풀려요. fo-mobile 은 새 항목이 올 때까지 잠겨 있어요 |
+| 배너 문구 | `header-state.ts creditBanner`: `사용량을 모두 썼어요`, 플랜이 FREE·PRO면 둘째 줄 `n월 n일에 채워져요`, 플랜을 모르면 첫 줄만 | `domain/chat/credits.ts creditBanner` 가 같은 규칙. `GET billing` 이 실패하면 리소스가 실패하고 마지막 배너를 그대로 둬요(삼키지 않아요). 처음부터 읽지 못하면 거절일 때만 첫 줄 배너 |
 | 배너 버튼 | FREE·PRO `플랜 업그레이드` → 플랜 화면, ULTRA `크레딧 구매` → 결제. `paymentsEnabled === false` 면 버튼 없음 | 같은 글자와 조건. 둘 다 `/me/plan` 으로 가요(앱 안 결제가 아직 없어서, 아래 "다른 곳") |
 | 배너 모양 | `CREDIT_BANNER_LAYOUT`: 가로 여백 16, 아래 7, `bg2`, 모서리 18, 패딩 10/10/14, 간격 10, `alert` 20 `t2`, 글자 `c1` 14/20, 버튼 높이 36·가로 14·모서리 18·`t1` 바탕에 `bg` 글자 700 | `CreditBannerView` 가 같은 값, `role="alert"` |
 | 배너가 있을 때 입력창 | `ComposerArea disabled`: 입력 막음, @ 목록 닫음 | `textarea disabled`, 보내기 막음, @ 목록 닫음 |
 | 사용량 오류 줄 | `errorView` 가 `hidden`: 스레드에 그리지 않아요 | 같음(`rowOf` 가 그 오류에 줄을 만들지 않아요) |
 | 머리 불빛 | `headerLightOf`: 크레딧 소진 `limit`, 실패한 턴이나 카드를 기다림 `error`, 끝에서 벗어난 동안 온 봇 말 `new`. `HeaderLamp`: 마스코트 오른쪽 위 -5, `bg` 링 15, 불빛 11, `new` 는 `green`, 나머지 `red`, 빛 8 | `lightOf` 가 같은 순서. `turnFailed` 는 마지막 사용자 말 뒤의 오류(업로드·`QUEUE_BUSY` 빼고)·실패한 도구·멈춤이 아닌 알림. 기다림은 실행 중 `waitingOn`, 카드에서 끝난 `awaiting`. 모양 값 같음 |
-| `FILES_READ_OFF` | `entries/read-off.tsx`: 봇 말풍선 안에 `READ_OFF_TEXT`(b1), 위 12 띄워 `Button sm secondary` 둘(`bg` 바탕), 간격 8. `서류 첨부` → 자료 고르기, `설정 열기` → 설정 | `ReadOffBubble`: 같은 글자와 값(버튼 높이 40·가로 14·`c1` 14 700, `radiusButtonSmIos`). `서류 첨부` → 자료함(입력창 `+` 의 `자료함에서 첨부` 와 같은 곳), `설정 열기` → `/me/settings` |
+| `FILES_READ_OFF` | `entries/read-off.tsx`: 봇 말풍선 안에 `READ_OFF_TEXT`(b1), 위 12 띄워 `Button sm secondary` 둘(`bg` 바탕), 간격 8. `서류 첨부` → 자료 고르기, `설정 열기` → 설정 | `ReadOffBubble`: 같은 글자와 값(버튼 높이 40·가로 14·`c1` 14 700, `radiusButtonSmIos`). `서류 첨부` → 이 채팅의 자료 고르기(`/bots/:botId/pick`, 입력창 `+` 와 같아요), `설정 열기` → `/me/settings` |
 | 기다리는 카드 줄 | `bot-chat-above.tsx`: `awaiting` 이면 입력창 위에 `확인을 기다리고 있어요`(approval)·`답을 기다리고 있어요`(choice), 마스코트 `help`, 글자 `orange`, 줄이 뜬 때부터 초 | `statusOf` 가 같은 글자, 상태 줄이 `awaiting` 일 때도 떠요. 꼬리 초는 0부터 세요 |
 | 표 열 폭 | `table-columns.ts tableColumns` + `textWidth`(글꼴 폭 표, 넓은 글자 0.92em, 자간 -0.02em): 들어가면 내용 폭과 마지막 열이 나머지, 넘치면 비율로 나누되 가장 긴 낱말보다 좁히지 않아요 | `domain/chat/table-columns.ts` 가 같은 표와 계산. Contract 에는 글자 폭을 재는 수단이 없어서 390pt 화면의 표 폭 278pt 로 계산한 비율(%)을 `th`·`td` `width` 로 줘요 |
 

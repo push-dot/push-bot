@@ -2,12 +2,14 @@
 // run works, and the glass composer. The stream lives in `chat`; every action that changes the run bumps `step`.
 use h2, h3, b1, b2, c1, c2, radiusSm from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
-use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, ReviewLine, ChangeView from "./shapes.contract"
+use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView from "./shapes.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
-use SavedFile, Uploaded from "../../components/files/shapes.contract"
+use SavedFile from "../../components/files/shapes.contract"
 use Reply from "../bots/shapes.contract"
 use A2uiEffect, A2uiEdit from "../../components/a2ui/shapes.contract"
+// Unused in the view: the `use` links @exact/clipboard, whose readText the 복사한 링크 chip calls (screens/chat/sources.ts).
+use ClipboardItem from "@exact/clipboard"
 
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 
@@ -71,6 +73,7 @@ component ChatRowView
     changeState: string
     undoBusy: bool
     undo: action
+    attach: action
     open: action
   view
     if r.kind == "user"
@@ -84,7 +87,7 @@ component ChatRowView
     else if r.kind == "queued"
       QueuedBubble(row=r)
     else if r.kind == "readOff"
-      ReadOffBubble(row=r, open=open)
+      ReadOffBubble(row=r, attach=attach, open=open)
     else
       NoticeBubble(row=r)
 
@@ -123,11 +126,16 @@ component ChatScreen
   mutation removed as shape Reply then afterRemove
   mutation unstaged as shape Done refreshes staged
   mutation quickSent as shape Done then afterQuick
+  mutation copied as shape Done
   mutation mentioned as shape Mentioned then afterMention
   resource mention = chatMentions(draft) as shape MentionView else empty()
-  mutation attached as shape Uploaded then afterAttach
+  mutation taken as shape Mentioned then afterTake
   mutation saved as shape SavedFile then afterSave
   mutation reviewOpened as shape Done then afterReview
+  mutation postingLinked as shape PostingLink then afterPostingLink
+  mutation changeOpened as shape Done then afterChangeOpen
+  mutation converted as shape Converted then afterConvert
+  state postingWeb = ""
   state alertTitle = ""
   state alertBody = ""
   state shareError = ""
@@ -142,7 +150,8 @@ component ChatScreen
   derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
   // fo-mobile useChatLimit: spent credits, or a send refused for them, show the banner and lock the composer.
-  derive limitOut = view.creditsOut or credits.spent
+  // fo-mobile useChatLimit: spent credits, or a refused send until the plan read after it shows more room.
+  derive limitOut = credits.spent or (view.creditsOut and not credits.cleared)
   derive light = lightOf(limitOut, view.failed, unseen)
   derive canSend = draft.trim() != "" and not pending(sent) and not limitOut
   derive stopping = pending(stopped)
@@ -221,6 +230,37 @@ component ChatScreen
       review(e.lines.map(l => ReviewLine(sign=l.sign, text=l.text)))
     else if e.type == "share"
       shareDocument(e.documentId, e.name)
+    else if e.type == "openPosting"
+      send postingLinked = chatPostingLink(e.postingId)
+    else if e.type == "change"
+      send changeOpened = chatChangeOpen(botId, e.text)
+    else if e.type == "convert"
+      // fo-mobile useSurfaceActions convert: no sheet, the profile is made at once and opened; a second press waits for the first.
+      if not pending(converted)
+        send converted = chatConvert(e.documentId)
+  action afterConvert
+    match converted
+      case some(c)
+        if c.ok
+          open(path("material", "document", c.documentId))
+        else
+          alert("지원용 프로필을 만들지 못했어요", "잠시 뒤에 다시 해 주세요.")
+      case none
+        alertTitle = alertTitle
+  action afterChangeOpen
+    sheetOpened = true
+    open(path("chatChange", botId, "menu"))
+  // fo-mobile opens the posting screen; this app has none, so the Push app opens it, else its web page (as the profile's posting row).
+  action afterPostingLink
+    match postingLinked
+      case some(l)
+        postingWeb = l.webUrl
+        openURL(l.appUrl, "chat-opener")
+      case none
+        postingWeb = ""
+  action postingOpened(result: string)
+    if result == "failed"
+      openURL(postingWeb)
   action afterSend
     if view.sending
       step = step + 1
@@ -228,6 +268,12 @@ component ChatScreen
     send flushed = chatFlush(botId)
   action reloadStaged
     refresh staged
+  action afterTake
+    match taken
+      case some(m)
+        draft = m.draft
+      case none
+        draft = draft
   action stop
     if not stopping
       send stopped = chatStop(botId)
@@ -246,6 +292,7 @@ component ChatScreen
   action afterSheet
     sheetOpened = false
     step = step + 1
+    send taken = chatDraftTake(botId, draft)
   action loadOlder
     if older.hasMore and current(older)
       pages = pages + 1
@@ -297,6 +344,8 @@ component ChatScreen
         quickFailed = false
         send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "")
     else
+      // The press reads the clipboard for the link sheet's 복사한 링크 chip: only a person's press may read it.
+      send copied = chatReadClipboard(botId, key)
       // The sheet may send the first message: afterSheet reads the run it left when this chat shows again.
       sheetOpened = true
       open(path("quickStart", botId, key))
@@ -313,8 +362,8 @@ component ChatScreen
     // An @ joins the draft after a space, unless the draft is empty or already ends in one (fo-mobile startMention).
     draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
     focus("composer")
-  action pickMention(id: string, title: string)
-    send mentioned = chatMention(botId, id, title, draft)
+  action pickMention(kind: string, id: string, title: string)
+    send mentioned = chatMention(botId, kind, id, title, draft)
   action afterMention
     match mentioned
       case some(m)
@@ -330,24 +379,10 @@ component ChatScreen
   action afterUndo
     if undoError != ""
       alert("되돌리지 못했어요", undoError)
-  // 파일에서 고르기 (fo-mobile useAttachFile): the picked file waits as the draft's one file and goes up with its message.
-  action pickFile
-    showPicker("attach-input")
-  action picked(files: Picked[])
-    match files.at(0)
-      case some(f)
-        send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
-      case none
-        refresh staged
-  action afterAttach
-    match attached
-      case some(u)
-        if u.ok
-          refresh staged
-        else
-          alert(u.errorTitle, u.errorBody)
-      case none
-        refresh staged
+  // fo-mobile's `+` opens 자료 고르기 (screens/chat/material-pick.contract): what it picks joins the draft, a file waits as the draft's one file.
+  action attach
+    sheetOpened = true
+    open(path("chatPick", botId))
   action alert(title: string, body: string)
     alertTitle = title
     alertBody = body
@@ -424,7 +459,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding="16px 20px 0" testId="transcript"
             for r in rows key=r.id
               column margin-bottom=18
-                ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, open=open)
+                ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open)
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4
               button press=toEnd pointer-events="auto" display="flex" flex-direction="row" align-items="center" gap=6 height=40 padding="0 16px" border-radius=999 border="1px solid push.line" backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="chat-new-pill"
@@ -441,7 +476,7 @@ component ChatScreen
       if limitOut and credits.text != ""
         CreditBannerView(banner=credits, go=open(path("plan")))
       else if limitOut
-        CreditBannerView(banner=CreditBanner(spent=true, text="사용량을 모두 썼어요", label=""), go=open(path("plan")))
+        CreditBannerView(banner=CreditBanner(spent=true, text="사용량을 모두 썼어요", label="", cleared=false), go=open(path("plan")))
       if actionError != ""
         text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       column gap=8 padding="0 12px 6px"
@@ -457,18 +492,20 @@ component ChatScreen
         if mention.open and not limitOut
           column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" testId="mention-list"
             scroll padding=8
-              text "북마크 공고" class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
               if mention.empty != ""
                 text mention.empty class=b2 color="push.t3" padding=10 testId="mention-empty"
-              for m in mention.items key=m.id
-                button press=pickMention(m.id, m.title) aria-label=`북마크 공고, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left"
-                  column width=36 height=36 flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
-                    text m.mark class=b2 font-weight=800 color="push.onFill"
-                  column flex=1 min-width=0
-                    text m.title class=b2 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                    text m.sub class=c2 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+              for g in mention.groups key=g.title
+                text g.title class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
+                for m in g.items key=m.id
+                  button press=pickMention(m.kind, m.id, m.title) aria-label=`${g.title}, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left" background-color=(m.id == mention.firstId ? "push.fill" : "transparent")
+                    if m.kind == "posting"
+                      column width=36 height=36 flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
+                        text m.mark class=b2 font-weight=800 color="push.onFill"
+                    column flex=1 min-width=0
+                      text m.title class=b2 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                      text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
         row align-items="flex-end" padding=4 border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
-          button popovertarget="attach-menu" aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
+          button press=attach aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"
               image "symbol:add" color="push.t1"
           textarea id="composer" value=draft input=edit disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex=1 min-width=0 padding="10px 4px" font-size=17 line-height="24px" letter-spacing=-0.34 color="push.t1" testId="composer"
@@ -495,12 +532,7 @@ component ChatScreen
         else
           button press=askDelete popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-delete" padding="12px 16px"
             text "삭제" class=b1 color="push.red"
-      column id="attach-menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="attach-menu"
-        button press=open("/materials") popovertarget="attach-menu" popovertargetaction="hide" testId="attach-materials" padding="12px 16px"
-          text "자료함에서 첨부" class=b1
-        button press=pickFile popovertarget="attach-menu" popovertargetaction="hide" disabled=pending(attached) testId="attach-file" padding="12px 16px"
-          text "파일에서 고르기" class=b1
-      input type="file" id="attach-input" change=picked display="none" aria-label="첨부할 파일" testId="attach-input"
+      column id="chat-opener" change=postingOpened display="none"
       dialog id="chat-alert" role="alertdialog" aria-label=alertTitle
         text alertTitle role="heading" aria-level=2 class=h3 testId="chat-alert-title"
         text alertBody testId="chat-alert-body"

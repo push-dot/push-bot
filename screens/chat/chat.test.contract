@@ -72,16 +72,17 @@ test "a 401 while resuming renews the session and reattaches at once"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "token", "text": "첫 줄", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
     fail "connection lost" after 50
-  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=1" with 401 {"error": {"code": "UNAUTHORIZED", "message": "expired"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=1" with 401 {"error": {"code": "UNAUTHORIZED", "message": "expired"}} after 10
   type "composer" "길게 써 줘"
   tap "composer-send"
   clock data
   clock +50
-  clock +1000
-  clock data
+  // The second-later resume picks the 401 as it starts (`after 10`). Its renewed reattach, the next request, must get the 200.
+  clock +1001
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=1" with 200
     event {"type": "token", "text": " 다시", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  clock +10
   clock +1
   clock data
   expect text "bot-j1:1" == "첫 줄 다시"
@@ -230,7 +231,7 @@ test "a material staged in the materials tab shows above the composer"
   clock data
   expect text "staged-document-d1" == "이력서"
   expect tree has "unstage-document-d1"
-  expect tree has "attach-materials"
+  expect tree has "composer-attach"
 
 test "a chat opened at a message loads older pages until that message is in the thread"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript?limit=30&cursor=c1" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-11-01T00:00:00Z", "user": {"messageId": "m1", "text": "예전 질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "예전 답", "seq": 1, "at": "2026-11-01T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "예전 답", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -461,6 +462,66 @@ test "answering a card closes it at once, a 202 follows the resumed run, and the
   expect tree missing "chat-status"
   expect tree has "a2ui-root-on-ready"
 
+test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a pasted link and 전체 보기 each lead back to the draft"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "a.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}, {"id": "s2", "fileName": "b.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}, {"id": "s3", "fileName": "c.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}, {"id": "s4", "fileName": "d.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "00000000-0000-4000-8000-00000000c0de", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이대로 분석을 시작할까요?", "choices": [{"id": "ready", "label": "시작하기", "recommended": true}, {"id": "doc", "label": "포트폴리오.pdf", "change": true}], "detail": "공고와 이력서를 비교해요."}], "answer": "pick", "open": {"path": "/open"}, "picked": {"path": "/picked"}, "selected": {"path": "/selected"}}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "status", "text": "답을 기다려요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "00000000-0000-4000-8000-00000000c0de", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "choice", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "분석해 줘"
+  tap "composer-send"
+  clock data
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  expect text "change-title" == "어떤 자료로 바꿀까요?"
+  expect text "change-message" == "포트폴리오"
+  tap "change-docs"
+  clock data
+  clock settle
+  expect text "change-title" == "내 서류"
+  expect tree has "change-s3"
+  expect tree missing "change-s4"
+  tap "change-s2"
+  clock data
+  clock settle
+  expect text "composer" == "b"
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  tap "change-bookmarks"
+  clock data
+  clock settle
+  expect text "change-message" == "북마크한 공고가 아직 없어요"
+  tap "sheet-close"
+  clock settle
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  tap "change-link"
+  clock data
+  clock settle
+  expect disabled "change-insert"
+  type "change-url" "https://github.com/me"
+  tap "change-insert"
+  clock data
+  clock settle
+  expect text "composer" == "b https://github.com/me"
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  tap "change-docs"
+  clock data
+  clock settle
+  tap "change-all"
+  clock data
+  clock settle
+  expect tree has "pick-sheet"
+  expect tree has "pick-s4"
+
 test "a refused answer opens the card again with fo-mobile's error text and the card answers again"
   at "/bots/b1"
   clock data
@@ -628,6 +689,20 @@ test "the link sheet takes an address and sends it with the hub profile"
   clock settle
   expect text "user-local-1" == "https://toss.im/jobs/1 공고에 맞춰 허브 프로필을 고쳐 주세요"
 
+test "the link sheet offers the copied address as a 붙여넣기 chip, and pasting it hides the chip"
+  answer source chatCopiedLink with {"url": "https://toss.im/jobs/2", "label": "toss.im/jobs/2"}
+  at "/bots/b1"
+  clock data
+  tap "chip-link"
+  clock data
+  clock settle
+  expect sent chatReadClipboard.1 == "link"
+  expect text "qs-paste-url" == "toss.im/jobs/2"
+  expect enabled "qs-go"
+  tap "qs-paste"
+  expect text "qs-url" == "https://toss.im/jobs/2"
+  expect tree missing "qs-paste"
+
 test "a quick start whose lists fail says so"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks" with 500 {"error": {"code": "INTERNAL", "message": "down"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/posting-views" with 500 {"error": {"code": "INTERNAL", "message": "down"}}
@@ -642,15 +717,18 @@ test "a quick start whose lists fail says so"
   clock data
   expect tree has "qs-item-p1"
 
-test "an @ lists the bookmarked postings, filters as it is typed, and a pick attaches the posting"
+test "an @ lists postings, files and links, searches 초성, and a picked file goes in as its title only"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks" with 200 {"data": [{"id": "p1", "company": "토스", "title": "백엔드", "location": "서울"}, {"id": "p2", "company": "당근", "title": "디자이너", "location": "서울"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "카카오 자소서.pdf", "size": 120400, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links?limit=100" with 200 {"data": [{"id": "l1", "title": "내 깃허브", "url": "https://github.com/me", "kind": "github"}], "page": {"nextCursor": null, "hasMore": false}}
   at "/bots/b1"
   clock data
   tap "composer-mention"
   clock data
   expect text "composer" == "@"
   expect tree has "mention-p1"
-  expect tree has "mention-p2"
+  expect tree has "mention-s1"
+  expect tree has "mention-l1"
   type "composer" "@디자"
   clock data
   expect tree missing "mention-p1"
@@ -664,6 +742,15 @@ test "an @ lists the bookmarked postings, filters as it is typed, and a pick att
   clock data
   expect text "composer" == "이 공고 @백엔드 "
   expect text "staged-posting-p1" == "백엔드"
+  expect tree missing "mention-list"
+  type "composer" "이 공고 @백엔드 @ㅋㅋㅇ"
+  clock data
+  expect tree missing "mention-p2"
+  expect tree has "mention-s1"
+  tap "mention-s1"
+  clock data
+  expect text "composer" == "이 공고 @백엔드 @카카오 자소서 "
+  expect tree missing "staged-file-s1"
   expect tree missing "mention-list"
 
 test "the match sheet adds a condition chip, then sends the search"
@@ -720,6 +807,27 @@ test "a send refused for spent credits shows fo-mobile's banner, lights the lamp
   tap "chat-credit-action"
   clock data
   expect tree has "title-me-plan"
+  back
+  clock data
+  expect disabled "composer"
+
+test "a plan raised after a refusal opens the composer again when the chat shows"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 599000, "creditsRefillAt": "2026-12-31T03:00:00Z", "paymentsEnabled": true}}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "error", "error": {"code": "INSUFFICIENT_CREDITS", "message": "no credits"}, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+  type "composer" "공고 봐 줘"
+  tap "composer-send"
+  clock data
+  expect disabled "composer"
+  tap "chat-credit-action"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 6000000, "spentMicroCredits": 599000, "creditsRefillAt": "2026-12-31T03:00:00Z"}}
+  back
+  clock data
+  expect enabled "composer"
+  expect tree missing "chat-credit-banner"
 
 test "spent credits show the banner when the chat opens, and ULTRA offers credits that open the plan screen"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 600000, "spentMicroCredits": 600000, "creditsRefillAt": "2026-12-31T03:00:00Z"}}
@@ -750,10 +858,12 @@ test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
   clock data
   expect tree has "title-me-settings"
 
-test "서류 첨부 in the read-off bubble opens the materials tab"
+test "서류 첨부 in the read-off bubble opens 자료 고르기 for this chat"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
   tap "read-off-attach-err-j1:1"
   clock data
-  expect state nav.tab == "materials"
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "pick-sheet"

@@ -147,13 +147,14 @@ component NoticeBubble
 component ReadOffBubble
   props
     row: ChatRow
+    attach: action
     open: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(row.live) transform-origin="right bottom" testId=`read-off-${row.id}`
         text row.text class=b1 white-space="pre-wrap" testId=`read-off-text-${row.id}`
         row gap=8 margin-top=12
-          button press=open("/materials") min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
+          button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
             text "서류 첨부" class=c1 font-size=14 font-weight=700 color="push.t1"
           button press=open(path("settings")) min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-settings-${row.id}`
             text "설정 열기" class=c1 font-size=14 font-weight=700 color="push.t1"
