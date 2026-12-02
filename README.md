@@ -48,7 +48,7 @@ screens/<기능>/
   <기능>.test.contract  이 기능의 화면 테스트
   *.contract            화면들
 components/             여러 화면이 쓰는 뷰 (screen-title.contract)
-  files/                파일 받기·올리기 소스 saveFile, uploadFile
+  files/                파일 받기·올리기 소스 saveFile, uploadFile. chat·materials·me가 쓰고 screens/materials/sources.ts 가 펼쳐요
   a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (components/a2ui/README.md)
 theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
 domain/                 순수 TS + *.test.ts

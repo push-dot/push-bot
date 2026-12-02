@@ -1,12 +1,16 @@
-export type StagedAttachment = { kind: string; id: string; title: string }
+import type { Picked } from '../domain/files'
+
+/** A material, or (kind `picked`) a file picked in the chat, which goes up only when the message is sent. */
+export type StagedAttachment = { kind: string; id: string; title: string; file?: Picked }
 
 // Materials picked in the materials tab wait here for the chat that opens next (fo-mobile's `attach`).
 // Kept in memory on purpose: a staged pick is not worth surviving a launch.
 export const createAttachmentStage = () => {
   const byBot = new Map<string, StagedAttachment[]>()
   return {
+    // fo-mobile attachDraftFile / attachDraftChip: a picked file replaces what was staged, and a material drops a picked file.
     stage: (botId: string, attachment: StagedAttachment) => {
-      const kept = (byBot.get(botId) ?? []).filter((a) => !(a.kind === attachment.kind && a.id === attachment.id))
+      const kept = attachment.file ? [] : (byBot.get(botId) ?? []).filter((a) => !a.file && !(a.kind === attachment.kind && a.id === attachment.id))
       byBot.set(botId, [...kept, attachment])
     },
     peek: (botId: string): StagedAttachment[] => byBot.get(botId) ?? [],

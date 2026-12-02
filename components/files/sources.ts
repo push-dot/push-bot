@@ -1,9 +1,9 @@
-import type { Result, Sources, Storage, Store } from '../../app.contract.d.ts'
+import type { Result, Sources, Store } from '../../app.contract.d.ts'
 import { createFiles, type ShareTarget } from '../../data/files'
 import { API_BASE_URL, servicesFor } from '../../data/runtime'
-import { type UploadedSource, uploadSource } from '../../data/upload/source'
+import { type UploadFs, uploadSource } from '../../data/upload/source'
 import { DomainError } from '../../domain/errors'
-import { type Picked, refusalOf, type ShareKind, shareErrorOf, UPLOAD_COPY, type UploadPurpose } from '../../domain/files'
+import { type Picked, refusalOf, type ShareKind, shareErrorOf, type UploadPurpose, uploadFailureOf } from '../../domain/files'
 
 // Unique across launches: app:/cache keeps what an earlier launch left.
 let counter = 0
@@ -30,20 +30,14 @@ const targetOf = (kind: ShareKind, ref: string, name: string, photo: boolean): S
 
 const codeOf = (e: unknown) => (e instanceof DomainError ? e.failure.code : '')
 
-export type UploadReply = { ok: boolean; id: string; name: string; errorTitle: string; errorBody: string; source: UploadedSource | null }
+/** One picked file up to `POST sources`, answering the new source's id: the chat sends it with its message. */
+export const uploadSourceId = async (store: Parameters<typeof servicesFor>[0], fs: UploadFs, picked: Picked) =>
+  (await uploadSource({ api: servicesFor(store).api, fs, boundary: () => `pushbot${nextId()}`, nextId }, picked)).id
 
-/** One picked file up to `POST sources`, or why it did not go: the chat's attach and the materials tab's upload. */
-export const uploadPicked = async (store: Store, storage: Storage, purpose: UploadPurpose, picked: Picked): Promise<UploadReply> => {
+/** Whether a picked file may go up, in the words fo-mobile alerts with (empty when it may). */
+export const refusalReply = (purpose: UploadPurpose, picked: Picked): Result<'uploadFile'> => {
   const refusal = refusalOf(picked, purpose)
-  if (refusal) return { ok: false, id: '', name: picked.name, errorTitle: refusal.title, errorBody: refusal.body, source: null }
-  try {
-    const source = await uploadSource({ api: servicesFor(store).api, fs: storage.fs, boundary: () => `pushbot${nextId()}`, nextId }, picked)
-    return { ok: true, id: source.id, name: picked.name, errorTitle: '', errorBody: '', source }
-  } catch (e) {
-    const tooBig = e instanceof DomainError && e.failure.status === 413
-    const copy = tooBig ? UPLOAD_COPY.tooBig : UPLOAD_COPY.failed
-    return { ok: false, id: '', name: picked.name, errorTitle: copy.title, errorBody: copy.body, source: null }
-  }
+  return { ok: refusal === null, id: '', name: picked.name, errorTitle: refusal?.title ?? '', errorBody: refusal?.body ?? '' }
 }
 
 export const filesSources = {
@@ -58,8 +52,16 @@ export const filesSources = {
       return { ok: false, path: '', name, errorTitle: error.title, errorBody: error.body }
     }
   },
+  // The materials tab's 서류 올리기: the file goes up when picked (fo-mobile useUpload).
   uploadFile: async ([purpose, path, name, type, size], store, storage): Promise<Result<'uploadFile'>> => {
-    const { source: _, ...reply } = await uploadPicked(store, storage, purpose as UploadPurpose, { path, name, type, size })
-    return reply
+    const picked = { path, name, type, size }
+    const refused = refusalReply(purpose as UploadPurpose, picked)
+    if (!refused.ok) return refused
+    try {
+      return { ...refused, id: await uploadSourceId(store, storage.fs, picked) }
+    } catch (e) {
+      const copy = uploadFailureOf(e instanceof DomainError ? e.failure.status : 0, purpose as UploadPurpose)
+      return { ...refused, ok: false, errorTitle: copy.title, errorBody: copy.body }
+    }
   },
 } satisfies Partial<Sources>

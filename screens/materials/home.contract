@@ -68,11 +68,16 @@ component MaterialsHome
     if lib.action == "link"
       open("/materials/link")
     else if lib.action == "upload"
-      showPicker("material-input")
+      showModal("import-menu")
     else if lib.action == "browse"
       webUrl = lib.webUrl
       openURL(lib.appUrl, "opener")
-  // 서류 올리기 (fo-mobile pickResume): one PDF or Word file into `POST sources`, then the list again.
+  // 서류 올리기 (fo-mobile useMaterialAdd → showImportMenu): 서류 가져오기 offers a file or a Bot chat that makes one.
+  action askImport
+    showModal("import-menu")
+  action pickDoc
+    showPicker("material-input")
+  // 파일에서 고르기 (fo-mobile pickResume, useUpload): one PDF or Word file into `POST sources`, then the list again.
   action pickedDoc(files: Picked[])
     match files.at(0)
       case some(f)
@@ -80,7 +85,7 @@ component MaterialsHome
           uploading = f.name
           send uploaded = uploadFile("material", f.path, f.name, f.type, f.size)
       case none
-        uploading = uploading
+        refresh lib
   action afterUpload
     uploading = ""
     match uploaded
@@ -166,6 +171,17 @@ component MaterialsHome
         button role="menuitem" press=open("/materials/link") popovertarget="add-menu" popovertargetaction="hide" testId="add-link"
           image "symbol:link"
           text "링크 추가"
+        button role="menuitem" press=askImport popovertarget="add-menu" popovertargetaction="hide" testId="add-upload"
+          image "symbol:share"
+          text "서류 올리기"
+      dialog id="import-menu" role="alertdialog" aria-label="서류 가져오기"
+        text "서류 가져오기" role="heading" aria-level=2 class=h3 testId="import-title"
+        button press=pickDoc commandfor="import-menu" command="close" testId="import-file"
+          text "파일에서 고르기"
+        button press=open("/materials/create-bot") commandfor="import-menu" command="close" testId="import-bot"
+          text "Bot 채팅에서 새로 만들기"
+        button commandfor="import-menu" command="close" testId="import-cancel"
+          text "취소"
       dialog id="remove" role="alertdialog" aria-label=aimedAsk
         text "30일 뒤 완전히 지워져요."
         button press=confirmRemove destructive=true commandfor="remove" command="close" testId="remove-confirm"

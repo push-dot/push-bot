@@ -24,6 +24,7 @@ export class UnsupportedDownload extends Error {}
 // fo-mobile `artifactResponse`: a downloadUrl is relative to /api/v1 or an absolute URL under it.
 // shortcut: another origin is refused, as the app's net.fetch grant names only the API; grant it if push-be ever links one.
 export const apiPathOf = (downloadUrl: string, apiBase: string) => {
+  if (downloadUrl.trim() === '') throw new UnsupportedDownload('no download url')
   const base = new URL(apiBase)
   const basePath = base.pathname.replace(/\/+$/, '')
   const absolute = /^[a-z][a-z\d+.-]*:/i.test(downloadUrl)

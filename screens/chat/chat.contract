@@ -99,7 +99,6 @@ component ChatScreen
   mutation attached as shape Uploaded then afterAttach
   mutation saved as shape SavedFile then afterSave
   mutation reviewOpened as shape Done then afterReview
-  state attaching = ""
   state alertTitle = ""
   state alertBody = ""
   state shareError = ""
@@ -111,6 +110,7 @@ component ChatScreen
   derive undoIds = rows.filter(r => r.undo != "").map(r => r.undo)
   resource changes = profileChanges(undoIds) as shape ChangeView[] else empty()
   mutation undone as shape ChangeView refreshes changes then afterUndo
+  derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
   derive canSend = draft.trim() != "" and not pending(sent)
   derive stopping = pending(stopped)
@@ -296,24 +296,18 @@ component ChatScreen
     if not pending(undone)
       send undone = undoProfileChange(changeId)
   action afterUndo
-    match undone
-      case some(v)
-        if v.error != ""
-          alert("되돌리지 못했어요", v.error)
-      case none
-        alertTitle = alertTitle
-  // 파일에서 고르기 (fo-mobile useAttachFile): the picked file goes up now and waits as a staged chip.
+    if undoError != ""
+      alert("되돌리지 못했어요", undoError)
+  // 파일에서 고르기 (fo-mobile useAttachFile): the picked file waits as the draft's one file and goes up with its message.
   action pickFile
     showPicker("attach-input")
   action picked(files: Picked[])
     match files.at(0)
       case some(f)
-        attaching = f.name
         send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
       case none
-        attaching = ""
+        refresh staged
   action afterAttach
-    attaching = ""
     match attached
       case some(u)
         if u.ok
@@ -413,17 +407,13 @@ component ChatScreen
       if actionError != ""
         text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       column gap=8 padding="0 12px 6px"
-        if staged.items.length > 0 or attaching != ""
+        if staged.items.length > 0
           row flex-wrap="wrap" gap=8 testId="chat-staged"
             for a in staged.items key=a.key
               row align-items="center" gap=6 height=40 padding="0 10px 0 14px" border-radius=12 background-color="push.card" box-shadow="push.shadow.glass" max-width="100%"
                 text a.title class=c1 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`staged-${a.key}`
                 button press=unstage(a.key) aria-label=`${a.title} 첨부 빼기` width=28 height=28 border-radius=14 testId=`unstage-${a.key}`
                   image "symbol:close"
-            if attaching != ""
-              row align-items="center" gap=6 height=40 padding="0 14px" border-radius=12 background-color="push.card" box-shadow="push.shadow.glass" max-width="100%" aria-busy=true testId="chat-attaching"
-                progress aria-label="올리는 중" width=16 height=16
-                text attaching class=c1 font-weight=600 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
         if rows.length == 0 and not working and draft == ""
           QuickChips(botKind=head.kind, pick=quick)
         if mention.open

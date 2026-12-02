@@ -1,5 +1,4 @@
 import type { Answer, Overlay, Sources } from './app.contract.d.ts'
-import { filesSources } from './components/files/sources'
 import { API_ORIGIN } from './data/runtime'
 import { applicationsSources } from './screens/applications/sources'
 import { authSources } from './screens/auth/sources'
@@ -26,7 +25,6 @@ const sources: Sources = {
   ...materialsSources,
   ...applicationsSources,
   ...meSources,
-  ...filesSources,
 }
 
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native)

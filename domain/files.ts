@@ -8,8 +8,9 @@ export type UploadPurpose = 'chat' | 'material'
 
 const MB = 1024 * 1024
 
-// shortcut: fo-mobile takes 20 MB, but Exact's `readFile` answers at most 16 MiB and the multipart body has to be
-// read to be framed; raise this when Exact can append one file to another without reading it.
+// shortcut: fo-mobile and push-be take 20 MB, but Exact's `readFile` answers at most 16 MiB (reference.md, copyFile)
+// and the multipart body has to be read to be framed; raise this to 20 MB when Exact can append one app file to
+// another without reading it, or take a list of parts in `exactBodyFrom` (Exact feedback note, 2026-12-03).
 export const MAX_UPLOAD_BYTES = 16 * MB
 
 const NAMES: Record<UploadPurpose, RegExp> = {
@@ -28,7 +29,8 @@ const MIME_BY_EXT: Record<string, string> = {
   md: 'text/markdown',
 }
 
-export const mimeOf = (p: Picked) => p.type || MIME_BY_EXT[p.name.split('.').pop()?.toLowerCase() ?? ''] || 'application/octet-stream'
+// The name decides first: it passed the name check, and push-be refuses a type outside its list (iOS may say text/x-markdown).
+export const mimeOf = (p: Picked) => MIME_BY_EXT[p.name.split('.').pop()?.toLowerCase() ?? ''] || p.type || 'application/octet-stream'
 
 export const UPLOAD_COPY = {
   rejected: { title: '올릴 수 없는 파일이에요', chat: 'PDF, Word, 텍스트 파일만 올릴 수 있어요.', material: 'PDF, Word 파일만 올릴 수 있어요.' },
@@ -37,6 +39,17 @@ export const UPLOAD_COPY = {
 } as const
 
 export type UploadRefusal = { title: string; body: string }
+
+export type UploadFailure = 'tooBig' | 'rejected' | 'failed'
+
+/** Why push-be did not take an upload: too large (413), a type it refuses (400, 415, 422), or anything else. */
+export const uploadFailureKind = (status: number): UploadFailure =>
+  status === 413 ? 'tooBig' : status === 400 || status === 415 || status === 422 ? 'rejected' : 'failed'
+
+export const uploadFailureOf = (status: number, purpose: UploadPurpose): UploadRefusal => {
+  const kind = uploadFailureKind(status)
+  return kind === 'rejected' ? { title: UPLOAD_COPY.rejected.title, body: UPLOAD_COPY.rejected[purpose] } : UPLOAD_COPY[kind]
+}
 
 /** Why a picked file cannot go up, or null when it can. */
 export const refusalOf = (p: Picked, purpose: UploadPurpose): UploadRefusal | null => {
@@ -55,12 +68,33 @@ export const DOCUMENT_NOT_FINALIZED = 'DOCUMENT_NOT_FINALIZED'
 
 export const pdfName = (name: string) => `${name.replace(/\.(pdf|docx?|hwpx?|txt|md)$/i, '')}.pdf`
 
-/** A file name safe to put in an app path: the share sheet shows it, so keep the person's words. */
-export const fileNameOf = (name: string) =>
-  name
-    .replace(/[/\\\0]/g, '_')
-    .replace(/^\.+/, '')
-    .trim() || 'file'
+const MAX_NAME_BYTES = 200
+
+const cutToBytes = (text: string, max: number) => {
+  const encoder = new TextEncoder()
+  let out = ''
+  for (const ch of text) {
+    if (encoder.encode(out + ch).length > max) break
+    out += ch
+  }
+  return out
+}
+
+/** A file name safe to put in an app path: the share sheet shows it, so keep the person's words, cut under the
+ * 255-byte name limit with its extension kept. */
+export const fileNameOf = (name: string) => {
+  const unsafe = (c: string) => c === '/' || c === '\\' || c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127
+  const safe =
+    [...name]
+      .map((c) => (unsafe(c) ? '_' : c))
+      .join('')
+      .replace(/^\.+/, '')
+      .trim() || 'file'
+  if (new TextEncoder().encode(safe).length <= MAX_NAME_BYTES) return safe
+  const dot = safe.lastIndexOf('.')
+  const ext = dot > 0 && safe.length - dot <= 10 ? safe.slice(dot) : ''
+  return `${cutToBytes(safe.slice(0, safe.length - ext.length), MAX_NAME_BYTES - ext.length)}${ext}`
+}
 
 export type ShareKind = 'artifact' | 'source' | 'profile' | 'document'
 

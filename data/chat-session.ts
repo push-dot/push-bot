@@ -14,8 +14,10 @@ import {
   STREAM_ERROR,
   type ThreadView,
   threadOf,
+  UPLOAD_ERROR,
 } from '../domain/chat'
 import { DomainError } from '../domain/errors'
+import { type Picked, uploadFailureKind } from '../domain/files'
 import { answerCard } from './api/a2ui'
 import { createAuthApi } from './api/auth'
 import { cancelRun, clearChat, fetchTranscript, followRequest, type StreamRequest, sendRequest } from './api/chat'
@@ -24,6 +26,7 @@ import type { AttachmentRef, Intent, MaterialKind, SendBody, Turn } from './api/
 import type { AttachmentStage } from './attachments'
 import { chatActionOf } from './stream/chat-stream'
 import type { ExactStreamEvent } from './stream/exact-stream'
+import type { UploadFs } from './upload/source'
 
 /** `sending`: a POST waits for the next step. `flushable`: a queued message may go now. `stopError`: why a stop failed. */
 export type ChatView = ThreadView & {
@@ -46,12 +49,18 @@ export type MarkedView = { rows: ChatRow[] }
 
 export type StreamFetch = (url: string, init: RequestInit & { exactStream: (event: ExactStreamEvent) => ChatView }) => Promise<unknown>
 
-export type ChatSessionDeps = { api: ApiClient; stage: AttachmentStage; fetch: StreamFetch; now: () => number }
+/** Sends a picked file to `POST sources` and answers its id (data/upload). It reads the file through the answer's `storage`. */
+export type Upload = (fs: UploadFs, file: Picked) => Promise<string>
+
+export type ChatSessionDeps = { api: ApiClient; stage: AttachmentStage; fetch: StreamFetch; now: () => number; upload?: Upload }
+
+/** A message on its way: the body, and a picked file that goes up just before it (fo-mobile withUpload). */
+type Outgoing = SendBody & { file?: Picked }
 
 type Session = {
   state: ChatState
   version: number
-  pending: SendBody | null
+  pending: Outgoing | null
   opened: Promise<void> | null
   newest: Turn[]
   older: Turn[]
@@ -59,12 +68,12 @@ type Session = {
   cursor: string | null
   sent: number
   loaded: boolean
-  held: SendBody[]
+  held: Outgoing[]
   stream: number
   /** The message the last POST carried, kept so a consent refusal can send it again. */
-  inflight: SendBody | null
+  inflight: Outgoing | null
   /** The refused message that waits for the consent; null when nothing waits. */
-  consent: SendBody | null
+  consent: Outgoing | null
   /** Row ids that were there when the chat opened: only later rows play the appear animation. */
   known: Set<string>
   answer: { surfaceId: string; optionId: string; optionIds: string[] } | null
@@ -106,7 +115,7 @@ const refOf = ({ kind, id }: { kind: string; id: string }): AttachmentRef[] => (
 
 // One chat per bot, kept between the screen's reads: the stream answer, the paging answer and the mutations all
 // change it here, and every answer reads its view from it. The stream resource is the only one that opens streams.
-export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) => {
+export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessionDeps) => {
   const auth = createAuthApi(api)
   const sessions = new Map<string, Session>()
   const of = (botId: string) => {
@@ -175,7 +184,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
     })
   }
 
-  const launch = (s: Session, body: SendBody) => {
+  const launch = (s: Session, body: Outgoing) => {
     // fo-mobile send: a typed message is the free answer to the waiting card, so the card closes with no pick.
     if (s.state.run.phase === 'awaiting' && s.state.run.surfaceId) dispatch(s, { type: 'answer', surfaceId: s.state.run.surfaceId, picked: [], at: now() })
     s.sent += 1
@@ -250,15 +259,25 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
 
   return {
     /** The stream resource's answer. `step` 0 opens the chat; later steps run what the last action left. */
-    thread: async (botId: string, step: number): Promise<ChatView | unknown> => {
+    thread: async (botId: string, step: number, fs?: UploadFs): Promise<ChatView | unknown> => {
       const s = of(botId)
       if (step === 0 || !s.loaded) return open(botId, s)
       // A failed token renewal or reread must end in a state the reducer can act on, never a run stuck on 생각 중.
       if (s.state.link.phase === 'reload') return open(botId, s).catch((e) => failWith(s, errorOf(e)))
       if (s.answer) return postAnswer(botId, s, s.answer)
       if (s.pending) {
-        const body = s.pending
+        const { file, ...sent } = s.pending
         s.pending = null
+        let body: SendBody = sent
+        if (file) {
+          try {
+            if (!upload || !fs) throw new Error('no upload')
+            body = { ...sent, attachments: [...(sent.attachments ?? []), { kind: 'file', id: await upload(fs, file) }] }
+          } catch (e) {
+            const status = e instanceof DomainError ? e.failure.status : 0
+            return failWith(s, { code: UPLOAD_ERROR[uploadFailureKind(status)], message: String(e) })
+          }
+        }
         let token: string | null
         try {
           token = await api.freshToken()
@@ -282,8 +301,10 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
     /** fo-mobile `send`: while a run works (or others wait), the message is held and shown as queued. */
     send: (botId: string, text: string, quick?: { intent: Intent; documentId: string }): ChatView => {
       const s = of(botId)
-      const attachments = [...stage.take(botId).flatMap(refOf), ...(quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : [])]
-      const body: SendBody = { text, ...(quick ? { intent: quick.intent } : {}), ...(attachments.length ? { attachments } : {}) }
+      const staged = stage.take(botId)
+      const file = staged.find((a) => a.file)?.file
+      const attachments = [...staged.flatMap(refOf), ...(quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : [])]
+      const body: Outgoing = { text, ...(quick ? { intent: quick.intent } : {}), ...(attachments.length ? { attachments } : {}), ...(file ? { file } : {}) }
       if (s.pending === null && s.state.run.phase !== 'running' && s.held.length === 0 && s.consent === null) launch(s, body)
       else {
         s.held.push(body)
