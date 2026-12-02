@@ -1,0 +1,127 @@
+import { describe, expect, test } from 'bun:test'
+import { DomainError } from './errors'
+import {
+  agoText,
+  careerPeriod,
+  careersFromDrafts,
+  currentRole,
+  memoryDraft,
+  monthDayText,
+  parseYm,
+  refillText,
+  replyFor,
+  skillsFromText,
+  tenureText,
+  toCareer,
+  toCareerDraft,
+  toE164,
+  toneLabel,
+  usageByBot,
+  usagePercent,
+} from './me'
+
+const CREDIT = 6000
+
+describe('usage', () => {
+  test('percent rounds credits and clamps to 0..100', () => {
+    expect(usagePercent(30 * CREDIT, 100 * CREDIT)).toBe(30)
+    expect(usagePercent(150 * CREDIT, 100 * CREDIT)).toBe(100)
+    expect(usagePercent(-5 * CREDIT, 100 * CREDIT)).toBe(0)
+  })
+  test('a plan without monthly credits has no percent', () => {
+    expect(usagePercent(0, 0)).toBe(-1)
+  })
+  test('per Bot percent follows the same total', () => {
+    const rows = usageByBot({
+      plan: 'PRO',
+      monthlyMicroCredits: 100 * CREDIT,
+      spentMicroCredits: 0,
+      usageByBot: [{ id: 'b', name: 'Bot A', usedMicroCredits: 25 * CREDIT }],
+    })
+    expect(rows).toEqual([{ name: 'Bot A', percent: 25 }])
+    expect(usageByBot({ plan: 'FREE', monthlyMicroCredits: 0, spentMicroCredits: 0, usageByBot: [{ id: 'b', name: 'x', usedMicroCredits: 1 }] })).toEqual([])
+  })
+})
+
+describe('copy', () => {
+  test('tenure, refill and day text', () => {
+    expect(tenureText(3)).toBe('3년차')
+    expect(tenureText(null)).toBe('연차')
+    expect(monthDayText('2026-12-05T00:00:00')).toBe('12월 5일')
+    expect(monthDayText(undefined)).toBe('')
+    expect(refillText('12월 5일')).toBe('12월 5일에 다시 채워져요.')
+    expect(refillText('')).toBe('')
+  })
+  test('ago text', () => {
+    const now = Date.parse('2026-12-03T12:00:00Z')
+    expect(agoText('2026-12-03T11:59:30Z', now)).toBe('방금')
+    expect(agoText('2026-12-03T11:30:00Z', now)).toBe('30분 전')
+    expect(agoText('2026-12-03T09:00:00Z', now)).toBe('3시간 전')
+    expect(agoText('2026-12-02T10:00:00Z', now)).toBe('어제')
+  })
+  test('tone label', () => {
+    expect(toneLabel('as_is')).toBe('그대로')
+    expect(toneLabel('friendly')).toBe('친근한 말투')
+  })
+})
+
+describe('profile', () => {
+  test('current role is the open career, else the headline', () => {
+    expect(currentRole({ headline: 'H', careers: [{ role: 'old', endedOn: '2020-01' }, { role: 'now' }] })).toBe('now')
+    expect(currentRole({ headline: 'H', careers: [] })).toBe('H')
+  })
+  test('skills are trimmed and unique', () => {
+    expect(skillsFromText('React, Go,\nreact, , Go')).toEqual(['React', 'Go', 'react'])
+  })
+})
+
+describe('memory draft', () => {
+  test('empty, unchanged and too long drafts are not saved', () => {
+    expect(memoryDraft('  ', 'a')).toBe('')
+    expect(memoryDraft('a', 'a')).toBe('')
+    expect(memoryDraft('x'.repeat(301), 'a')).toBe('')
+    expect(memoryDraft(' b ', 'a')).toBe('b')
+  })
+})
+
+describe('phone', () => {
+  test('national and E.164 forms map to E.164', () => {
+    expect(toE164('010-1234-5678')).toBe('+821012345678')
+    expect(toE164('+821012345678')).toBe('+821012345678')
+    expect(toE164('02-123-4567')).toBe('')
+  })
+})
+
+describe('reply failure', () => {
+  const fail = (status: number, code: string, kind: 'network' | 'forbidden' | 'conflict' | 'invalid' | 'rateLimited' | 'server') =>
+    new DomainError({ kind, status, code, message: code, details: null })
+  test('maps push-be codes to copy', () => {
+    expect(replyFor(fail(403, 'REAUTH_REQUIRED', 'forbidden')).error).toContain('10분')
+    expect(replyFor(fail(409, 'INVITE_LIMIT', 'conflict')).error).toBe('초대 링크를 모두 만들었어요.')
+    expect(replyFor(fail(0, 'NETWORK_ERROR', 'network')).error).toContain('네트워크')
+    expect(replyFor(fail(429, 'RATE_LIMITED', 'rateLimited')).ok).toBe(false)
+    expect(replyFor(new Error('x')).error).toBe('잠시 뒤에 다시 시도해 주세요.')
+  })
+})
+
+describe('careers', () => {
+  const draft = { company: ' A ', role: 'dev', start: '2020.3', end: '', current: true, description: ' x ' }
+  test('parses year and month', () => {
+    expect(parseYm('2024.02')).toBe('2024-02')
+    expect(parseYm('2024-2')).toBe('2024-02')
+    expect(parseYm('2024.13')).toBe('')
+    expect(parseYm('24.02')).toBe('')
+  })
+  test('a draft becomes a career, or null when incomplete or reversed', () => {
+    expect(toCareer(draft)).toEqual({ company: 'A', role: 'dev', startedOn: '2020-03', endedOn: null, description: 'x' })
+    expect(toCareer({ ...draft, current: false, end: '2019.01' })).toBeNull()
+    expect(toCareer({ ...draft, current: false, end: '' })).toBeNull()
+    expect(toCareer({ ...draft, role: ' ' })).toBeNull()
+    expect(careersFromDrafts([draft, { ...draft, company: '' }])).toBeNull()
+  })
+  test('round trip keeps the period text', () => {
+    const c = { company: 'A', role: 'dev', startedOn: '2020-03', endedOn: '2021-04', description: '' }
+    expect(careerPeriod(c)).toBe('2020.03 – 2021.04')
+    expect(toCareer(toCareerDraft(c))).toEqual(c)
+  })
+})

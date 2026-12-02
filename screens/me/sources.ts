@@ -1,3 +1,188 @@
-import type { Sources } from '../../app.contract.d.ts'
+import type { Result, Sources } from '../../app.contract.d.ts'
+import type { NotifyKey } from '../../data/api/me'
+import { servicesFor } from '../../data/runtime'
+import { DomainError } from '../../domain/errors'
+import {
+  ACCESS_MODES,
+  agoText,
+  careerPeriod,
+  careersFromDrafts,
+  countText,
+  currentRole,
+  DEFAULT_ACCESS_MODE,
+  INVITE_LIMIT,
+  invitesLeftText,
+  monthDayText,
+  OK,
+  percentText,
+  refillText,
+  replyFor,
+  skillsFromText,
+  TONES,
+  tenureText,
+  toCareerDraft,
+  usageByBot,
+  usageLineText,
+  usagePercent,
+  usagePlanText,
+} from '../../domain/me'
 
-export const meSources = {} satisfies Partial<Sources>
+const NOTIFY_ROWS: { key: NotifyKey; label: string; sub: string }[] = [
+  { key: 'notifyDeadline', label: '마감 임박 공고', sub: '북마크한 공고 마감 3일 전' },
+  { key: 'notifyOffer', label: '제안 받음', sub: '' },
+  { key: 'notifyComment', label: '댓글과 답글', sub: '' },
+  { key: 'notifyAiDone', label: 'Bot 작업 완료', sub: '앱을 닫아도 끝나면 알려 드려요' },
+  { key: 'notifyApplicationStage', label: '지원 상태 변경', sub: '' },
+]
+
+const PLANS = [
+  { key: 'ULTRA', price: '$100 / 월', features: ['PRO의 4배 사용량', '역량 보완 프로젝트 무제한'] },
+  { key: 'PRO', price: '$30 / 월', features: ['FREE의 15배 사용량'] },
+  { key: 'FREE', price: '무료', features: ['기본 사용량'] },
+]
+
+const initialOf = (name: string) => [...name][0] ?? ''
+
+const attempt = async <T>(work: () => Promise<T>) => {
+  try {
+    return await work()
+  } catch {
+    return null
+  }
+}
+
+// Each source answers one screen; a write answers {ok, error} instead of throwing.
+const meOf = (store: Parameters<typeof servicesFor>[0]) => servicesFor(store).me
+
+const write = async (work: () => Promise<unknown>) => {
+  try {
+    await work()
+    return OK
+  } catch (error) {
+    return replyFor(error)
+  }
+}
+
+export const meSources = {
+  meHome: async (_args, store): Promise<Result<'meHome'>> => {
+    const api = meOf(store)
+    const [profile, billing, settings, memories] = await Promise.all([attempt(api.profile), attempt(api.billing), attempt(api.settings), attempt(api.memories)])
+    if (!profile && !billing && !settings) throw new Error('account unavailable')
+    const percent = billing ? usagePercent(billing.spentMicroCredits, billing.monthlyMicroCredits) : -1
+    return {
+      name: profile?.displayName ?? '',
+      initial: initialOf(profile?.displayName ?? ''),
+      role: (profile && currentRole(profile)) || '희망 직무',
+      tenure: tenureText(profile?.tenureYears),
+      plan: billing?.plan ?? ' ',
+      usage: percent < 0 ? '' : usageLineText(percent),
+      toneKey: settings?.defaultTone ?? 'as_is',
+      accessKey: settings?.aiAccessMode ?? DEFAULT_ACCESS_MODE,
+      toneOptions: TONES.map((t) => ({ key: t.key, label: t.label })),
+      accessOptions: ACCESS_MODES.map((m) => ({ key: m.key, label: m.label })),
+      memories: countText(memories?.length),
+    }
+  },
+  meSetTalk: ([key, value], store) => write(() => meOf(store).updateSettings({ [key]: value })),
+
+  meBilling: async (_args, store): Promise<Result<'meBilling'>> => {
+    const b = await meOf(store).billing()
+    const percent = usagePercent(b.spentMicroCredits, b.monthlyMicroCredits)
+    return {
+      plan: b.plan ?? 'FREE',
+      hasUsage: percent >= 0,
+      percent: Math.max(percent, 0),
+      percentText: percentText(Math.max(percent, 0)),
+      planLine: usagePlanText(b.plan ?? 'FREE'),
+      refill: refillText(monthDayText(b.creditsRefillAt)),
+      bots: usageByBot(b).map((u) => ({ name: u.name, percent: percentText(u.percent) })),
+    }
+  },
+  mePlans: async (_args, store): Promise<Result<'mePlans'>> => {
+    const current = (await meOf(store).billing()).plan ?? 'FREE'
+    return {
+      header: '플랜마다\n쓸 수 있는 양이 달라요',
+      cards: PLANS.map((p) => ({ ...p, current: p.key === current, badge: p.key === current ? '지금 쓰는 중' : p.key === 'ULTRA' ? '추천' : '' })),
+    }
+  },
+
+  meMemories: async (_args, store): Promise<Result<'meMemories'>> => {
+    const now = Date.now()
+    const rows = await meOf(store).memories()
+    return { loaded: true, items: rows.map((m) => ({ id: m.id, text: m.text, ago: agoText(m.updatedAt, now) })) }
+  },
+  meEditMemory: ([id, text], store) => write(() => meOf(store).updateMemory(id, text)),
+  meRemoveMemory: ([id], store) => write(() => meOf(store).removeMemory(id)),
+  meClearMemories: (_args, store) => write(() => meOf(store).clearMemories()),
+
+  meProfile: async (_args, store): Promise<Result<'meProfile'>> => {
+    const p = await meOf(store).profile()
+    return {
+      loaded: true,
+      name: p.displayName,
+      initial: initialOf(p.displayName),
+      headline: p.headline,
+      tenure: tenureText(p.tenureYears),
+      tenureYears: p.tenureYears === null ? '' : String(p.tenureYears),
+      intro: p.intro,
+      skills: p.skills,
+      skillsText: p.skills.join(', '),
+      careers: p.careers.map((c) => ({ role: c.role, company: c.company, period: careerPeriod(c) })),
+      careerDrafts: p.careers.map(toCareerDraft),
+    }
+  },
+  meSaveProfile: ([section, name, headline, years, intro, skills], store) =>
+    write(() => {
+      if (section === 'basic') return meOf(store).updateProfile({ displayName: name, headline, tenureYears: years === '' ? null : Number(years) })
+      if (section === 'intro') return meOf(store).updateProfile({ intro })
+      return meOf(store).updateProfile({ skills: skillsFromText(skills) })
+    }),
+
+  meSaveCareers: ([drafts], store) =>
+    write(async () => {
+      const careers = careersFromDrafts(drafts)
+      if (!careers) throw new DomainError({ kind: 'invalid', status: 422, code: 'CAREER_INVALID', message: 'invalid career', details: null })
+      await meOf(store).updateProfile({ careers })
+    }),
+
+  meInvites: async (_args, store): Promise<Result<'meInvites'>> => {
+    const api = meOf(store)
+    const access = await api.botAccess()
+    const admitted = access.status === 'ADMITTED'
+    const links = admitted ? await api.invites() : []
+    const left = Math.max(0, Math.min(access.invitesLeft, INVITE_LIMIT))
+    return {
+      loaded: true,
+      admitted,
+      left,
+      leftText: invitesLeftText(left),
+      links: links.map((l) => ({ code: l.code, url: l.url, used: l.usedAt !== null })),
+    }
+  },
+  meCreateInvite: async (_args, store): Promise<Result<'meCreateInvite'>> => {
+    try {
+      const invite = await meOf(store).createInvite()
+      return { ok: true, error: '', url: invite.url }
+    } catch (error) {
+      return { ...replyFor(error), url: '' }
+    }
+  },
+
+  meSettings: async (_args, store): Promise<Result<'meSettings'>> => {
+    const s = await meOf(store).settings()
+    return { loaded: true, notifications: NOTIFY_ROWS.map((r) => ({ ...r, on: s[r.key] ?? false })) }
+  },
+  meSetNotify: ([key, on], store) => write(() => meOf(store).updateSettings({ [key]: on })),
+  meLogout: (_args, store) => write(() => meOf(store).logout()),
+
+  meSendCode: (_args, store) => write(() => meOf(store).sendCode()),
+  meDeleteAccount: async ([code], store) => {
+    const api = meOf(store)
+    try {
+      await api.reauthenticate(code)
+    } catch (error) {
+      return replyFor(error)
+    }
+    return write(() => api.deleteAccount())
+  },
+} satisfies Partial<Sources>

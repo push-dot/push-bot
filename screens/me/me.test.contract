@@ -1,4 +1,212 @@
-test "the me tab opens on its home"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "이번 달 사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "bots": [{"name": "이력서 Bot", "percent": "30%"}]}
+answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "cards": [{"key": "PRO", "price": "$30 / 월", "badge": "지금 쓰는 중", "current": true, "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "features": ["기본 사용량"]}]}
+answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금"}, {"id": "m2", "text": "스타트업 선호", "ago": "어제"}]}
+answer source meEditMemory with {"ok": true, "error": ""}
+answer source meRemoveMemory with {"ok": true, "error": ""}
+answer source meClearMemories with {"ok": true, "error": ""}
+answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
+answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
+answer source meSettings with {"loaded": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}]}
+answer source meSetNotify with {"ok": true, "error": ""}
+answer source meLogout with {"ok": true, "error": ""}
+answer source meSendCode with {"ok": true, "error": ""}
+answer source meDeleteAccount with {"ok": true, "error": ""}
+answer source meSaveCareers with {"ok": true, "error": ""}
+answer source meSaveProfile with {"ok": true, "error": ""}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+answer source meSetTalk with {"ok": true, "error": ""}
+
+test "the 나 tab shows the profile summary, plan and usage"
   tap "tab-me"
-  expect text "title-me" == "나"
+  clock data
+  expect text "me-name" == "김푸시"
+  expect text "me-plan" == "PRO"
+  expect text "me-usage" == "이번 달 사용량 42%"
+  expect text "me-role" == "백엔드 개발자"
+  expect text "me-tenure" == "3년차"
+  expect text "me-memories" == "기억2개"
+  expect tree has "me-invite"
+  expect tree has "me-settings"
+
+test "usage shows the percent, the bar and the per-Bot split"
+  tap "tab-me"
+  clock data
+  tap "me-usage"
+  clock settle
+  clock data
+  expect text "title-me-usage" == "사용량"
+  expect text "usage-percent" == "42%"
+  expect text "usage-bot-0" == "이력서 Bot30%"
+  expect text "usage-refill" == "12월 5일에 다시 채워져요."
+
+test "the plan page only shows the plans and marks the current one"
+  tap "tab-me"
+  clock data
+  tap "me-plan"
+  clock settle
+  clock data
+  expect text "title-me-plan" == "플랜"
+  expect text "plan-badge-PRO" == "지금 쓰는 중"
+  expect tree missing "plan-buy"
+
+test "a memory is opened, fixed and saved; clearing all asks first"
+  tap "tab-me"
+  clock data
+  tap "me-memories"
+  clock settle
+  clock data
+  expect text "memory-0" == "서울 근무를 원해요방금"
+  tap "memory-0"
+  expect tree has "memory-input"
+  expect disabled "memory-save"
+  type "memory-input" "서울이나 판교 근무"
+  expect enabled "memory-save"
+  tap "memory-save"
+  clock data
+  expect tree missing "memory-input"
+  tap "memories-clear"
+  expect tree has "memories-clear-confirm"
+  tap "memories-clear-confirm"
+  clock data
+
+test "an empty memory list says so"
+  answer source meMemories with {"loaded": true, "items": []}
+  tap "tab-me"
+  clock data
+  tap "me-memories"
+  clock settle
+  clock data
+  expect text "memories-empty" == "아직 기억한 내용이 없어요"
+
+test "invite: the count shows and a link can be made"
+  tap "tab-me"
+  clock data
+  tap "me-invite"
+  clock settle
+  clock data
+  expect text "invite-left" == "남은 초대 2개"
+  expect enabled "invite-make"
+  tap "invite-make"
+  clock data
+
+test "invite: no invites left disables the button"
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 0, "leftText": "남은 초대 0개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  tap "tab-me"
+  clock data
+  tap "me-invite"
+  clock settle
+  clock data
+  expect disabled "invite-make"
+  expect tree has "invite-share-0"
+
+test "settings: notification switch, terms and logout back to the login gate"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  expect text "title-me-settings" == "설정"
+  expect tree has "notify-notifyAiDone"
+  expect tree has "settings-terms"
+  tap "settings-logout"
+  tap "logout-confirm"
+  clock data
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "title-signed-out"
+
+test "delete: sends a code, then deletes only after the code and a confirm"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "settings-delete"
+  clock settle
+  expect text "delete-notice" == "Push 계정도 함께 삭제됩니다."
+  expect tree missing "delete-code"
+  tap "delete-send"
+  clock data
+  expect tree has "delete-code"
+  expect disabled "delete-submit"
+  type "delete-code" "123456"
+  expect enabled "delete-submit"
+  tap "delete-submit"
+  tap "delete-confirm"
+  clock data
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "title-signed-out"
+
+test "delete: a refused delete keeps the page and says why"
+  answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "settings-delete"
+  clock settle
+  tap "delete-send"
+  clock data
+  type "delete-code" "123456"
+  tap "delete-submit"
+  tap "delete-confirm"
+  clock data
+  expect tree has "delete-error"
+  expect tree missing "title-signed-out"
+
+test "profile: sections open from the profile and a career is edited and saved"
+  tap "tab-me"
+  clock data
+  tap "me-hub"
+  clock settle
+  clock data
+  expect text "profile-name" == "김푸시"
+  expect text "profile-career-0" == "개발자푸시2020.03 – 현재"
+  tap "profile-edit-career"
+  clock settle
+  clock data
+  expect text "title-me-profile-edit" == "경력"
+  expect tree has "career-company-0"
+  expect enabled "career-save"
+  type "career-company-0" ""
+  expect disabled "career-save"
+  expect tree has "career-missing"
+  type "career-company-0" "새 회사"
+  tap "career-add"
+  expect tree has "career-company-1"
+  expect disabled "career-save"
+  tap "career-remove-1"
+  expect tree missing "career-company-1"
+  tap "career-save"
+  clock data
+  expect tree has "career-saved"
+
+test "profile: a refused career save keeps the form and says why"
+  answer source meSaveCareers with {"ok": false, "error": "기간은 2024.02 형식으로, 시작이 종료보다 앞서게 적어 주세요."}
+  tap "tab-me"
+  clock data
+  tap "me-hub"
+  clock settle
+  clock data
+  tap "profile-edit-career"
+  clock settle
+  clock data
+  tap "career-save"
+  clock data
+  expect tree has "career-error"
+  expect tree has "career-company-0"
+
+test "settings: the terms open in the app as text"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "settings-terms"
+  clock settle
+  clock data
+  expect text "terms-title" == "서비스 이용약관"

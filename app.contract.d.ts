@@ -8,6 +8,7 @@
 //   addLink: (args: [string, string]) => LinkReply
 //   agreeTerms: (args: [boolean]) => AgreeReply
 //   applications: (args: [number]) => ApplicationsView
+<<<<<<< HEAD
 //   botChoices: (args: []) => BotChoice[]
 //   botNotifications: (args: []) => NotificationsData
 //   botProfile: (args: [string]) => ProfileData
@@ -38,6 +39,28 @@
 //   stageAttachment: (args: [string, string, string, string]) => StageReply
 //   termsDocument: (args: [string]) => TermsText
 //   verifyCode: (args: [string, string]) => PhoneReply
+=======
+//   legalDocument: (args: [string]) => LegalDocument
+//   meBilling: (args: []) => MeBilling
+//   meClearMemories: (args: []) => Reply
+//   meCreateInvite: (args: []) => MeInviteReply
+//   meDeleteAccount: (args: [string]) => Reply
+//   meEditMemory: (args: [string, string]) => Reply
+//   meHome: (args: []) => MeHomeData
+//   meInvites: (args: []) => MeInvites
+//   meLogout: (args: []) => Reply
+//   meMemories: (args: []) => MeMemories
+//   mePlans: (args: []) => MePlans
+//   meProfile: (args: []) => MeProfile
+//   meRemoveMemory: (args: [string]) => Reply
+//   meSaveCareers: (args: [MeCareerDraft[]]) => Reply
+//   meSaveProfile: (args: [string, string, string, string, string, string]) => Reply
+//   meSendCode: (args: []) => Reply
+//   meSetNotify: (args: [string, boolean]) => Reply
+//   meSetTalk: (args: [string, string]) => Reply
+//   meSettings: (args: []) => MeSettings
+//   moreApplications: (args: [number]) => Done
+>>>>>>> 0ba0f9c (feat(me): add the me tab screens for profile, usage, memories, invites and settings)
 // The shapes. None is exported: name one by its source, `type Access = Result<'access'>`.
 //   Access = { kind: "signedOut" | "waiting" | "admitted"; step: string; inviteFailed: boolean }
 //   PhoneReply = { ok: boolean; kind: string; message: string; retryAfterSec: number }
@@ -78,7 +101,30 @@
 //   StageReply = { ok: boolean; error: string }
 //   ApplicationItem = { id: string; postingId: string; initial: string; brand: string; title: string; meta: string; badge: string; solid: boolean; label: string; appUrl: string; webUrl: string }
 //   ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean; jobsAppUrl: string; jobsWebUrl: string }
+<<<<<<< HEAD
 //   Done__home = { ok: boolean }
+=======
+//   Done = { ok: boolean }
+//   MeOption = { key: string; label: string }
+//   MeHomeData = { name: string; initial: string; role: string; tenure: string; plan: string; usage: string; toneKey: string; accessKey: string; toneOptions: MeOption[]; accessOptions: MeOption[]; memories: string }
+//   Reply = { ok: boolean; error: string }
+//   MeBotUsage = { name: string; percent: string }
+//   MeBilling = { plan: string; hasUsage: boolean; percent: number; percentText: string; planLine: string; refill: string; bots: MeBotUsage[] }
+//   MePlanCard = { key: string; price: string; badge: string; current: boolean; features: string[] }
+//   MePlans = { header: string; cards: MePlanCard[] }
+//   MeMemory = { id: string; text: string; ago: string }
+//   MeMemories = { loaded: boolean; items: MeMemory[] }
+//   MeCareer = { role: string; company: string; period: string }
+//   MeCareerDraft = { company: string; role: string; start: string; end: string; current: boolean; description: string }
+//   MeProfile = { loaded: boolean; name: string; initial: string; headline: string; tenure: string; tenureYears: string; intro: string; skills: string[]; skillsText: string; careers: MeCareer[]; careerDrafts: MeCareerDraft[] }
+//   MeInviteLink = { code: string; url: string; used: boolean }
+//   MeInvites = { loaded: boolean; admitted: boolean; left: number; leftText: string; links: MeInviteLink[] }
+//   MeInviteReply = { ok: boolean; error: string; url: string }
+//   MeNotify = { key: string; label: string; sub: string; on: boolean }
+//   MeSettings = { loaded: boolean; notifications: MeNotify[] }
+//   LegalLine = { kind: string; text: string }
+//   LegalDocument = { title: string; lines: LegalLine[] }
+>>>>>>> 0ba0f9c (feat(me): add the me tab screens for profile, usage, memories, invites and settings)
 
 /** Storage capabilities supplied by the host. Import these types; there are
  * no ambient fs/sqlite globals and importing a type conveys no authority. */
@@ -321,6 +367,7 @@ export interface Statement {
 
 type T0 = string;
 type T1 = "signedOut" | "waiting" | "admitted";
+<<<<<<< HEAD
 type T2 = boolean;
 type T3 = { "kind": T1; "step": T0; "inviteFailed": T2; };
 type T4 = number;
@@ -440,6 +487,81 @@ export interface SourceMap {
   "stageAttachment": { args: [T0, T0, T0, T0]; result: T58 };
   "termsDocument": { args: [T0]; result: T13 };
   "verifyCode": { args: [T0, T0]; result: T5 };
+=======
+type T2 = { "kind": T1; };
+type T3 = boolean;
+type T4 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T3; "label": T0; "appUrl": T0; "webUrl": T0; };
+type T5 = number;
+type T6 = T4[];
+type T7 = { "epoch": T5; "rows": T6; "total": T5; "hasMore": T3; "jobsAppUrl": T0; "jobsWebUrl": T0; };
+type T8 = { "ok": T3; };
+type T9 = { "key": T0; "label": T0; };
+type T10 = T9[];
+type T11 = { "name": T0; "initial": T0; "role": T0; "tenure": T0; "plan": T0; "usage": T0; "toneKey": T0; "accessKey": T0; "toneOptions": T10; "accessOptions": T10; "memories": T0; };
+type T12 = { "ok": T3; "error": T0; };
+type T13 = { "name": T0; "percent": T0; };
+type T14 = T13[];
+type T15 = { "plan": T0; "hasUsage": T3; "percent": T5; "percentText": T0; "planLine": T0; "refill": T0; "bots": T14; };
+type T16 = T0[];
+type T17 = { "key": T0; "price": T0; "badge": T0; "current": T3; "features": T16; };
+type T18 = T17[];
+type T19 = { "header": T0; "cards": T18; };
+type T20 = { "id": T0; "text": T0; "ago": T0; };
+type T21 = T20[];
+type T22 = { "loaded": T3; "items": T21; };
+type T23 = { "role": T0; "company": T0; "period": T0; };
+type T24 = { "company": T0; "role": T0; "start": T0; "end": T0; "current": T3; "description": T0; };
+type T25 = T23[];
+type T26 = T24[];
+type T27 = { "loaded": T3; "name": T0; "initial": T0; "headline": T0; "tenure": T0; "tenureYears": T0; "intro": T0; "skills": T16; "skillsText": T0; "careers": T25; "careerDrafts": T26; };
+type T28 = { "code": T0; "url": T0; "used": T3; };
+type T29 = T28[];
+type T30 = { "loaded": T3; "admitted": T3; "left": T5; "leftText": T0; "links": T29; };
+type T31 = { "ok": T3; "error": T0; "url": T0; };
+type T32 = { "key": T0; "label": T0; "sub": T0; "on": T3; };
+type T33 = T32[];
+type T34 = { "loaded": T3; "notifications": T33; };
+type T35 = { "kind": T0; "text": T0; };
+type T36 = T35[];
+type T37 = { "title": T0; "lines": T36; };
+type T38 = { "botId": T0; "kind": T0; "id": T0; "section": T0; };
+type T39 = { "id": T5; "name": T0; "url": T0; "tab": T0; "params": T38; "fragment": T0; };
+type T40 = T39[];
+type T41 = { "name": T0; "stack": T40; };
+type T42 = T41[];
+type T43 = { "tab": T0; "tabs": T42; "next": T5; };
+type T44 = T8 | null;
+type T45 = T12 | null;
+type T46 = T31 | null;
+export type AccessKind = "signedOut" | "waiting" | "admitted";
+
+/** Sources called by compiled mutation sends. */
+export type MutationSource = "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications";
+
+export interface SourceMap {
+  "access": { args: []; result: T2 };
+  "applications": { args: [T5]; result: T7 };
+  "legalDocument": { args: [T0]; result: T37 };
+  "meBilling": { args: []; result: T15 };
+  "meClearMemories": { args: []; result: T12 };
+  "meCreateInvite": { args: []; result: T31 };
+  "meDeleteAccount": { args: [T0]; result: T12 };
+  "meEditMemory": { args: [T0, T0]; result: T12 };
+  "meHome": { args: []; result: T11 };
+  "meInvites": { args: []; result: T30 };
+  "meLogout": { args: []; result: T12 };
+  "meMemories": { args: []; result: T22 };
+  "mePlans": { args: []; result: T19 };
+  "meProfile": { args: []; result: T27 };
+  "meRemoveMemory": { args: [T0]; result: T12 };
+  "meSaveCareers": { args: [T26]; result: T12 };
+  "meSaveProfile": { args: [T0, T0, T0, T0, T0, T0]; result: T12 };
+  "meSendCode": { args: []; result: T12 };
+  "meSetNotify": { args: [T0, T3]; result: T12 };
+  "meSetTalk": { args: [T0, T0]; result: T12 };
+  "meSettings": { args: []; result: T34 };
+  "moreApplications": { args: [T5]; result: T8 };
+>>>>>>> 0ba0f9c (feat(me): add the me tab screens for profile, usage, memories, invites and settings)
 }
 
 export type Source = keyof SourceMap;
