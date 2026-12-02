@@ -1,4 +1,4 @@
-import type { Sources } from '../../app.contract.d.ts'
+import type { Overlay, Result, Sources, Write } from '../../app.contract.d.ts'
 import type { BotColor, BotSearch } from '../../data/api/contract/bot-contract'
 import { postingLinks } from '../../data/links'
 import { servicesFor } from '../../data/runtime'
@@ -8,6 +8,7 @@ import { POSTING_SEARCH_LIMIT, T } from '../../domain/bots/copy'
 import { asLink, colorA11y, limitCopy, linkResult, type PostingRow, postingRow } from '../../domain/bots/create'
 import { okReply, type Reply, replyOf } from '../../domain/bots/errors'
 import { bellLabel, notificationRows, unreadCount } from '../../domain/bots/notifications'
+import { type BotEdit, editHome, editProfile, toggled, withoutRow, withoutSite } from '../../domain/bots/optimistic'
 import { BOT_COLORS, paletteOf } from '../../domain/bots/palette'
 import { type AllowedSite, companyNames, type ProfileRow, profileGroups, toProfile } from '../../domain/bots/profile'
 import { type ScheduleDraft, scheduleBody, scheduleRow, scheduleSaveError } from '../../domain/bots/schedules'
@@ -45,6 +46,8 @@ const failed = (error: unknown) => {
 /** Bot screens' data sources. Every read answers `loaded`/`failed` so the view shows loading, error and retry itself. */
 export const createBotSources = (services: Services, now: () => Date) => {
   const api = services.bots
+  // A write sends the newest revision this app has seen for the Bot, like fo-mobile's latestRevision: queued writes do not conflict with each other.
+  const revisions = new Map<string, number>()
 
   const bots = async () => {
     try {
@@ -258,13 +261,14 @@ export const createBotSources = (services: Services, now: () => Date) => {
   }
 
   const patchBot = (id: string, revision: number, muted: string, color: string) =>
-    write(() =>
-      api.update(id, {
-        expectedRevision: revision,
+    write(async () => {
+      const bot = await api.update(id, {
+        expectedRevision: Math.max(revision, revisions.get(id) ?? 0),
         ...(muted === '' ? {} : { notificationsMuted: muted === 'true' }),
         ...(color === '' ? {} : { color: color as BotColor }),
-      }),
-    )
+      })
+      revisions.set(id, bot.revision)
+    })
 
   const createBot = async (postingId: string, color: string) => {
     try {
@@ -308,7 +312,14 @@ export const createBotSources = (services: Services, now: () => Date) => {
 
 export type BotSources = ReturnType<typeof createBotSources>
 
-const botSources = (store: Parameters<typeof servicesFor>[0]) => createBotSources(servicesFor(store), () => new Date())
+const created = new WeakMap<Services, BotSources>()
+
+const botSources = (store: Parameters<typeof servicesFor>[0]) => {
+  const services = servicesFor(store)
+  const found = created.get(services) ?? createBotSources(services, () => new Date())
+  created.set(services, found)
+  return found
+}
 
 export const botsSources = {
   bots: (_args, store) => botSources(store).bots(),
@@ -327,3 +338,47 @@ export const botsSources = {
   deleteSchedule: ([id, scheduleId], store) => botSources(store).deleteSchedule(id, scheduleId),
   readNotification: ([id], store) => botSources(store).readNotification(id),
 } satisfies Partial<Sources>
+
+const refused = (reply: unknown) => typeof reply === 'object' && reply !== null && 'ok' in reply && reply.ok === false
+
+const editOf = (write: Write): BotEdit | null => {
+  if (refused(write.reply)) return null
+  if (write.source === 'patchBot') {
+    const [id, , muted, color] = write.args
+    return { kind: 'patch', id, muted: muted === '' ? null : muted === 'true', color: color === '' ? null : (color as BotColor) }
+  }
+  if (write.source === 'markBotRead') return { kind: 'read', id: write.args[0] }
+  if (write.source === 'deleteBot') return { kind: 'delete', id: write.args[0] }
+  return null
+}
+
+/**
+ * What the Bot writes show before their reply, as fo-mobile's optimistic hooks do. A refused reply
+ * (`ok: false`) stops showing at once and the refresh that follows the write brings the server's Bot back.
+ */
+export const botsOverlay: Overlay = (source, args, answer, writes) => {
+  const live = writes.filter((w) => !refused(w.reply))
+  const edits = live.flatMap((w) => editOf(w) ?? [])
+  if (source === 'bots') return editHome(answer as Result<'bots'>, edits) as never
+  if (source === 'botProfile') {
+    const [id] = args as [string]
+    const revoked = live.flatMap((w) => (w.source === 'revokeSite' && w.args[0] === id ? [w.args[1]] : []))
+    return revoked.reduce(
+      (p, host) => withoutSite(p, host),
+      editProfile(
+        answer as Result<'botProfile'>,
+        edits.filter((e) => e.id === id),
+      ),
+    ) as never
+  }
+  if (source === 'botSchedules') {
+    const [id] = args as [string]
+    const shown = answer as Result<'botSchedules'>
+    const rows = live.reduce((acc, w) => {
+      if (w.source === 'setScheduleEnabled' && w.args[0] === id) return toggled(acc, w.args[1], w.args[2])
+      return w.source === 'deleteSchedule' && w.args[0] === id ? withoutRow(acc, w.args[1]) : acc
+    }, shown.rows)
+    return { ...shown, rows } as never
+  }
+  return undefined
+}

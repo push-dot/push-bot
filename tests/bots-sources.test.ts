@@ -42,6 +42,13 @@ describe('bot sources', () => {
       { expectedRevision: 3, color: 'sky' },
     ])
   })
+  test('a write sends the newest revision this app has seen, so queued writes do not conflict', async () => {
+    const { sources, calls } = setup(() => json(200, { data: bot({ revision: 4 }) }))
+    await sources.patchBot('b1', 3, 'true', '')
+    await sources.patchBot('b1', 3, '', 'sky')
+    await sources.patchBot('b2', 3, 'true', '')
+    expect(calls.map((c) => (c.body as { expectedRevision: number }).expectedRevision)).toEqual([3, 4, 3])
+  })
   test('delete, read, revoke and notification read hit their routes', async () => {
     const { sources, calls } = setup(() => json(200, { data: {} }))
     await sources.deleteBot('b1')

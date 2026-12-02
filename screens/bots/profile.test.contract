@@ -19,7 +19,7 @@ test "the profile shows its rows, mutes optimistically and says why when refused
   type "notify-switch" "true"
   clock data
   clock settle
-  expect text "profile-error-body" == "다른 곳에서 먼저 바뀌었어요."
+  expect text "toast" == "다시 열어 주세요"
 
 test "the color sheet picks and applies a color"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
