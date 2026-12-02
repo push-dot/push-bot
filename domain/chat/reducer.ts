@@ -1,3 +1,4 @@
+import { withModel } from '../a2ui/answer'
 import { MS_PER_SECOND } from './constants'
 import { CLOSED, closeLink, IDLE } from './resume'
 import type { ChatAction, ChatItem, ChatState, Link, Run, StreamEvent } from './types'
@@ -152,6 +153,12 @@ const frame = (s: ChatState, ev: StreamEvent): ChatState => {
   return { ...applyEvent(s, ev), link: TERMINAL.has(ev.type) ? CLOSED : openLink(ev.turn ?? link.turn, ev.seq ?? link.seq) }
 }
 
+const patchModel = (items: ChatItem[], surfaceId: string, values: Record<string, unknown>): ChatItem[] =>
+  items.map((x) => (x.type === 'surface' && x.id === surfaceId ? { ...x, messages: withModel(x.messages, surfaceId, values) } : x))
+
+const awaitingOf = (items: ChatItem[], surfaceId: string) =>
+  items.find((x) => x.id === surfaceId && x.type === 'surface' && x.kind === 'choice') ? 'choice' : 'approval'
+
 export const reduce = (s: ChatState, action: ChatAction): ChatState => {
   switch (action.type) {
     case 'send':
@@ -171,5 +178,22 @@ export const reduce = (s: ChatState, action: ChatAction): ChatState => {
     // A send the server refused until the person agrees (fo-mobile clearWorking): the run stops without a notice.
     case 'paused':
       return { ...s, run: IDLE, link: CLOSED }
+    // fo-mobile answerSurface: the card closes and the run works while the answer is posted.
+    case 'answer':
+      return {
+        ...s,
+        items: patchModel(s.items, action.surfaceId, { open: false, picked: action.picked }),
+        run: { phase: 'running', startedAt: action.at, status: null, waitingOn: null, after: action.surfaceId },
+      }
+    // The server took the answer without resuming (200): nothing runs.
+    case 'answerDone':
+      return { ...s, run: IDLE }
+    // fo-mobile reopen and failWith: the card asks again and the error shows as an error item.
+    case 'reopen':
+      return {
+        ...s,
+        items: [...patchModel(s.items, action.surfaceId, { open: true, picked: [] }), { type: 'error', id: `err-answer-${s.items.length}`, ...action.error }],
+        run: { phase: 'awaiting', awaiting: awaitingOf(s.items, action.surfaceId), surfaceId: action.surfaceId },
+      }
   }
 }

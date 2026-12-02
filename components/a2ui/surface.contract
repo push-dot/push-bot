@@ -1,0 +1,30 @@
+use A2uiView, A2uiEdit, A2uiPress from "./shapes.contract"
+use A2uiLevel1 from "./levels.contract"
+use A2uiUnsupportedView from "./basic.contract"
+use radiusLg from "../../theme/tokens.contract"
+
+// The root renderer the chat draws one A2UI surface with. See components/a2ui/README.md.
+// It holds nothing: `view` is domain/a2ui's view model, which the owner builds from the surface's messages and
+// the writes it keeps. A pick or a typed value goes back through `edit`, an answer through `answered`.
+component A2uiSurface
+  props
+    view: A2uiView
+    answered: action
+    edit: action
+    local: action
+  action onPress(p: A2uiPress)
+    if p.kind == "select"
+      edit(view.surfaceId, p.edits)
+    else if p.kind == "answer"
+      answered(view.surfaceId, p.optionId, p.optionIds)
+    else if p.kind == "local"
+      local(p.effect)
+  action onEdit(path: string, kind: string, value: string)
+    edit(view.surfaceId, [A2uiEdit(path=path, kind=kind, value=value)])
+
+  view
+    column width="100%" box-sizing="border-box" padding=16 background-color="push.bg2" class=radiusLg testId=`a2ui-surface-${view.surfaceId}`
+      if view.ok
+        A2uiLevel1(view=view, at=view.root, press=onPress, edit=onEdit)
+      else if view.reason != ""
+        A2uiUnsupportedView(id="surface")

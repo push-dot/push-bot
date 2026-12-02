@@ -5,7 +5,7 @@
 | 무엇 | 파일 |
 |---|---|
 | 화면(머리, 스레드, 상태 줄, 입력창, 메뉴, 지우기 확인) | `screens/chat/chat.contract` |
-| 말풍선, 블록, 표, 출처, 알림, 파일, A2UI 자리 | `screens/chat/bubbles.contract` |
+| 말풍선, 블록, 표, 출처, 알림, 파일, Bot 카드 | `screens/chat/bubbles.contract` |
 | 데이터 모양 | `screens/chat/shapes.contract` |
 | Contract 소스 | `screens/chat/sources.ts` |
 | 채팅 세션(봇마다 상태, 스트림 열기, 대화 기록 페이지) | `data/chat-session.ts` |
@@ -59,7 +59,7 @@ fo-mobile은 네이티브 모듈이 필요한 dev client라 web으로 띄울 수
 
 | 곳 | 이유 |
 |---|---|
-| A2UI 카드 | `components/a2ui` 는 다른 PR이에요. `SurfaceRow` 가 자리이고, 지금은 모든 카드가 `Unsupported` 대체 뷰예요. 루트 렌더러가 오면 `row.surfaceKind` 와 `row.text`(메시지 JSON)를 넘기면 돼요 |
+| A2UI 카드 | `SurfaceRow` 가 `components/a2ui` 의 `A2uiSurface` 로 그려요. 답은 fo-mobile 처럼 누르는 즉시 닫고, 202 면 따라가고, 거절이면 다시 열고 오류 항목을 보여 줘요(`components/a2ui/README.md`). 카드의 로컬 동작은 `send`, `openPlan`, `openDocument` 만 처리해요 |
 | 빠른 시작, 파일 올리기, 문서 검토, 결과 받기, @멘션 | 계획서 M6(W6-1, W6-2). `+` 메뉴와 `@` 버튼, "빠른 시작" 줄은 자리만 있어요. `자료함에서 첨부` 는 자료함 탭으로 가요 |
 | 머리 불빛(읽지 않음·실패) | 이번 범위 밖이에요 |
 | 첨부 칩이 사용자 말풍선에 남는 것 | `ChatItem` 의 `user` 에 첨부가 없어서 입력창 위 칩까지만 보여요 |

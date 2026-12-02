@@ -1,7 +1,8 @@
 // Port of fo-mobile features/chat/components/entries (9d2047a4): user and bot bubbles, blocks, the table view,
-// sources, notices, file cards and the A2UI slot. Sizes are fo-mobile's constants (BUBBLE_LAYOUT, CELL, BULLET).
+// sources, notices, file cards and Bot cards. Sizes are fo-mobile's constants (BUBBLE_LAYOUT, CELL, BULLET).
 use h3, b1, b2, c1 from "../../theme/tokens.contract"
 use Line, Block, ChatRow from "./shapes.contract"
+use A2uiSurface from "../../components/a2ui/surface.contract"
 
 // fo-mobile Appear (utils/appear.ts, constants APPEAR and BUBBLE): a bubble that arrives grows in from its bottom
 // right corner in 400 ms, other rows slide up 10 px in 300 ms. Only rows that came in after the chat opened play it.
@@ -152,13 +153,16 @@ component FileCard
       link href=row.url aria-label=`${row.text} 열기` testId=`file-open-${row.id}`
         image "symbol:share"
 
-// The A2UI card slot. components/a2ui draws the card from `row.surfaceKind` and `row.text` (the surface's
-// messages as JSON) once it lands; until then every card shows the fallback fo-mobile shows for an unknown card.
+// A Bot card, drawn by components/a2ui across the thread's width as fo-mobile's A2uiSurfaceView is.
+// Only the card the run waits on takes an answer; the answer goes to the chat, which closes and posts it.
 component SurfaceRow
   props
     row: ChatRow
+    answered: action
+    edit: action
+    local: action
   view
-    row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" gap=4 padding="14px 16px" border-radius=20 border="1px solid push.line" background-color="push.card" animation=rowMotion(row.live) testId=`surface-${row.id}`
-        text "Unsupported" class=c1 font-weight=700 color="push.t3"
-        text "이 카드는 Push 앱에서 볼 수 있어요." class=b2 color="push.t2"
+    row testId=`row-${row.id}`
+      column flex=1 min-width=0 animation=rowMotion(row.live) testId=`surface-${row.id}`
+        for c in row.card key=row.id
+          A2uiSurface(view=c, answered=answered, edit=edit, local=local)

@@ -4,6 +4,7 @@ use ChatScreens, isChatSheet, ownsChat from "./screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./screens/applications/stack.contract"
 use MeScreens, ownsMe from "./screens/me/stack.contract"
+use A2uiTestHarness from "./components/a2ui/preview.contract"
 
 font "Noto Sans KR"
   400 = "assets/fonts/NotoSansKR-Regular.ttf"
@@ -122,3 +123,5 @@ component PushBot
         button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 color=(nav.tab == "me" ? "push.acText" : "push.t1")
           image "symbol:person"
           text "나"
+      // Draws nothing in the app: only a test answers its source (components/a2ui/README.md).
+      A2uiTestHarness()

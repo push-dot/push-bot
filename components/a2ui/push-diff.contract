@@ -1,0 +1,23 @@
+use A2uiDiff from "./shapes.contract"
+use A2uiTitle, A2uiCaption, A2uiPushLink from "./parts.contract"
+use radiusSm from "../../theme/tokens.contract"
+
+// PushDiff as PushDiffView draws it: caption, title, the lines on green or red, and 전체 보기.
+component A2uiPushDiff
+  props
+    id: string
+    diff: A2uiDiff
+    press: action
+  view
+    column gap=10 width="100%" align-items="stretch" testId=`a2ui-${id}`
+      if diff.caption != ""
+        A2uiCaption(text=diff.caption, testId=`a2ui-${id}-caption`)
+      if diff.title != ""
+        A2uiTitle(text=diff.title, testId=`a2ui-${id}-title`)
+      column overflow="hidden" class=radiusSm
+        for line, i in diff.lines key=i
+          row gap=8 align-items="flex-start" padding="6px 10px" background-color=(line.sign == "+" ? "push.greenSoft" : line.sign == "-" ? "push.redSoft" : "transparent") testId=`a2ui-${id}-line-${i}`
+            text line.mark width=10 flex-shrink=0 font-size=14 line-height="20px" font-weight=700 color=(line.sign == "+" ? "push.t1" : "push.t2")
+            text line.text flex=1 min-width=0 font-size=14 line-height="20px" text-decoration=(line.sign == "-" ? "line-through" : "none") color=(line.sign == "+" ? "push.t1" : "push.t2")
+      for p in diff.review key="review"
+        A2uiPushLink(label="전체 보기", press=press(p), testId=`a2ui-${id}-review`)

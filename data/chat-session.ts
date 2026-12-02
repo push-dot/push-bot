@@ -1,3 +1,4 @@
+import { answerBody, approvalPath, type ModelEdit } from '../domain/a2ui'
 import {
   type ChatAction,
   type ChatRow,
@@ -15,6 +16,7 @@ import {
   threadOf,
 } from '../domain/chat'
 import { DomainError } from '../domain/errors'
+import { answerCard } from './api/a2ui'
 import { createAuthApi } from './api/auth'
 import { cancelRun, clearChat, fetchTranscript, followRequest, type StreamRequest, sendRequest } from './api/chat'
 import type { ApiClient } from './api/client'
@@ -65,6 +67,9 @@ type Session = {
   consent: SendBody | null
   /** Row ids that were there when the chat opened: only later rows play the appear animation. */
   known: Set<string>
+  answer: { surfaceId: string; optionId: string; optionIds: string[] } | null
+  seen: number
+  cards: Map<string, ModelEdit[]>
 }
 
 const fresh = (): Session => ({
@@ -83,6 +88,9 @@ const fresh = (): Session => ({
   inflight: null,
   consent: null,
   known: new Set(),
+  answer: null,
+  seen: 0,
+  cards: new Map(),
 })
 
 const MATERIAL_KINDS: readonly string[] = ['file', 'document', 'posting', 'link'] satisfies MaterialKind[]
@@ -126,17 +134,18 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       url: '',
       marked: { parts: [] },
       live: true,
+      card: [],
     }))
 
   const idle = (s: Session) => s.state.run.phase === 'idle'
 
   const view = (s: Session, stopError = ''): ChatView => {
-    const thread = threadOf(s.state, now())
+    const thread = threadOf(s.state, now(), s.cards)
     return {
       ...thread,
       rows: [...thread.rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true })), ...queuedRows(s)],
       version: s.version,
-      sending: s.pending !== null,
+      sending: s.pending !== null || s.answer !== null,
       // fo-mobile sends the next held message when a run ends, not after a stop (the stop releases nothing).
       flushable: s.held.length > 0 && s.pending === null && s.consent === null && s.state.run.phase === 'idle' && !s.state.run.interrupted,
       stopError,
@@ -153,6 +162,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       exactStream: (event) => {
         const action = chatActionOf(event)
         if (action && mine === s.stream) {
+          if (action.type === 'frame' && action.event.seq !== undefined) s.seen = Math.max(s.seen, action.event.seq)
           if (s.inflight && isConsentRefusal(action)) {
             s.consent = s.inflight
             s.inflight = null
@@ -165,6 +175,8 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
   }
 
   const launch = (s: Session, body: SendBody) => {
+    // fo-mobile send: a typed message is the free answer to the waiting card, so the card closes with no pick.
+    if (s.state.run.phase === 'awaiting' && s.state.run.surfaceId) dispatch(s, { type: 'answer', surfaceId: s.state.run.surfaceId, picked: [], at: now() })
     s.sent += 1
     dispatch(s, { type: 'send', id: `local-${s.sent}`, text: body.text, at: now() })
     s.pending = body
@@ -176,10 +188,30 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
     return view(s)
   }
 
-  const follow = async (botId: string, s: Session, turn: string | null, after: number, renew: boolean) => {
+  const follow = async (botId: string, s: Session, turn: string | null, after: number | null, renew: boolean) => {
     const token = renew ? await api.renewToken() : await api.freshToken()
     dispatch(s, { type: 'follow', turn, after, at: now() })
     return stream(s, followRequest(api, botId, after, token))
+  }
+
+  // fo-mobile resolveEvents: 202 follows the resumed run, 200 ends it, a refusal reopens the card with its error.
+  const postAnswer = async (botId: string, s: Session, a: NonNullable<Session['answer']>) => {
+    s.answer = null
+    const mine = s.stream
+    // A stop (it moves s.stream) or a clear (a new session) while the POST was out lets its reply go, as fo-mobile's abort does.
+    const stale = () => mine !== s.stream || sessions.get(botId) !== s
+    try {
+      const { resumed } = await answerCard(api, approvalPath(botId, a.surfaceId), answerBody(a.optionId, a.optionIds))
+      if (stale()) return view(of(botId))
+      // Unknown position (a chat reopened on a waiting card) follows the run from its start.
+      if (resumed) return follow(botId, s, null, s.seen > 0 ? s.seen : null, false)
+      dispatch(s, { type: 'answerDone' })
+    } catch (e) {
+      if (stale()) return view(of(botId))
+      const error = e instanceof DomainError ? { code: e.failure.code, message: e.failure.message } : { code: STREAM_ERROR.lost, message: String(e) }
+      dispatch(s, { type: 'reopen', surfaceId: a.surfaceId, error })
+    }
+    return view(s)
   }
 
   const open = async (botId: string, s: Session) => {
@@ -189,6 +221,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
     })
     try {
       const page = await fetchTranscript(api, botId, null)
+      s.seen = page.live?.lastSeq ?? s.seen
       s.newest = page.data
       if (s.olderPages === 0) s.cursor = page.page.hasMore ? page.page.nextCursor : null
       s.state = restoreTurns(page.data, page.live)
@@ -221,6 +254,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       if (step === 0 || !s.loaded) return open(botId, s)
       // A failed token renewal or reread must end in a state the reducer can act on, never a run stuck on 생각 중.
       if (s.state.link.phase === 'reload') return open(botId, s).catch((e) => failWith(s, errorOf(e)))
+      if (s.answer) return postAnswer(botId, s, s.answer)
       if (s.pending) {
         const body = s.pending
         s.pending = null
@@ -256,6 +290,24 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
         const next = s.pending === null && s.consent === null && idle(s) ? s.held.shift() : undefined
         if (next) launch(s, next)
       }
+      return view(s)
+    },
+
+    /** fo-mobile answerSurface: only the card the run waits on answers; it closes now and the next step posts it. */
+    answer: (botId: string, surfaceId: string, optionId: string, optionIds: string[]): ChatView => {
+      const s = of(botId)
+      if (s.state.run.phase !== 'awaiting' || s.state.run.surfaceId !== surfaceId || s.answer) return view(s)
+      dispatch(s, { type: 'answer', surfaceId, picked: optionIds.length > 0 ? optionIds : [optionId], at: now() })
+      s.answer = { surfaceId, optionId, optionIds }
+      return view(s)
+    },
+
+    /** What the person picked or typed in a card: data model writes the card's view replays (a later write to a path wins). */
+    edit: (botId: string, surfaceId: string, edits: ModelEdit[]): ChatView => {
+      const s = of(botId)
+      const paths = new Set(edits.map((e) => e.path))
+      s.cards.set(surfaceId, [...(s.cards.get(surfaceId) ?? []).filter((e) => !paths.has(e.path)), ...edits])
+      s.version += 1
       return view(s)
     },
 
@@ -333,7 +385,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       const s = of(botId)
       await s.opened
       const olderRows = rowsOf(restoreTurns(turnsShown(s)).items)
-      const newest = threadOf(s.state, now()).rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true }))
+      const newest = threadOf(s.state, now(), s.cards).rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true }))
       const focus = focusOf(s, [...olderRows, ...newest], want)
       return { rows: [...olderRows, ...newest].map((r) => markRow(r, query, r.id === focus ? ordinal : -1)).concat(queuedRows(s)) }
     },

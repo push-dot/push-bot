@@ -33,7 +33,7 @@ bun run check                           # 타입 검사, 린트, 단위 테스�
 |---|---|---|---|
 | 뷰 | `app.contract`, `screens/**`, `components/**`, `theme/**` | 화면, 상태 바인딩, 액션 | `fetch`, 저장소, 업무 규칙 |
 | 도메인 | `domain/**/*.ts` | 순수 함수와 타입: 세션 만료, 입장 상태, 에러 분류. 채팅 상태·SSE 해석·이어받기는 `domain/chat` | 네트워크, 저장소, Exact API |
-| 데이터 | `data/**`, `screens/*/sources.ts`, `app.ts` | API 클라이언트, 세션 저장(`secret.keep`), 토큰 갱신, `exactStream` 어댑터, Contract 소스 연결 | 화면 배치 |
+| 데이터 | `data/**`, `screens/*/sources.ts`(그 기능이 쓰는 `components/*/sources.ts` 를 펼쳐 넣어요), `app.ts` | API 클라이언트, 세션 저장(`secret.keep`), 토큰 갱신, `exactStream` 어댑터, Contract 소스 연결 | 화면 배치 |
 
 ```
 app.contract            루트: 글꼴, 라우트 선언, 로그인 게이트, 하단 탭, 기능별 화면 묶음 연결
@@ -48,6 +48,7 @@ screens/<기능>/
   <기능>.test.contract  이 기능의 화면 테스트
   *.contract            화면들
 components/             여러 화면이 쓰는 뷰 (screen-title.contract)
+  a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (components/a2ui/README.md)
 theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
 domain/                 순수 TS + *.test.ts
 data/
@@ -226,7 +227,8 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 | 시크릿 검사 (gitleaks) | CI | `.github/workflows/ci.yml` |
 | 브랜치·PR 제목 형식 | CI | `.github/workflows/ci.yml` |
 | Contract 컴파일, `app.ts` 타입 검사 | 로컬 | `bun exact.mjs contract build app.contract --json --errors-only` |
-| 화면 테스트 (`*.test.contract`) | 로컬 | `bun run test:web` |
+| 화면 테스트 (`*.test.contract`, `components/*/*.test.contract` 포함) | 로컬 | `bun run test:web` |
+| A2UI 레벨·픽스처 테스트 생성 파일이 최신인지 | 로컬, CI | `bun test` (`bun scripts/a2ui-gen.ts --write` 로 다시 만들어요) |
 
 CI에 넣지 않은 것과 이유:
 - iOS 빌드는 macOS 러너와 iOS 27.1 SDK(Xcode 27.1 이상)가 필요해요. 지금 GitHub macOS 러너와 이 맥(Xcode 26.6)에는 그 SDK가 없어요. Xcode 27.x가 생기면 `bun exact.mjs verify ios` 로 확인해요.

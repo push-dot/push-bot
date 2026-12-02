@@ -5,6 +5,7 @@ use Mascot from "../../components/mascot.contract"
 use ChatRow, ChatView, OlderView, MarkedView, ConsentState, ChatHeader, Matches, Staged, Done from "./shapes.contract"
 use UserBubble, BotBubble, NoticeBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use Reply from "../bots/shapes.contract"
+use A2uiEffect, A2uiEdit from "../../components/a2ui/shapes.contract"
 
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 
@@ -33,13 +34,16 @@ component ChatRowView
   props
     r: ChatRow
     current: bool
+    answered: action
+    edit: action
+    local: action
   view
     if r.kind == "user"
       UserBubble(row=r, current=current)
     else if r.kind == "bot"
       BotBubble(row=r, current=current)
     else if r.kind == "surface"
-      SurfaceRow(row=r)
+      SurfaceRow(row=r, answered=answered, edit=edit, local=local)
     else if r.kind == "file"
       FileCard(row=r)
     else if r.kind == "queued"
@@ -73,12 +77,14 @@ component ChatScreen
   resource staged = chatStaged(botId, step) as shape Staged else empty()
   resource consents = chatConsent(botId, epoch) when head.kind == "push" as shape ConsentState else empty()
   mutation sent as shape ChatView then afterSend
+  mutation answeredCard as shape ChatView then afterSend
+  mutation editedCard as shape ChatView
   mutation flushed as shape ChatView then afterSend
   mutation stopped as shape ChatView then afterStop
   mutation cleared as shape ChatView then afterClear
   mutation removed as shape Reply then afterRemove
   mutation unstaged as shape Done refreshes staged
-  derive view = newer(newer(newer(newer(chat, sent), flushed), stopped), cleared)
+  derive view = newer(newer(newer(newer(newer(newer(chat, sent), answeredCard), editedCard), flushed), stopped), cleared)
   derive base = older.rows.concat(view.rows)
   derive marking = finding and query.trim() != "" and matches.total > 0 and current(marked)
   derive rows = marking ? marked.rows : base
@@ -144,6 +150,18 @@ component ChatScreen
     if canSend
       send sent = chatSend(botId, draft.trim())
       draft = ""
+  action answerCard(surfaceId: string, optionId: string, optionIds: string[])
+    send answeredCard = chatAnswer(botId, surfaceId, optionId, optionIds)
+  action editCard(surfaceId: string, edits: A2uiEdit[])
+    send editedCard = chatCardEdit(botId, surfaceId, edits)
+  // A card's own actions (components/a2ui README): those this app has a screen for.
+  action onCardEffect(e: A2uiEffect)
+    if e.type == "send"
+      send sent = chatSend(botId, e.text)
+    else if e.type == "openPlan"
+      open(path("plan"))
+    else if e.type == "openDocument"
+      open(path("material", "document", e.documentId))
   action afterSend
     if view.sending
       step = step + 1
@@ -258,7 +276,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding="16px 20px 0" testId="transcript"
             for r in rows key=r.id
               column margin-bottom=18
-                ChatRowView(r=r, current=(r.id == older.focusId and finding))
+                ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect)
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4
               button press=toEnd pointer-events="auto" display="flex" flex-direction="row" align-items="center" gap=6 height=40 padding="0 16px" border-radius=999 border="1px solid push.line" backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="chat-new-pill"

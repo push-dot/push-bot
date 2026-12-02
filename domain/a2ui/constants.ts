@@ -25,3 +25,81 @@ export const A2UI_APPLY_TEXT = { to: '에 바로 지원해 줘', plain: '바로 
 export const A2UI_SAVE_RETRY_TEXT = '내 서류에 저장해 줘'
 
 export const A2UI_HEADING_TEXT_ID = 'title'
+
+/** Contract draws a fixed number of levels (it has no recursive components): a container below this depth is drawn as Unsupported. */
+export const A2UI_MAX_DEPTH = 4
+
+export const A2UI_CONTAINER_TYPES = ['Row', 'Column', 'List', 'Card', 'Button', 'Tabs', 'Modal'] as const
+
+/** Where a literal input prop keeps what the person typed: it has no model path of its own. */
+export const A2UI_LOCAL_PATH = '/_local'
+
+export const A2UI_MINUS_SIGN = '−'
+
+export const A2UI_MISSING_PREFIX = '부족한 키워드'
+
+/** Shown when PushFit is locked: example rows, never the person's real ones. */
+export const A2UI_FIT_EXAMPLES: readonly (readonly [string, number])[] = [
+  ['기술 스택', 8],
+  ['경력', 6.5],
+  ['도메인', 5],
+]
+
+export const A2UI_UNKNOWN_ICON = 'questionmark.circle'
+
+/** A2UI icon names as the basic catalog's SwiftUI renderer maps them to SF Symbols. */
+export const A2UI_ICON_SYMBOLS: Readonly<Record<string, string>> = {
+  accountCircle: 'person.crop.circle',
+  add: 'plus',
+  arrowBack: 'arrow.backward',
+  arrowForward: 'arrow.forward',
+  arrowUpward: 'arrow.up',
+  arrowDownward: 'arrow.down',
+  attachFile: 'paperclip',
+  calendarToday: 'calendar',
+  call: 'phone',
+  camera: 'camera',
+  check: 'checkmark',
+  close: 'xmark',
+  delete: 'trash',
+  download: 'arrow.down.to.line',
+  edit: 'pencil',
+  event: 'calendar.badge.clock',
+  error: 'exclamationmark.circle',
+  favorite: 'heart.fill',
+  favoriteOff: 'heart',
+  folder: 'folder',
+  help: 'questionmark.circle',
+  home: 'house',
+  info: 'info.circle',
+  locationOn: 'mappin.and.ellipse',
+  lock: 'lock',
+  lockOpen: 'lock.open',
+  mail: 'envelope',
+  menu: 'line.3.horizontal',
+  moreVert: 'ellipsis',
+  moreHoriz: 'ellipsis',
+  notifications: 'bell',
+  notificationsOff: 'bell.slash',
+  pause: 'pause.fill',
+  payment: 'creditcard',
+  person: 'person',
+  phone: 'phone',
+  photo: 'photo',
+  play: 'play.fill',
+  print: 'printer',
+  priorityHigh: 'exclamationmark.triangle',
+  refresh: 'arrow.clockwise',
+  search: 'magnifyingglass',
+  send: 'paperplane',
+  settings: 'gearshape',
+  share: 'square.and.arrow.up',
+  shoppingCart: 'cart',
+  star: 'star.fill',
+  starOff: 'star',
+  stop: 'stop.fill',
+  upload: 'arrow.up.to.line',
+  visibility: 'eye',
+  visibilityOff: 'eye.slash',
+  warning: 'exclamationmark.triangle',
+}
