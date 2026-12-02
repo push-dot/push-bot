@@ -1,8 +1,9 @@
 // fo-mobile features/chat BotChatThread (9d2047a4): a glass header pill over the thread, the status line while a
 // run works, and the glass composer. The stream lives in `chat`; every action that changes the run bumps `step`.
-use h2, h3, b1, b2, c1 from "../../theme/tokens.contract"
+use h2, h3, b1, b2, c1, c2, radiusSm from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
-use ChatRow, ChatView, OlderView, MarkedView, ConsentState, ChatHeader, Matches, Staged, Done from "./shapes.contract"
+use ChatRow, ChatView, OlderView, MarkedView, ConsentState, ChatHeader, Matches, Staged, Done, MentionView, Mentioned from "./shapes.contract"
+use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use Reply from "../bots/shapes.contract"
 use A2uiEffect, A2uiEdit from "../../components/a2ui/shapes.contract"
@@ -84,6 +85,9 @@ component ChatScreen
   mutation cleared as shape ChatView then afterClear
   mutation removed as shape Reply then afterRemove
   mutation unstaged as shape Done refreshes staged
+  mutation quickSent as shape Done then afterQuick
+  mutation mentioned as shape Mentioned then afterMention
+  resource mention = chatMentions(draft) as shape MentionView else empty()
   derive view = newer(newer(newer(newer(newer(newer(chat, sent), answeredCard), editedCard), flushed), stopped), cleared)
   derive base = older.rows.concat(view.rows)
   derive marking = finding and query.trim() != "" and matches.total > 0 and current(marked)
@@ -95,10 +99,11 @@ component ChatScreen
   derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""
   derive statusText = stopping ? "중지하는 중" : view.status
   derive clearFailed = match failure(cleared) { case some(f) => not pending(cleared), case none => false }
-  derive actionError = clearFailed or deleteFailed ? "잠시 뒤에 다시 해 주세요." : stopError
+  derive actionError = clearFailed or deleteFailed or quickFailed ? "잠시 뒤에 다시 해 주세요." : stopError
   // fo-mobile BotChatList: the pill counts bot messages that came in while the reader was above the end.
   state deleteFailed = false
   state away = false
+  state quickFailed = false
   state seenId = ""
   derive seenAt = rows.map(r => r.id).indexOf(seenId)
   derive lastId = match rows.at(-1) { case some(r) => r.id, case none => "" }
@@ -230,6 +235,39 @@ component ChatScreen
           deleteFailed = true
       case none
         deleteFailed = false
+  // An instant chip sends at once; the others open their sheet.
+  action quick(key: string, instant: bool)
+    if instant
+      // A second tap while the first sends does nothing, so one message goes once.
+      if not pending(quickSent)
+        quickFailed = false
+        send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "")
+    else
+      // The sheet may send the first message: afterSheet reads the run it left when this chat shows again.
+      sheetOpened = true
+      open(path("quickStart", botId, key))
+  action afterQuick
+    match quickSent
+      case some(r)
+        if r.ok
+          step = step + 1
+        else
+          quickFailed = true
+      case none
+        step = step
+  action startMention
+    // An @ joins the draft after a space, unless the draft is empty or already ends in one (fo-mobile startMention).
+    draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
+    focus("composer")
+  action pickMention(id: string, title: string)
+    send mentioned = chatMention(botId, id, title, draft)
+  action afterMention
+    match mentioned
+      case some(m)
+        draft = m.draft
+        refresh staged
+      case none
+        draft = draft
   action unstage(key: string)
     send unstaged = chatUnstage(botId, key)
   view
@@ -301,14 +339,26 @@ component ChatScreen
                 button press=unstage(a.key) aria-label=`${a.title} 첨부 빼기` width=28 height=28 border-radius=14 testId=`unstage-${a.key}`
                   image "symbol:close"
         if rows.length == 0 and not working and draft == ""
-          row gap=8 testId="chat-quick-start"
-            text "빠른 시작" class=c1 font-weight=700 color="push.t3"
+          QuickChips(botKind=head.kind, pick=quick)
+        if mention.open
+          column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" testId="mention-list"
+            scroll padding=8
+              text "북마크 공고" class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
+              if mention.empty != ""
+                text mention.empty class=b2 color="push.t3" padding=10 testId="mention-empty"
+              for m in mention.items key=m.id
+                button press=pickMention(m.id, m.title) aria-label=`북마크 공고, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left"
+                  column width=36 height=36 flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
+                    text m.mark class=b2 font-weight=800 color="push.onFill"
+                  column flex=1 min-width=0
+                    text m.title class=b2 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                    text m.sub class=c2 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
         row align-items="flex-end" padding=4 border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
           button popovertarget="attach-menu" aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"
               image "symbol:add" color="push.t1"
-          textarea id="composer" value=draft input=edit rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" background-color="transparent" flex=1 min-width=0 padding="10px 4px" font-size=17 line-height="24px" letter-spacing=-0.34 color="push.t1" testId="composer"
-          button aria-label="언급" disabled=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
+          textarea id="composer" value=draft input=edit rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex=1 min-width=0 padding="10px 4px" font-size=17 line-height="24px" letter-spacing=-0.34 color="push.t1" testId="composer"
+          button press=startMention aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"
               image "symbol:at" color="push.t1"
           if working and draft.trim() == ""

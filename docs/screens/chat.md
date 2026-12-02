@@ -102,3 +102,76 @@ fo-mobile은 네이티브 모듈이 필요한 dev client라 web으로 띄울 수
 | `+` 메뉴 | 더 보기 메뉴 | 찾기 |
 |---|---|---|
 | ![](chat/light-attach.png) | ![](chat/light-menu.png) | ![](chat/light-find.png) |
+
+## 빠른 시작과 @멘션
+
+fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기)와 `mention-popover` 를 옮겼어요. 빈 채팅의 입력창 위에 칩이 뜨고, 칩을 누르면 시트가 열려요. 입력창의 `@` 는 북마크 공고를 골라 붙여요.
+
+| 조각 | 위치 |
+|---|---|
+| 칩·시트·전체 보기 뷰 | `screens/chat/quick.contract` (`QuickChips`, `QuickStartSheet`) |
+| 라우트 | `/bots/:botId/quick/:qs` (시트), `/bots/:botId/quick/:qs/all` (전체 보기). 둘 다 `modal` |
+| 칩 목록·행·첫 메시지·@ 규칙 | `domain/quick-start` (순수 TS, 단위 테스트) |
+| 목록 읽기 | `data/api/quick-start.ts`, `data/quick-start.ts` |
+| 소스 | `chatChips`, `chatQuick`, `chatQuickStart`, `chatMentions`, `chatMention` (`screens/chat/sources.ts`) |
+
+흐름은 이래요. 칩을 누르면 `quickStart` 라우트가 열리고 `chatQuick(botId, key)` 가 그 키의 목록을 읽어요. 보내기를 누르면 `chatQuickStart` 가 첫 메시지와 `intent`(와 문서 첨부)를 `chats.send` 로 열린 채팅에 보내고 시트를 닫아요. 채팅은 다시 보이는 순간 `step` 을 올려 그 실행을 이어 받아요(`away` → `comeBack`). 마감 임박 칩만 시트 없이 바로 보내요(fo-mobile `instant`).
+
+| 키 | 읽는 API (survey 20번) | 첫 메시지의 intent |
+|---|---|---|
+| gap · fit | `GET me/bookmarks`, `me/posting-views` (둘째 칸 "최근 본 공고") | `gaps` · `fit` |
+| boost | `GET me/bookmarks`, `sources?kind=UPLOAD&limit=100`(올릴 서류: 올린 파일, fo-mobile `loadChatDocs` 와 같아요), 허브는 `documents?kind=HUB_PROFILE` | `boost` + 문서 첨부 |
+| status | `GET applications` (진행 중 / 전체) | `applications` |
+| reply | `GET me/offers?box=received` (SENT·READ만) | `offer_reply` |
+| coffee | `GET me/follows` | `coffee_chat` |
+| hub | `GET me/profile` (경력·기술 개수) | `hub_profile` + 허브 문서 |
+| link · match · calendar · exp · post | 읽는 목록 없음 | `match_posting` · `find_postings` · `calendar` · `experience` · `career_post` |
+| @멘션 | `GET me/bookmarks?limit=20` (30초 동안 다시 쓰고, 로그인이 바뀌면 비워요) | 첨부로 붙어요(`posting`) |
+
+### fo-mobile과 비교
+
+| 항목 | fo-mobile | push-bot |
+|---|---|---|
+| 칩 | `GlassPressable` 높이 52, 3D 아이콘 30, 안쪽 왼 12·오른 20, 간격 8, 글자 `b2` 600, 가로 스크롤 | `backgroundMaterial="glass"` 높이 52 알약, 같은 아이콘 30·안쪽·간격, `b2` 600. 아이콘은 design-system `qs-*.svg` 를 `assets/icons` 로 복사 |
+| 칩 줄 | 가로 패딩 `spacing[4]` 16, 위아래 그림자 여유 16 | `padding="16px 16px"`, 바깥 `margin="0 -12px"` |
+| 시트 머리 | `h2` 제목, `b2` `t3` 설명, 사이 `spacing[1]` 4, 본문 간격 `spacing[3]` 12 | 같음, 닫기 44 버튼은 자료함 시트와 같은 `thin` 재질 |
+| 목록 행 | 로고 44(상태 40), 간격 12, 최소 높이 58(상태 56), 위줄 `c1` 600 `t3`, 제목 `b1` 700, 부제 `c1` `t3`, 배지 `c2` 700(최소 높이 22, 가로 7) 오른쪽 | 같은 값. 제안 답장 행은 본문 `b2` `t2` 한 줄과 위아래 12 |
+| 고르기 | `PICK_LAYOUT`: 한 개는 동그라미 22(고르면 `ac` 링 7 · 구멍 8), 여러 개는 네모 22 · 모서리 7 · `ac` 채움 + 체크 13 | 같은 값(web은 테두리가 폭 밖이라 폭에서 뺐어요) |
+| 칸 나누기 | `SegmentedControl` | `fill` 알약 안 두 칸, 고른 칸은 `bg` |
+| 서류·공고 고르기 | `PickerRow`(`bg2`, `radius.card`, `c2` 600 `t3` + `b2` 700) | 같음 |
+| 행 수 | `RecentList` 3개 + "전체 보기" `b2` `t3` | 같음. 누르면 `/all` 로 바뀌어 모두 보여요 |
+| 조건 칩(match) | `Chip` 알약 + `조건 추가`(`fill`), 스위치 "적합도 7점 이상인 공고만" | 같은 글과 알약. 스위치는 51×31 |
+| 캘린더 | 할 일 4개 알약, 높이 48, 고르면 `acSoft` + `ac` 1.5 테두리 | 같음 |
+| 읽기 실패 | 닫았다가 다시 열라는 문구 | "불러오지 못했어요." 와 "다시 시도" 버튼(홈·사용 내역과 같게). 닫았다가 다시 여는 안내는 뺐어요 |
+| 보내기 버튼 | 시트 아래 `Button`(`ac`) | `ac` 알약 `h3`, 못 보낼 때 `fill2` |
+| 멘션 목록 | 카드 `bg`·`line` 1·`shadow.pop`·모서리 26, 안쪽 8, 그룹 제목 `c2` 700 `t3` 9/10/5 | 같은 값 |
+| 멘션 행 | 안쪽 10, 로고 36(모서리 4, 회사 색), 제목 `b2` 600, 부제 `c2` `t3`, 한 줄 | 같음. 모서리는 `radiusSm` |
+| 비었을 때 | “<검색어>”에 맞는 항목이 없어요 | 같은 문구 |
+| 고르면 | 글 끝 `@검색어` 를 `@제목 ` 으로 바꿔요 | 같음. 거기에 공고를 첨부 칩(`posting`)으로 올려요 |
+| `@` 버튼 | 글 끝에 `@` 를 붙이고(앞이 공백이 아니면 공백도) 목록을 열어요 | 같음 |
+
+### 옮기지 않은 것, 다르게 한 것
+
+| 항목 | 이유 |
+|---|---|
+| 추천 프로필(코피챗의 "허브 추천" 칸) | owner 결정으로 뺐어요 |
+| 멘션의 "마이 › 서류", "내 링크" 묶음 | 이번 범위는 북마크 공고예요. 목록 API(`documents`, `me/links`)는 이미 붙일 수 있어서 이어서 더하기 쉬워요 |
+| 한글 초성 검색 | `@push/shared` 의 `searchHangul` 이 없어서 제목·회사를 포함 검색으로 했어요 |
+| 첫 항목 강조와 Enter로 고르기 | 입력창 키 이벤트가 아직 없어요 |
+| "복사한 링크" 붙여넣기 칩 | 클립보드 grant 를 아직 두지 않았어요 |
+| 캘린더 일정 목록 | fo-mobile 도 `QS_DATA.calendar` 가 빈 목록이라 머리글은 "이번 주 0건" 이에요. 같은 값을 그려요 |
+| 시트 모양 | fo-mobile 은 네이티브 시트예요. 여기는 자료함 시트와 같은 `modal` 라우트예요 |
+| 새 채팅 열기 | fo-mobile 은 `useStartChat` 으로 채팅을 열어 보내요. 여기는 이미 열린 채팅에 보내요 |
+| 칩이 뜨는 때 | 빈 채팅이고 입력이 없을 때만이에요(이전 PR이 정한 자리) |
+
+### 스크린샷
+
+390×844, Exact web 호스트, 테스트의 가짜 push-be(`screenshot` 단계)로 찍었어요. fo-mobile은 네이티브 모듈 dev client라 web으로 띄울 수 없어서 위 표처럼 코드·토큰으로 맞춰 봤어요.
+
+| 칩 (라이트) | 시트 (라이트) | 전체 보기 | 지원 현황 |
+|---|---|---|---|
+| ![](chat/light-quick-chips.png) | ![](chat/light-quick-sheet.png) | ![](chat/light-quick-all.png) | ![](chat/light-quick-status.png) |
+
+| 칩 (다크) | 시트 (다크) | @멘션 (라이트) | @멘션 (다크) |
+|---|---|---|---|
+| ![](chat/dark-quick-chips.png) | ![](chat/dark-quick-sheet.png) | ![](chat/light-mention.png) | ![](chat/dark-mention.png) |

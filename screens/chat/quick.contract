@@ -1,0 +1,257 @@
+// fo-mobile features/chat quick-start (9d2047a4): the chip row over the composer, and the sheet or full page a chip opens.
+// 추천 프로필(허브 추천)은 owner 결정으로 없어요. The sheet sends through `chatQuickStart` and closes; the chat shows the run.
+use h2, h3, b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../theme/tokens.contract"
+use Chip, Chips, QsItem, QsDoc, QuickView, Done from "./shapes.contract"
+
+
+fn countLabel(n: number): string = `${n}개 정리하기`
+
+// The chip row: a 3D icon and a label on a glass pill (fo-mobile QuickStartRow).
+component QuickChips
+  props
+    botKind: string
+    pick: action
+  resource chips = chatChips(botKind) as shape Chips else empty()
+  view
+    scroll overflow-x="auto" overflow-y="hidden" testId="chat-quick-start" aria-label="빠른 시작" margin="0 -12px"
+      row gap=8 padding="16px 16px"
+        for c in chips.items key=c.key
+          button press=pick(c.key, c.instant) aria-label=c.label testId=`chip-${c.key}` flex-shrink=0 height=52 border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 20px 0 12px"
+            image `assets/icons/${c.icon}.svg` width=30 height=30 aria-hidden=true
+            text c.label class=b2 font-weight=600 white-space="nowrap"
+
+// fo-mobile Pick (PICK_LAYOUT): a 22 box. Off, a 2 line; a square on is filled `ac` with a check, a circle on is a 7 ring around an 8 hole.
+// Sizes are content boxes here, so the border is taken out of the width.
+component PickMark
+  props
+    on: bool
+    square: bool
+  view
+    if square
+      column width=(on ? 22 : 18) height=(on ? 22 : 18) border-radius=7 align-items="center" justify-content="center" background-color=(on ? "push.ac" : "transparent") border=(on ? "none" : "2px solid push.t4")
+        if on
+          svg width=13 height=13 viewBox="0 0 24 24" aria-hidden="true"
+            path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="push.onFill" stroke-width=3 stroke-linecap="round" stroke-linejoin="round"
+    else
+      column width=(on ? 8 : 18) height=(on ? 8 : 18) border-radius=11 border=(on ? "7px solid push.ac" : "2px solid push.t4")
+
+// One row of a list: company or person mark, the over line, title, sub, badge, and the pick circle (fo-mobile ItemRow).
+component QsRow
+  props
+    item: QsItem
+    layout: string
+    on: bool
+    press: action
+  view
+    button press=press role=(layout == "reply" ? "button" : layout == "status" ? "checkbox" : "radio") aria-checked=on testId=`qs-item-${item.id}` display="flex" flex-direction="row" align-items=(item.body != "" ? "flex-start" : "center") gap=12 min-height=(layout == "status" ? 56 : 58) padding=(item.body != "" ? "12px 0" : "0") text-align="left"
+      if item.mark != ""
+        column width=(layout == "status" ? 40 : 44) height=(layout == "status" ? 40 : 44) flex-shrink=0 border-radius=(layout == "reply" or layout == "pick" and item.over == "" ? 22 : 8) align-items="center" justify-content="center" background-color=item.color
+          text item.mark class=b1 font-weight=800 color="push.onFill"
+      column flex=1 min-width=0 gap=(item.body != "" ? 4 : 0)
+        if item.over != ""
+          text item.over class=c1 font-weight=600 color="push.t3"
+        row align-items="center" gap=8
+          text item.title class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1
+          if item.badge != "" and layout == "reply"
+            text item.badge class=c2 font-weight=700 color=(item.solid ? "push.bg" : "push.t2") background-color=(item.solid ? "push.t1" : "push.fill") min-height=22 padding="0 7px" display="flex" align-items="center" border-radius=6
+          if item.meta != ""
+            text item.meta class=c2 color="push.t3" margin-left="auto"
+        if item.sub != ""
+          text item.sub class=c1 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+        if item.body != ""
+          text item.body class=b2 color="push.t2" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+      if item.badge != "" and layout != "reply"
+        text item.badge class=c2 font-weight=700 color=(item.solid ? "push.bg" : "push.t2") background-color=(item.solid ? "push.t1" : "push.fill") min-height=22 padding="0 7px" display="flex" align-items="center" border-radius=6
+      if layout != "reply"
+        PickMark(on=on, square=(layout == "status"))
+
+// The sheet (opened from a chip) and its full page (`all`): the same body, the sheet shows the first rows and a 전체 보기 row.
+component QuickStartSheet
+  props
+    botId: string
+    qs: string
+    all: bool
+    back: action
+    swap: action
+  derive tasks = ["이번 주 정리하기", "마감일 넣기", "면접·커피챗 잡기", "준비 알림 만들기"]
+  state seg = 0
+  state ids: string[] = []
+  state url = ""
+  state chips: string[] = []
+  state adding = false
+  state typed = ""
+  state option = true
+  state task = 0
+  state custom = ""
+  state docId = ""
+  state pickingDoc = false
+  state pickingJob = false
+  state failedStart = false
+  resource q = chatQuick(botId, qs) as shape QuickView else empty()
+  mutation started as shape Done then afterStart
+  // The rows the server marks (the first posting, the applications under way) start picked, once the list is read.
+  task seeded when ready key=q.key
+    after(1, seed)
+  action seed
+    ids = q.items.filter(i => i.selected).map(i => i.id)
+  derive ready = q.loaded and not failed(q)
+  derive docSel = q.docLabel == "" ? "" : (docId != "" ? docId : "hub-profile")
+  derive docName = match first(q.docs.filter(d => d.id == docSel).map(d => d.name)) { case some(v) => v, case none => "" }
+  derive taskName = match tasks.at(task) { case some(v) => v, case none => "" }
+  derive emptyText = match q.empties.at(seg) { case some(v) => v, case none => "" }
+  derive visible = q.items.filter(i => i.seg == seg)
+  derive shown = all ? visible : visible.slice(0, 3)
+  derive more = visible.length - shown.length
+  derive typing = custom.trim() != ""
+  derive isList = q.layout == "pick" or q.layout == "status" or q.layout == "reply"
+  derive firstId = match first(ids) { case some(v) => v, case none => "" }
+  derive jobLine = match first(q.items.filter(i => i.id == firstId).map(i => `${i.over} · ${i.title}`)) { case some(v) => v, case none => "" }
+  derive listOpen = q.docLabel == "" or all or pickingJob or ids.length == 0
+  derive canGo = ready and not pending(started) and (q.layout == "link" ? url.trim() != "" : q.layout == "match" ? chips.length > 0 : q.layout == "calendar" ? true : q.layout == "cards" and q.custom != "" ? (typing or ids.length > 0) : (ids.length > 0 and (q.docLabel == "" or docSel != "")))
+  derive actionLabel = q.action == "count" ? countLabel(ids.length) : q.action == "tasks" ? taskName : q.action
+  action pickRow(id: string)
+    ids = q.multi ? (ids.includes(id) ? ids.filter(c => c != id) : ids.concat([id])) : [id]
+    pickingJob = false
+    custom = ""
+  // A reply row starts the chat at once; any other row picks.
+  action rowPress(id: string)
+    if q.layout == "reply"
+      if not pending(started)
+        failedStart = false
+        send started = chatQuickStart(botId, qs, id, "", "", false, "", "", "")
+    else
+      pickRow(id)
+  action setSeg(n: number)
+    seg = n
+  action editUrl(v: string)
+    url = v
+  action addOpen
+    adding = true
+    typed = ""
+  action editTyped(v: string)
+    typed = v
+  action addChip
+    chips = typed.trim() != "" ? chips.concat([typed.trim()]) : chips
+    adding = false
+  action dropChip(c: string)
+    chips = chips.filter(x => x != c)
+  action flipOption
+    option = not option
+  action setTask(n: number)
+    task = n
+  action editCustom(v: string)
+    custom = v
+    ids = v.trim() != "" ? [] : ids
+  action togglePickingDoc
+    pickingDoc = not pickingDoc
+  action pickDoc(id: string)
+    docId = id
+    pickingDoc = false
+  action togglePickingJob
+    pickingJob = not pickingJob
+  action retry
+    refresh q
+  action seeAll
+    swap(path("quickAll", botId, qs))
+  action go
+    if canGo
+      failedStart = false
+      send started = chatQuickStart(botId, qs, ids.join(","), url.trim(), chips.join(","), option, docSel, taskName, custom.trim())
+  action afterStart
+    match started
+      case some(r)
+        if r.ok
+          back()
+        else
+          failedStart = true
+      case none
+        failedStart = false
+  view
+    column flex=1 min-height=0 padding="24px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId=(all ? "quick-all" : "quick-sheet")
+      row justify-content="flex-end"
+        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+          image "symbol:close"
+      if not ready
+        text (failed(q) ? "불러오지 못했어요." : "불러오는 중이에요") class=b2 color="push.t3" text-align="center" padding="24px 0 8px" testId="qs-loading"
+        if failed(q)
+          button press=retry testId="qs-retry" align-self="center" height=44 padding="0 20px" class=radiusPill background-color="push.fill"
+            text "다시 시도" class=b2 font-weight=700
+      else
+        scroll flex=1 min-height=0 testId="qs-body"
+          column gap=12 padding="0 0 16px"
+            column gap=4
+              text q.title role="heading" aria-level=2 class=h2 testId="qs-title"
+              if q.description != ""
+                text q.description class=b2 color="push.t3"
+            if q.layout == "link"
+              input value=url input=editUrl placeholder="https://" aria-label="공고 링크" inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=16 background-color="push.bg2"
+            if q.layout == "match"
+              row flex-wrap="wrap" gap=8
+                for c in chips key=c
+                  button press=dropChip(c) aria-label=`${c} 빼기` testId=`qs-chip-${c}` display="flex" flex-direction="row" align-items="center" gap=6 padding="8px 12px" class=radiusPill background-color="push.acSoft" color="push.acText"
+                    text c class=c1 font-weight=700
+                    image "symbol:close"
+                button press=addOpen testId="qs-add-chip" display="flex" flex-direction="row" align-items="center" gap=4 padding="8px 12px" class=radiusPill background-color="push.fill"
+                  image "symbol:add"
+                  text "조건 추가" class=c1 font-weight=600
+              if adding
+                row gap=8 align-items="center"
+                  input value=typed input=editTyped placeholder="예: 판교, Kafka" aria-label="조건 추가" autofocus=true submit=addChip testId="qs-chip-input" flex=1 min-width=0 padding="14px 16px" border-radius=16 background-color="push.bg2"
+                  button press=addChip testId="qs-chip-add" height=44 padding="0 16px" class=radiusPill background-color="push.fill"
+                    text "추가" class=b2 font-weight=700
+              row align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2"
+                text "적합도 7점 이상인 공고만 보여 드려요" class=b2 flex=1
+                button press=flipOption role="switch" aria-checked=option aria-label="적합도 7점 이상인 공고만" testId="qs-option" width=51 height=31 border-radius=16 background-color=(option ? "push.green" : "push.fill2") display="flex" flex-direction="row" align-items="center" justify-content=(option ? "flex-end" : "flex-start") padding=2
+                  column width=27 height=27 border-radius=14 background-color="push.onFill"
+            if q.layout == "calendar"
+              column padding="4px 16px" class=radiusCard background-color="push.bg2" testId="qs-week"
+                text `이번 주 ${q.items.length}건` class=c1 font-weight=700 color="push.t3" padding="8px 0"
+              row flex-wrap="wrap" gap=8
+                for t, n in tasks key=t
+                  button press=setTask(n) role="radio" aria-checked=(n == task) testId=`qs-task-${n}` height=48 padding="0 20px" class=radiusPill background-color=(n == task ? "push.acSoft" : "push.bg2") border=(n == task ? "1.5px solid push.ac" : "1.5px solid transparent")
+                    text t class=b1 font-weight=600
+            if q.docLabel != "" and q.layout == "pick"
+              button press=togglePickingDoc testId="qs-doc" aria-label=`${q.docLabel} ${docName}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"
+                column flex=1 min-width=0
+                  text q.docLabel class=c2 font-weight=600 color="push.t3"
+                  text docName class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="qs-doc-name"
+              if pickingDoc
+                column
+                  for d in q.docs key=d.id
+                    button press=pickDoc(d.id) role="radio" aria-checked=(d.id == docSel) testId=`qs-doc-${d.id}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=48 padding="0 4px"
+                      PickMark(on=(d.id == docSel), square=false)
+                      text d.name class=b2 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+              if not listOpen
+                button press=togglePickingJob testId="qs-job" aria-label=`${q.listLabel} ${jobLine}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"
+                  column flex=1 min-width=0
+                    text q.listLabel class=c2 font-weight=600 color="push.t3"
+                    text jobLine class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+            if q.segments.length > 1 and (q.docLabel == "" or listOpen) and isList
+              row padding=2 class=radiusPill background-color="push.fill" testId="qs-segments"
+                for s, n in q.segments key=s
+                  button press=setSeg(n) role="tab" aria-selected=(n == seg) testId=`qs-seg-${n}` flex=1 height=32 class=radiusPill background-color=(n == seg ? "push.bg" : "transparent")
+                    text s class=c1 font-weight=700 color=(n == seg ? "push.t1" : "push.t3")
+            if isList and listOpen
+              if visible.length == 0 and emptyText != ""
+                text emptyText class=b2 color="push.t3" text-align="center" padding="16px 0"
+              for it in shown key=it.id
+                QsRow(item=it, layout=q.layout, on=ids.includes(it.id), press=rowPress(it.id))
+              if more > 0
+                button press=seeAll testId="qs-see-all" display="flex" flex-direction="row" align-items="center" min-height=44
+                  text "전체 보기" class=b2 color="push.t3" flex=1 text-align="left"
+                  image "symbol:forward-chevron"
+            if q.layout == "cards"
+              for it in q.items key=it.id
+                button press=pickRow(it.id) role=(q.multi ? "checkbox" : "radio") aria-checked=ids.includes(it.id) testId=`qs-card-${it.id}` display="flex" flex-direction="row" align-items="flex-start" gap=12 padding="16px" border-radius=16 background-color=(ids.includes(it.id) and not typing ? "push.acSoft" : "push.bg2") border=(ids.includes(it.id) and not typing ? "1.5px solid push.ac" : "1.5px solid transparent") text-align="left"
+                  PickMark(on=(ids.includes(it.id) and not typing), square=true)
+                  column flex=1 gap=4
+                    text it.title class=b1 font-weight=700
+                    if it.sub != ""
+                      text it.sub class=c1 color="push.t2"
+              if q.custom != ""
+                textarea value=custom input=editCustom placeholder=q.custom aria-label=q.custom rows=2 testId="qs-custom" padding="14px 16px" border-radius=16 background-color="push.bg2" min-height=(all ? 52 : 54)
+        if failedStart
+          text "시작하지 못했어요. 잠시 뒤에 다시 해 주세요." class=c1 color="push.red" role="alert" testId="qs-error"
+        if actionLabel != ""
+          button press=go disabled=(not canGo) padding="14px 0" class=radiusPill background-color=(canGo ? "push.ac" : "push.fill2") testId="qs-go"
+            text actionLabel class=h3 color=(canGo ? "push.onFill" : "push.t4") text-align="center"
