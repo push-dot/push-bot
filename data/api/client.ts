@@ -5,6 +5,9 @@ import type { Refresh } from '../auth/refresher'
 import type { SessionStore } from '../auth/session-store'
 import { unwrap } from './envelope'
 
+// push-be gates /bots* for this app by this header (push-be #490); Push app requests omit it.
+const CLIENT_APP = 'push-bot'
+
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>
 
 export type Query = Record<string, string | number | boolean | null | undefined>
@@ -48,6 +51,7 @@ export const createApiClient = (deps: ClientDeps) => {
 
   const headersOf = (token: string | undefined, options: RequestOptions) => ({
     Accept: 'application/json',
+    'X-Client-App': CLIENT_APP,
     ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,

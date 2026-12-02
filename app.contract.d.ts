@@ -6,6 +6,7 @@
 // answering its shape, or a Promise of it.
 //   access: (args: []) => Access
 //   addLink: (args: [string, string]) => LinkReply
+//   agreeTerms: (args: [boolean]) => AgreeReply
 //   applications: (args: [number]) => ApplicationsView
 //   botChoices: (args: []) => BotChoice[]
 //   botNotifications: (args: []) => NotificationsData
@@ -17,22 +18,34 @@
 //   createSchedule: (args: [string, string, string, number, number]) => Reply
 //   deleteBot: (args: [string]) => Reply
 //   deleteSchedule: (args: [string, string]) => Reply
+//   keepInvite: (args: [string]) => Done
 //   linkDraft: (args: [string, string]) => LinkDraft
 //   markBotRead: (args: [string]) => Reply
 //   materialDetail: (args: [string, string]) => MaterialDetailView
 //   materials: (args: [string, string, number]) => MaterialsView
-//   moreApplications: (args: [number]) => Done
+//   moreApplications: (args: [number]) => Done__home
 //   moreMaterials: (args: [string, string, number]) => MoreDone
 //   newSearch: (args: [string]) => NewSearchData
 //   patchBot: (args: [string, number, string, string]) => Reply
 //   readNotification: (args: [string]) => Reply
+//   recheck: (args: []) => Done
 //   removeMaterial: (args: [string, string, string]) => Reply__home
 //   restoreMaterial: (args: [string, string]) => Reply__home
 //   revokeSite: (args: [string, string]) => Reply
+//   sendCode: (args: [string]) => PhoneReply
 //   setScheduleEnabled: (args: [string, string, boolean]) => Reply
+//   signOut: (args: []) => Done
 //   stageAttachment: (args: [string, string, string, string]) => StageReply
+//   termsDocument: (args: [string]) => TermsText
+//   verifyCode: (args: [string, string]) => PhoneReply
 // The shapes. None is exported: name one by its source, `type Access = Result<'access'>`.
-//   Access = { kind: "signedOut" | "waiting" | "admitted" }
+//   Access = { kind: "signedOut" | "waiting" | "admitted"; step: string; inviteFailed: boolean }
+//   PhoneReply = { ok: boolean; kind: string; message: string; retryAfterSec: number }
+//   AgreeReply = { ok: boolean; message: string }
+//   Done = { ok: boolean }
+//   TermsRow = { id: number; cells: string[] }
+//   TermsBlock = { id: number; text: string; isTable: boolean; header: string[]; rows: TermsRow[] }
+//   TermsText = { title: string; effective: string; blocks: TermsBlock[] }
 //   BotRowView = { id: string; name: string; push: boolean; mascot: string; unreadDot: boolean; line: string; time: string; a11y: string; muted: boolean; revision: number; body: string; foldDark: string; foldLight: string }
 //   SearchBotView = { row: BotRowView; line: string }
 //   SearchMessageView = { botId: string; messageId: string; name: string; snippet: string; time: string; done: boolean; body: string; foldDark: string; foldLight: string; a11y: string }
@@ -65,7 +78,7 @@
 //   StageReply = { ok: boolean; error: string }
 //   ApplicationItem = { id: string; postingId: string; initial: string; brand: string; title: string; meta: string; badge: string; solid: boolean; label: string; appUrl: string; webUrl: string }
 //   ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean; jobsAppUrl: string; jobsWebUrl: string }
-//   Done = { ok: boolean }
+//   Done__home = { ok: boolean }
 
 /** Storage capabilities supplied by the host. Import these types; there are
  * no ambient fs/sqlite globals and importing a type conveys no authority. */
@@ -308,107 +321,125 @@ export interface Statement {
 
 type T0 = string;
 type T1 = "signedOut" | "waiting" | "admitted";
-type T2 = { "kind": T1; };
-type T3 = boolean;
+type T2 = boolean;
+type T3 = { "kind": T1; "step": T0; "inviteFailed": T2; };
 type T4 = number;
-type T5 = { "id": T0; "name": T0; "push": T3; "mascot": T0; "unreadDot": T3; "line": T0; "time": T0; "a11y": T0; "muted": T3; "revision": T4; "body": T0; "foldDark": T0; "foldLight": T0; };
-type T6 = { "row": T5; "line": T0; };
-type T7 = { "botId": T0; "messageId": T0; "name": T0; "snippet": T0; "time": T0; "done": T3; "body": T0; "foldDark": T0; "foldLight": T0; "a11y": T0; };
-type T8 = T6[];
-type T9 = T7[];
-type T10 = { "loaded": T3; "failed": T3; "botTitle": T0; "messageTitle": T0; "bots": T8; "messages": T9; "empty": T3; };
-type T11 = { "prefersReducedMotion": T3; };
-type T12 = { "plan": T0; "value": T0; "current": T3; };
-type T13 = { "postingId": T0; "botId": T0; };
-type T14 = { "name": T0; "body": T0; "foldDark": T0; "foldLight": T0; "a11y": T0; };
-type T15 = T5[];
-type T16 = T12[];
-type T17 = T0[];
-type T18 = T13[];
-type T19 = T14[];
-type T20 = { "loaded": T3; "failed": T3; "hasPush": T3; "push": T5; "companies": T15; "pollMs": T4; "hasLimit": T3; "limitTitle": T0; "limitBody": T0; "limitRows": T16; "limitFull": T3; "companyNames": T17; "existing": T18; "swatches": T19; };
-type T21 = { "ok": T3; "code": T0; "title": T0; "body": T0; };
-type T22 = { "id": T0; "group": T0; "groupStart": T3; "title": T0; "body": T0; "time": T0; "unread": T3; "a11y": T0; "targetKind": T0; "targetId": T0; "appUrl": T0; "webUrl": T0; };
-type T23 = T22[];
-type T24 = { "loaded": T3; "failed": T3; "unread": T4; "label": T0; "rows": T23; };
-type T25 = { "id": T0; "label": T0; "value": T0; };
-type T26 = T25[];
-type T27 = { "key": T0; "rows": T26; };
-type T28 = { "id": T0; "host": T0; "line": T0; };
-type T29 = T27[];
-type T30 = T28[];
-type T31 = { "loaded": T3; "failed": T3; "id": T0; "name": T0; "sub": T0; "push": T3; "hasPosting": T3; "postingId": T0; "appUrl": T0; "webUrl": T0; "muted": T3; "revision": T4; "colorName": T0; "body": T0; "foldDark": T0; "foldLight": T0; "groups": T29; "sites": T30; "swatches": T19; "companies": T17; };
-type T32 = { "id": T0; "prompt": T0; "timing": T0; "error": T0; "enabled": T3; };
-type T33 = T32[];
-type T34 = { "loaded": T3; "failed": T3; "rows": T33; };
-type T35 = { "postingId": T0; "company": T0; "title": T0; "meta": T0; "line": T0; "host": T0; };
-type T36 = T35[];
-type T37 = { "loaded": T3; "failed": T3; "isLink": T3; "linkStatus": T0; "link": T35; "rows": T36; "empty": T3; };
-type T38 = { "ok": T3; "code": T0; "title": T0; "body": T0; "botId": T0; };
-type T39 = { "ok": T3; "error": T0; };
-type T40 = { "ok": T3; };
-type T41 = { "key": T0; "type": T0; "section": T0; "count": T4; "kind": T0; "id": T0; "title": T0; "sub": T0; "askTitle": T0; "done": T0; };
-type T42 = T41[];
-type T43 = { "state": T0; "title": T0; "body": T0; "action": T0; "actionLabel": T0; "tab": T0; "q": T0; "appUrl": T0; "webUrl": T0; "hasMore": T3; "rows": T42; };
-type T44 = { "label": T0; "value": T0; };
-type T45 = T44[];
-type T46 = { "found": T3; "kind": T0; "id": T0; "title": T0; "openLabel": T0; "openUrl": T0; "openAppUrl": T0; "facts": T45; };
-type T47 = { "ok": T3; "error": T0; };
-type T48 = { "full": T0; "kind": T0; "valid": T3; };
-type T49 = { "id": T0; "name": T0; "kind": T0; "color": T0; "body": T0; "foldDark": T0; "foldLight": T0; };
-type T50 = { "ok": T3; "error": T0; };
-type T51 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T3; "label": T0; "appUrl": T0; "webUrl": T0; };
-type T52 = T51[];
-type T53 = { "epoch": T4; "rows": T52; "total": T4; "hasMore": T3; "jobsAppUrl": T0; "jobsWebUrl": T0; };
-type T54 = { "ok": T3; };
-type T55 = { "botId": T0; "kind": T0; "id": T0; "section": T0; };
-type T56 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T55; "fragment": T0; };
-type T57 = T56[];
-type T58 = { "name": T0; "stack": T57; };
-type T59 = T58[];
-type T60 = { "tab": T0; "tabs": T59; "next": T4; };
-type T61 = T49[];
-type T62 = T21 | null;
-type T63 = T38 | null;
-type T64 = T40 | null;
-type T65 = T39 | null;
-type T66 = T47 | null;
-type T67 = T50 | null;
-type T68 = T54 | null;
-type T69 = T14 | null;
+type T5 = { "ok": T2; "kind": T0; "message": T0; "retryAfterSec": T4; };
+type T6 = { "ok": T2; "message": T0; };
+type T7 = { "ok": T2; };
+type T8 = T0[];
+type T9 = { "id": T4; "cells": T8; };
+type T10 = T9[];
+type T11 = { "id": T4; "text": T0; "isTable": T2; "header": T8; "rows": T10; };
+type T12 = T11[];
+type T13 = { "title": T0; "effective": T0; "blocks": T12; };
+type T14 = { "id": T0; "name": T0; "push": T2; "mascot": T0; "unreadDot": T2; "line": T0; "time": T0; "a11y": T0; "muted": T2; "revision": T4; "body": T0; "foldDark": T0; "foldLight": T0; };
+type T15 = { "row": T14; "line": T0; };
+type T16 = { "botId": T0; "messageId": T0; "name": T0; "snippet": T0; "time": T0; "done": T2; "body": T0; "foldDark": T0; "foldLight": T0; "a11y": T0; };
+type T17 = T15[];
+type T18 = T16[];
+type T19 = { "loaded": T2; "failed": T2; "botTitle": T0; "messageTitle": T0; "bots": T17; "messages": T18; "empty": T2; };
+type T20 = { "prefersReducedMotion": T2; };
+type T21 = { "plan": T0; "value": T0; "current": T2; };
+type T22 = { "postingId": T0; "botId": T0; };
+type T23 = { "name": T0; "body": T0; "foldDark": T0; "foldLight": T0; "a11y": T0; };
+type T24 = T14[];
+type T25 = T21[];
+type T26 = T22[];
+type T27 = T23[];
+type T28 = { "loaded": T2; "failed": T2; "hasPush": T2; "push": T14; "companies": T24; "pollMs": T4; "hasLimit": T2; "limitTitle": T0; "limitBody": T0; "limitRows": T25; "limitFull": T2; "companyNames": T8; "existing": T26; "swatches": T27; };
+type T29 = { "ok": T2; "code": T0; "title": T0; "body": T0; };
+type T30 = { "id": T0; "group": T0; "groupStart": T2; "title": T0; "body": T0; "time": T0; "unread": T2; "a11y": T0; "targetKind": T0; "targetId": T0; "appUrl": T0; "webUrl": T0; };
+type T31 = T30[];
+type T32 = { "loaded": T2; "failed": T2; "unread": T4; "label": T0; "rows": T31; };
+type T33 = { "id": T0; "label": T0; "value": T0; };
+type T34 = T33[];
+type T35 = { "key": T0; "rows": T34; };
+type T36 = { "id": T0; "host": T0; "line": T0; };
+type T37 = T35[];
+type T38 = T36[];
+type T39 = { "loaded": T2; "failed": T2; "id": T0; "name": T0; "sub": T0; "push": T2; "hasPosting": T2; "postingId": T0; "appUrl": T0; "webUrl": T0; "muted": T2; "revision": T4; "colorName": T0; "body": T0; "foldDark": T0; "foldLight": T0; "groups": T37; "sites": T38; "swatches": T27; "companies": T8; };
+type T40 = { "id": T0; "prompt": T0; "timing": T0; "error": T0; "enabled": T2; };
+type T41 = T40[];
+type T42 = { "loaded": T2; "failed": T2; "rows": T41; };
+type T43 = { "postingId": T0; "company": T0; "title": T0; "meta": T0; "line": T0; "host": T0; };
+type T44 = T43[];
+type T45 = { "loaded": T2; "failed": T2; "isLink": T2; "linkStatus": T0; "link": T43; "rows": T44; "empty": T2; };
+type T46 = { "ok": T2; "code": T0; "title": T0; "body": T0; "botId": T0; };
+type T47 = { "ok": T2; "error": T0; };
+type T48 = { "ok": T2; };
+type T49 = { "key": T0; "type": T0; "section": T0; "count": T4; "kind": T0; "id": T0; "title": T0; "sub": T0; "askTitle": T0; "done": T0; };
+type T50 = T49[];
+type T51 = { "state": T0; "title": T0; "body": T0; "action": T0; "actionLabel": T0; "tab": T0; "q": T0; "appUrl": T0; "webUrl": T0; "hasMore": T2; "rows": T50; };
+type T52 = { "label": T0; "value": T0; };
+type T53 = T52[];
+type T54 = { "found": T2; "kind": T0; "id": T0; "title": T0; "openLabel": T0; "openUrl": T0; "openAppUrl": T0; "facts": T53; };
+type T55 = { "ok": T2; "error": T0; };
+type T56 = { "full": T0; "kind": T0; "valid": T2; };
+type T57 = { "id": T0; "name": T0; "kind": T0; "color": T0; "body": T0; "foldDark": T0; "foldLight": T0; };
+type T58 = { "ok": T2; "error": T0; };
+type T59 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T2; "label": T0; "appUrl": T0; "webUrl": T0; };
+type T60 = T59[];
+type T61 = { "epoch": T4; "rows": T60; "total": T4; "hasMore": T2; "jobsAppUrl": T0; "jobsWebUrl": T0; };
+type T62 = { "ok": T2; };
+type T63 = { "botId": T0; "kind": T0; "id": T0; "section": T0; "code": T0; };
+type T64 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T63; "fragment": T0; };
+type T65 = T64[];
+type T66 = { "name": T0; "stack": T65; };
+type T67 = T66[];
+type T68 = { "tab": T0; "tabs": T67; "next": T4; };
+type T69 = T57[];
+type T70 = T7 | null;
+type T71 = T29 | null;
+type T72 = T46 | null;
+type T73 = T48 | null;
+type T74 = T47 | null;
+type T75 = T55 | null;
+type T76 = T58 | null;
+type T77 = T62 | null;
+type T78 = T5 | null;
+type T79 = T6 | null;
+type T80 = T23 | null;
 export type AccessKind = "signedOut" | "waiting" | "admitted";
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "addLink" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "markBotRead" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "setScheduleEnabled" | "stageAttachment";
+export type MutationSource = "addLink" | "agreeTerms" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
 
 export interface SourceMap {
-  "access": { args: []; result: T2 };
-  "addLink": { args: [T0, T0]; result: T47 };
-  "applications": { args: [T4]; result: T53 };
-  "botChoices": { args: []; result: T61 };
-  "botNotifications": { args: []; result: T24 };
-  "botProfile": { args: [T0]; result: T31 };
-  "botSchedules": { args: [T0]; result: T34 };
-  "botSearch": { args: [T0]; result: T10 };
-  "bots": { args: []; result: T20 };
-  "createBot": { args: [T0, T0]; result: T38 };
-  "createSchedule": { args: [T0, T0, T0, T4, T4]; result: T21 };
-  "deleteBot": { args: [T0]; result: T21 };
-  "deleteSchedule": { args: [T0, T0]; result: T21 };
-  "linkDraft": { args: [T0, T0]; result: T48 };
-  "markBotRead": { args: [T0]; result: T21 };
-  "materialDetail": { args: [T0, T0]; result: T46 };
-  "materials": { args: [T0, T0, T4]; result: T43 };
-  "moreApplications": { args: [T4]; result: T54 };
-  "moreMaterials": { args: [T0, T0, T4]; result: T40 };
-  "newSearch": { args: [T0]; result: T37 };
-  "patchBot": { args: [T0, T4, T0, T0]; result: T21 };
-  "readNotification": { args: [T0]; result: T21 };
-  "removeMaterial": { args: [T0, T0, T0]; result: T39 };
-  "restoreMaterial": { args: [T0, T0]; result: T39 };
-  "revokeSite": { args: [T0, T0]; result: T21 };
-  "setScheduleEnabled": { args: [T0, T0, T3]; result: T21 };
-  "stageAttachment": { args: [T0, T0, T0, T0]; result: T50 };
+  "access": { args: []; result: T3 };
+  "addLink": { args: [T0, T0]; result: T55 };
+  "agreeTerms": { args: [T2]; result: T6 };
+  "applications": { args: [T4]; result: T61 };
+  "botChoices": { args: []; result: T69 };
+  "botNotifications": { args: []; result: T32 };
+  "botProfile": { args: [T0]; result: T39 };
+  "botSchedules": { args: [T0]; result: T42 };
+  "botSearch": { args: [T0]; result: T19 };
+  "bots": { args: []; result: T28 };
+  "createBot": { args: [T0, T0]; result: T46 };
+  "createSchedule": { args: [T0, T0, T0, T4, T4]; result: T29 };
+  "deleteBot": { args: [T0]; result: T29 };
+  "deleteSchedule": { args: [T0, T0]; result: T29 };
+  "keepInvite": { args: [T0]; result: T7 };
+  "linkDraft": { args: [T0, T0]; result: T56 };
+  "markBotRead": { args: [T0]; result: T29 };
+  "materialDetail": { args: [T0, T0]; result: T54 };
+  "materials": { args: [T0, T0, T4]; result: T51 };
+  "moreApplications": { args: [T4]; result: T62 };
+  "moreMaterials": { args: [T0, T0, T4]; result: T48 };
+  "newSearch": { args: [T0]; result: T45 };
+  "patchBot": { args: [T0, T4, T0, T0]; result: T29 };
+  "readNotification": { args: [T0]; result: T29 };
+  "recheck": { args: []; result: T7 };
+  "removeMaterial": { args: [T0, T0, T0]; result: T47 };
+  "restoreMaterial": { args: [T0, T0]; result: T47 };
+  "revokeSite": { args: [T0, T0]; result: T29 };
+  "sendCode": { args: [T0]; result: T5 };
+  "setScheduleEnabled": { args: [T0, T0, T2]; result: T29 };
+  "signOut": { args: []; result: T7 };
+  "stageAttachment": { args: [T0, T0, T0, T0]; result: T58 };
+  "termsDocument": { args: [T0]; result: T13 };
+  "verifyCode": { args: [T0, T0]; result: T5 };
 }
 
 export type Source = keyof SourceMap;

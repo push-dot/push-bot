@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pinnedCommit, withLock } from './exact-checkout'
 import { pickTypes } from './sync-contract'
+import { legalDocument } from './sync-legal'
 import { formaBody, shadowLines, stylesBody } from './sync-tokens'
 
 test('the pinned Exact commit is read from the generated launcher', () => {
@@ -98,4 +99,9 @@ test('the install lock is released after work and taken over from a dead holder'
     }),
   ).toThrow('boom')
   expect(withLock(lock, () => 'released on error')).toBe('released on error')
+})
+
+test('a legal document splits into title, effective line and whole blocks', () => {
+  const md = '# 약관\n\n시행일 2026년 1월 1일 · 버전 1.0\n\n## 제1조\n\n본문\n\n1. 하나\n2. 둘\n'
+  expect(legalDocument(md)).toEqual({ title: '약관', effective: '시행일 2026년 1월 1일 · 버전 1.0', blocks: ['## 제1조', '본문', '1. 하나\n2. 둘'] })
 })

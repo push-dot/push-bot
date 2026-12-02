@@ -9,7 +9,8 @@
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "resolveJsonModule": true
   },
-  "include": ["app.ts", "app.contract.d.ts", "screens", "domain", "data", "scripts", "tests"]
+  "include": ["app.ts", "components", "app.contract.d.ts", "screens", "domain", "data", "scripts", "tests"]
 }

@@ -1,4 +1,4 @@
-use SignedOutScreen, WaitingScreen from "./screens/auth/gate.contract"
+use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done from "./screens/auth/gate.contract"
 use BotsScreens, isBotsSheet, ownsBots from "./screens/bots/stack.contract"
 use ChatScreens, ownsChat from "./screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./screens/materials/stack.contract"
@@ -19,6 +19,8 @@ enum AccessKind
 
 shape Access
   kind: AccessKind
+  step: string
+  inviteFailed: bool
 
 // Each folder owns its route lines below and lists them in its own owns<Feature> (screens/<feature>/stack.contract).
 routes nav
@@ -43,6 +45,7 @@ routes nav
     usage "/me/usage"
     memory "/me/memory"
     settings "/me/settings"
+  invite "/invite/:code"
 
 component PushBot
   resource access = access() as shape Access
@@ -50,9 +53,18 @@ component PushBot
   // the watch also catches a refresh the server refused. Leaving "admitted" unmounts every tab.
   task sessionWatch when access.kind != "signedOut"
     every(5000, sessionChanged)
-  task resetOnLeave when access.kind != "admitted"
+  task resetOnLeave when access.kind != "admitted" and top(nav).name != "invite"
     after(1, resetNavigation)
   action sessionChanged
+    refresh access
+  // A pushbot://invite/<code> link lands on the invite route whatever the access is; the code is kept and the next access read redeems it.
+  mutation kept as shape Done then afterKept
+  task keepInvite when top(nav).name == "invite"
+    after(1, keep)
+  action keep
+    send kept = keepInvite(top(nav).url)
+  action afterKept
+    nav = go(nav, "/")
     refresh access
   action resetNavigation
     nav = go(nav, "/")
@@ -87,10 +99,12 @@ component PushBot
                     ApplicationsScreens(route=e.name, sessionChanged=sessionChanged)
                   else if ownsMe(e.name)
                     MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged)
+      else if failed(access) and access.kind != "admitted"
+        AccessErrorScreen(retry=sessionChanged)
       else if access.kind == "waiting"
-        WaitingScreen(sessionChanged=sessionChanged)
+        WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
       else
-        SignedOutScreen(sessionChanged=sessionChanged)
+        SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
       row role="tablist" testId="tabs" display=(access.kind == "admitted" ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 color=(nav.tab == "bots" ? "push.acText" : "push.t1")
           image "symbol:messages"

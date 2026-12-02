@@ -1,10 +1,13 @@
 import { expect, test } from 'bun:test'
-import { accessOf } from './access'
+import { accessOf, needsConsent, needsPhone } from './access'
 
-const session = { accessToken: 'a', refreshToken: 'r', accessExpiresAt: 1 }
+test('only an admitted account reaches the tabs; none and waitlisted wait', () => {
+  expect(accessOf('ADMITTED').kind).toBe('admitted')
+  expect(accessOf('WAITLISTED').kind).toBe('waiting')
+  expect(accessOf('NONE').kind).toBe('waiting')
+})
 
-test('no session is signed out whatever the admission says; a session follows its admission', () => {
-  expect(accessOf(null, 'admitted')).toEqual({ kind: 'signedOut' })
-  expect(accessOf(session, 'waiting')).toEqual({ kind: 'waiting' })
-  expect(accessOf(session, 'admitted')).toEqual({ kind: 'admitted' })
+test('a signed-out person owes the phone step, or the terms step once a session exists', () => {
+  expect(needsPhone()).toEqual({ kind: 'signedOut', step: 'phone', inviteFailed: false })
+  expect(needsConsent()).toEqual({ kind: 'signedOut', step: 'terms', inviteFailed: false })
 })

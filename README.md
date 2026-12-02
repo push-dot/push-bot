@@ -85,7 +85,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun exact.mjs test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요.
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
-로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted"}` 로 입장 상태를 정해요.
+로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}` 로 입장 상태를 정해요(세 필드가 모두 필요해요).
 
 ## 스타일 규칙
 
@@ -134,6 +134,23 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme
 - refresh 가 거절돼 데이터 계층이 세션을 지운 경우는 화면이 모를 수 있어요. 그래서 루트가 로그인한 동안 5초마다 `access` 를 다시 읽어요(키체인만 읽고 네트워크는 쓰지 않아요).
 - `access` 가 `admitted` 가 아니게 되면 탭 화면 전체가 내려가서 화면 상태와 리소스가 모두 사라지고, 내비게이션은 `/` 로 돌아가요. 다시 입장하면 모든 화면이 새로 만들어져 처음부터 다시 읽어요.
 - 데이터 계층에 사용자별 캐시를 둔다면 `servicesFor(store).sessions.onSignInOrOut(() => cache.clear())` 로 비워요. 이 알림은 로그인(세션 없음 → 있음)과 로그아웃(있음 → 없음)에만 오고, 토큰 refresh 에는 오지 않아요.
+
+### 로그인과 입장 (`screens/auth`)
+
+루트 `access` 가 `{kind, step, inviteFailed}` 를 돌려줘요(`data/entry.ts`). 화면은 `sessionChanged` 로만 다시 읽혀요.
+
+| 상황 | `access` | 화면 |
+|---|---|---|
+| 세션 없음 | `signedOut`, step `phone` | 시작 → 번호 입력 → 인증번호 |
+| 세션은 있고 약관 동의가 없거나 옛 버전 | `signedOut`, step `terms` | 약관 동의, 약관 상세, 뒤로 가면 로그아웃 |
+| 입장 전, 자리 없음 | `waiting` | 입장 대기 |
+| 읽기 실패 | (이전 값) | 오류와 다시 시도 |
+| 입장 완료 | `admitted` | 탭 |
+
+- `GET me/consents` 로 약관을, `GET me/bot-access` 로 입장을 봐요. 상태가 `NONE` 이면 `POST me/bot-access` 로 신청해요(push-be #490). 입장한 사람은 세션이 바뀔 때까지 다시 묻지 않아서, 5초 감시가 네트워크를 쓰지 않아요.
+- 모든 요청에 `X-Client-App: push-bot` 헤더가 붙어요.
+- `pushbot://invite/<code>` 로 열면 코드를 `secret.keep invite` 에 저장하고, 다음 `access` 읽기에서 신청보다 먼저 `POST me/bot-access/redeem` 을 해요. 쓸 수 없는 코드는 버리고 대기 화면에 알려요.
+- 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun scripts/sync-legal.ts --write`). 어느 화면에서든 `TermsDocument(kind=…, close=…)` 로 열어요. 마스코트는 `components/mascot.contract` 예요.
 
 ### SSE
 

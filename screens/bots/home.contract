@@ -1,5 +1,5 @@
 use h3, b1, b2, c1, c2 from "../../theme/tokens.contract"
-use Mascot from "./mascot.contract"
+use Mascot from "../../components/mascot.contract"
 use BotRowView, BotsData, NotificationsData, Reply from "./shapes.contract"
 
 shape SearchBotView
