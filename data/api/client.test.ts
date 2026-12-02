@@ -39,7 +39,7 @@ describe('api client', () => {
     expect(calls[0]).toEqual({
       url: `${BASE}/bots?q=push`,
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: bearer('old') },
+      headers: { Accept: 'application/json', 'X-Client-App': 'push-bot', 'Content-Type': 'application/json', Authorization: bearer('old') },
       body: { postingId: 'p1' },
     })
   })

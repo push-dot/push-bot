@@ -1,7 +1,20 @@
-import type { Session } from './session'
+import type { BotAccessStatus } from './bot-access'
 
-export type Admission = 'waiting' | 'admitted'
+// What the login gate shows. kind picks the gate (login, waiting list, tabs); step says which login screen is owed.
+export type Access = {
+  kind: 'signedOut' | 'waiting' | 'admitted'
+  // signedOut: 'phone' with no session, 'terms' with a session that still owes consent. Otherwise ''.
+  step: 'phone' | 'terms' | ''
+  // A saved invite link was refused, so the waiting screen says so.
+  inviteFailed: boolean
+}
 
-export type Access = { kind: 'signedOut' } | { kind: 'waiting' } | { kind: 'admitted' }
+export const needsPhone = (): Access => ({ kind: 'signedOut', step: 'phone', inviteFailed: false })
 
-export const accessOf = (session: Session | null, admission: Admission): Access => (session === null ? { kind: 'signedOut' } : { kind: admission })
+export const needsConsent = (): Access => ({ kind: 'signedOut', step: 'terms', inviteFailed: false })
+
+export const accessOf = (status: BotAccessStatus, inviteFailed = false): Access => ({
+  kind: status === 'ADMITTED' ? 'admitted' : 'waiting',
+  step: '',
+  inviteFailed,
+})

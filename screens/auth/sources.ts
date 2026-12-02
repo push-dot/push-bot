@@ -1,8 +1,14 @@
-import type { Result, Sources } from '../../app.contract.d.ts'
+import type { Sources } from '../../app.contract.d.ts'
+import { termsSources } from '../../components/terms/sources'
 import { servicesFor } from '../../data/runtime'
-import { accessOf } from '../../domain/access'
 
 export const authSources = {
-  // shortcut: admission is always granted until push-be exposes the invite check (plan §9); swap 'admitted' for that answer then.
-  access: (_args, store): Result<'access'> => accessOf(servicesFor(store).sessions.load(), 'admitted'),
+  ...termsSources,
+  access: (_args, store) => servicesFor(store).entry.access(),
+  sendCode: ([phone], store) => servicesFor(store).entry.sendCode(phone),
+  verifyCode: ([phone, code], store) => servicesFor(store).entry.verifyCode(phone, code),
+  agreeTerms: ([marketing], store) => servicesFor(store).entry.agreeTerms(marketing),
+  recheck: (_args, store) => servicesFor(store).entry.recheck(),
+  signOut: (_args, store) => servicesFor(store).entry.signOut(),
+  keepInvite: ([link], store) => Promise.resolve(servicesFor(store).entry.keepInvite(link)),
 } satisfies Partial<Sources>

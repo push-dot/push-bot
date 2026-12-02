@@ -7,7 +7,7 @@ import { chatSources } from './screens/chat/sources'
 import { materialsSources } from './screens/materials/sources'
 import { meSources } from './screens/me/sources'
 
-export const grants = `net.fetch ${API_ORIGIN}\nsecret.keep session`
+export const grants = `net.fetch ${API_ORIGIN}\nsecret.keep session\nsecret.keep invite`
 
 const sources: Sources = {
   ...authSources,

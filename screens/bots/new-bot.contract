@@ -1,5 +1,5 @@
 use h2, h3, b1, b2, c1 from "../../theme/tokens.contract"
-use Mascot from "./mascot.contract"
+use Mascot from "../../components/mascot.contract"
 use BotsData, CreateReply, NewSearchData, Reply from "./shapes.contract"
 
 component NewBot

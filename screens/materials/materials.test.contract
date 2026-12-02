@@ -1,5 +1,5 @@
 test "the materials tab lists sections and rows read from materials"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
@@ -14,7 +14,7 @@ test "the materials tab lists sections and rows read from materials"
   expect text "open-link-l1" == "github.com/seojun-kim링크 · GitHub · 10월 3일 추가"
 
 test "a tab and a search ask the server for that tab and that search"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "전체.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -37,7 +37,7 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree missing "open-file-f2"
 
 test "more reads only the next page and keeps the first; a failed more keeps the list and can retry"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?tab=doc" with 200 {"data": {"counts": {"doc": 2, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "하나.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": "c1"}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -66,7 +66,7 @@ test "more reads only the next page and keeps the first; a failed more keeps the
   expect tree missing "materials-more"
 
 test "a refresh that fails keeps the list and shows a notice with a retry"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "하나.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -94,7 +94,7 @@ test "a refresh that fails keeps the list and shows a notice with a retry"
   expect tree missing "materials-notice"
 
 test "a first load that fails says so and offers a retry"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials"
@@ -112,7 +112,7 @@ test "a first load that fails says so and offers a retry"
   expect tree missing "materials-error"
 
 test "empty tabs: 서류 올리기 is hidden, 링크 추가 opens its sheet, 공고 둘러보기 is offered"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -141,7 +141,7 @@ test "empty tabs: 서류 올리기 is hidden, 링크 추가 opens its sheet, 공
   expect tree has "materials-empty-action"
 
 test "a detail sheet reads its material and sends it to a chosen Bot"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -172,7 +172,7 @@ test "a detail sheet reads its material and sends it to a chosen Bot"
   expect tree missing "bot-pick-sheet"
 
 test "a posting detail opens its page and a link detail its address"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 1, "link": 1}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [{"kind": "posting", "id": "p1", "title": "서버 개발자", "company": "도토리", "deadline": "2026-11-12", "closed": false, "careerMin": 3, "careerMax": null, "employmentType": "full_time", "location": "서울", "bookmarkedAt": "2026-10-30T06:00:00Z"}], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://seojun.dev", "host": "seojun.dev", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
@@ -195,7 +195,7 @@ test "a posting detail opens its page and a link detail its address"
   expect text "material-open" == "바로가기"
 
 test "a link is added from its sheet with the kind guessed from its address"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -217,7 +217,7 @@ test "a link is added from its sheet with the kind guessed from its address"
   expect tree missing "link-sheet"
 
 test "a refused link keeps the sheet and says why"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -236,7 +236,7 @@ test "a refused link keeps the sheet and says why"
   expect text "link-error" == "링크를 추가하지 못했어요"
 
 test "deleting asks first, deletes that material, and undo restores it"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
@@ -257,7 +257,7 @@ test "deleting asks first, deletes that material, and undo restores it"
   expect tree missing "toast"
 
 test "a material a record still cites says why it cannot be deleted"
-  answer source access with {"kind": "admitted"}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
