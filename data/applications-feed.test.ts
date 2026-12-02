@@ -1,0 +1,101 @@
+import { describe, expect, test } from 'bun:test'
+import { fakeServer, json, memoryStore, type Route } from '../tests/fakes'
+import { createApplicationsFeed } from './applications-feed'
+import { SESSION_SECRET } from './auth/session-store'
+import { createServices } from './services'
+
+const BASE = 'https://api.test/api/v1'
+const NOW = 1_000_000
+
+const app = (id: string, stage: string, appliedAt: string | null = '2026-10-14T00:00:00Z') => ({
+  id,
+  revision: 1,
+  jobId: `job-${id}`,
+  company: '푸시',
+  title: `공고 ${id}`,
+  stage,
+  appliedAt,
+  createdAt: '2026-10-01T00:00:00Z',
+})
+
+const setup = (route: Route) => {
+  const server = fakeServer(route)
+  const store = memoryStore({
+    [SESSION_SECRET]: JSON.stringify({ accessToken: 't', refreshToken: 'r', accessExpiresAt: NOW + 600_000 }),
+  })
+  const { api } = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => NOW })
+  return { ...server, feed: createApplicationsFeed(api) }
+}
+
+const pages: Route = ({ url }) =>
+  url.includes('cursor=c1')
+    ? json(200, { data: [app('3', 'OFFER')], page: { nextCursor: null, hasMore: false, total: 3 } })
+    : json(200, { data: [app('1', 'APPLIED'), app('2', 'READY', null)], page: { nextCursor: 'c1', hasMore: true, total: 3 } })
+
+describe('applications feed', () => {
+  test('asks for the applied list and drops applications that were never sent', async () => {
+    const { feed, calls } = setup(pages)
+    const view = await feed.load(0)
+    expect(calls[0]?.url).toBe(`${BASE}/applications?limit=50&applied=true`)
+    expect(view.rows.map((r) => r.id)).toEqual(['1'])
+    expect(view).toMatchObject({ total: 3, hasMore: true })
+  })
+
+  test('a row carries the badge, the meta line and both posting links', async () => {
+    const { feed } = setup(pages)
+    const [row] = (await feed.load(0)).rows
+    expect(row).toMatchObject({
+      label: '푸시 공고 1 지원함',
+      meta: '푸시 · 10월 14일',
+      badge: '지원함',
+      solid: false,
+      appUrl: 'push://postings/job-1',
+    })
+  })
+
+  test('more appends the next page by cursor and stops at the last page', async () => {
+    const { feed, calls } = setup(pages)
+    await feed.load(0)
+    await feed.more(0)
+    const view = await feed.load(0)
+    expect(view.rows.map((r) => r.id)).toEqual(['1', '3'])
+    expect(view.hasMore).toBe(false)
+    await feed.more(0)
+    expect(calls).toHaveLength(2)
+  })
+
+  test('reading the same epoch again makes no request, a new epoch starts over', async () => {
+    const { feed, calls } = setup(pages)
+    await feed.load(0)
+    await feed.more(0)
+    await feed.load(0)
+    expect(calls).toHaveLength(2)
+    const view = await feed.load(1)
+    expect(view.rows.map((r) => r.id)).toEqual(['1'])
+    expect(calls).toHaveLength(3)
+  })
+
+  test('a failed first read keeps the old list and the next read retries', async () => {
+    let fail = true
+    const { feed, calls } = setup((call) => (fail ? json(500, { error: { code: 'X', message: 'down' } }) : pages(call)))
+    await expect(feed.load(0)).rejects.toThrow()
+    fail = false
+    expect((await feed.load(0)).rows).toHaveLength(1)
+    expect(calls).toHaveLength(2)
+  })
+
+  test('an empty list has no rows and no more pages', async () => {
+    const { feed } = setup(() => json(200, { data: [], page: { nextCursor: null, hasMore: false } }))
+    expect(await feed.load(0)).toEqual({ epoch: 0, rows: [], total: 0, hasMore: false })
+  })
+})
+
+describe('applications feed and the session', () => {
+  test('clear drops the list so the next load asks the server again', async () => {
+    const { feed, calls } = setup(pages)
+    await feed.load(1)
+    feed.clear()
+    await feed.load(1)
+    expect(calls).toHaveLength(2)
+  })
+})

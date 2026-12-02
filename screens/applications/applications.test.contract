@@ -2,3 +2,37 @@ test "the applications tab opens on its home"
   answer source access with {"kind": "admitted"}
   tap "tab-applications"
   expect text "title-applications" == "지원함"
+
+test "applied postings are listed with their stage badge and a count"
+  answer source access with {"kind": "admitted"}
+  answer source applications with {"epoch": 1, "total": 2, "hasMore": false, "rows": [{"id": "a1", "postingId": "p1", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "면접", "solid": false, "label": "푸시 백엔드 엔지니어 면접", "appUrl": "push://postings/p1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p1"}, {"id": "a2", "postingId": "p2", "initial": "토", "brand": "#2B8A3E", "title": "프론트엔드 엔지니어", "meta": "토스 · 10월 20일", "badge": "합격", "solid": true, "label": "토스 프론트엔드 엔지니어 합격", "appUrl": "push://postings/p2", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p2"}]}
+  tap "tab-applications"
+  clock data
+  expect text "applications-count" == "2개"
+  expect text "application-title-a1" == "백엔드 엔지니어"
+  expect text "application-badge-a1" == "면접"
+  expect text "application-badge-a2" == "합격"
+  tap "application-a1"
+  clock data
+  expect tree has "application-a1"
+
+test "a person with no applications sees the empty note and a way to the postings"
+  answer source access with {"kind": "admitted"}
+  answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "rows": []}
+  tap "tab-applications"
+  clock data
+  expect text "title-applications" == "지원함"
+  expect tree has "applications-empty"
+  expect tree has "applications-jobs"
+  expect tree missing "applications"
+
+test "a failed first load says so and offers a retry"
+  answer source access with {"kind": "admitted"}
+  tap "tab-applications"
+  clock data
+  expect tree has "applications-error"
+  expect text "applications-retry" == "다시 시도"
+  tap "applications-retry"
+  clock data
+  expect tree has "applications-error"
+  expect tree missing "applications"

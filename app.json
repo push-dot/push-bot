@@ -17,6 +17,11 @@
       ]
     }
   },
+  "open_url": {
+    "schemes": [
+      "push"
+    ]
+  },
   "env": [
     "PUSH_BOT_API_ORIGIN"
   ]

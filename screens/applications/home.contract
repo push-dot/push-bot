@@ -1,5 +1,84 @@
-use ScreenTitle from "../../components/screen-title.contract"
+use h1, h2, h3, b1, c1, c2, radiusSm, radiusXs, radiusMd, radiusPill from "../../theme/tokens.contract"
+
+shape ApplicationItem
+  id: string
+  postingId: string
+  initial: string
+  brand: string
+  title: string
+  meta: string
+  badge: string
+  solid: bool
+  label: string
+  appUrl: string
+  webUrl: string
+
+shape ApplicationsView
+  epoch: number
+  rows: ApplicationItem[]
+  total: number
+  hasMore: bool
+
+shape Done
+  ok: bool
+
+fn countText(n: number): string = `${n}개`
 
 component ApplicationsHome
+  state epoch = 1
+  state webUrl = ""
+  resource view = applications(epoch) as shape ApplicationsView else empty()
+  mutation more as shape Done refreshes view
+  derive loaded = view.epoch > 0
+  derive paging = pending(more)
+  derive refreshing = loaded and pending(view)
+  action reload
+    epoch = epoch + 1
+  action loadMore
+    if loaded and view.hasMore and not paging
+      send more = moreApplications(epoch)
+  action openPosting(appUrl: string, web: string)
+    webUrl = web
+    openURL(appUrl, "opener")
+  action opened(result: string)
+    if result == "failed"
+      openURL(webUrl)
   view
-    ScreenTitle(title="지원함", testId="title-applications")
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      header display="flex" align-items="center" padding="8px 16px"
+        text "지원함" role="heading" aria-level=1 flex=1 testId="title-applications" class=h1
+      column id="opener" change=opened display="none"
+      if not loaded and failed(view)
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="applications-error"
+          text "지원 내역을 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
+          button press=reload buttonStyle="bordered" testId="applications-retry"
+            text "다시 시도"
+      else if not loaded
+        column role="progressbar" aria-label="불러오는 중" testId="applications-loading"
+          for i in [0, 1, 2, 3, 4] key=i
+            row gap=12 align-items="flex-start" padding="12px 20px"
+              column width=48 height=48 background-color="push.fill" class=radiusMd
+              column flex=1 gap=8
+                column width="60%" height=16 background-color="push.fill" class=radiusXs
+                column width="40%" height=12 background-color="push.fill" class=radiusXs
+      else if view.rows.length == 0
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="applications-empty"
+          text "아직 지원한 공고가 없어요." class=b1 color="push.t2" text-align="center"
+          button press=openPosting("push://jobs", "https://push-fo-web.youngjoon568.workers.dev/jobs") buttonStyle="bordered" testId="applications-jobs"
+            text "채용공고 보기"
+      else
+        list id="applications" testId="applications" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=80 refresh=reload refreshing=refreshing reachend=loadMore
+          row justify-content="space-between" align-items="baseline" padding="16px 20px 4px"
+            text "지원한 공고" role="heading" aria-level=2 class=h2
+            text countText(view.total) class=c1 color="push.t3" font-weight=600 testId="applications-count"
+          for r in view.rows key=r.id
+            button press=openPosting(r.appUrl, r.webUrl) aria-label=r.label testId=`application-${r.id}` display="flex" flex-direction="row" align-items="center" gap=14 padding="14px 20px"
+              column width=48 height=48 align-items="center" justify-content="center" background-color=r.brand class=radiusMd
+                text r.initial class=h3 font-weight=800 color="push.onFill"
+              column flex=1 min-width=0 align-items="flex-start"
+                text r.title text-align="left" class=b1 font-weight=700 color="push.t1" testId=`application-title-${r.id}`
+                text r.meta text-align="left" class=c1 color="push.t3"
+              row align-items="center" justify-content="center" min-height=22 padding="0 7px" background-color=(r.solid ? "push.t1" : "push.fill") class=radiusXs
+                text r.badge class=c2 font-weight=700 color=(r.solid ? "push.bg" : "push.t2") testId=`application-badge-${r.id}`
+          if paging
+            text "불러오는 중" role="status" class=c1 color="push.t3" padding=12 testId="applications-paging"
