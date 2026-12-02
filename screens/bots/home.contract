@@ -27,13 +27,18 @@ shape SearchData
   messages: SearchMessageView[]
   empty: bool
 
+shape Media
+  prefersReducedMotion: bool
+
 component BotRow
   props
     row: BotRowView
     aim: action
+    index: number
+    still: bool
   view
     link appearance="none" color="push.t1" text-align="left" href=path("chat", row.id) contextmenu=aim(row.id) contextPopover="menu" aria-label=row.a11y testId=`bot-${row.id}` display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=56
-      Mascot(size=52, state=row.mascot, body=row.body, foldDark=row.foldDark, foldLight=row.foldLight, unread=row.unreadDot)
+      Mascot(size=52, state=row.mascot, body=row.body, foldDark=row.foldDark, foldLight=row.foldLight, unread=row.unreadDot, move=(not still and index < 8), delay=index * 160)
       column flex=1 min-width=0 gap=3
         row align-items="center" gap=7
           text row.name flex=1 min-width=0 color="push.t1" font-weight=700 font-size="1rem" line-height="1.375rem" letter-spacing=-0.32 white-space="nowrap" text-overflow="ellipsis"
@@ -52,6 +57,7 @@ component BotsHome
   state errTitle = ""
   state errBody = ""
   resource data = bots() as shape BotsData else empty()
+  resource media = exactViewport() as shape Media else empty()
   resource notes = botNotifications() as shape NotificationsData else empty()
   resource found = botSearch(q) as shape SearchData else empty()
   mutation changed as shape Reply refreshes data then afterChanged
@@ -118,23 +124,23 @@ component BotsHome
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" position="relative"
       header display="flex" align-items="center" justify-content="space-between" padding="8px 16px" min-height=60
-        link appearance="none" color="push.t1" text-align="left" href=path("notifications") aria-label=notes.label testId="bell" padding=10 border-radius=999 display="flex" align-items="center" justify-content="center" background-color="push.fill" position="relative"
+        link appearance="none" color="push.t1" text-align="left" href=path("notifications") aria-label=notes.label testId="bell" padding=10 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" position="relative"
           image "symbol:notifications"
           if notes.unread > 0
             column position="absolute" top=10 right=11 width=8 height=8 border-radius=4 background-color="push.ac" testId="bell-dot"
-        link appearance="none" color="push.t1" text-align="left" href=path("newBot") aria-label="새 회사 Bot 만들기" testId="new-bot" padding=10 border-radius=999 display="flex" align-items="center" justify-content="center" background-color="push.fill"
+        link appearance="none" color="push.t1" text-align="left" href=path("newBot") aria-label="새 회사 Bot 만들기" testId="new-bot" padding=10 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
           image "symbol:add"
       if searching
         scroll flex=1 min-height=0 testId="search-results"
           if found.botTitle != ""
             text found.botTitle color="push.t3" font-weight=700 font-size="0.8125rem" line-height="1.125rem" padding="6px 20px 4px"
           for s in found.bots key=s.row.id
-            BotRow(row=s.row, aim=aim)
+            BotRow(row=s.row, aim=aim, index=99, still=true)
           if found.messageTitle != ""
             text found.messageTitle color="push.t3" font-weight=700 font-size="0.8125rem" line-height="1.125rem" padding="14px 20px 4px"
           for m in found.messages key=m.messageId
             link appearance="none" color="push.t1" text-align="left" href=path("chat", m.botId) aria-label=m.a11y testId=`message-${m.messageId}` display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=56
-              Mascot(size=52, state="idle", body=m.body, foldDark=m.foldDark, foldLight=m.foldLight, unread=false)
+              Mascot(size=52, state="idle", body=m.body, foldDark=m.foldDark, foldLight=m.foldLight, unread=false, move=false, delay=0)
               column flex=1 min-width=0 gap=3
                 text m.name color="push.t1" font-weight=700 font-size="1rem" line-height="1.375rem"
                 text m.snippet color="push.t3" font-size="0.875rem" line-height="1.25rem" line-clamp=2
@@ -156,25 +162,25 @@ component BotsHome
           else
             if data.hasPush
               link appearance="none" color="push.t1" text-align="left" href=path("chat", data.push.id) contextmenu=aim(data.push.id) contextPopover="menu" aria-label=(data.push.unreadDot ? "Push Bot 대화 열기, 새 활동 있음" : "Push Bot 대화 열기") testId="hero" display="flex" flex-direction="column" align-items="center" padding="2px 32px 14px"
-                Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false)
+                Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=(not media.prefersReducedMotion), delay=0)
                 row align-items="center" gap=6 margin-top=10
                   text "Push Bot" class=h3 color="push.t1"
                   if data.push.unreadDot
                     column width=8 height=8 border-radius=4 background-color="push.ac" testId="hero-dot"
-            for r in data.companies key=r.id
-              BotRow(row=r, aim=aim)
+            for r, i in data.companies key=r.id
+              BotRow(row=r, aim=aim, index=i, still=media.prefersReducedMotion)
           column height=150
-      row position="absolute" left=16 right=16 bottom=8 align-items="center" gap=10 testId="search-bar"
-        if searching
-          row flex=1 align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 background-color="push.fill"
-            image "symbol:search"
-            input value=text input=type placeholder="검색" aria-label="검색" flex=1 min-width=0 testId="search-input"
-          button appearance="none" color="push.t1" text-align="left" press=closeSearch aria-label="검색 닫기" testId="search-close" padding=10 border-radius=999 background-color="push.fill"
+      row position="absolute" left=16 right=16 bottom=8 align-items="center" glassGroup=10 testId="search-bar"
+        row flex=1 align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="search-pill"
+          image "symbol:search"
+          if searching
+            input value=text input=type placeholder="검색" aria-label="검색" flex=1 min-width=0 autofocus=true testId="search-input"
+          else
+            button appearance="none" color="push.t3" text-align="left" press=openSearch aria-label="검색" testId="search-open" flex=1 min-width=0
+              text "검색" color="push.t3" class=b1
+        row width=(searching ? 44 : 0) margin-left=(searching ? 10 : 0) opacity=(searching ? 1 : 0) transition=(media.prefersReducedMotion ? "none" : "opacity 350ms ease-out") overflow="hidden" inert=(not searching) -exact-layout-transition=(media.prefersReducedMotion ? "none" : "350ms ease-out")
+          button appearance="none" color="push.t1" press=closeSearch aria-label="검색 닫기" testId="search-close" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
             image "symbol:close"
-        else
-          button appearance="none" color="push.t1" text-align="left" press=openSearch aria-label="검색" testId="search-open" flex=1 height=44 border-radius=22 background-color="push.fill" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 16px"
-            image "symbol:search"
-            text "검색" color="push.t3" class=b1
       column id="menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="row-menu"
         if not rowPush
           button press=open(path("botProfile", aimed)) popovertarget="menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"

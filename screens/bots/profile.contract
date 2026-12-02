@@ -68,7 +68,7 @@ component BotProfile
             progress aria-label="Bot 프로필을 불러오는 중이에요"
         else
           column align-items="center" gap=4 padding="4px 28px 20px"
-            Mascot(size=104, state="idle", body=p.body, foldDark=p.foldDark, foldLight=p.foldLight, unread=false)
+            Mascot(size=104, state="idle", body=p.body, foldDark=p.foldDark, foldLight=p.foldLight, unread=false, move=false, delay=0)
             text p.name font-size="1.375rem" line-height="1.875rem" font-weight=800 text-align="center" margin-top=6 testId="profile-name"
             if p.sub != ""
               text p.sub color="push.t3" font-size="0.8125rem" line-height="1.125rem" text-align="center" testId="profile-sub"
