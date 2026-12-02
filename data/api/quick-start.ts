@@ -7,11 +7,11 @@ import type { ListEnvelope } from './wire'
 export const QUICK_START_SOURCE_LIMIT = 50
 export const MENTION_BOOKMARK_LIMIT = 20
 const HUB_PROFILE_KIND = 'HUB_PROFILE'
-
-const limit = { limit: QUICK_START_SOURCE_LIMIT }
+const UPLOAD_KIND = 'UPLOAD'
+const UPLOAD_LIMIT = 100
 
 const list = async <T>(api: ApiClient, path: string, query: Record<string, string | number | boolean> = {}) =>
-  (await api.envelope<ListEnvelope<T>>('GET', path, { query: { ...limit, ...query } })).data
+  (await api.envelope<ListEnvelope<T>>('GET', path, { query: { ...query, limit: query.limit ?? QUICK_START_SOURCE_LIMIT } })).data
 
 export const createQuickStartApi = (api: ApiClient) => ({
   bookmarks: (max = QUICK_START_SOURCE_LIMIT) => list<PostingWire>(api, 'me/bookmarks', { limit: max }),
@@ -20,7 +20,8 @@ export const createQuickStartApi = (api: ApiClient) => ({
   follows: () => list<PersonWire>(api, 'me/follows'),
   recent: () => list<PostingWire>(api, 'me/posting-views'),
   profile: () => api.get<{ careers: unknown[]; skills: string[] }>('me/profile'),
-  documents: () => list<DocWire>(api, 'documents'),
+  // fo-mobile loadChatDocs: `GET sources?kind=UPLOAD&limit=100`, the files the user uploaded.
+  documents: () => list<DocWire>(api, 'sources', { kind: UPLOAD_KIND, limit: UPLOAD_LIMIT }),
   hubDocumentId: async () => (await list<DocWire>(api, 'documents', { kind: HUB_PROFILE_KIND, limit: 1 }))[0]?.id ?? '',
 })
 

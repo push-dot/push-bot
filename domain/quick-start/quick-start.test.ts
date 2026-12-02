@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { quickStartsFor } from './catalog'
 import { docChoices, HUB_DOC_ID, itemsOf, pickedOf } from './items'
-import { filterMentions, insertMention, mentionQuery, startMention } from './mention'
+import { filterMentions, insertMention, mentionQuery } from './mention'
 import { NO_INPUT, startOf } from './start'
 
 const now = new Date('2026-12-03T00:00:00Z')
@@ -53,7 +53,7 @@ describe('items', () => {
   })
 
   test('the hub profile leads the document choices', () => {
-    expect(docChoices([{ id: 'd1', title: '이력서' }])).toEqual([
+    expect(docChoices([{ id: 'd1', fileName: '이력서.pdf' }])).toEqual([
       { id: HUB_DOC_ID, name: '허브 프로필' },
       { id: 'd1', name: '이력서' },
     ])
@@ -91,8 +91,6 @@ describe('mention', () => {
     expect(mentionQuery('메일 a@b.com')).toBeNull()
     expect(mentionQuery('@토스 보고')).toBeNull()
     expect(insertMention('이 공고 @토', '백엔드')).toBe('이 공고 @백엔드 ')
-    expect(startMention('이 공고')).toBe('이 공고 @')
-    expect(startMention('')).toBe('@')
   })
 
   test('the filter matches the title or the company line', () => {

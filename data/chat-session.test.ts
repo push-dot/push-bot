@@ -94,6 +94,53 @@ describe('chat sessions', () => {
     expect(streams[1]?.push(frame({ type: 'done', operation: null }, 3))).toMatchObject({ link: 'closed', running: false })
   })
 
+  test('a quick start posts its intent and document with the text and the staged materials', async () => {
+    const { chats, streams, stage } = setup(() => page([]))
+    await chats.thread('b1', 0)
+    stage.stage('b1', { kind: 'posting', id: 'p1', title: '백엔드' })
+    chats.send('b1', '점수를 올려 주세요', { intent: 'boost', documentId: 'd1' })
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    expect(streams[0]?.body).toEqual({
+      text: '점수를 올려 주세요',
+      intent: 'boost',
+      attachments: [
+        { kind: 'posting', id: 'p1' },
+        { kind: 'document', id: 'd1' },
+      ],
+    })
+  })
+
+  test('a quick start with no document sends the intent alone, and a plain send carries neither', async () => {
+    const { chats, streams } = setup(() => page([]))
+    await chats.thread('b1', 0)
+    chats.send('b1', '마감 공고 정리', { intent: 'deadline_postings', documentId: '' })
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    expect(streams[0]?.body).toEqual({ text: '마감 공고 정리', intent: 'deadline_postings' })
+    streams[0]?.push(frame({ type: 'done', operation: null }, 1))
+    chats.send('b1', '그냥 말')
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(streams[1]?.body).toEqual({ text: '그냥 말' })
+  })
+
+  test('a quick start sent while a run works keeps its intent and document in the queue', async () => {
+    const { chats, streams } = setup(() => page([]))
+    await chats.thread('b1', 0)
+    chats.send('b1', '첫 번째')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    const first = streams[0]?.push ?? (() => ({}) as ChatView)
+    first(frame({ type: 'token', text: '하는 중' }, 1))
+    chats.send('b1', '비교해 줘', { intent: 'fit', documentId: 'd2' })
+    first(frame({ type: 'done', operation: null }, 2))
+    chats.flush('b1')
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(streams[1]?.body).toEqual({ text: '비교해 줘', intent: 'fit', attachments: [{ kind: 'document', id: 'd2' }] })
+  })
+
   test('a 401 renews the session before reattaching, and a 204 rereads the transcript', async () => {
     let refreshed = 0
     const { chats, streams } = setup(({ url }) => {

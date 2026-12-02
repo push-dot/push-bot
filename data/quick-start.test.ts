@@ -13,7 +13,7 @@ const apiWith = (over: Partial<QuickStartApi>): QuickStartApi =>
     offers: async () => [],
     follows: async () => [],
     profile: async () => ({ careers: [], skills: [] }),
-    documents: async () => [{ id: 'd1', title: '이력서' }],
+    documents: async () => [{ id: 'd1', fileName: '이력서.pdf' }],
     hubDocumentId: async () => 'hub1',
     ...over,
   }) as QuickStartApi

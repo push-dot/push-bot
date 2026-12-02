@@ -99,10 +99,11 @@ component ChatScreen
   derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""
   derive statusText = stopping ? "중지하는 중" : view.status
   derive clearFailed = match failure(cleared) { case some(f) => not pending(cleared), case none => false }
-  derive actionError = clearFailed or deleteFailed ? "잠시 뒤에 다시 해 주세요." : stopError
+  derive actionError = clearFailed or deleteFailed or quickFailed ? "잠시 뒤에 다시 해 주세요." : stopError
   // fo-mobile BotChatList: the pill counts bot messages that came in while the reader was above the end.
   state deleteFailed = false
   state away = false
+  state quickFailed = false
   state seenId = ""
   derive seenAt = rows.map(r => r.id).indexOf(seenId)
   derive lastId = match rows.at(-1) { case some(r) => r.id, case none => "" }
@@ -237,15 +238,26 @@ component ChatScreen
   // An instant chip sends at once; the others open their sheet.
   action quick(key: string, instant: bool)
     if instant
-      send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "")
+      // A second tap while the first sends does nothing, so one message goes once.
+      if not pending(quickSent)
+        quickFailed = false
+        send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "")
     else
       // The sheet may send the first message: afterSheet reads the run it left when this chat shows again.
       sheetOpened = true
       open(path("quickStart", botId, key))
   action afterQuick
-    step = step + 1
+    match quickSent
+      case some(r)
+        if r.ok
+          step = step + 1
+        else
+          quickFailed = true
+      case none
+        step = step
   action startMention
-    draft = (draft == "" or draft.trim() != draft) ? `${draft}@` : `${draft} @`
+    // An @ joins the draft after a space, unless the draft is empty or already ends in one (fo-mobile startMention).
+    draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
     focus("composer")
   action pickMention(id: string, title: string)
     send mentioned = chatMention(botId, id, title, draft)

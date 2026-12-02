@@ -120,7 +120,7 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 | 키 | 읽는 API (survey 20번) | 첫 메시지의 intent |
 |---|---|---|
 | gap · fit | `GET me/bookmarks`, `me/posting-views` (둘째 칸 "최근 본 공고") | `gaps` · `fit` |
-| boost | `GET me/bookmarks`, `documents`(올릴 서류), 허브는 `documents?kind=HUB_PROFILE` | `boost` + 문서 첨부 |
+| boost | `GET me/bookmarks`, `sources?kind=UPLOAD&limit=100`(올릴 서류: 올린 파일, fo-mobile `loadChatDocs` 와 같아요), 허브는 `documents?kind=HUB_PROFILE` | `boost` + 문서 첨부 |
 | status | `GET applications` (진행 중 / 전체) | `applications` |
 | reply | `GET me/offers?box=received` (SENT·READ만) | `offer_reply` |
 | coffee | `GET me/follows` | `coffee_chat` |
@@ -142,6 +142,7 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 | 행 수 | `RecentList` 3개 + "전체 보기" `b2` `t3` | 같음. 누르면 `/all` 로 바뀌어 모두 보여요 |
 | 조건 칩(match) | `Chip` 알약 + `조건 추가`(`fill`), 스위치 "적합도 7점 이상인 공고만" | 같은 글과 알약. 스위치는 51×31 |
 | 캘린더 | 할 일 4개 알약, 높이 48, 고르면 `acSoft` + `ac` 1.5 테두리 | 같음 |
+| 읽기 실패 | 닫았다가 다시 열라는 문구 | 같은 문구에 "다시 시도" 를 더했어요(홈·사용 내역과 같게) |
 | 보내기 버튼 | 시트 아래 `Button`(`ac`) | `ac` 알약 `h3`, 못 보낼 때 `fill2` |
 | 멘션 목록 | 카드 `bg`·`line` 1·`shadow.pop`·모서리 26, 안쪽 8, 그룹 제목 `c2` 700 `t3` 9/10/5 | 같은 값 |
 | 멘션 행 | 안쪽 10, 로고 36(모서리 4, 회사 색), 제목 `b2` 600, 부제 `c2` `t3`, 한 줄 | 같음. 모서리는 `radiusSm` |
@@ -158,6 +159,7 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 | 한글 초성 검색 | `@push/shared` 의 `searchHangul` 이 없어서 제목·회사를 포함 검색으로 했어요 |
 | 첫 항목 강조와 Enter로 고르기 | 입력창 키 이벤트가 아직 없어요 |
 | "복사한 링크" 붙여넣기 칩 | 클립보드 grant 를 아직 두지 않았어요 |
+| 캘린더 일정 목록 | fo-mobile 도 `QS_DATA.calendar` 가 빈 목록이라 머리글은 "이번 주 0건" 이에요. 같은 값을 그려요 |
 | 시트 모양 | fo-mobile 은 네이티브 시트예요. 여기는 자료함 시트와 같은 `modal` 라우트예요 |
 | 새 채팅 열기 | fo-mobile 은 `useStartChat` 으로 채팅을 열어 보내요. 여기는 이미 열린 채팅에 보내요 |
 | 칩이 뜨는 때 | 빈 채팅이고 입력이 없을 때만이에요(이전 PR이 정한 자리) |

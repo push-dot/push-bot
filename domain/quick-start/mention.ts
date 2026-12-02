@@ -9,8 +9,6 @@ export const mentionQuery = (text: string): string | null => {
 
 export const insertMention = (text: string, title: string) => text.replace(/@([^\s@]*)$/, `@${title} `)
 
-export const startMention = (text: string) => (text && !/\s$/.test(text) ? `${text} @` : `${text}@`)
-
 // shortcut: a plain substring match, not fo-mobile's Hangul initial-consonant search; upgrade when users ask for 초성 search.
 export const filterMentions = (items: MentionItem[], query: string) => {
   const q = query.toLowerCase()

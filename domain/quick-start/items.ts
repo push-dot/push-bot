@@ -13,7 +13,12 @@ export type OfferWire = {
   posting: { company: string; title: string } | null
 }
 export type PersonWire = { userId: string; displayName: string; headline: string }
-export type DocWire = { id: string; title: string }
+export type DocWire = { id: string; fileName: string }
+
+const FILE_EXTENSION = /(?<=.)\.(pdf|docx?|hwpx?|pptx?|xlsx?|txt|md|png|jpe?g)$/i
+
+/** fo-mobile displayName: the file name without its extension. */
+export const displayName = (fileName: string) => fileName.replace(FILE_EXTENSION, '')
 
 export type QsItem = {
   id: string
@@ -147,8 +152,8 @@ export const pickedOf = (items: QsItem[], ids: string[]) => ids.flatMap((id) => 
 
 export const itemsOf = (key: string, sources: QsSources, now: Date): QsData => BUILDERS[key]?.(sources, now) ?? { segments: [], items: [], empties: [] }
 
-/** The documents a quick start can pick: the hub profile first, then the user's own. */
+/** The documents a quick start can pick: the hub profile first, then the files the user uploaded. */
 export const docChoices = (docs: DocWire[]): { id: string; name: string }[] => [
   { id: HUB_DOC_ID, name: HUB_DOC },
-  ...docs.map((d) => ({ id: d.id, name: d.title })),
+  ...docs.map((d) => ({ id: d.id, name: displayName(d.fileName) })),
 ]
