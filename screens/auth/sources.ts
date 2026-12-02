@@ -10,5 +10,5 @@ export const authSources = {
   agreeTerms: ([marketing], store) => servicesFor(store).entry.agreeTerms(marketing),
   recheck: (_args, store) => servicesFor(store).entry.recheck(),
   signOut: (_args, store) => servicesFor(store).entry.signOut(),
-  keepInvite: ([link], store) => Promise.resolve(servicesFor(store).entry.keepInvite(link)),
+  openLink: ([link], store) => Promise.resolve(servicesFor(store).entry.openLink(link)),
 } satisfies Partial<Sources>

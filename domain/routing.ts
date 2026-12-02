@@ -1,32 +1,32 @@
 import type { AppNotification } from '../data/api/wire'
-import { inviteCodeOf } from './bot-access'
 
 /**
- * Every place a notification, a push tap or a pushbot:// link can send the person, in one table.
- * Mirrors fo-mobile features/notifications/constants.ts NOTIFICATION_TARGET_HREF and app/+native-intent.tsx;
- * the paths must stay in step with `routes nav` in app.contract (routing.test.ts checks).
+ * Every place a notification or a pushbot:// link can send the person, in one table.
+ * Mirrors fo-mobile features/notifications/constants.ts NOTIFICATION_TARGET_HREF; the paths are the
+ * ones `routes nav` in app.contract declares (app.test.contract opens each through the router).
  */
 export type Destination =
-  | { kind: 'chat'; botId: string; at: string }
+  | { kind: 'chat'; botId: string; search: string }
   | { kind: 'home' }
   | { kind: 'invite'; code: string }
   | { kind: 'posting'; id: string }
   | { kind: 'none' }
 
-export type Target = { kind: string; id: string; messageId?: string }
+export type Target = { kind: string; id: string }
 
-export const BOT_HOME_PATH = '/'
-export const CHAT_PATH = (botId: string) => `/bots/${botId}`
-export const INVITE_PATH = (code: string) => `/invite/${code}`
+const BOT_HOME_PATH = '/'
+const CHAT_PATH = (botId: string) => `/bots/${botId}`
+const INVITE_PATH = (code: string) => `/invite/${code}`
 
-const CHAT_LINK = /^(?:pushbot:\/\/|\/)bots\/([^/?#]+)\/?(?:\?(.*))?$/
-const HOME_LINK = /^(?:pushbot:\/\/\/?|\/)$/
+// pushbot://<path> is the path the router delivers: `pushbot://bots/b1` and `/bots/b1` are one link.
+const PATH_OF_LINK = /^pushbot:\/\/\/?/i
+const CHAT_RULE = /^\/bots\/([^/?#]+)\/?(\?[^#]*)?$/
+// Codes are 8-char Crockford base32, case-insensitive; the server compares upper-case.
+const INVITE_RULE = /^\/invite\/([0-9a-z]{8})\/?$/i
 
-const chat = (botId: string, at = ''): Destination => ({ kind: 'chat', botId, at })
-
-/** A notification row or a push payload target. fo-mobile's bot, conversation and posting kinds; the rest stay put. */
-export const targetDestination = ({ kind, id, messageId }: Target): Destination => {
-  if (kind === 'bot' && id) return chat(id, messageId ?? '')
+/** A notification row's target. fo-mobile's bot, conversation and posting kinds; the rest stay put. */
+export const targetDestination = ({ kind, id }: Target): Destination => {
+  if (kind === 'bot' && id) return { kind: 'chat', botId: id, search: '' }
   if (kind === 'conversation') return { kind: 'home' }
   if (kind === 'posting' && id) return { kind: 'posting', id }
   return { kind: 'none' }
@@ -34,29 +34,21 @@ export const targetDestination = ({ kind, id, messageId }: Target): Destination 
 
 export const notificationDestination = ({ target }: Pick<AppNotification, 'target'>): Destination => targetDestination(target)
 
-/** The data a push carries (APNs custom keys): the same {kind, id, messageId?} as a notification target. */
-export const pushDestination = (data: unknown): Destination => {
-  if (!data || typeof data !== 'object') return { kind: 'none' }
-  const { kind, id, messageId } = data as Record<string, unknown>
-  if (typeof kind !== 'string' || typeof id !== 'string') return { kind: 'none' }
-  return targetDestination({ kind, id, messageId: typeof messageId === 'string' ? messageId : undefined })
-}
-
-/** A launch or running-app link: pushbot://bots/<id>[?at=], pushbot://invite/<code>, or the path the router hands over. */
+/** A launch or running-app link: pushbot://bots/<id>[?query], pushbot://invite/<code>, or the path the router hands over. */
 export const linkDestination = (link: string): Destination => {
-  const text = link.trim()
-  const code = text.includes('invite') ? inviteCodeOf(text) : null
-  if (code !== null) return { kind: 'invite', code }
-  const m = CHAT_LINK.exec(text)
-  if (m) return chat(decodeURIComponent(m[1] ?? ''), new URLSearchParams(m[2] ?? '').get('at') ?? '')
-  return HOME_LINK.test(text) ? { kind: 'home' } : { kind: 'none' }
+  const path = link.trim().replace(PATH_OF_LINK, '/')
+  const invite = INVITE_RULE.exec(path)?.[1]
+  if (invite) return { kind: 'invite', code: invite.toUpperCase() }
+  const chat = CHAT_RULE.exec(path)
+  if (chat?.[1]) return { kind: 'chat', botId: decodeURIComponent(chat[1]), search: chat[2] ?? '' }
+  return path === BOT_HOME_PATH ? { kind: 'home' } : { kind: 'none' }
 }
 
 /** The in-app path a destination opens; '' when it leaves the app or goes nowhere. */
 export const pathOf = (d: Destination): string => {
   switch (d.kind) {
     case 'chat':
-      return d.at ? `${CHAT_PATH(d.botId)}?at=${encodeURIComponent(d.at)}` : CHAT_PATH(d.botId)
+      return `${CHAT_PATH(d.botId)}${d.search}`
     case 'home':
       return BOT_HOME_PATH
     case 'invite':

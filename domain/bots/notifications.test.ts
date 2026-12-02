@@ -30,7 +30,7 @@ describe('bot notifications', () => {
   test('rows carry the route a tap opens, or the posting that leaves the app', () => {
     const rows = notificationRows(
       [
-        n('1', '2026-12-03T14:50:00', { target: { kind: 'bot', id: 'b1', messageId: 'm1' } }),
+        n('1', '2026-12-03T14:50:00', { target: { kind: 'bot', id: 'b1' } }),
         n('2', '2026-12-03T14:50:00', { target: { kind: 'posting', id: 'p9' } }),
         n('3', '2026-12-03T14:50:00', { target: { kind: 'post', id: 'x' } }),
         n('4', '2026-12-03T14:50:00', { target: { kind: 'conversation', id: 'c' } }),
@@ -38,7 +38,7 @@ describe('bot notifications', () => {
       NOW,
     )
     expect(rows.map((r) => [r.targetKind, r.targetId, r.path])).toEqual([
-      ['route', '', '/bots/b1?at=m1'],
+      ['route', '', '/bots/b1'],
       ['posting', 'p9', ''],
       ['none', '', ''],
       ['route', '', '/'],

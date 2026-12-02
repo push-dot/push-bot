@@ -1,8 +1,9 @@
 import { type Access, accessOf, needsConsent, needsPhone } from '../domain/access'
-import { type BotAccess, inviteCodeOf } from '../domain/bot-access'
+import type { BotAccess } from '../domain/bot-access'
 import { needsTerms } from '../domain/consent'
 import { DomainError } from '../domain/errors'
 import { mapPhoneAuthError, type PhoneAuthFailure, phoneFailureLine } from '../domain/phone'
+import { linkDestination, pathOf } from '../domain/routing'
 import { sessionFromGrant } from '../domain/session'
 import type { AuthApi } from './api/auth'
 import type { ApiClient } from './api/client'
@@ -119,13 +120,14 @@ export const createEntry = ({ api, auth, sessions, invites, now }: EntryDeps) =>
     return { ok: true }
   }
 
-  const keepInvite = (link: string): { ok: boolean } => {
-    const code = inviteCodeOf(link)
-    if (code !== null) {
-      invites.save(code)
+  // The one place a launch or running-app link is read: an invite link keeps its code, the rest names the path to open.
+  const openLink = (link: string): { path: string } => {
+    const dest = linkDestination(link)
+    if (dest.kind === 'invite') {
+      invites.save(dest.code)
       waitingAt = null
     }
-    return { ok: code !== null }
+    return { path: dest.kind === 'invite' ? '/' : pathOf(dest) || link }
   }
 
   const recheck = (): { ok: boolean } => {
@@ -133,7 +135,7 @@ export const createEntry = ({ api, auth, sessions, invites, now }: EntryDeps) =>
     return { ok: true }
   }
 
-  return { access, recheck, sendCode, verifyCode, agreeTerms, signOut, keepInvite }
+  return { access, recheck, sendCode, verifyCode, agreeTerms, signOut, openLink }
 }
 
 export type Entry = ReturnType<typeof createEntry>

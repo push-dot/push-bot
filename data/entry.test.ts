@@ -143,7 +143,7 @@ describe('entry invite and waiting', () => {
     entry.recheck()
     await entry.access()
     expect(paths()).toHaveLength(4)
-    entry.keepInvite('pushbot://invite/abcd1234')
+    entry.openLink('pushbot://invite/abcd1234')
     await entry.access()
     expect(paths()).toHaveLength(7)
   })
@@ -205,10 +205,13 @@ describe('entry terms and sign out', () => {
     expect(store.get(SESSION_SECRET)).toBeNull()
   })
 
-  test('an invite link is kept as its code, upper-cased; anything else is refused', () => {
+  test('an invite link is kept as its code, upper-cased, and opens Bot home; other links name their path', () => {
     const { entry, store } = setup(() => error(500, 'X'), {})
-    expect(entry.keepInvite('pushbot://invite/abcd1234')).toEqual({ ok: true })
+    expect(entry.openLink('pushbot://invite/abcd1234')).toEqual({ path: '/' })
     expect(store.get(INVITE_SECRET)).toBe('ABCD1234')
-    expect(entry.keepInvite('https://example.com/x')).toEqual({ ok: false })
+    expect(entry.openLink('pushbot://bots/b1')).toEqual({ path: '/bots/b1' })
+    expect(entry.openLink('pushbot://')).toEqual({ path: '/' })
+    expect(entry.openLink('/me/usage')).toEqual({ path: '/me/usage' })
+    expect(store.get(INVITE_SECRET)).toBe('ABCD1234')
   })
 })
