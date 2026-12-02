@@ -1,0 +1,69 @@
+use h3, b1, b2, c1, radiusPill from "../theme/tokens.contract"
+
+shape MaterialRow
+  key: string
+  type: string
+  section: string
+  count: number
+  kind: string
+  id: string
+  title: string
+  sub: string
+  askTitle: string
+  done: string
+
+shape MaterialsView
+  state: string
+  title: string
+  body: string
+  action: string
+  actionLabel: string
+  hasMore: bool
+  rows: MaterialRow[]
+
+// The body of the materials list, shared by the materials tab and the chat's material picker.
+// `act` runs the empty state's button; `send` is the row's trailing button.
+component MaterialsList
+  props
+    view: MaterialsView
+    open: action
+    send: action
+    remove: action
+    act: action
+    more: action
+  view
+    column flex=1 min-height=0 background-color="push.bg" color="push.t1"
+      if view.state == "error"
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId="materials-error"
+          text view.title class=h3 text-align="center"
+          text view.body class=b2 color="push.t3" text-align="center"
+          button press=act testId="materials-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
+            text view.actionLabel class=c1 font-weight=700
+      else if view.state == "empty"
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" testId="materials-empty"
+          text view.title class=h3 text-align="center" testId="materials-empty-title"
+          text view.body class=b2 color="push.t3" text-align="center"
+          if view.actionLabel != ""
+            button press=act testId="materials-empty-action" padding="8px 16px" background-color="push.fill"
+              text view.actionLabel class=c1 font-weight=700
+      else
+        list id="materials-list" appearance="auto" listStyle="plain" flex=1 min-height=0
+          section
+            for r in view.rows key=r.key
+              if r.type == "section"
+                row testId=`section-${r.section}`
+                  text r.title class=c1 font-weight=700 color="push.t3"
+                  text `${r.count}` class=c1 font-weight=700 color="push.t3"
+              else
+                row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) testId=`material-${r.kind}-${r.id}`
+                  button press=open(r.kind, r.id) flex=1 min-width=0 testId=`open-${r.kind}-${r.id}`
+                    column gap=2 min-width=0
+                      text r.title class=b1 font-weight=600 line-clamp=1
+                      text r.sub class=c1 color="push.t3" line-clamp=1
+                  button press=send(r.kind, r.id, r.title) aria-label=`${r.title} 보내기` testId=`send-${r.kind}-${r.id}` padding="7px 13px" background-color="push.fill" class=radiusPill
+                    text "보내기" class=c1 font-weight=700
+          if view.hasMore
+            section
+              row
+                button press=more testId="materials-more"
+                  text "더 보기" class=c1 font-weight=700 color="push.acText"

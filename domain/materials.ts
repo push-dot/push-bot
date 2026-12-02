@@ -13,6 +13,8 @@ export type MaterialRow = {
   id: string
   title: string
   sub: string
+  askTitle: string
+  done: string
 }
 
 export type MaterialsListState = 'list' | 'empty' | 'error'
@@ -23,6 +25,7 @@ export type MaterialsView = {
   body: string
   action: AddAction
   actionLabel: string
+  hasMore: boolean
   rows: MaterialRow[]
 }
 
@@ -202,8 +205,22 @@ export const searchEmptyTitle = (q: string) => {
   return `‘${word}’${hasBatchim(word) ? '과' : '와'} 맞는 자료가 없어요`
 }
 
+export const mergePages = (pages: MaterialsPage[]): MaterialsPage | null => {
+  const [first] = pages
+  if (!first) return null
+  const last = pages[pages.length - 1] ?? first
+  return {
+    counts: first.counts,
+    sections: first.sections.map((s, i) => ({
+      section: s.section,
+      items: pages.flatMap((p) => p.sections[i]?.items ?? []),
+      nextCursor: last.sections[i]?.nextCursor ?? null,
+    })),
+  }
+}
+
 export const materialsView = (page: MaterialsPage | null, tab: MaterialTab, q: string, failed: boolean, now: Date): MaterialsView => {
-  const base = { title: '', body: '', action: 'link' as AddAction, actionLabel: '', rows: [] }
+  const base = { title: '', body: '', action: 'link' as AddAction, actionLabel: '', hasMore: false, rows: [] }
   if (page === null)
     return failed ? { ...base, state: 'error', title: LOAD_ERROR.title, body: LOAD_ERROR.body, actionLabel: LOAD_ERROR.retry } : { ...base, state: 'list' }
   const rows = page.sections.flatMap((s): MaterialRow[] => {
@@ -217,9 +234,12 @@ export const materialsView = (page: MaterialsPage | null, tab: MaterialTab, q: s
       id: '',
       title: SECTION_LABEL[s.section],
       sub: '',
+      askTitle: '',
+      done: '',
     }
-    const items = s.items.map(
-      (m): MaterialRow => ({
+    const items = s.items.map((m): MaterialRow => {
+      const copy = deleteCopy(m.kind, detailTitle(m))
+      return {
         key: `${m.kind}:${m.id}`,
         type: 'material',
         section: SECTION_OF[m.kind],
@@ -228,11 +248,13 @@ export const materialsView = (page: MaterialsPage | null, tab: MaterialTab, q: s
         id: m.id,
         title: materialTitle(m),
         sub: subOf(m, now),
-      }),
-    )
+        askTitle: copy.title,
+        done: copy.done,
+      }
+    })
     return [head, ...items]
   })
-  if (rows.length > 0) return { ...base, state: 'list', rows }
+  if (rows.length > 0) return { ...base, state: 'list', hasMore: tab !== 'all' && page.sections.some((s) => s.nextCursor !== null), rows }
   if (q.trim()) return { ...base, state: 'empty', title: searchEmptyTitle(q), body: SEARCH_EMPTY_BODY, actionLabel: '' }
   const empty = EMPTY[tab]
   return { ...base, state: 'empty', title: empty.title, body: empty.body, action: empty.action, actionLabel: ADD_LABEL[empty.action] }

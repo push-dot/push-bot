@@ -69,6 +69,11 @@ describe('materialsView', () => {
     ])
   })
 
+  test('a row carries its delete question and confirmation', () => {
+    const row = materialsView(page([[file]]), 'all', '', false, now).rows[1]
+    expect(row).toMatchObject({ askTitle: '‘서준_이력서’를 삭제할까요?', done: '서류를 삭제했어요' })
+  })
+
   test('a posting without a deadline is always open; a far deadline has no countdown', () => {
     expect(materialsView(page([[], [posting(null)]]), 'all', '', false, now).rows[1]?.sub).toBe('공고 · 상시 채용 · 북마크 10월 30일')
     expect(materialsView(page([[], [posting('2026-12-20')]]), 'all', '', false, now).rows[1]?.sub).toBe('공고 · 마감 12월 20일 · 북마크 10월 30일')
@@ -159,5 +164,14 @@ describe('detailView', () => {
   test('link detail keeps the title the person saw; a missing detail is not found', () => {
     expect(detailView(detail(link('https://seojun.dev/a', 'seojun.dev', 'blog')), 'link', 'l1', now)).toMatchObject({ title: 'x', openLabel: '바로가기' })
     expect(detailView(null, 'link', 'l9', now)).toMatchObject({ found: false, id: 'l9' })
+  })
+})
+
+describe('paging', () => {
+  test('a section tab offers more while a cursor remains; the all tab never does', () => {
+    const withCursor = { ...page([[file]]), sections: page([[file]]).sections.map((s) => ({ ...s, nextCursor: 'c' })) }
+    expect(materialsView(withCursor, 'doc', '', false, now).hasMore).toBe(true)
+    expect(materialsView(withCursor, 'all', '', false, now).hasMore).toBe(false)
+    expect(materialsView(page([[file]]), 'doc', '', false, now).hasMore).toBe(false)
   })
 })

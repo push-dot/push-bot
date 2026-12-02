@@ -1,0 +1,41 @@
+use h2, h3, b2, c1, radiusPill, radiusCard from "../../theme/tokens.contract"
+
+shape Fact
+  label: string
+  value: string
+
+shape MaterialDetailView
+  found: bool
+  kind: string
+  id: string
+  title: string
+  openLabel: string
+  facts: Fact[]
+
+// A material's detail sheet: its facts, a way into it, and a button to send it to a Bot.
+component MaterialSheet
+  props
+    kind: string
+    id: string
+    close: action
+    send: action
+  resource detail = materialDetail(kind, id) as shape MaterialDetailView
+  view
+    column flex=1 min-height=0 padding="24px 16px 16px" gap=16 background-color="push.bg" color="push.t1" testId="material-sheet"
+      if detail.found
+        text detail.title role="heading" aria-level=2 class=h3 text-align="center" testId="material-title"
+        column gap=8 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
+          for f in detail.facts key=f.label
+            row gap=12
+              text f.label class=c1 color="push.t3" width=72
+              text f.value class=c1 flex=1 min-width=0
+        row gap=8
+          button press=send(detail.kind, detail.id, detail.title) flex=1 padding="14px 0" background-color="push.ac" class=radiusPill testId="material-send"
+            text "보내기" class=h3 color="push.onFill" text-align="center"
+      else if pending(detail)
+        progress aria-label="불러오는 중" testId="material-loading"
+      else
+        column align-items="center" gap=12 role="alert" testId="material-error"
+          text "자료를 불러오지 못했어요" class=b2 color="push.t3"
+          button press=close
+            text "닫기" class=c1 font-weight=700

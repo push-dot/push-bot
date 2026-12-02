@@ -1,0 +1,31 @@
+use h2, b1, b2, c1 from "../../theme/tokens.contract"
+
+shape BotChoice
+  id: string
+  name: string
+  kind: string
+  color: string
+
+// Who to send a material to ("어느 Bot한테 보낼까요?"), or which Bot to start from.
+component BotPickSheet
+  props
+    title: string
+    subtitle: string
+    kind: string
+    id: string
+    pick: action
+  resource bots = botChoices() as shape BotChoice[] else empty()
+  view
+    column flex=1 min-height=0 padding="24px 16px 16px" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
+      list id="bot-pick-list" appearance="auto" listStyle="plain" flex=1 min-height=0
+        section
+          header
+            column gap=4
+              text title role="heading" aria-level=2 class=h2 testId="bot-pick-title"
+              if subtitle != ""
+                text subtitle class=b2 color="push.t3" line-clamp=1
+          for b in bots key=b.id
+            row testId=`bot-${b.id}`
+              button press=pick(kind, id, b.id) flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" testId=`pick-${b.id}`
+                text b.name class=b1 font-weight=700 flex=1 min-width=0 line-clamp=1
+                image "symbol:forward-chevron"
