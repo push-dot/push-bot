@@ -1,5 +1,6 @@
 // Port of fo-mobile features/chat/utils/bot-text.ts and rich-text.ts (9d2047a4): a bot reply is a list of blocks
 // with inline bold and app links, drawn by the view without a Markdown engine so tables get their own layout.
+import { columnPercents } from './table-columns'
 
 /** `mark`: 0 plain, 1 a find hit, 2 the current find hit (domain/chat/marks.ts). */
 export type Part = { text: string; bold: boolean; route: string; mark: number }
@@ -10,8 +11,8 @@ export type TableRow = { cells: Line[] }
 
 export type BlockKind = 'paragraph' | 'heading' | 'sub' | 'link' | 'bullets' | 'ordered' | 'list' | 'table'
 
-/** One shape for every block so the view can switch on `kind`; fields a kind does not use stay empty. */
-export type Block = { kind: BlockKind; level: number; route: string; lines: Line[]; head: string[]; rows: TableRow[] }
+/** One shape for every block so the view can switch on `kind`; fields a kind does not use stay empty. `widths`: a table's column widths as CSS percentages. */
+export type Block = { kind: BlockKind; level: number; route: string; lines: Line[]; head: string[]; rows: TableRow[]; widths: string[] }
 
 const LINE = {
   list: /^\s*[-*]\s+(.*\S)\s*$/,
@@ -50,7 +51,7 @@ const cellsOf = (line: string) =>
     .split(/(?<!\\)\|/)
     .map((cell) => cell.trim().replaceAll('\\|', '|'))
 
-const block = (kind: BlockKind, fields: Partial<Block>): Block => ({ kind, level: 0, route: '', lines: [], head: [], rows: [], ...fields })
+const block = (kind: BlockKind, fields: Partial<Block>): Block => ({ kind, level: 0, route: '', lines: [], head: [], rows: [], widths: [], ...fields })
 
 const listKind = (line: string): { kind: BlockKind; text: string } | null => {
   const ordered = LINE.ordered.exec(line)?.[1]
@@ -70,7 +71,9 @@ export const splitBotText = (text: string): Block[] => {
       const rows: TableRow[] = []
       let end = at + TABLE_BODY_OFFSET
       while (LINE.table.test(lines[end] ?? '')) rows.push({ cells: cellsOf(lines[end++] ?? '').map(lineOf) })
-      blocks.push(block('table', { head: cellsOf(line), rows }))
+      const head = cellsOf(line)
+      const plain = rows.map((r) => r.cells.map((c) => c.parts.map((p) => p.text).join('')))
+      blocks.push(block('table', { head, rows, widths: columnPercents(head, plain) }))
       at = end - 1
       continue
     }

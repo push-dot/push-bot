@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { Turn } from '../../data/api/contract/bot-contract'
 import { plainOf, splitBotText } from './bot-text'
 import { emptyChat, reduce } from './reducer'
-import { elapsedText, errorText, threadOf } from './thread'
+import { elapsedText, errorText, READ_OFF_TEXT, threadOf, turnFailed } from './thread'
 import { restoreTurns } from './transcript'
 
 const AT = '2026-11-25T21:00:00Z'
@@ -111,5 +111,60 @@ describe('status copy', () => {
     expect(threadOf(running, 13_900).elapsed).toBe(12)
     expect(threadOf(running, 500).elapsed).toBe(0)
     expect(threadOf(emptyChat, 5_000).elapsed).toBe(-1)
+  })
+})
+
+describe('fo-mobile parity: limit, read-off, awaiting, header lamp', () => {
+  const running = reduce(emptyChat, { type: 'send', id: 'u1', text: '해 줘', at: 0 })
+  const frame = (event: Record<string, unknown>) => reduce(running, { type: 'frame', event: { seq: 1, at: AT, turn: 'j', ...event } as never })
+  const refused = (code: string) => frame({ type: 'error', error: { code, message: 'no' } })
+
+  test('a send refused for credits draws no line and marks the chat out of credits', () => {
+    const v = threadOf(refused('INSUFFICIENT_CREDITS'), 0)
+    expect(v.rows.map((r) => r.kind)).toEqual(['user'])
+    expect(v).toMatchObject({ creditsOut: true, failed: true })
+    expect(threadOf(refused('FEATURE_DISABLED'), 0).creditsOut).toBe(true)
+    expect(threadOf(running, 0).creditsOut).toBe(false)
+  })
+
+  test('FILES_READ_OFF is its own row with fo-mobile words', () => {
+    const v = threadOf(refused('FILES_READ_OFF'), 0)
+    expect(v.rows.at(-1)).toMatchObject({ kind: 'readOff', text: READ_OFF_TEXT })
+    expect(v.failed).toBe(true)
+  })
+
+  test('a busy queue or an upload refusal does not light the lamp red; a stop does not either', () => {
+    expect(threadOf(refused('QUEUE_BUSY'), 0).failed).toBe(false)
+    expect(threadOf(refused('UPLOAD_FAILED'), 0).failed).toBe(false)
+    expect(threadOf(reduce(running, { type: 'stopped', resumable: true }), 0).failed).toBe(false)
+    expect(threadOf(frame({ type: 'status', text: '답을 기다려요', phase: 'waiting', since: AT, for: 'answer', cardId: 'c1' }), 0).failed).toBe(true)
+  })
+
+  test('a run that ends on a card says what it waits for, with a tail that counts from the line', () => {
+    const done = (awaiting: string) => threadOf(frame({ type: 'done', operation: null, awaiting }), 9_000)
+    expect(done('approval')).toMatchObject({ awaiting: true, running: false, status: '확인을 기다리고 있어요', mascot: 'help', elapsed: 0 })
+    expect(done('choice')).toMatchObject({ status: '답을 기다리고 있어요' })
+    expect(done('approval').failed).toBe(false)
+    const card = reduce(frame({ type: 'a2ui', kind: 'choice', surfaceId: 'c1', messages: [] }), {
+      type: 'frame',
+      event: { type: 'done', operation: null, awaiting: 'choice', seq: 2, at: AT, turn: 'j' } as never,
+    })
+    expect(threadOf(card, 0)).toMatchObject({ awaiting: true, answerable: 'c1', failed: true })
+    expect(threadOf(frame({ type: 'done', operation: null }), 0)).toMatchObject({ awaiting: false, status: '', elapsed: -1 })
+  })
+
+  test('a turn failure counts only after the last message', () => {
+    expect(
+      turnFailed([
+        { type: 'error', id: 'e', code: 'X', message: '' },
+        { type: 'user', id: 'u', text: '다시' },
+      ]),
+    ).toBe(false)
+    expect(
+      turnFailed([
+        { type: 'user', id: 'u', text: '해 줘' },
+        { type: 'tool', id: 't', name: 'r', action: 'r', state: 'err', error: '안 돼요' },
+      ]),
+    ).toBe(true)
   })
 })
