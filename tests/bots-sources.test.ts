@@ -65,16 +65,11 @@ describe('bot sources', () => {
     expect(sent(calls)).toEqual(['DELETE /bots/b1', 'POST /bots/b1/read', 'DELETE /bots/b1/site-grants/toss.im', 'POST /me/notifications/read'])
     expect(calls[3]?.body).toEqual({ ids: ['n1'] })
   })
-  test('read all sends the unread Bot notification ids and skips the request when none are unread', async () => {
-    const list = (rows: object[]) => setup((_req) => json(200, { data: rows, page: { nextCursor: null, hasMore: false } }))
-    const row = (id: string, readAt: string | null) => ({ id, type: 'BOT', title: 't', body: 'b', createdAt: '2026-12-03T00:00:00Z', readAt })
-    const some = list([row('n1', null), row('n2', '2026-12-03T01:00:00Z'), row('n3', null)])
-    expect(await some.sources.readAllNotifications()).toMatchObject({ ok: true })
-    expect(sent(some.calls)).toEqual(['GET /me/notifications?source=bot&limit=50', 'POST /me/notifications/read'])
-    expect(some.calls[1]?.body).toEqual({ ids: ['n1', 'n3'] })
-    const none = list([row('n2', '2026-12-03T01:00:00Z')])
-    await none.sources.readAllNotifications()
-    expect(sent(none.calls)).toEqual(['GET /me/notifications?source=bot&limit=50'])
+  test('read all posts the ids it is given and sends nothing when there are none', async () => {
+    const some = setup(() => json(200, { data: {} }))
+    expect(await some.sources.readAllNotifications('n1,n3')).toMatchObject({ ok: true })
+    expect(sent(some.calls)).toEqual(['POST /me/notifications/read'])
+    expect(some.calls[0]?.body).toEqual({ ids: ['n1', 'n3'] })
   })
   test('a refused write becomes a reply and a network failure throws', async () => {
     const refusing = setup(() => json(409, { error: { code: 'REVISION_CONFLICT', message: 'x' } }))

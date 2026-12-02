@@ -105,6 +105,7 @@ component BotSchedulesSheet
   mutation toggled as shape Reply queue refreshes sched then afterToggle
   mutation deleted as shape Reply queue refreshes sched then afterDelete
   state toast = ""
+  state toastSeq = 0
   derive canSave = prompt.trim() != "" and prompt.length <= 500 and not pending(created)
   action startAdd
     adding = true
@@ -146,6 +147,7 @@ component BotSchedulesSheet
       case some(r)
         if not r.ok
           toast = "바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
+          toastSeq = toastSeq + 1
       case none
         toast = toast
   action afterDelete
@@ -153,11 +155,12 @@ component BotSchedulesSheet
       case some(r)
         if not r.ok
           toast = "삭제하지 못했어요. 잠시 뒤에 다시 해 주세요."
+          toastSeq = toastSeq + 1
       case none
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toast
+  task dismiss when toast != "" key=toastSeq
     after(2500, hideToast)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=8

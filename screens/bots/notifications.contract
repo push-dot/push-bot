@@ -13,8 +13,9 @@ component BotNotifications
   mutation readEvery as shape Reply refreshes data
   action reload
     refresh data
+  derive unreadIds = data.rows.filter(n => n.unread).map(n => n.id).join(",")
   action readAll
-    send readEvery = readAllNotifications()
+    send readEvery = readAllNotifications(unreadIds)
   action tap(id: string, unread: bool, kind: string, path: string, appUrl: string, web: string)
     if unread
       send read = readNotification(id)
@@ -31,7 +32,7 @@ component BotNotifications
       column id="opener" change=opened display="none"
       header display="flex" align-items="center" padding="8px 16px"
         text "알림" role="heading" aria-level=2 flex=1 testId="notifications-title"
-        button press=readAll disabled=(data.unread == 0 or pending(readEvery)) backgroundMaterial="glass" padding="6px 14px" border-radius=999 testId="notifications-read-all"
+        button press=readAll disabled=(unreadIds == "" or pending(readEvery)) backgroundMaterial="glass" padding="6px 14px" border-radius=999 testId="notifications-read-all"
           text "모두 읽음" class=c1 font-weight=600
       scroll refresh=reload refreshing=(pending(data) and data.loaded) flex=1 min-height=0 testId="notifications-list"
         if data.failed
