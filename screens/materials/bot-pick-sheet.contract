@@ -26,6 +26,6 @@ component BotPickSheet
                 text subtitle class=b2 color="push.t3" line-clamp=1
           for b in bots key=b.id
             row testId=`bot-${b.id}`
-              button press=pick(kind, id, b.id) flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" testId=`pick-${b.id}`
-                text b.name class=b1 font-weight=700 flex=1 min-width=0 line-clamp=1
+              button press=pick(kind, id, b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" testId=`pick-${b.id}`
+                text b.name class=b1 font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
                 image "symbol:forward-chevron"

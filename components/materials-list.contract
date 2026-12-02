@@ -56,10 +56,10 @@ component MaterialsList
                   text `${r.count}` class=c1 font-weight=700 color="push.t3"
               else
                 row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) testId=`material-${r.kind}-${r.id}`
-                  button press=open(r.kind, r.id) flex=1 min-width=0 testId=`open-${r.kind}-${r.id}`
-                    column gap=2 min-width=0
-                      text r.title class=b1 font-weight=600 line-clamp=1
-                      text r.sub class=c1 color="push.t3" line-clamp=1
+                  button press=open(r.kind, r.id) flex=1 min-width=0 text-align="left" testId=`open-${r.kind}-${r.id}`
+                    column gap=2 min-width=0 align-items="flex-start"
+                      text r.title class=b1 font-weight=600 line-clamp=1 text-align="left"
+                      text r.sub class=c1 color="push.t3" line-clamp=1 text-align="left"
                   button press=send(r.kind, r.id, r.title) aria-label=`${r.title} 보내기` testId=`send-${r.kind}-${r.id}` padding="7px 13px" background-color="push.fill" class=radiusPill
                     text "보내기" class=c1 font-weight=700
           if view.hasMore
