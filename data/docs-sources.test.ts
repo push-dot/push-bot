@@ -44,9 +44,7 @@ describe('docView', () => {
             ? json(200, { data: [{ content }] })
             : path === '/me/profile'
               ? json(200, { data: { displayName: '김서준', headline: '서버 개발자' } })
-              : path.startsWith('/applications')
-                ? json(200, { data: [] })
-                : json(200, { data: { status } }),
+              : json(200, { data: { status } }),
       ).docs
     expect(await sources.docView(run('RUNNING'), 'document', 'd1', 'j1')).toMatchObject({
       found: true,
@@ -66,13 +64,8 @@ describe('docView', () => {
     const { docs } = setup((_m, path) =>
       path === '/documents/d1'
         ? json(200, { data: { ...head, applicationId: 'a1' } })
-        : path.startsWith('/applications')
-          ? json(200, {
-              data: [
-                { id: 'a0', jobId: 'p0' },
-                { id: 'a1', jobId: 'p1' },
-              ],
-            })
+        : path === '/applications/a1'
+          ? json(200, { data: { id: 'a1', jobId: 'p1' } })
           : json(500, { error: { code: 'X', message: 'x' } }),
     )
     expect(await sources.docView(docs, 'document', 'd1', '')).toMatchObject({
@@ -80,6 +73,13 @@ describe('docView', () => {
       postingApp: 'push://postings/p1',
       postingWeb: 'https://push-fo-web.youngjoon568.workers.dev/postings/p1',
     })
+  })
+
+  test('a posting that cannot be read leaves the document with its posting actions but no link', async () => {
+    const { docs } = setup((_m, path) =>
+      path === '/documents/d1' ? json(200, { data: { ...head, applicationId: 'a1' } }) : json(404, { error: { code: 'NOT_FOUND', message: 'x' } }),
+    )
+    expect(await sources.docView(docs, 'document', 'd1', '')).toMatchObject({ hasPosting: true, postingApp: '', postingWeb: '' })
   })
 
   test('a Push document whose version, profile or job cannot be read still opens, empty and not waiting', async () => {
@@ -125,11 +125,13 @@ describe('docPreview', () => {
 
 describe('setBaseDoc', () => {
   test('posts base-profile and answers ok, or the words to show', async () => {
+    let cleared = 0
     const ok = setup(() => json(200, { data: { documentId: 'd1' } }))
-    expect(await sources.setBaseDoc(ok.docs, 'd1')).toMatchObject({ ok: true })
+    expect(await sources.setBaseDoc(ok.docs, 'd1', () => cleared++)).toMatchObject({ ok: true })
+    expect(cleared).toBe(1)
     expect(ok.calls[0]).toMatchObject({ method: 'POST', body: {} })
     expect(ok.calls[0]?.url).toBe(`${BASE}/documents/d1/base-profile`)
-    expect(await sources.setBaseDoc(setup(() => json(500, { error: { code: 'X', message: 'x' } })).docs, 'd1')).toMatchObject({
+    expect(await sources.setBaseDoc(setup(() => json(500, { error: { code: 'X', message: 'x' } })).docs, 'd1', () => cleared++)).toMatchObject({
       ok: false,
       error: '기본 프로필로 바꾸지 못했어요',
     })

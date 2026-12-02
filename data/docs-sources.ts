@@ -37,14 +37,14 @@ export const createDocsSources = () => ({
       const doc = await api.document(id)
       if (archived(doc.status)) return missingDoc(kind, id)
       // The body, the name and the job are read beside the head; one that fails leaves its part empty rather than the whole screen.
-      const [version, me, job, apps] = await Promise.all([
+      const [version, me, job, application] = await Promise.all([
         api.latestVersion(id).catch(() => undefined),
         api.me().catch(() => null),
         jobId === '' ? null : api.job(jobId).catch(() => null),
-        doc.applicationId ? api.applications().catch(() => []) : [],
+        doc.applicationId ? api.application(doc.applicationId).catch(() => null) : null,
       ])
-      // shortcut: only the first 100 applications are searched, so a posting older than that has no 공고 보기; add a GET applications/:id when push-be has one.
-      const jobOf = apps.find((a) => a.id === doc.applicationId)?.jobId
+      // A posting that cannot be read leaves the doc with its posting's actions but without 공고 보기.
+      const jobOf = application?.jobId
       const posting = jobOf ? postingLinks(jobOf) : null
       // fo-mobile ingestState: a job that is not read yet or not settled is still being made; one that cannot be read is not waited for.
       const making = jobId !== '' && job !== null && !jobSettled(job.status)
@@ -68,9 +68,11 @@ export const createDocsSources = () => ({
     }
   },
 
-  async setBaseDoc(api: DocsApi, id: string): Promise<DocReply> {
+  async setBaseDoc(api: DocsApi, id: string, onBased: () => void): Promise<DocReply> {
     try {
       await api.setBase(id)
+      // fo-mobile drops its profile and document queries here; the materials list is read again.
+      onBased()
       return done()
     } catch {
       return failed(PUSH_DOC_ACTIONS.setBaseFailed)
