@@ -72,12 +72,13 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 3. `app.ts` 의 `sources` 에 Contract가 부를 소스를 추가해요. 소스는 데이터 함수를 부르기만 해요.
 4. 탭의 첫 화면이면 `app.contract` 의 `if e.name == …` 분기에, 탭 안에서 들어가는 화면이면 `routes nav` 에 라우트를 추가하고 같은 분기에 연결해요. `app.contract` 는 여러 worker가 같이 고치는 파일이라 이 두 곳만 건드려요.
 5. 화면 테스트를 `app.test.contract` 또는 `screens/<기능>/<화면>.test.contract` 에 쓰고 `bun exact.mjs test web` 으로 돌려요. 하위 폴더 테스트는 `bun exact.mjs test web screens/<기능>/<화면>.test.contract` 로 실행해요.
+6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
 로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted"}` 로 입장 상태를 정해요.
 
 ## 스타일 규칙
 
-화면은 fo-mobile의 같은 화면을 기준으로 맞춰요. 새 화면을 만들 때는 fo-mobile(`push-fe/apps/fo-mobile`)에서 같은 화면을 열어 색, 글자, 간격, 모서리를 같은 토큰으로 옮겨요.
+push-bot은 Push 앱(fo-mobile) 안의 Bot을 바깥 앱으로 옮긴 것이에요. 하단 탭(Bot · 자료함 · 지원함 · 나)만 다르고, 화면, 색, 글꼴, 간격, 말풍선, 글라스, 마스코트, 아이콘, 애니메이션은 fo-mobile과 같게 맞춰요. 새 화면을 만들 때는 fo-mobile(`push-fe/apps/fo-mobile`, 읽기만 해요)에서 같은 화면을 열어 같은 토큰과 같은 구성으로 옮기고, 화면 추가 6단계대로 나란히 비교한 스크린샷을 PR에 남겨요.
 
 - 색은 `app.forma` 의 `push.<이름>` 토큰만 써요. 이름은 push-fe `@push/design-system` 의 `colors` 와 fo-mobile `src/theme/tokens.ts` 의 이름 그대로예요(`push.t1`, `push.acSoft`, `push.bubbleFill`). 예: `color="push.t1" background-color="push.bg"`. 강조색 `AccentColor` 는 Push 보라색이라 탭·버튼 기본색도 보라색이에요.
 - 글자는 `theme/tokens.contract` 의 스타일을 `use h1 from "../../theme/tokens.contract"` 로 가져와 `class=h1` 로 써요. 이름은 디자인 시스템 `typography` 와 같아요(`h1`, `h2`, `h3`, `b1`, `b2`, `c1`, `c2`, `button`, `tab`, `segLabel`, `mono`).
