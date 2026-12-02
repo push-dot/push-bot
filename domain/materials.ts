@@ -151,22 +151,15 @@ const madeByLabel = (m: Extract<Material, { kind: 'file' | 'document' }>) => {
   return m.createdBy.kind === 'push' ? `${m.createdBy.displayName}이 만듦` : `${m.createdBy.displayName} Bot이 만듦`
 }
 
-const bareHost = (url: string) =>
-  url
-    .trim()
-    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
-    .replace(/^[^/?#@]*@/, '')
-    .split(/[/?#:]/)[0] ?? ""
-    .replace(/^www\./i, '')
+const noScheme = (url: string) => url.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+const first = (text: string, separators: RegExp) => text.split(separators)[0] ?? ''
+
+const bareHost = (url: string) => first(noScheme(url).replace(/^[^/?#@]*@/, ''), /[/?#:]/).replace(/^www\./i, '')
 
 export const hostOf = (url: string) => {
   const host = bareHost(url)
   if (!PROFILE_HOSTS.has(host.toLowerCase())) return host
-  const owner = url
-    .trim()
-    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
-    .replace(/^[^/?#]*/, '')
-    .split(/[?#]/)[0] ?? ""
+  const owner = first(noScheme(url).replace(/^[^/?#]*/, ''), /[?#]/)
     .split('/')
     .find((part) => part !== '')
   return owner === undefined ? host : `${host}/${owner}`
