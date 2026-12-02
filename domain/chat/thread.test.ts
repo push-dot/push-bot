@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { Turn } from '../../data/api/contract/bot-contract'
 import { plainOf, splitBotText } from './bot-text'
 import { emptyChat, reduce } from './reducer'
-import { threadOf } from './thread'
+import { elapsedText, errorText, threadOf } from './thread'
 import { restoreTurns } from './transcript'
 
 const AT = '2026-11-25T21:00:00Z'
@@ -24,10 +24,10 @@ describe('bot text', () => {
     )
     expect(blocks.map((b) => b.kind)).toEqual(['heading', 'paragraph', 'list', 'table', 'sub'])
     expect(blocks[1]?.lines[0]?.parts).toEqual([
-      { text: '토스', bold: true, route: '' },
-      { text: ' 공고를 봤어요.', bold: false, route: '' },
+      { text: '토스', bold: true, route: '', mark: 0 },
+      { text: ' 공고를 봤어요.', bold: false, route: '', mark: 0 },
     ])
-    expect(blocks[2]?.lines[1]?.parts.at(-1)).toEqual({ text: '공고', bold: false, route: '/postings/p1' })
+    expect(blocks[2]?.lines[1]?.parts.at(-1)).toEqual({ text: '공고', bold: false, route: '/postings/p1', mark: 0 })
     expect(blocks[3]).toMatchObject({ head: ['항목', '내 이력'], rows: [{ cells: [{ parts: [{ text: '경력' }] }, { parts: [{ text: '5년', bold: true }] }] }] })
     expect(plainOf('**굵게** 그리고 [링크](/x)')).toBe('굵게  그리고  링크')
   })
@@ -62,7 +62,7 @@ describe('transcript restore', () => {
       }),
       turn({ events: [{ type: 'cancelled', resumable: false, seq: 1, at: AT }] as Turn['events'] }),
     ])
-    const rows = threadOf(s).rows
+    const rows = threadOf(s, 0).rows
     expect(rows.map((r) => `${r.kind}:${r.text}`)).toEqual([
       'user:안녕',
       'notice:중지했어요. 고치던 내용은 반영하지 않았어요.',
@@ -75,7 +75,7 @@ describe('transcript restore', () => {
   })
 
   test('a reply with no stored tokens still shows its text', () => {
-    const rows = threadOf(restoreTurns([turn({ assistant: { messageId: 'a1', text: '답', sources: [] } })])).rows
+    const rows = threadOf(restoreTurns([turn({ assistant: { messageId: 'a1', text: '답', sources: [] } })]), 0).rows
     expect(rows.map((r) => r.id)).toEqual(['m1', 't1:reply'])
   })
 })
@@ -83,13 +83,33 @@ describe('transcript restore', () => {
 describe('thread status', () => {
   const running = reduce(emptyChat, { type: 'send', id: 'u1', text: '해 줘', at: 0 })
   const status = (text: string, phase: string, extra: Record<string, unknown> = {}) =>
-    threadOf(reduce(running, { type: 'frame', event: { type: 'status', text, phase, since: AT, seq: 1, at: AT, turn: 'j', ...extra } as never }))
+    threadOf(reduce(running, { type: 'frame', event: { type: 'status', text, phase, since: AT, seq: 1, at: AT, turn: 'j', ...extra } as never }), 0)
 
   test('the mascot and status line follow the run phase', () => {
-    expect(threadOf(running)).toMatchObject({ running: true, status: '생각 중', mascot: 'think', link: 'open' })
+    expect(threadOf(running, 0)).toMatchObject({ running: true, status: '생각 중', mascot: 'think', link: 'open' })
     expect(status('공고 읽는 중…', 'working')).toMatchObject({ status: '공고 읽는 중', mascot: 'work' })
     expect(status('대기', 'queued', { ahead: 2 })).toMatchObject({ status: '순서를 기다리는 중 · 앞에 작업 2개', mascot: 'idle' })
     expect(status('답을 기다려요', 'waiting', { for: 'answer', cardId: 'c1' })).toMatchObject({ mascot: 'help' })
-    expect(threadOf(emptyChat)).toMatchObject({ running: false, status: '', mascot: 'idle', link: 'closed' })
+    expect(threadOf(emptyChat, 0)).toMatchObject({ running: false, status: '', mascot: 'idle', link: 'closed' })
+  })
+})
+
+describe('status copy', () => {
+  test('a busy queue names the wait, and a billing lock says why', () => {
+    expect(errorText('QUEUE_BUSY')).toBe('지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.')
+    expect(errorText('QUEUE_BUSY', { retryAfterSec: 8.2 })).toBe('지금 요청이 많아요. 9초 뒤에 다시 보내 주세요.')
+    expect(errorText('QUEUE_BUSY', { retryAfterSec: 30, reason: 'BILLING_LOCKED' })).toBe('결제 정보를 정리하고 있어요. 30초 뒤에 다시 보내 주세요.')
+    expect(errorText('QUEUE_BUSY', { retryAfterSec: 0 })).toBe('지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.')
+  })
+
+  test('elapsed time reads in seconds, then minutes and seconds', () => {
+    expect([0, 12, 59, 60, 65, 3600].map(elapsedText)).toEqual(['0초', '12초', '59초', '1분 0초', '1분 5초', '60분 0초'])
+  })
+
+  test('a running chat reports its seconds from the run start, an idle one none', () => {
+    const running = reduce(emptyChat, { type: 'send', id: 'u1', text: '해 줘', at: 1_000 })
+    expect(threadOf(running, 13_900).elapsed).toBe(12)
+    expect(threadOf(running, 500).elapsed).toBe(0)
+    expect(threadOf(emptyChat, 5_000).elapsed).toBe(-1)
   })
 })

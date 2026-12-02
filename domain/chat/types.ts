@@ -87,3 +87,4 @@ export type ChatAction =
   | { type: 'frame'; event: StreamEvent }
   | { type: 'closed'; reason: CloseReason }
   | { type: 'stopped'; resumable: boolean }
+  | { type: 'paused' }

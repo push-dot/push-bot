@@ -3,6 +3,7 @@ shape Part
   text: string
   bold: bool
   route: string
+  mark: number
 
 shape Line
   parts: Part[]
@@ -31,6 +32,8 @@ shape ChatRow
   sources: SourceLink[]
   surfaceKind: string
   url: string
+  marked: Line
+  live: bool
 
 shape ChatView
   rows: ChatRow[]
@@ -44,6 +47,8 @@ shape ChatView
   sending: bool
   flushable: bool
   stopError: string
+  elapsed: number
+  consent: bool
 
 shape OlderView
   rows: ChatRow[]
@@ -79,3 +84,9 @@ shape Staged
 
 shape Done
   ok: bool
+
+shape ConsentState
+  off: bool
+
+shape MarkedView
+  rows: ChatRow[]

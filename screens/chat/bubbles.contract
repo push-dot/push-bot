@@ -3,6 +3,21 @@
 use h3, b1, b2, c1 from "../../theme/tokens.contract"
 use Line, Block, ChatRow from "./shapes.contract"
 
+// fo-mobile Appear (utils/appear.ts, constants APPEAR and BUBBLE): a bubble that arrives grows in from its bottom
+// right corner in 400 ms, other rows slide up 10 px in 300 ms. Only rows that came in after the chat opened play it.
+keyframes bubbleIn
+  0% opacity=0 translate="0px 18px" scale=0.94
+  100% opacity=1 translate="0px 0px" scale=1
+keyframes rowIn
+  0% opacity=0 translate="0px 10px"
+  100% opacity=1 translate="0px 0px"
+
+fn bubbleMotion(live: bool): string = live ? "bubbleIn 400ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both" : "none"
+fn rowMotion(live: bool): string = live ? "rowIn 300ms ease-out both" : "none"
+
+// fo-mobile Marked (find): a hit is acSoft behind its word, the current hit ac with onAccent text, radius 4.
+fn markFill(mark: number): string = mark == 2 ? "push.ac" : mark == 1 ? "push.acSoft" : "transparent"
+
 // One rich line: plain runs, bold runs and app links (fo-mobile Rich). A run with an empty href is no link.
 component RichText
   props
@@ -15,11 +30,11 @@ component RichText
       // exact-accept lower-key-position
       for p, i in line.parts key=i
         if p.route != ""
-          text p.text href=p.route color="push.ac" font-weight=600
+          text p.text href=p.route color=(p.mark == 2 ? "push.onFill" : "push.ac") font-weight=600 background-color=markFill(p.mark) border-radius=4
         else if p.bold
-          text p.text font-weight=700
+          text p.text font-weight=700 color=(p.mark == 2 ? "push.onFill" : color) background-color=markFill(p.mark) border-radius=4
         else
-          text p.text
+          text p.text color=(p.mark == 2 ? "push.onFill" : color) background-color=markFill(p.mark) border-radius=4
 
 // fo-mobile MdTable: header cells c1 600 t3, body 14/20, 6px rows over a hairline, 14px between columns.
 component MdTable
@@ -88,7 +103,11 @@ component UserBubble
     current: bool
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      text row.text max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" box-shadow=(current ? "0 0 0 2px push.ac" : "none") testId=`user-${row.id}`
+      if row.marked.parts.length > 0
+        column max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(row.live) transform-origin="right bottom" aria-label=row.text testId=`user-${row.id}`
+          RichText(line=row.marked, size="b1", weight=400, color="push.t1")
+      else
+        text row.text max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(row.live) transform-origin="right bottom" testId=`user-${row.id}`
 
 component BotBubble
   props
@@ -96,7 +115,7 @@ component BotBubble
     current: bool
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" gap=6 padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") aria-label=row.text testId=`bot-${row.id}`
+      column max-width="88%" gap=6 padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(row.live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
         // exact-accept lower-key-position
         for b, i in row.blocks key=i
           BotBlockView(block=b)
@@ -112,7 +131,7 @@ component NoticeBubble
     row: ChatRow
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      text row.text max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" testId=`notice-${row.id}`
+      text row.text max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(row.live) transform-origin="right bottom" testId=`notice-${row.id}`
 
 // fo-mobile Queued: a message held while a run works, sent when it ends (QUEUED_LAYOUT).
 component QueuedBubble
@@ -120,7 +139,7 @@ component QueuedBubble
     row: ChatRow
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      row align-items="center" gap=6 max-width="82%" padding="8px 12px" border-radius=14 background-color="push.fill"
+      row align-items="center" gap=6 max-width="82%" padding="8px 12px" border-radius=14 background-color="push.fill" animation=bubbleMotion(row.live) transform-origin="right bottom"
         image "symbol:history" color="push.t2" aria-hidden=true width=16 height=16
         text row.text font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
 
@@ -128,7 +147,7 @@ component FileCard
   props
     row: ChatRow
   view
-    row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" max-width="88%" testId=`file-${row.id}`
+    row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" max-width="88%" animation=rowMotion(row.live) testId=`file-${row.id}`
       text row.text class=b2 font-weight=700 flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
       link href=row.url aria-label=`${row.text} 열기` testId=`file-open-${row.id}`
         image "symbol:share"
@@ -140,6 +159,6 @@ component SurfaceRow
     row: ChatRow
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" gap=4 padding="14px 16px" border-radius=20 border="1px solid push.line" background-color="push.card" testId=`surface-${row.id}`
+      column max-width="88%" gap=4 padding="14px 16px" border-radius=20 border="1px solid push.line" background-color="push.card" animation=rowMotion(row.live) testId=`surface-${row.id}`
         text "Unsupported" class=c1 font-weight=700 color="push.t3"
         text "이 카드는 Push 앱에서 볼 수 있어요." class=b2 color="push.t2"

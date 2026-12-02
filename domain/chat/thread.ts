@@ -1,4 +1,4 @@
-import { type Block, splitBotText } from './bot-text'
+import { type Block, type Line, splitBotText } from './bot-text'
 import { STREAM_ERROR } from './constants'
 import type { Attachment, ChatItem, ChatState, RunNotice } from './types'
 
@@ -16,6 +16,10 @@ export type ChatRow = {
   sources: SourceLink[]
   surfaceKind: string
   url: string
+  /** A user row's text cut into plain and find-hit parts; empty unless the chat is being searched (domain/chat/marks.ts). */
+  marked: Line
+  /** A row that came in after the chat opened: it plays the appear animation (fo-mobile Appear). */
+  live: boolean
 }
 
 export type Mascot = 'idle' | 'think' | 'work' | 'help'
@@ -30,6 +34,8 @@ export type ThreadView = {
   link: LinkPhase
   delayMs: number
   refresh: boolean
+  /** Seconds the run has worked, for the status line's tail; -1 when the line shows none. */
+  elapsed: number
 }
 
 export const COPY = {
@@ -39,6 +45,8 @@ export const COPY = {
   stopDropped: '중지했어요. 고치던 내용은 반영하지 않았어요.',
   defaultError: '작업을 이어가지 못했어요. 다시 보내 주세요.',
 } as const
+
+const SECONDS_PER_MINUTE = 60
 
 const USAGE_BODY = '이번 달 사용량을 모두 썼어요.'
 
@@ -57,7 +65,39 @@ const STORED_THINKING = new Set(['생각 중', '생각하는 중…'])
 // fo-mobile adds DISCONNECT_REASON to a run the stream lost, as an error notice.
 const LOST_TEXT = '작업 중 문제가 생겼어요. 연결이 끊겼어요. 다시 해 볼까요?'
 
-export const errorText = (code: string) => (code === STREAM_ERROR.lost ? LOST_TEXT : (ERROR_TEXT[code] ?? COPY.defaultError))
+const QUEUE_BUSY = 'QUEUE_BUSY'
+
+const BILLING_LOCKED = 'BILLING_LOCKED'
+
+const BUSY_PREFIX = '지금 요청이 많아요.'
+
+const BILLING_PREFIX = '결제 정보를 정리하고 있어요.'
+
+const RETRY_SUFFIX = '초 뒤에 다시 보내 주세요.'
+
+const retryAfterOf = (details: unknown) => {
+  const sec = typeof details === 'object' && details !== null && 'retryAfterSec' in details ? details.retryAfterSec : undefined
+  return typeof sec === 'number' && sec > 0 ? Math.ceil(sec) : 0
+}
+
+const reasonOf = (details: unknown) => (typeof details === 'object' && details !== null && 'reason' in details ? details.reason : undefined)
+
+// fo-mobile utils/queue-busy.ts: a busy queue says how many seconds to wait when the server did.
+const queueBusyText = (details: unknown) => {
+  const sec = retryAfterOf(details)
+  if (sec === 0) return ERROR_TEXT[QUEUE_BUSY] ?? COPY.defaultError
+  return `${reasonOf(details) === BILLING_LOCKED ? BILLING_PREFIX : BUSY_PREFIX} ${sec}${RETRY_SUFFIX}`
+}
+
+export const errorText = (code: string, details?: unknown) =>
+  code === STREAM_ERROR.lost ? LOST_TEXT : code === QUEUE_BUSY ? queueBusyText(details) : (ERROR_TEXT[code] ?? COPY.defaultError)
+
+/** fo-mobile formatElapsed: `12초`, `1분 5초`. */
+export const elapsedText = (seconds: number) => {
+  const min = Math.floor(seconds / SECONDS_PER_MINUTE)
+  const sec = seconds % SECONDS_PER_MINUTE
+  return min > 0 ? `${min}분 ${sec}초` : `${sec}초`
+}
 
 const noticeText = (notice: RunNotice) => (notice.kind === 'failed' ? notice.text : notice.resumable ? COPY.stopResumable : COPY.stopDropped)
 
@@ -72,6 +112,8 @@ const row = (id: string, kind: RowKind, fields: Partial<ChatRow> = {}): ChatRow 
   sources: [],
   surfaceKind: '',
   url: '',
+  marked: { parts: [] },
+  live: false,
   ...fields,
 })
 
@@ -90,7 +132,7 @@ const rowOf = (item: ChatItem): ChatRow | null => {
     case 'tool':
       return item.state === 'err' && item.error ? row(item.id, 'notice', { text: item.error }) : null
     case 'error':
-      return row(item.id, 'notice', { text: errorText(item.code) })
+      return row(item.id, 'notice', { text: errorText(item.code, item.details) })
     case 'surface':
       return row(item.id, 'surface', { surfaceKind: item.kind, text: JSON.stringify(item.messages) })
     case 'file':
@@ -113,7 +155,11 @@ const statusOf = (s: ChatState): { status: string; mascot: Mascot } => {
   return { status: st.text.replace(/…$/, ''), mascot: 'work' }
 }
 
-export const threadOf = (s: ChatState): ThreadView => {
+const MS_PER_SECOND = 1_000
+
+const elapsedOf = (s: ChatState, now: number) => (s.run.phase === 'running' ? Math.max(0, Math.floor((now - s.run.startedAt) / MS_PER_SECOND)) : -1)
+
+export const threadOf = (s: ChatState, now: number): ThreadView => {
   const link = s.link
   return {
     rows: rowsOf(s.items),
@@ -122,5 +168,6 @@ export const threadOf = (s: ChatState): ThreadView => {
     link: link.phase,
     delayMs: link.phase === 'resume' ? link.delayMs : 0,
     refresh: link.phase === 'resume' && link.refresh,
+    elapsed: elapsedOf(s, now),
   }
 }

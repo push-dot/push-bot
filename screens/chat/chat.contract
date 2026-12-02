@@ -1,12 +1,31 @@
 // fo-mobile features/chat BotChatThread (9d2047a4): a glass header pill over the thread, the status line while a
 // run works, and the glass composer. The stream lives in `chat`; every action that changes the run bumps `step`.
-use h3, b1, b2, c1 from "../../theme/tokens.contract"
+use h2, h3, b1, b2, c1 from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
-use ChatRow, ChatView, OlderView, ChatHeader, Matches, Staged, Done from "./shapes.contract"
+use ChatRow, ChatView, OlderView, MarkedView, ConsentState, ChatHeader, Matches, Staged, Done from "./shapes.contract"
 use UserBubble, BotBubble, NoticeBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use Reply from "../bots/shapes.contract"
 
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
+
+fn elapsedLabel(s: number): string = s >= 60 ? `${floor(s / 60)}분 ${s % 60}초` : `${s}초`
+
+// fo-mobile StatusLineRow tail: the seconds a run has worked, c1 t3 beside the status text. The screen gives it
+// with a fresh `base` whenever the chat answers and restarts its count, so it only counts the quiet seconds between answers.
+component StatusTail
+  props
+    base: number
+  state ticks = 0
+  task tick mount
+    every(1000, bump)
+  task resync key=base
+    change(rebase)
+  action bump
+    ticks = ticks + 1
+  action rebase
+    ticks = 0
+  view
+    text elapsedLabel(base + ticks) class=c1 color="push.t3" font-variant-numeric="tabular-nums" white-space="nowrap" testId="chat-status-tail"
 
 fn findLabel(i: number, total: number): string = total == 0 ? "" : `${i + 1}/${total}`
 
@@ -45,9 +64,14 @@ component ChatScreen
   resource head = chatBot(botId) as shape ChatHeader else empty()
   resource chat = chatThread(botId, step) as shape ChatView else empty()
   resource matches = chatMatches(botId, query.trim()) when finding and query.trim() != "" as shape Matches else empty()
+  derive hitIds = matches.items.map(m => m.messageId)
+  derive hitId = match hitIds.at(hit) { case some(id) => id, case none => "" }
+  derive hitOrdinal = hitIds.filter(id => id == hitId).length - 1 - hitIds.slice(0, hit).filter(id => id == hitId).length
   derive want = finding ? (match matches.items.at(hit) { case some(m) => m.messageId, case none => "" }) : at
   resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
+  resource marked = chatMarked(botId, query.trim(), want, hitOrdinal, view.version, pages) when finding and query.trim() != "" and matches.total > 0 as shape MarkedView else empty()
   resource staged = chatStaged(botId, step) as shape Staged else empty()
+  resource consents = chatConsent(botId, epoch) when head.kind == "push" as shape ConsentState else empty()
   mutation sent as shape ChatView then afterSend
   mutation flushed as shape ChatView then afterSend
   mutation stopped as shape ChatView then afterStop
@@ -55,7 +79,9 @@ component ChatScreen
   mutation removed as shape Reply then afterRemove
   mutation unstaged as shape Done refreshes staged
   derive view = newer(newer(newer(newer(chat, sent), flushed), stopped), cleared)
-  derive rows = older.rows.concat(view.rows)
+  derive base = older.rows.concat(view.rows)
+  derive marking = finding and query.trim() != "" and matches.total > 0 and current(marked)
+  derive rows = marking ? marked.rows : base
   derive loaded = view.version > 0
   derive working = view.running
   derive canSend = draft.trim() != "" and not pending(sent)
@@ -64,7 +90,24 @@ component ChatScreen
   derive statusText = stopping ? "중지하는 중" : view.status
   derive clearFailed = match failure(cleared) { case some(f) => not pending(cleared), case none => false }
   derive actionError = clearFailed or deleteFailed ? "잠시 뒤에 다시 해 주세요." : stopError
+  // fo-mobile BotChatList: the pill counts bot messages that came in while the reader was above the end.
   state deleteFailed = false
+  state away = false
+  state seenId = ""
+  derive seenAt = rows.map(r => r.id).indexOf(seenId)
+  derive lastId = match rows.at(-1) { case some(r) => r.id, case none => "" }
+  derive unseen = away and seenAt >= 0 ? rows.slice(seenAt + 1).filter(r => r.kind == "bot").length : 0
+  // fo-mobile ConsentPromptListener: a refused send opens the consent sheet; a Push Bot asks once a visit when it is off.
+  // Closing the sheet keeps the held message (dismissConsent), and the next send opens it again.
+  state asked = false
+  state shownFor = -1
+  state sheetOpened = false
+  derive askNow = (view.consent and view.version != shownFor) or (head.kind == "push" and consents.off and not asked)
+
+  task showConsent when active and askNow key=view.version
+    after(1, askConsent)
+  task sheetBack when active and sheetOpened
+    after(1, afterSheet)
   task flushQueue when view.flushable key=view.version
     after(1, flushNext)
   task restaged when active key=active
@@ -83,6 +126,18 @@ component ChatScreen
     after(1, toFocus)
   action resume
     step = step + 1
+  action moved(x: number, y: number, e: ScrollEvent)
+    away = e.scrollHeight - e.scrollTop - e.clientHeight > 1
+    if not away
+      seenId = lastId
+  action toEnd
+    away = false
+    seenId = lastId
+    match rows.at(-1)
+      case some(r)
+        scrollIntoView("transcript", r.id, block="end")
+      case none
+        away = false
   action edit(v: string)
     draft = v
   action submit
@@ -106,6 +161,14 @@ component ChatScreen
           step = step + 1
       case none
         step = step
+  action askConsent
+    asked = true
+    shownFor = view.version
+    sheetOpened = true
+    open(path("chatConsent", botId))
+  action afterSheet
+    sheetOpened = false
+    step = step + 1
   action loadOlder
     if older.hasMore and current(older)
       pages = pages + 1
@@ -191,14 +254,24 @@ component ChatScreen
           row justify-content="flex-start"
             text head.greeting max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" class=b1 testId="chat-greeting"
       else
-        list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder padding="16px 20px 0" testId="transcript"
-          for r in rows key=r.id
-            column margin-bottom=18
-              ChatRowView(r=r, current=(r.id == older.focusId and finding))
+        column flex=1 min-height=0 position="relative" display="flex" flex-direction="column"
+          list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding="16px 20px 0" testId="transcript"
+            for r in rows key=r.id
+              column margin-bottom=18
+                ChatRowView(r=r, current=(r.id == older.focusId and finding))
+          if unseen > 0
+            row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4
+              button press=toEnd pointer-events="auto" display="flex" flex-direction="row" align-items="center" gap=6 height=40 padding="0 16px" border-radius=999 border="1px solid push.line" backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="chat-new-pill"
+                svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
+                  path d="M12 5v14M5.5 12.5 12 19l6.5-6.5" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
+                text `새 메시지 ${unseen}개` font-size=14 line-height="20px" font-weight=600 color="push.t1" testId="chat-new-pill-text"
       if working
         row align-items="center" gap=10 min-height=40 padding="0 20px" role="status" aria-live="polite" testId="chat-status"
           Mascot(size=24, state=(stopping ? "idle" : view.mascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
-          text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="chat-status-text"
+          row flex=1 min-width=0 align-items="baseline" gap=8
+            text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId="chat-status-text"
+            if view.elapsed >= 0 and not stopping
+              StatusTail(base=view.elapsed)
       if actionError != ""
         text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       column gap=8 padding="0 12px 6px"

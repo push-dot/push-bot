@@ -168,5 +168,8 @@ export const reduce = (s: ChatState, action: ChatAction): ChatState => {
       return closeLink(s, action.reason)
     case 'stopped':
       return stop(s, action.resumable, undefined)
+    // A send the server refused until the person agrees (fo-mobile clearWorking): the run stops without a notice.
+    case 'paused':
+      return { ...s, run: IDLE, link: CLOSED }
   }
 }

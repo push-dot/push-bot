@@ -4,6 +4,7 @@ import {
   type ChatState,
   emptyChat,
   fail,
+  markRow,
   messageIdsOf,
   reduce,
   restoreTurns,
@@ -14,6 +15,7 @@ import {
   threadOf,
 } from '../domain/chat'
 import { DomainError } from '../domain/errors'
+import { createAuthApi } from './api/auth'
 import { cancelRun, clearChat, fetchTranscript, followRequest, type StreamRequest, sendRequest } from './api/chat'
 import type { ApiClient } from './api/client'
 import type { AttachmentRef, MaterialKind, SendBody, Turn } from './api/contract/bot-contract'
@@ -22,12 +24,23 @@ import { chatActionOf } from './stream/chat-stream'
 import type { ExactStreamEvent } from './stream/exact-stream'
 
 /** `sending`: a POST waits for the next step. `flushable`: a queued message may go now. `stopError`: why a stop failed. */
-export type ChatView = ThreadView & { version: number; sending: boolean; flushable: boolean; stopError: string }
+export type ChatView = ThreadView & {
+  version: number
+  sending: boolean
+  flushable: boolean
+  stopError: string
+  /** The server wants the reference-data consent before it takes the held message (fo-mobile ConsentPromptListener). */
+  consent: boolean
+}
+
+const CONSENT_REQUIRED = 'CONSENT_REQUIRED'
 
 // fo-mobile features/chat/constants.ts (9d2047a4).
 export const STOP_COPY = { forbidden: '다른 담당자가 시작한 작업이라 멈출 수 없어요', failed: '멈추지 못했어요. 한 번 더 눌러 주세요' } as const
 
 export type OlderView = { rows: ChatRow[]; hasMore: boolean; focusId: string }
+
+export type MarkedView = { rows: ChatRow[] }
 
 export type StreamFetch = (url: string, init: RequestInit & { exactStream: (event: ExactStreamEvent) => ChatView }) => Promise<unknown>
 
@@ -46,6 +59,12 @@ type Session = {
   loaded: boolean
   held: SendBody[]
   stream: number
+  /** The message the last POST carried, kept so a consent refusal can send it again. */
+  inflight: SendBody | null
+  /** The refused message that waits for the consent; null when nothing waits. */
+  consent: SendBody | null
+  /** Row ids that were there when the chat opened: only later rows play the appear animation. */
+  known: Set<string>
 }
 
 const fresh = (): Session => ({
@@ -61,6 +80,9 @@ const fresh = (): Session => ({
   loaded: false,
   held: [],
   stream: 0,
+  inflight: null,
+  consent: null,
+  known: new Set(),
 })
 
 const MATERIAL_KINDS: readonly string[] = ['file', 'document', 'posting', 'link'] satisfies MaterialKind[]
@@ -70,11 +92,14 @@ const errorOf = (e: unknown): ServerError =>
     ? { code: e.failure.code, message: e.failure.message }
     : { code: STREAM_ERROR.lost, message: String(e) }
 
+const isConsentRefusal = (action: ChatAction) => action.type === 'closed' && action.reason.kind === 'rejected' && action.reason.error.code === CONSENT_REQUIRED
+
 const refOf = ({ kind, id }: { kind: string; id: string }): AttachmentRef[] => (MATERIAL_KINDS.includes(kind) ? [{ kind: kind as MaterialKind, id }] : [])
 
 // One chat per bot, kept between the screen's reads: the stream answer, the paging answer and the mutations all
 // change it here, and every answer reads its view from it. The stream resource is the only one that opens streams.
 export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) => {
+  const auth = createAuthApi(api)
   const sessions = new Map<string, Session>()
   const of = (botId: string) => {
     let s = sessions.get(botId)
@@ -91,20 +116,31 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
   }
 
   const queuedRows = (s: Session): ChatRow[] =>
-    s.held.map((b, i) => ({ id: `queued-${s.sent + i}`, kind: 'queued', text: b.text, blocks: [], sources: [], surfaceKind: '', url: '' }))
+    s.held.map((b, i) => ({
+      id: `queued-${s.sent + i}`,
+      kind: 'queued',
+      text: b.text,
+      blocks: [],
+      sources: [],
+      surfaceKind: '',
+      url: '',
+      marked: { parts: [] },
+      live: true,
+    }))
 
   const idle = (s: Session) => s.state.run.phase === 'idle'
 
   const view = (s: Session, stopError = ''): ChatView => {
-    const thread = threadOf(s.state)
+    const thread = threadOf(s.state, now())
     return {
       ...thread,
-      rows: [...thread.rows, ...queuedRows(s)],
+      rows: [...thread.rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true })), ...queuedRows(s)],
       version: s.version,
       sending: s.pending !== null,
       // fo-mobile sends the next held message when a run ends, not after a stop (the stop releases nothing).
-      flushable: s.held.length > 0 && s.pending === null && s.state.run.phase === 'idle' && !s.state.run.interrupted,
+      flushable: s.held.length > 0 && s.pending === null && s.consent === null && s.state.run.phase === 'idle' && !s.state.run.interrupted,
       stopError,
+      consent: s.consent !== null,
     }
   }
 
@@ -116,7 +152,13 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       ...req.init,
       exactStream: (event) => {
         const action = chatActionOf(event)
-        if (action && mine === s.stream) dispatch(s, action)
+        if (action && mine === s.stream) {
+          if (s.inflight && isConsentRefusal(action)) {
+            s.consent = s.inflight
+            s.inflight = null
+            dispatch(s, { type: 'paused' })
+          } else dispatch(s, action)
+        }
         return view(s)
       },
     })
@@ -150,6 +192,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       s.newest = page.data
       if (s.olderPages === 0) s.cursor = page.page.hasMore ? page.page.nextCursor : null
       s.state = restoreTurns(page.data, page.live)
+      s.known = new Set(rowsOf(s.state.items).map((r) => r.id))
       s.loaded = true
       s.version += 1
       if (page.live) return follow(botId, s, page.live.turnId, page.live.lastSeq, false)
@@ -187,6 +230,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
         } catch (e) {
           return failWith(s, errorOf(e))
         }
+        s.inflight = body
         // The stream's fetch must run in this answer's own turn (after an await), not in a callback.
         return stream(s, sendRequest(api, botId, body, token))
       }
@@ -205,11 +249,11 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       const s = of(botId)
       const attachments = stage.take(botId).flatMap(refOf)
       const body: SendBody = { text, ...(attachments.length ? { attachments } : {}) }
-      if (s.pending === null && s.state.run.phase !== 'running' && s.held.length === 0) launch(s, body)
+      if (s.pending === null && s.state.run.phase !== 'running' && s.held.length === 0 && s.consent === null) launch(s, body)
       else {
         s.held.push(body)
         s.version += 1
-        const next = s.pending === null && idle(s) ? s.held.shift() : undefined
+        const next = s.pending === null && s.consent === null && idle(s) ? s.held.shift() : undefined
         if (next) launch(s, next)
       }
       return view(s)
@@ -218,7 +262,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
     /** Sends the oldest held message once nothing runs. */
     flush: (botId: string): ChatView => {
       const s = of(botId)
-      const next = s.pending === null && idle(s) ? s.held.shift() : undefined
+      const next = s.pending === null && s.consent === null && idle(s) ? s.held.shift() : undefined
       if (next) launch(s, next)
       return view(s)
     },
@@ -249,6 +293,26 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       return view(s)
     },
 
+    /** The person agreed: save the consent, then send the refused message again (fo-mobile releaseConsent). A failed save keeps it held for another try. */
+    grant: async (botId: string): Promise<boolean> => {
+      const s = of(botId)
+      try {
+        await auth.grantReference()
+      } catch {
+        return false
+      }
+      const held = s.consent
+      s.consent = null
+      if (held) {
+        dispatch(s, { type: 'follow', turn: null, after: null, at: now() })
+        s.pending = held
+      } else s.version += 1
+      return true
+    },
+
+    /** Whether the account still has to agree to the reference-data consent (fo-mobile ConsentSheet). */
+    consentOff: async (): Promise<boolean> => (await auth.consents()).referenceData === false,
+
     /** Pages older than the first, as many as `pages` asks, and more until `want` (a message id) is among them. */
     older: async (botId: string, pages: number, want: string): Promise<OlderView> => {
       const s = of(botId)
@@ -262,6 +326,16 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       }
       const rows = rowsOf(restoreTurns(turnsShown(s)).items)
       return { rows, hasMore: s.cursor !== null, focusId: focusOf(s, [...rows, ...rowsOf(s.state.items)], want) }
+    },
+
+    /** Every row with the find hits marked word by word; the `ordinal`th hit of the `want` message is the current one. */
+    marked: async (botId: string, query: string, want: string, ordinal: number): Promise<MarkedView> => {
+      const s = of(botId)
+      await s.opened
+      const olderRows = rowsOf(restoreTurns(turnsShown(s)).items)
+      const newest = threadOf(s.state, now()).rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true }))
+      const focus = focusOf(s, [...olderRows, ...newest], want)
+      return { rows: [...olderRows, ...newest].map((r) => markRow(r, query, r.id === focus ? ordinal : -1)).concat(queuedRows(s)) }
     },
 
     /** A different person signed in or out: every chat starts over. */
