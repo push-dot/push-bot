@@ -79,7 +79,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 | `screens/auth` | 전화번호 로그인, 약관 동의, 입장 대기 |
 | `screens/bots` | Bot 홈, 새 Bot, Bot 프로필 |
 | `screens/chat` | 채팅 |
-| `screens/materials` | 자료함 |
+| `screens/materials` | 자료함, 서류 보기 |
 | `screens/applications` | 지원함 |
 | `screens/me` | 나, 설정, 플랜 |
 
@@ -93,6 +93,10 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
 로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}` 로 입장 상태를 정해요(세 필드가 모두 필요해요).
+
+### 공용 라우트: 지원용 프로필 시트
+
+`docToProfile` (`/docs/:id/to-profile`, `screens/materials/doc-to-profile-sheet.contract`)는 서류 보기와 채팅 A2UI 카드의 `convert` 동작이 함께 써요(fo-mobile `docToProfilePath`). `:id` 는 서류(올린 파일) id예요. 만들기에 성공하면 시트를 닫고 `/materials/view/document/<새 문서 id>` 를 열어요. 다른 탭(채팅)에서는 `open(nav, "/docs/<id>/to-profile")` 으로 열어요. 자료함 탭이 선언한 라우트라 `open` 은 그 탭에서 시트를 열어요. 채팅 PR이 `convert` 를 이어 붙일 때 이 라우트를 쓰면 돼요.
 
 ## 스타일 규칙
 

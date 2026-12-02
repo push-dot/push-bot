@@ -48,6 +48,9 @@ routes nav
     linkAdd "/materials/link"
     botPick "/materials/send/:kind/:id"
     botCreate "/materials/create-bot"
+    docView "/materials/view/:kind/:id"
+    docRename "/materials/rename/:kind/:id"
+    docToProfile "/docs/:id/to-profile"
   tab applications "/applications"
   tab me "/me"
     profileSection "/me/profile/:section"
@@ -127,7 +130,7 @@ component PushBot
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, toPlan=toPlan)
                   else if ownsMaterials(e.name)
-                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab)
+                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab)
                   else if ownsApplications(e.name)
                     ApplicationsScreens(route=e.name, sessionChanged=sessionChanged)
                   else if ownsMe(e.name)

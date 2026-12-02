@@ -1,19 +1,24 @@
 use MaterialsHome from "./home.contract"
 use MaterialSheet from "./material-sheet.contract"
 use LinkAddSheet from "./link-add-sheet.contract"
+use DocViewer from "./doc-viewer.contract"
+use DocRenameSheet from "./doc-rename-sheet.contract"
+use DocToProfileSheet from "./doc-to-profile-sheet.contract"
 use SendBotSheet, CreateBotSheet from "./bot-pick-sheet.contract"
 
-fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "botPick", "botCreate"].includes(route)
-fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "botPick", "botCreate"].includes(route)
+fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "botPick", "botCreate", "docRename", "docToProfile"].includes(route)
+fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "botPick", "botCreate", "docView", "docRename", "docToProfile"].includes(route)
 
 // The materials tab: the list, and the sheets that open over it.
 // botPick is "send this material to which Bot"; botCreate is "make a Bot from which Bot", entered from the Bots tab.
+// docView is the doc viewer (pushed), docRename its rename sheet. docToProfile is shared: the viewer and the chat's convert card both open it.
 component MaterialsScreens
   props
     route: string
     sessionChanged: action
     kind: string
     id: string
+    jobId: string
     active: bool
     back: action
     open: action
@@ -23,7 +28,13 @@ component MaterialsScreens
       if route == "materials"
         MaterialsHome(active=active, open=open)
       else if route == "material"
-        MaterialSheet(kind=kind, id=id, back=back, open=open)
+        MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab)
+      else if route == "docView"
+        DocViewer(kind=kind, id=id, jobId=jobId, active=active, back=back, open=open)
+      else if route == "docRename"
+        DocRenameSheet(kind=kind, id=id, back=back)
+      else if route == "docToProfile"
+        DocToProfileSheet(id=id, back=back, openInTab=openInTab)
       else if route == "linkAdd"
         LinkAddSheet(back=back)
       else if route == "botPick"

@@ -21,6 +21,43 @@ fo-mobile은 web 호스트가 없어서 같은 화면을 띄워 찍지 못했어
 - 검색 도크는 목록 아래에 놓인 일반 행이에요. fo-mobile처럼 목록 위에 떠서 흐려지는 페이드는 없고, 키보드 회피는 플랫폼이 해요.
 - 마스코트는 `components/mascot.contract` 에 있어요. bots 화면 폴더의 복사본이라 두 PR이 머지되면 하나로 합쳐요. 움직임은 아직 없어요.
 - 로딩 스켈레톤은 fo-mobile `SKELETON_LINES` 와 같은 모양이고 깜빡임만 `breathe` 로 흉내 냈어요.
-- 상세의 "서류로 들어가기"는 없어요. 갈 곳(서류 편집)이 push-bot에 없어요. "공고로 이동"은 `data/links.ts` 의 `postingLinks(...).web`, 링크의 "바로가기"는 링크 주소를 플랫폼 링크로 열어요.
+- 상세의 "서류로 들어가기"는 서류 보기 화면으로 가요(아래). "공고로 이동"은 `data/links.ts` 의 `postingLinks(...).web`, 링크의 "바로가기"는 링크 주소를 플랫폼 링크로 열어요.
 - 서류 올리기(파일 선택)는 iOS 검증 뒤 별도 작업이에요. 그때까지 빈 상태에서 숨겨요. 북마크 탭의 "공고 둘러보기"는 Push 앱(`push://postings`)을 열고, 열리지 않으면 웹 `/postings` 로 열어요.
 - 글라스 버튼은 `backgroundMaterial="thin"` 원이에요. iOS에서 어떻게 보이는지는 확인하지 못했어요.
+
+## 서류 보기 (`doc-viewer.contract`, `doc-rename-sheet.contract`, `doc-to-profile-sheet.contract`)
+
+상세 시트의 "서류로 들어가기"(파일, Push 문서)가 서류 보기로 가요. fo-mobile `app/(app)/(stack)/docs/[id]/*`, `screens/my/doc-viewer-screen.tsx`, `doc-rename-screen.tsx`, `doc-to-profile-sheet-screen.tsx` 와 `features/my` 가 명세예요. fo-mobile은 web 호스트가 없어서 같은 화면을 띄워 찍지 못했고, 아래 표로 코드·토큰과 맞춰 봤어요. 스크린샷은 Exact web 호스트(390x844)예요.
+
+| | 서류 보기 | 더 보기 메뉴 | 이름 바꾸기 | 지원용 프로필로 |
+|---|---|---|---|---|
+| 라이트 | ![](doc-viewer-light.png) | ![](doc-menu-light.png) | ![](doc-rename-light.png) | ![](doc-to-profile-light.png) |
+| 다크 | ![](doc-viewer-dark.png) | | ![](doc-rename-dark.png) | ![](doc-to-profile-dark.png) |
+
+| 요소 | fo-mobile | push-bot |
+|---|---|---|
+| 화면 바탕 | `bg2` | `push.bg2` |
+| 제목 줄 | `NativeTopBar` 제목은 `displayName(fileName)`, 공유·더 보기 | 같은 이름, 공유·더 보기는 `backgroundMaterial="thin"` 원 44 |
+| 종이 | `PAPER_SHEET`(항상 라이트) 흰 면, 반지름 3, `paperShadow.lifted`, 안쪽 30/24, 칸 간격 8, 가로 6 띄움, 높이 A4(1.414) | `color-scheme="light"` 안의 `push.paper`, 반지름 3, `push.shadow.paperLifted`, 30/24, gap 8, 좌우 6, `aspect-ratio 1 / 1.414` |
+| 종이 글자 | 이름 22/33 800, 소개 14.5/21, 경력 제목 14.5/22 700, 본문 13.5/20, 작은 글 c1 19.5 | 같은 크기·줄 높이, 색은 `push.t1`·`t2`·`t3`, 머리글 `push.acText` 800 + 아래 줄 `push.line` |
+| 빈 자리 막대 | 높이 6, 반지름 3, `deco` 투명도 .55, 폭 경력 92·70%, 프로젝트 88·76·82·60% | 같음(`push.deco`) |
+| 아래 버튼 | `CtaBar`(위 14, 옆 16, gap 8) 'Bot한테 보내기'(secondary) + '지원용 프로필로 전환'(primary, 남은 폭), 높이 56, 반지름 28 | 같은 문구·치수(`radiusButtonIos`). 탭 막대 위에 놓여요 |
+| 이름 바꾸기 | `RenameSheet`: 설명, 필드, 모두 지우기, `n/40`(넘으면 `red`), '적용' | 같은 문구·한도. 시트에 닫기 원이 있어요(자료함 시트와 같은 모양) |
+| 지원용 프로필 시트 | 제목 '지원용 프로필로 만들까요?', 본문, '만들기'. 만들면 시트를 닫고 새 문서를 열어요 | 같음. 새 문서는 서류 보기(Push 문서)로 열려요 |
+| 메뉴 | 파일: 이름 변경, 서류 삭제하기. Push 문서: 이름 바꾸기, 복제하기, 삭제하기 | 같은 항목, 팝오버 |
+| 삭제 | 확인 '이 서류를 삭제할까요?' + `이름을 서류에서 지워요…`, 목록으로 가고 토스트 '서류를 삭제했어요' + 되돌리기 | 같은 확인·문구 |
+
+다르게 그린 곳과 이유:
+- 삭제 뒤에 목록으로 바로 가지 않고 서류 보기 위에 토스트와 되돌리기를 4초 보여 준 다음 돌아가요. 토스트와 되돌리기 상태는 자료함 목록 화면이 갖고 있어서 다른 화면에서 켤 수 없어요.
+- Push 문서(`document`)는 fo-mobile `push-doc-screen` 처럼 이름·한 줄 소개·소개·경력(점과 세로줄)·기술 스택을 최신 버전(`documents/:id/versions` limit 1)에서 읽어 그려요. 변환 응답의 `jobId` 는 `?jobId=` 로 넘겨 받아 `GET ai/jobs/:id` 가 끝날 때까지 "만드는 중"을 보이고 1.5초마다 다시 읽어요. 읽지 못하는 작업은 기다리지 않아요(스피너가 끝나지 않는 일을 막아요). 내용이 비면 "아직 보여 줄 내용이 없어요"를 보여요.
+- 아바타, 직무 배지, `기본 프로필로 설정`, `기본 정보 편집`, `내보내기`, 공고 줄, `지원하기` 는 아직 없어요(공고 화면, 프로필 편집이 push-bot에 없어요).
+- 공고가 없는 Push 문서(기본 프로필)는 fo-mobile처럼 메뉴(이름 바꾸기·복제·삭제)와 아래 버튼 줄이 없어요. 공유만 있어요.
+- 되돌리기가 실패하면 "되돌리지 못했어요"를 보여요(자료함 목록과 서류 보기 둘 다).
+- 서류 보기 제목 줄에 뒤로 가기(`symbol:back`)가 있어요.
+- 파일 미리보기는 fo-mobile처럼 `GET sources/:id/profile-draft` 로 그려요. 이 응답에는 쪽수, 이메일, 프로젝트, 경력 설명이 없어서 fo-mobile과 같이 회색 막대로 둬요(쪽수 알약과 여분 쪽도 쪽수가 없어 없어요).
+- 이름 길이는 UTF-16 단위로 세요(fo-mobile은 코드 포인트). 이모지만 다르게 세요.
+- 글라스 원과 팝오버 메뉴가 iOS에서 어떻게 보이는지는 확인하지 못했어요.
+
+| Push 문서 (라이트) | Push 문서 (다크) | 만드는 중 |
+|---|---|---|
+| ![](doc-profile-light.png) | ![](doc-profile-dark.png) | ![](doc-making-light.png) |

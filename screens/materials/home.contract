@@ -121,8 +121,13 @@ component MaterialsHome
   action undo
     send restored = restoreMaterial(undoKind, undoId)
     toast = ""
+  // A restore that failed says so; the list is read again either way.
   action afterRestore
-    toast = ""
+    match restored
+      case some(r)
+        toast = r.error
+      case none
+        toast = ""
     epoch = epoch + 1
   action hideToast
     toast = ""
