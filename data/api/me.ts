@@ -27,6 +27,7 @@ export type Settings = {
   notifyApplicationStage?: boolean
   defaultTone: Tone
   aiAccessMode: AccessModeKey | null
+  allowAiReadMyFiles?: boolean
 }
 export type NotifyKey = 'notifyDeadline' | 'notifyOffer' | 'notifyComment' | 'notifyAiDone' | 'notifyApplicationStage'
 

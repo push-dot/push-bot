@@ -49,7 +49,6 @@ shape ChatView
   stopError: string
   elapsed: number
   consent: bool
-  consentFailed: bool
 
 shape OlderView
   rows: ChatRow[]

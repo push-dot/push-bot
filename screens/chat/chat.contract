@@ -76,11 +76,9 @@ component ChatScreen
   mutation flushed as shape ChatView then afterSend
   mutation stopped as shape ChatView then afterStop
   mutation cleared as shape ChatView then afterClear
-  mutation granted as shape ChatView then afterGrant
-  mutation deferred as shape ChatView
   mutation removed as shape Reply then afterRemove
   mutation unstaged as shape Done refreshes staged
-  derive view = newer(newer(newer(newer(newer(newer(chat, sent), flushed), stopped), cleared), granted), deferred)
+  derive view = newer(newer(newer(newer(chat, sent), flushed), stopped), cleared)
   derive base = older.rows.concat(view.rows)
   derive marking = finding and query.trim() != "" and matches.total > 0 and current(marked)
   derive rows = marking ? marked.rows : base
@@ -91,21 +89,25 @@ component ChatScreen
   derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""
   derive statusText = stopping ? "중지하는 중" : view.status
   derive clearFailed = match failure(cleared) { case some(f) => not pending(cleared), case none => false }
-  derive consentFailed = match granted { case some(v) => v.consentFailed and v.version == view.version, case none => false }
-  derive actionError = clearFailed or deleteFailed ? "잠시 뒤에 다시 해 주세요." : consentFailed ? "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요." : stopError
+  derive actionError = clearFailed or deleteFailed ? "잠시 뒤에 다시 해 주세요." : stopError
   // fo-mobile BotChatList: the pill counts bot messages that came in while the reader was above the end.
-  state away = false
-  state seenBots = 0
-  derive botCount = rows.filter(r => r.kind == "bot").length
-  derive unseen = away ? botCount - seenBots : 0
-  // fo-mobile ConsentPromptListener: a refused send waits for the consent; a Push Bot asks once a visit when it is off.
-  state asked = false
-  state agreeing = false
-  state keep = false
-  derive askNow = view.consent or (head.kind == "push" and consents.off and not asked)
   state deleteFailed = false
-  task showConsent when active and askNow and not agreeing key=view.version
+  state away = false
+  state seenId = ""
+  derive seenAt = rows.map(r => r.id).indexOf(seenId)
+  derive lastId = match rows.at(-1) { case some(r) => r.id, case none => "" }
+  derive unseen = away and seenAt >= 0 ? rows.slice(seenAt + 1).filter(r => r.kind == "bot").length : 0
+  // fo-mobile ConsentPromptListener: a refused send opens the consent sheet; a Push Bot asks once a visit when it is off.
+  // Closing the sheet keeps the held message (dismissConsent), and the next send opens it again.
+  state asked = false
+  state shownFor = -1
+  state sheetOpened = false
+  derive askNow = (view.consent and view.version != shownFor) or (head.kind == "push" and consents.off and not asked)
+
+  task showConsent when active and askNow key=view.version
     after(1, askConsent)
+  task sheetBack when active and sheetOpened
+    after(1, afterSheet)
   task flushQueue when view.flushable key=view.version
     after(1, flushNext)
   task restaged when active key=active
@@ -127,40 +129,15 @@ component ChatScreen
   action moved(x: number, y: number, e: ScrollEvent)
     away = e.scrollHeight - e.scrollTop - e.clientHeight > 1
     if not away
-      seenBots = botCount
+      seenId = lastId
   action toEnd
     away = false
-    seenBots = botCount
+    seenId = lastId
     match rows.at(-1)
       case some(r)
         scrollIntoView("transcript", r.id, block="end")
       case none
         away = false
-  action askConsent
-    asked = true
-    showModal("chat-consent")
-  action agree
-    agreeing = true
-    keep = true
-    send granted = chatGrant(botId)
-  action afterGrant
-    agreeing = false
-    close("chat-consent")
-    match granted
-      case some(v)
-        if v.sending
-          step = step + 1
-      case none
-        step = step
-  action readConsent
-    keep = true
-    close("chat-consent")
-    open(path("terms", "privacyConsent"))
-  action consentClosed
-    if keep
-      keep = false
-    else
-      send deferred = chatLater(botId)
   action edit(v: string)
     draft = v
   action submit
@@ -184,6 +161,14 @@ component ChatScreen
           step = step + 1
       case none
         step = step
+  action askConsent
+    asked = true
+    shownFor = view.version
+    sheetOpened = true
+    open(path("chatConsent", botId))
+  action afterSheet
+    sheetOpened = false
+    step = step + 1
   action loadOlder
     if older.hasMore and current(older)
       pages = pages + 1
@@ -344,14 +329,6 @@ component ChatScreen
           text "지우기"
         button commandfor="chat-clear" command="close"
           text "취소"
-      dialog id="chat-consent" close=consentClosed aria-label="Bot을 쓰려면 동의가 필요해요" testId="chat-consent"
-        column padding="24px 20px 20px" gap=12 background-color="push.sheet" color="push.t1"
-          text "Bot을 쓰려면 동의가 필요해요" role="heading" aria-level=2 class=h2 testId="consent-title"
-          text "내 서류를 다른 Bot이 참고 자료로 써요." class=b2 color="push.t2" testId="consent-body"
-          button press=readConsent aria-label="자세히 보기" testId="consent-detail" align-self="flex-start" padding="4px 0"
-            text "자세히 보기" class=c1 font-weight=600 text-decoration-line="underline"
-          button press=agree disabled=agreeing padding="14px 0" margin-top=4 border-radius=999 background-color="push.ac" testId="consent-agree"
-            text "동의하고 시작하기" class=h3 color="push.onFill" text-align="center"
       dialog id="chat-delete" role="alertdialog" aria-label=head.deleteTitle
         text head.deleteTitle role="heading" aria-level=2 class=h3 testId="chat-delete-title"
         text "이 Bot과 나눈 대화와 작업 기록이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일은 그대로 남아요."

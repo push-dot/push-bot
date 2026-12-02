@@ -15,6 +15,7 @@ import {
   threadOf,
 } from '../domain/chat'
 import { DomainError } from '../domain/errors'
+import { createAuthApi } from './api/auth'
 import { cancelRun, clearChat, fetchTranscript, followRequest, type StreamRequest, sendRequest } from './api/chat'
 import type { ApiClient } from './api/client'
 import type { AttachmentRef, MaterialKind, SendBody, Turn } from './api/contract/bot-contract'
@@ -30,7 +31,6 @@ export type ChatView = ThreadView & {
   stopError: string
   /** The server wants the reference-data consent before it takes the held message (fo-mobile ConsentPromptListener). */
   consent: boolean
-  consentFailed: boolean
 }
 
 const CONSENT_REQUIRED = 'CONSENT_REQUIRED'
@@ -99,6 +99,7 @@ const refOf = ({ kind, id }: { kind: string; id: string }): AttachmentRef[] => (
 // One chat per bot, kept between the screen's reads: the stream answer, the paging answer and the mutations all
 // change it here, and every answer reads its view from it. The stream resource is the only one that opens streams.
 export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) => {
+  const auth = createAuthApi(api)
   const sessions = new Map<string, Session>()
   const of = (botId: string) => {
     let s = sessions.get(botId)
@@ -129,7 +130,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
 
   const idle = (s: Session) => s.state.run.phase === 'idle'
 
-  const view = (s: Session, stopError = '', consentFailed = false): ChatView => {
+  const view = (s: Session, stopError = ''): ChatView => {
     const thread = threadOf(s.state, now())
     return {
       ...thread,
@@ -140,7 +141,6 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       flushable: s.held.length > 0 && s.pending === null && s.consent === null && s.state.run.phase === 'idle' && !s.state.run.interrupted,
       stopError,
       consent: s.consent !== null,
-      consentFailed,
     }
   }
 
@@ -249,11 +249,11 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       const s = of(botId)
       const attachments = stage.take(botId).flatMap(refOf)
       const body: SendBody = { text, ...(attachments.length ? { attachments } : {}) }
-      if (s.pending === null && s.state.run.phase !== 'running' && s.held.length === 0) launch(s, body)
+      if (s.pending === null && s.state.run.phase !== 'running' && s.held.length === 0 && s.consent === null) launch(s, body)
       else {
         s.held.push(body)
         s.version += 1
-        const next = s.pending === null && idle(s) ? s.held.shift() : undefined
+        const next = s.pending === null && s.consent === null && idle(s) ? s.held.shift() : undefined
         if (next) launch(s, next)
       }
       return view(s)
@@ -262,7 +262,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
     /** Sends the oldest held message once nothing runs. */
     flush: (botId: string): ChatView => {
       const s = of(botId)
-      const next = s.pending === null && idle(s) ? s.held.shift() : undefined
+      const next = s.pending === null && s.consent === null && idle(s) ? s.held.shift() : undefined
       if (next) launch(s, next)
       return view(s)
     },
@@ -293,15 +293,13 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       return view(s)
     },
 
-    /** The person agreed to the reference-data consent: save it, then send the refused message again (fo-mobile releaseConsent). */
-    grant: async (botId: string): Promise<ChatView> => {
+    /** The person agreed: save the consent, then send the refused message again (fo-mobile releaseConsent). A failed save keeps it held for another try. */
+    grant: async (botId: string): Promise<boolean> => {
       const s = of(botId)
       try {
-        await api.put('me/consents', { body: { referenceData: true } })
+        await auth.grantReference()
       } catch {
-        s.consent = null
-        s.version += 1
-        return view(s, '', true)
+        return false
       }
       const held = s.consent
       s.consent = null
@@ -309,19 +307,11 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
         dispatch(s, { type: 'follow', turn: null, after: null, at: now() })
         s.pending = held
       } else s.version += 1
-      return view(s)
-    },
-
-    /** The consent was dismissed or failed: the refused message is dropped (fo-mobile laterConsent). */
-    later: (botId: string): ChatView => {
-      const s = of(botId)
-      s.consent = null
-      s.version += 1
-      return view(s)
+      return true
     },
 
     /** Whether the account still has to agree to the reference-data consent (fo-mobile ConsentSheet). */
-    consentOff: async (): Promise<boolean> => (await api.get<{ referenceData: boolean }>('me/consents')).referenceData === false,
+    consentOff: async (): Promise<boolean> => (await auth.consents()).referenceData === false,
 
     /** Pages older than the first, as many as `pages` asks, and more until `want` (a message id) is among them. */
     older: async (botId: string, pages: number, want: string): Promise<OlderView> => {

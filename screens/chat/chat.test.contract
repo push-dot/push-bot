@@ -278,7 +278,7 @@ test "a clear the server refuses says to try later"
   clock data
   expect text "chat-action-error" == "잠시 뒤에 다시 해 주세요."
 
-test "a send the server refuses for the consent asks first and sends the same message once the person agrees"
+test "a send the server refuses for the consent opens the sheet, and agreeing sends the same message once"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
@@ -287,24 +287,26 @@ test "a send the server refuses for the consent asks first and sends the same me
   clock data
   clock data
   clock +1
+  clock +400
   expect text "consent-title" == "Bot을 쓰려면 동의가 필요해요"
   expect text "consent-body" == "내 서류를 다른 Bot이 참고 자료로 써요."
-  expect text "user-local-1" == "서류 봐 줘"
-  expect tree missing "chat-status"
-  expect tree missing "chat-action-error"
+  expect tree missing "consent-later"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "token", "text": "봤어요", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
   tap "consent-agree"
   clock data
+  clock data
   clock +1
   clock +100
+  expect tree missing "consent-sheet"
   expect text "bot-j1:1" == "봤어요"
   expect text "user-local-1" == "서류 봐 줘"
   expect tree missing "chat-status"
 
-test "a consent that cannot be saved drops the held message and says why"
+test "자세히 보기 opens the privacy consent over the sheet, and going back finds the sheet again"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
@@ -313,12 +315,55 @@ test "a consent that cannot be saved drops the held message and says why"
   clock data
   clock data
   clock +1
+  clock +400
+  tap "consent-detail"
+  clock data
+  clock +400
+  expect tree has "terms-document"
+  back
+  clock data
+  clock +400
+  expect tree has "consent-sheet"
+  expect tree has "consent-agree"
+
+test "closing the sheet keeps the message, and the next send opens the sheet again"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
+  type "composer" "하나"
+  tap "composer-send"
+  clock data
+  clock data
+  clock +1
+  expect tree has "consent-sheet"
+  back
+  clock data
+  clock +1
+  expect tree missing "consent-sheet"
+  expect text "user-local-1" == "하나"
+  type "composer" "둘"
+  tap "composer-send"
+  clock data
+  clock +1
+  expect tree has "consent-sheet"
+  expect tree has "queued-queued-1"
+
+test "a consent that cannot be saved says why and keeps the sheet"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
+  type "composer" "서류 봐 줘"
+  tap "composer-send"
+  clock data
+  clock data
+  clock +1
+  clock +400
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 500 {"error": {"code": "INTERNAL", "message": "down"}}
   tap "consent-agree"
   clock data
   clock +1
-  expect text "chat-action-error" == "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
-  expect tree missing "chat-status"
+  expect text "consent-error" == "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect tree has "consent-sheet"
 
 test "a Push Bot asks for the consent when the account has not given it"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false}}
@@ -326,6 +371,7 @@ test "a Push Bot asks for the consent when the account has not given it"
   clock data
   clock +1
   expect text "consent-title" == "Bot을 쓰려면 동의가 필요해요"
+  expect tree has "consent-agree"
 
 test "a busy queue says how many seconds to wait"
   at "/bots/b1"
@@ -352,3 +398,37 @@ test "a run counts its seconds next to the status text"
   expect text "chat-status-tail" == "3초"
   clock +62000
   expect text "chat-status-tail" == "1분 5초"
+
+test "the new messages pill counts bot replies that came in while the reader was above the end, and a tap clears it"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t8", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m8", "text": "질문 8", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 8: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a8", "text": "a", "sources": []}}, {"id": "t7", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m7", "text": "질문 7", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 7: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a7", "text": "a", "sources": []}}, {"id": "t6", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m6", "text": "질문 6", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 6: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a6", "text": "a", "sources": []}}, {"id": "t5", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m5", "text": "질문 5", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 5: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a5", "text": "a", "sources": []}}, {"id": "t4", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m4", "text": "질문 4", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 4: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a4", "text": "a", "sources": []}}, {"id": "t3", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m3", "text": "질문 3", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 3: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a3", "text": "a", "sources": []}}, {"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m2", "text": "질문 2", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 2: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "a", "sources": []}}, {"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문 1", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 1: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "a", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  tap "transcript" wheel 0 -400
+  clock data
+  expect tree missing "chat-new-pill"
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "새 답변이 도착했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"} after 100
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:03Z", "turn": "j1"} after 300
+  type "composer" "하나 더"
+  tap "composer-send"
+  clock data
+  clock +500
+  expect text "chat-new-pill-text" == "새 메시지 1개"
+  tap "chat-new-pill"
+  clock data
+  clock +500
+  expect tree missing "chat-new-pill"
+
+test "older pages loaded above the reader do not raise the new messages pill"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript?limit=30&cursor=c1" method GET with 200 {"data": [{"id": "t4", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m4", "text": "질문 4", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 4: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a4", "text": "a", "sources": []}}, {"id": "t3", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m3", "text": "질문 3", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 3: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a3", "text": "a", "sources": []}}, {"id": "t2", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m2", "text": "질문 2", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 2: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "a", "sources": []}}, {"id": "t1", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m1", "text": "질문 1", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 1: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "a", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t12", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m12", "text": "질문 12", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 12: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a12", "text": "a", "sources": []}}, {"id": "t11", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m11", "text": "질문 11", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 11: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a11", "text": "a", "sources": []}}, {"id": "t10", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m10", "text": "질문 10", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 10: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a10", "text": "a", "sources": []}}, {"id": "t9", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m9", "text": "질문 9", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 9: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a9", "text": "a", "sources": []}}, {"id": "t8", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m8", "text": "질문 8", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 8: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a8", "text": "a", "sources": []}}, {"id": "t7", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m7", "text": "질문 7", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 7: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a7", "text": "a", "sources": []}}, {"id": "t6", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m6", "text": "질문 6", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 6: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a6", "text": "a", "sources": []}}, {"id": "t5", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m5", "text": "질문 5", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 5: 내용을 정리했어요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a5", "text": "a", "sources": []}}], "page": {"nextCursor": "c1", "hasMore": true}, "live": null}
+  at "/bots/b1"
+  clock data
+  tap "transcript" wheel 0 -400
+  clock data
+  clock +1
+  tap "transcript" wheel 0 -4000
+  clock data
+  clock +500
+  expect text "user-m1" == "질문 1"
+  expect tree missing "chat-new-pill"

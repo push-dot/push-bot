@@ -232,10 +232,15 @@ describe('chat sessions', () => {
     data: JSON.stringify({ error: { code, message: '막혔어요', details } }),
   })
 
-  test('a send refused for the consent waits, shows the sheet, and posts again once the person agrees', async () => {
-    const { chats, streams, calls } = setup(({ url, method }) =>
-      url.endsWith('/me/consents') && method === 'PUT' ? json(200, { data: { referenceData: true } }) : page([]),
-    )
+  const granting = ({ url, method }: { url: string; method: string }) =>
+    url.endsWith('/me/consents') && method === 'PUT'
+      ? json(200, { data: { referenceData: true } })
+      : url.endsWith('/me/settings') && method === 'PATCH'
+        ? json(200, { data: {} })
+        : page([])
+
+  test('a send refused for the consent is held, and posts again once the person agrees', async () => {
+    const { chats, streams, calls } = setup(granting)
     await chats.thread('b1', 0)
     chats.send('b1', '서류 봐 줘')
     void chats.thread('b1', 1)
@@ -243,16 +248,39 @@ describe('chat sessions', () => {
     const held = streams[0]?.push(refusal('CONSENT_REQUIRED'))
     expect(held).toMatchObject({ consent: true, running: false, link: 'closed', flushable: false })
     expect(held?.rows.map((r) => `${r.kind}:${r.text}`)).toEqual(['user:서류 봐 줘'])
-    const agreed = await chats.grant('b1')
-    expect(calls.at(-1)).toMatchObject({ method: 'PUT', url: `${BASE}/me/consents`, body: { referenceData: true } })
-    expect(agreed).toMatchObject({ consent: false, sending: true, running: true })
+    expect(await chats.grant('b1')).toBe(true)
+    // fo-mobile grantReferenceAccess also turns on allowAiReadMyFiles, so the next send is not refused again.
+    expect(calls.slice(-2)).toMatchObject([
+      { method: 'PUT', url: `${BASE}/me/consents`, body: { referenceData: true } },
+      { method: 'PATCH', url: `${BASE}/me/settings`, body: { allowAiReadMyFiles: true } },
+    ])
     void chats.thread('b1', 2)
     await Bun.sleep(0)
     expect(streams[1]).toMatchObject({ url: `${BASE}/bots/b1/messages/stream`, method: 'POST', body: { text: '서류 봐 줘' } })
-    expect(streams[1]?.push(frame({ type: 'token', text: '봤어요' }, 1)).rows.map((r) => r.text)).toEqual(['서류 봐 줘', '봤어요'])
+    const view = streams[1]?.push(frame({ type: 'token', text: '봤어요' }, 1))
+    expect(view).toMatchObject({ consent: false, running: true })
+    expect(view?.rows.map((r) => r.text)).toEqual(['서류 봐 줘', '봤어요'])
   })
 
-  test('a consent that cannot be saved, or is dismissed, drops the held message and says so', async () => {
+  test('a held message stays when the sheet closes, a new send queues behind it, and both go after the consent', async () => {
+    const { chats, streams } = setup(granting)
+    await chats.thread('b1', 0)
+    chats.send('b1', '하나')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    streams[0]?.push(refusal('CONSENT_REQUIRED'))
+    const again = chats.send('b1', '둘')
+    expect(again).toMatchObject({ consent: true, sending: false })
+    expect(again.rows.map((r) => `${r.kind}:${r.text}`)).toEqual(['user:하나', 'queued:둘'])
+    await chats.grant('b1')
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(streams[1]?.body).toMatchObject({ text: '하나' })
+    streams[1]?.push(frame({ type: 'done', operation: null }, 1))
+    expect(chats.flush('b1')).toMatchObject({ sending: true })
+  })
+
+  test('a consent that cannot be saved keeps the message held for another try', async () => {
     const { chats, streams } = setup(({ url, method }) =>
       url.endsWith('/me/consents') && method === 'PUT' ? json(500, { error: { code: 'X', message: 'x' } }) : page([]),
     )
@@ -261,12 +289,8 @@ describe('chat sessions', () => {
     void chats.thread('b1', 1)
     await Bun.sleep(0)
     streams[0]?.push(refusal('CONSENT_REQUIRED'))
-    expect(await chats.grant('b1')).toMatchObject({ consent: false, consentFailed: true, running: false })
-    chats.send('b1', '둘')
-    void chats.thread('b1', 2)
-    await Bun.sleep(0)
-    streams[1]?.push(refusal('CONSENT_REQUIRED'))
-    expect(chats.later('b1')).toMatchObject({ consent: false, consentFailed: false })
+    expect(await chats.grant('b1')).toBe(false)
+    expect(chats.flush('b1')).toMatchObject({ consent: true, running: false })
   })
 
   test('a busy queue says how long to wait, and the consent read says whether it is off', async () => {

@@ -1,6 +1,8 @@
 use ChatScreen from "./chat.contract"
+use ConsentSheet from "./consent-sheet.contract"
 
-fn ownsChat(route: string): bool = ["chat"].includes(route)
+fn isChatSheet(route: string): bool = route == "chatConsent"
+fn ownsChat(route: string): bool = ["chat", "chatConsent"].includes(route)
 
 component ChatScreens
   props
@@ -15,3 +17,5 @@ component ChatScreens
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "chat"
         ChatScreen(botId=botId, at=at, back=back, open=open, active=active)
+      else if route == "chatConsent"
+        ConsentSheet(botId=botId, back=back, open=open)

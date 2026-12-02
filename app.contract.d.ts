@@ -18,8 +18,7 @@
 //   chatClear: (args: [string]) => ChatView
 //   chatConsent: (args: [string, number]) => ConsentState
 //   chatFlush: (args: [string]) => ChatView
-//   chatGrant: (args: [string]) => ChatView
-//   chatLater: (args: [string]) => ChatView
+//   chatGrant: (args: [string]) => Done__shapes
 //   chatMarked: (args: [string, string, string, number, number, number]) => MarkedView
 //   chatMatches: (args: [string, string]) => Matches
 //   chatOlder: (args: [string, number, number, string]) => OlderView
@@ -104,7 +103,7 @@
 //   Block = { kind: string; level: number; route: string; lines: Line[]; head: string[]; rows: TableRow[] }
 //   SourceLink = { key: string; title: string; path: string }
 //   ChatRow = { id: string; kind: string; text: string; blocks: Block[]; sources: SourceLink[]; surfaceKind: string; url: string; marked: Line; live: boolean }
-//   ChatView = { rows: ChatRow[]; running: boolean; status: string; mascot: string; link: string; delayMs: number; refresh: boolean; version: number; sending: boolean; flushable: boolean; stopError: string; elapsed: number; consent: boolean; consentFailed: boolean }
+//   ChatView = { rows: ChatRow[]; running: boolean; status: string; mascot: string; link: string; delayMs: number; refresh: boolean; version: number; sending: boolean; flushable: boolean; stopError: string; elapsed: number; consent: boolean }
 //   OlderView = { rows: ChatRow[]; hasMore: boolean; focusId: string }
 //   ChatHeader = { name: string; kind: string; body: string; foldDark: string; foldLight: string; placeholder: string; clearTitle: string; deleteTitle: string; greeting: string }
 //   Match = { messageId: string; turnId: string; at: string }
@@ -444,7 +443,7 @@ type T56 = T54[];
 type T57 = T55[];
 type T58 = { "id": T0; "kind": T0; "text": T0; "blocks": T56; "sources": T57; "surfaceKind": T0; "url": T0; "marked": T50; "live": T2; };
 type T59 = T58[];
-type T60 = { "rows": T59; "running": T2; "status": T0; "mascot": T0; "link": T0; "delayMs": T4; "refresh": T2; "version": T4; "sending": T2; "flushable": T2; "stopError": T0; "elapsed": T4; "consent": T2; "consentFailed": T2; };
+type T60 = { "rows": T59; "running": T2; "status": T0; "mascot": T0; "link": T0; "delayMs": T4; "refresh": T2; "version": T4; "sending": T2; "flushable": T2; "stopError": T0; "elapsed": T4; "consent": T2; };
 type T61 = { "rows": T59; "hasMore": T2; "focusId": T0; };
 type T62 = { "name": T0; "kind": T0; "body": T0; "foldDark": T0; "foldLight": T0; "placeholder": T0; "clearTitle": T0; "deleteTitle": T0; "greeting": T0; };
 type T63 = { "messageId": T0; "turnId": T0; "at": T0; };
@@ -524,7 +523,7 @@ type T136 = T24 | null;
 export type AccessKind = "signedOut" | "waiting" | "admitted";
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "addLink" | "agreeTerms" | "chatClear" | "chatFlush" | "chatGrant" | "chatLater" | "chatSend" | "chatStop" | "chatUnstage" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
+export type MutationSource = "addLink" | "agreeTerms" | "chatClear" | "chatFlush" | "chatGrant" | "chatSend" | "chatStop" | "chatUnstage" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
 
 export interface SourceMap {
   "access": { args: []; result: T3 };
@@ -541,8 +540,7 @@ export interface SourceMap {
   "chatClear": { args: [T0]; result: T60 };
   "chatConsent": { args: [T0, T4]; result: T70 };
   "chatFlush": { args: [T0]; result: T60 };
-  "chatGrant": { args: [T0]; result: T60 };
-  "chatLater": { args: [T0]; result: T60 };
+  "chatGrant": { args: [T0]; result: T69 };
   "chatMarked": { args: [T0, T0, T0, T4, T4, T4]; result: T71 };
   "chatMatches": { args: [T0, T0]; result: T65 };
   "chatOlder": { args: [T0, T4, T4, T0]; result: T61 };

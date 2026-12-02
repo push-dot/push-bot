@@ -1,6 +1,6 @@
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done from "./screens/auth/gate.contract"
 use BotsScreens, isBotsSheet, ownsBots from "./screens/bots/stack.contract"
-use ChatScreens, ownsChat from "./screens/chat/stack.contract"
+use ChatScreens, isChatSheet, ownsChat from "./screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./screens/applications/stack.contract"
 use MeScreens, ownsMe from "./screens/me/stack.contract"
@@ -33,6 +33,7 @@ routes nav
     companies "/companies"
     notifications "/notifications"
     chat "/bots/:botId"
+    chatConsent "/bots/:botId/consent"
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
@@ -91,7 +92,7 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(ownsChat(e.name) ? "none" : "auto") position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(e.name == "chat" ? "none" : "auto") position="absolute" inset=0 display="flex" flex-direction="column"
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, active=(top(nav).name == e.name))
                   else if ownsBots(e.name)
