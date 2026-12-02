@@ -1,11 +1,11 @@
 import { type Application, type ApplicationRow, rowOf } from '../domain/applications'
 import { type ApplicationsPage, fetchApplicationsPage } from './api/applications'
 import type { ApiClient } from './api/client'
-import { postingLinks } from './links'
+import { jobsLinks, postingLinks } from './links'
 
 export type ApplicationItem = ApplicationRow & { appUrl: string; webUrl: string }
 
-export type ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean }
+export type ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean; jobsAppUrl: string; jobsWebUrl: string }
 
 const itemOf = (a: Application): ApplicationItem => {
   const links = postingLinks(a.jobId)
@@ -18,6 +18,7 @@ export const createApplicationsFeed = (api: ApiClient) => {
   let items: Application[] = []
   let cursor: string | null = null
   let total: number | null = null
+  let generation = 0 // bumped by clear(); a reply that started before it belongs to the previous person
 
   const take = (page: ApplicationsPage) => {
     const seen = new Set(items.map((a) => a.id))
@@ -31,27 +32,38 @@ export const createApplicationsFeed = (api: ApiClient) => {
     rows: items.map(itemOf),
     total: total ?? items.length,
     hasMore: cursor !== null,
+    jobsAppUrl: jobsLinks().app,
+    jobsWebUrl: jobsLinks().web,
   })
+
+  const load = async (current: number): Promise<ApplicationsView> => {
+    if (epoch !== current) {
+      const started = generation
+      const page = await fetchApplicationsPage(api, null)
+      if (started !== generation) return load(current)
+      items = []
+      take(page)
+      epoch = current
+    }
+    return view(current)
+  }
 
   return {
     // A different person signed in or out: the next load starts over.
     clear: () => {
+      generation += 1
       epoch = null
       items = []
       cursor = null
       total = null
     },
-    load: async (current: number) => {
-      if (epoch !== current) {
-        const page = await fetchApplicationsPage(api, null)
-        items = []
-        take(page)
-        epoch = current
-      }
-      return view(current)
-    },
+    load,
     more: async (current: number) => {
-      if (epoch === current && cursor !== null) take(await fetchApplicationsPage(api, cursor))
+      if (epoch === current && cursor !== null) {
+        const started = generation
+        const page = await fetchApplicationsPage(api, cursor)
+        if (started === generation) take(page)
+      }
       return { ok: true }
     },
   }

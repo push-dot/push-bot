@@ -5,8 +5,13 @@
 // function per source, given its arguments as an array (then store, storage, native) and
 // answering its shape, or a Promise of it.
 //   access: (args: []) => Access
+//   applications: (args: [number]) => ApplicationsView
+//   moreApplications: (args: [number]) => Done
 // The shapes. None is exported: name one by its source, `type Access = Result<'access'>`.
 //   Access = { kind: "signedOut" | "waiting" | "admitted" }
+//   ApplicationItem = { id: string; postingId: string; initial: string; brand: string; title: string; meta: string; badge: string; solid: boolean; label: string; appUrl: string; webUrl: string }
+//   ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean; jobsAppUrl: string; jobsWebUrl: string }
+//   Done = { ok: boolean }
 
 /** Storage capabilities supplied by the host. Import these types; there are
  * no ambient fs/sqlite globals and importing a type conveys no authority. */
@@ -250,20 +255,28 @@ export interface Statement {
 type T0 = string;
 type T1 = "signedOut" | "waiting" | "admitted";
 type T2 = { "kind": T1; };
-type T3 = number;
-type T4 = { "botId": T0; "kind": T0; "id": T0; "section": T0; };
-type T5 = { "id": T3; "name": T0; "url": T0; "tab": T0; "params": T4; "fragment": T0; };
-type T6 = T5[];
-type T7 = { "name": T0; "stack": T6; };
-type T8 = T7[];
-type T9 = { "tab": T0; "tabs": T8; "next": T3; };
+type T3 = boolean;
+type T4 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T3; "label": T0; "appUrl": T0; "webUrl": T0; };
+type T5 = number;
+type T6 = T4[];
+type T7 = { "epoch": T5; "rows": T6; "total": T5; "hasMore": T3; "jobsAppUrl": T0; "jobsWebUrl": T0; };
+type T8 = { "ok": T3; };
+type T9 = { "botId": T0; "kind": T0; "id": T0; "section": T0; };
+type T10 = { "id": T5; "name": T0; "url": T0; "tab": T0; "params": T9; "fragment": T0; };
+type T11 = T10[];
+type T12 = { "name": T0; "stack": T11; };
+type T13 = T12[];
+type T14 = { "tab": T0; "tabs": T13; "next": T5; };
+type T15 = T8 | null;
 export type AccessKind = "signedOut" | "waiting" | "admitted";
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = never;
+export type MutationSource = "moreApplications";
 
 export interface SourceMap {
   "access": { args: []; result: T2 };
+  "applications": { args: [T5]; result: T7 };
+  "moreApplications": { args: [T5]; result: T8 };
 }
 
 export type Source = keyof SourceMap;

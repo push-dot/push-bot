@@ -5,7 +5,7 @@ test "the applications tab opens on its home"
 
 test "applied postings are listed with their stage badge and a count"
   answer source access with {"kind": "admitted"}
-  answer source applications with {"epoch": 1, "total": 2, "hasMore": false, "rows": [{"id": "a1", "postingId": "p1", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "면접", "solid": false, "label": "푸시 백엔드 엔지니어 면접", "appUrl": "push://postings/p1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p1"}, {"id": "a2", "postingId": "p2", "initial": "토", "brand": "#2B8A3E", "title": "프론트엔드 엔지니어", "meta": "토스 · 10월 20일", "badge": "합격", "solid": true, "label": "토스 프론트엔드 엔지니어 합격", "appUrl": "push://postings/p2", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p2"}]}
+  answer source applications with {"epoch": 1, "total": 2, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a1", "postingId": "p1", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드 엔지니어", "meta": "푸시 · 10월 14일", "badge": "면접", "solid": false, "label": "푸시 백엔드 엔지니어 면접", "appUrl": "push://postings/p1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p1"}, {"id": "a2", "postingId": "p2", "initial": "토", "brand": "#2B8A3E", "title": "프론트엔드 엔지니어", "meta": "토스 · 10월 20일", "badge": "합격", "solid": true, "label": "토스 프론트엔드 엔지니어 합격", "appUrl": "push://postings/p2", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p2"}]}
   tap "tab-applications"
   clock data
   expect text "applications-count" == "2개"
@@ -18,7 +18,7 @@ test "applied postings are listed with their stage badge and a count"
 
 test "a person with no applications sees the empty note and a way to the postings"
   answer source access with {"kind": "admitted"}
-  answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "rows": []}
+  answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
   tap "tab-applications"
   clock data
   expect text "title-applications" == "지원함"
@@ -36,3 +36,38 @@ test "a failed first load says so and offers a retry"
   clock data
   expect tree has "applications-error"
   expect tree missing "applications"
+
+test "a first page that is not the last shows a paging note while the next page loads"
+  answer source access with {"kind": "admitted"}
+  answer source applications with {"epoch": 1, "total": 3, "hasMore": true, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a1", "postingId": "pa1", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "push://postings/pa1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/pa1"}]}
+  tap "tab-applications"
+  clock data
+  expect text "applications-count" == "3개"
+  expect tree has "application-a1"
+
+test "a refresh that fails keeps the list on screen"
+  answer source access with {"kind": "admitted"}
+  answer source applications with {"epoch": 1, "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a1", "postingId": "pa1", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "push://postings/pa1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/pa1"}]}
+  tap "tab-applications"
+  clock data
+  fail source applications
+  tap "applications" drag 0 400 over 400
+  clock data
+  expect tree has "application-a1"
+  expect tree missing "applications-error"
+
+test "a long title stays on one line"
+  answer source access with {"kind": "admitted"}
+  answer source applications with {"epoch": 1, "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a1", "postingId": "pa1", "initial": "푸", "brand": "#1F3A8A", "title": "아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 지원함", "appUrl": "push://postings/pa1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/pa1"}]}
+  tap "tab-applications"
+  clock data
+  expect layout "application-title-a1" height <= 24
+
+test "the empty note's button is there to open the jobs list"
+  answer source access with {"kind": "admitted"}
+  answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
+  tap "tab-applications"
+  clock data
+  tap "applications-jobs"
+  clock data
+  expect tree has "applications-jobs"

@@ -9,3 +9,6 @@ export const postingLinks = (postingId: string): PostingLinks => ({
   app: `push://postings/${postingId}`,
   web: `${PUSH_WEB_URL}/postings/${postingId}`,
 })
+
+// Push app's job list, for the empty state's 채용공고 보기.
+export const jobsLinks = (): PostingLinks => ({ app: 'push://jobs', web: `${PUSH_WEB_URL}/jobs` })

@@ -86,7 +86,7 @@ describe('applications feed', () => {
 
   test('an empty list has no rows and no more pages', async () => {
     const { feed } = setup(() => json(200, { data: [], page: { nextCursor: null, hasMore: false } }))
-    expect(await feed.load(0)).toEqual({ epoch: 0, rows: [], total: 0, hasMore: false })
+    expect(await feed.load(0)).toMatchObject({ epoch: 0, rows: [], total: 0, hasMore: false, jobsAppUrl: 'push://jobs' })
   })
 })
 
@@ -97,5 +97,47 @@ describe('applications feed and the session', () => {
     feed.clear()
     await feed.load(1)
     expect(calls).toHaveLength(2)
+  })
+})
+
+describe('applications feed racing a sign-out', () => {
+  test('a reply that started before clear is not kept for the next person', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let first = true
+    const { feed, calls } = setup(async (call) => {
+      if (first) {
+        first = false
+        await gate
+        return json(200, { data: [app('old', 'APPLIED')], page: { nextCursor: null, hasMore: false, total: 1 } })
+      }
+      return json(200, { data: [app('new', 'APPLIED')], page: { nextCursor: null, hasMore: false, total: 1 } })
+    })
+    const pending = feed.load(1)
+    feed.clear()
+    release()
+    expect((await pending).rows.map((r) => r.id)).toEqual(['new'])
+    expect((await feed.load(1)).rows.map((r) => r.id)).toEqual(['new'])
+    expect(calls).toHaveLength(2)
+  })
+
+  test('a next page that started before clear is dropped', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const { feed } = setup(async (call) => {
+      if (!call.url.includes('cursor=c1')) return pages(call)
+      await gate
+      return pages(call)
+    })
+    await feed.load(1)
+    const more = feed.more(1)
+    feed.clear()
+    release()
+    await more
+    expect((await feed.load(1)).rows.map((r) => r.id)).toEqual(['1'])
   })
 })
