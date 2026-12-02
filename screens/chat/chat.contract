@@ -131,6 +131,7 @@ component ChatScreen
   mutation saved as shape SavedFile then afterSave
   mutation reviewOpened as shape Done then afterReview
   mutation postingLinked as shape PostingLink then afterPostingLink
+  mutation changeOpened as shape Done then afterChangeOpen
   state postingWeb = ""
   state alertTitle = ""
   state alertBody = ""
@@ -227,6 +228,11 @@ component ChatScreen
       shareDocument(e.documentId, e.name)
     else if e.type == "openPosting"
       send postingLinked = chatPostingLink(e.postingId)
+    else if e.type == "change"
+      send changeOpened = chatChangeOpen(botId, e.text)
+  action afterChangeOpen
+    sheetOpened = true
+    open(path("chatChange", botId, "menu"))
   // fo-mobile opens the posting screen; this app has none, so the Push app opens it, else its web page (as the profile's posting row).
   action afterPostingLink
     match postingLinked
@@ -245,7 +251,6 @@ component ChatScreen
     send flushed = chatFlush(botId)
   action reloadStaged
     refresh staged
-    send taken = chatDraftTake(botId, draft)
   action afterTake
     match taken
       case some(m)
@@ -270,6 +275,7 @@ component ChatScreen
   action afterSheet
     sheetOpened = false
     step = step + 1
+    send taken = chatDraftTake(botId, draft)
   action loadOlder
     if older.hasMore and current(older)
       pages = pages + 1
@@ -363,6 +369,7 @@ component ChatScreen
       alert("되돌리지 못했어요", undoError)
   // fo-mobile's `+` opens 자료 고르기 (screens/chat/material-pick.contract): what it picks joins the draft, a file waits as the draft's one file.
   action attach
+    sheetOpened = true
     open(path("chatPick", botId))
   action alert(title: string, body: string)
     alertTitle = title

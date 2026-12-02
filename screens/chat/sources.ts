@@ -15,6 +15,7 @@ import type { ModelEdit } from '../../domain/a2ui'
 import { creditBanner, headerOf, REVIEW_COPY, type ReviewLine, reviewView } from '../../domain/chat'
 import { TRY_LATER } from '../../domain/files'
 import {
+  changeView,
   filterMentions,
   firstMention,
   insertMention,
@@ -31,6 +32,8 @@ let chats: ReturnType<typeof createChatSessions> | null = null
 
 // The lines the review sheet shows, per bot: the chat puts them here and opens /bots/:botId/review (fo-mobile useReviewPage).
 const reviews = new Map<string, ReviewLine[]>()
+// The material a card's 바꾸기 names, per bot, for the change sheet's message.
+const changing = new Map<string, string>()
 
 const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
   if (chats === null) {
@@ -45,6 +48,7 @@ const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
     sessions.onSignInOrOut(() => {
       created.clearAll()
       reviews.clear()
+      changing.clear()
       draftInbox.clear()
     })
     chats = created
@@ -161,6 +165,16 @@ export const chatSources = {
     const api = createQuickStartApi(servicesFor(store).api)
     const [docs, postings] = await Promise.all([api.documents().catch(() => []), api.bookmarks().catch(() => [])])
     return { sections: pickSections(docs, postings, new Date()) }
+  },
+  chatChangeOpen: ([botId, label]): Promise<Result<'chatChangeOpen'>> => {
+    changing.set(botId, label)
+    return Promise.resolve({ ok: true })
+  },
+  chatChange: async ([botId, step], store): Promise<Result<'chatChange'>> => {
+    const api = createQuickStartApi(servicesFor(store).api)
+    const docs = step === 'docs' ? await api.documents().catch(() => []) : []
+    const postings = step === 'bookmarks' ? await api.bookmarks().catch(() => []) : []
+    return changeView(step, changing.get(botId) ?? '', docs, postings, new Date())
   },
   chatDraftAdd: ([botId, text]): Promise<Result<'chatDraftAdd'>> => {
     draftInbox.add(botId, text)

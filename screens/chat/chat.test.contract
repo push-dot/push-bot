@@ -230,7 +230,7 @@ test "a material staged in the materials tab shows above the composer"
   clock data
   expect text "staged-document-d1" == "이력서"
   expect tree has "unstage-document-d1"
-  expect tree has "attach-materials"
+  expect tree has "composer-attach"
 
 test "a chat opened at a message loads older pages until that message is in the thread"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript?limit=30&cursor=c1" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-11-01T00:00:00Z", "user": {"messageId": "m1", "text": "예전 질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "예전 답", "seq": 1, "at": "2026-11-01T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "예전 답", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -460,6 +460,66 @@ test "answering a card closes it at once, a 202 follows the resumed run, and the
   clock +100
   expect tree missing "chat-status"
   expect tree has "a2ui-root-on-ready"
+
+test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a pasted link and 전체 보기 each lead back to the draft"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "a.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}, {"id": "s2", "fileName": "b.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}, {"id": "s3", "fileName": "c.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}, {"id": "s4", "fileName": "d.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "00000000-0000-4000-8000-00000000c0de", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이대로 분석을 시작할까요?", "choices": [{"id": "ready", "label": "시작하기", "recommended": true}, {"id": "doc", "label": "포트폴리오.pdf", "change": true}], "detail": "공고와 이력서를 비교해요."}], "answer": "pick", "open": {"path": "/open"}, "picked": {"path": "/picked"}, "selected": {"path": "/selected"}}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "status", "text": "답을 기다려요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "00000000-0000-4000-8000-00000000c0de", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "choice", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "분석해 줘"
+  tap "composer-send"
+  clock data
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  expect text "change-title" == "어떤 자료로 바꿀까요?"
+  expect text "change-message" == "포트폴리오"
+  tap "change-docs"
+  clock data
+  clock settle
+  expect text "change-title" == "내 서류"
+  expect tree has "change-s3"
+  expect tree missing "change-s4"
+  tap "change-s2"
+  clock data
+  clock settle
+  expect text "composer" == "b"
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  tap "change-bookmarks"
+  clock data
+  clock settle
+  expect text "change-message" == "북마크한 공고가 아직 없어요"
+  tap "sheet-close"
+  clock settle
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  tap "change-link"
+  clock data
+  clock settle
+  expect disabled "change-insert"
+  type "change-url" "https://github.com/me"
+  tap "change-insert"
+  clock data
+  clock settle
+  expect text "composer" == "b https://github.com/me"
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  tap "change-docs"
+  clock data
+  clock settle
+  tap "change-all"
+  clock data
+  clock settle
+  expect tree has "pick-sheet"
+  expect tree has "pick-s4"
 
 test "a refused answer opens the card again with fo-mobile's error text and the card answers again"
   at "/bots/b1"

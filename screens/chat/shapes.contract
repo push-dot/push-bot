@@ -164,6 +164,19 @@ shape PickSection
 shape PickView
   sections: PickSection[]
 
+// A card's 바꾸기 sheet, one step of it (domain/quick-start/picker.ts changeView).
+shape ChangeRow
+  id: string
+  label: string
+  sub: string
+  chevron: bool
+
+shape ChangeSheetView
+  title: string
+  message: string
+  rows: ChangeRow[]
+  more: bool
+
 // The address the clipboard held when the link sheet opened, and how the chip shows it.
 shape CopiedLink
   url: string

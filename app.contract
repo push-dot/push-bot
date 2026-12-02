@@ -42,6 +42,7 @@ routes nav
     quickAll "/bots/:botId/quick/:qs/all"
     chatReview "/bots/:botId/review"
     chatPick "/bots/:botId/pick"
+    chatChange "/bots/:botId/change/:qs"
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"

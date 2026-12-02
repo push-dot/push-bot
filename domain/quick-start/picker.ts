@@ -48,3 +48,53 @@ export const pickSections = (docs: PickDoc[], postings: PickPosting[], now: Date
 
 /** fo-mobile withMaterial: a pick joins the draft after a space. */
 export const withMaterial = (draft: string, text: string) => (draft ? `${draft} ${text}` : text)
+
+// fo-mobile useMaterialChange (hooks.ts): a card's 바꾸기 asks 어떤 자료로 바꿀까요? and offers four places; a list shows
+// its three newest rows and 전체 보기 opens 자료 고르기. What is picked joins the draft.
+export type ChangeRow = { id: string; label: string; sub: string; chevron: boolean }
+export type ChangeView = { title: string; message: string; rows: ChangeRow[]; more: boolean }
+
+export const MATERIAL_RECENT = 3
+
+const COPY = {
+  title: '어떤 자료로 바꿀까요?',
+  fromDocs: '내 서류에서',
+  fromBookmarks: '북마크한 공고에서',
+  fromFile: '파일에서 고르기',
+  fromLink: '링크 붙여넣기',
+  docsTitle: '내 서류',
+  docsEmpty: '올린 서류가 아직 없어요',
+  bookmarksTitle: '북마크한 공고',
+  bookmarksEmpty: '북마크한 공고가 아직 없어요',
+  linkTitle: '링크를 붙여넣어 주세요',
+} as const
+
+const listOf = (title: string, empty: string, rows: PickRow[]): ChangeView => ({
+  title,
+  message: rows.length ? '' : empty,
+  rows: rows.slice(0, MATERIAL_RECENT).map((r) => ({ id: r.id, label: r.title, sub: r.meta, chevron: false })),
+  more: rows.length > MATERIAL_RECENT,
+})
+
+export const changeView = (step: string, label: string, docs: PickDoc[], postings: PickPosting[], now: Date): ChangeView => {
+  switch (step) {
+    case 'docs':
+      return listOf(COPY.docsTitle, COPY.docsEmpty, docRows(docs))
+    case 'bookmarks':
+      return listOf(COPY.bookmarksTitle, COPY.bookmarksEmpty, postingRows(postings, now))
+    case 'link':
+      return { title: COPY.linkTitle, message: '', rows: [], more: false }
+    default:
+      return {
+        title: COPY.title,
+        message: displayName(label),
+        rows: [
+          { id: 'docs', label: COPY.fromDocs, sub: '', chevron: true },
+          { id: 'bookmarks', label: COPY.fromBookmarks, sub: '', chevron: true },
+          { id: 'file', label: COPY.fromFile, sub: '', chevron: false },
+          { id: 'link', label: COPY.fromLink, sub: '', chevron: true },
+        ],
+        more: false,
+      }
+  }
+}
