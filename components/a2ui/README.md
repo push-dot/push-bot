@@ -63,7 +63,7 @@ for c in row.card key=row.id
 | `push-*.contract` | Push 카탈로그: PushChoice, PushTodo, PushDiff, PushPlan, PushFit, PushDocument, PushJobCard |
 | `parts.contract` | 여러 컴포넌트가 같이 쓰는 버튼, 링크, 제목, 캡션 |
 | `shapes.contract` | `domain/a2ui/view.ts` 의 뷰 모델과 같은 shape |
-| `preview.contract` | `A2uiTestHarness`: 테스트·스크린숏의 입구. 채팅 대신 쓰기를 모으고, 답하면 채팅 reducer 처럼 카드를 닫아요. 라우트가 아니라 루트 `app.contract` 끝에 한 줄로 있고, 앱의 `a2uiPreviewFrame` 은 빈 값이라 아무것도 그리지 않아요. 테스트가 그 소스를 답하면 앱 위에 카드를 그려요 |
+| `preview.contract` | `A2uiTestHarness`: 테스트·스크린숏의 입구. 채팅 대신 쓰기를 모으고, 답하면 채팅 reducer 처럼 카드를 닫아요. 라우트가 아니라 루트 `app.contract` 끝에 한 줄로 있고, 앱의 `a2uiPreviewFrame` 은 빈 값이라 아무것도 그리지 않아요. 테스트가 그 소스를 답하면 앱 위에 카드를 그려요. 테스트 전용 contract 로 옮길 수 없어요: `bun exact.mjs test web <파일>` 은 테스트 옆에 다른 `.contract` 가 있어도 앱의 `app.contract`·`app.ts` 를 빌드하고, 앱이 닿지 않는 소스(`a2uiPreviewFrame` 등)는 `Sources` 타입에 없어서 `app.ts` 타입 검사가 실패해요(2026-12-03 확인) |
 | `sources.ts` | 테스트 입구가 쓰는 `a2uiView`, `a2uiPreviewFrame`, `a2uiPreviewAnswered`. `screens/chat/sources.ts` 가 펼쳐 등록해요(`components/terms` 와 같은 방식) |
 
 ### 트리를 깊이 4까지만 그려요
