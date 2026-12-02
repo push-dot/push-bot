@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { AppNotification } from '../../data/api/wire'
-import { bellLabel, notificationRows, targetOf, timeLabel, unreadCount } from './notifications'
+import { bellLabel, notificationRows, timeLabel, unreadCount } from './notifications'
 
 const NOW = new Date('2026-12-03T15:00:00')
 const n = (id: string, createdAt: string, over: Partial<AppNotification> = {}): AppNotification => ({
@@ -27,10 +27,22 @@ describe('bot notifications', () => {
       ['4', '이전', true],
     ])
   })
-  test('a bot notification opens the chat and a posting one opens the posting', () => {
-    expect(targetOf(n('1', '2026-12-03T14:50:00'))).toEqual({ kind: 'chat', id: 'b1' })
-    expect(targetOf(n('2', '2026-12-03T14:50:00', { target: { kind: 'posting', id: 'p9' } }))).toEqual({ kind: 'posting', id: 'p9' })
-    expect(targetOf(n('3', '2026-12-03T14:50:00', { target: { kind: 'post', id: 'x' } }))).toEqual({ kind: 'none' })
+  test('rows carry the route a tap opens, or the posting that leaves the app', () => {
+    const rows = notificationRows(
+      [
+        n('1', '2026-12-03T14:50:00', { target: { kind: 'bot', id: 'b1', messageId: 'm1' } }),
+        n('2', '2026-12-03T14:50:00', { target: { kind: 'posting', id: 'p9' } }),
+        n('3', '2026-12-03T14:50:00', { target: { kind: 'post', id: 'x' } }),
+        n('4', '2026-12-03T14:50:00', { target: { kind: 'conversation', id: 'c' } }),
+      ],
+      NOW,
+    )
+    expect(rows.map((r) => [r.targetKind, r.targetId, r.path])).toEqual([
+      ['route', '', '/bots/b1?at=m1'],
+      ['posting', 'p9', ''],
+      ['none', '', ''],
+      ['route', '', '/'],
+    ])
   })
   test('a deadline notification gets the fixed title and unread ones are spoken first', () => {
     const [row] = notificationRows([n('1', '2026-12-03T14:50:00', { type: 'DEADLINE', target: { kind: 'posting', id: 'p' } })], NOW)

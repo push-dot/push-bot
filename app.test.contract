@@ -33,3 +33,15 @@ test "the session watch re-reads access while signed in"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   clock +5000
   expect tree has "bots-list"
+
+test "a pushbot://bots link at launch opens that chat in the Bot tab"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/bots/b1?at=m1"
+  expect state nav.tab == "bots"
+  expect tree has "chat"
+
+test "a link to a screen the app does not have lands on Bot home"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/nope"
+  expect state nav.tab == "bots"
+  expect tree has "bots-list"

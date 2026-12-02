@@ -64,6 +64,7 @@ shape NotificationRowView
   a11y: string
   targetKind: string
   targetId: string
+  path: string
   appUrl: string
   webUrl: string
 

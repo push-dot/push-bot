@@ -103,7 +103,7 @@
 //   SwatchView = { name: string; body: string; foldDark: string; foldLight: string; a11y: string }
 //   BotsData = { loaded: boolean; failed: boolean; hasPush: boolean; push: BotRowView; companies: BotRowView[]; pollMs: number; hasLimit: boolean; limitTitle: string; limitBody: string; limitRows: LimitRowView[]; limitFull: boolean; companyNames: string[]; existing: ExistingBot[]; swatches: SwatchView[] }
 //   Reply = { ok: boolean; code: string; title: string; body: string }
-//   NotificationRowView = { id: string; group: string; groupStart: boolean; title: string; body: string; time: string; unread: boolean; a11y: string; targetKind: string; targetId: string; appUrl: string; webUrl: string }
+//   NotificationRowView = { id: string; group: string; groupStart: boolean; title: string; body: string; time: string; unread: boolean; a11y: string; targetKind: string; targetId: string; path: string; appUrl: string; webUrl: string }
 //   NotificationsData = { loaded: boolean; failed: boolean; unread: number; label: string; rows: NotificationRowView[] }
 //   ProfileRowView = { id: string; label: string; value: string }
 //   ProfileGroupView = { key: string; rows: ProfileRowView[] }
@@ -478,7 +478,7 @@ type T27 = T23[];
 type T28 = T24[];
 type T29 = { "loaded": T2; "failed": T2; "hasPush": T2; "push": T14; "companies": T25; "pollMs": T4; "hasLimit": T2; "limitTitle": T0; "limitBody": T0; "limitRows": T26; "limitFull": T2; "companyNames": T8; "existing": T27; "swatches": T28; };
 type T30 = { "ok": T2; "code": T0; "title": T0; "body": T0; };
-type T31 = { "id": T0; "group": T0; "groupStart": T2; "title": T0; "body": T0; "time": T0; "unread": T2; "a11y": T0; "targetKind": T0; "targetId": T0; "appUrl": T0; "webUrl": T0; };
+type T31 = { "id": T0; "group": T0; "groupStart": T2; "title": T0; "body": T0; "time": T0; "unread": T2; "a11y": T0; "targetKind": T0; "targetId": T0; "path": T0; "appUrl": T0; "webUrl": T0; };
 type T32 = T31[];
 type T33 = { "loaded": T2; "failed": T2; "unread": T4; "label": T0; "rows": T32; };
 type T34 = { "id": T0; "label": T0; "value": T0; };

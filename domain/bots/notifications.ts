@@ -1,4 +1,5 @@
 import type { AppNotification } from '../../data/api/wire'
+import { notificationDestination, pathOf } from '../routing'
 import { dateOf } from './bot'
 import { T } from './copy'
 
@@ -37,12 +38,6 @@ const groupOf = (iso: string, now: Date) => {
   return days === 0 ? GROUPS[0] : days < WEEK_DAYS ? GROUPS[1] : GROUPS[2]
 }
 
-export type NotificationTarget = { kind: 'chat'; id: string } | { kind: 'posting'; id: string } | { kind: 'none' }
-
-/** Bot notifications open the chat; a posting notification opens the posting. Anything else stays put. */
-export const targetOf = ({ target }: Pick<AppNotification, 'target'>): NotificationTarget =>
-  target.kind === 'bot' ? { kind: 'chat', id: target.id } : target.kind === 'posting' ? { kind: 'posting', id: target.id } : { kind: 'none' }
-
 export type NotificationRow = {
   id: string
   group: string
@@ -52,8 +47,10 @@ export type NotificationRow = {
   time: string
   unread: boolean
   a11y: string
-  targetKind: NotificationTarget['kind']
+  /** 'posting' leaves the app (the view opens appUrl, then webUrl); anything else opens `path`, '' stays put. */
+  targetKind: 'posting' | 'route' | 'none'
   targetId: string
+  path: string
 }
 
 export const notificationRows = (items: readonly AppNotification[], now: Date): NotificationRow[] => {
@@ -63,7 +60,7 @@ export const notificationRows = (items: readonly AppNotification[], now: Date): 
       .map((n, i): NotificationRow => {
         const title = n.type === 'DEADLINE' ? DEADLINE_TITLE : n.title
         const time = timeLabel(n.createdAt, now)
-        const target = targetOf(n)
+        const dest = notificationDestination(n)
         return {
           id: n.id,
           group,
@@ -73,8 +70,9 @@ export const notificationRows = (items: readonly AppNotification[], now: Date): 
           time,
           unread: !n.readAt,
           a11y: `${n.readAt ? '' : UNREAD_PREFIX}${title}, ${n.body}, ${time}`,
-          targetKind: target.kind,
-          targetId: target.kind === 'none' ? '' : target.id,
+          targetKind: dest.kind === 'posting' ? 'posting' : dest.kind === 'none' ? 'none' : 'route',
+          targetId: dest.kind === 'posting' ? dest.id : '',
+          path: pathOf(dest),
         }
       }),
   )
