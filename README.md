@@ -2,6 +2,8 @@
 
 Push 앱(fo-mobile)의 Bot 기능을 따로 떼어 낸 iOS 앱이에요. [Expo Exact](https://github.com/expo/exact)로 만들고, 번들 ID는 `app.push.bot`, 앱 이름은 "Push Bot"이에요.
 
+iPhone 전용 앱이에요. web 호스트는 개발과 화면 테스트에만 써요. web으로 배포하는 스크립트와 `deploy.store.web` 은 두지 않아요(web의 `secret.keep` 은 localStorage라 토큰을 지킬 수 없어요).
+
 지금은 기반만 있어요. 로그인 게이트(로그인 전, 입장 대기, 입장 완료)와 하단 탭 4개(Bot, 자료함, 지원함, 나)가 제목만 보여 주고, 데이터 계층(API 클라이언트, 세션 저장, 토큰 갱신, `exactStream` 어댑터)은 단위 테스트로 검증했어요.
 
 ## 시작하기
@@ -21,7 +23,7 @@ bun run check                           # 타입 검사, 린트, 단위 테스�
 - Exact는 커밋마다 따로 받아요(`~/.cache/push-bot/exact/<커밋>`). 같은 커밋을 쓰는 worktree는 한 디렉터리를 같이 쓰고, 다른 커밋은 다른 디렉터리를 써요. 받는 동안에는 `~/.cache/push-bot/exact/.lock` 잠금을 걸어서 여러 worktree가 동시에 `install` 해도 한 번만 받아요. 한 worktree가 `bump` 해도 다른 worktree의 링크는 그대로예요.
 - `EXACT_HOME` 으로 받을 위치를, `EXACT_REPO` 로 받아 올 저장소(로컬 미러 등)를 바꿀 수 있어요. 고정 커밋이 바뀐 브랜치로 옮겼으면 `install` 을 다시 실행하세요.
 - macOS에서 `contract` 명령이 처음 컴파일러를 빌드할 때 Xcode 라이선스 동의가 없으면 링크 단계에서 멈춰요. `sudo xcodebuild -license accept` 를 한 번 실행하세요.
-- staging과 production은 `PUSH_BOT_ENV` 로 고르고, 값이 없으면 staging이에요. `PUSH_BOT_ENV=production bun exact.mjs web` 처럼 쓰거나 `.env.local` 에 적어요. 빌드할 때 값이 앱에 들어가므로 시크릿은 넣지 마세요.
+- 서버는 `PUSH_BOT_API_ORIGIN` 으로 골라요. 값이 없으면 staging(`https://push-be-staging.youngjoon568.workers.dev`)이고, production 빌드는 `PUSH_BOT_API_ORIGIN=https://push-be.youngjoon568.workers.dev` 를 환경이나 `.env.local` 에 적어요. 이 값 하나가 API 주소(`<origin>/api/v1`)와 `net.fetch` grant 를 함께 정해서, staging 빌드는 production에 닿지 않아요. 빌드할 때 값이 앱에 들어가므로 시크릿은 넣지 마세요.
 
 ## 구조
 
@@ -37,7 +39,8 @@ bun run check                           # 타입 검사, 린트, 단위 테스�
 app.contract            루트: 글꼴, 라우트 선언, 로그인 게이트, 하단 탭, 기능별 화면 묶음 연결
 app.ts                  grants, 기능별 sources 를 펼쳐 모으기만 함
 app.forma               색·간격·그림자 토큰 (scripts/sync-tokens.ts 가 생성)
-app.test.contract       게이트·탭 전환 테스트
+app.test.contract       게이트·탭 전환·세션 종료 테스트
+app.contract.d.ts       Contract 가 만든 소스 타입. CI의 tsc 가 app.ts 를 검사하려고 커밋해요
 assets/fonts/           Noto Sans KR (fo-mobile 과 같은 파일, OFL)
 screens/<기능>/
   stack.contract        owns<기능>(route) 와 <기능>Screens: 이 기능의 라우트를 화면에 연결
@@ -49,12 +52,12 @@ theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-to
 domain/                 순수 TS + *.test.ts
 data/
   api/client.ts         base URL, Authorization, JSON, 에러 변환, 401 갱신 후 재시도
-  api/config.ts         staging/production 주소
+  api/envelope.ts       `{data}` 봉투 풀기(unwrap)
   api/contract/         push-fe 계약 타입 복사본 (직접 고치지 않음)
   auth/                 세션 저장, 단일 비행 갱신, refresh 요청
   stream/exact-stream.ts  exactStream 이벤트 → open/data/close 신호 (해석은 domain/chat)
   services.ts           데이터 계층 조립
-  runtime.ts            환경(PUSH_BOT_ENV) 읽기, 앱 하나에 서비스 하나
+  runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
 scripts/                Exact 고정·갱신, 계약·토큰 동기화
 tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 ```
@@ -87,7 +90,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 
 push-bot은 Push 앱(fo-mobile) 안의 Bot을 바깥 앱으로 옮긴 것이에요. 하단 탭(Bot · 자료함 · 지원함 · 나)만 다르고, 화면, 색, 글꼴, 간격, 말풍선, 글라스, 마스코트, 아이콘, 애니메이션은 fo-mobile과 같게 맞춰요. 새 화면을 만들 때는 fo-mobile(`push-fe/apps/fo-mobile`, 읽기만 해요)에서 같은 화면을 열어 같은 토큰과 같은 구성으로 옮기고, 화면 추가 6단계대로 나란히 비교한 스크린샷을 PR에 남겨요.
 
-- 색은 `app.forma` 의 `push.<이름>` 토큰만 써요. 이름은 push-fe `@push/design-system` 의 `colors` 와 fo-mobile `src/theme/tokens.ts` 의 이름 그대로예요(`push.t1`, `push.acSoft`, `push.bubbleFill`). 예: `color="push.t1" background-color="push.bg"`. 강조색 `AccentColor` 는 Push 보라색이라 탭·버튼 기본색도 보라색이에요.
+- 색은 `app.forma` 의 `push.<이름>` 토큰만 써요. 이름은 push-fe `@push/design-system` 의 `colors` 와 fo-mobile `src/theme/tokens.ts` 의 이름 그대로예요(`push.t1`, `push.acSoft`, `push.bubbleFill`). 예: `color="push.t1" background-color="push.bg"`. 강조색 `AccentColor` 는 Push 보라색이에요. 하단 탭은 fo-mobile `tabColor` 규칙대로 선택한 탭이 `push.acText`(#4A3BDF / #A69CFF), 나머지가 `push.t1` 이에요.
 - 글자는 `theme/tokens.contract` 의 스타일을 `use h1 from "../../theme/tokens.contract"` 로 가져와 `class=h1` 로 써요. 이름은 디자인 시스템 `typography` 와 같아요(`h1`, `h2`, `h3`, `b1`, `b2`, `c1`, `c2`, `button`, `tab`, `segLabel`, `mono`).
 - 글꼴은 Noto Sans KR이에요. 루트 `main` 에 걸려 있어서 따로 적지 않아도 돼요. 굵기 400·500·600·700·800 파일이 들어 있어요.
 - 큰 글씨 모드(fo-mobile `largeType`)는 같은 파일의 `h1Large` … `c2Large` 스타일이에요.
@@ -108,10 +111,28 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme
 
 ## 데이터 계층
 
-- `data/api/client.ts`: 저장된 access 토큰을 `Authorization: Bearer` 로 붙이고 JSON으로 주고받아요. 서버 에러 `{error: {code, message, details}}` 는 `DomainError` 로 바뀌고, `failure.kind` 는 상태 코드로 정해요(401 → `unauthorized`, 409 → `conflict`, 네트워크 → `network`).
+- `data/api/client.ts`: 저장된 access 토큰을 `Authorization: Bearer` 로 붙이고 JSON으로 주고받아요.
+- 응답 봉투: push-be 는 `{data: …}` 로 답해요. `api.get` · `post` · `patch` · `put` · `delete` 는 push-fe `unwrap` 처럼 `data` 만 돌려줘요. 204 는 `undefined` 예요(`delete` 는 `Promise<void>`, 본문 없는 `post`·`put` 은 타입 인자 없이 `Promise<void>`). `data` 가 없으면 `INVALID_RESPONSE` 에러예요. 목록처럼 `data` 옆에 `page`·`limit` 이 오는 응답만 `api.envelope<{data; page}>('GET', path)` 로 봉투째 받아요. 이때 204 는 `INVALID_RESPONSE` 예요. 서버 에러 `{error: {code, message, details}}` 는 `DomainError` 로 바뀌고, `failure.kind` 는 상태 코드로 정해요(401 → `unauthorized`, 409 → `conflict`, 네트워크 → `network`).
 - 401을 받으면 refresh를 한 번 하고 같은 요청을 한 번 더 보내요. 동시에 401을 받은 요청이 여러 개여도 `POST auth/refresh` 는 1번만 나가요(단일 비행). refresh가 401·400으로 거절되면 세션을 지워 로그인 전 상태로 돌아가요. 네트워크 오류이거나 refresh 응답 형식이 틀리면(`INVALID_RESPONSE`) 세션을 남겨 두고 도메인 에러로 알려요.
 - 세션은 `secret.keep session` 한 키에 `{accessToken, refreshToken, accessExpiresAt}` JSON으로 저장해요. iOS에서는 Keychain이에요. web 호스트에서는 localStorage라 보안 저장소가 아니에요.
 - 스트림을 열기 전에는 `api.freshToken()` 으로 만료 60초 전이면 먼저 갱신해요. `exactStream` 매퍼 안에서는 `fetch` 가 금지라서예요.
+
+### 세션이 바뀔 때 (로그인, 로그아웃, refresh 거절)
+
+세션이 바뀌는 길은 하나예요.
+
+- 루트 `PushBot` 의 `sessionChanged` 액션이 `access` 를 다시 읽어요. 루트는 이 액션을 모든 `<기능>Screens` 와 `SignedOutScreen`·`WaitingScreen` 에 `sessionChanged` prop 으로 넘겨요.
+- 로그인·로그아웃·탈퇴처럼 세션을 바꾸는 mutation 은 `then` 에서 이 prop 을 불러요.
+
+  ```contract
+  mutation verified as shape Verified then afterVerify
+  action afterVerify
+    sessionChanged()
+  ```
+
+- refresh 가 거절돼 데이터 계층이 세션을 지운 경우는 화면이 모를 수 있어요. 그래서 루트가 로그인한 동안 5초마다 `access` 를 다시 읽어요(키체인만 읽고 네트워크는 쓰지 않아요).
+- `access` 가 `admitted` 가 아니게 되면 탭 화면 전체가 내려가서 화면 상태와 리소스가 모두 사라지고, 내비게이션은 `/` 로 돌아가요. 다시 입장하면 모든 화면이 새로 만들어져 처음부터 다시 읽어요.
+- 데이터 계층에 사용자별 캐시를 둔다면 `servicesFor(store).sessions.onSignInOrOut(() => cache.clear())` 로 비워요. 이 알림은 로그인(세션 없음 → 있음)과 로그아웃(있음 → 없음)에만 오고, 토큰 refresh 에는 오지 않아요.
 
 ### SSE
 
@@ -164,7 +185,8 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 | 무엇 | 어디서 | 명령 |
 |---|---|---|
 | 도메인·데이터·스크립트 단위 테스트 | 로컬, CI | `bun test` |
-| 타입 검사 (`domain`, `data`, `scripts`, `tests`) | 로컬, CI | `bun run typecheck` |
+| 타입 검사 (`app.ts`, `screens/*/sources.ts`, `domain`, `data`, `scripts`, `tests`) | 로컬, CI | `bun run typecheck` |
+| `app.contract.d.ts` 가 Contract 와 맞는지 | 로컬 | `bun run types:check` |
 | 린트·포맷 (Biome) | 로컬, CI | `bun run lint` |
 | 시크릿 검사 (gitleaks) | CI | `.github/workflows/ci.yml` |
 | 브랜치·PR 제목 형식 | CI | `.github/workflows/ci.yml` |
@@ -180,3 +202,4 @@ CI에 넣지 않은 것과 이유:
 - 기본 브랜치는 `develop`, 릴리스는 `main` 이에요.
 - 브랜치 `feat|fix|refactor|chore|docs|test/<kebab-summary>`, 커밋과 PR 제목 `type(scope): english summary`.
 - 공개 저장소예요. 토큰, 키, 인증서를 커밋하지 마세요.
+- `app.contract.d.ts` 는 생성 파일이에요. 충돌이 나면 손으로 고치지 말고 rebase 뒤 `bun exact.mjs contract build app.contract` 로 다시 만들어 커밋해요.
