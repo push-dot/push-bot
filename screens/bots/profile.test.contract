@@ -1,0 +1,99 @@
+test "the profile shows its rows, mutes optimistically and says why when refused"
+  answer source access with {"kind": "admitted"}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "limitFull": false, "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}]}
+  answer source botProfile with {"loaded": true, "failed": false, "id": "b1", "name": "토스", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 3, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "posting", "rows": [{"id": "posting", "label": "공고", "value": "12월 25일 마감"}, {"id": "fit", "label": "적합도", "value": "82"}]}, {"key": "materials", "rows": [{"id": "materials", "label": "자료", "value": "4개"}, {"id": "allowed", "label": "허용한 사이트", "value": "2개"}]}, {"key": "schedules", "rows": [{"id": "schedules", "label": "예약한 일", "value": "1개"}, {"id": "color", "label": "색", "value": ""}, {"id": "notify", "label": "알림", "value": ""}]}, {"key": "delete", "rows": [{"id": "delete", "label": "Bot 삭제", "value": ""}]}], "sites": [{"id": "s1", "host": "toss.im", "line": "12월 2일 허용 · 회사 소개"}, {"id": "s2", "host": "wanted.co.kr", "line": "12월 3일 허용 · 채용 공고"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": []}
+  clock data
+  tap "bot-b1" contextmenu
+  clock settle
+  tap "menu-profile"
+  clock settle
+  expect text "profile-name" == "토스"
+  expect text "profile-sub" == "서버 개발자"
+  expect tree has "row-allowed"
+  expect tree has "row-color"
+  answer source patchBot with {"ok": true, "code": "", "title": "", "body": ""}
+  type "notify-switch" "false"
+  clock data
+  answer source patchBot with {"ok": false, "code": "REVISION_CONFLICT", "title": "다시 열어 주세요", "body": "다른 곳에서 먼저 바뀌었어요."}
+  type "notify-switch" "false"
+  clock data
+  clock settle
+  expect text "profile-error-body" == "다른 곳에서 먼저 바뀌었어요."
+
+test "the color sheet picks and applies a color"
+  answer source access with {"kind": "admitted"}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "limitFull": false, "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}]}
+  answer source botProfile with {"loaded": true, "failed": false, "id": "b1", "name": "토스", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 3, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "posting", "rows": [{"id": "posting", "label": "공고", "value": "12월 25일 마감"}, {"id": "fit", "label": "적합도", "value": "82"}]}, {"key": "materials", "rows": [{"id": "materials", "label": "자료", "value": "4개"}, {"id": "allowed", "label": "허용한 사이트", "value": "2개"}]}, {"key": "schedules", "rows": [{"id": "schedules", "label": "예약한 일", "value": "1개"}, {"id": "color", "label": "색", "value": ""}, {"id": "notify", "label": "알림", "value": ""}]}, {"key": "delete", "rows": [{"id": "delete", "label": "Bot 삭제", "value": ""}]}], "sites": [{"id": "s1", "host": "toss.im", "line": "12월 2일 허용 · 회사 소개"}, {"id": "s2", "host": "wanted.co.kr", "line": "12월 3일 허용 · 채용 공고"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": []}
+  answer source patchBot with {"ok": true, "code": "", "title": "", "body": ""}
+  clock data
+  tap "bot-b1" contextmenu
+  clock settle
+  tap "menu-profile"
+  clock settle
+  tap "row-color"
+  clock settle
+  expect text "color-title" == "Bot 색"
+  tap "swatch-sky"
+  tap "color-apply"
+  clock data
+  clock settle
+  expect tree missing "color-title"
+
+test "the allowed sites sheet lists hosts and revokes one"
+  answer source access with {"kind": "admitted"}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "limitFull": false, "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}]}
+  answer source botProfile with {"loaded": true, "failed": false, "id": "b1", "name": "토스", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 3, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "posting", "rows": [{"id": "posting", "label": "공고", "value": "12월 25일 마감"}, {"id": "fit", "label": "적합도", "value": "82"}]}, {"key": "materials", "rows": [{"id": "materials", "label": "자료", "value": "4개"}, {"id": "allowed", "label": "허용한 사이트", "value": "2개"}]}, {"key": "schedules", "rows": [{"id": "schedules", "label": "예약한 일", "value": "1개"}, {"id": "color", "label": "색", "value": ""}, {"id": "notify", "label": "알림", "value": ""}]}, {"key": "delete", "rows": [{"id": "delete", "label": "Bot 삭제", "value": ""}]}], "sites": [{"id": "s1", "host": "toss.im", "line": "12월 2일 허용 · 회사 소개"}, {"id": "s2", "host": "wanted.co.kr", "line": "12월 3일 허용 · 채용 공고"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": []}
+  answer source revokeSite with {"ok": true, "code": "", "title": "", "body": ""}
+  clock data
+  tap "bot-b1" contextmenu
+  clock settle
+  tap "menu-profile"
+  clock settle
+  tap "row-allowed"
+  clock settle
+  expect text "allowed-title" == "허용한 사이트 2"
+  tap "revoke-s1"
+  clock data
+
+test "the schedules sheet adds a weekly schedule and shows the server's refusal"
+  answer source access with {"kind": "admitted"}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "limitFull": false, "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}]}
+  answer source botProfile with {"loaded": true, "failed": false, "id": "b1", "name": "토스", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 3, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "posting", "rows": [{"id": "posting", "label": "공고", "value": "12월 25일 마감"}, {"id": "fit", "label": "적합도", "value": "82"}]}, {"key": "materials", "rows": [{"id": "materials", "label": "자료", "value": "4개"}, {"id": "allowed", "label": "허용한 사이트", "value": "2개"}]}, {"key": "schedules", "rows": [{"id": "schedules", "label": "예약한 일", "value": "1개"}, {"id": "color", "label": "색", "value": ""}, {"id": "notify", "label": "알림", "value": ""}]}, {"key": "delete", "rows": [{"id": "delete", "label": "Bot 삭제", "value": ""}]}], "sites": [{"id": "s1", "host": "toss.im", "line": "12월 2일 허용 · 회사 소개"}, {"id": "s2", "host": "wanted.co.kr", "line": "12월 3일 허용 · 채용 공고"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": []}
+  answer source botSchedules with {"loaded": true, "failed": false, "rows": [{"id": "sc1", "prompt": "새 공고 3개 찾아 줘", "timing": "매일 오전 9시", "error": "Bot이 다른 일을 하고 있어서 이번에는 건너뛰었어요", "enabled": true}]}
+  answer source createSchedule with {"ok": false, "code": "SCHEDULE", "title": "", "body": "예약은 5개까지 만들 수 있어요"}
+  clock data
+  tap "bot-b1" contextmenu
+  clock settle
+  tap "menu-profile"
+  clock settle
+  tap "row-schedules"
+  clock settle
+  expect text "schedules-title" == "예약한 일 1"
+  expect tree has "schedule-sc1"
+  tap "schedule-add"
+  expect disabled "schedule-save"
+  tap "preset-새 공고 3개 찾아 줘"
+  tap "cadence-WEEKLY"
+  tap "weekday-3"
+  type "schedule-hour" "15"
+  tap "schedule-save"
+  clock data
+  expect text "schedule-error" == "예약은 5개까지 만들 수 있어요"
+  answer source createSchedule with {"ok": true, "code": "", "title": "", "body": ""}
+  tap "schedule-save"
+  clock data
+  expect tree missing "schedule-save"
+
+test "the Push Bot profile lists companies"
+  answer source access with {"kind": "admitted"}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "limitFull": false, "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}]}
+  answer source botProfile with {"loaded": true, "failed": false, "id": "p", "name": "Push Bot", "sub": "", "push": true, "hasPosting": false, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 3, "colorName": "", "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "groups": [{"key": "companies", "rows": [{"id": "companies", "label": "회사", "value": "2개"}]}, {"key": "notify", "rows": [{"id": "notify", "label": "알림", "value": ""}]}], "sites": [{"id": "s1", "host": "toss.im", "line": "12월 2일 허용 · 회사 소개"}, {"id": "s2", "host": "wanted.co.kr", "line": "12월 3일 허용 · 채용 공고"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": ["토스", "당근"]}
+  clock data
+  tap "hero" contextmenu
+  clock settle
+  expect tree missing "menu-profile"

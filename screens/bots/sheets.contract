@@ -1,0 +1,211 @@
+use h3, b1, b2, c1 from "../../theme/tokens.contract"
+use ProfileData, Reply, SchedulesData from "./shapes.contract"
+
+fn weekdayName(d: number): string = d == 0 ? "일" : d == 1 ? "월" : d == 2 ? "화" : d == 3 ? "수" : d == 4 ? "목" : d == 5 ? "금" : "토"
+fn cadenceName(c: string): string = c == "DAILY" ? "매일" : c == "WEEKDAYS" ? "평일" : "매주"
+
+component BotColorSheet
+  props
+    id: string
+    back: action
+  state picked = ""
+  state errTitle = ""
+  state errBody = ""
+  resource p = botProfile(id) as shape ProfileData else empty()
+  mutation patched as shape Reply refreshes p then afterApply
+  derive shown = picked != "" ? picked : p.colorName
+  action pick(name: string)
+    picked = name
+  action apply
+    if picked != "" and picked != p.colorName and not pending(patched)
+      send patched = patchBot(p.id, p.revision, "", picked)
+    else
+      back()
+  action afterApply
+    match patched
+      case some(r)
+        if r.ok
+          back()
+        else
+          picked = ""
+          errTitle = r.title
+          errBody = r.body
+          showModal("color-error")
+      case none
+        picked = picked
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=16
+      header display="flex" align-items="center" justify-content="space-between"
+        button id="close" press=back aria-label="닫기" testId="color-close"
+          image "symbol:close"
+        text "Bot 색" role="heading" aria-level=2 class=h3 testId="color-title"
+        column width=44
+      row role="radiogroup" aria-label="Bot 색" justify-content="center" gap=6 flex-wrap="wrap" testId="color-swatches"
+        for s in p.swatches key=s.name
+          button role="radio" aria-checked=(shown == s.name) aria-label=s.a11y press=pick(s.name) testId=`swatch-${s.name}` width=44 height=44 display="flex" align-items="center" justify-content="center"
+            column width=34 height=34 border-radius=17 background-color=s.body border=(shown == s.name ? "2px solid" : "0px solid") border-color="push.t1"
+      button press=apply disabled=pending(patched) buttonStyle="filled" testId="color-apply"
+        text "적용"
+      dialog id="color-error" role="alertdialog" aria-label=errTitle
+        text errBody testId="color-error-body"
+        button commandfor="color-error" command="close"
+          text "확인"
+
+component BotAllowedSheet
+  props
+    id: string
+    back: action
+  state errTitle = ""
+  state errBody = ""
+  resource p = botProfile(id) as shape ProfileData else empty()
+  mutation revoked as shape Reply refreshes p then afterRevoke
+  action revoke(host: string)
+    send revoked = revokeSite(p.id, host)
+  action afterRevoke
+    match revoked
+      case some(r)
+        if not r.ok
+          errTitle = r.title
+          errBody = r.body
+          showModal("allowed-error")
+      case none
+        errTitle = errTitle
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=8
+      header display="flex" align-items="center" justify-content="space-between"
+        button id="close" press=back aria-label="닫기" testId="allowed-close"
+          image "symbol:close"
+        text `허용한 사이트 ${p.sites.length}` role="heading" aria-level=2 class=h3 testId="allowed-title"
+        column width=44
+      scroll flex=1 min-height=0
+        text "Bot이 묻지 않고 읽는 사이트예요." class=b2 color="push.t2" padding-bottom=8
+        for s in p.sites key=s.id
+          row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
+            column flex=1 min-width=0 gap=2
+              text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
+              text s.line class=c1 color="push.t3"
+            button press=revoke(s.host) aria-label=`${s.host} 허용 해제` testId=`revoke-${s.id}` padding="6px 14px" border-radius=12 background-color="push.fill"
+              text "허용 해제" class=b2 font-weight=600
+      dialog id="allowed-error" role="alertdialog" aria-label=errTitle
+        text errBody
+        button commandfor="allowed-error" command="close"
+          text "확인"
+
+component BotSchedulesSheet
+  props
+    id: string
+    back: action
+  state adding = false
+  state prompt = ""
+  state cadence = "DAILY"
+  state weekday = 1
+  state hour = 9
+  state formError = ""
+  state errBody = ""
+  resource sched = botSchedules(id) as shape SchedulesData else empty()
+  mutation created as shape Reply refreshes sched then afterCreate
+  mutation toggled as shape Reply refreshes sched then afterRow
+  mutation deleted as shape Reply refreshes sched then afterRow
+  derive canSave = prompt.trim() != "" and prompt.length <= 500 and not pending(created)
+  action startAdd
+    adding = true
+  action cancelAdd
+    adding = false
+    formError = ""
+  action setPrompt(v: string)
+    prompt = v
+  action preset(v: string)
+    prompt = v
+  action setCadence(v: string)
+    cadence = v
+  action setWeekday(v: number)
+    weekday = v
+  action setHour(v: string)
+    hour = match parseNumber(v) { case some(n) => n, case none => 9 }
+  action save
+    if canSave
+      formError = ""
+      send created = createSchedule(id, prompt.trim(), cadence, hour, weekday)
+  action afterCreate
+    match created
+      case some(r)
+        if r.ok
+          adding = false
+          prompt = ""
+        else
+          formError = r.body
+      case none
+        formError = formError
+  action reload
+    refresh sched
+  action toggle(sid: string, on: bool)
+    send toggled = setScheduleEnabled(id, sid, on)
+  action remove(sid: string)
+    send deleted = deleteSchedule(id, sid)
+  action afterRow
+    match toggled
+      case some(r)
+        errBody = r.ok ? errBody : "바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
+      case none
+        errBody = errBody
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=8
+      header display="flex" align-items="center" justify-content="space-between"
+        button id="close" press=back aria-label="닫기" testId="schedules-close"
+          image "symbol:close"
+        text (adding ? "새로 예약하기" : (sched.rows.length == 0 ? "예약한 일" : `예약한 일 ${sched.rows.length}`)) role="heading" aria-level=2 class=h3 testId="schedules-title"
+        column width=44
+      if adding
+        scroll flex=1 min-height=0
+          column gap=8 padding-bottom=16
+            text "무언가를 바꾸기 전에는 꼭 먼저 물어봐요." class=b2 color="push.t2"
+            text "할 일" class=c1 font-weight=700 color="push.t3"
+            row flex-wrap="wrap" gap=8
+              for t in ["새 공고 3개 찾아 줘", "북마크한 공고 중 마감 임박한 공고 정리해 줘", "지원 현황 정리해 줘"] key=t
+                button press=preset(t) aria-pressed=(prompt == t) padding="8px 12px" border-radius=999 background-color=(prompt == t ? "push.acSoft" : "push.fill") testId=`preset-${t}`
+                  text t class=c1
+            input value=prompt input=setPrompt placeholder="예: 새 공고 3개 찾아 줘" aria-label="할 일" maxlength=500 testId="schedule-prompt" padding="12px" border-radius=12 background-color="push.fill"
+            text "언제" class=c1 font-weight=700 color="push.t3" margin-top=8
+            row role="radiogroup" aria-label="언제"
+              for c in ["DAILY", "WEEKDAYS", "WEEKLY"] key=c
+                button role="radio" aria-checked=(cadence == c) press=setCadence(c) flex=1 testId=`cadence-${c}`
+                  text cadenceName(c)
+            if cadence == "WEEKLY"
+              row role="radiogroup" aria-label="요일"
+                for d in [1, 2, 3, 4, 5, 6, 0] key=d
+                  button role="radio" aria-checked=(weekday == d) press=setWeekday(d) flex=1 testId=`weekday-${d}`
+                    text weekdayName(d)
+            text "시간" class=c1 font-weight=700 color="push.t3" margin-top=8
+            select value=`${hour}` change=setHour aria-label="시간" testId="schedule-hour"
+              for h in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23] key=h
+                option (h < 12 ? `오전 ${h == 0 ? 12 : h}시` : `오후 ${h == 12 ? 12 : h - 12}시`) value=`${h}`
+        if formError != ""
+          text formError class=c1 color="push.red" role="alert" testId="schedule-error"
+        row gap=8
+          button press=cancelAdd flex=1 testId="schedule-cancel"
+            text "닫기"
+          button press=save disabled=(not canSave) buttonStyle="filled" flex=1 testId="schedule-save"
+            text "예약하기"
+      else
+        if sched.failed
+          column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="schedules-error"
+            text "예약한 일을 불러오지 못했어요." class=b2 color="push.t2"
+            button press=reload testId="schedules-retry"
+              text "다시 시도"
+        else if sched.loaded and sched.rows.length == 0
+          column gap=8 padding="12px 0" testId="schedules-empty"
+            text "아직 예약한 일이 없어요" class=b1 font-weight=600
+            text "정한 시간마다 Bot이 알아서 일하고 끝나면 알려 드려요." class=b2 color="push.t2"
+        scroll flex=1 min-height=0
+          for s in sched.rows key=s.id
+            row min-height=72 align-items="center" gap=12 padding="12px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`schedule-${s.id}`
+              column flex=1 min-width=0 gap=2
+                text s.prompt class=b1 font-weight=600 line-clamp=2 color=(s.enabled ? "push.t1" : "push.t3")
+                text s.timing class=c1 color="push.t3"
+                if s.error != ""
+                  text s.error class=c1 color="push.red"
+              input type="checkbox" switch checked=s.enabled change=toggle(s.id) aria-label=s.prompt testId=`schedule-toggle-${s.id}`
+              button press=remove(s.id) padding="6px 14px" border-radius=12 background-color="push.fill" testId=`schedule-delete-${s.id}`
+                text "삭제" class=b2 font-weight=600
+        button press=startAdd buttonStyle="filled" testId="schedule-add"
+          text "새로 예약하기"

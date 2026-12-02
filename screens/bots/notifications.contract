@@ -1,0 +1,46 @@
+use h3, b1, b2, c1, c2 from "../../theme/tokens.contract"
+use NotificationsData, Reply from "./shapes.contract"
+
+component BotNotifications
+  props
+    open: action
+  state webUrl = ""
+  resource data = botNotifications() as shape NotificationsData else empty()
+  mutation read as shape Reply refreshes data
+  action reload
+    refresh data
+  action tap(id: string, unread: bool, kind: string, target: string, appUrl: string, web: string)
+    if unread
+      send read = readNotification(id)
+    if kind == "chat"
+      open(path("chat", target))
+    else if kind == "posting"
+      webUrl = web
+      openURL(appUrl, "opener")
+  action opened(result: string)
+    if result == "failed"
+      openURL(webUrl)
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      column id="opener" change=opened display="none"
+      header display="flex" align-items="center" padding="8px 16px"
+        text "알림" role="heading" aria-level=2 flex=1 testId="notifications-title"
+      scroll refresh=reload refreshing=(pending(data) and data.loaded) flex=1 min-height=0 testId="notifications-list"
+        if data.failed
+          text "알림을 불러오지 못했어요. 잠시 후 다시 열어 주세요." class=b2 color="push.t3" text-align="center" padding="40px 32px" testId="notifications-error"
+        else if not data.loaded
+          column align-items="center" padding="48px 32px" testId="notifications-loading"
+            progress aria-label="불러오는 중"
+        else if data.rows.length == 0
+          text "아직 받은 알림이 없어요." class=b2 color="push.t3" text-align="center" padding="80px 32px" testId="notifications-empty"
+        else
+          for n in data.rows key=n.id
+            if n.groupStart
+              text n.group class=c1 font-weight=700 color="push.t3" padding="22px 24px 8px"
+            button press=tap(n.id, n.unread, n.targetKind, n.targetId, n.appUrl, n.webUrl) aria-label=n.a11y testId=`notification-${n.id}` display="flex" flex-direction="row" align-items="flex-start" gap=14 padding="14px 20px" width="100%"
+              column flex=1 min-width=0 gap=4
+                row gap=8
+                  text n.title class=c1 font-weight=600 color="push.t3" flex=1
+                  text n.time class=c2 color="push.t3"
+                text n.body class=b2 font-weight=(n.unread ? 600 : 400) color=(n.unread ? "push.t1" : "push.t2")
+              column width=8 height=8 border-radius=4 margin-top=8 background-color=(n.unread ? "push.ac" : "transparent")
