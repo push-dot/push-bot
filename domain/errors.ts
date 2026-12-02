@@ -1,3 +1,5 @@
+import { INVALID_RESPONSE } from './constants'
+
 export type ErrorKind = 'unauthorized' | 'forbidden' | 'notFound' | 'conflict' | 'invalid' | 'rateLimited' | 'server' | 'network' | 'unknown'
 
 export type ApiFailure = {
@@ -51,3 +53,11 @@ export const failureFrom = (status: number, body: unknown, fallbackMessage = 're
 }
 
 export const networkFailure = (message: string): ApiFailure => failureFrom(0, null, message)
+
+export const malformedFailure = (status: number): ApiFailure => ({
+  kind: 'server',
+  status,
+  code: INVALID_RESPONSE,
+  message: 'malformed response body',
+  details: null,
+})

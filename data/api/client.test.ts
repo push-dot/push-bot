@@ -82,6 +82,18 @@ describe('api client', () => {
     expect(store.values.has(SESSION_SECRET)).toBe(true)
   })
 
+  test('a malformed refresh reply keeps the session and fails as INVALID_RESPONSE', async () => {
+    for (const reply of [{}, { data: { accessToken: 'new', refreshToken: 'r2' } }, { data: { accessToken: 'new', refreshToken: 'r2', expiresIn: '900' } }]) {
+      const { api, store, sessions, calls } = setup(({ url }) =>
+        url.endsWith('/auth/refresh') ? json(200, reply) : json(401, { error: { code: 'UNAUTHORIZED', message: 'expired' } }),
+      )
+      expect((await failureOf(api.get('bots'))).kind).toBe('unauthorized')
+      expect(store.values.has(SESSION_SECRET)).toBe(true)
+      expect(sessions.load()?.accessToken).toBe('old')
+      expect(calls).toHaveLength(2)
+    }
+  })
+
   test('the error envelope becomes a domain error and the network becomes kind network', async () => {
     const { api } = setup(() => json(409, { error: { code: 'REVISION_CONFLICT', message: 'stale', details: { revision: 4 } } }))
     expect(await failureOf(api.patch('bots/b1', { body: {} }))).toEqual({

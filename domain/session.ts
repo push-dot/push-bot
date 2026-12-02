@@ -22,12 +22,21 @@ export const isAccessExpiring = (session: Session, now: number) => session.acces
 
 const isString = (value: unknown): value is string => typeof value === 'string' && value.length > 0
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+export const parseGrant = (value: unknown): SessionGrant | null => {
+  if (!isRecord(value)) return null
+  const { accessToken, refreshToken, expiresIn } = value
+  if (!isString(accessToken) || !isString(refreshToken) || typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) return null
+  return { accessToken, refreshToken, expiresIn }
+}
+
 export const parseSession = (raw: string | null | undefined): Session | null => {
   if (!raw) return null
   try {
     const value: unknown = JSON.parse(raw)
-    if (typeof value !== 'object' || value === null) return null
-    const { accessToken, refreshToken, accessExpiresAt } = value as Record<string, unknown>
+    if (!isRecord(value)) return null
+    const { accessToken, refreshToken, accessExpiresAt } = value
     if (!isString(accessToken) || !isString(refreshToken) || typeof accessExpiresAt !== 'number') return null
     return { accessToken, refreshToken, accessExpiresAt }
   } catch {

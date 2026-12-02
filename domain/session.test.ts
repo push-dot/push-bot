@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { isAccessExpiring, parseSession, sessionFromGrant } from './session'
+import { isAccessExpiring, parseGrant, parseSession, sessionFromGrant } from './session'
 
 describe('session', () => {
   test('a grant expires expiresIn seconds after it was received', () => {
@@ -23,5 +23,19 @@ describe('session', () => {
     expect(parseSession('not json')).toBeNull()
     expect(parseSession(JSON.stringify({ accessToken: 'a', refreshToken: '', accessExpiresAt: 1 }))).toBeNull()
     expect(parseSession(JSON.stringify({ accessToken: 'a', refreshToken: 'r', accessExpiresAt: '1' }))).toBeNull()
+  })
+
+  test('a refresh grant is read only when every field has its type', () => {
+    expect(parseGrant({ accessToken: 'a', refreshToken: 'r', expiresIn: 900 })).toEqual({ accessToken: 'a', refreshToken: 'r', expiresIn: 900 })
+    for (const bad of [
+      null,
+      {},
+      { accessToken: 'a', refreshToken: 'r' },
+      { accessToken: 'a', refreshToken: 'r', expiresIn: '900' },
+      { accessToken: '', refreshToken: 'r', expiresIn: 900 },
+      { accessToken: 'a', refreshToken: 'r', expiresIn: Number.NaN },
+    ]) {
+      expect(parseGrant(bad)).toBeNull()
+    }
   })
 })

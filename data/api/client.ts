@@ -1,5 +1,5 @@
 import { HTTP_NO_CONTENT, HTTP_UNAUTHORIZED } from '../../domain/constants'
-import { DomainError, failureFrom, networkFailure } from '../../domain/errors'
+import { DomainError, failureFrom, malformedFailure, networkFailure } from '../../domain/errors'
 import { isAccessExpiring } from '../../domain/session'
 import type { Refresh } from '../auth/refresher'
 import type { SessionStore } from '../auth/session-store'
@@ -75,7 +75,7 @@ export const createApiClient = (deps: ClientDeps) => {
     const res = await send(method, path, options, false)
     if (res.status === HTTP_NO_CONTENT) return undefined as T
     const body = await readJson(res)
-    if (body === null) throw new DomainError(failureFrom(res.status, null, 'invalid response body'))
+    if (body === null) throw new DomainError(malformedFailure(res.status))
     return body as T
   }
 
