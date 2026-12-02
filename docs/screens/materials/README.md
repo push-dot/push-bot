@@ -22,5 +22,5 @@ fo-mobile은 web 호스트가 없어서 같은 화면을 띄워 찍지 못했어
 - 마스코트는 `components/mascot.contract` 에 있어요. bots 화면 폴더의 복사본이라 두 PR이 머지되면 하나로 합쳐요. 움직임은 아직 없어요.
 - 로딩 스켈레톤은 fo-mobile `SKELETON_LINES` 와 같은 모양이고 깜빡임만 `breathe` 로 흉내 냈어요.
 - 상세의 "서류로 들어가기"는 없어요. 갈 곳(서류 편집)이 push-bot에 없어요. "공고로 이동"은 `data/links.ts` 의 `postingLinks(...).web`, 링크의 "바로가기"는 링크 주소를 플랫폼 링크로 열어요.
-- 서류 올리기(파일 선택)는 iOS 검증 뒤 별도 작업이에요. 빈 상태의 버튼은 링크 추가만 남아요.
+- 서류 올리기(파일 선택)는 iOS 검증 뒤 별도 작업이에요. 그때까지 빈 상태에서 숨겨요. 북마크 탭의 "공고 둘러보기"는 Push 앱(`push://postings`)을 열고, 열리지 않으면 웹 `/postings` 로 열어요.
 - 글라스 버튼은 `backgroundMaterial="thin"` 원이에요. iOS에서 어떻게 보이는지는 확인하지 못했어요.

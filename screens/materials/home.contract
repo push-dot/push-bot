@@ -7,13 +7,18 @@ shape Reply
   ok: bool
   error: string
 
+shape MoreDone
+  ok: bool
+
 component MaterialsHome
   props
     active: bool
     open: action
   state tab = "all"
   state q = ""
-  state pages = 1
+  state epoch = 1
+  state webUrl = ""
+  state moreKey = ""
   state aimedKind = ""
   state aimedId = ""
   state aimedTitle = ""
@@ -22,33 +27,46 @@ component MaterialsHome
   state toast = ""
   state undoKind = ""
   state undoId = ""
-  resource lib = materials(tab, q, pages, "") as shape MaterialsView
-  mutation removed as shape Reply refreshes lib then afterRemove
-  mutation restored as shape Reply refreshes lib then afterRestore
+  resource lib = materials(tab, q, epoch) as shape MaterialsView else empty()
+  mutation more as shape MoreDone refreshes lib
+  mutation removed as shape Reply then afterRemove
+  mutation restored as shape Reply then afterRestore
+  // A list is current only when it answers the tab and search on screen; a failed read keeps the last list.
+  derive loaded = lib.state != ""
+  derive fresh = loaded and lib.tab == tab and lib.q == q
+  derive fault = failed(lib) and not fresh
+  derive notice = failed(lib) and fresh
+  derive moreFailed = moreKey == `${tab}|${q}|${epoch}` and match more { case some(r) => not r.ok, case none => false }
   derive removeError = match removed { case some(r) => r.error, case none => "" }
   // `active` is true while the list is the screen showing, so coming back from a sheet (a link added) reloads it.
 
   task reload when active key=active
-    after(1, retry)
+    after(1, reload)
 
   action pickTab(next: string)
     tab = next
-    pages = 1
   action search(v: string)
     q = v
-    pages = 1
   action clearSearch
     q = ""
-    pages = 1
-  action more
-    pages = pages + 1
+  action loadMore
+    if fresh and lib.hasMore and not pending(more)
+      moreKey = `${tab}|${q}|${epoch}`
+      send more = moreMaterials(tab, q, epoch)
   action retry
-    refresh lib
-  action emptyOrRetry
-    if lib.state == "error"
-      refresh lib
-    else if lib.action == "link"
+    epoch = epoch + 1
+  action reload
+    if loaded
+      epoch = epoch + 1
+  action emptyAction
+    if lib.action == "link"
       open("/materials/link")
+    else if lib.action == "browse"
+      webUrl = lib.webUrl
+      openURL(lib.appUrl, "opener")
+  action opened(result: string)
+    if result == "failed"
+      openURL(webUrl)
   action ask(kind: string, id: string, title: string, askTitle: string, done: string)
     aimedKind = kind
     aimedId = id
@@ -65,11 +83,13 @@ component MaterialsHome
       toast = aimedDone
     else
       toast = removeError
+    epoch = epoch + 1
   action undo
     send restored = restoreMaterial(undoKind, undoId)
     toast = ""
   action afterRestore
     toast = ""
+    epoch = epoch + 1
   action hideToast
     toast = ""
   task dismiss when toast != "" key=toast
@@ -87,7 +107,7 @@ component MaterialsHome
           button role="radio" aria-checked=(tab == t) press=pickTab(t) testId=`tab-${t}` flex=1 padding="8px 0" class=radiusPill
             background-color=(tab == t ? "push.paper" : "transparent")
             text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel color=(tab == t ? "push.t1" : "push.t3") text-align="center"
-      MaterialsList(view=lib, loading=pending(lib), open=open, remove=ask, act=emptyOrRetry, more=more)
+      MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
       // The search dock sits under the list, as fo-mobile's glass field does.
       // exact-accept lower-list-beside-fixed
       row align-items="center" gap=8 margin="8px 16px 12px" padding="0 6px 0 16px" height=44 backgroundMaterial="thin" border-radius=22 box-shadow="push.shadow.glass"
@@ -102,6 +122,7 @@ component MaterialsHome
           if undoId != "" and removeError == "" and toast == aimedDone
             button press=undo testId="toast-undo"
               text "되돌리기" class=c1 font-weight=700 color="push.acText"
+      column id="opener" change=opened display="none"
       column id="add-menu" popover="auto" role="menu"
         button role="menuitem" press=open("/materials/link") popovertarget="add-menu" popovertargetaction="hide" testId="add-link"
           image "symbol:link"

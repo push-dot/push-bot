@@ -12,3 +12,6 @@ export const postingLinks = (postingId: string): PostingLinks => ({
 
 // Push app's job list, for the empty state's 채용공고 보기.
 export const jobsLinks = (): PostingLinks => ({ app: 'push://jobs', web: `${PUSH_WEB_URL}/jobs` })
+
+// Push app's posting list, for the materials bookmark tab's 공고 둘러보기.
+export const postingsLinks = (): PostingLinks => ({ app: 'push://postings', web: `${PUSH_WEB_URL}/postings` })

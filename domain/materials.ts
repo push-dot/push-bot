@@ -17,7 +17,7 @@ export type MaterialRow = {
   done: string
 }
 
-export type MaterialsListState = 'list' | 'empty' | 'error'
+export type MaterialsListState = 'list' | 'empty'
 
 export type MaterialsView = {
   state: MaterialsListState
@@ -25,13 +25,28 @@ export type MaterialsView = {
   body: string
   action: AddAction
   actionLabel: string
+  // The query this answer is for, so a screen can tell a stale list from the one it asked for.
+  tab: string
+  q: string
+  // Where the empty bookmark tab's 공고 둘러보기 opens; filled by the data layer.
+  appUrl: string
+  webUrl: string
   hasMore: boolean
   rows: MaterialRow[]
 }
 
 export type Fact = { label: string; value: string }
 
-export type MaterialDetailView = { found: boolean; kind: MaterialKind; id: string; title: string; openLabel: string; openUrl: string; facts: Fact[] }
+export type MaterialDetailView = {
+  found: boolean
+  kind: MaterialKind
+  id: string
+  title: string
+  openLabel: string
+  openUrl: string
+  openAppUrl: string
+  facts: Fact[]
+}
 
 export type BotChoice = { id: string; name: string; kind: string; color: string; body: string; foldDark: string; foldLight: string }
 
@@ -43,7 +58,6 @@ export const DELETE_CONFIRM = '삭제'
 export const UNDO_LABEL = '되돌리기'
 export const CITED = '경력 기록에서 쓰고 있어 지울 수 없어요'
 export const RESTORE_FAILED = '되돌리지 못했어요'
-export const LOAD_ERROR = { title: '자료를 불러오지 못했어요', body: '인터넷 연결을 확인하고 다시 시도해 주세요.', retry: '다시 시도' }
 export const SEND_PICK_HINT = '어느 Bot한테 보낼까요?'
 export const CREATE_PICK_HINT = '어느 Bot에서 만들까요?'
 export const LINK_ADD = { title: '링크 추가', submit: '추가하기' }
@@ -60,6 +74,7 @@ export const TABS: { key: MaterialTab; label: string }[] = [
 export const SECTION_LABEL: Record<MaterialSection, string> = { doc: '서류', bookmark: '북마크', link: '링크' }
 export const ADD_LABEL: Record<AddAction, string> = { link: '링크 추가', upload: '서류 올리기', browse: '공고 둘러보기' }
 
+// shortcut: 서류 올리기 (a file picker) waits for iOS verification, so its button stays hidden; add it back to ADD_LABEL's use below then.
 const EMPTY: Record<MaterialTab, { title: string; body: string; action: AddAction }> = {
   all: {
     title: '아직 자료가 없어요',
@@ -220,10 +235,8 @@ export const mergePages = (pages: MaterialsPage[]): MaterialsPage | null => {
   }
 }
 
-export const materialsView = (page: MaterialsPage | null, tab: MaterialTab, q: string, failed: boolean, now: Date): MaterialsView => {
-  const base = { title: '', body: '', action: 'link' as AddAction, actionLabel: '', hasMore: false, rows: [] }
-  if (page === null)
-    return failed ? { ...base, state: 'error', title: LOAD_ERROR.title, body: LOAD_ERROR.body, actionLabel: LOAD_ERROR.retry } : { ...base, state: 'list' }
+export const materialsView = (page: MaterialsPage, tab: MaterialTab, q: string, now: Date): MaterialsView => {
+  const base = { title: '', body: '', action: 'link' as AddAction, actionLabel: '', tab, q, appUrl: '', webUrl: '', hasMore: false, rows: [] }
   const rows = page.sections.flatMap((s): MaterialRow[] => {
     if (s.items.length === 0) return []
     const head: MaterialRow = {
@@ -258,7 +271,14 @@ export const materialsView = (page: MaterialsPage | null, tab: MaterialTab, q: s
   if (rows.length > 0) return { ...base, state: 'list', hasMore: tab !== 'all' && page.sections.some((s) => s.nextCursor !== null), rows }
   if (q.trim()) return { ...base, state: 'empty', title: searchEmptyTitle(q), body: SEARCH_EMPTY_BODY, actionLabel: '' }
   const empty = EMPTY[tab]
-  return { ...base, state: 'empty', title: empty.title, body: empty.body, action: empty.action, actionLabel: ADD_LABEL[empty.action] }
+  return {
+    ...base,
+    state: 'empty',
+    title: empty.title,
+    body: empty.body,
+    action: empty.action,
+    actionLabel: empty.action === 'upload' ? '' : ADD_LABEL[empty.action],
+  }
 }
 
 const careerOf = (min: number | null, max: number | null): string | null => {
@@ -319,9 +339,9 @@ export const detailFacts = (d: MaterialDetail, now: Date): Fact[] => {
 
 export const detailTitle = (m: Material) => (m.kind === 'link' ? m.title : materialTitle(m))
 
-export const detailView = (d: MaterialDetail | null, kind: MaterialKind, id: string, now: Date, openUrl = ''): MaterialDetailView =>
+export const detailView = (d: MaterialDetail | null, kind: MaterialKind, id: string, now: Date, openUrl = '', openAppUrl = ''): MaterialDetailView =>
   d === null
-    ? { found: false, kind, id, title: '', openLabel: '', openUrl: '', facts: [] }
+    ? { found: false, kind, id, title: '', openLabel: '', openUrl: '', openAppUrl: '', facts: [] }
     : {
         found: true,
         kind: d.kind,
@@ -329,6 +349,7 @@ export const detailView = (d: MaterialDetail | null, kind: MaterialKind, id: str
         title: detailTitle(d),
         openLabel: OPEN_LABEL[d.kind],
         openUrl: OPEN_LABEL[d.kind] === '' ? '' : openUrl,
+        openAppUrl: OPEN_LABEL[d.kind] === '' ? '' : openAppUrl,
         facts: detailFacts(d, now),
       }
 
@@ -359,4 +380,13 @@ export const fullLinkUrl = (typed: string, picked: LinkKind | null) => {
   const url = typed.trim()
   if (picked === 'github' && GITHUB_OWNER_REPO.test(url)) return `https://github.com/${url}`
   return /^https?:\/\//.test(url) ? url : `https://${url}`
+}
+
+export type LinkDraft = { full: string; kind: string; valid: boolean }
+
+// What the link sheet shows for the typed address: the address to send, the chip that is on (picked, else guessed), and whether Save is allowed.
+export const linkDraft = (typed: string, picked: string): LinkDraft => {
+  const pickedKind = picked === '' ? null : (picked as LinkKind)
+  const full = fullLinkUrl(typed, pickedKind)
+  return { full, kind: pickedKind ?? (typed.trim() ? linkKindFromUrl(typed) : ''), valid: isWebUrl(full) }
 }

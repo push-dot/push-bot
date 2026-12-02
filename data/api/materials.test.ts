@@ -46,26 +46,3 @@ describe('materials api', () => {
     expect(error).toMatchObject({ failure: { kind: 'conflict', status: 409 } })
   })
 })
-
-describe('materials api paging', () => {
-  test('a section tab follows nextCursor for the requested pages and merges items', async () => {
-    const section = (items: string[], nextCursor: string | null) => ({ section: 'doc', items: items.map((id) => ({ kind: 'link', id })), nextCursor })
-    const server = fakeServer(({ url }) =>
-      json(200, { data: { counts: { doc: 3, bookmark: 0, link: 0 }, sections: [url.includes('cursor=c1') ? section(['b'], null) : section(['a'], 'c1')] } }),
-    )
-    const { api } = createServices({ store: store(), baseUrl: BASE, fetch: server.fetch, now: () => 1 })
-    const merged = await createMaterialsApi(api).pages({ tab: 'doc' }, 3)
-    expect(merged?.sections[0]?.items.map((m) => m.id)).toEqual(['a', 'b'])
-    expect(merged?.sections[0]?.nextCursor).toBeNull()
-    expect(server.calls).toHaveLength(2)
-  })
-
-  test('the all tab loads one page', async () => {
-    const server = fakeServer(() =>
-      json(200, { data: { counts: { doc: 0, bookmark: 0, link: 0 }, sections: [{ section: 'doc', items: [], nextCursor: 'x' }] } }),
-    )
-    const { api } = createServices({ store: store(), baseUrl: BASE, fetch: server.fetch, now: () => 1 })
-    await createMaterialsApi(api).pages({ tab: 'all' }, 3)
-    expect(server.calls).toHaveLength(1)
-  })
-})

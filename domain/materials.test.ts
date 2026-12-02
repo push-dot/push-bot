@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Material, MaterialDetail, MaterialsPage } from '../data/api/contract/bot-contract'
-import { deleteCopy, detailView, fullLinkUrl, hostOf, isWebUrl, linkKindFromUrl, materialsView, searchEmptyTitle } from './materials'
+import { deleteCopy, detailView, fullLinkUrl, hostOf, isWebUrl, linkDraft, linkKindFromUrl, materialsView, searchEmptyTitle } from './materials'
 
 const now = new Date(2026, 10, 9, 15, 0)
 const iso = (m: number, d: number) => new Date(2026, m - 1, d, 15).toISOString()
@@ -50,13 +50,7 @@ const page = (items: Material[][]): MaterialsPage => ({
 
 describe('materialsView', () => {
   test('rows are section headers followed by their materials, with fo-mobile copy', () => {
-    const view = materialsView(
-      page([[file, doc], [posting('2026-11-12')], [link('https://github.com/seojun-kim', 'github.com', 'github')]]),
-      'all',
-      '',
-      false,
-      now,
-    )
+    const view = materialsView(page([[file, doc], [posting('2026-11-12')], [link('https://github.com/seojun-kim', 'github.com', 'github')]]), 'all', '', now)
     expect(view.state).toBe('list')
     expect(view.rows.map((r) => [r.type, r.title, r.sub, r.count])).toEqual([
       ['section', '서류', '', 3],
@@ -70,34 +64,29 @@ describe('materialsView', () => {
   })
 
   test('a row carries its delete question and confirmation', () => {
-    const row = materialsView(page([[file]]), 'all', '', false, now).rows[1]
+    const row = materialsView(page([[file]]), 'all', '', now).rows[1]
     expect(row).toMatchObject({ askTitle: '‘서준_이력서’를 삭제할까요?', done: '서류를 삭제했어요' })
   })
 
   test('a posting without a deadline is always open; a far deadline has no countdown', () => {
-    expect(materialsView(page([[], [posting(null)]]), 'all', '', false, now).rows[1]?.sub).toBe('공고 · 상시 채용 · 북마크 10월 30일')
-    expect(materialsView(page([[], [posting('2026-12-20')]]), 'all', '', false, now).rows[1]?.sub).toBe('공고 · 마감 12월 20일 · 북마크 10월 30일')
+    expect(materialsView(page([[], [posting(null)]]), 'all', '', now).rows[1]?.sub).toBe('공고 · 상시 채용 · 북마크 10월 30일')
+    expect(materialsView(page([[], [posting('2026-12-20')]]), 'all', '', now).rows[1]?.sub).toBe('공고 · 마감 12월 20일 · 북마크 10월 30일')
   })
 
   test('LinkedIn hosts get their own label', () => {
-    const rows = materialsView(page([[], [], [link('https://linkedin.com/in/a', 'linkedin.com', 'job')]]), 'all', '', false, now).rows
+    const rows = materialsView(page([[], [], [link('https://linkedin.com/in/a', 'linkedin.com', 'job')]]), 'all', '', now).rows
     expect(rows[1]?.sub).toBe('링크 · LinkedIn · 10월 3일 추가')
   })
 
-  test('no page: loading is an empty list, a failure offers a retry', () => {
-    expect(materialsView(null, 'all', '', false, now).state).toBe('list')
-    expect(materialsView(null, 'all', '', true, now)).toMatchObject({ state: 'error', title: '자료를 불러오지 못했어요', actionLabel: '다시 시도' })
-  })
-
   test('empty states name the next step per tab; a search shows its own copy', () => {
-    expect(materialsView(page([]), 'link', '', false, now)).toMatchObject({
+    expect(materialsView(page([]), 'link', '', now)).toMatchObject({
       state: 'empty',
       title: '저장한 링크가 없어요',
       action: 'link',
       actionLabel: '링크 추가',
     })
-    expect(materialsView(page([]), 'bookmark', '', false, now)).toMatchObject({ action: 'browse', actionLabel: '공고 둘러보기' })
-    expect(materialsView(page([]), 'all', ' 토스 ', false, now)).toMatchObject({ state: 'empty', title: '‘토스’와 맞는 자료가 없어요', actionLabel: '' })
+    expect(materialsView(page([]), 'bookmark', '', now)).toMatchObject({ action: 'browse', actionLabel: '공고 둘러보기' })
+    expect(materialsView(page([]), 'all', ' 토스 ', now)).toMatchObject({ state: 'empty', title: '‘토스’와 맞는 자료가 없어요', actionLabel: '' })
   })
 })
 
@@ -152,9 +141,10 @@ describe('detailView', () => {
 
   test('posting facts show the countdown and employment type', () => {
     const v = detailView(detail(posting('2026-11-12')), 'posting', 'p1', now)
-    expect(detailView(detail(posting('2026-11-12')), 'posting', 'p1', now, 'https://web/postings/p1')).toMatchObject({
+    expect(detailView(detail(posting('2026-11-12')), 'posting', 'p1', now, 'https://web/postings/p1', 'push://postings/p1')).toMatchObject({
       openLabel: '공고로 이동',
       openUrl: 'https://web/postings/p1',
+      openAppUrl: 'push://postings/p1',
     })
     expect(v.facts).toEqual([
       { label: '마감', value: '11월 12일 (D-3)' },
@@ -177,8 +167,32 @@ describe('detailView', () => {
 describe('paging', () => {
   test('a section tab offers more while a cursor remains; the all tab never does', () => {
     const withCursor = { ...page([[file]]), sections: page([[file]]).sections.map((s) => ({ ...s, nextCursor: 'c' })) }
-    expect(materialsView(withCursor, 'doc', '', false, now).hasMore).toBe(true)
-    expect(materialsView(withCursor, 'all', '', false, now).hasMore).toBe(false)
-    expect(materialsView(page([[file]]), 'doc', '', false, now).hasMore).toBe(false)
+    expect(materialsView(withCursor, 'doc', '', now).hasMore).toBe(true)
+    expect(materialsView(withCursor, 'all', '', now).hasMore).toBe(false)
+    expect(materialsView(page([[file]]), 'doc', '', now).hasMore).toBe(false)
+  })
+})
+
+describe('empty buttons', () => {
+  test('서류 올리기 stays hidden until the file picker is verified on iOS', () => {
+    expect(materialsView(page([]), 'all', '', now)).toMatchObject({ state: 'empty', action: 'upload', actionLabel: '' })
+    expect(materialsView(page([]), 'doc', '', now)).toMatchObject({ actionLabel: '' })
+  })
+})
+
+describe('linkDraft', () => {
+  test('guesses the kind from the address and adds https', () => {
+    expect(linkDraft('github.com/cyjoon68', '')).toEqual({ full: 'https://github.com/cyjoon68', kind: 'github', valid: true })
+    expect(linkDraft('httpbin.org', '')).toMatchObject({ full: 'https://httpbin.org', valid: true })
+  })
+
+  test('a picked kind wins and owner/repo expands for GitHub', () => {
+    expect(linkDraft('cyjoon68/push', 'github')).toEqual({ full: 'https://github.com/cyjoon68/push', kind: 'github', valid: true })
+    expect(linkDraft('seojun.dev', 'portfolio').kind).toBe('portfolio')
+  })
+
+  test('an empty or incomplete address is not valid and has no kind', () => {
+    expect(linkDraft('', '')).toMatchObject({ kind: '', valid: false })
+    expect(linkDraft('nodot', '').valid).toBe(false)
   })
 })

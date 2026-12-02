@@ -18,6 +18,10 @@ shape MaterialsView
   body: string
   action: string
   actionLabel: string
+  tab: string
+  q: string
+  appUrl: string
+  webUrl: string
   hasMore: bool
   rows: MaterialRow[]
 
@@ -25,18 +29,30 @@ keyframes breathe
   50% opacity=0.4
 
 // The body of the materials list, shared by the materials tab and the chat's material picker.
-// `act` runs the empty state's button; `send` is the row's trailing button.
+// `act` runs the empty state's button; `retry` reads the list again; `more` reads the next page.
+// `fault` is a first load that failed (nothing to show); `notice` is a refresh that failed over a list that stays.
 component MaterialsList
   props
     view: MaterialsView
     loading: bool
+    fault: bool
+    notice: bool
+    moreBusy: bool
+    moreFailed: bool
     open: action
     remove: action
     act: action
+    retry: action
     more: action
   view
     column flex=1 min-height=0 background-color="push.bg" color="push.t1"
-      if loading and view.rows.length == 0 and view.state == "list"
+      if fault
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId="materials-error"
+          text "자료를 불러오지 못했어요" class=h3 text-align="center"
+          text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
+          button press=retry testId="materials-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
+            text "다시 시도" class=c1 font-weight=700
+      else if loading
         column role="progressbar" aria-label="자료를 불러오는 중이에요" testId="materials-loading"
           row padding="18px 20px 6px"
             text "" width=40 height=12 background-color="push.fill2" class=radiusXs animation="breathe 1.6s ease-in-out infinite"
@@ -47,12 +63,6 @@ component MaterialsList
                 text "" width=w height=14 background-color="push.fill2" class=radiusXs animation="breathe 1.6s ease-in-out infinite"
                 text "" width=(w - 30) height=12 background-color="push.fill2" class=radiusXs animation="breathe 1.6s ease-in-out infinite"
               text "" width=96 height=34 background-color="push.fill2" class=radiusPill animation="breathe 1.6s ease-in-out infinite"
-      else if view.state == "error"
-        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId="materials-error"
-          text view.title class=h3 text-align="center"
-          text view.body class=b2 color="push.t3" text-align="center"
-          button press=act testId="materials-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
-            text view.actionLabel class=c1 font-weight=700
       else if view.state == "empty"
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" testId="materials-empty"
           text view.title class=h3 text-align="center" testId="materials-empty-title"
@@ -62,6 +72,12 @@ component MaterialsList
               text view.actionLabel class=c1 font-weight=700
       else
         list id="materials-list" appearance="auto" listStyle="plain" flex=1 min-height=0
+          if notice
+            section
+              row role="alert" gap=12 testId="materials-notice"
+                text "자료를 새로 읽지 못했어요" class=c1 color="push.t3" flex=1
+                button press=retry testId="materials-notice-retry"
+                  text "다시 시도" class=c1 font-weight=700 color="push.acText"
           section
             for r in view.rows key=r.key
               if r.type == "section"
@@ -79,5 +95,10 @@ component MaterialsList
           if view.hasMore
             section
               row
-                button press=more testId="materials-more"
-                  text "더 보기" class=c1 font-weight=700 color="push.acText"
+                if moreFailed
+                  text "더 불러오지 못했어요" class=c1 color="push.t3" flex=1 role="alert" testId="materials-more-error"
+                  button press=more testId="materials-more-retry"
+                    text "다시 시도" class=c1 font-weight=700 color="push.acText"
+                else
+                  button press=more disabled=moreBusy testId="materials-more"
+                    text (moreBusy ? "불러오는 중" : "더 보기") class=c1 font-weight=700 color="push.acText"
