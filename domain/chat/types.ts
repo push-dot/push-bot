@@ -1,0 +1,89 @@
+export type Awaiting = 'approval' | 'choice'
+
+export type ToolState = 'run' | 'ok' | 'err' | 'wait'
+
+export type Attachment = { kind: 'file' | 'document' | 'posting' | 'link'; id: string; title: string }
+
+export type ServerError = { code: string; message: string; details?: unknown }
+
+type Stamp = { seq: number; at: string; turn: string }
+
+type StatusFrame =
+  | { type: 'status'; text: string; phase: 'queued'; since: string; ahead: number }
+  | { type: 'status'; text: string; phase: 'thinking' | 'working'; since: string }
+  | { type: 'status'; text: string; phase: 'waiting'; since: string; for: 'answer' | 'confirm'; cardId: string }
+
+type ProgressFrame =
+  | { type: 'token'; text: string }
+  | StatusFrame
+  | {
+      type: 'tool'
+      name: string
+      state: ToolState
+      summary: string
+      target?: string
+      resultLine?: string
+      extra?: string[]
+      warning?: string
+      result?: Record<string, unknown>
+    }
+  | { type: 'a2ui'; kind: string; surfaceId: string; messages: unknown[] }
+  | { type: 'think'; seconds: number; phase: string }
+  | { type: 'file'; name: string; mime: string; fileId: string; documentId: string | null; downloadUrl: string }
+  | { type: 'notice'; text: string }
+  | { type: 'cancelled'; resumable: boolean }
+  | { type: 'done'; operation: unknown; awaiting?: Awaiting; sources?: Attachment[] }
+
+type FailureFrame = { type: 'error'; error: ServerError }
+
+export type StreamEvent = (ProgressFrame & Stamp) | (FailureFrame & Partial<Stamp>)
+
+export type StreamEventType = StreamEvent['type']
+
+export type RunNotice = { kind: 'stopped'; resumable: boolean } | { kind: 'failed'; text: string }
+
+export type ChatItem =
+  | { type: 'user'; id: string; text: string }
+  | { type: 'agentText'; id: string; text: string; sources?: Attachment[] }
+  | {
+      type: 'tool'
+      id: string
+      name: string
+      action: string
+      state: ToolState
+      target?: string
+      result?: string
+      extra?: string[]
+      warning?: string
+      error?: string
+    }
+  | { type: 'surface'; id: string; kind: string; messages: unknown[] }
+  | { type: 'think'; id: string; seconds: number }
+  | { type: 'file'; id: string; name: string; url: string }
+  | { type: 'notice'; id: string; notice: RunNotice }
+  | { type: 'worked'; id: string; seconds: number }
+  | { type: 'error'; id: string; code: string; message: string; details?: unknown }
+
+export type RunStatus = { text: string; ahead: number | null }
+
+export type Run =
+  | { phase: 'idle'; interrupted: boolean }
+  | { phase: 'running'; startedAt: number; status: RunStatus | null; waitingOn: string | null; after: string | null }
+  | { phase: 'awaiting'; awaiting: Awaiting; surfaceId: string | null }
+
+export type Link =
+  | { phase: 'closed' }
+  | { phase: 'reload' }
+  | { phase: 'open'; turn: string | null; seq: number | null; retries: number }
+  | { phase: 'resume'; turn: string | null; seq: number; retries: number; delayMs: number; refresh: boolean }
+
+export type ChatState = { items: ChatItem[]; run: Run; link: Link }
+
+export type CloseReason = { kind: 'ended' } | { kind: 'idle' } | { kind: 'unauthorized' } | { kind: 'rejected'; error: ServerError }
+
+export type ChatAction =
+  | { type: 'send'; id: string; text: string; at: number }
+  | { type: 'follow'; turn: string | null; after: number | null; at: number }
+  | { type: 'frame'; event: StreamEvent }
+  | { type: 'closed'; reason: CloseReason }
+  | { type: 'stopped'; resumable: boolean }
