@@ -84,7 +84,7 @@ component BotAllowedSheet
             column flex=1 min-width=0 gap=2
               text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
               text s.line class=c1 color="push.t3"
-            button press=revoke(s.host) aria-label=`${s.host} 허용 해제` testId=`revoke-${s.id}` padding="6px 14px" border-radius=12 background-color="push.fill"
+            button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=`${s.host} 허용 해제` testId=`revoke-${s.id}` padding="6px 14px" border-radius=12 background-color="push.fill"
               text "허용 해제" class=b2 font-weight=600
       dialog id="allowed-error" role="alertdialog" aria-label=errTitle
         text errBody
@@ -162,7 +162,7 @@ component BotSchedulesSheet
             text "할 일" class=c1 font-weight=700 color="push.t3"
             row flex-wrap="wrap" gap=8
               for t in ["새 공고 3개 찾아 줘", "북마크한 공고 중 마감 임박한 공고 정리해 줘", "지원 현황 정리해 줘"] key=t
-                button press=preset(t) aria-pressed=(prompt == t) padding="8px 12px" border-radius=999 background-color=(prompt == t ? "push.acSoft" : "push.fill") testId=`preset-${t}`
+                button appearance="none" color="push.t1" text-align="left" press=preset(t) aria-pressed=(prompt == t) padding="8px 12px" border-radius=999 background-color=(prompt == t ? "push.acSoft" : "push.fill") testId=`preset-${t}`
                   text t class=c1
             input value=prompt input=setPrompt placeholder="예: 새 공고 3개 찾아 줘" aria-label="할 일" maxlength=500 testId="schedule-prompt" padding="12px" border-radius=12 background-color="push.fill"
             text "언제" class=c1 font-weight=700 color="push.t3" margin-top=8
@@ -205,7 +205,7 @@ component BotSchedulesSheet
                 if s.error != ""
                   text s.error class=c1 color="push.red"
               input type="checkbox" switch checked=s.enabled change=toggle(s.id) aria-label=s.prompt testId=`schedule-toggle-${s.id}`
-              button press=remove(s.id) padding="6px 14px" border-radius=12 background-color="push.fill" testId=`schedule-delete-${s.id}`
+              button appearance="none" color="push.t1" text-align="left" press=remove(s.id) padding="6px 14px" border-radius=12 background-color="push.fill" testId=`schedule-delete-${s.id}`
                 text "삭제" class=b2 font-weight=600
         button press=startAdd buttonStyle="filled" testId="schedule-add"
           text "새로 예약하기"

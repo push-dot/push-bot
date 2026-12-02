@@ -27,11 +27,13 @@ test "the row menu: a company bot gets five actions and the Push Bot two"
   answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "limitFull": false, "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}]}
   clock data
+  answer source markBotRead with {"ok": true, "code": "", "title": "", "body": ""}
   tap "bot-b2" contextmenu
   expect tree has "menu-profile"
   expect tree has "menu-delete"
   expect text "menu-mute" == "알림 켜기"
   tap "menu-read"
+  clock data
   clock settle
   tap "hero" contextmenu
   clock settle

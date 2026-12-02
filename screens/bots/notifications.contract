@@ -37,8 +37,8 @@ component BotNotifications
           for n in data.rows key=n.id
             if n.groupStart
               text n.group class=c1 font-weight=700 color="push.t3" padding="22px 24px 8px"
-            button press=tap(n.id, n.unread, n.targetKind, n.targetId, n.appUrl, n.webUrl) aria-label=n.a11y testId=`notification-${n.id}` display="flex" flex-direction="row" align-items="flex-start" gap=14 padding="14px 20px" width="100%"
-              column flex=1 min-width=0 gap=4
+            button appearance="none" press=tap(n.id, n.unread, n.targetKind, n.targetId, n.appUrl, n.webUrl) aria-label=n.a11y testId=`notification-${n.id}` display="flex" flex-direction="row" align-items="flex-start" gap=14 padding="14px 20px" width="100%" text-align="left"
+              column flex=1 min-width=0 gap=4 align-items="stretch"
                 row gap=8
                   text n.title class=c1 font-weight=600 color="push.t3" flex=1
                   text n.time class=c2 color="push.t3"

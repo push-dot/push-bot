@@ -93,10 +93,10 @@ component NewBot
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       header display="flex" align-items="center" gap=8 padding="14px 16px 4px"
         if organizing
-          button press=unorganize aria-label="뒤로" testId="new-back" width=44 height=44 border-radius=22 background-color="push.fill"
+          button appearance="none" color="push.t1" text-align="left" press=unorganize aria-label="뒤로" testId="new-back" padding=10 border-radius=999 background-color="push.fill"
             image "symbol:back"
         else
-          button id="close" press=back disabled=creating aria-label="닫기" testId="new-close" width=44 height=44 border-radius=22 background-color="push.fill"
+          button id="close" press=back disabled=creating aria-label="닫기" testId="new-close" padding=10 border-radius=999 background-color="push.fill"
             image "symbol:close"
         text (organizing ? "Bot 삭제" : "Bot 만들기") role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="new-title"
         column width=44
@@ -109,7 +109,7 @@ component NewBot
               column flex=1 min-width=0
                 text r.name class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
                 text r.time class=c1 color="push.t3"
-              button press=removeBot(r.id) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` padding="6px 14px" border-radius=12 background-color="push.fill"
+              button appearance="none" color="push.t1" text-align="left" press=removeBot(r.id) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` padding="6px 14px" border-radius=12 background-color="push.fill"
                 text "삭제" class=b2 font-weight=600 color="push.red"
       else if limited
         column flex=1 min-height=0 padding="28px 20px 20px" gap=10 testId="limit-view"
@@ -136,7 +136,7 @@ component NewBot
       else if searching
         scroll flex=1 min-height=0 testId="posting-search-results"
           if q != "" and found.isLink and found.linkStatus == "found"
-            button press=choose(found.link.postingId, found.link.company, found.link.title) testId="link-result" margin="8px 16px 0" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" gap=2
+            button appearance="none" color="push.t1" text-align="left" press=choose(found.link.postingId, found.link.company, found.link.title) testId="link-result" margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" gap=2
               text found.link.line class=b1 font-weight=600 line-clamp=2
               text found.link.meta class=c1 color="push.t3"
               text found.link.host class=c1 color="push.t3"
@@ -150,7 +150,7 @@ component NewBot
             text "잠시 후 다시 시도해 주세요." class=b2 color="push.t3" text-align="center" padding="40px 32px 28px" testId="link-retry"
           else if q != "" and not found.isLink
             for r in found.rows key=r.postingId
-              button press=choose(r.postingId, r.company, r.title) testId=`posting-${r.postingId}` margin="8px 16px 0" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" gap=2
+              button appearance="none" color="push.t1" text-align="left" press=choose(r.postingId, r.company, r.title) testId=`posting-${r.postingId}` margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" gap=2
                 text r.line class=b1 font-weight=600
                 text r.meta class=c1 color="push.t3"
             if found.empty and not waiting
@@ -159,15 +159,15 @@ component NewBot
           row flex=1 align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 background-color="push.fill"
             image "symbol:search"
             input value=text input=type placeholder="회사, 공고, 링크로 찾아보세요" aria-label="회사, 공고, 링크로 찾아보세요" flex=1 min-width=0 testId="posting-input"
-          button press=closeSearch aria-label="검색 닫기" testId="posting-close" width=44 height=44 border-radius=22 background-color="push.fill"
+          button appearance="none" color="push.t1" text-align="left" press=closeSearch aria-label="검색 닫기" testId="posting-close" padding=10 border-radius=999 background-color="push.fill"
             image "symbol:close"
       else
         scroll flex=1 min-height=0
           column align-items="center" gap=8 padding="48px 24px 0"
             Mascot(size=120, state=(creating ? "work" : "idle"), body=body, foldDark=foldDark, foldLight=foldLight, unread=false)
-            text (picked ? company : "이름") font-size=24 line-height="32px" font-weight=(picked ? 800 : 700) color=(picked ? "push.t1" : "push.t3") text-align="center" testId="preview-name"
+            text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) color=(picked ? "push.t1" : "push.t3") text-align="center" testId="preview-name"
             if picked
-              text title color="push.t3" font-size=14 line-height="20px" text-align="center" testId="preview-sub"
+              text title color="push.t3" font-size="0.875rem" line-height="1.25rem" text-align="center" testId="preview-sub"
           row justify-content="center" gap=0 flex-wrap="wrap" margin-top=28 padding="0 16px" role="radiogroup" aria-label="Bot 색" testId="swatches"
             for s in data.swatches key=s.name
               button role="radio" aria-checked=(color == s.name) aria-label=s.a11y press=pickColor(s.name) testId=`swatch-${s.name}` width=46 height=46 display="flex" align-items="center" justify-content="center"
@@ -182,7 +182,7 @@ component NewBot
               button press=clearPosting disabled=creating aria-label="지우기" testId="posting-clear"
                 image "symbol:close"
           else
-            button press=openSearch testId="posting-field" height=44 border-radius=22 background-color="push.fill" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 16px"
+            button appearance="none" color="push.t1" text-align="left" press=openSearch testId="posting-field" height=44 border-radius=22 background-color="push.fill" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 16px"
               image "symbol:search"
               text "회사, 공고, 링크로 찾아보세요" color="push.t3" class=b1
         column padding="4px 16px 16px"

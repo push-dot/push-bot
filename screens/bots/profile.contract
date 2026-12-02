@@ -69,9 +69,9 @@ component BotProfile
         else
           column align-items="center" gap=4 padding="4px 28px 20px"
             Mascot(size=104, state="idle", body=p.body, foldDark=p.foldDark, foldLight=p.foldLight, unread=false)
-            text p.name font-size=22 line-height="30px" font-weight=800 text-align="center" margin-top=6 testId="profile-name"
+            text p.name font-size="1.375rem" line-height="1.875rem" font-weight=800 text-align="center" margin-top=6 testId="profile-name"
             if p.sub != ""
-              text p.sub color="push.t3" font-size=13 line-height="18px" text-align="center" testId="profile-sub"
+              text p.sub color="push.t3" font-size="0.8125rem" line-height="1.125rem" text-align="center" testId="profile-sub"
           for g in p.groups key=g.key
             column margin="0 20px 12px" background-color="push.bg2" border-radius=20 padding="0 16px"
               for r in g.rows key=r.id
@@ -80,30 +80,30 @@ component BotProfile
                     text r.label class=b1 flex=1
                     input type="checkbox" switch checked=(not muted) change=setNotify aria-label=r.label testId="notify-switch"
                 else if r.id == "color"
-                  link href=path("color", p.id) testId="row-color" display="flex" flex-direction="row" min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line" aria-label="Bot 색 바꾸기"
+                  link appearance="none" color="push.t1" text-align="left" href=path("color", p.id) testId="row-color" display="flex" flex-direction="row" min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line" aria-label="Bot 색 바꾸기"
                     text r.label class=b1 flex=1
                     column width=22 height=22 border-radius=11 background-color=p.body
                     image "symbol:forward-chevron"
                 else if r.id == "delete"
-                  button press=askDelete testId="row-delete" min-height=56 padding="8px 0" display="flex" flex-direction="row" align-items="center" border-top-width=1 border-top-style="solid" border-top-color="push.line"
+                  button appearance="none" color="push.t1" text-align="left" press=askDelete testId="row-delete" min-height=56 padding="8px 0" display="flex" flex-direction="row" align-items="center" border-top-width=1 border-top-style="solid" border-top-color="push.line"
                     text r.label class=b1 color="push.red" flex=1
                 else if r.id == "allowed"
-                  link href=path("allowed", p.id) testId="row-allowed" display="flex" flex-direction="row" min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line"
+                  link appearance="none" color="push.t1" text-align="left" href=path("allowed", p.id) testId="row-allowed" display="flex" flex-direction="row" min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line"
                     text r.label class=b1 flex=1
                     text r.value class=b2 color="push.t3"
                     image "symbol:forward-chevron"
                 else if r.id == "schedules"
-                  link href=path("schedules", p.id) testId="row-schedules" display="flex" flex-direction="row" min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line"
+                  link appearance="none" color="push.t1" text-align="left" href=path("schedules", p.id) testId="row-schedules" display="flex" flex-direction="row" min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line"
                     text r.label class=b1 flex=1
                     text r.value class=b2 color="push.t3"
                     image "symbol:forward-chevron"
                 else if r.id == "companies"
-                  link href=path("companies", p.id) testId="row-companies" display="flex" flex-direction="row" min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line"
+                  link appearance="none" color="push.t1" text-align="left" href=path("companies", p.id) testId="row-companies" display="flex" flex-direction="row" min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line"
                     text r.label class=b1 flex=1
                     text r.value class=b2 color="push.t3"
                     image "symbol:forward-chevron"
                 else if (r.id == "posting" or r.id == "fit") and p.hasPosting
-                  button press=openPosting testId=`row-${r.id}` min-height=56 padding="8px 0" display="flex" flex-direction="row" align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line"
+                  button appearance="none" color="push.t1" text-align="left" press=openPosting testId=`row-${r.id}` min-height=56 padding="8px 0" display="flex" flex-direction="row" align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line"
                     text r.label class=b1 flex=1
                     text r.value class=b2 color="push.t3"
                     image "symbol:forward-chevron"
