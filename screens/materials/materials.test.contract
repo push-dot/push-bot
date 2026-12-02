@@ -1,0 +1,4 @@
+test "the materials tab opens on its home"
+  answer source access with {"kind": "admitted"}
+  tap "tab-materials"
+  expect text "title-materials" == "자료함"

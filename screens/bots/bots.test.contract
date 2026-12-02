@@ -1,0 +1,3 @@
+test "the Bot tab opens on the Bot home"
+  answer source access with {"kind": "admitted"}
+  expect text "title-bots" == "Bot"

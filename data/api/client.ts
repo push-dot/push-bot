@@ -1,0 +1,111 @@
+import { HTTP_NO_CONTENT, HTTP_UNAUTHORIZED } from '../../domain/constants'
+import { DomainError, failureFrom, malformedFailure, networkFailure } from '../../domain/errors'
+import { isAccessExpiring } from '../../domain/session'
+import type { Refresh } from '../auth/refresher'
+import type { SessionStore } from '../auth/session-store'
+import { unwrap } from './envelope'
+
+export type FetchLike = (url: string, init: RequestInit) => Promise<Response>
+
+export type Query = Record<string, string | number | boolean | null | undefined>
+
+export type RequestOptions = {
+  query?: Query
+  body?: unknown
+  headers?: Record<string, string>
+}
+
+export type ClientDeps = {
+  baseUrl: string
+  fetch: FetchLike
+  sessions: SessionStore
+  refresh: Refresh
+  now: () => number
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>
+
+const searchOf = (query: Query = {}) => {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value))
+  }
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
+const readJson = async (res: Response): Promise<unknown> => {
+  try {
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
+export const createApiClient = (deps: ClientDeps) => {
+  const base = deps.baseUrl.replace(/\/+$/, '')
+  const urlOf = (path: string, query?: Query) => `${base}/${path.replace(/^\/+/, '')}${searchOf(query)}`
+
+  const headersOf = (token: string | undefined, options: RequestOptions) => ({
+    Accept: 'application/json',
+    ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  })
+
+  const send = async (method: string, path: string, options: RequestOptions, retried: boolean): Promise<Response> => {
+    const token = deps.sessions.load()?.accessToken
+    let res: Response
+    try {
+      res = await deps.fetch(urlOf(path, options.query), {
+        method,
+        headers: headersOf(token, options),
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      })
+    } catch (error) {
+      throw new DomainError(networkFailure(error instanceof Error ? error.message : 'network error'))
+    }
+    if (res.status === HTTP_UNAUTHORIZED && token && !retried && (await deps.refresh(token))) {
+      return send(method, path, options, true)
+    }
+    if (!res.ok) throw new DomainError(failureFrom(res.status, await readJson(res), res.statusText || 'request failed'))
+    return res
+  }
+
+  const body = async (method: string, path: string, options: RequestOptions) => {
+    const res = await send(method, path, options, false)
+    if (res.status === HTTP_NO_CONTENT) return { status: res.status, body: undefined }
+    const json = await readJson(res)
+    if (json === null) throw new DomainError(malformedFailure(res.status))
+    return { status: res.status, body: json }
+  }
+
+  const data = async <T>(method: string, path: string, options: RequestOptions = {}): Promise<T> => {
+    const reply = await body(method, path, options)
+    return reply.body === undefined ? (undefined as T) : unwrap<T>(reply.body, reply.status)
+  }
+
+  const envelope = async <E>(method: string, path: string, options: RequestOptions = {}): Promise<E> => {
+    const reply = await body(method, path, options)
+    if (reply.body === undefined) throw new DomainError(malformedFailure(reply.status))
+    return reply.body as E
+  }
+
+  const freshToken = async (): Promise<string | null> => {
+    const session = deps.sessions.load()
+    if (session === null) return null
+    if (isAccessExpiring(session, deps.now())) await deps.refresh(session.accessToken)
+    return deps.sessions.load()?.accessToken ?? null
+  }
+
+  return {
+    envelope,
+    urlOf,
+    freshToken,
+    get: <T>(path: string, options?: RequestOptions) => data<T>('GET', path, options),
+    post: <T = void>(path: string, options?: RequestOptions) => data<T>('POST', path, options),
+    patch: <T>(path: string, options?: RequestOptions) => data<T>('PATCH', path, options),
+    put: <T = void>(path: string, options?: RequestOptions) => data<T>('PUT', path, options),
+    delete: (path: string, options?: RequestOptions) => data<void>('DELETE', path, options),
+  }
+}

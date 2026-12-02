@@ -1,0 +1,89 @@
+use SignedOutScreen, WaitingScreen from "./screens/auth/gate.contract"
+use BotsScreens, ownsBots from "./screens/bots/stack.contract"
+use ChatScreens, ownsChat from "./screens/chat/stack.contract"
+use MaterialsScreens, ownsMaterials from "./screens/materials/stack.contract"
+use ApplicationsScreens, ownsApplications from "./screens/applications/stack.contract"
+use MeScreens, ownsMe from "./screens/me/stack.contract"
+
+font "Noto Sans KR"
+  400 = "assets/fonts/NotoSansKR-Regular.ttf"
+  500 = "assets/fonts/NotoSansKR-Medium.ttf"
+  600 = "assets/fonts/NotoSansKR-SemiBold.ttf"
+  700 = "assets/fonts/NotoSansKR-Bold.ttf"
+  800 = "assets/fonts/NotoSansKR-ExtraBold.ttf"
+
+enum AccessKind
+  "signedOut"
+  "waiting"
+  "admitted"
+
+shape Access
+  kind: AccessKind
+
+// Each folder owns its route lines below and lists them in its own owns<Feature> (screens/<feature>/stack.contract).
+routes nav
+  tab bots "/"
+    newBot "/new-bot"
+    botProfile "/bots/:botId/profile"
+    companies "/companies"
+    notifications "/notifications"
+    chat "/bots/:botId"
+  tab materials "/materials"
+    material "/materials/:kind/:id"
+  tab applications "/applications"
+  tab me "/me"
+    profileSection "/me/profile/:section"
+    plan "/me/plan"
+    usage "/me/usage"
+    memory "/me/memory"
+    settings "/me/settings"
+
+component PushBot
+  resource access = access() as shape Access
+  // The one path for a session change: screens call sessionChanged after sign-in or sign-out;
+  // the watch also catches a refresh the server refused. Leaving "admitted" unmounts every tab.
+  task sessionWatch when access.kind != "signedOut"
+    every(5000, sessionChanged)
+  task resetOnLeave when access.kind != "admitted"
+    after(1, resetNavigation)
+  action sessionChanged
+    refresh access
+  action resetNavigation
+    nav = go(nav, "/")
+  action pick(name: string)
+    nav = select(nav, name)
+  view
+    main navigationKey=`${top(nav).id}` testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column"
+      if access.kind == "admitted"
+        column flex=1 min-height=0 position="relative"
+          for t in nav.tabs key=t.name
+            column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
+              for e in t.stack key=e.id
+                column navigationKey=`${e.id}` position="absolute" inset=0 display="flex" flex-direction="column"
+                  if ownsChat(e.name)
+                    ChatScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged)
+                  else if ownsBots(e.name)
+                    BotsScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged)
+                  else if ownsMaterials(e.name)
+                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, sessionChanged=sessionChanged)
+                  else if ownsApplications(e.name)
+                    ApplicationsScreens(route=e.name, sessionChanged=sessionChanged)
+                  else if ownsMe(e.name)
+                    MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged)
+      else if access.kind == "waiting"
+        WaitingScreen(sessionChanged=sessionChanged)
+      else
+        SignedOutScreen(sessionChanged=sessionChanged)
+      row role="tablist" testId="tabs" display=(access.kind == "admitted" ? "flex" : "none")
+        button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 color=(nav.tab == "bots" ? "push.acText" : "push.t1")
+          image "symbol:messages"
+          text "Bot"
+        button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 color=(nav.tab == "materials" ? "push.acText" : "push.t1")
+          image "symbol:document"
+          text "자료함"
+        button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 color=(nav.tab == "applications" ? "push.acText" : "push.t1")
+          image "symbol:article"
+          text "지원함"
+        button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 color=(nav.tab == "me" ? "push.acText" : "push.t1")
+          image "symbol:person"
+          text "나"

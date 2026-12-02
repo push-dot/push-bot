@@ -1,0 +1,101 @@
+import { expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pinnedCommit, withLock } from './exact-checkout'
+import { pickTypes } from './sync-contract'
+import { formaBody, shadowLines, stylesBody } from './sync-tokens'
+
+test('the pinned Exact commit is read from the generated launcher', () => {
+  expect(pinnedCommit(`const seed = "../exact";\nconst commit = "${'a'.repeat(40)}";\n`)).toBe('a'.repeat(40))
+  expect(() => pinnedCommit('const commit = "main";')).toThrow()
+})
+
+test('picking types keeps their doc comments, their continuation lines and the imports they use', () => {
+  const source = [
+    "import type { A2uiFrame } from './a2ui'",
+    "import type { Unused } from './other'",
+    '',
+    "export type Keep = 'a' | 'b'",
+    '/** The frames. */',
+    'export type Frames = (',
+    '  | A2uiFrame',
+    ') & { seq?: number }',
+    "export type Drop = 'c'",
+  ].join('\n')
+  expect(pickTypes(source, ['Keep', 'Frames'])).toBe(
+    [
+      "import type { A2uiFrame } from './a2ui'",
+      '',
+      "export type Keep = 'a' | 'b'",
+      '',
+      '/** The frames. */',
+      'export type Frames = (',
+      '  | A2uiFrame',
+      ') & { seq?: number }',
+      '',
+    ].join('\n'),
+  )
+})
+
+test('design tokens become forma colors, lengths, shadows and Contract styles', () => {
+  const tokens = {
+    colors: {
+      light: { ac: '#5B4CF0', bg: '#FFFFFF', red: '#C9302C', toastShadow: '0 12px 30px rgba(0,0,0,.2)' },
+      dark: { ac: '#6B5BFA', bg: '#0F1012', red: '#C9302C', toastShadow: '0 12px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08)' },
+    },
+    typography: { h1: { fontSize: 26, lineHeight: 36, fontWeight: 800, letterSpacing: -0.03 } },
+    largeText: { h1: { fontSize: 34, lineHeight: 44 } },
+    spacing: { 1: 4 },
+    radius: { card: 20 },
+    shadows: { light: { pop: '0 8px 28px rgba(22,25,29,.10)' }, dark: { pop: '0 8px 28px rgba(0,0,0,.5)' } },
+  }
+  const mobile = [
+    "export const bubbleFill = { light: '#E1E4E8', dark: palette.dark.bg } as const",
+    "export const scrimPill = 'rgba(28,28,30,.72)'",
+    "export const paperShadow = { ring: 'rgba(0,0,0,0.06) 0px 0px 0px 1px' } as const",
+  ].join('\n')
+  expect(formaBody(tokens, mobile).split('\n')).toEqual([
+    'forma push',
+    '',
+    'theme',
+    '  AccentColor = light-dark(#5B4CF0, #6B5BFA)',
+    '  push.ac = light-dark(#5B4CF0, #6B5BFA)',
+    '  push.bg = light-dark(#FFFFFF, #0F1012)',
+    '  push.red = #C9302C  scheme=fixed',
+    '  push.bubbleFill = light-dark(#E1E4E8, #0F1012)',
+    '  push.scrimPill = rgba(28,28,30,.72)  scheme=fixed',
+    '  push.sp1: length = 4px',
+    '  push.shadow.pop.c0 = light-dark(rgba(22,25,29,.10), rgba(0,0,0,.5))',
+    '  push.shadow.pop: box-shadow = 0 8px 28px push.shadow.pop.c0',
+    '  push.shadow.toast.c0 = light-dark(rgba(0,0,0,.2), rgba(0,0,0,.5))',
+    '  push.shadow.toast.c1 = light-dark(transparent, rgba(255,255,255,.08))',
+    '  push.shadow.toast: box-shadow = 0 12px 30px push.shadow.toast.c0, 0 0 0 1px push.shadow.toast.c1',
+    '  push.shadow.paperRing: box-shadow = 0px 0px 0px 1px rgba(0,0,0,0.06)',
+    '',
+  ])
+  expect(stylesBody(tokens)).toBe(
+    'style h1\n  font-size=26 line-height="36px" font-weight=800 letter-spacing=-0.78\n\nstyle h1Large\n  font-size=34 line-height="44px" font-weight=800 letter-spacing=-1.02\n\nstyle radiusCard\n  border-radius=20\n',
+  )
+})
+
+test('shadows whose shape changes between light and dark split into two tokens', () => {
+  expect(shadowLines('push.shadow.popWeb', '0 12px 40px rgba(16,24,40,.14)', '0 16px 48px rgba(0,0,0,.55)')).toEqual([
+    '  push.shadow.popWebLight: box-shadow = 0 12px 40px rgba(16,24,40,.14)',
+    '  push.shadow.popWebDark: box-shadow = 0 16px 48px rgba(0,0,0,.55)',
+  ])
+})
+
+test('the install lock is released after work and taken over from a dead holder', () => {
+  const lock = join(mkdtempSync(join(tmpdir(), 'exact-lock-')), '.lock')
+  expect(withLock(lock, () => 'first')).toBe('first')
+  mkdirSync(lock)
+  writeFileSync(join(lock, 'pid'), '999999')
+  expect(withLock(lock, () => 'after a crash')).toBe('after a crash')
+  expect(() =>
+    withLock(lock, () => {
+      throw new Error('boom')
+    }),
+  ).toThrow('boom')
+  expect(withLock(lock, () => 'released on error')).toBe('released on error')
+})

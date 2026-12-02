@@ -1,0 +1,20 @@
+{
+  "name": "push-bot",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "bun test",
+    "check": "bun run typecheck && bun run lint && bun run test",
+    "contract:sync": "bun scripts/sync-contract.ts",
+    "tokens:sync": "bun scripts/sync-tokens.ts",
+    "test:web": "bun exact.mjs test web app.test.contract screens/*/*.test.contract",
+    "types:check": "bun exact.mjs contract types --check app.contract"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/bun": "1.4.5",
+    "typescript": "7.0.2"
+  }
+}

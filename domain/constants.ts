@@ -1,0 +1,7 @@
+export const REFRESH_LEEWAY_MS = 60_000
+
+export const HTTP_NO_CONTENT = 204
+
+export const HTTP_UNAUTHORIZED = 401
+
+export const INVALID_RESPONSE = 'INVALID_RESPONSE'

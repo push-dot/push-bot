@@ -1,0 +1,4 @@
+test "the me tab opens on its home"
+  answer source access with {"kind": "admitted"}
+  tap "tab-me"
+  expect text "title-me" == "나"

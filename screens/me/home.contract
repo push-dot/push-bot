@@ -1,0 +1,5 @@
+use ScreenTitle from "../../components/screen-title.contract"
+
+component MeHome
+  view
+    ScreenTitle(title="나", testId="title-me")

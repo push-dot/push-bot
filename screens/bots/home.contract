@@ -1,0 +1,5 @@
+use ScreenTitle from "../../components/screen-title.contract"
+
+component BotsHome
+  view
+    ScreenTitle(title="Bot", testId="title-bots")

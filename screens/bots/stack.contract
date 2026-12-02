@@ -1,0 +1,16 @@
+use ScreenTitle from "../../components/screen-title.contract"
+use BotsHome from "./home.contract"
+
+fn ownsBots(route: string): bool = ["bots", "newBot", "botProfile", "companies", "notifications"].includes(route)
+
+component BotsScreens
+  props
+    route: string
+    sessionChanged: action
+    botId: string
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if route == "bots"
+        BotsHome()
+      else
+        ScreenTitle(title="준비 중", testId=`todo-${route}`)

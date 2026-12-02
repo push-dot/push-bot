@@ -1,0 +1,5 @@
+use ScreenTitle from "../../components/screen-title.contract"
+
+component ApplicationsHome
+  view
+    ScreenTitle(title="지원함", testId="title-applications")
