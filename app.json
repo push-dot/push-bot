@@ -4,6 +4,24 @@
   "short_name": "Push Bot",
   "id": "app.push.bot",
   "start_url": "/",
+  "icons": [
+    {
+      "src": "assets/icon-1024.png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-1024-tinted.png",
+      "purpose": "monochrome"
+    }
+  ],
+  "color_scheme_dark": {
+    "icons": [
+      {
+        "src": "assets/icon-1024-dark.png",
+        "purpose": "any"
+      }
+    ]
+  },
   "display": "standalone",
   "app": {
     "id": "app.push.bot",

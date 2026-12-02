@@ -1,0 +1,72 @@
+# 출시 체크리스트
+
+체크 상태는 이 PR 기준이에요. 아래 "미완료"는 후속 PR에서 끝내요.
+
+## 1. 앱 기본 정보
+
+- [x] 앱 이름: `Push Bot` (`app.json` `name`, `app.name`)
+- [x] 번들 ID: `app.push.bot` (`app.json` `id`, `app.id`)
+- [x] 앱 아이콘: Push 앱 아이콘을 그대로 씀. 출처는 push-fe 저장소 `apps/fo-mobile/assets/icons/` 이고, 파일은 `ios-light.png`(밝은 아이콘), `ios-dark.png`(다크), `ios-tinted.png`(틴트)예요. 각각 `assets/icon-1024.png`, `assets/icon-1024-dark.png`, `assets/icon-1024-tinted.png` 로 복사했어요. Bot 전용 아이콘은 Push 앱에 따로 없어요.
+  - 밝은 아이콘: `icons` 의 `any maskable`.
+  - 다크 아이콘: `color_scheme_dark.icons` 의 `any`.
+  - 틴트 아이콘: `icons` 의 `monochrome`. Exact 문서는 iOS 틴트를 알파가 있는 monochrome PNG 로 정해요. Push 앱 틴트 파일은 불투명한 회색조 그림이라, 첫 `ios` 빌드에서 홈 화면 틴트 모드를 눈으로 확인해야 해요(미완료).
+- [ ] 버전 번호와 빌드 번호 (출시 빌드 PR에서 정해요)
+
+## 2. 권한 문구
+
+- 현재 코드는 사진, 파일, 알림, 위치, 카메라, 마이크 권한을 요청하지 않아요. 그래서 `app.json`에 권한 문구를 넣지 않았어요.
+- Push 앱 `apps/fo-mobile/app.json` 에도 `NS*UsageDescription` 문구가 없어요. Push 앱이 쓰는 expo-image-picker, expo-document-picker, expo-notifications는 플러그인 기본 문구를 써요. 그래서 복사할 원문이 없어요.
+- 권한이 필요한 기능 PR이 머지되면 그 PR에서 문구를 함께 넣어요.
+  - 파일 첨부: 사진 보관함과 파일 선택.
+  - 푸시 알림: 알림 권한.
+
+## 3. 심사와 개인정보
+
+- [x] 심사 메모 초안: `docs/release/app-review-notes.md`
+- [x] 개인정보 라벨 초안: `docs/release/privacy-label-draft.md`
+- [ ] 심사용 계정: push-dot/push-be#490 (머지 대기). 허용 목록 번호 한 개와 고정 인증번호를 production에만 켜요.
+- [ ] 개인정보 처리방침 URL (https)
+- [ ] 지원 URL
+- [ ] 계정 삭제 경로 실제 기기 확인
+- [ ] 구독 해지 안내 실제 기기 확인
+
+## 4. iOS 검증 게이트 G1~G8
+
+웹(Chromium headless) 검증 결과와 iOS 시뮬레이터·실기기 결과를 나눠 적어요. iOS 결과는 아직 없어요.
+
+| # | 확인 항목 | 웹 검증 | iOS |
+|---|---|---|---|
+| G1 | POST SSE 스트리밍 (Bearer, JSON 본문) | 됨 | 미검증 |
+| G2 | `GET stream?after=` 이어받기 | 미검증 | 미검증 |
+| G3 | `secret.keep` Keychain 왕복 | 됨 (web은 localStorage라 보안 아님) | 미검증 |
+| G4 | 푸시 토큰 (APNs를 Expo 토큰으로 바꿀 수 있는지) | 미검증 | 미검증 |
+| G5 | `@exact/purchases` 샌드박스 구매, JWS 얻기 | 미검증 | 미검증 |
+| G6 | `push://postings/<id>` 열기 성공 여부 | 미검증 | 미검증 |
+| G7 | multipart 업로드 (`exactBodyFrom`) | 미검증 | 미검증 |
+| G8 | 스트리밍 마크다운 (20회/초 갱신, 표 제외) | 됨 (표는 안 됨) | 미검증 |
+
+G1이 "안 됨"이면 채팅 송신 방식을 바꿔요.
+
+## 5. TestFlight
+
+- [ ] App Store Connect에 앱 `Push Bot`, 번들 `app.push.bot` 을 만들어요.
+- [ ] 릴리스 빌드를 만들고 TestFlight에 올려요. 절차는 출시 빌드 PR에서 정해요.
+- [ ] 외부 테스트 1회
+
+## 6. 상품 등록 (App Store Connect)
+
+가격은 Push 앱과 같게 맞춰요.
+
+- [ ] 구독 그룹 1개
+- [ ] `push.bot.pro.monthly` (자동 갱신 구독, 월간)
+- [ ] `push.bot.ultra.monthly` (자동 갱신 구독, 월간)
+- [ ] `push.bot.credits.topup` (소모성 충전)
+- [ ] App Store Server Notifications URL (push-be 쪽 엔드포인트)
+- [ ] push-be `APPLE_BUNDLE_IDS` 에 `app.push.bot` 추가
+
+## 7. 제출 직전
+
+- [ ] `bun run check`, `bun run test:web`, `bun run types:check` 통과
+- [ ] 스크린샷 (Push 앱과 나란히 비교) 최신화
+- [ ] 개인정보 라벨을 실제 빌드 기준으로 다시 대조
+- [ ] 심사 메모의 전화번호와 인증번호를 App Store Connect 메모 칸에만 입력 (저장소에 적지 않아요)
