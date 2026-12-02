@@ -17,7 +17,7 @@ bun install
 bun scripts/exact-checkout.ts install   # ~/.cache/push-bot/exact/<커밋> 에 고정 커밋을 받고 web setup, .exact/checkout 링크
 bun run test:web                        # app.test.contract 와 screens/*/*.test.contract 를 web 호스트에서 실행
 bun exact.mjs web                       # 개발 서버 http://127.0.0.1:8765/
-bun run check                           # 타입 검사, 린트, 단위 테스트
+bun run check                           # app.contract.d.ts 만들기, 타입 검사, 린트, 단위 테스트
 ```
 
 - Exact는 커밋마다 따로 받아요(`~/.cache/push-bot/exact/<커밋>`). 같은 커밋을 쓰는 worktree는 한 디렉터리를 같이 쓰고, 다른 커밋은 다른 디렉터리를 써요. 받는 동안에는 `~/.cache/push-bot/exact/.lock` 잠금을 걸어서 여러 worktree가 동시에 `install` 해도 한 번만 받아요. 한 worktree가 `bump` 해도 다른 worktree의 링크는 그대로예요.
@@ -40,7 +40,7 @@ app.contract            루트: 글꼴, 라우트 선언, 로그인 게이트, �
 app.ts                  grants, 기능별 sources 를 펼쳐 모으기만 함
 app.forma               색·간격·그림자 토큰 (scripts/sync-tokens.ts 가 생성)
 app.test.contract       게이트·탭 전환·세션 종료 테스트
-app.contract.d.ts       Contract 가 만든 소스 타입. CI의 tsc 가 app.ts 를 검사하려고 커밋해요
+app.contract.d.ts       Contract 가 만든 소스 타입. 생성물이라 커밋하지 않아요(.gitignore). `bun run types` 가 만들어요
 assets/fonts/           Noto Sans KR (fo-mobile 과 같은 파일, OFL)
 assets/icon-1024*.png   앱 아이콘 (밝음, 다크, 틴트). Push 앱 아이콘과 같은 파일
 docs/release/           출시 문서: 심사 메모, 개인정보 라벨 초안, 체크리스트
@@ -226,8 +226,9 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 | 무엇 | 어디서 | 명령 |
 |---|---|---|
 | 도메인·데이터·스크립트 단위 테스트 | 로컬, CI | `bun test` |
-| 타입 검사 (`app.ts`, `screens/*/sources.ts`, `domain`, `data`, `scripts`, `tests`) | 로컬, CI | `bun run typecheck` |
-| `app.contract.d.ts` 가 Contract 와 맞는지 | 로컬 | `bun run types:check` |
+| 타입 검사 (`app.ts`, `screens/*/sources.ts`, `domain`, `data`, `scripts`, `tests`). `app.contract.d.ts` 가 없으면 만드는 법을 알리고 멈춰요 | 로컬, CI | `bun run typecheck` |
+| `app.contract.d.ts` 만들기. `check` 와 CI 가 tsc 앞에서 먼저 실행해요 | 로컬, CI | `bun run types` |
+| 만든 `app.contract.d.ts` 가 Contract 와 맞는지 | 로컬 | `bun run types:check` |
 | 린트·포맷 (Biome) | 로컬, CI | `bun run lint` |
 | 시크릿 검사 (gitleaks) | CI | `.github/workflows/ci.yml` |
 | 브랜치·PR 제목 형식 | CI | `.github/workflows/ci.yml` |
@@ -244,4 +245,5 @@ CI에 넣지 않은 것과 이유:
 - 기본 브랜치는 `develop`, 릴리스는 `main` 이에요.
 - 브랜치 `feat|fix|refactor|chore|docs|test/<kebab-summary>`, 커밋과 PR 제목 `type(scope): english summary`.
 - 공개 저장소예요. 토큰, 키, 인증서를 커밋하지 마세요.
-- `app.contract.d.ts` 는 생성 파일이에요. 충돌이 나면 손으로 고치지 말고 rebase 뒤 `bun exact.mjs contract build app.contract` 로 다시 만들어 커밋해요.
+- `app.contract.d.ts` 는 생성 파일이라 저장소에 없어요(.gitignore). 커밋하지 말고, 충돌도 나지 않아요. `bun run check` 가 먼저 `bun run types` 로 만들어요. `typecheck` 만 따로 돌릴 때는 `bun run types` 를 먼저 실행해요.
+- 이 브랜치 전에 만든 브랜치를 rebase 할 때 `app.contract.d.ts` 가 충돌하면 `git rm --cached app.contract.d.ts` 로 추적을 빼고 `git rebase --continue` 해요.

@@ -66,7 +66,7 @@ G1이 "안 됨"이면 채팅 송신 방식을 바꿔요.
 
 ## 7. 제출 직전
 
-- [ ] `bun run check`, `bun run test:web`, `bun run types:check` 통과
+- [ ] `bun run check`(먼저 `app.contract.d.ts` 를 만들어요), `bun run test:web`, `bun run types:check` 통과
 - [ ] 스크린샷 (Push 앱과 나란히 비교) 최신화
 - [ ] 개인정보 라벨을 실제 빌드 기준으로 다시 대조
 - [ ] 심사 메모의 전화번호와 인증번호를 App Store Connect 메모 칸에만 입력 (저장소에 적지 않아요)

@@ -6,3 +6,4 @@
 /.exact/
 /.env.local
 /.env
+/app.contract.d.ts
