@@ -22,7 +22,10 @@ component DocToProfileSheet
       case none
         idle = false
   view
-    column flex=1 min-height=0 padding="24px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="doc-to-profile-sheet"
+    column flex=1 min-height=0 padding="16px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="doc-to-profile-sheet"
+      row justify-content="flex-end"
+        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+          image "symbol:close"
       text "지원용 프로필로 만들까요?" role="heading" aria-level=2 class=h3 text-align="center" testId="to-profile-title"
       text "이 이력서로 지원용 프로필을 새로 만들어요. 내 프로필(기본)은 바뀌지 않아요." class=b2 color="push.t2" text-align="center" testId="to-profile-body"
       if error != ""
