@@ -27,7 +27,7 @@ bun run check                           # 타입 검사, 린트, 단위 테스�
 
 ## 구조
 
-계획서 5장의 세 계층을 따라요. 뷰는 데이터 계층을 거쳐서만 서버에 닿아요.
+세 계층으로 나눠요. 뷰는 데이터 계층을 거쳐서만 서버에 닿아요.
 
 | 계층 | 위치 | 하는 일 | 하지 않는 일 |
 |---|---|---|---|
@@ -42,6 +42,8 @@ app.forma               색·간격·그림자 토큰 (scripts/sync-tokens.ts �
 app.test.contract       게이트·탭 전환·세션 종료 테스트
 app.contract.d.ts       Contract 가 만든 소스 타입. CI의 tsc 가 app.ts 를 검사하려고 커밋해요
 assets/fonts/           Noto Sans KR (fo-mobile 과 같은 파일, OFL)
+assets/icon-1024*.png   앱 아이콘 (밝음, 다크, 틴트). Push 앱 아이콘과 같은 파일
+docs/release/           출시 문서: 심사 메모, 개인정보 라벨 초안, 체크리스트
 screens/<기능>/
   stack.contract        owns<기능>(route) 와 <기능>Screens: 이 기능의 라우트를 화면에 연결
   sources.ts            이 기능의 Contract 소스
@@ -82,7 +84,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 
 1. `screens/<기능>/<화면>.contract` 에 컴포넌트를 하나 만들어요. 파일 이름은 kebab-case, 컴포넌트 이름은 PascalCase예요.
 2. `screens/<기능>/stack.contract` 의 `<기능>Screens` 에서 `if route == "<라우트>"` 로 그 화면을 그려요. 새 라우트면 같은 파일의 `owns<기능>` 목록에도 넣어요.
-3. 라우트가 아직 없으면 `app.contract` 의 `routes nav` 에서 자기 기능 탭 아래에 한 줄 더해요. 계획서 2장의 라우트(`chat`, `botProfile`, `newBot`, `companies`, `notifications`, `material`, `profileSection`, `plan`, `usage`, `memory`, `settings`)는 이미 있어요. 매개변수 이름은 `botId`, `kind`, `id`, `section` 만 루트가 넘겨요. 다른 매개변수가 필요하면 루트를 고치기 전에 먼저 알려 주세요.
+3. 라우트가 아직 없으면 `app.contract` 의 `routes nav` 에서 자기 기능 탭 아래에 한 줄 더해요. 라우트(`chat`, `botProfile`, `newBot`, `companies`, `notifications`, `material`, `profileSection`, `plan`, `usage`, `memory`, `settings`)는 이미 있어요. 매개변수 이름은 `botId`, `kind`, `id`, `section` 만 루트가 넘겨요. 다른 매개변수가 필요하면 루트를 고치기 전에 먼저 알려 주세요.
 4. 서버 데이터가 필요하면 `data/api/<기능>.ts` 에 요청 함수를, 순수 로직은 `domain/<기능>.ts` (파일이 여럿이면 `domain/<기능>/` 폴더와 `index.ts`)에 두고 같은 이름의 `*.test.ts` 로 테스트해요. Contract가 부를 소스는 `screens/<기능>/sources.ts` 의 객체에 더해요. 소스는 `servicesFor(store)` 로 데이터 함수를 부르기만 해요. `app.ts` 는 고치지 않아요. 단, 쓰기를 답보다 먼저 보여 주려면 `screens/<기능>/sources.ts` 가 `<기능>Overlay` 를 내보내고 `app.ts` 의 `overlay` 가 그것을 이어요(Exact 는 `app.ts` 의 `overlay` 만 읽어요). 기능이 둘 이상 overlay 를 가지면 `app.ts` 에서 source 별로 나눠 불러요.
 5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun exact.mjs test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요.
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
