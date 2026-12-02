@@ -19,7 +19,11 @@ shape MeHomeData
   accessOptions: MeOption[]
   memories: string
 
+// `active` is true while the 나 tab's home is the screen showing, so coming back from the profile editor or from
+// 기본 프로필로 설정 (the materials tab) reads the role line again.
 component MeHome
+  props
+    active: bool
   resource home = meHome() as shape MeHomeData else empty()
   mutation saved as shape Reply refreshes home
   derive saveError = match saved { case some(r) => r.error, case none => "" }
@@ -27,6 +31,8 @@ component MeHome
   derive toneShown = match toneRow { case some(o) => o.label, case none => "" }
   derive accessRow = first(home.accessOptions.filter(o => o.key == home.accessKey))
   derive accessShown = match accessRow { case some(o) => o.label, case none => "" }
+  task reload when active key=active
+    after(1, reload)
   action reload
     refresh home
   action pickTone(v: string)

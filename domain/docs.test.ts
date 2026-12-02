@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { copyBody, copyTitle, copyVersionBody, deleteDocBody, displayName, previewOf, renamedFileName, titleInfo } from './docs'
+import { avatarSrc, copyBody, copyTitle, copyVersionBody, deleteDocBody, displayName, jobTenureLine, previewOf, renamedFileName, titleInfo } from './docs'
 
 describe('names', () => {
   test('a file name loses only a known extension, and the new name keeps it', () => {
@@ -75,5 +75,24 @@ describe('titleInfo', () => {
     expect(titleInfo('😀'.repeat(40))).toEqual({ count: 40, over: false })
     expect(titleInfo(`${'가'.repeat(40)} `)).toEqual({ count: 40, over: false })
     expect(titleInfo('가'.repeat(41)).over).toBe(true)
+  })
+})
+
+describe('the person on a Push document', () => {
+  test('job and years make the badge, either alone, none when unknown', () => {
+    expect(jobTenureLine('dev', 3)).toBe('개발 · 3년차')
+    expect(jobTenureLine('design', 0)).toBe('디자인 · 신입')
+    expect(jobTenureLine(null, 5)).toBe('5년차')
+    expect(jobTenureLine('dev', null)).toBe('개발')
+    expect(jobTenureLine(undefined, undefined)).toBe('')
+  })
+
+  test('a picture loads from the API origin only', () => {
+    const base = 'https://api.test/api/v1/'
+    expect(avatarSrc('/files/a.png', base)).toBe('https://api.test/files/a.png')
+    expect(avatarSrc('https://api.test/x.png', base)).toBe('https://api.test/x.png')
+    expect(avatarSrc('https://evil.test/x.png', base)).toBe('')
+    expect(avatarSrc('javascript:alert(1)', base)).toBe('')
+    expect(avatarSrc(null, base)).toBe('')
   })
 })

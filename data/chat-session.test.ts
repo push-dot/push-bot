@@ -128,7 +128,13 @@ describe('chat sessions', () => {
       method: 'POST',
       body: { text: '검토해 줘', attachments: [{ kind: 'document', id: 'd1' }] },
     })
-    expect(streams[0]?.headers).toMatchObject({ Authorization: 'Bearer old', 'X-Client-App': 'push-bot', 'A2UI-Version': '1.0', 'Idempotency-Key': 'key-1' })
+    expect(streams[0]?.headers).toMatchObject({
+      Authorization: 'Bearer old',
+      'X-Client-App': 'push-bot',
+      'A2UI-Version': '1.0',
+      'Idempotency-Key': 'key-1',
+      'Content-Type': 'application/json',
+    })
     expect(stage.peek('b1')).toEqual([])
     const push = streams[0]?.push ?? (() => sent)
     push(frame({ type: 'token', text: '좋아요, ' }, 1))
@@ -139,6 +145,7 @@ describe('chat sessions', () => {
     expect(streams[1]?.url).toBe(`${BASE}/bots/b1/stream?after=2`)
     expect(streams[1]?.headers['A2UI-Version']).toBe('1.0')
     expect(streams[1]?.headers['Idempotency-Key']).toBeUndefined()
+    expect(streams[1]?.headers['Content-Type']).toBeUndefined()
     expect(streams[1]?.push(frame({ type: 'done', operation: null }, 3))).toMatchObject({ link: 'closed', running: false })
     chats.send('b1', '하나 더')
     void chats.thread('b1', 3)

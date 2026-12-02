@@ -69,3 +69,19 @@ fo-mobile은 web 호스트가 없어서 같은 화면을 띄워 찍지 못했어
 | ![](doc-posting-light.png) | ![](doc-posting-dark.png) | ![](doc-setbase-light.png) |
 
 파일 종이는 이름과 버튼이 먼저 보이고 종이 자리에 스켈레톤이 떠요(fo-mobile `Skeleton`). 초안을 읽지 못한 것은 둘로 나눠요: 서버가 읽을 수 없다고 한 파일(400, 422)은 "미리보기는 곧 볼 수 있어요", 그 밖의 실패는 "미리보기를 불러오지 못했어요"와 다시 시도예요.
+
+## Push 문서의 아바타와 배지 (`doc-viewer.contract` 의 `DocAvatar`, `DocBadge`)
+
+fo-mobile `screens/my/push-doc-screen.tsx` (9d2047a4)의 머리 부분을 그대로 옮겼어요. 사진·이름·직무는 `GET me/profile` 에서 읽어요.
+
+![](doc-profile-avatar-light.png)
+
+| 요소 | fo-mobile | push-bot |
+|---|---|---|
+| 아바타 | `Avatar` `PUSH_DOC_AVATAR` 84, 원. 사진이 없으면 `t1` 바탕에 `bg` 첫 글자(크기 × 0.36, 700) | `DocAvatar(size=84)` 같은 값. 사진 주소는 API 출처만 읽고(`avatarSrc`, fo-mobile `absoluteUrl`) 아니면 첫 글자 |
+| 이름 | `h1`, 위 `PROFILE_NAME_TOP` 6 | `h1`, 위 6 |
+| 소개 줄 | `b2` `t2` 가운데 | 같음 |
+| 배지 | `Badge`: `c2` 700 `t2`, `fill`, 높이 22, 가로 7, `xs`. 직무·연차(`jobTenureLine`, "개발 · 3년차"), 공고가 없으면 `지원용 프로필`(`hubBadge`) | `DocBadge` 같은 값. `jobTenureLine` 은 `domain/docs.ts` 에 직무 이름표와 `신입`/`N년차` 규칙을 옮겼어요 |
+| 간격 | 아바타·이름·소개·배지 `spacing[2]` 8, 배지 위 `spacing[1]` 4 | 같음 |
+
+fo-mobile 쪽 스크린샷은 못 찍었어요(dev client라 web으로 못 띄워요). 배지에서 "공고 배지"는 공고가 없는 문서의 `지원용 프로필` 배지와 직무·연차 배지 둘이에요.

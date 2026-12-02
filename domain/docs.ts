@@ -225,6 +225,34 @@ export const bodyOf = (content: unknown, blocks: { text: string }[] = []): DocBo
 
 // ---- what a screen draws ----
 
+// fo-mobile JOB_CATEGORIES (push-fe api-client labels) and tenureLabel, for the badge under a Push document's name.
+const JOB_LABELS: Record<string, string> = {
+  dev: '개발',
+  data: '데이터',
+  design: '디자인',
+  plan: '기획',
+  marketing: '마케팅',
+  sales: '영업',
+  hr: '인사',
+  ops: '경영지원',
+}
+export const jobTenureLine = (category: string | null | undefined, years: number | null | undefined) =>
+  [JOB_LABELS[category ?? ''] ?? '', years == null ? '' : years <= 0 ? '신입' : `${years}년차`].filter(Boolean).join(' · ')
+
+// fo-mobile absoluteUrl: a picture off the API origin is another person's choice and is not loaded.
+export const avatarSrc = (url: string | null | undefined, apiBase: string): string => {
+  if (!url) return ''
+  try {
+    const base = new URL(apiBase)
+    const resolved = new URL(url, base)
+    return (resolved.protocol === 'http:' || resolved.protocol === 'https:') && resolved.origin === base.origin ? resolved.href : ''
+  } catch {
+    return ''
+  }
+}
+
+export type DocWho = { name: string; avatar: string; jobLine: string }
+
 export type DocView = {
   found: boolean
   kind: string
@@ -241,13 +269,28 @@ export type DocView = {
   postingWeb: string
   making: boolean
   name: string
+  // The person's picture (empty: their first letter shows) and the job and years badge.
+  avatar: string
+  jobLine: string
   headline: string
   intro: string
   careers: ProfileCareer[]
   skills: string[]
 }
 
-const noBody = { hasPosting: false, postingApp: '', postingWeb: '', making: false, name: '', headline: '', intro: '', careers: [], skills: [] }
+const noBody = {
+  hasPosting: false,
+  postingApp: '',
+  postingWeb: '',
+  making: false,
+  name: '',
+  avatar: '',
+  jobLine: '',
+  headline: '',
+  intro: '',
+  careers: [],
+  skills: [],
+}
 
 export const missingDoc = (kind: string, id: string): DocView => ({
   found: false,
@@ -275,7 +318,7 @@ export const documentView = (
   hasPosting: boolean,
   posting: { app: string; web: string } | null,
   making: boolean,
-  name: string,
+  who: DocWho,
   body: DocBody,
 ): DocView => ({
   found: true,
@@ -288,7 +331,9 @@ export const documentView = (
   postingApp: posting?.app ?? '',
   postingWeb: posting?.web ?? '',
   making,
-  name,
+  name: who.name,
+  avatar: who.avatar,
+  jobLine: who.jobLine,
   headline: body.headline,
   intro: body.intro,
   careers: body.careers,

@@ -160,6 +160,19 @@ test "delete: a refused delete keeps the page and says why"
   expect tree has "delete-error"
   expect tree missing "title-signed-out"
 
+test "home: the role line is read again after the profile changed and the tab comes back"
+  tap "tab-me"
+  clock data
+  expect text "me-role" == "백엔드 개발자"
+  tap "tab-bots"
+  clock settle
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "플랫폼 엔지니어", "tenure": "4년차", "plan": "PRO", "usage": "이번 달 사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  tap "tab-me"
+  clock settle
+  clock data
+  expect text "me-role" == "플랫폼 엔지니어"
+  expect text "me-tenure" == "4년차"
+
 test "profile: sections open from the profile and a career is edited and saved"
   tap "tab-me"
   clock data

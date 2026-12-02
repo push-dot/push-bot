@@ -11,6 +11,7 @@ import {
   emptyBody,
   fileView,
   jobSettled,
+  jobTenureLine,
   missingDoc,
   PUSH_DOC_ACTIONS,
   previewReply,
@@ -49,7 +50,8 @@ export const createDocsSources = () => ({
       // fo-mobile ingestState: a job that is not read yet or not settled is still being made; one that cannot be read is not waited for.
       const making = jobId !== '' && job !== null && !jobSettled(job.status)
       const body = version ? bodyOf(version.content, version.blocks) : emptyBody
-      return documentView(id, doc.title, !!doc.applicationId, posting, making, me?.displayName ?? '', {
+      const who = { name: me?.displayName ?? '', avatar: api.avatarOf(me?.avatarUrl), jobLine: jobTenureLine(me?.jobCategory, me?.tenureYears) }
+      return documentView(id, doc.title, !!doc.applicationId, posting, making, who, {
         ...body,
         headline: body.headline || me?.headline || '',
       })
