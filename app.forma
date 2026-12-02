@@ -50,3 +50,55 @@ theme
   push.bubbleChipFill = light-dark(#CFD2D5, #4C5056)
   push.iosSeparator = light-dark(rgba(118,118,128,0.06), #2A2D33)
   push.iosMaterial = light-dark(rgb(246,246,248), rgb(44,44,46))
+  push.iosSheetButtonFill = rgba(120,120,128,.14)  scheme=fixed
+  push.scrimPill = rgba(28,28,30,.72)  scheme=fixed
+  push.tile.navy = #1F3A8A  scheme=fixed
+  push.tile.indigo = #3B5BDB  scheme=fixed
+  push.tile.indigoDeep = #364FC7  scheme=fixed
+  push.tile.blue = #1971C2  scheme=fixed
+  push.tile.blueDeep = #1864AB  scheme=fixed
+  push.tile.sky = #1C7ED6  scheme=fixed
+  push.tile.cyan = #0C8599  scheme=fixed
+  push.tile.green = #2F9E44  scheme=fixed
+  push.tile.greenDeep = #2B8A3E  scheme=fixed
+  push.tile.amber = #E67700  scheme=fixed
+  push.tile.orange = #E8590C  scheme=fixed
+  push.tile.violet = #5F3DC4  scheme=fixed
+  push.tile.grape = #862E9C  scheme=fixed
+  push.tile.pink = #D6336C  scheme=fixed
+  push.tile.rose = #C2255C  scheme=fixed
+  push.tile.slate = #343A40  scheme=fixed
+  push.tile.github = #24292F  scheme=fixed
+  push.glow.ac = #6C5CF5  scheme=fixed
+  push.glow.orange = #FF8A2A  scheme=fixed
+  push.glow.green = #12A866  scheme=fixed
+  push.photo.ink = rgba(255,255,255,.92)  scheme=fixed
+  push.photo.button = rgba(255,255,255,.86)  scheme=fixed
+  push.photo.shade = rgba(0,0,0,.28)  scheme=fixed
+  push.toast.androidAction = #B3AAFF  scheme=fixed
+  push.sp1: length = 4px
+  push.sp2: length = 8px
+  push.sp3: length = 12px
+  push.sp4: length = 16px
+  push.sp5: length = 20px
+  push.sp6: length = 24px
+  push.shadow.pop.c0 = light-dark(rgba(22,25,29,.10), rgba(0,0,0,.5))
+  push.shadow.pop: box-shadow = 0 8px 28px push.shadow.pop.c0
+  push.shadow.glass.c0 = light-dark(rgba(0,0,0,.10), rgba(0,0,0,.5))
+  push.shadow.glass.c1 = light-dark(rgba(0,0,0,.06), rgba(255,255,255,.12))
+  push.shadow.glass.c2 = light-dark(rgba(255,255,255,.95), rgba(255,255,255,.16))
+  push.shadow.glass: box-shadow = 0 6px 24px push.shadow.glass.c0, 0 0 0 .5px push.shadow.glass.c1, inset 0 1px 0 push.shadow.glass.c2
+  push.shadow.icon: box-shadow = 0 6px 10px rgba(0,0,0,.18)
+  push.shadow.panel: box-shadow = 0 -4px 30px rgba(0,0,0,.12)
+  push.shadow.popWebLight: box-shadow = 0 12px 40px rgba(16,24,40,.14), 0 0 0 1px rgba(16,24,40,.05)
+  push.shadow.popWebDark: box-shadow = 0 16px 48px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08)
+  push.shadow.toast.c0 = light-dark(rgba(0,0,0,.2), rgba(0,0,0,.5))
+  push.shadow.toast.c1 = light-dark(transparent, rgba(255,255,255,.08))
+  push.shadow.toast: box-shadow = 0 12px 30px push.shadow.toast.c0, 0 0 0 1px push.shadow.toast.c1
+  push.shadow.paperRing: box-shadow = 0px 0px 0px 1px rgba(0,0,0,0.06)
+  push.shadow.paperLifted: box-shadow = 0px 0px 0px 1px rgba(0,0,0,0.06), 0px 4px 14px rgba(0,0,0,0.12)
+  push.shadow.cssSegment: box-shadow = 0 2px 8px rgba(0,0,0,.08)
+  push.shadow.cssIosPanel: box-shadow = 0 -4px 30px rgba(0,0,0,.12)
+  push.shadow.cssToast: box-shadow = 0 8px 24px rgba(0,0,0,.16)
+  push.shadow.cssBanner: box-shadow = 0 10px 30px rgba(0,0,0,.14)
+  push.shadow.cssToneToast: box-shadow = 0 10px 30px rgba(0,0,0,.18)

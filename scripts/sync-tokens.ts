@@ -10,13 +10,24 @@ const MOBILE_TOKENS = 'src/theme/tokens.ts'
 const ROOT = resolve(import.meta.dir, '..')
 
 type Mode = Record<string, string>
-type DesignTokens = {
+type Type = { fontSize: number; lineHeight: number; fontWeight: number; letterSpacing: number }
+export type DesignTokens = {
   colors: { light: Mode; dark: Mode }
-  typography: Record<string, { fontSize: number; lineHeight: number; fontWeight: number; letterSpacing: number }>
+  typography: Record<string, Type>
+  largeText?: Record<string, { fontSize: number; lineHeight: number }>
+  spacing?: Record<string, number>
   radius: Record<string, number>
+  shadows?: { light: Mode; dark: Mode }
+  tile?: Mode
+  glow?: Mode
+  photo?: Mode
+  toast?: Mode
 }
 
+export const TOKEN_PREFIX = 'push.'
+
 const COLOR = /^(#[0-9a-fA-F]{3,8}|rgba?\([^()]*\))$/
+const COLOR_IN = /(rgba?\([^()]*\)|#[0-9a-fA-F]{3,8})/
 
 const loadDesignTokens = async (): Promise<DesignTokens> => {
   const dir = mkdtempSync(join(tmpdir(), 'push-tokens-'))
@@ -39,37 +50,138 @@ export const mobilePairs = (source: string, dark: Mode): Record<string, [string,
   return pairs
 }
 
-export const TOKEN_PREFIX = 'push.'
+export const mobileStrings = (source: string): Mode =>
+  Object.fromEntries([...source.matchAll(/export const (\w+) = '([^']+)'/g)].map(([, name, value]) => [name as string, value as string]))
+
+export const mobileGroups = (source: string): Record<string, Mode> =>
+  Object.fromEntries(
+    [...source.matchAll(/export const (\w+) = \{([^{}]*)\} as const/g)]
+      .filter(([, , body]) => !/\blight:/.test(body ?? ''))
+      .map(([, name, body]) => [
+        name as string,
+        Object.fromEntries([...(body ?? '').matchAll(/(\w+): '([^']+)'/g)].map(([, k, v]) => [k as string, v as string])),
+      ]),
+  )
 
 export const tokenLine = (name: string, light: string, dark: string) =>
   light === dark ? `  ${name} = ${light}  scheme=fixed` : `  ${name} = light-dark(${light}, ${dark})`
 
-export const formaBody = (tokens: DesignTokens, mobile: Record<string, [string, string]>) => {
+const splitLayers = (shadow: string) => {
+  const layers: string[] = []
+  let depth = 0
+  let current = ''
+  for (const char of shadow) {
+    if (char === '(') depth += 1
+    if (char === ')') depth -= 1
+    if (char === ',' && depth === 0) {
+      layers.push(current.trim())
+      current = ''
+    } else current += char
+  }
+  return [...layers, current.trim()]
+}
+
+const layerParts = (layer: string) => {
+  const color = layer.match(COLOR_IN)?.[1] ?? ''
+  return { color, geometry: layer.replace(color, '').replace(/\s+/g, ' ').trim() }
+}
+
+const fixedShadow = (name: string, shadow: string) =>
+  `  ${name}: box-shadow = ${splitLayers(shadow)
+    .map(layerParts)
+    .map(({ color, geometry }) => `${geometry} ${color}`)
+    .join(', ')}`
+
+const padded = (layers: { color: string; geometry: string }[], to: { geometry: string }[]) => [
+  ...layers,
+  ...to.slice(layers.length).map(({ geometry }) => ({ geometry, color: 'transparent' })),
+]
+
+const sameShape = (a: { geometry: string }[], b: { geometry: string }[]) => a.map((l) => l.geometry).join('|') === b.map((l) => l.geometry).join('|')
+
+export const shadowLines = (name: string, light: string, dark: string = light) => {
+  let lightLayers = splitLayers(light).map(layerParts)
+  let darkLayers = splitLayers(dark).map(layerParts)
+  lightLayers = padded(lightLayers, darkLayers)
+  darkLayers = padded(darkLayers, lightLayers)
+  if (!sameShape(lightLayers, darkLayers)) return [fixedShadow(`${name}Light`, light), fixedShadow(`${name}Dark`, dark)]
+  const colors: string[] = []
+  const layers = lightLayers.map(({ color, geometry }, i) => {
+    const darkColor = darkLayers[i]?.color ?? color
+    if (color === darkColor) return `${geometry} ${color}`
+    colors.push(tokenLine(`${name}.c${i}`, color, darkColor))
+    return `${geometry} ${name}.c${i}`
+  })
+  return [...colors, `  ${name}: box-shadow = ${layers.join(', ')}`]
+}
+
+const isColor = (value: string | undefined) => COLOR.test(value ?? '')
+
+export const formaBody = (tokens: DesignTokens, mobileSource: string) => {
   const { light, dark } = tokens.colors
-  const design = Object.keys(light)
-    .filter((name) => COLOR.test(light[name] ?? '') && COLOR.test(dark[name] ?? ''))
-    .map((name) => tokenLine(TOKEN_PREFIX + name, light[name] as string, dark[name] as string))
-  const extra = Object.entries(mobile)
-    .filter(([, [l, d]]) => COLOR.test(l) && COLOR.test(d))
-    .map(([name, [l, d]]) => tokenLine(TOKEN_PREFIX + name, l, d))
-  return ['forma push', '', 'theme', tokenLine('AccentColor', light.ac as string, dark.ac as string), ...design, ...extra, ''].join('\n')
+  const named = (name: string) => TOKEN_PREFIX + name
+  const colors = Object.keys(light)
+    .filter((name) => isColor(light[name]) && isColor(dark[name]))
+    .map((name) => tokenLine(named(name), light[name] as string, dark[name] as string))
+  const colorShadows = Object.keys(light)
+    .filter((name) => !isColor(light[name]) && !isColor(dark[name]))
+    .flatMap((name) => shadowLines(named(`shadow.${name.replace(/Shadow$/, '')}`), light[name] as string, dark[name] as string))
+  const pairs = Object.entries(mobilePairs(mobileSource, dark))
+    .filter(([, [l, d]]) => isColor(l) && isColor(d))
+    .map(([name, [l, d]]) => tokenLine(named(name), l, d))
+  const singles = Object.entries(mobileStrings(mobileSource))
+    .filter(([, value]) => isColor(value))
+    .map(([name, value]) => tokenLine(named(name), value, value))
+  const groups = (['tile', 'glow', 'photo', 'toast'] as const).flatMap((group) =>
+    Object.entries(tokens[group] ?? {}).map(([name, value]) => tokenLine(named(`${group}.${name}`), value, value)),
+  )
+  const spacing = Object.entries(tokens.spacing ?? {}).map(([step, px]) => `  ${named(`sp${step}`)}: length = ${px}px`)
+  const shadows = Object.keys(tokens.shadows?.light ?? {}).flatMap((name) =>
+    shadowLines(named(`shadow.${name}`), tokens.shadows?.light[name] as string, tokens.shadows?.dark[name] as string),
+  )
+  const mobileShadows = Object.entries(mobileGroups(mobileSource))
+    .filter(([group]) => /shadow/i.test(group))
+    .flatMap(([group, values]) =>
+      Object.entries(values).flatMap(([name, value]) =>
+        shadowLines(named(`shadow.${group.replace(/shadow$/i, '')}${name[0]?.toUpperCase()}${name.slice(1)}`), value),
+      ),
+    )
+  return [
+    'forma push',
+    '',
+    'theme',
+    tokenLine('AccentColor', light.ac as string, dark.ac as string),
+    ...colors,
+    ...pairs,
+    ...singles,
+    ...groups,
+    ...spacing,
+    ...shadows,
+    ...colorShadows,
+    ...mobileShadows,
+    '',
+  ].join('\n')
 }
 
 const round = (value: number) => Math.round(value * 100) / 100
 
+const typeStyle = (name: string, fontSize: number, lineHeight: number, t: Type) =>
+  `style ${name}\n  font-size=${fontSize} line-height="${lineHeight}px" font-weight=${t.fontWeight} letter-spacing=${round(fontSize * t.letterSpacing)}\n`
+
 export const stylesBody = (tokens: DesignTokens) => {
-  const type = Object.entries(tokens.typography).map(
-    ([name, t]) =>
-      `style ${name}\n  font-size=${t.fontSize} line-height="${t.lineHeight}px" font-weight=${t.fontWeight} letter-spacing=${round(t.fontSize * t.letterSpacing)}\n`,
-  )
+  const type = Object.entries(tokens.typography).map(([name, t]) => typeStyle(name, t.fontSize, t.lineHeight, t))
+  const large = Object.entries(tokens.largeText ?? {}).flatMap(([name, l]) => {
+    const t = tokens.typography[name]
+    return t ? [typeStyle(`${name}Large`, l.fontSize, l.lineHeight, t)] : []
+  })
   const radius = Object.entries(tokens.radius).map(([name, value]) => `style radius${name[0]?.toUpperCase()}${name.slice(1)}\n  border-radius=${value}\n`)
-  return [...type, ...radius].join('\n')
+  return [...type, ...large, ...radius].join('\n')
 }
 
 if (import.meta.main) {
   const commit = pushFeCommit()
   const tokens = await loadDesignTokens()
-  const mobile = mobilePairs(showSubmodule(FO_MOBILE, MOBILE_TOKENS), tokens.colors.dark)
+  const mobile = showSubmodule(FO_MOBILE, MOBILE_TOKENS)
   const note = (file: string) =>
     `// Generated from push-fe ${file} at ${commit} by scripts/sync-tokens.ts.\n// Do not edit. Run \`bun scripts/sync-tokens.ts --write\` to generate again.\n`
   writeOrCheck([

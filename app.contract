@@ -5,6 +5,13 @@ use MaterialsScreens, ownsMaterials from "./screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./screens/applications/stack.contract"
 use MeScreens, ownsMe from "./screens/me/stack.contract"
 
+font "Noto Sans KR"
+  400 = "assets/fonts/NotoSansKR-Regular.ttf"
+  500 = "assets/fonts/NotoSansKR-Medium.ttf"
+  600 = "assets/fonts/NotoSansKR-SemiBold.ttf"
+  700 = "assets/fonts/NotoSansKR-Bold.ttf"
+  800 = "assets/fonts/NotoSansKR-ExtraBold.ttf"
+
 enum AccessKind
   "signedOut"
   "waiting"
@@ -36,7 +43,7 @@ component PushBot
   action pick(name: string)
     nav = select(nav, name)
   view
-    main navigationKey=`${top(nav).id}` testId="root" width="100%" height="100%" display="flex" flex-direction="column"
+    main navigationKey=`${top(nav).id}` testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column"
       if access.kind == "admitted"
         column flex=1 min-height=0 position="relative"
           for t in nav.tabs key=t.name
