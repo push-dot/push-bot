@@ -1,0 +1,28 @@
+{
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "Push Bot",
+  "short_name": "Push Bot",
+  "id": "app.push.bot",
+  "start_url": "/",
+  "display": "standalone",
+  "app": {
+    "id": "app.push.bot",
+    "name": "Push Bot"
+  },
+  "host": {
+    "web": {},
+    "ios": {
+      "deviceFamily": [
+        "iphone"
+      ]
+    }
+  },
+  "deploy": {
+    "store": {
+      "web": "0"
+    }
+  },
+  "env": [
+    "PUSH_BOT_ENV"
+  ]
+}
