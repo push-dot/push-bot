@@ -18,6 +18,9 @@ enum AccessKind
   "waiting"
   "admitted"
 
+shape Opened
+  path: string
+
 shape Access
   kind: AccessKind
   step: string
@@ -65,15 +68,22 @@ component PushBot
     after(1, resetNavigation)
   action sessionChanged
     refresh access
-  // A pushbot://invite/<code> link lands on the invite route whatever the access is; the code is kept and the next access read redeems it.
-  mutation kept as shape Done then afterKept
-  task keepInvite when top(nav).name == "invite"
-    after(1, keep)
-  action keep
-    send kept = keepInvite(top(nav).url)
-  action afterKept
-    nav = go(nav, "/")
-    refresh access
+  // Every pushbot:// link goes through openLink (domain/routing.ts): an invite code is kept and the next access read redeems it,
+  // anything else opens the path it names. A link that starts the app lands on its route first; the invite route hands it over.
+  mutation opened as shape Opened then afterOpened
+  task openLaunchInvite when top(nav).name == "invite"
+    after(1, openLaunch)
+  action openLaunch
+    send opened = openLink(top(nav).url)
+  action arrive(url: string)
+    send opened = openLink(url)
+  action afterOpened
+    match opened
+      case some(r)
+        nav = open(nav, r.path)
+        refresh access
+      case none
+        nav = go(nav, "/")
   action resetNavigation
     nav = go(nav, "/")
   action pick(name: string)
@@ -93,7 +103,7 @@ component PushBot
   action openInTab(url: string)
     nav = open(back(nav), url)
   view
-    main navigationKey=`${top(nav).id}` navigate=follow navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column"
+    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column"
       if access.kind == "admitted"
         column flex=1 min-height=0 position="relative"
           for t in nav.tabs key=t.name
