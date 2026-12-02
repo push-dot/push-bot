@@ -55,6 +55,7 @@ component MaterialsHome
       send more = moreMaterials(tab, q, epoch)
   action retry
     epoch = epoch + 1
+  // Coming back from a sheet or another tab reads the list again. The first showing is still loading when this runs, so it does not read twice.
   action reload
     if loaded
       epoch = epoch + 1
