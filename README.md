@@ -2,7 +2,7 @@
 
 Push 앱(fo-mobile)의 Bot 기능을 따로 떼어 낸 iOS 앱이에요. [Expo Exact](https://github.com/expo/exact)로 만들고, 번들 ID는 `app.push.bot`, 앱 이름은 "Push Bot"이에요.
 
-지금은 기반만 있어요. 로그인 게이트(로그인 전, 입장 대기, 입장 완료)와 하단 탭 4개(Bot, 자료함, 지원함, 나)가 제목만 보여 주고, 데이터 계층(API 클라이언트, 세션 저장, 토큰 갱신, SSE 매퍼)은 단위 테스트로 검증했어요.
+지금은 기반만 있어요. 로그인 게이트(로그인 전, 입장 대기, 입장 완료)와 하단 탭 4개(Bot, 자료함, 지원함, 나)가 제목만 보여 주고, 데이터 계층(API 클라이언트, 세션 저장, 토큰 갱신, `exactStream` 어댑터)은 단위 테스트로 검증했어요.
 
 ## 시작하기
 
@@ -12,13 +12,14 @@ Push 앱(fo-mobile)의 Bot 기능을 따로 떼어 낸 iOS 앱이에요. [Expo E
 curl -fsSL https://bun.sh/install | BUN_INSTALL=~/.bun-1.4.2 bash -s bun-v1.4.2
 export PATH=~/.bun-1.4.2/bin:$PATH
 bun install
-bun scripts/exact-checkout.ts install   # ~/.cache/push-bot/exact 에 고정 커밋을 받고 web setup, .exact/checkout 링크
-bun exact.mjs test web                  # app.test.contract 를 web 호스트에서 실행
+bun scripts/exact-checkout.ts install   # ~/.cache/push-bot/exact/<커밋> 에 고정 커밋을 받고 web setup, .exact/checkout 링크
+bun run test:web                        # app.test.contract 와 screens/*/*.test.contract 를 web 호스트에서 실행
 bun exact.mjs web                       # 개발 서버 http://127.0.0.1:8765/
 bun run check                           # 타입 검사, 린트, 단위 테스트
 ```
 
-- `EXACT_HOME` 으로 Exact를 받을 위치를 바꿀 수 있어요.
+- Exact는 커밋마다 따로 받아요(`~/.cache/push-bot/exact/<커밋>`). 같은 커밋을 쓰는 worktree는 한 디렉터리를 같이 쓰고, 다른 커밋은 다른 디렉터리를 써요. 받는 동안에는 `~/.cache/push-bot/exact/.lock` 잠금을 걸어서 여러 worktree가 동시에 `install` 해도 한 번만 받아요. 한 worktree가 `bump` 해도 다른 worktree의 링크는 그대로예요.
+- `EXACT_HOME` 으로 받을 위치를, `EXACT_REPO` 로 받아 올 저장소(로컬 미러 등)를 바꿀 수 있어요. 고정 커밋이 바뀐 브랜치로 옮겼으면 `install` 을 다시 실행하세요.
 - macOS에서 `contract` 명령이 처음 컴파일러를 빌드할 때 Xcode 라이선스 동의가 없으면 링크 단계에서 멈춰요. `sudo xcodebuild -license accept` 를 한 번 실행하세요.
 - staging과 production은 `PUSH_BOT_ENV` 로 고르고, 값이 없으면 staging이에요. `PUSH_BOT_ENV=production bun exact.mjs web` 처럼 쓰거나 `.env.local` 에 적어요. 빌드할 때 값이 앱에 들어가므로 시크릿은 넣지 마세요.
 
@@ -29,27 +30,31 @@ bun run check                           # 타입 검사, 린트, 단위 테스�
 | 계층 | 위치 | 하는 일 | 하지 않는 일 |
 |---|---|---|---|
 | 뷰 | `app.contract`, `screens/**`, `components/**`, `theme/**` | 화면, 상태 바인딩, 액션 | `fetch`, 저장소, 업무 규칙 |
-| 도메인 | `domain/*.ts` | 순수 함수와 타입: 세션 만료, 입장 상태, 에러 분류, 스트림 이어받기 정책 | 네트워크, 저장소, Exact API |
-| 데이터 | `data/**`, `app.ts` | API 클라이언트, 세션 저장(`secret.keep`), 토큰 갱신, `exactStream` 매퍼 | 화면 배치 |
+| 도메인 | `domain/**/*.ts` | 순수 함수와 타입: 세션 만료, 입장 상태, 에러 분류. 채팅 SSE 해석·이어받기는 `domain/chat` (feat/chat-domain) | 네트워크, 저장소, Exact API |
+| 데이터 | `data/**`, `screens/*/sources.ts`, `app.ts` | API 클라이언트, 세션 저장(`secret.keep`), 토큰 갱신, `exactStream` 어댑터, Contract 소스 연결 | 화면 배치 |
 
 ```
-app.contract            루트: 라우트, 로그인 게이트, 하단 탭
-app.ts                  grants, Contract 소스 → 데이터 계층 연결 (조립 지점)
-app.forma               색 토큰 (scripts/sync-tokens.ts 가 생성)
-app.test.contract       화면 테스트 (web 호스트)
-screens/
-  auth/                 로그인 전, 입장 대기 화면
-  bots/ chat/ materials/ applications/ me/
+app.contract            루트: 글꼴, 라우트 선언, 로그인 게이트, 하단 탭, 기능별 화면 묶음 연결
+app.ts                  grants, 기능별 sources 를 펼쳐 모으기만 함
+app.forma               색·간격·그림자 토큰 (scripts/sync-tokens.ts 가 생성)
+app.test.contract       게이트·탭 전환 테스트
+assets/fonts/           Noto Sans KR (fo-mobile 과 같은 파일, OFL)
+screens/<기능>/
+  stack.contract        owns<기능>(route) 와 <기능>Screens: 이 기능의 라우트를 화면에 연결
+  sources.ts            이 기능의 Contract 소스
+  <기능>.test.contract  이 기능의 화면 테스트
+  *.contract            화면들
 components/             여러 화면이 쓰는 뷰 (screen-title.contract)
-theme/tokens.contract   글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
+theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
 domain/                 순수 TS + *.test.ts
 data/
   api/client.ts         base URL, Authorization, JSON, 에러 변환, 401 갱신 후 재시도
   api/config.ts         staging/production 주소
   api/contract/         push-fe 계약 타입 복사본 (직접 고치지 않음)
   auth/                 세션 저장, 단일 비행 갱신, refresh 요청
-  stream/               exactStream 매퍼, SSE 프레임 읽기
+  stream/exact-stream.ts  exactStream 이벤트 → open/data/close 신호 (해석은 domain/chat)
   services.ts           데이터 계층 조립
+  runtime.ts            환경(PUSH_BOT_ENV) 읽기, 앱 하나에 서비스 하나
 scripts/                Exact 고정·갱신, 계약·토큰 동기화
 tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 ```
@@ -67,11 +72,13 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 | `screens/applications` | 지원함 |
 | `screens/me` | 나, 설정, 플랜 |
 
+기능 폴더마다 자기 라우트·소스·테스트를 등록하는 파일이 있어요. 루트 파일(`app.contract`, `app.ts`, `app.test.contract`)은 그 목록을 모으기만 해서, 화면을 더해도 루트의 같은 줄을 두 worker가 고치지 않아요.
+
 1. `screens/<기능>/<화면>.contract` 에 컴포넌트를 하나 만들어요. 파일 이름은 kebab-case, 컴포넌트 이름은 PascalCase예요.
-2. 서버 데이터가 필요하면 `data/api/<기능>.ts` 에 요청 함수를 만들고, 순수 로직은 `domain/<기능>.ts` 에 두고 같은 이름의 `*.test.ts` 로 테스트해요.
-3. `app.ts` 의 `sources` 에 Contract가 부를 소스를 추가해요. 소스는 데이터 함수를 부르기만 해요.
-4. 탭의 첫 화면이면 `app.contract` 의 `if e.name == …` 분기에, 탭 안에서 들어가는 화면이면 `routes nav` 에 라우트를 추가하고 같은 분기에 연결해요. `app.contract` 는 여러 worker가 같이 고치는 파일이라 이 두 곳만 건드려요.
-5. 화면 테스트를 `app.test.contract` 또는 `screens/<기능>/<화면>.test.contract` 에 쓰고 `bun exact.mjs test web` 으로 돌려요. 하위 폴더 테스트는 `bun exact.mjs test web screens/<기능>/<화면>.test.contract` 로 실행해요.
+2. `screens/<기능>/stack.contract` 의 `<기능>Screens` 에서 `if route == "<라우트>"` 로 그 화면을 그려요. 새 라우트면 같은 파일의 `owns<기능>` 목록에도 넣어요.
+3. 라우트가 아직 없으면 `app.contract` 의 `routes nav` 에서 자기 기능 탭 아래에 한 줄 더해요. 계획서 2장의 라우트(`chat`, `botProfile`, `newBot`, `companies`, `notifications`, `material`, `profileSection`, `plan`, `usage`, `memory`, `settings`)는 이미 있어요. 매개변수 이름은 `botId`, `kind`, `id`, `section` 만 루트가 넘겨요. 다른 매개변수가 필요하면 루트를 고치기 전에 먼저 알려 주세요.
+4. 서버 데이터가 필요하면 `data/api/<기능>.ts` 에 요청 함수를, 순수 로직은 `domain/<기능>.ts` 에 두고 같은 이름의 `*.test.ts` 로 테스트해요. Contract가 부를 소스는 `screens/<기능>/sources.ts` 의 객체에 더해요. 소스는 `servicesFor(store)` 로 데이터 함수를 부르기만 해요. `app.ts` 는 고치지 않아요.
+5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun exact.mjs test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요.
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
 로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted"}` 로 입장 상태를 정해요.
@@ -82,8 +89,12 @@ push-bot은 Push 앱(fo-mobile) 안의 Bot을 바깥 앱으로 옮긴 것이에�
 
 - 색은 `app.forma` 의 `push.<이름>` 토큰만 써요. 이름은 push-fe `@push/design-system` 의 `colors` 와 fo-mobile `src/theme/tokens.ts` 의 이름 그대로예요(`push.t1`, `push.acSoft`, `push.bubbleFill`). 예: `color="push.t1" background-color="push.bg"`. 강조색 `AccentColor` 는 Push 보라색이라 탭·버튼 기본색도 보라색이에요.
 - 글자는 `theme/tokens.contract` 의 스타일을 `use h1 from "../../theme/tokens.contract"` 로 가져와 `class=h1` 로 써요. 이름은 디자인 시스템 `typography` 와 같아요(`h1`, `h2`, `h3`, `b1`, `b2`, `c1`, `c2`, `button`, `tab`, `segLabel`, `mono`).
+- 글꼴은 Noto Sans KR이에요. 루트 `main` 에 걸려 있어서 따로 적지 않아도 돼요. 굵기 400·500·600·700·800 파일이 들어 있어요.
+- 큰 글씨 모드(fo-mobile `largeType`)는 같은 파일의 `h1Large` … `c2Large` 스타일이에요.
 - 모서리는 같은 파일의 `radiusCard`, `radiusSm`, `radiusPill` 같은 스타일을 써요.
-- 간격은 디자인 시스템 `spacing` 의 4px 단위(4, 8, 12, 16, 20, 24)만 써요.
+- 간격은 `push.sp1` … `push.sp6`(4, 8, 12, 16, 20, 24px) 토큰을 써요. 예: `padding="push.sp4" gap="push.sp2"`.
+- 그림자는 `push.shadow.<이름>` 토큰이에요(`pop`, `glass`, `icon`, `panel`, `toast`, `paperRing`, `paperLifted`, `cssSegment` …). 예: `box-shadow="push.shadow.glass"`. 라이트·다크에서 모양이 다른 `popWeb` 만 `popWebLight`·`popWebDark` 둘로 나뉘어 있어요.
+- 그 밖의 고정 색: `push.tile.<이름>`, `push.glow.<이름>`, `push.photo.<이름>`, `push.scrimPill`, `push.iosSheetButtonFill`.
 - 색이나 크기 숫자를 화면에 직접 쓰지 마세요. 필요한 토큰이 없으면 push-fe 디자인 시스템에 먼저 추가하고 아래 명령으로 다시 생성해요.
 
 ```sh
@@ -91,26 +102,33 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts           # 차이만 확인
 PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme/tokens.contract 다시 생성
 ```
 
+글꼴 파일은 fo-mobile `assets/fonts` 에서 그대로 복사했어요. fo-mobile 글꼴이 바뀌면 같은 파일로 바꿔 주세요.
+
 생성 파일 머리에 원본 push-fe 커밋과 fo-mobile 서브모듈 커밋이 적혀 있어요. 직접 고치지 마세요.
 
 ## 데이터 계층
 
 - `data/api/client.ts`: 저장된 access 토큰을 `Authorization: Bearer` 로 붙이고 JSON으로 주고받아요. 서버 에러 `{error: {code, message, details}}` 는 `DomainError` 로 바뀌고, `failure.kind` 는 상태 코드로 정해요(401 → `unauthorized`, 409 → `conflict`, 네트워크 → `network`).
-- 401을 받으면 refresh를 한 번 하고 같은 요청을 한 번 더 보내요. 동시에 401을 받은 요청이 여러 개여도 `POST auth/refresh` 는 1번만 나가요(단일 비행). refresh가 401·400으로 거절되면 세션을 지워 로그인 전 상태로 돌아가고, 네트워크 오류면 세션을 남겨 둬요.
+- 401을 받으면 refresh를 한 번 하고 같은 요청을 한 번 더 보내요. 동시에 401을 받은 요청이 여러 개여도 `POST auth/refresh` 는 1번만 나가요(단일 비행). refresh가 401·400으로 거절되면 세션을 지워 로그인 전 상태로 돌아가요. 네트워크 오류이거나 refresh 응답 형식이 틀리면(`INVALID_RESPONSE`) 세션을 남겨 두고 도메인 에러로 알려요.
 - 세션은 `secret.keep session` 한 키에 `{accessToken, refreshToken, accessExpiresAt}` JSON으로 저장해요. iOS에서는 Keychain이에요. web 호스트에서는 localStorage라 보안 저장소가 아니에요.
 - 스트림을 열기 전에는 `api.freshToken()` 으로 만료 60초 전이면 먼저 갱신해요. `exactStream` 매퍼 안에서는 `fetch` 가 금지라서예요.
 
-### SSE 이어받기 정책
+### SSE
 
-`domain/stream.ts` 가 정책을, `data/stream/mapper.ts` 가 `exactStream` 매퍼를 맡아요. 채팅 화면은 아직 없어요.
+SSE 프레임 해석과 이어받기 정책의 정본은 `domain/chat` (feat/chat-domain 브랜치의 `sse.ts`, `reducer.ts`, `resume.ts`)이에요. 기반에는 해석도 정책도 두지 않아요.
 
-| 스트림이 끝난 이유 | 다음 동작 |
+`data/stream/exact-stream.ts` 의 `signalOf` 는 `exactStream` 이벤트를 신호로만 바꿔 넘겨요.
+
+| exactStream 이벤트 | 신호 |
 |---|---|
-| `done`·`cancelled`·`error` 프레임을 받은 뒤 끝남 | 정상 종료 |
-| 프레임 없이 끊김(`kind: 'Network'`) 또는 5xx | `GET bots/:id/stream?after=<마지막 seq>` 로 이어받기. 1초, 2초, 4초 뒤 최대 3번 |
-| 204 | 실행 중인 것이 없음. 종료 |
-| 401 | 갱신 후 이어받기 1번. 송신(POST)은 다시 하지 않아요 |
-| 그 밖의 4xx, grant 밖 주소(`Refused`) | 실패 |
+| `open` | `{type: 'open'}` |
+| 메시지 | `{type: 'data', data}` (문자열 그대로, 해석은 `domain/chat` 의 `parseData`) |
+| `error` `Network`·`Timeout`·`Aborted` | `{type: 'close', reason: {kind: 'ended'}}` |
+| `error` `Response` 204 | `{kind: 'idle'}` |
+| `error` `Response` 401 | `{kind: 'unauthorized'}` |
+| `error` `Response` 그 밖, `Refused` | `{kind: 'rejected', error: {code, message}}` |
+
+`reason` 은 `domain/chat` 의 `CloseReason` 과 같은 모양이라 그대로 `closed` 액션에 넣으면 돼요.
 
 ### 서버 계약 타입
 
@@ -129,7 +147,7 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-contract.ts --write   # 다시 복사
 
 고른 이유:
 - 스파이크 커밋 `09713ab` 이후 179개 커밋 뒤의 최신 커밋이고, expo/exact CI의 linux·macos 테스트가 둘 다 통과했어요.
-- 이 커밋에서 이 저장소의 web 테스트 3개와 `contract build` 가 오류 없이 통과했어요.
+- 이 커밋에서 이 저장소의 web 테스트와 `contract build` 가 오류 없이 통과했어요.
 - `09713ab` 에서 확인한 SSE·`secret.keep` 동작은 이 커밋에서 다시 확인하지 않았어요. M0(iOS 검증)에서 이 커밋으로 확인해요.
 
 갱신은 2주에 한 번, 갱신만 담은 PR로 해요.
@@ -139,7 +157,7 @@ bun scripts/exact-checkout.ts bump             # origin/main 최신으로
 bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 ```
 
-`bump` 는 `bun exact.mjs update` 와 `contract migrate` 를 실행하고 확인할 명령을 알려 줘요. `bun exact.mjs test web` 과 `bun run check` 가 통과해야 머지해요. 막히면 `exact.mjs` 를 이전 커밋으로 되돌려요.
+`bump` 는 새 커밋 디렉터리를 따로 만들고 이 worktree만 그쪽으로 링크해요. 그다음 `bun exact.mjs update` 와 `contract migrate` 를 실행하고, `exact.mjs` 가 새 커밋을 고정했는지 확인해요. `bun run test:web` 과 `bun run check` 가 통과해야 머지해요. 막히면 `exact.mjs` 를 이전 커밋으로 되돌려요.
 
 ## 테스트와 CI
 
@@ -151,11 +169,11 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 | 시크릿 검사 (gitleaks) | CI | `.github/workflows/ci.yml` |
 | 브랜치·PR 제목 형식 | CI | `.github/workflows/ci.yml` |
 | Contract 컴파일, `app.ts` 타입 검사 | 로컬 | `bun exact.mjs contract build app.contract --json --errors-only` |
-| 화면 테스트 (`*.test.contract`) | 로컬 | `bun exact.mjs test web` |
+| 화면 테스트 (`*.test.contract`) | 로컬 | `bun run test:web` |
 
 CI에 넣지 않은 것과 이유:
 - iOS 빌드는 macOS 러너와 iOS 27.1 SDK(Xcode 27.1 이상)가 필요해요. 지금 GitHub macOS 러너와 이 맥(Xcode 26.6)에는 그 SDK가 없어요. Xcode 27.x가 생기면 `bun exact.mjs verify ios` 로 확인해요.
-- Contract 컴파일과 web 화면 테스트는 Exact 체크아웃과 Rust 툴체인 빌드가 필요해서 처음 한 번에 수 분(이 맥에서 setup 약 6분, 컴파일러 빌드 약 2분)이 걸려요. Exact가 미리 빌드한 도구를 배포하기 시작하면 CI에 넣어요. 그전에는 PR마다 로컬에서 `bun exact.mjs test web` 결과를 PR 본문에 붙여요.
+- Contract 컴파일과 web 화면 테스트는 Exact 체크아웃과 Rust 툴체인 빌드가 필요해서 처음 한 번에 수 분(이 맥에서 setup 약 6분, 컴파일러 빌드 약 2분)이 걸려요. Exact가 미리 빌드한 도구를 배포하기 시작하면 CI에 넣어요. 그전에는 PR마다 로컬에서 `bun run test:web` 결과를 PR 본문에 붙여요.
 
 ## 브랜치와 커밋
 
