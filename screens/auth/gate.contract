@@ -1,0 +1,9 @@
+use ScreenTitle from "../../components/screen-title.contract"
+
+component SignedOutScreen
+  view
+    ScreenTitle(title="로그인", testId="title-signed-out")
+
+component WaitingScreen
+  view
+    ScreenTitle(title="입장 대기", testId="title-waiting")

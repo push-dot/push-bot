@@ -1,0 +1,5 @@
+use ScreenTitle from "../../components/screen-title.contract"
+
+component MaterialsHome
+  view
+    ScreenTitle(title="자료함", testId="title-materials")
