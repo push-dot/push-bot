@@ -59,6 +59,11 @@ routes nav
   invite "/invite/:code"
 
 component PushBot
+  // The 나 tab's theme choice (fo-mobile useThemePreference); the app's scheme itself is kept by setScheme.
+  state theme = "system" persist
+  action pickTheme(v: string)
+    theme = v
+    setScheme(v)
   resource access = access() as shape Access
   // The one path for a session change: screens call sessionChanged after sign-in or sign-out;
   // the watch also catches a refresh the server refused. Leaving "admitted" unmounts every tab.
@@ -119,7 +124,7 @@ component PushBot
                   else if ownsApplications(e.name)
                     ApplicationsScreens(route=e.name, sessionChanged=sessionChanged)
                   else if ownsMe(e.name)
-                    MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged, back=back)
+                    MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme)
       else if failed(access) and access.kind != "admitted"
         AccessErrorScreen(retry=sessionChanged)
       else if access.kind == "waiting"

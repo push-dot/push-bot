@@ -1,3 +1,4 @@
+use MeOption from "./shapes.contract"
 use h1 from "../../theme/tokens.contract"
 use h2 from "../../theme/tokens.contract"
 use h3 from "../../theme/tokens.contract"
@@ -7,15 +8,19 @@ use c1 from "../../theme/tokens.contract"
 use c2 from "../../theme/tokens.contract"
 use radiusCard from "../../theme/tokens.contract"
 use button from "../../theme/tokens.contract"
+use Toast from "../../components/toast.contract"
 
 // The page frame of a pushed route: its bar (an inline title) over a scroll of 20px-gutter content.
 component MePage
   props
     title: string
     testId: string
+    toast: string
   slot
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      if toast != ""
+        Toast(message=toast)
       header display="flex" align-items="center" padding="8px 16px"
         text title role="heading" aria-level=2 flex=1 testId=testId class=h3
       scroll flex=1 min-height=0
@@ -90,3 +95,29 @@ component MeButton
   view
     button press=press disabled=disabled testId=testId display="flex" align-items="center" justify-content="center" min-height=52 padding="0 16px" class=radiusCard background-color=(kind == "primary" ? "push.ac" : kind == "danger" ? "push.redSoft" : "push.fill") opacity=(disabled ? 0.4 : 1)
       text label class=button color=(kind == "primary" ? "push.onFill" : kind == "danger" ? "push.red" : "push.t1")
+
+// A row that opens a pull-down menu titled `title` (fo-mobile's picker row and SETTINGS_PICKS): its text, what is chosen at the right, the up-down mark.
+component MePick
+  props
+    label: string
+    shown: string
+    title: string
+    options: MeOption[]
+    value: string
+    menuId: string
+    first: bool
+    testId: string
+    pick: action
+  view
+    column display="flex" flex-direction="column"
+      if not first
+        column height=1 background-color="push.line"
+      button popovertarget=menuId testId=testId display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 aria-label=label
+        text label flex=1 class=b1 color="push.t1" text-align="left"
+        if shown != ""
+          text shown color="push.t2" class=b2
+        image "symbol:chooser" color="push.t3" font-size=14 aria-hidden=true
+      column id=menuId popover="auto" role="menu" aria-label=title
+        for o in options key=o.key
+          button role="menuitemradio" aria-checked=(o.key == value) press=pick(o.key) popovertarget=menuId popovertargetaction="hide" testId=`${testId}-${o.key}`
+            text o.label

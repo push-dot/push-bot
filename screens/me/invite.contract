@@ -36,7 +36,7 @@ component MeInviteScreen
   action shareLink(url: string)
     share(title="Push Bot 초대", text=`Push Bot에 초대할게요. ${url}`)
   view
-    MePage(title="초대 보내기", testId="title-me-invite")
+    MePage(title="초대 보내기", testId="title-me-invite", toast="")
       if failed(invites)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="invite-failed"

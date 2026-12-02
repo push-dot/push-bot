@@ -5,6 +5,7 @@ use MeProfileScreen, MeProfileEdit from "./profile.contract"
 use MeInviteScreen from "./invite.contract"
 use MeSettingsScreen from "./settings.contract"
 use MeDeleteScreen from "./delete.contract"
+use MeLegalScreen from "./legal.contract"
 use TermsDocument from "../../components/terms/terms.contract"
 
 fn ownsMe(route: string): bool = ["me", "profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
@@ -16,6 +17,8 @@ component MeScreens
     sessionChanged: action
     back: action
     section: string
+    theme: string
+    pickTheme: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "plan"
@@ -31,9 +34,11 @@ component MeScreens
       else if route == "inviteSend"
         MeInviteScreen()
       else if route == "settings"
-        MeSettingsScreen(sessionChanged=sessionChanged)
+        MeSettingsScreen(sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme)
       else if route == "deleteAccount"
         MeDeleteScreen(sessionChanged=sessionChanged)
+      else if route == "terms" and (section == "termsOfService" or section == "privacyPolicy")
+        MeLegalScreen(section=section, back=back)
       else if route == "terms"
         TermsDocument(kind=section, close=back)
       else

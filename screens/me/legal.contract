@@ -1,0 +1,25 @@
+use h3 from "../../theme/tokens.contract"
+use TermsBody from "../../components/terms/terms.contract"
+
+// 약관 및 정책 (fo-mobile LegalScreen): the two documents behind a segmented control, one screen.
+component MeLegalScreen
+  props
+    section: string
+    back: action
+  state tab = section
+  action pickTab(k: string)
+    tab = k
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="me-legal"
+      header display="flex" align-items="center" gap=8 padding="8px 16px"
+        button press=back appearance="none" aria-label="닫기" testId="terms-close"
+          image "symbol:back"
+        text "약관 및 정책" role="heading" aria-level=2 class=h3 testId="title-me-legal"
+      scroll flex=1 min-height=0
+        column padding="4px 20px 0 20px" display="flex" flex-direction="column"
+          row role="radiogroup" aria-label="약관 및 정책"
+            button role="radio" aria-checked=(tab == "termsOfService") press=pickTab("termsOfService") flex=1 testId="legal-tab-termsOfService"
+              text "서비스 이용약관"
+            button role="radio" aria-checked=(tab == "privacyPolicy") press=pickTab("privacyPolicy") flex=1 testId="legal-tab-privacyPolicy"
+              text "개인정보 처리방침"
+        TermsBody(kind=tab)
