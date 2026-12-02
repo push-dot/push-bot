@@ -17,3 +17,35 @@ test('exactStream events become open, data and close signals for the chat domain
     reason: { kind: 'rejected', error: { code: 'REFUSED', message: 'outside the grants' } },
   })
 })
+
+test('a refused reply keeps push-be error code and details, with Retry-After standing in for a missing wait', () => {
+  const body = (code: string, details?: unknown) => JSON.stringify({ error: { code, message: 'm', details } })
+  expect(signalOf({ type: 'error', kind: 'Response', status: 403, message: 'HTTP 403', data: body('CONSENT_REQUIRED') })).toEqual({
+    type: 'close',
+    reason: { kind: 'rejected', error: { code: 'CONSENT_REQUIRED', message: 'm', details: {} } },
+  })
+  const retry = { get: (name: string) => (name === 'Retry-After' ? '12' : null) }
+  expect(
+    signalOf({ type: 'error', kind: 'Response', status: 429, message: 'HTTP 429', data: body('QUEUE_BUSY', { reason: 'BILLING_LOCKED' }), headers: retry }),
+  ).toEqual({
+    type: 'close',
+    reason: { kind: 'rejected', error: { code: 'QUEUE_BUSY', message: 'm', details: { reason: 'BILLING_LOCKED', retryAfterSec: 12 } } },
+  })
+  expect(
+    signalOf({
+      type: 'error',
+      kind: 'Response',
+      status: 429,
+      message: 'HTTP 429',
+      data: body('QUEUE_BUSY', { retryAfterSec: 3 }),
+      headers: { 'retry-after': '12' },
+    }),
+  ).toMatchObject({
+    reason: { error: { details: { retryAfterSec: 3 } } },
+  })
+  expect(
+    signalOf({ type: 'error', kind: 'Response', status: 429, message: 'HTTP 429', data: body('QUEUE_BUSY'), headers: { 'Retry-After': '7' } }),
+  ).toMatchObject({
+    reason: { error: { details: { retryAfterSec: 7 } } },
+  })
+})

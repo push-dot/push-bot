@@ -1,7 +1,8 @@
 // Port of fo-mobile features/chat/utils/bot-text.ts and rich-text.ts (9d2047a4): a bot reply is a list of blocks
 // with inline bold and app links, drawn by the view without a Markdown engine so tables get their own layout.
 
-export type Part = { text: string; bold: boolean; route: string }
+/** `mark`: 0 plain, 1 a find hit, 2 the current find hit (domain/chat/marks.ts). */
+export type Part = { text: string; bold: boolean; route: string; mark: number }
 
 export type Line = { parts: Part[] }
 
@@ -33,10 +34,10 @@ export const partsOf = (text: string): Part[] =>
   text
     .split(RICH_PART)
     .map((token, i): Part => {
-      if (i % 2 === 0) return { text: token, bold: false, route: '' }
+      if (i % 2 === 0) return { text: token, bold: false, route: '', mark: 0 }
       const link = RICH_LINK.exec(token)
-      if (link) return { text: link[1] ?? '', bold: false, route: link[2] ?? '' }
-      return { text: token.slice(BOLD.length, -BOLD.length), bold: true, route: '' }
+      if (link) return { text: link[1] ?? '', bold: false, route: link[2] ?? '', mark: 0 }
+      return { text: token.slice(BOLD.length, -BOLD.length), bold: true, route: '', mark: 0 }
     })
     .filter((p) => p.text !== '')
 

@@ -223,4 +223,90 @@ describe('chat sessions', () => {
     expect(found).toMatchObject({ hasMore: false, focusId: 't1:1' })
     expect((await chats.older('b1', 1, 'm-t3')).focusId).toBe('m-t3')
   })
+
+  const refusal = (code: string, details: Record<string, unknown> = {}, status = 403): ExactStreamEvent => ({
+    type: 'error',
+    kind: 'Response',
+    status,
+    message: `HTTP ${status}`,
+    data: JSON.stringify({ error: { code, message: '막혔어요', details } }),
+  })
+
+  test('a send refused for the consent waits, shows the sheet, and posts again once the person agrees', async () => {
+    const { chats, streams, calls } = setup(({ url, method }) =>
+      url.endsWith('/me/consents') && method === 'PUT' ? json(200, { data: { referenceData: true } }) : page([]),
+    )
+    await chats.thread('b1', 0)
+    chats.send('b1', '서류 봐 줘')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    const held = streams[0]?.push(refusal('CONSENT_REQUIRED'))
+    expect(held).toMatchObject({ consent: true, running: false, link: 'closed', flushable: false })
+    expect(held?.rows.map((r) => `${r.kind}:${r.text}`)).toEqual(['user:서류 봐 줘'])
+    const agreed = await chats.grant('b1')
+    expect(calls.at(-1)).toMatchObject({ method: 'PUT', url: `${BASE}/me/consents`, body: { referenceData: true } })
+    expect(agreed).toMatchObject({ consent: false, sending: true, running: true })
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(streams[1]).toMatchObject({ url: `${BASE}/bots/b1/messages/stream`, method: 'POST', body: { text: '서류 봐 줘' } })
+    expect(streams[1]?.push(frame({ type: 'token', text: '봤어요' }, 1)).rows.map((r) => r.text)).toEqual(['서류 봐 줘', '봤어요'])
+  })
+
+  test('a consent that cannot be saved, or is dismissed, drops the held message and says so', async () => {
+    const { chats, streams } = setup(({ url, method }) =>
+      url.endsWith('/me/consents') && method === 'PUT' ? json(500, { error: { code: 'X', message: 'x' } }) : page([]),
+    )
+    await chats.thread('b1', 0)
+    chats.send('b1', '하나')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    streams[0]?.push(refusal('CONSENT_REQUIRED'))
+    expect(await chats.grant('b1')).toMatchObject({ consent: false, consentFailed: true, running: false })
+    chats.send('b1', '둘')
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    streams[1]?.push(refusal('CONSENT_REQUIRED'))
+    expect(chats.later('b1')).toMatchObject({ consent: false, consentFailed: false })
+  })
+
+  test('a busy queue says how long to wait, and the consent read says whether it is off', async () => {
+    const { chats, streams } = setup(({ url }) => (url.endsWith('/me/consents') ? json(200, { data: { referenceData: false } }) : page([])))
+    await chats.thread('b1', 0)
+    chats.send('b1', '하나')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    const busy = streams[0]?.push(refusal('QUEUE_BUSY', { retryAfterSec: 12 }, 429))
+    expect(busy?.rows.at(-1)).toMatchObject({ kind: 'notice', text: '지금 요청이 많아요. 12초 뒤에 다시 보내 주세요.' })
+    expect(await chats.consentOff()).toBe(true)
+  })
+
+  test('only rows that arrive after the chat opened are live, and a running line counts its seconds', async () => {
+    const { chats, streams } = setup(() => page([turn('t1', '처음', '안녕하세요')]))
+    const opened = (await chats.thread('b1', 0)) as ChatView
+    expect(opened.rows.map((r) => r.live)).toEqual([false, false])
+    expect(opened.elapsed).toBe(-1)
+    const sent = chats.send('b1', '새 질문')
+    expect(sent.rows.map((r) => r.live)).toEqual([false, false, true])
+    expect(sent.elapsed).toBe(0)
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    expect(streams[0]?.push(frame({ type: 'token', text: '답이에요' }, 1)).rows.at(-1)).toMatchObject({ text: '답이에요', live: true })
+  })
+
+  test('find marks every hit word by word and stresses the current one in its message', async () => {
+    const { chats } = setup(() => page([turn('t1', '토스 공고', '토스는 토스트가 아니에요')]))
+    await chats.thread('b1', 0)
+    const marked = await chats.marked('b1', '토스', 'a-t1', 1)
+    expect(marked.rows[0]?.marked.parts.map((p) => [p.text, p.mark])).toEqual([
+      ['토스', 1],
+      [' 공고', 0],
+    ])
+    const parts = marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => [p.text, p.mark])
+    expect(parts).toEqual([
+      ['토스', 1],
+      ['는 ', 0],
+      ['토스', 2],
+      ['트가 아니에요', 0],
+    ])
+  })
 })

@@ -61,13 +61,34 @@ fo-mobile은 네이티브 모듈이 필요한 dev client라 web으로 띄울 수
 |---|---|
 | A2UI 카드 | `components/a2ui` 는 다른 PR이에요. `SurfaceRow` 가 자리이고, 지금은 모든 카드가 `Unsupported` 대체 뷰예요. 루트 렌더러가 오면 `row.surfaceKind` 와 `row.text`(메시지 JSON)를 넘기면 돼요 |
 | 빠른 시작, 파일 올리기, 문서 검토, 결과 받기, @멘션 | 계획서 M6(W6-1, W6-2). `+` 메뉴와 `@` 버튼, "빠른 시작" 줄은 자리만 있어요. `자료함에서 첨부` 는 자료함 탭으로 가요 |
-| 찾기 강조 | fo-mobile은 글자 위에 표시를 그려요. 여기서는 현재 결과의 말풍선에 테두리를 둘러요 |
-| 상태 줄 경과 시간(`12초`) | 1초 `task` 가 화면 전체를 다시 그려서 넣지 않았어요 |
-| 새 메시지 알약, 머리 불빛(읽지 않음·실패) | 이번 범위 밖이에요 |
+| 머리 불빛(읽지 않음·실패) | 이번 범위 밖이에요 |
 | 첨부 칩이 사용자 말풍선에 남는 것 | `ChatItem` 의 `user` 에 첨부가 없어서 입력창 위 칩까지만 보여요 |
-| 말풍선 등장 애니메이션(`Appear`) | 아직 옮기지 않았어요 |
 | 이어받기 횟수 | fo-mobile은 한 번 다시 붙고 transport가 이어요. 여기는 #4에서 정한 1·2·4초 3회예요 |
-| 동의 필요 시트, `QUEUE_BUSY` 의 남은 시간 문구, 업로드 실패 문구, A2UI 답하기 | M6·M5 범위예요 |
+| 업로드 실패 문구, A2UI 답하기 | M6·M5 범위예요 |
+
+### 다듬은 곳: fo-mobile 코드와 토큰 대조
+
+기준은 fo-mobile `9d2047a4` 의 `src/features/chat` 이에요. 같은 번호로 코드를 따라 읽을 수 있게 파일을 적었어요.
+
+| 항목 | fo-mobile (파일) | push-bot |
+|---|---|---|
+| 동의 시트 열기 | 보낸 글을 서버가 `403 CONSENT_REQUIRED` 로 거절하면 `failRun` 이 그 글을 붙잡고 `askConsent` (`hooks.ts`). 푸시 Bot을 열 때 `me/consents.referenceData == false` 면 방문마다 한 번 물어요 (`components/consent-sheet.tsx`) | 스트림 거절의 본문 코드를 읽고(`data/stream/exact-stream.ts`) 세션이 글을 붙잡아요(`data/chat-session.ts` `consent`). 푸시 Bot은 `chatConsent` 가 `GET me/consents` 를 읽어 한 번 물어요 |
+| 동의 시트 모양 | `consent-sheet-screen.tsx`: 제목 `h2`, 본문 `b2` `t2`, `자세히 보기` `c1` 600 밑줄(개인정보 동의), 필수라서 `나중에` 없음, 버튼 `동의하고 시작하기` | `dialog`(iOS는 내용 높이만큼의 시트): 제목 `h2`, 본문 `b2` `t2`, 링크 `c1` 600 밑줄, 버튼 `push.ac` 알약에 `h3` `push.onFill`. `나중에` 없음 |
+| 동의하고 시작하기 | `PUT me/consents {referenceData: true}` 가 되면 붙잡은 글을 다시 보내요(`releaseConsent`). 안 되면 `동의를 바꾸지 못했어요` / `잠시 뒤에 다시 해 주세요.` 알림 뒤 글을 버려요(`laterConsent`) | 같은 요청. 다시 보낼 때 말풍선을 또 만들지 않아요. 실패하면 글을 버리고 입력창 위에 `동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.` |
+| QUEUE_BUSY 문구 | `queue-busy.ts`: 남은 초가 있으면 `지금 요청이 많아요. N초 뒤에 다시 보내 주세요.`, `BILLING_LOCKED` 면 `결제 정보를 정리하고 있어요. …`, 없으면 `지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.`. 초는 `details.retryAfterSec`, 없으면 `Retry-After` 헤더(`client.ts queueBusy`) | `domain/chat/thread.ts errorText` 가 같은 세 문구를 만들어요. 초는 본문의 `details.retryAfterSec`, 없으면 `Retry-After`. 올림해요 |
+| 찾기 단어 강조 | `find.ts splitMarks`(대소문자 무시, 글자 사이 `WORD_JOINER` 허용), `marked.tsx`: 일치한 단어 뒤에 `acSoft`, 현재 결과는 `ac` 바탕에 `onAccent` 글자, 모서리 4(`MARK_RADIUS`). 현재 결과는 `hitOf`(서버 목록은 최신순이라 `총수 - 1 - 앞선 수`) | `domain/chat/marks.ts` 가 같은 정규식과 `hitOrdinal` 로 말, 굵은 글, 링크, 표 칸의 글자를 나눠요. 뷰는 `acSoft` / `ac` + `onFill` 글자, 모서리 4. 말풍선 테두리는 그대로 둬서 현재 말풍선을 찾기 쉬워요 |
+| 실행 경과 시간 | `status-line.ts formatElapsed`: `12초`, `1분 5초`. `status-line-row.tsx`: 본문 옆 `c1` `t3`, 간격 `spacing[2]` 8, 숫자 폭 고정, 1초(`STATUS_TICK_MS`)마다 갱신. 멈추는 중에는 없어요 | `elapsedText` 가 같은 글자를 만들고 `StatusTail` 이 `c1` `t3`, 간격 8, `tabular-nums`. 1초 `task` 는 이 작은 컴포넌트 안에만 있어서 화면 전체가 다시 그려지지 않아요. 멈추는 중에는 없어요 |
+| 새 메시지 알약 | `new-messages-pill.tsx`: 글라스 알약 높이 40, 가로 `spacing[4]` 16, 모서리 pill, 테두리 `line` 1px, 아래 화살표 18 + `c1` 600 14px `새 메시지 N개`, 아래 `spacing[3]` 12. 끝에서 벗어난 동안 온 봇 말풍선만 세요(`useUnseen`) | `scroll=moved` 의 끝 판정(`scrollHeight - scrollTop - clientHeight > 1`)으로 같은 값. 누르면 끝으로 가요 |
+| 말풍선 등장 | `motion.tsx`·`appear.ts`·`APPEAR`: 말풍선 400ms, 아래에서 18, 크기 0.94, 곡선 `BUBBLE` (0.2, 0.9, 0.25, 1.15), 기준점 오른쪽 아래. 다른 줄(카드·파일)은 300ms, 10 위로, `ease-out`. 연 뒤에 온 줄만(`row.live`), 한 번만(`played`) | `bubbleIn`·`rowIn` 키프레임으로 같은 값. 연 뒤에 온 줄만 `live`(`known` 에 없는 id). 가려졌다 다시 그려진 줄은 다시 움직일 수 있어요(가상 목록) |
+
+| 스크린샷 | 라이트 | 다크 |
+|---|---|---|
+| 동의 시트 (web은 가운데 창, iOS는 시트) | ![](chat/light-consent.png) | ![](chat/dark-consent.png) |
+| 찾기 단어 강조 (현재 결과 `ac`) | ![](chat/light-find-marks.png) | ![](chat/dark-find-marks.png) |
+| 실행 경과 시간(12초) | ![](chat/light-elapsed.png) | |
+| QUEUE_BUSY 12초 | ![](chat/light-busy.png) | |
+| 새 메시지 알약 | ![](chat/light-new-pill.png) | |
+| 말풍선 등장 60ms 지점 | ![](chat/light-appear-60ms.png) | |
 
 ## 스크린샷
 
