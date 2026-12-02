@@ -41,6 +41,9 @@ shape ChatView
   delayMs: number
   refresh: bool
   version: number
+  sending: bool
+  flushable: bool
+  stopError: string
 
 shape OlderView
   rows: ChatRow[]
@@ -55,6 +58,7 @@ shape ChatHeader
   foldLight: string
   placeholder: string
   clearTitle: string
+  deleteTitle: string
   greeting: string
 
 shape Match

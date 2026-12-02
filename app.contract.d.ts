@@ -16,6 +16,7 @@
 //   bots: (args: []) => BotsData
 //   chatBot: (args: [string]) => ChatHeader
 //   chatClear: (args: [string]) => ChatView
+//   chatFlush: (args: [string]) => ChatView
 //   chatMatches: (args: [string, string]) => Matches
 //   chatOlder: (args: [string, number, number, string]) => OlderView
 //   chatSend: (args: [string, string]) => ChatView
@@ -99,9 +100,9 @@
 //   Block = { kind: string; level: number; route: string; lines: Line[]; head: string[]; rows: TableRow[] }
 //   SourceLink = { key: string; title: string; path: string }
 //   ChatRow = { id: string; kind: string; text: string; blocks: Block[]; sources: SourceLink[]; surfaceKind: string; url: string }
-//   ChatView = { rows: ChatRow[]; running: boolean; status: string; mascot: string; link: string; delayMs: number; refresh: boolean; version: number }
+//   ChatView = { rows: ChatRow[]; running: boolean; status: string; mascot: string; link: string; delayMs: number; refresh: boolean; version: number; sending: boolean; flushable: boolean; stopError: string }
 //   OlderView = { rows: ChatRow[]; hasMore: boolean; focusId: string }
-//   ChatHeader = { name: string; kind: string; body: string; foldDark: string; foldLight: string; placeholder: string; clearTitle: string; greeting: string }
+//   ChatHeader = { name: string; kind: string; body: string; foldDark: string; foldLight: string; placeholder: string; clearTitle: string; deleteTitle: string; greeting: string }
 //   Match = { messageId: string; turnId: string; at: string }
 //   Matches = { total: number; items: Match[] }
 //   StagedItem = { key: string; title: string }
@@ -436,9 +437,9 @@ type T55 = T53[];
 type T56 = T54[];
 type T57 = { "id": T0; "kind": T0; "text": T0; "blocks": T55; "sources": T56; "surfaceKind": T0; "url": T0; };
 type T58 = T57[];
-type T59 = { "rows": T58; "running": T2; "status": T0; "mascot": T0; "link": T0; "delayMs": T4; "refresh": T2; "version": T4; };
+type T59 = { "rows": T58; "running": T2; "status": T0; "mascot": T0; "link": T0; "delayMs": T4; "refresh": T2; "version": T4; "sending": T2; "flushable": T2; "stopError": T0; };
 type T60 = { "rows": T58; "hasMore": T2; "focusId": T0; };
-type T61 = { "name": T0; "kind": T0; "body": T0; "foldDark": T0; "foldLight": T0; "placeholder": T0; "clearTitle": T0; "greeting": T0; };
+type T61 = { "name": T0; "kind": T0; "body": T0; "foldDark": T0; "foldLight": T0; "placeholder": T0; "clearTitle": T0; "deleteTitle": T0; "greeting": T0; };
 type T62 = { "messageId": T0; "turnId": T0; "at": T0; };
 type T63 = T62[];
 type T64 = { "total": T4; "items": T63; };
@@ -496,8 +497,8 @@ type T115 = { "tab": T0; "tabs": T114; "next": T4; };
 type T116 = T79[];
 type T117 = T7 | null;
 type T118 = T59 | null;
-type T119 = T68 | null;
-type T120 = T29 | null;
+type T119 = T29 | null;
+type T120 = T68 | null;
 type T121 = T46 | null;
 type T122 = T70 | null;
 type T123 = T69 | null;
@@ -512,7 +513,7 @@ type T131 = T23 | null;
 export type AccessKind = "signedOut" | "waiting" | "admitted";
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "addLink" | "agreeTerms" | "chatClear" | "chatSend" | "chatStop" | "chatUnstage" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
+export type MutationSource = "addLink" | "agreeTerms" | "chatClear" | "chatFlush" | "chatSend" | "chatStop" | "chatUnstage" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
 
 export interface SourceMap {
   "access": { args: []; result: T3 };
@@ -527,6 +528,7 @@ export interface SourceMap {
   "bots": { args: []; result: T28 };
   "chatBot": { args: [T0]; result: T61 };
   "chatClear": { args: [T0]; result: T59 };
+  "chatFlush": { args: [T0]; result: T59 };
   "chatMatches": { args: [T0, T0]; result: T64 };
   "chatOlder": { args: [T0, T4, T4, T0]; result: T60 };
   "chatSend": { args: [T0, T0]; result: T59 };

@@ -10,7 +10,8 @@ component ChatScreens
     at: string
     back: action
     open: action
+    active: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "chat"
-        ChatScreen(botId=botId, at=at, back=back, open=open)
+        ChatScreen(botId=botId, at=at, back=back, open=open, active=active)

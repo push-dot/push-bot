@@ -2,7 +2,7 @@ import type { BotDetail } from '../../data/api/contract/bot-contract'
 import { colorOf, type Palette, paletteOf } from '../bots/palette'
 
 // fo-mobile features/chat utils/bot-copy.ts and bot-color.ts (9d2047a4): the header pill's name and mascot, the composer's placeholder.
-export type ChatHeader = Palette & { name: string; kind: string; placeholder: string; clearTitle: string; greeting: string }
+export type ChatHeader = Palette & { name: string; kind: string; placeholder: string; clearTitle: string; deleteTitle: string; greeting: string }
 
 const NAME_SUFFIX = /(?:봇|Bot)$/
 
@@ -22,5 +22,6 @@ export const headerOf = (bot: BotDetail): ChatHeader => ({
   ...paletteOf(bot.kind === 'company' ? colorOf(bot.color) : 'push'),
   placeholder: `${spokenName(bot.displayName)}에게 물어보기`,
   clearTitle: `${spokenName(bot.displayName)}과 나눈 대화를 지울까요?`,
+  deleteTitle: `${spokenName(bot.displayName)}을 삭제할까요?`,
   greeting: greetingOf(bot),
 })

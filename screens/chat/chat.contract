@@ -3,7 +3,8 @@
 use h3, b1, b2, c1 from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
 use ChatRow, ChatView, OlderView, ChatHeader, Matches, Staged, Done from "./shapes.contract"
-use UserBubble, BotBubble, NoticeBubble, FileCard, SurfaceRow from "./bubbles.contract"
+use UserBubble, BotBubble, NoticeBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
+use Reply from "../bots/shapes.contract"
 
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 
@@ -22,6 +23,8 @@ component ChatRowView
       SurfaceRow(row=r)
     else if r.kind == "file"
       FileCard(row=r)
+    else if r.kind == "queued"
+      QueuedBubble(row=r)
     else
       NoticeBubble(row=r)
 
@@ -31,6 +34,7 @@ component ChatScreen
     at: string
     back: action
     open: action
+    active: bool
   state step = 0
   state epoch = 0
   state pages = 0
@@ -45,15 +49,26 @@ component ChatScreen
   resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
   resource staged = chatStaged(botId, step) as shape Staged else empty()
   mutation sent as shape ChatView then afterSend
+  mutation flushed as shape ChatView then afterSend
   mutation stopped as shape ChatView then afterStop
   mutation cleared as shape ChatView then afterClear
+  mutation removed as shape Reply then afterRemove
   mutation unstaged as shape Done refreshes staged
-  derive view = newer(newer(newer(chat, sent), stopped), cleared)
+  derive view = newer(newer(newer(newer(chat, sent), flushed), stopped), cleared)
   derive rows = older.rows.concat(view.rows)
   derive loaded = view.version > 0
   derive working = view.running
   derive canSend = draft.trim() != "" and not pending(sent)
-  derive stopError = match failure(stopped) { case some(f) => "멈추지 못했어요. 한 번 더 눌러 주세요", case none => "" }
+  derive stopping = pending(stopped)
+  derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""
+  derive statusText = stopping ? "중지하는 중" : view.status
+  derive clearFailed = match failure(cleared) { case some(f) => not pending(cleared), case none => false }
+  derive actionError = clearFailed or deleteFailed ? "잠시 뒤에 다시 해 주세요." : stopError
+  state deleteFailed = false
+  task flushQueue when view.flushable key=view.version
+    after(1, flushNext)
+  task restaged when active key=active
+    after(1, reloadStaged)
   task resumeNow when view.link == "resume" and view.delayMs < 1000 key=view.version
     after(1, resume)
   task resumeAfter1 when view.link == "resume" and view.delayMs == 1000 key=view.version
@@ -75,11 +90,22 @@ component ChatScreen
       send sent = chatSend(botId, draft.trim())
       draft = ""
   action afterSend
-    step = step + 1
+    if view.sending
+      step = step + 1
+  action flushNext
+    send flushed = chatFlush(botId)
+  action reloadStaged
+    refresh staged
   action stop
-    send stopped = chatStop(botId)
+    if not stopping
+      send stopped = chatStop(botId)
   action afterStop
-    step = step + 1
+    match stopped
+      case some(v)
+        if v.stopError == ""
+          step = step + 1
+      case none
+        step = step
   action loadOlder
     if older.hasMore and current(older)
       pages = pages + 1
@@ -109,6 +135,20 @@ component ChatScreen
     epoch = epoch + 1
     pages = 0
     step = step + 1
+  action askDelete
+    showModal("chat-delete")
+  action confirmDelete
+    deleteFailed = false
+    send removed = deleteBot(botId)
+  action afterRemove
+    match removed
+      case some(r)
+        if r.ok
+          back()
+        else
+          deleteFailed = true
+      case none
+        deleteFailed = false
   action unstage(key: string)
     send unstaged = chatUnstage(botId, key)
   view
@@ -157,10 +197,10 @@ component ChatScreen
               ChatRowView(r=r, current=(r.id == older.focusId and finding))
       if working
         row align-items="center" gap=10 min-height=40 padding="0 20px" role="status" aria-live="polite" testId="chat-status"
-          Mascot(size=24, state=view.mascot, body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
-          text view.status class=b2 font-weight=600 color=(view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="chat-status-text"
-      if stopError != ""
-        text stopError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-stop-error"
+          Mascot(size=24, state=(stopping ? "idle" : view.mascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
+          text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="chat-status-text"
+      if actionError != ""
+        text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       column gap=8 padding="0 12px 6px"
         if staged.items.length > 0
           row flex-wrap="wrap" gap=8 testId="chat-staged"
@@ -197,6 +237,9 @@ component ChatScreen
         if head.kind == "push"
           button press=askClear popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-clear" padding="12px 16px"
             text "대화 지우기" class=b1 color="push.red"
+        else
+          button press=askDelete popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-delete" padding="12px 16px"
+            text "삭제" class=b1 color="push.red"
       column id="attach-menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="attach-menu"
         button press=open("/materials") popovertarget="attach-menu" popovertargetaction="hide" testId="attach-materials" padding="12px 16px"
           text "자료함에서 첨부" class=b1
@@ -207,8 +250,16 @@ component ChatScreen
         button disabled=true testId="attach-results" padding="12px 16px"
           text "결과 받기 · 준비 중" class=b1 color="push.t3"
       dialog id="chat-clear" role="alertdialog" aria-label=head.clearTitle
+        text head.clearTitle role="heading" aria-level=2 class=h3 testId="chat-clear-title"
         text "대화 내용이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일과 자료는 그대로 남아요."
         button press=confirmClear destructive=true commandfor="chat-clear" command="close" testId="chat-clear-confirm"
           text "지우기"
         button commandfor="chat-clear" command="close"
+          text "취소"
+      dialog id="chat-delete" role="alertdialog" aria-label=head.deleteTitle
+        text head.deleteTitle role="heading" aria-level=2 class=h3 testId="chat-delete-title"
+        text "이 Bot과 나눈 대화와 작업 기록이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일은 그대로 남아요."
+        button press=confirmDelete destructive=true commandfor="chat-delete" command="close" testId="chat-delete-confirm"
+          text "삭제"
+        button commandfor="chat-delete" command="close"
           text "취소"

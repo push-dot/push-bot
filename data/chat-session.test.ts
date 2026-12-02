@@ -43,7 +43,7 @@ const setup = (route: Parameters<typeof fakeServer>[0]) => {
   }
   const stage = createAttachmentStage()
   const chats = createChatSessions({ api, stage, fetch: streamFetch, now: () => NOW })
-  return { chats, streams, stage, calls: server.calls }
+  return { chats, streams, stage, api, calls: server.calls }
 }
 
 const texts = (v: ChatView) => v.rows.map((r) => `${r.kind}:${r.text}`)
@@ -115,6 +115,89 @@ describe('chat sessions', () => {
     expect(streams[1]?.push({ type: 'error', kind: 'Response', status: 204, message: '' })).toMatchObject({ link: 'reload' })
     const reread = (await chats.thread('b1', 3)) as ChatView
     expect(texts(reread)).toEqual(['user:안녕', 'bot:끝났어요'])
+  })
+
+  test('a send while a run works is held, keeps the running stream, and goes when the run is done', async () => {
+    const { chats, streams } = setup(() => page([]))
+    await chats.thread('b1', 0)
+    chats.send('b1', '첫 번째')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    const first = streams[0]?.push ?? (() => ({}) as ChatView)
+    first(frame({ type: 'token', text: '하는 중' }, 1))
+    const held = chats.send('b1', '두 번째')
+    const third = chats.send('b1', '세 번째')
+    expect(held.sending).toBe(false)
+    expect(texts(third).slice(-2)).toEqual(['queued:두 번째', 'queued:세 번째'])
+    expect(chats.flush('b1').sending).toBe(false)
+    const done = first(frame({ type: 'done', operation: null }, 2))
+    expect(texts(done)).toEqual(['user:첫 번째', 'bot:하는 중', 'queued:두 번째', 'queued:세 번째'])
+    expect(done.flushable).toBe(true)
+    const next = chats.flush('b1')
+    expect(next).toMatchObject({ sending: true, flushable: false, running: true })
+    expect(texts(next).slice(-2)).toEqual(['user:두 번째', 'queued:세 번째'])
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(streams[1]?.body).toEqual({ text: '두 번째' })
+  })
+
+  test('a stop answered 409 is a finished stop, 403 and other failures keep the run and say why', async () => {
+    let status = 409
+    const { chats } = setup(({ url }) => (url.endsWith('/stream/cancel') ? json(status, { error: { code: 'X', message: 'x' } }) : page([])))
+    await chats.thread('b1', 0)
+    chats.send('b1', '해 줘')
+    status = 403
+    expect(await chats.stop('b1')).toMatchObject({ running: true, stopError: '다른 담당자가 시작한 작업이라 멈출 수 없어요' })
+    status = 500
+    expect(await chats.stop('b1')).toMatchObject({ running: true, stopError: '멈추지 못했어요. 한 번 더 눌러 주세요' })
+    status = 409
+    const v = await chats.stop('b1')
+    expect(v).toMatchObject({ running: false, stopError: '' })
+    expect(v.rows.at(-1)?.text).toBe('중지했어요. 고치던 내용은 반영하지 않았어요.')
+  })
+
+  test('a stream let go by a stop no longer changes the chat', async () => {
+    const { chats, streams } = setup(({ url }) => (url.endsWith('/stream/cancel') ? json(200, { data: { status: 'CANCELLED', resumable: false } }) : page([])))
+    await chats.thread('b1', 0)
+    chats.send('b1', '해 줘')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    await chats.stop('b1')
+    const late = streams[0]?.push(frame({ type: 'token', text: '늦은 토큰' }, 1))
+    expect(late?.rows.some((r) => r.text === '늦은 토큰')).toBe(false)
+  })
+
+  test('a token renewal that fails ends the run with an error, never a run stuck on 생각 중', async () => {
+    const { chats, api } = setup(() => page([]))
+    await chats.thread('b1', 0)
+    api.freshToken = () => Promise.reject(new Error('offline'))
+    chats.send('b1', '해 줘')
+    const v = (await chats.thread('b1', 1)) as ChatView
+    expect(v).toMatchObject({ running: false, link: 'closed' })
+    expect(v.rows.at(-1)).toMatchObject({ kind: 'notice', text: '작업 중 문제가 생겼어요. 연결이 끊겼어요. 다시 해 볼까요?' })
+  })
+
+  test('a renewal that fails while resuming counts as another cut, and a failed reread ends with an error', async () => {
+    let fail = false
+    const { chats, streams, api } = setup(() => (fail ? json(500, { error: { code: 'INTERNAL', message: 'down' } }) : page([])))
+    await chats.thread('b1', 0)
+    chats.send('b1', '해 줘')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    streams[0]?.push(frame({ type: 'token', text: '반' }, 1))
+    streams[0]?.push({ type: 'error', kind: 'Response', status: 401, message: '' })
+    api.renewToken = () => Promise.reject(new Error('offline'))
+    const retried = (await chats.thread('b1', 2)) as ChatView
+    expect(retried).toMatchObject({ link: 'resume', delayMs: 2_000, running: true })
+    api.renewToken = async () => 'new'
+    api.freshToken = async () => 'new'
+    void chats.thread('b1', 3)
+    await Bun.sleep(0)
+    expect(streams[1]?.push({ type: 'error', kind: 'Response', status: 204, message: '' })).toMatchObject({ link: 'reload' })
+    fail = true
+    const reread = (await chats.thread('b1', 4)) as ChatView
+    expect(reread).toMatchObject({ link: 'closed', running: false })
+    expect(reread.rows.at(-1)?.kind).toBe('notice')
   })
 
   test('stop cancels the run and says so in the thread', async () => {

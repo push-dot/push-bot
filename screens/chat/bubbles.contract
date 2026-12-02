@@ -114,6 +114,16 @@ component NoticeBubble
     row justify-content="flex-start" testId=`row-${row.id}`
       text row.text max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" testId=`notice-${row.id}`
 
+// fo-mobile Queued: a message held while a run works, sent when it ends (QUEUED_LAYOUT).
+component QueuedBubble
+  props
+    row: ChatRow
+  view
+    row justify-content="flex-end" testId=`row-${row.id}`
+      row align-items="center" gap=6 max-width="82%" padding="8px 12px" border-radius=14 background-color="push.fill"
+        image "symbol:history" color="push.t2" aria-hidden=true width=16 height=16
+        text row.text font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
+
 component FileCard
   props
     row: ChatRow

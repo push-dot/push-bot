@@ -22,6 +22,7 @@ export const chatSources = {
   chatThread: ([botId, step], store) => chatsOf(store).thread(botId, step) as Promise<Result<'chatThread'>>,
   chatOlder: ([botId, _epoch, pages, want], store): Promise<Result<'chatOlder'>> => chatsOf(store).older(botId, pages, want),
   chatSend: ([botId, text], store): Promise<Result<'chatSend'>> => Promise.resolve(chatsOf(store).send(botId, text)),
+  chatFlush: ([botId], store): Promise<Result<'chatFlush'>> => Promise.resolve(chatsOf(store).flush(botId)),
   chatStop: ([botId], store): Promise<Result<'chatStop'>> => chatsOf(store).stop(botId),
   chatClear: ([botId], store): Promise<Result<'chatClear'>> => chatsOf(store).clear(botId),
   chatMatches: ([botId, q], store): Promise<Result<'chatMatches'>> => findInChat(servicesFor(store).api, botId, q),

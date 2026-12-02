@@ -1,9 +1,10 @@
 import { type Block, splitBotText } from './bot-text'
+import { STREAM_ERROR } from './constants'
 import type { Attachment, ChatItem, ChatState, RunNotice } from './types'
 
 // The view's picture of a chat: one row shape for every kind, so a Contract `for` draws the thread from one list.
 
-export type RowKind = 'user' | 'bot' | 'notice' | 'surface' | 'file'
+export type RowKind = 'user' | 'bot' | 'notice' | 'surface' | 'file' | 'queued'
 
 export type SourceLink = { key: string; title: string; path: string }
 
@@ -53,7 +54,10 @@ const ERROR_TEXT: Record<string, string> = {
 
 const STORED_THINKING = new Set(['생각 중', '생각하는 중…'])
 
-export const errorText = (code: string) => ERROR_TEXT[code] ?? COPY.defaultError
+// fo-mobile adds DISCONNECT_REASON to a run the stream lost, as an error notice.
+const LOST_TEXT = '작업 중 문제가 생겼어요. 연결이 끊겼어요. 다시 해 볼까요?'
+
+export const errorText = (code: string) => (code === STREAM_ERROR.lost ? LOST_TEXT : (ERROR_TEXT[code] ?? COPY.defaultError))
 
 const noticeText = (notice: RunNotice) => (notice.kind === 'failed' ? notice.text : notice.resumable ? COPY.stopResumable : COPY.stopDropped)
 
