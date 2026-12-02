@@ -207,7 +207,7 @@ const answerTest = (name: string, steps: Step[], version: string) => {
   ].join('\n')
 }
 
-/** Presses beyond answering, on the v0.9.1 fixtures: what the renderer hands the chat, and what it keeps itself. */
+/** Presses beyond answering, on the fixtures of both versions: what the renderer hands the chat, and what it keeps itself. */
 const INTERACTIONS: { title: string; fixture: string; launch?: string[]; steps: string[] }[] = [
   {
     title: 'PushDiff 전체 보기 hands the chat the diff lines to review',
@@ -280,10 +280,10 @@ const INTERACTIONS: { title: string; fixture: string; launch?: string[]; steps: 
   },
 ]
 
-const interactionTest = (t: (typeof INTERACTIONS)[number]) =>
+const interactionTest = (t: (typeof INTERACTIONS)[number], version: string) =>
   [
-    `test ${q(t.title)}`,
-    `  ${frameAnswer(t.fixture, 'v0.9.1')}`,
+    `test ${q(`${version} ${t.title}`)}`,
+    `  ${frameAnswer(t.fixture, version)}`,
     `  ${ADMITTED}`,
     ...(t.launch ?? []).map((line) => `  ${line}`),
     '  clock data',
@@ -298,7 +298,7 @@ export const testsSource = () =>
     '',
     ...A2UI_VERSIONS.flatMap((version) => FIXTURE_NAMES.map((name) => renderTest(name, version))),
     ...A2UI_VERSIONS.flatMap((version) => ANSWER_CASES.map(([name, steps]) => answerTest(name, steps, version))),
-    ...INTERACTIONS.map(interactionTest),
+    ...A2UI_VERSIONS.flatMap((version) => INTERACTIONS.map((t) => interactionTest(t, version))),
   ].join('\n')
 
 if (import.meta.main) {

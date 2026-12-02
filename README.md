@@ -160,7 +160,7 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme
 
 - `GET me/consents` 로 약관을, `GET me/bot-access` 로 입장을 봐요. 상태가 `NONE` 이면 `POST me/bot-access` 로 신청해요(push-be #490). 입장한 사람은 세션이 바뀔 때까지 다시 묻지 않아서, 5초 감시가 네트워크를 쓰지 않아요.
 - 모든 요청에 `X-Client-App: push-bot` 헤더가 붙어요.
-- `.../stream` 이 아닌 모든 POST 에는 `data/api/client.ts` 가 새 UUID 를 `Idempotency-Key` 로 붙여요. 없으면 push-be 가 400 으로 거절해요. 401 뒤 토큰을 갱신하고 다시 보낼 때는 같은 키를 써요. 메시지 보내기(`POST bots/:id/messages/stream`)도 보낼 때마다 새 키를 붙여서, 같은 요청이 다시 가도 실행이 두 번 생기지 않아요.
+- `.../stream` 이 아닌 모든 POST 에는 `data/api/client.ts` 가 새 UUID 를 `Idempotency-Key` 로 붙여요. 없으면 push-be 가 400 으로 거절해요. 401 뒤 토큰을 갱신하고 다시 보낼 때는 같은 키를 써요. 메시지 보내기(`POST bots/:id/messages/stream`)에도 보낼 때마다 새 키를 붙여요. 서버는 키 하나에 작업 하나만 넣어서, 전송 계층이 같은 요청을 그대로 다시 보낸 경우만 막아요. 앱은 같은 키로 다시 보내지 않아서, 사람이 다시 보내면 새 실행이 생겨요.
 - Bot 카드가 오는 요청(대화 기록, 두 스트림)에는 `A2UI-Version: 1.0` 을 붙여요. fo-mobile iOS 와 같아요. 헤더가 없으면 서버는 v0.9.1 로 보내요.
 - `pushbot://invite/<code>` 로 열면 코드를 `secret.keep invite` 에 저장하고, 다음 `access` 읽기에서 신청보다 먼저 `POST me/bot-access/redeem` 을 해요. 쓸 수 없는 코드는 버리고 대기 화면에 알려요.
 - 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun scripts/sync-legal.ts --write`). 어느 화면에서든 `TermsDocument(kind=…, close=…)` 로 열어요. 마스코트는 `components/mascot.contract` 예요.
@@ -245,6 +245,44 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 CI에 넣지 않은 것과 이유:
 - iOS 빌드는 macOS 러너와 iOS 27.1 SDK(Xcode 27.1 이상)가 필요해요. 지금 GitHub macOS 러너와 이 맥(Xcode 26.6)에는 그 SDK가 없어요. Xcode 27.x가 생기면 `bun exact.mjs verify ios` 로 확인해요.
 - Contract 컴파일과 web 화면 테스트는 Exact 체크아웃과 Rust 툴체인 빌드가 필요해서 처음 한 번에 수 분(이 맥에서 setup 약 6분, 컴파일러 빌드 약 2분)이 걸려요. Exact가 미리 빌드한 도구를 배포하기 시작하면 CI에 넣어요. 그전에는 PR마다 로컬에서 `bun run test:web` 결과를 PR 본문에 붙여요.
+
+### 로컬 스모크 (실제 push-be 대상 계약 확인)
+
+단위 테스트는 가짜 fetch로 돌아서, push-be가 실제로 받는 요청과 다른 요청을 보내도 통과해요. `scripts/smoke/smoke-local.ts` 는 push-bot의 실제 데이터 계층 함수(`createServices`, `data/api/*`, 피드)를 진짜 fetch로 불러요. 로그인 → 약관 → 입장 → Bot 목록·만들기·수정·예약·삭제 → 대화 기록 → 메시지 송신 SSE → 자료함 → 지원함 → 나(프로필, 기억, 설정, 초대) → 로그아웃 순서예요. 실패한 단계마다 엔드포인트, 보낸 것, 받은 것, 요청을 만든 push-bot `파일:줄` 을 적고, 하나라도 실패하면 종료 코드 1이에요.
+
+채팅 스트림은 앱에서 Exact `fetch` 매퍼로 읽어요. 스모크는 같은 요청(`sendRequest`, `followRequest`)을 일반 fetch로 보내고, 프레임은 `domain/chat` 의 `parseData` 로 읽어요. LLM 키가 없으면 실행이 대기 상태로 남을 수 있어서, 프레임을 하나 이상 받으면 통과로 봐요(`SMOKE_STREAM_MS`, 기본 15초).
+
+`scripts/smoke/push-be-local.ts` 는 push-be의 게이트웨이와 코어를 한 포트(8787)에 띄워요. 쿼리는 모두 로컬 Postgres에서 실제로 실행돼요. 바꾼 것은 둘뿐이에요. 문자 발송기는 코드를 기록만 하고(`GET /__smoke/sms?phone=` 으로 읽어요), 게이트웨이가 https로 요구하는 AI 주소는 로컬 uvicorn으로 돌려요. 빈 DB에는 Bot을 만들 공고가 없어서, 시작할 때 공고 하나를 넣어요.
+
+준비물은 Postgres 18과 pgvector(`brew install postgresql@18 pgvector`), uv, push-be 체크아웃이에요. push-bot 전용 API가 아직 push-be `develop` 에 없으면, 그 PR 브랜치를 로컬 worktree에서 합쳐서 써요. push-be에는 push하지 않아요.
+
+```sh
+# 1. push-be: 합친 worktree, 의존성, DB
+cd <push-be>
+git worktree add --detach ../push-be-smoke origin/develop && cd ../push-be-smoke
+git merge origin/<push-bot 전용 PR 브랜치> ...        # develop 에 이미 있으면 건너뛰어요
+npm ci
+initdb -D .pgdata -U push --auth=trust -E UTF8 --locale=C     # postgresql@18 의 initdb
+pg_ctl -D .pgdata -o "-p 5488 -k /tmp" -l .pg.log start
+createdb -h 127.0.0.1 -p 5488 -U push push && psql -h 127.0.0.1 -p 5488 -U push push -c 'create extension vector'
+cd services/ai && uv sync --locked --extra migrate --extra local --extra test --python 3.12
+DATABASE_URL=postgres://push@127.0.0.1:5488/push DB_DRIVER=asyncpg uv run --no-sync python scripts/migrate.py
+
+# 2. push-be AI(대화 기록, 실행). 다른 터미널에서
+APP_ENV=development DATABASE_URL='postgres://push@127.0.0.1:5488/push?sslmode=disable' DB_DRIVER=asyncpg PG_TRANSPORT=tcp \
+  QUEUE_BACKEND=postgres BLOB_STORE=db CHECKPOINTER=memory AI_SHARED_SECRET=local-smoke-secret \
+  INTERNAL_API_SECRET=local-smoke-internal PYTHONPATH=src uv run --no-sync uvicorn push_bot.main:app --host 127.0.0.1 --port 8080
+
+# 3. push-be 게이트웨이와 코어. push-bot 폴더의 다른 터미널에서
+PUSH_BE=<push-be-smoke 경로> bun scripts/smoke/push-be-local.ts
+
+# 4. 스모크
+bun scripts/smoke/smoke-local.ts
+```
+
+- `local-smoke-secret`, `local-smoke-internal` 은 로컬에서만 쓰는 값이에요. 실제 시크릿을 넣지 마세요.
+- 번호는 실행마다 새로 만들어서(`SMOKE_PHONE` 으로 바꿀 수 있어요) 같은 DB에서 여러 번 돌려도 돼요. 새 번호는 선착순 자리로 입장해요.
+- 다른 서버를 보려면 `PUSH_BOT_API_ORIGIN` 을 바꿔요. 이때 인증번호를 읽을 `/__smoke/sms` 가 없으니 로컬 서버에서만 써요.
 
 ## 브랜치와 커밋
 
