@@ -1,0 +1,5 @@
+test "a chat opens at its address inside the Bot tab"
+  at "/bots/b1"
+  answer source access with {"kind": "admitted"}
+  expect state nav.tab == "bots"
+  expect tree has "todo-chat"

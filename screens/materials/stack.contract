@@ -1,0 +1,16 @@
+use ScreenTitle from "../../components/screen-title.contract"
+use MaterialsHome from "./home.contract"
+
+fn ownsMaterials(route: string): bool = ["materials", "material"].includes(route)
+
+component MaterialsScreens
+  props
+    route: string
+    kind: string
+    id: string
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if route == "materials"
+        MaterialsHome()
+      else
+        ScreenTitle(title="준비 중", testId=`todo-${route}`)

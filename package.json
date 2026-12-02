@@ -10,7 +10,8 @@
     "contract:sync": "bun scripts/sync-contract.ts",
     "tokens:sync": "bun scripts/sync-tokens.ts",
     "build": "bun exact.mjs web-build --out dist",
-    "start": "bun exact.mjs serve dist"
+    "start": "bun exact.mjs serve dist",
+    "test:web": "bun exact.mjs test web app.test.contract screens/*/*.test.contract"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

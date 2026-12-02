@@ -1,8 +1,9 @@
 use SignedOutScreen, WaitingScreen from "./screens/auth/gate.contract"
-use BotsHome from "./screens/bots/home.contract"
-use MaterialsHome from "./screens/materials/home.contract"
-use ApplicationsHome from "./screens/applications/home.contract"
-use MeHome from "./screens/me/home.contract"
+use BotsScreens, ownsBots from "./screens/bots/stack.contract"
+use ChatScreens, ownsChat from "./screens/chat/stack.contract"
+use MaterialsScreens, ownsMaterials from "./screens/materials/stack.contract"
+use ApplicationsScreens, ownsApplications from "./screens/applications/stack.contract"
+use MeScreens, ownsMe from "./screens/me/stack.contract"
 
 enum AccessKind
   "signedOut"
@@ -12,11 +13,23 @@ enum AccessKind
 shape Access
   kind: AccessKind
 
+// Each folder owns its route lines below and lists them in its own owns<Feature> (screens/<feature>/stack.contract).
 routes nav
   tab bots "/"
+    newBot "/new-bot"
+    botProfile "/bots/:botId/profile"
+    companies "/companies"
+    notifications "/notifications"
+    chat "/bots/:botId"
   tab materials "/materials"
+    material "/materials/:kind/:id"
   tab applications "/applications"
   tab me "/me"
+    profileSection "/me/profile/:section"
+    plan "/me/plan"
+    usage "/me/usage"
+    memory "/me/memory"
+    settings "/me/settings"
 
 component PushBot
   resource access = access() as shape Access
@@ -30,14 +43,16 @@ component PushBot
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
                 column navigationKey=`${e.id}` position="absolute" inset=0 display="flex" flex-direction="column"
-                  if e.name == "bots"
-                    BotsHome()
-                  else if e.name == "materials"
-                    MaterialsHome()
-                  else if e.name == "applications"
-                    ApplicationsHome()
-                  else
-                    MeHome()
+                  if ownsChat(e.name)
+                    ChatScreens(route=e.name, botId=e.params.botId)
+                  else if ownsBots(e.name)
+                    BotsScreens(route=e.name, botId=e.params.botId)
+                  else if ownsMaterials(e.name)
+                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id)
+                  else if ownsApplications(e.name)
+                    ApplicationsScreens(route=e.name)
+                  else if ownsMe(e.name)
+                    MeScreens(route=e.name, section=e.params.section)
       else if access.kind == "waiting"
         WaitingScreen()
       else

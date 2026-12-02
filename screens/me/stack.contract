@@ -1,0 +1,15 @@
+use ScreenTitle from "../../components/screen-title.contract"
+use MeHome from "./home.contract"
+
+fn ownsMe(route: string): bool = ["me", "profileSection", "plan", "usage", "memory", "settings"].includes(route)
+
+component MeScreens
+  props
+    route: string
+    section: string
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if route == "me"
+        MeHome()
+      else
+        ScreenTitle(title="준비 중", testId=`todo-${route}`)

@@ -1,0 +1,2 @@
+test "the login gate shows before any session"
+  expect text "title-signed-out" == "로그인"

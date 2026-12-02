@@ -1,0 +1,4 @@
+test "the applications tab opens on its home"
+  answer source access with {"kind": "admitted"}
+  tap "tab-applications"
+  expect text "title-applications" == "지원함"
