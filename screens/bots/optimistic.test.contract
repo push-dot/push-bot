@@ -16,6 +16,7 @@ test "mute shows on the home before the reply and stays once the server has it"
   tap "bot-b1" contextmenu
   clock settle
   expect text "menu-mute" == "알림 켜기"
+  type "row-menu" key "Escape"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": true, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   clock data
   clock settle
@@ -181,7 +182,7 @@ test "revoking a site takes it away, and a refusal brings it back with a toast"
   expect tree has "site-s2"
   expect text "toast" == "처리하지 못했어요"
 
-test "a deleted schedule goes at once and a refusal puts it back without a message"
+test "a deleted schedule goes at once and a refusal puts it back and says why"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
@@ -212,4 +213,4 @@ test "a deleted schedule goes at once and a refusal puts it back without a messa
   clock data
   clock settle
   expect tree has "schedule-sc1"
-  expect tree missing "toast"
+  expect text "toast" == "삭제하지 못했어요. 잠시 뒤에 다시 해 주세요."

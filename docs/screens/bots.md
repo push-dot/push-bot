@@ -44,7 +44,7 @@ fo-mobile은 네이티브 모듈(unistyles, expo-glass-effect)이 필요한 dev 
 | 생각 중 눈이 위를 보는 300ms 전환 없음 | 처음부터 위를 본 모양으로 그려요. |
 | 마스코트 상태가 바뀔 때 300ms 깜빡임 억제(`useSettledState`) 없음 | Contract 에는 상태 변화를 늦추는 훅이 없어요. |
 | 검색 막대 모핑 | 닫기 버튼 폭·여백·투명도를 350ms 로 늘려요(`-exact-layout-transition`). 폭은 CSS `transition` 으로 못 움직여서 레이아웃 전환을 써요. |
-| 행 메뉴가 UIMenu 미리보기 없이 팝오버 | Exact `contextmenu` 가 팝오버를 그려요. 미리보기 카드는 못 만들어요. |
+| 행 메뉴 미리보기 카드 | `contextPreview` 행으로 fo-mobile `BotHomePreview` 카드(마스코트 64, 이름, 시간, 마지막 줄 5줄, 비면 `아직 나눈 대화가 없어요`, 너비 300)를 그려요. UIKit 미리보기는 iOS 실기에서만 보여서 web 은 팝오버 첫 행으로 보여요. 길게 눌러 뜨는 모양은 iOS 실기 확인 전이에요. |
 | 시트가 Exact modal 라우트 | fo-mobile 의 `ios-sheet` 대신 플랫폼의 시트예요. |
 | Push Bot 마스코트 색이 토큰 | 라이트 `#16191D`, `#D9DDE2`, `#4B525C` 를 `push.t1`, `push.fill2`, `push.t2` 로 맞췄어요. 접힌 모서리 색은 `#E9EBEE`(라이트)로 조금 달라요. |
 | 낙관적 갱신은 프로필의 알림 스위치만 | 색 시트는 응답 뒤에 닫혀요. 홈 목록은 화면이 맨 위로 돌아올 때 다시 읽어요(삭제·생성·음소거·읽음이 거기서 반영돼요). |
@@ -60,3 +60,17 @@ fo-mobile은 네이티브 모듈(unistyles, expo-glass-effect)이 필요한 dev 
 | 새 Bot | 공고 검색 | 한도 | 예약 |
 |---|---|---|---|
 | ![](bots/new-empty.png) | ![](bots/new-search.png) | ![](bots/new-limit.png) | ![](bots/light-schedules.png) |
+
+| 길게 누르기 미리보기 | 알림 (모두 읽음) | 알림 로딩 |
+|---|---|---|
+| ![](bots/gap-preview.png) | ![](bots/gap-notifications.png) | ![](bots/gap-loading.png) |
+
+### 작은 차이 맞춘 곳 (fo-mobile 코드와 대조)
+
+| 항목 | fo-mobile | push-bot |
+|---|---|---|
+| 모두 읽음 | `notifications-screen.tsx:39` `READ_ALL_LABEL` 보조 글라스 버튼, 읽을 게 없으면 비활성, `POST me/notifications/read` | 머리 오른쪽 같은 글라스 알약, `data.unread == 0` 이면 비활성. fo 는 `{all: true}`, 여기는 Bot 알림만 보여서 안 읽은 Bot 알림 id 를 보내요 |
+| 예약 켜기·끄기·삭제 실패 | `constants.ts:201-202` 토스트 `바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.` / `삭제하지 못했어요. 잠시 뒤에 다시 해 주세요.` | 같은 문구, 같은 토스트(2.5초). 목록은 낙관적으로 빠졌다가 실패하면 돌아와요 |
+| 알림 로딩 | `NOTIFICATION_SKELETON`: 6줄, 앞 44 둥근 15, 줄 35%×12 · 90%×16, 가로 20 세로 12, 간격 12 · 8, 색 `fill2`, 반경 8 | 같은 치수. 자료 목록 스켈레톤처럼 `breathe` 로 깜빡여요(fo `Skeleton` 은 정지) |
+| 자료 로딩 | `MATERIALS_SKELETON_LAYOUT` | 이미 스켈레톤이에요(`components/materials-list.contract`) |
+| 미리보기 카드 | `bot-home-preview.tsx`, `BOT_HOME_PREVIEW_LAYOUT` 마스코트 64, 폭 300, 안쪽 20, 간격 16 · 12, 반경 xl 28, 이름 `h3` 2줄, 시간 `c1 t3`, 줄 `b2` 5줄 | `contextPreview` 행. 같은 값 |

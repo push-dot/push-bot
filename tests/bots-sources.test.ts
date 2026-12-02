@@ -65,6 +65,12 @@ describe('bot sources', () => {
     expect(sent(calls)).toEqual(['DELETE /bots/b1', 'POST /bots/b1/read', 'DELETE /bots/b1/site-grants/toss.im', 'POST /me/notifications/read'])
     expect(calls[3]?.body).toEqual({ ids: ['n1'] })
   })
+  test('read all posts the ids it is given and sends nothing when there are none', async () => {
+    const some = setup(() => json(200, { data: {} }))
+    expect(await some.sources.readAllNotifications('n1,n3')).toMatchObject({ ok: true })
+    expect(sent(some.calls)).toEqual(['POST /me/notifications/read'])
+    expect(some.calls[0]?.body).toEqual({ ids: ['n1', 'n3'] })
+  })
   test('a refused write becomes a reply and a network failure throws', async () => {
     const refusing = setup(() => json(409, { error: { code: 'REVISION_CONFLICT', message: 'x' } }))
     expect(await refusing.sources.patchBot('b1', 1, 'true', '')).toMatchObject({ ok: false, code: 'REVISION_CONFLICT', title: '다시 열어 주세요' })

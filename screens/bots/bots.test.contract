@@ -32,6 +32,9 @@ test "the row menu: a company bot gets five actions and the Push Bot two"
   expect tree has "menu-profile"
   expect tree has "menu-delete"
   expect text "menu-mute" == "알림 켜기"
+  expect text "preview-name" == "당근"
+  expect text "preview-time" == "30분 전"
+  expect text "preview-line" == "공고 읽는 중"
   tap "menu-read"
   clock data
   clock settle
@@ -39,6 +42,8 @@ test "the row menu: a company bot gets five actions and the Push Bot two"
   clock settle
   expect tree missing "menu-delete"
   expect tree has "menu-find"
+  expect text "preview-name" == "Push Bot"
+  expect text "preview-line" == "아직 나눈 대화가 없어요"
 
 test "the menu opens a profile, and delete asks first"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -171,3 +176,42 @@ test "deleting a Bot from its profile removes its home row, through the real dat
   clock +10
   clock data
   expect tree missing "bot-b1"
+
+test "read all sends the unread ids that are shown and then disables itself"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [{"id": "n1", "type": "AI_DONE", "target": {"kind": "bot", "id": "b1"}, "title": "토스 Bot", "body": "작업 n1", "createdAt": "2026-12-03T00:00:00Z", "readAt": null}, {"id": "n2", "type": "AI_DONE", "target": {"kind": "bot", "id": "b1"}, "title": "토스 Bot", "body": "작업 n2", "createdAt": "2026-12-03T00:00:00Z", "readAt": "2026-12-03T01:00:00Z"}, {"id": "n3", "type": "AI_DONE", "target": {"kind": "bot", "id": "b1"}, "title": "토스 Bot", "body": "작업 n3", "createdAt": "2026-12-03T00:00:00Z", "readAt": null}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications/read" method POST with 200 {"data": {}}
+  at "/notifications"
+  clock data
+  expect enabled "notifications-read-all"
+  expect text "notifications-read-all" == "모두 읽음"
+  expect tree has "notification-n3"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [{"id": "n1", "type": "AI_DONE", "target": {"kind": "bot", "id": "b1"}, "title": "토스 Bot", "body": "작업 n1", "createdAt": "2026-12-03T00:00:00Z", "readAt": "2026-12-03T01:00:00Z"}, {"id": "n2", "type": "AI_DONE", "target": {"kind": "bot", "id": "b1"}, "title": "토스 Bot", "body": "작업 n2", "createdAt": "2026-12-03T00:00:00Z", "readAt": "2026-12-03T01:00:00Z"}, {"id": "n3", "type": "AI_DONE", "target": {"kind": "bot", "id": "b1"}, "title": "토스 Bot", "body": "작업 n3", "createdAt": "2026-12-03T00:00:00Z", "readAt": "2026-12-03T01:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  tap "notifications-read-all"
+  clock data
+  clock settle
+  expect disabled "notifications-read-all"
+
+test "read all is disabled when nothing is unread"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [{"id": "n2", "type": "AI_DONE", "target": {"kind": "bot", "id": "b1"}, "title": "토스 Bot", "body": "작업 n2", "createdAt": "2026-12-03T00:00:00Z", "readAt": "2026-12-03T01:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  at "/notifications"
+  clock data
+  expect disabled "notifications-read-all"
+
+test "the row preview opens the chat"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "limitFull": false, "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}]}
+  clock data
+  tap "bot-b2" contextmenu
+  clock settle
+  tap "row-preview"
+  clock settle
+  expect tree has "chat"
+
+test "a loading notification list shows skeleton rows"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  before data
+  at "/notifications"
+  expect tree has "notifications-loading"

@@ -67,6 +67,7 @@ component BotsHome
   mutation removed as shape Reply queue refreshes data then afterRemoved
   mutation readOne as shape Reply queue refreshes data
   derive aimedRow = first(data.companies.concat([data.push]).filter(r => r.id == aimed))
+  derive aimedList = data.companies.concat([data.push]).filter(r => r.id == aimed)
   derive rowName = match aimedRow { case some(r) => r.name, case none => "" }
   derive rowMuted = match aimedRow { case some(r) => r.muted, case none => false }
   derive rowRevision = match aimedRow { case some(r) => r.revision, case none => 0 }
@@ -182,6 +183,16 @@ component BotsHome
           button appearance="none" color="push.t1" press=closeSearch aria-label="검색 닫기" testId="search-close" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
             image "symbol:close"
       column id="menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="row-menu"
+        // fo-mobile's BotHomePreview: the card UIKit lifts beside the menu (iOS); the web shows it as the menu's first row. Tapping it opens the chat.
+        for r in aimedList key=r.id
+          column contextPreview=true press=open(path("chat", r.id)) width=300 padding=20 gap=16 background-color="push.bg" border-radius=28 testId="row-preview"
+            row align-items="center" gap=12
+              Mascot(size=64, state=r.mascot, body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=r.unreadDot, move=(not media.prefersReducedMotion), delay=0)
+              column flex=1 min-width=0 gap=2
+                text r.name class=h3 line-clamp=2 testId="preview-name"
+                if r.time != ""
+                  text r.time class=c1 color="push.t3" testId="preview-time"
+            text (r.line == "" ? "아직 나눈 대화가 없어요" : r.line) class=b2 color=(r.line == "" ? "push.t3" : "push.t2") line-clamp=5 testId="preview-line"
         if not rowPush
           button press=open(path("botProfile", aimed)) popovertarget="menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"
             text "Bot 프로필 보기" class=b1
