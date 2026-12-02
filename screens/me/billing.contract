@@ -70,7 +70,8 @@ component MeCheckout
   mutation restored as shape PurchaseDetails[] then afterRestore
   mutation faked as shape Reply then afterFake
   mutation settled as shape MeSettle then afterSettle
-  derive busy = pending(bought) or pending(restored) or pending(faked) or pending(settled)
+  // Until the store status answers, a press could take the fake store on iOS.
+  derive busy = pending(store) or pending(bought) or pending(restored) or pending(faked) or pending(settled)
   derive storeError = match failure(bought) { case some(f) => storeFailText(f.code), case none => "" }
   action tell(message: string)
     alert = message
