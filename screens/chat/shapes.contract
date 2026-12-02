@@ -94,3 +94,63 @@ shape ConsentState
 
 shape MarkedView
   rows: ChatRow[]
+
+// The quick start chips, the sheet and the @ list (data/quick-start.ts, domain/quick-start).
+shape Chip
+  key: string
+  label: string
+  icon: string
+  instant: bool
+
+shape Chips
+  items: Chip[]
+
+shape QsItem
+  id: string
+  over: string
+  title: string
+  sub: string
+  meta: string
+  body: string
+  badge: string
+  solid: bool
+  mark: string
+  color: string
+  seg: number
+  selected: bool
+
+shape QsDoc
+  id: string
+  name: string
+
+shape QuickView
+  loaded: bool
+  failed: bool
+  key: string
+  title: string
+  description: string
+  layout: string
+  action: string
+  multi: bool
+  listLabel: string
+  docLabel: string
+  custom: string
+  segments: string[]
+  empties: string[]
+  items: QsItem[]
+  docs: QsDoc[]
+
+shape MentionItem
+  id: string
+  title: string
+  sub: string
+  mark: string
+  color: string
+
+shape MentionView
+  open: bool
+  empty: string
+  items: MentionItem[]
+
+shape Mentioned
+  draft: string

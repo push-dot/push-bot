@@ -7,7 +7,7 @@ export type PostingFacts = { deadline: Date | null; careerMin: number | null; ca
 
 const deadlineLine = (deadline: Date | null) => (deadline ? `${T.deadline}${deadline.getMonth() + 1}${T.month}${deadline.getDate()}${T.day}` : T.always)
 
-const careerLine = (min: number | null, max: number | null): string | null => {
+export const careerLine = (min: number | null, max: number | null): string | null => {
   if (min === null) return null
   if (min === 0 && (max === null || max === 0)) return T.newcomer
   if (max === null) return `${T.career}${min}${T.yearsOrMore}`

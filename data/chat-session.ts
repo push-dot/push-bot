@@ -20,7 +20,7 @@ import { answerCard } from './api/a2ui'
 import { createAuthApi } from './api/auth'
 import { cancelRun, clearChat, fetchTranscript, followRequest, type StreamRequest, sendRequest } from './api/chat'
 import type { ApiClient } from './api/client'
-import type { AttachmentRef, MaterialKind, SendBody, Turn } from './api/contract/bot-contract'
+import type { AttachmentRef, Intent, MaterialKind, SendBody, Turn } from './api/contract/bot-contract'
 import type { AttachmentStage } from './attachments'
 import { chatActionOf } from './stream/chat-stream'
 import type { ExactStreamEvent } from './stream/exact-stream'
@@ -279,10 +279,10 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
     },
 
     /** fo-mobile `send`: while a run works (or others wait), the message is held and shown as queued. */
-    send: (botId: string, text: string): ChatView => {
+    send: (botId: string, text: string, quick?: { intent: Intent; documentId: string }): ChatView => {
       const s = of(botId)
-      const attachments = stage.take(botId).flatMap(refOf)
-      const body: SendBody = { text, ...(attachments.length ? { attachments } : {}) }
+      const attachments = [...stage.take(botId).flatMap(refOf), ...(quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : [])]
+      const body: SendBody = { text, ...(quick ? { intent: quick.intent } : {}), ...(attachments.length ? { attachments } : {}) }
       if (s.pending === null && s.state.run.phase !== 'running' && s.held.length === 0 && s.consent === null) launch(s, body)
       else {
         s.held.push(body)

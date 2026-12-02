@@ -35,6 +35,8 @@ routes nav
     notifications "/notifications"
     chat "/bots/:botId"
     chatConsent "/bots/:botId/consent"
+    quickStart "/bots/:botId/quick/:qs"
+    quickAll "/bots/:botId/quick/:qs/all"
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
@@ -79,6 +81,9 @@ component PushBot
     nav = go(nav, url)
   action back
     nav = back(nav)
+  // The quick start sheet gives way to its full page: the same slot, one level.
+  action swap(url: string)
+    nav = replace(nav, url)
   action openBot(id: string)
     nav = replace(nav, path("chat", id))
   action toPlan
@@ -95,7 +100,7 @@ component PushBot
               for e in t.stack key=e.id
                 column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(e.name == "chat" ? "none" : "auto") position="absolute" inset=0 display="flex" flex-direction="column"
                   if ownsChat(e.name)
-                    ChatScreens(route=e.name, botId=e.params.botId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, active=(top(nav).name == e.name))
+                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name))
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, toPlan=toPlan)
                   else if ownsMaterials(e.name)
