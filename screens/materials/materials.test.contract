@@ -157,7 +157,7 @@ test "a detail sheet reads its material and sends it to a chosen Bot"
   clock settle
   expect text "material-title" == "서준_이력서"
   expect tree has "material-facts"
-  expect tree missing "material-open"
+  expect text "material-open" == "서류로 들어가기"
   tap "material-send"
   clock data
   clock settle

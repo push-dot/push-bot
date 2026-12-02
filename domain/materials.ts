@@ -87,8 +87,9 @@ const EMPTY: Record<MaterialTab, { title: string; body: string; action: AddActio
 
 const SEARCH_EMPTY_BODY = '자료 이름, 회사 이름, 링크 주소로\n찾아요. 다른 단어로 다시 검색해 보세요.'
 
-// Files and Push documents open inside Push, which push-bot cannot reach, so they have no way in.
-const OPEN_LABEL: Record<MaterialKind, string> = { file: '', document: '', posting: '공고로 이동', link: '바로가기' }
+// A file and a Push document open in the doc viewer (fo-mobile OPEN_LABEL); a posting and a link open outside the app.
+const OPEN_LABEL: Record<MaterialKind, string> = { file: '서류로 들어가기', document: '서류로 들어가기', posting: '공고로 이동', link: '바로가기' }
+const OPENS_OUTSIDE: readonly MaterialKind[] = ['posting', 'link']
 const NOUN: Record<MaterialKind, string> = { file: '서류', document: '서류', posting: '북마크', link: '링크' }
 const SECTION_OF: Record<MaterialKind, MaterialSection> = { file: 'doc', document: 'doc', posting: 'bookmark', link: 'link' }
 
@@ -347,8 +348,8 @@ export const detailView = (d: MaterialDetail | null, kind: MaterialKind, id: str
         id: d.id,
         title: detailTitle(d),
         openLabel: OPEN_LABEL[d.kind],
-        openUrl: OPEN_LABEL[d.kind] === '' ? '' : openUrl,
-        openAppUrl: OPEN_LABEL[d.kind] === '' ? '' : openAppUrl,
+        openUrl: OPENS_OUTSIDE.includes(d.kind) ? openUrl : '',
+        openAppUrl: OPENS_OUTSIDE.includes(d.kind) ? openAppUrl : '',
         facts: detailFacts(d, now),
       }
 

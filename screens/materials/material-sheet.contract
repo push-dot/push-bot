@@ -22,6 +22,7 @@ component MaterialSheet
     id: string
     back: action
     open: action
+    openInTab: action
   resource detail = materialDetail(kind, id) as shape MaterialDetailView
   state webUrl = ""
   mutation saved as shape SavedFile then afterSave
@@ -69,7 +70,11 @@ component MaterialSheet
           case none
             column display="none"
         row gap=8
-          if detail.openUrl != ""
+          if kind == "file" or kind == "document"
+            // The doc opens in the viewer in place of this sheet (fo-mobile OPEN_LABEL, 서류로 들어가기).
+            button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.fill" class=radiusPill testId="material-open"
+              text detail.openLabel class=h3 text-align="center"
+          else if detail.openUrl != ""
             button press=openIt flex=1 padding="14px 0" background-color="push.fill" class=radiusPill testId="material-open"
               text detail.openLabel class=h3 text-align="center"
           button press=open(`/materials/send/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.ac" class=radiusPill testId="material-send"
