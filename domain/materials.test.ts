@@ -174,9 +174,9 @@ describe('paging', () => {
 })
 
 describe('empty buttons', () => {
-  test('서류 올리기 stays hidden until the file picker is verified on iOS', () => {
-    expect(materialsView(page([]), 'all', '', now)).toMatchObject({ state: 'empty', action: 'upload', actionLabel: '' })
-    expect(materialsView(page([]), 'doc', '', now)).toMatchObject({ actionLabel: '' })
+  test('an empty list or 서류 tab offers 서류 올리기', () => {
+    expect(materialsView(page([]), 'all', '', now)).toMatchObject({ state: 'empty', action: 'upload', actionLabel: '서류 올리기' })
+    expect(materialsView(page([]), 'doc', '', now)).toMatchObject({ actionLabel: '서류 올리기' })
   })
 })
 

@@ -23,6 +23,8 @@ export type ChatRow = {
   live: boolean
   /** A Bot card's view model (components/a2ui), one element for a surface row, none for any other. */
   card: SurfaceView[]
+  /** A profile change this bot line can put back (`PROFILE_UPDATE_TOOL`). */
+  undo: string
 }
 
 /** What a card's view depends on beyond its messages: the run, and what the person picked or typed in it. */
@@ -138,6 +140,7 @@ const row = (id: string, kind: RowKind, fields: Partial<ChatRow> = {}): ChatRow 
   marked: { parts: [] },
   live: false,
   card: [],
+  undo: '',
   ...fields,
 })
 
@@ -150,6 +153,7 @@ const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
         text: item.text,
         blocks: splitBotText(item.text),
         sources: (item.sources ?? []).map((s) => ({ key: `${s.kind}-${s.id}`, title: s.title, path: sourcePath(s) })),
+        undo: item.undo ?? '',
       })
     case 'notice':
       return row(item.id, 'notice', { text: noticeText(item.notice) })

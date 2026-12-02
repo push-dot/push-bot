@@ -15,7 +15,7 @@ answer source meSendCode with {"ok": true, "error": ""}
 answer source meDeleteAccount with {"ok": true, "error": ""}
 answer source meSaveCareers with {"ok": true, "error": ""}
 answer source meSaveProfile with {"ok": true, "error": ""}
-answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
 answer source meSetTalk with {"ok": true, "error": ""}
 
 test "the 나 tab shows the profile summary, plan and usage"
@@ -268,3 +268,19 @@ test "settings: a refused switch says why"
   type "notify-notifyOffer" "true"
   clock data
   expect tree has "settings-error"
+
+test "profile: 내보내기 downloads the profile PDF for the share sheet, and a failed one says why"
+  answer source saveFile with {"ok": false, "path": "", "name": "김푸시.pdf", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."}
+  tap "tab-me"
+  clock data
+  tap "me-hub"
+  clock settle
+  clock data
+  expect text "profile-export" == "내보내기"
+  tap "profile-export"
+  clock data
+  expect text "profile-export-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+  answer source saveFile with {"ok": true, "path": "app:/cache/share/1/김푸시.pdf", "name": "김푸시.pdf", "errorTitle": "", "errorBody": ""}
+  tap "profile-export"
+  clock data
+  expect tree missing "profile-export-error"

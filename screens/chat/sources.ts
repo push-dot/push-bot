@@ -1,22 +1,31 @@
 import type { Result, Sources } from '../../app.contract.d.ts'
 import { a2uiSources } from '../../components/a2ui/sources'
+import { uploadPicked } from '../../components/files/sources'
 import { fetchBot, findInChat } from '../../data/api/chat'
+import { changeState, undoChange } from '../../data/api/profile-changes'
 import { createQuickStartApi, MENTION_BOOKMARK_LIMIT } from '../../data/api/quick-start'
 import { attachmentStage } from '../../data/attachments'
 import { createChatSessions } from '../../data/chat-session'
 import { createQuickStarts, mentionItems } from '../../data/quick-start'
 import { servicesFor } from '../../data/runtime'
 import type { ModelEdit } from '../../domain/a2ui'
-import { headerOf } from '../../domain/chat'
+import { headerOf, REVIEW_COPY, type ReviewLine, reviewView } from '../../domain/chat'
+import { TRY_LATER } from '../../domain/files'
 import { filterMentions, insertMention, mentionEmpty, mentionQuery, quickStartsFor } from '../../domain/quick-start'
 
 let chats: ReturnType<typeof createChatSessions> | null = null
+
+// The lines the review sheet shows, per bot: the chat puts them here and opens /bots/:botId/review (fo-mobile useReviewPage).
+const reviews = new Map<string, ReviewLine[]>()
 
 const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
   if (chats === null) {
     const { api, sessions } = servicesFor(store)
     const created = createChatSessions({ api, stage: attachmentStage, fetch: (url, init) => fetch(url, init), now: () => Date.now() })
-    sessions.onSignInOrOut(created.clearAll)
+    sessions.onSignInOrOut(() => {
+      created.clearAll()
+      reviews.clear()
+    })
     chats = created
   }
   return chats
@@ -101,5 +110,23 @@ export const chatSources = {
   chatMention: ([botId, id, title, draft]): Promise<Result<'chatMention'>> => {
     attachmentStage.stage(botId, { kind: 'posting', id, title })
     return Promise.resolve({ draft: insertMention(draft, title) })
+  },
+  // 파일에서 고르기: the file goes up at once and waits as a staged file for the next message.
+  chatAttach: async ([botId, path, name, type, size], store, storage): Promise<Result<'chatAttach'>> => {
+    const { source, ...reply } = await uploadPicked(store, storage, 'chat', { path, name, type, size })
+    if (source) attachmentStage.stage(botId, { kind: 'file', id: source.id, title: name })
+    return reply
+  },
+  chatOpenReview: ([botId, lines]): Promise<Result<'chatOpenReview'>> => {
+    reviews.set(botId, lines)
+    return Promise.resolve({ ok: true })
+  },
+  chatReview: ([botId]): Promise<Result<'chatReview'>> => Promise.resolve({ title: REVIEW_COPY.title, rows: reviewView(reviews.get(botId) ?? []) }),
+  // The profile changes the thread's lines offer to put back: one read each, together.
+  profileChanges: ([ids], store): Promise<Result<'profileChanges'>> =>
+    Promise.all(ids.map(async (id) => ({ id, state: await changeState(servicesFor(store).api, id).catch(() => ''), error: '' }))),
+  undoProfileChange: async ([changeId], store): Promise<Result<'undoProfileChange'>> => {
+    const { state, failed } = await undoChange(servicesFor(store).api, changeId)
+    return { id: changeId, state, error: failed ? TRY_LATER : '' }
   },
 } satisfies Partial<Sources>

@@ -135,6 +135,7 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
       marked: { parts: [] },
       live: true,
       card: [],
+      undo: '',
     }))
 
   const idle = (s: Session) => s.state.run.phase === 'idle'

@@ -1,6 +1,6 @@
 // Port of fo-mobile features/chat/components/entries (9d2047a4): user and bot bubbles, blocks, the table view,
 // sources, notices, file cards and Bot cards. Sizes are fo-mobile's constants (BUBBLE_LAYOUT, CELL, BULLET).
-use h3, b1, b2, c1 from "../../theme/tokens.contract"
+use h3, b1, b2, c1, radiusButtonSmIos from "../../theme/tokens.contract"
 use Line, Block, ChatRow from "./shapes.contract"
 use A2uiSurface from "../../components/a2ui/surface.contract"
 
@@ -114,12 +114,17 @@ component BotBubble
   props
     row: ChatRow
     current: bool
+    changeState: string
+    undoBusy: bool
+    undo: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" gap=6 padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(row.live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
         // exact-accept lower-key-position
         for b, i in row.blocks key=i
           BotBlockView(block=b)
+        if row.undo != ""
+          ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo)
         if row.sources.length > 0
           row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
             text "출처:" font-size=14 line-height="20px" color="push.t2"
@@ -144,14 +149,37 @@ component QueuedBubble
         image "symbol:history" color="push.t2" aria-hidden=true width=16 height=16
         text row.text font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
 
+// fo-mobile ProfileUndo: 되돌리기 under the line a profile change made, 되돌렸어요 once it is put back, nothing once
+// the server forgets the change (or until its state is read). The chat owns the request and the undo.
+component ProfileUndo
+  props
+    changeId: string
+    state: string
+    busy: bool
+    undo: action
+  view
+    column align-items="flex-start"
+      if state == "done"
+        text "되돌렸어요" class=b2 color="push.t3" testId=`undone-${changeId}`
+      else if state == "open"
+        button press=undo(changeId) disabled=busy aria-label="되돌리기" testId=`undo-${changeId}` padding="10px 10px 10px 0" margin="-10px 0"
+          text "되돌리기" class=b2 font-weight=600 color="push.acText"
+
+// fo-mobile FileCard (FILE_CARD_LAYOUT): the file a run made, its 미리보기 and share buttons. Both download it with
+// `saveFile` and hand it to the share sheet, as fo-mobile's both open it.
 component FileCard
   props
     row: ChatRow
+    save: action
+    busy: bool
   view
     row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" max-width="88%" animation=rowMotion(row.live) testId=`file-${row.id}`
-      text row.text class=b2 font-weight=700 flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-      link href=row.url aria-label=`${row.text} 열기` testId=`file-open-${row.id}`
-        image "symbol:share"
+      column flex=1 min-width=0 gap=4
+        text row.text class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
+      button press=save(row.url, row.text) disabled=busy min-height=40 padding="0 14px" background-color="push.fill" class=radiusButtonSmIos testId=`file-preview-${row.id}`
+        text "미리보기" class=c1 font-size=14 font-weight=700 color="push.t1"
+      button press=save(row.url, row.text) disabled=busy aria-label="공유" width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`file-share-${row.id}`
+        image "symbol:share" color="push.t2" width=20 height=20
 
 // A Bot card, drawn by components/a2ui across the thread's width as fo-mobile's A2uiSurfaceView is.
 // Only the card the run waits on takes an answer; the answer goes to the chat, which closes and posts it.

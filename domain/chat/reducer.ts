@@ -52,7 +52,7 @@ const withItems = (s: ChatState, items: ChatItem[], at: string): ChatState => ({
 const token = (s: ChatState, ev: Frame<'token'>): ChatState => {
   const last = lastItem(s.items)
   const items =
-    last?.type === 'agentText'
+    last?.type === 'agentText' && !last.undo
       ? replaceAt(s.items, s.items.length - 1, { ...last, text: last.text + ev.text })
       : [...s.items, { type: 'agentText' as const, id: `${ev.turn}:${ev.seq}`, text: ev.text }]
   return withItems(s, items, ev.at)
@@ -71,6 +71,13 @@ const status = (s: ChatState, ev: Frame<'status'>): ChatState => {
   }
 }
 
+// fo-mobile PROFILE_UPDATE_TOOL: the run changed the profile at once, and the chat offers to put it back.
+export const PROFILE_UPDATE_TOOL = 'update_my_profile'
+export const PROFILE_SAVED = '프로필을 고쳤어요.'
+
+const profileChangeOf = (ev: Frame<'tool'>) =>
+  ev.name === PROFILE_UPDATE_TOOL && ev.state === 'ok' && typeof ev.result?.changeId === 'string' ? ev.result.changeId : undefined
+
 const tool = (s: ChatState, ev: Frame<'tool'>): ChatState => {
   const open = lastIndex(s.items, (x) => x.type === 'tool' && x.name === ev.name && (x.state === 'run' || x.state === 'wait'))
   const error = ev.state === 'err' && typeof ev.result?.error === 'string' ? ev.result.error : undefined
@@ -86,7 +93,9 @@ const tool = (s: ChatState, ev: Frame<'tool'>): ChatState => {
     ...(ev.warning ? { warning: ev.warning } : {}),
     ...(error ? { error } : {}),
   }
-  return withItems(s, open < 0 ? [...s.items, item] : replaceAt(s.items, open, item), ev.at)
+  const items = open < 0 ? [...s.items, item] : replaceAt(s.items, open, item)
+  const change = profileChangeOf(ev)
+  return withItems(s, change ? upsert(items, { type: 'agentText', id: `undo-${change}`, text: PROFILE_SAVED, undo: change }) : items, ev.at)
 }
 
 const stop = (s: ChatState, resumable: boolean, turn: string | undefined): ChatState => {

@@ -1,4 +1,5 @@
 use h3, b2, c1, radiusPill, radiusCard from "../../theme/tokens.contract"
+use SavedFile from "../../components/files/shapes.contract"
 
 shape Fact
   label: string
@@ -23,6 +24,18 @@ component MaterialSheet
     open: action
   resource detail = materialDetail(kind, id) as shape MaterialDetailView
   state webUrl = ""
+  mutation saved as shape SavedFile then afterSave
+  // An uploaded file shares as it is; a Push document as its PDF (fo-mobile doc-viewer and push-doc share).
+  action shareIt
+    if not pending(saved)
+      send saved = saveFile(kind == "file" ? "source" : "document", id, detail.title, false)
+  action afterSave
+    match saved
+      case some(f)
+        if f.ok
+          share(title=f.name, files=[f.path])
+      case none
+        webUrl = webUrl
   // A posting opens in the Push app and falls back to the web page; a link is only an address.
   action openIt
     webUrl = detail.openUrl
@@ -36,7 +49,10 @@ component MaterialSheet
   view
     column flex=1 min-height=0 padding="16px 16px 16px" gap=16 background-color="push.bg" color="push.t1" testId="material-sheet"
       column id="opener" change=opened display="none"
-      row justify-content="flex-end"
+      row justify-content="flex-end" gap=8
+        if detail.found and (kind == "file" or kind == "document")
+          button press=shareIt disabled=pending(saved) aria-label="공유" testId="material-share" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+            image "symbol:share"
         button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
           image "symbol:close"
       if detail.found
@@ -46,6 +62,12 @@ component MaterialSheet
             row gap=12
               text f.label class=c1 color="push.t3" width=72
               text f.value class=c1 flex=1 min-width=0
+        match saved
+          case some(f)
+            if not f.ok
+              text f.errorBody class=c1 color="push.red" role="alert" text-align="center" testId="material-share-error"
+          case none
+            column display="none"
         row gap=8
           if detail.openUrl != ""
             button press=openIt flex=1 padding="14px 0" background-color="push.fill" class=radiusPill testId="material-open"

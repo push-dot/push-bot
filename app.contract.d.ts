@@ -18,6 +18,7 @@
 //   botSearch: (args: [string]) => SearchData
 //   bots: (args: []) => BotsData
 //   chatAnswer: (args: [string, string, string, string[]]) => ChatView
+//   chatAttach: (args: [string, string, string, string, number]) => Uploaded
 //   chatBot: (args: [string]) => ChatHeader
 //   chatCardEdit: (args: [string, string, A2uiEdit[]]) => ChatView
 //   chatChips: (args: [string]) => Chips
@@ -30,8 +31,10 @@
 //   chatMention: (args: [string, string, string, string]) => Mentioned
 //   chatMentions: (args: [string]) => MentionView
 //   chatOlder: (args: [string, number, number, string]) => OlderView
+//   chatOpenReview: (args: [string, ReviewLine[]]) => Done__shapes
 //   chatQuick: (args: [string, string]) => QuickView
 //   chatQuickStart: (args: [string, string, string, string, string, boolean, string, string, string]) => Done__shapes
+//   chatReview: (args: [string]) => ReviewPage
 //   chatSend: (args: [string, string]) => ChatView
 //   chatStaged: (args: [string, number]) => Staged
 //   chatStop: (args: [string]) => ChatView
@@ -68,16 +71,20 @@
 //   moreMaterials: (args: [string, string, number]) => MoreDone
 //   newSearch: (args: [string]) => NewSearchData
 //   patchBot: (args: [string, number, string, string]) => Reply
+//   profileChanges: (args: [string[]]) => ChangeView[]
 //   readNotification: (args: [string]) => Reply
 //   recheck: (args: []) => Done
 //   removeMaterial: (args: [string, string, string]) => Reply__home
 //   restoreMaterial: (args: [string, string]) => Reply__home
 //   revokeSite: (args: [string, string]) => Reply
+//   saveFile: (args: [string, string, string, boolean]) => SavedFile
 //   sendCode: (args: [string]) => PhoneReply
 //   setScheduleEnabled: (args: [string, string, boolean]) => Reply
 //   signOut: (args: []) => Done
 //   stageAttachment: (args: [string, string, string, string]) => StageReply
 //   termsDocument: (args: [string]) => TermsText
+//   undoProfileChange: (args: [string]) => ChangeView
+//   uploadFile: (args: [string, string, string, string, number]) => Uploaded
 //   verifyCode: (args: [string, string]) => PhoneReply
 // The shapes. None is exported: name one by its source, `type A2uiPatched = Result<'a2uiPreviewAnswered'>`.
 //   Access = { kind: "signedOut" | "waiting" | "admitted"; step: string; inviteFailed: boolean }
@@ -142,7 +149,7 @@
 //   A2uiUnsupported = { component: string; reason: string }
 //   A2uiNode = { id: string; type: string; children: string[]; grow: boolean; layout: A2uiLayout[]; text: A2uiTextView[]; media: A2uiMedia[]; tabs: string[]; button: A2uiButtonView[]; field: A2uiField[]; check: A2uiCheck[]; picker: A2uiPicker[]; slider: A2uiSlider[]; choice: A2uiChoice[]; todo: A2uiTodoItem[]; diff: A2uiDiff[]; plan: A2uiPlan[]; fit: A2uiFit[]; document: A2uiDocument[]; job: A2uiJob[]; unsupported: A2uiUnsupported[] }
 //   A2uiView = { ok: boolean; reason: string; surfaceId: string; kind: string; root: string; nodes: A2uiNode[] }
-//   ChatRow = { id: string; kind: string; text: string; blocks: Block[]; sources: SourceLink[]; surfaceKind: string; url: string; marked: Line; live: boolean; card: A2uiView[] }
+//   ChatRow = { id: string; kind: string; text: string; blocks: Block[]; sources: SourceLink[]; surfaceKind: string; url: string; marked: Line; live: boolean; card: A2uiView[]; undo: string }
 //   ChatView = { rows: ChatRow[]; running: boolean; status: string; mascot: string; link: string; delayMs: number; refresh: boolean; answerable: string; newestResult: string; version: number; sending: boolean; flushable: boolean; stopError: string; elapsed: number; consent: boolean }
 //   OlderView = { rows: ChatRow[]; hasMore: boolean; focusId: string }
 //   ChatHeader = { name: string; kind: string; body: string; foldDark: string; foldLight: string; placeholder: string; clearTitle: string; deleteTitle: string; greeting: string }
@@ -161,7 +168,14 @@
 //   MentionItem = { id: string; title: string; sub: string; mark: string; color: string }
 //   MentionView = { open: boolean; empty: string; items: MentionItem[] }
 //   Mentioned = { draft: string }
+//   ReviewLine = { sign: string; text: string }
+//   ReviewPart = { text: string; strong: boolean }
+//   ReviewRow = { key: string; kind: string; sign: string; parts: ReviewPart[]; text: string; date: string; pull: boolean; label: string }
+//   ReviewPage = { title: string; rows: ReviewRow[] }
+//   ChangeView = { id: string; state: string; error: string }
 //   A2uiFrame = { surfaceId: string; kind: string; messages: string; newestResult: string }
+//   SavedFile = { ok: boolean; path: string; name: string; errorTitle: string; errorBody: string }
+//   Uploaded = { ok: boolean; id: string; name: string; errorTitle: string; errorBody: string }
 //   Reply__home = { ok: boolean; error: string }
 //   MoreDone = { ok: boolean }
 //   MaterialRow = { key: string; type: string; section: string; count: number; kind: string; id: string; title: string; sub: string; askTitle: string; done: string }
@@ -186,7 +200,7 @@
 //   MeMemories = { loaded: boolean; items: MeMemory[] }
 //   MeCareer = { role: string; company: string; period: string }
 //   MeCareerDraft = { company: string; role: string; start: string; end: string; current: boolean; description: string }
-//   MeProfile = { loaded: boolean; name: string; initial: string; headline: string; tenure: string; tenureYears: string; intro: string; skills: string[]; skillsText: string; careers: MeCareer[]; careerDrafts: MeCareerDraft[] }
+//   MeProfile = { loaded: boolean; name: string; initial: string; photo: boolean; headline: string; tenure: string; tenureYears: string; intro: string; skills: string[]; skillsText: string; careers: MeCareer[]; careerDrafts: MeCareerDraft[] }
 //   MeInviteLink = { code: string; url: string; used: boolean }
 //   MeInvites = { loaded: boolean; admitted: boolean; left: number; leftText: string; links: MeInviteLink[] }
 //   MeInviteReply = { ok: boolean; error: string; url: string }
@@ -550,7 +564,7 @@ type T113 = { "id": T0; "type": T0; "children": T8; "grow": T2; "layout": T59; "
 type T114 = T113[];
 type T115 = { "ok": T2; "reason": T0; "surfaceId": T0; "kind": T0; "root": T0; "nodes": T114; };
 type T116 = T115[];
-type T117 = { "id": T0; "kind": T0; "text": T0; "blocks": T56; "sources": T57; "surfaceKind": T0; "url": T0; "marked": T50; "live": T2; "card": T116; };
+type T117 = { "id": T0; "kind": T0; "text": T0; "blocks": T56; "sources": T57; "surfaceKind": T0; "url": T0; "marked": T50; "live": T2; "card": T116; "undo": T0; };
 type T118 = T117[];
 type T119 = { "rows": T118; "running": T2; "status": T0; "mascot": T0; "link": T0; "delayMs": T4; "refresh": T2; "answerable": T0; "newestResult": T0; "version": T4; "sending": T2; "flushable": T2; "stopError": T0; "elapsed": T4; "consent": T2; };
 type T120 = { "rows": T118; "hasMore": T2; "focusId": T0; };
@@ -576,95 +590,113 @@ type T139 = { "id": T0; "title": T0; "sub": T0; "mark": T0; "color": T0; };
 type T140 = T139[];
 type T141 = { "open": T2; "empty": T0; "items": T140; };
 type T142 = { "draft": T0; };
-type T143 = { "surfaceId": T0; "kind": T0; "messages": T0; "newestResult": T0; };
-type T144 = { "prefersReducedMotion": T2; };
-type T145 = { "ok": T2; "error": T0; };
-type T146 = { "ok": T2; };
-type T147 = { "key": T0; "type": T0; "section": T0; "count": T4; "kind": T0; "id": T0; "title": T0; "sub": T0; "askTitle": T0; "done": T0; };
-type T148 = T147[];
-type T149 = { "state": T0; "title": T0; "body": T0; "action": T0; "actionLabel": T0; "tab": T0; "q": T0; "appUrl": T0; "webUrl": T0; "hasMore": T2; "rows": T148; };
-type T150 = { "label": T0; "value": T0; };
-type T151 = T150[];
-type T152 = { "found": T2; "kind": T0; "id": T0; "title": T0; "openLabel": T0; "openUrl": T0; "openAppUrl": T0; "facts": T151; };
-type T153 = { "ok": T2; "error": T0; };
-type T154 = { "full": T0; "kind": T0; "valid": T2; };
-type T155 = { "id": T0; "name": T0; "kind": T0; "color": T0; "body": T0; "foldDark": T0; "foldLight": T0; };
-type T156 = { "ok": T2; "error": T0; };
-type T157 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T2; "label": T0; "appUrl": T0; "webUrl": T0; };
-type T158 = T157[];
-type T159 = { "epoch": T4; "rows": T158; "total": T4; "hasMore": T2; "jobsAppUrl": T0; "jobsWebUrl": T0; };
-type T160 = { "ok": T2; };
-type T161 = { "key": T0; "label": T0; };
-type T162 = T161[];
-type T163 = { "name": T0; "initial": T0; "role": T0; "tenure": T0; "plan": T0; "usage": T0; "toneKey": T0; "accessKey": T0; "toneOptions": T162; "accessOptions": T162; "memories": T0; };
-type T164 = { "ok": T2; "error": T0; };
-type T165 = { "name": T0; "percent": T0; };
-type T166 = T165[];
-type T167 = { "plan": T0; "hasUsage": T2; "percent": T4; "percentText": T0; "planLine": T0; "refill": T0; "bots": T166; };
-type T168 = { "key": T0; "price": T0; "badge": T0; "current": T2; "features": T8; };
-type T169 = T168[];
-type T170 = { "header": T0; "cards": T169; };
-type T171 = { "id": T0; "text": T0; "ago": T0; };
-type T172 = T171[];
-type T173 = { "loaded": T2; "items": T172; };
-type T174 = { "role": T0; "company": T0; "period": T0; };
-type T175 = { "company": T0; "role": T0; "start": T0; "end": T0; "current": T2; "description": T0; };
-type T176 = T174[];
-type T177 = T175[];
-type T178 = { "loaded": T2; "name": T0; "initial": T0; "headline": T0; "tenure": T0; "tenureYears": T0; "intro": T0; "skills": T8; "skillsText": T0; "careers": T176; "careerDrafts": T177; };
-type T179 = { "code": T0; "url": T0; "used": T2; };
-type T180 = T179[];
-type T181 = { "loaded": T2; "admitted": T2; "left": T4; "leftText": T0; "links": T180; };
-type T182 = { "ok": T2; "error": T0; "url": T0; };
-type T183 = { "key": T0; "label": T0; "sub": T0; "on": T2; };
-type T184 = T183[];
-type T185 = { "loaded": T2; "notifications": T184; };
-type T186 = { "messages": T0; };
-type T187 = { "botId": T0; "qs": T0; "kind": T0; "id": T0; "section": T0; "code": T0; };
-type T188 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T187; "fragment": T0; };
+type T143 = { "sign": T0; "text": T0; };
+type T144 = { "text": T0; "strong": T2; };
+type T145 = T144[];
+type T146 = { "key": T0; "kind": T0; "sign": T0; "parts": T145; "text": T0; "date": T0; "pull": T2; "label": T0; };
+type T147 = T146[];
+type T148 = { "title": T0; "rows": T147; };
+type T149 = { "id": T0; "state": T0; "error": T0; };
+type T150 = { "surfaceId": T0; "kind": T0; "messages": T0; "newestResult": T0; };
+type T151 = { "prefersReducedMotion": T2; };
+type T152 = { "ok": T2; "path": T0; "name": T0; "errorTitle": T0; "errorBody": T0; };
+type T153 = { "ok": T2; "id": T0; "name": T0; "errorTitle": T0; "errorBody": T0; };
+type T154 = { "ok": T2; "error": T0; };
+type T155 = { "ok": T2; };
+type T156 = { "key": T0; "type": T0; "section": T0; "count": T4; "kind": T0; "id": T0; "title": T0; "sub": T0; "askTitle": T0; "done": T0; };
+type T157 = T156[];
+type T158 = { "state": T0; "title": T0; "body": T0; "action": T0; "actionLabel": T0; "tab": T0; "q": T0; "appUrl": T0; "webUrl": T0; "hasMore": T2; "rows": T157; };
+type T159 = { "label": T0; "value": T0; };
+type T160 = T159[];
+type T161 = { "found": T2; "kind": T0; "id": T0; "title": T0; "openLabel": T0; "openUrl": T0; "openAppUrl": T0; "facts": T160; };
+type T162 = { "ok": T2; "error": T0; };
+type T163 = { "full": T0; "kind": T0; "valid": T2; };
+type T164 = { "id": T0; "name": T0; "kind": T0; "color": T0; "body": T0; "foldDark": T0; "foldLight": T0; };
+type T165 = { "ok": T2; "error": T0; };
+type T166 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T2; "label": T0; "appUrl": T0; "webUrl": T0; };
+type T167 = T166[];
+type T168 = { "epoch": T4; "rows": T167; "total": T4; "hasMore": T2; "jobsAppUrl": T0; "jobsWebUrl": T0; };
+type T169 = { "ok": T2; };
+type T170 = { "key": T0; "label": T0; };
+type T171 = T170[];
+type T172 = { "name": T0; "initial": T0; "role": T0; "tenure": T0; "plan": T0; "usage": T0; "toneKey": T0; "accessKey": T0; "toneOptions": T171; "accessOptions": T171; "memories": T0; };
+type T173 = { "ok": T2; "error": T0; };
+type T174 = { "name": T0; "percent": T0; };
+type T175 = T174[];
+type T176 = { "plan": T0; "hasUsage": T2; "percent": T4; "percentText": T0; "planLine": T0; "refill": T0; "bots": T175; };
+type T177 = { "key": T0; "price": T0; "badge": T0; "current": T2; "features": T8; };
+type T178 = T177[];
+type T179 = { "header": T0; "cards": T178; };
+type T180 = { "id": T0; "text": T0; "ago": T0; };
+type T181 = T180[];
+type T182 = { "loaded": T2; "items": T181; };
+type T183 = { "role": T0; "company": T0; "period": T0; };
+type T184 = { "company": T0; "role": T0; "start": T0; "end": T0; "current": T2; "description": T0; };
+type T185 = T183[];
+type T186 = T184[];
+type T187 = { "loaded": T2; "name": T0; "initial": T0; "photo": T2; "headline": T0; "tenure": T0; "tenureYears": T0; "intro": T0; "skills": T8; "skillsText": T0; "careers": T185; "careerDrafts": T186; };
+type T188 = { "code": T0; "url": T0; "used": T2; };
 type T189 = T188[];
-type T190 = { "name": T0; "stack": T189; };
-type T191 = T190[];
-type T192 = { "tab": T0; "tabs": T191; "next": T4; };
-type T193 = T155[];
-type T194 = T7 | null;
-type T195 = T119 | null;
-type T196 = T30 | null;
-type T197 = T128 | null;
-type T198 = T142 | null;
-type T199 = T47 | null;
-type T200 = T146 | null;
-type T201 = T145 | null;
-type T202 = T153 | null;
-type T203 = T156 | null;
-type T204 = T160 | null;
-type T205 = T164 | null;
-type T206 = T182 | null;
-type T207 = T5 | null;
-type T208 = T6 | null;
-type T209 = T0 | null;
-type T210 = { "scrollLeft": T4; "scrollTop": T4; "scrollWidth": T4; "scrollHeight": T4; "clientWidth": T4; "clientHeight": T4; "firstVisibleKey": T209; "firstVisibleOffset": T4; "scrollZoom": T4; };
-type T211 = T24 | null;
+type T190 = { "loaded": T2; "admitted": T2; "left": T4; "leftText": T0; "links": T189; };
+type T191 = { "ok": T2; "error": T0; "url": T0; };
+type T192 = { "key": T0; "label": T0; "sub": T0; "on": T2; };
+type T193 = T192[];
+type T194 = { "loaded": T2; "notifications": T193; };
+type T195 = { "messages": T0; };
+type T196 = { "botId": T0; "qs": T0; "kind": T0; "id": T0; "section": T0; "code": T0; };
+type T197 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T196; "fragment": T0; };
+type T198 = T197[];
+type T199 = { "name": T0; "stack": T198; };
+type T200 = T199[];
+type T201 = { "tab": T0; "tabs": T200; "next": T4; };
+type T202 = T149[];
+type T203 = T164[];
+type T204 = T143[];
+type T205 = T7 | null;
+type T206 = T119 | null;
+type T207 = T30 | null;
+type T208 = T128 | null;
+type T209 = T142 | null;
+type T210 = T153 | null;
+type T211 = T152 | null;
+type T212 = T149 | null;
+type T213 = T47 | null;
+type T214 = T155 | null;
+type T215 = T154 | null;
+type T216 = T162 | null;
+type T217 = T165 | null;
+type T218 = T169 | null;
+type T219 = T173 | null;
+type T220 = T191 | null;
+type T221 = T5 | null;
+type T222 = T6 | null;
+type T223 = T0 | null;
+type T224 = { "scrollLeft": T4; "scrollTop": T4; "scrollWidth": T4; "scrollHeight": T4; "clientWidth": T4; "clientHeight": T4; "firstVisibleKey": T223; "firstVisibleOffset": T4; "scrollZoom": T4; };
+type T225 = T4 | null;
+type T226 = { "path": T0; "name": T0; "type": T0; "size": T4; "width": T225; "height": T225; "duration": T225; };
+type T227 = T226[];
+type T228 = T24 | null;
 export type AccessKind = "signedOut" | "waiting" | "admitted";
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "addLink" | "agreeTerms" | "chatAnswer" | "chatCardEdit" | "chatClear" | "chatFlush" | "chatGrant" | "chatMention" | "chatQuickStart" | "chatSend" | "chatStop" | "chatUnstage" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
+export type MutationSource = "addLink" | "agreeTerms" | "chatAnswer" | "chatAttach" | "chatCardEdit" | "chatClear" | "chatFlush" | "chatGrant" | "chatMention" | "chatOpenReview" | "chatQuickStart" | "chatSend" | "chatStop" | "chatUnstage" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "saveFile" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "undoProfileChange" | "uploadFile" | "verifyCode";
 
 export interface SourceMap {
-  "a2uiPreviewAnswered": { args: [T0, T0, T8]; result: T186 };
-  "a2uiPreviewFrame": { args: []; result: T143 };
+  "a2uiPreviewAnswered": { args: [T0, T0, T8]; result: T195 };
+  "a2uiPreviewFrame": { args: []; result: T150 };
   "a2uiView": { args: [T0, T0, T0, T65, T2, T2, T0]; result: T115 };
   "access": { args: []; result: T3 };
-  "addLink": { args: [T0, T0]; result: T153 };
+  "addLink": { args: [T0, T0]; result: T162 };
   "agreeTerms": { args: [T2]; result: T6 };
-  "applications": { args: [T4]; result: T159 };
-  "botChoices": { args: []; result: T193 };
+  "applications": { args: [T4]; result: T168 };
+  "botChoices": { args: []; result: T203 };
   "botNotifications": { args: []; result: T33 };
   "botProfile": { args: [T0]; result: T40 };
   "botSchedules": { args: [T0]; result: T43 };
   "botSearch": { args: [T0]; result: T19 };
   "bots": { args: []; result: T29 };
   "chatAnswer": { args: [T0, T0, T0, T8]; result: T119 };
+  "chatAttach": { args: [T0, T0, T0, T0, T4]; result: T153 };
   "chatBot": { args: [T0]; result: T121 };
   "chatCardEdit": { args: [T0, T0, T65]; result: T119 };
   "chatChips": { args: [T0]; result: T133 };
@@ -677,8 +709,10 @@ export interface SourceMap {
   "chatMention": { args: [T0, T0, T0, T0]; result: T142 };
   "chatMentions": { args: [T0]; result: T141 };
   "chatOlder": { args: [T0, T4, T4, T0]; result: T120 };
+  "chatOpenReview": { args: [T0, T204]; result: T128 };
   "chatQuick": { args: [T0, T0]; result: T138 };
   "chatQuickStart": { args: [T0, T0, T0, T0, T0, T2, T0, T0, T0]; result: T128 };
+  "chatReview": { args: [T0]; result: T148 };
   "chatSend": { args: [T0, T0]; result: T119 };
   "chatStaged": { args: [T0, T4]; result: T127 };
   "chatStop": { args: [T0]; result: T119 };
@@ -689,42 +723,46 @@ export interface SourceMap {
   "deleteBot": { args: [T0]; result: T30 };
   "deleteSchedule": { args: [T0, T0]; result: T30 };
   "keepInvite": { args: [T0]; result: T7 };
-  "linkDraft": { args: [T0, T0]; result: T154 };
+  "linkDraft": { args: [T0, T0]; result: T163 };
   "markBotRead": { args: [T0]; result: T30 };
-  "materialDetail": { args: [T0, T0]; result: T152 };
-  "materials": { args: [T0, T0, T4]; result: T149 };
-  "meBilling": { args: []; result: T167 };
-  "meClearMemories": { args: []; result: T164 };
-  "meCreateInvite": { args: []; result: T182 };
-  "meDeleteAccount": { args: [T0]; result: T164 };
-  "meEditMemory": { args: [T0, T0]; result: T164 };
-  "meHome": { args: []; result: T163 };
-  "meInvites": { args: []; result: T181 };
-  "meLogout": { args: []; result: T164 };
-  "meMemories": { args: []; result: T173 };
-  "mePlans": { args: []; result: T170 };
-  "meProfile": { args: []; result: T178 };
-  "meRemoveMemory": { args: [T0]; result: T164 };
-  "meSaveCareers": { args: [T177]; result: T164 };
-  "meSaveProfile": { args: [T0, T0, T0, T0, T0, T0]; result: T164 };
-  "meSendCode": { args: []; result: T164 };
-  "meSetNotify": { args: [T0, T2]; result: T164 };
-  "meSetTalk": { args: [T0, T0]; result: T164 };
-  "meSettings": { args: []; result: T185 };
-  "moreApplications": { args: [T4]; result: T160 };
-  "moreMaterials": { args: [T0, T0, T4]; result: T146 };
+  "materialDetail": { args: [T0, T0]; result: T161 };
+  "materials": { args: [T0, T0, T4]; result: T158 };
+  "meBilling": { args: []; result: T176 };
+  "meClearMemories": { args: []; result: T173 };
+  "meCreateInvite": { args: []; result: T191 };
+  "meDeleteAccount": { args: [T0]; result: T173 };
+  "meEditMemory": { args: [T0, T0]; result: T173 };
+  "meHome": { args: []; result: T172 };
+  "meInvites": { args: []; result: T190 };
+  "meLogout": { args: []; result: T173 };
+  "meMemories": { args: []; result: T182 };
+  "mePlans": { args: []; result: T179 };
+  "meProfile": { args: []; result: T187 };
+  "meRemoveMemory": { args: [T0]; result: T173 };
+  "meSaveCareers": { args: [T186]; result: T173 };
+  "meSaveProfile": { args: [T0, T0, T0, T0, T0, T0]; result: T173 };
+  "meSendCode": { args: []; result: T173 };
+  "meSetNotify": { args: [T0, T2]; result: T173 };
+  "meSetTalk": { args: [T0, T0]; result: T173 };
+  "meSettings": { args: []; result: T194 };
+  "moreApplications": { args: [T4]; result: T169 };
+  "moreMaterials": { args: [T0, T0, T4]; result: T155 };
   "newSearch": { args: [T0]; result: T46 };
   "patchBot": { args: [T0, T4, T0, T0]; result: T30 };
+  "profileChanges": { args: [T8]; result: T202 };
   "readNotification": { args: [T0]; result: T30 };
   "recheck": { args: []; result: T7 };
-  "removeMaterial": { args: [T0, T0, T0]; result: T145 };
-  "restoreMaterial": { args: [T0, T0]; result: T145 };
+  "removeMaterial": { args: [T0, T0, T0]; result: T154 };
+  "restoreMaterial": { args: [T0, T0]; result: T154 };
   "revokeSite": { args: [T0, T0]; result: T30 };
+  "saveFile": { args: [T0, T0, T0, T2]; result: T152 };
   "sendCode": { args: [T0]; result: T5 };
   "setScheduleEnabled": { args: [T0, T0, T2]; result: T30 };
   "signOut": { args: []; result: T7 };
-  "stageAttachment": { args: [T0, T0, T0, T0]; result: T156 };
+  "stageAttachment": { args: [T0, T0, T0, T0]; result: T165 };
   "termsDocument": { args: [T0]; result: T13 };
+  "undoProfileChange": { args: [T0]; result: T149 };
+  "uploadFile": { args: [T0, T0, T0, T0, T4]; result: T153 };
   "verifyCode": { args: [T0, T0]; result: T5 };
 }
 

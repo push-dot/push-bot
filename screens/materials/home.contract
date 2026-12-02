@@ -1,5 +1,6 @@
 use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../theme/tokens.contract"
 use MaterialsList, MaterialsView from "../../components/materials-list.contract"
+use Uploaded from "../../components/files/shapes.contract"
 
 // The materials tab's first screen: header, kind tabs, search, and the list.
 // `active` is true while this screen is the one showing, so coming back from a sheet reloads the list.
@@ -31,6 +32,10 @@ component MaterialsHome
   mutation more as shape MoreDone refreshes lib
   mutation removed as shape Reply then afterRemove
   mutation restored as shape Reply then afterRestore
+  mutation uploaded as shape Uploaded then afterUpload
+  state uploading = ""
+  state alertTitle = ""
+  state alertBody = ""
   // A list is current only when it answers the tab and search on screen; a failed read keeps the last list.
   derive loaded = lib.state != ""
   derive fresh = loaded and lib.tab == tab and lib.q == q
@@ -62,9 +67,32 @@ component MaterialsHome
   action emptyAction
     if lib.action == "link"
       open("/materials/link")
+    else if lib.action == "upload"
+      showPicker("material-input")
     else if lib.action == "browse"
       webUrl = lib.webUrl
       openURL(lib.appUrl, "opener")
+  // 서류 올리기 (fo-mobile pickResume): one PDF or Word file into `POST sources`, then the list again.
+  action pickedDoc(files: Picked[])
+    match files.at(0)
+      case some(f)
+        if not pending(uploaded)
+          uploading = f.name
+          send uploaded = uploadFile("material", f.path, f.name, f.type, f.size)
+      case none
+        uploading = uploading
+  action afterUpload
+    uploading = ""
+    match uploaded
+      case some(u)
+        if u.ok
+          epoch = epoch + 1
+        else
+          alertTitle = u.errorTitle
+          alertBody = u.errorBody
+          showModal("upload-alert")
+      case none
+        epoch = epoch + 1
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
@@ -123,7 +151,17 @@ component MaterialsHome
           if undoId != "" and removeError == "" and toast == aimedDone
             button press=undo testId="toast-undo"
               text "되돌리기" class=c1 font-weight=700 color="push.acText"
+      if uploading != ""
+        row position="absolute" left=16 right=16 bottom=72 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" aria-busy=true testId="upload-toast"
+          progress aria-label="올리는 중" width=16 height=16
+          text `${uploading} 올리는 중` class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
       column id="opener" change=opened display="none"
+      input type="file" id="material-input" change=pickedDoc display="none" aria-label="올릴 서류" testId="material-input"
+      dialog id="upload-alert" role="alertdialog" aria-label=alertTitle
+        text alertTitle role="heading" aria-level=2 class=h3 testId="upload-alert-title"
+        text alertBody testId="upload-alert-body"
+        button commandfor="upload-alert" command="close" testId="upload-alert-ok"
+          text "확인"
       column id="add-menu" popover="auto" role="menu"
         button role="menuitem" press=open("/materials/link") popovertarget="add-menu" popovertargetaction="hide" testId="add-link"
           image "symbol:link"

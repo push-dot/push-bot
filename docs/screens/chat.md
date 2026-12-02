@@ -59,12 +59,12 @@ fo-mobile은 네이티브 모듈이 필요한 dev client라 web으로 띄울 수
 
 | 곳 | 이유 |
 |---|---|
-| A2UI 카드 | `SurfaceRow` 가 `components/a2ui` 의 `A2uiSurface` 로 그려요. 답은 fo-mobile 처럼 누르는 즉시 닫고, 202 면 따라가고, 거절이면 다시 열고 오류 항목을 보여 줘요(`components/a2ui/README.md`). 카드의 로컬 동작은 `send`, `openPlan`, `openDocument` 만 처리해요 |
-| 빠른 시작, 파일 올리기, 문서 검토, 결과 받기, @멘션 | 계획서 M6(W6-1, W6-2). `+` 메뉴와 `@` 버튼, "빠른 시작" 줄은 자리만 있어요. `자료함에서 첨부` 는 자료함 탭으로 가요 |
+| A2UI 카드 | `SurfaceRow` 가 `components/a2ui` 의 `A2uiSurface` 로 그려요. 답은 fo-mobile 처럼 누르는 즉시 닫고, 202 면 따라가고, 거절이면 다시 열고 오류 항목을 보여 줘요(`components/a2ui/README.md`). 카드의 로컬 동작은 `send`, `openPlan`, `openDocument`, `openReview`(검토 시트), `share`(문서 PDF 공유)를 처리해요 |
+| 빠른 시작, @멘션 | 계획서 M6(W6-1). `@` 버튼과 "빠른 시작" 줄은 자리만 있어요. 파일·결과 파일·문서 검토·되돌리기는 아래 "파일과 문서 검토" 절이에요 |
 | 머리 불빛(읽지 않음·실패) | 이번 범위 밖이에요 |
 | 첨부 칩이 사용자 말풍선에 남는 것 | `ChatItem` 의 `user` 에 첨부가 없어서 입력창 위 칩까지만 보여요 |
 | 이어받기 횟수 | fo-mobile은 한 번 다시 붙고 transport가 이어요. 여기는 #4에서 정한 1·2·4초 3회예요 |
-| 업로드 실패 문구, A2UI 답하기 | M6·M5 범위예요 |
+| A2UI 답하기 | M5 범위예요 |
 
 ### 다듬은 곳: fo-mobile 코드와 토큰 대조
 
@@ -175,3 +175,61 @@ fo-mobile `9d2047a4` 의 `features/chat` 안 `quick-start`(시트·전체 보기
 | 칩 (다크) | 시트 (다크) | @멘션 (라이트) | @멘션 (다크) |
 |---|---|---|---|
 | ![](chat/dark-quick-chips.png) | ![](chat/dark-quick-sheet.png) | ![](chat/light-mention.png) | ![](chat/dark-mention.png) |
+
+## 파일과 문서 검토 (W6-2)
+
+| 무엇 | 파일 |
+|---|---|
+| 고른 파일을 `POST sources` 로(multipart 직접 조립, 4 MiB 넘으면 `exactBodyFrom`) | `data/upload/multipart.ts`, `data/upload/source.ts` |
+| 파일을 받아 공유 시트로(아티팩트, 올린 파일, 프로필 PDF, 문서 PDF, 모두 `exactBodyTo`) | `data/files.ts`, 소스 `saveFile` (`components/files/sources.ts`) |
+| 올릴 수 있는 파일, 크기, 문구 | `domain/files.ts` |
+| 프로필 변경 되돌리기 | `data/api/profile-changes.ts`, `domain/chat/reducer.ts`(`update_my_profile` → 되돌리기 줄), `ProfileUndo` |
+| 문서 검토 시트 `/bots/:botId/review` | `screens/chat/review.contract`, `domain/chat/review.ts` |
+
+- **파일에서 고르기**: `+` 메뉴 → 파일 선택 → `chatAttach` 가 바로 올리고 자료함 첨부와 같은 칩으로 입력창 위에 둬요. 다음 메시지가 `attachments: [{kind: 'file', id}]` 로 보내요. fo-mobile은 보낼 때 올리는데, 여기서는 고를 때 올려서 자료함 첨부와 한 길을 써요. 이름이 `.pdf/.docx/.txt/.md` 가 아니면 `올릴 수 없는 파일이에요`, 16MB를 넘으면 `16MB까지 올릴 수 있어요` 알림이에요.
+- **본문 조립**: Exact에는 `FormData` 가 없어서 `kind=RESUME` 필드와 `file` 파트를 직접 써요. 머리·꼬리 사이에 파일 바이트가 들어가요. 합쳐서 4 MiB(URL·헤더 여유 64 KiB 뺌) 이하면 바이트로 보내고, 넘으면 `app:/tmp/upload/<id>.multipart` 에 머리 → 파일 → 꼬리 순서로 쓴 뒤 `exactBodyFrom` 으로 보내고 지워요.
+- **크기 상한 16MB**: fo-mobile은 20MB예요. Exact `readFile` 이 16 MiB까지만 돌려줘서, 파일을 읽어 본문 파일에 붙일 수 있는 크기까지로 낮췄어요. Exact에 "파일을 읽지 않고 이어 붙이기"가 생기면 20MB로 올려요.
+- **결과 파일**: 실행이 만든 파일(`file` 프레임) 카드에 `미리보기` 와 공유 버튼이 있어요. 둘 다 `saveFile("artifact", downloadUrl, name)` 로 `app:/cache/share/<id>/<이름>` 에 받고 `share(files=[path])` 를 열어요. `downloadUrl` 은 `/api/v1` 아래만 받아요(앱 grant가 API 주소만 열려 있어요).
+- **문서 PDF·프로필 PDF·올린 파일**: 자료함 상세 시트의 공유 버튼(올린 파일은 그대로, Push 문서는 PDF), 나 › 허브 프로필의 `내보내기`(`GET me/profile/pdf`). A2UI 카드의 `share` 효과가 `ChatScreen` 의 `shareDocument(documentId, name)` 를 불러요.
+- **문서 검토**: A2UI 카드의 `openReview` 효과가 `ChatScreen` 의 `review(lines)` 를 불러요. 줄을 봇마다 담아 두고 `/bots/:botId/review` 시트를 열어요. fo-mobile처럼 채팅에서 연 검토 시트에는 적용·되돌리기 버튼이 없어요.
+- **되돌리기**: `update_my_profile` 도구가 `changeId` 와 함께 끝나면 `프로필을 고쳤어요.` 줄 아래 `되돌리기` 가 붙어요. `GET me/profile/changes/:id` 로 상태를 읽고(404면 숨김, `undone` 이면 `되돌렸어요`), 누르면 `POST …/undo`. 409면 상태를 다시 읽고, 다른 실패는 `되돌리지 못했어요` 알림이에요.
+
+### fo-mobile 대조 (9d2047a4)
+
+| 항목 | fo-mobile | push-bot |
+|---|---|---|
+| 파일 카드 | `FileCard`: `fill`, 패딩 14, 모서리 `lg` 20 · 왼쪽 아래 `xs` 6, 이름 `b2` 700 한 줄, `미리보기` Button secondary sm(높이 40, 가로 14, `c1` 14 700), 공유 아이콘 20 `t2` 44×44 | `push.fill`, `padding=14`, 20 · 6, `b2` 700, 높이 40 · 가로 14 · `radiusButtonSmIos`, `symbol:share` 20 `push.t2` 44×44 |
+| 되돌리기 | `ProfileUndo`: `b2` 600 `acText`, hitSlop 10, 끝나면 `되돌렸어요` `b2` `t3`, 실패 `되돌리지 못했어요` / `잠시 뒤에 다시 해 주세요.` | 같음(패딩 10으로 누르는 영역), 실패는 알림 대화상자 |
+| 검토 시트 틀 | PageModal sheet: `iosSheetFill`, 머리 닫기 글라스 44(filled), 제목 `h3` 가운데 `Push 프로필` | `push.iosSheetFill`, 닫기 44 `push.iosSheetButtonFill`, `h3` 가운데 |
+| 검토 카드 | 가로 16, 위 4, 안 20/18/60, 모서리 14, 간격 4, 라이트 `card` · 다크 `iosMaterial.dark` | 같은 값, `push.card`(다크도 `push.card`, 아래 참고) |
+| 검토 줄 | 제목 `h2` 22, 헤드라인 `c1` `t3` 위 -2 아래 4, 섹션 `c2` 600 `t3` 위 12, 역할 `b2` 600 14/21 + 날짜 `c2` `t3`, 본문 14/21 위아래 2 | 같은 값 |
+| 바뀐 줄 | 가로 -8, 세로 3, 왼쪽 24, 오른쪽 8, `radius.xs`, 뺀 줄 `redSoft` 취소선, 더한 줄 `acSoft` + 왼쪽 막대 3 `ac`, 부호 14/21 700 (9, 3), 굵게 `acText` 700, 바로 위가 뺀 줄이면 위 -2 | 같은 값 |
+| 업로드 문구 | `ATTACH_REJECTED`, `SIZE_LIMIT`, `UPLOAD_ERROR_TEXT` | 같은 문구(크기만 16MB), 자료함용 `PDF, Word 파일만 올릴 수 있어요.` 를 더했어요 |
+| 공유 실패 | `FILE_SHARE_FAILED`, 마무리 안 된 서류 `FILE_SHARE_NOT_FINALIZED`, 아티팩트 `OPEN_FILE_FAILED` 알림 | 같은 문구 |
+
+다르게 그린 곳:
+
+| 곳 | 이유 |
+|---|---|
+| 검토 카드 다크 배경 | fo-mobile은 다크에서 `iosMaterial.dark`(#2C2C2E), 라이트에서 `card`(#FFF)예요. 두 값을 한 토큰으로 가진 게 없어 `push.card`(다크 #1C1E22)를 썼어요 |
+| 취소선 색 | fo-mobile은 빨간 줄이에요. Contract `text` 에 `text-decoration-color` 가 없어 글자색(`t3`)으로 그어요 |
+| 업로드 진행 | fo-mobile 자료함은 목록에 진행 막대 행을 그려요. 여기서는 `<이름> 올리는 중` 알림 줄과 입력창 위 `올리는 중` 칩이에요(Exact `exactUploadProgress` 는 iOS 검증 뒤에) |
+| 채팅 `+` 메뉴 | fo-mobile `+` 는 자료 고르기 페이지예요(W6-1 범위). 여기서는 메뉴에 `자료함에서 첨부`, `파일에서 고르기` 둘이에요. `문서 검토`·`결과 받기` 자리는 지웠어요(둘 다 카드와 파일 카드에서 열려요) |
+
+| 파일 카드 · 되돌리기 · 첨부 칩 (라이트) | 다크 | 받을 수 없는 파일 | 검토 시트 (라이트) | 검토 시트 (다크) |
+|---|---|---|---|---|
+| ![](chat-files/light-files.png) | ![](chat-files/dark-files.png) | ![](chat-files/light-refused.png) | ![](chat-files/light-review.png) | ![](chat-files/dark-review.png) |
+
+### iOS에서만 확인할 수 있는 것
+
+web 화면 테스트는 `pick` 으로 파일 선택을 대신하고, 공유 시트와 `exactBodyTo` 는 web 테스트가 흉내 내지 못해서 소스 답(`answer source saveFile`)으로 대신했어요. iOS 빌드(Xcode 27.1)가 생기면 확인해요.
+
+- [ ] `+` → 파일에서 고르기가 문서 선택기를 열고, 고른 PDF가 `app:/tmp/picked` 로 들어와 칩이 돼요
+- [ ] 4 MiB 아래 파일이 바이트 본문으로, 4 MiB~16 MiB 파일이 `exactBodyFrom` 으로 `POST sources` 201을 받아요(staging). 한글 파일 이름이 서버에 그대로 저장돼요
+- [ ] 16 MiB 넘는 파일은 올리기 전에 `16MB까지 올릴 수 있어요` 알림이에요
+- [ ] 결과 파일 카드 `미리보기`·공유가 `exactBodyTo` 로 받고 공유 시트에 파일 이름 그대로 떠요(파일 앱 저장, 메일 첨부)
+- [ ] 자료함 상세 공유(올린 파일, Push 문서 PDF), 나 › 허브 프로필 `내보내기`(프로필 PDF)
+- [ ] 마무리 안 된 문서 공유가 `아직 마무리되지 않은 서류라 공유할 수 없어요.` 를 보여요
+- [ ] 자료함 빈 목록 `서류 올리기` → 올린 뒤 목록에 나타나요
+- [ ] diff 카드의 전체 보기가 검토 시트를 모달로 열고 닫기로 채팅에 돌아와요
+- [ ] 되돌리기 → 허브 프로필이 바뀐 값에서 이전 값으로 돌아와요

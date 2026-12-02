@@ -8,7 +8,7 @@ import { unwrap } from './envelope'
 // push-be gates /bots* for this app by this header (push-be #490); Push app requests omit it.
 export const CLIENT_APP = 'push-bot'
 
-export type FetchLike = (url: string, init: RequestInit) => Promise<Response>
+export type FetchLike = (url: string, init: ExactInit) => Promise<Response>
 
 export type Query = Record<string, string | number | boolean | null | undefined>
 
@@ -16,7 +16,18 @@ export type RequestOptions = {
   query?: Query
   body?: unknown
   headers?: Record<string, string>
+  /** Raw bytes sent as they are (a multipart body), in place of a JSON `body`. */
+  bytes?: Uint8Array
+  /** Exact: send an app file as the body, streamed from disk. */
+  exactBodyFrom?: string
+  /** Exact: write a 2xx reply's body into this app file. */
+  exactBodyTo?: string
 }
+
+// Exact's fetch fields beside RequestInit (reference.md, `fetch`).
+export type ExactInit = RequestInit & { exactBodyFrom?: string; exactBodyTo?: string }
+
+export type ExactResponse = Response & { exactBodyTo?: { path: string; bytes: number } | null }
 
 export type ClientDeps = {
   baseUrl: string
@@ -64,7 +75,9 @@ export const createApiClient = (deps: ClientDeps) => {
       res = await deps.fetch(urlOf(path, options.query), {
         method,
         headers: headersOf(token, options),
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: (options.bytes as BodyInit | undefined) ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+        ...(options.exactBodyFrom ? { exactBodyFrom: options.exactBodyFrom } : {}),
+        ...(options.exactBodyTo ? { exactBodyTo: options.exactBodyTo } : {}),
       })
     } catch (error) {
       throw new DomainError(networkFailure(error instanceof Error ? error.message : 'network error'))
@@ -119,6 +132,8 @@ export const createApiClient = (deps: ClientDeps) => {
   return {
     envelope,
     withStatus,
+    /** The reply itself, after the 401 retry and error mapping: a file download (`exactBodyTo`) has no JSON to unwrap. */
+    raw: (method: string, path: string, options: RequestOptions = {}) => send(method, path, options, false) as Promise<ExactResponse>,
     urlOf,
     freshToken,
     renewToken,

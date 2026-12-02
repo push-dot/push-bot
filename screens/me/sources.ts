@@ -123,6 +123,7 @@ export const meSources = {
       loaded: true,
       name: p.displayName,
       initial: initialOf(p.displayName),
+      photo: p.avatarUrl !== null && p.avatarUrl !== '',
       headline: p.headline,
       tenure: tenureText(p.tenureYears),
       tenureYears: p.tenureYears === null ? '' : String(p.tenureYears),

@@ -48,6 +48,7 @@ screens/<기능>/
   <기능>.test.contract  이 기능의 화면 테스트
   *.contract            화면들
 components/             여러 화면이 쓰는 뷰 (screen-title.contract)
+  files/                파일 받기·올리기 소스 saveFile, uploadFile
   a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (components/a2ui/README.md)
 theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
 domain/                 순수 TS + *.test.ts
@@ -59,6 +60,8 @@ data/
   stream/exact-stream.ts  exactStream 이벤트 → open/data/close 신호
   stream/chat-stream.ts   신호 → domain/chat 액션 (chatActionOf)
   chat-session.ts       봇마다 채팅 상태: 대화 기록, 송신·따라가기·이어받기 스트림, 중지, 지우기 (docs/screens/chat.md)
+  upload/               고른 파일을 POST sources 로: multipart 직접 조립, 4 MiB 넘으면 exactBodyFrom (채팅 첨부, 자료함 서류 올리기)
+  files.ts              파일을 exactBodyTo 로 app:/cache/share 에 받기: 아티팩트, 올린 파일, 프로필 PDF, 문서 PDF
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
 scripts/                Exact 고정·갱신, 계약·토큰 동기화

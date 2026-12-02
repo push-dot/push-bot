@@ -111,7 +111,7 @@ test "a first load that fails says so and offers a retry"
   expect tree has "open-file-f1"
   expect tree missing "materials-error"
 
-test "empty tabs: 서류 올리기 is hidden, 링크 추가 opens its sheet, 공고 둘러보기 is offered"
+test "empty tabs: 서류 올리기 is offered, 링크 추가 opens its sheet, 공고 둘러보기 is offered"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   fail source botNotifications
@@ -121,7 +121,7 @@ test "empty tabs: 서류 올리기 is hidden, 링크 추가 opens its sheet, 공
   clock data
   clock settle
   expect text "materials-empty-title" == "아직 자료가 없어요"
-  expect tree missing "materials-empty-action"
+  expect text "materials-empty-action" == "서류 올리기"
   tap "tab-link"
   clock data
   clock settle

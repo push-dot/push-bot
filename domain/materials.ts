@@ -74,7 +74,6 @@ export const TABS: { key: MaterialTab; label: string }[] = [
 export const SECTION_LABEL: Record<MaterialSection, string> = { doc: '서류', bookmark: '북마크', link: '링크' }
 export const ADD_LABEL: Record<AddAction, string> = { link: '링크 추가', upload: '서류 올리기', browse: '공고 둘러보기' }
 
-// shortcut: 서류 올리기 (a file picker) waits for iOS verification, so its button stays hidden; add it back to ADD_LABEL's use below then.
 const EMPTY: Record<MaterialTab, { title: string; body: string; action: AddAction }> = {
   all: {
     title: '아직 자료가 없어요',
@@ -277,7 +276,7 @@ export const materialsView = (page: MaterialsPage, tab: MaterialTab, q: string, 
     title: empty.title,
     body: empty.body,
     action: empty.action,
-    actionLabel: empty.action === 'upload' ? '' : ADD_LABEL[empty.action],
+    actionLabel: ADD_LABEL[empty.action],
   }
 }
 

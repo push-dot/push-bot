@@ -3,9 +3,10 @@ use h3 from "../../theme/tokens.contract"
 use b1 from "../../theme/tokens.contract"
 use b2 from "../../theme/tokens.contract"
 use c1 from "../../theme/tokens.contract"
-use radiusCard from "../../theme/tokens.contract"
+use radiusCard, radiusButtonSmIos from "../../theme/tokens.contract"
 use MePage, MeGroup, MeTitle, MeNote, MeButton from "./parts.contract"
 use Reply from "./shapes.contract"
+use SavedFile from "../../components/files/shapes.contract"
 
 shape MeCareer
   role: string
@@ -24,6 +25,7 @@ shape MeProfile
   loaded: bool
   name: string
   initial: string
+  photo: bool
   headline: string
   tenure: string
   tenureYears: string
@@ -36,8 +38,20 @@ shape MeProfile
 // The hub profile as the Bot reads it, with an edit link per section (fo-mobile OwnProfileTab).
 component MeProfileScreen
   resource profile = meProfile() as shape MeProfile else empty()
+  mutation exported as shape SavedFile then afterExport
   action reload
     refresh profile
+  // fo-mobile useExportMyProfile: 내보내기 downloads the profile PDF (GET me/profile/pdf) for the share sheet.
+  action exportPdf
+    if not pending(exported)
+      send exported = saveFile("profile", "", profile.name, profile.photo)
+  action afterExport
+    match exported
+      case some(f)
+        if f.ok
+          share(title=f.name, files=[f.path])
+      case none
+        refresh profile
   view
     MePage(title="허브 프로필", testId="title-me-profile")
       if failed(profile)
@@ -52,6 +66,15 @@ component MeProfileScreen
           text profile.name class=h2 testId="profile-name"
           if profile.headline != ""
             text profile.headline color="push.t2" class=b2 testId="profile-headline"
+          if profile.loaded
+            button press=exportPdf disabled=pending(exported) aria-busy=pending(exported) min-height=40 padding="0 16px" margin-top=8 background-color="push.fill" class=radiusButtonSmIos testId="profile-export"
+              text "내보내기" class=c1 font-size=14 font-weight=700 color="push.t1"
+          match exported
+            case some(f)
+              if not f.ok
+                text f.errorBody class=c1 color="push.red" role="alert" testId="profile-export-error"
+            case none
+              column display="none"
         MeTitle(label="기본 정보")
         MeGroup()
           link href=path("profileSection", "basic") display="flex" align-items="center" gap=12 min-height=56 testId="profile-edit-basic"
