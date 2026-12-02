@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { rawFixture } from '../tests/a2ui-fixtures'
 import { fakeServer, json, memoryStore } from '../tests/fakes'
 import { createAttachmentStage } from './attachments'
 import { SESSION_SECRET } from './auth/session-store'
@@ -331,6 +332,79 @@ describe('chat sessions', () => {
       ['는 ', 0],
       ['토스', 2],
       ['트가 아니에요', 0],
+    ])
+  })
+})
+
+describe('answering a card (fo-mobile answerSurface)', () => {
+  const card = rawFixture('choice-single', 'v0.9.1')
+  const waitingOn = async (route: Parameters<typeof fakeServer>[0]) => {
+    const env = setup((call) => (call.url.includes('/approvals/') ? route(call) : page([])))
+    await env.chats.thread('b1', 0)
+    env.chats.send('b1', '분석해 줘')
+    void env.chats.thread('b1', 1)
+    await Bun.sleep(0)
+    const push = (e: ExactStreamEvent) => env.streams.at(-1)?.push(e) as ChatView
+    push(frame({ type: 'a2ui', kind: card.kind, surfaceId: card.surfaceId, messages: card.messages }, 1))
+    const v = push(frame({ type: 'done', operation: null, awaiting: 'choice' }, 2))
+    return { ...env, v }
+  }
+  const choiceOf = (v: ChatView) => v.rows.find((r) => r.kind === 'surface')?.card[0]?.nodes.find((n) => n.type === 'PushChoice')?.choice[0]
+
+  test('the card waiting for an answer is the one the view lets answer', async () => {
+    const { v } = await waitingOn(() => json(202, { data: {} }))
+    expect(v.answerable).toBe(card.surfaceId)
+    expect(choiceOf(v)?.live).toBe(true)
+  })
+
+  test('an answer closes the card at once, posts it, and a 202 follows the resumed run after the last frame', async () => {
+    const { chats, streams, calls } = await waitingOn(() => json(202, { data: { id: card.surfaceId, status: 'APPROVED', optionId: 'ready' } }))
+    const closed = chats.answer('b1', card.surfaceId, 'ready', [])
+    expect(choiceOf(closed)).toMatchObject({ open: false, live: false })
+    expect([closed.running, closed.sending, closed.answerable]).toEqual([true, true, ''])
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(calls.at(-1)).toMatchObject({ method: 'POST', url: `${BASE}/bots/b1/approvals/${card.surfaceId}`, body: { optionId: 'ready' } })
+    expect(streams.at(-1)?.url).toBe(`${BASE}/bots/b1/stream?after=2`)
+    expect(
+      streams
+        .at(-1)
+        ?.push(frame({ type: 'token', text: '분석을 시작해요' }, 3))
+        .rows.at(-1)?.text,
+    ).toBe('분석을 시작해요')
+  })
+
+  test('a 200 ends the run; only the waiting card answers, once', async () => {
+    const { chats, calls } = await waitingOn(() => json(200, { data: {} }))
+    expect(chats.answer('b1', 'other', 'ready', []).sending).toBe(false)
+    chats.answer('b1', card.surfaceId, 'ready', [])
+    expect(chats.answer('b1', card.surfaceId, 'cancel', []).answerable).toBe('')
+    const v = (await chats.thread('b1', 2)) as ChatView
+    expect([v.running, v.sending]).toEqual([false, false])
+    expect(calls.filter((c) => c.url.includes('/approvals/'))).toHaveLength(1)
+  })
+
+  for (const [status, code, text] of [
+    [410, 'APPROVAL_EXPIRED', '시간이 지나서 답할 수 없어요. 다시 보내 주세요.'],
+    [400, 'VALIDATION_ERROR', '작업을 이어가지 못했어요. 다시 보내 주세요.'],
+    [404, 'NOT_FOUND', '작업을 이어가지 못했어요. 다시 보내 주세요.'],
+  ] as const) {
+    test(`a ${code} reopens the card for an answer and shows fo-mobile's error text, without sending again`, async () => {
+      const { chats, calls } = await waitingOn(() => json(status, { error: { code, message: 'no' } }))
+      chats.answer('b1', card.surfaceId, 'ready', [])
+      const v = (await chats.thread('b1', 2)) as ChatView
+      expect(choiceOf(v)).toMatchObject({ open: true, live: true })
+      expect([v.answerable, v.running, v.rows.at(-1)?.text]).toEqual([card.surfaceId, false, text])
+      expect(calls.filter((c) => c.url.includes('/approvals/'))).toHaveLength(1)
+    })
+  }
+
+  test('what the person picks in a card is kept and drawn in its view', async () => {
+    const { chats } = await waitingOn(() => json(202, { data: {} }))
+    const v = chats.edit('b1', card.surfaceId, [{ path: '/selected', kind: 'json', value: '{"q":["cancel"]}' }])
+    expect(choiceOf(v)?.questions[0]?.options.map((o) => [o.id, o.on])).toEqual([
+      ['ready', false],
+      ['cancel', true],
     ])
   })
 })

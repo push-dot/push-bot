@@ -1,3 +1,4 @@
+import { type ModelEdit, type SurfaceView, surfaceView } from '../a2ui/view'
 import { type Block, type Line, splitBotText } from './bot-text'
 import { STREAM_ERROR } from './constants'
 import type { Attachment, ChatItem, ChatState, RunNotice } from './types'
@@ -20,7 +21,25 @@ export type ChatRow = {
   marked: Line
   /** A row that came in after the chat opened: it plays the appear animation (fo-mobile Appear). */
   live: boolean
+  /** A Bot card's view model (components/a2ui), one element for a surface row, none for any other. */
+  card: SurfaceView[]
 }
+
+/** What a card's view depends on beyond its messages: the run, and what the person picked or typed in it. */
+export type CardContext = { edits: ReadonlyMap<string, readonly ModelEdit[]>; answerable: string; busy: boolean; newestResult: string }
+
+const STILL: CardContext = { edits: new Map(), answerable: '', busy: false, newestResult: '' }
+
+const cardOf = (surfaceId: string, kind: string, messages: string, ctx: CardContext) =>
+  surfaceView({
+    surfaceId,
+    kind,
+    messages,
+    edits: ctx.edits.get(surfaceId) ?? [],
+    interactive: ctx.answerable === surfaceId,
+    busy: ctx.busy,
+    newestResult: ctx.newestResult,
+  })
 
 export type Mascot = 'idle' | 'think' | 'work' | 'help'
 
@@ -36,6 +55,10 @@ export type ThreadView = {
   refresh: boolean
   /** Seconds the run has worked, for the status line's tail; -1 when the line shows none. */
   elapsed: number
+  /** The surface that takes an answer now, "" when none (fo-mobile `waiting`). */
+  answerable: string
+  /** The newest result surface: only it may send 내 서류에 저장해 줘. */
+  newestResult: string
 }
 
 export const COPY = {
@@ -114,10 +137,11 @@ const row = (id: string, kind: RowKind, fields: Partial<ChatRow> = {}): ChatRow 
   url: '',
   marked: { parts: [] },
   live: false,
+  card: [],
   ...fields,
 })
 
-const rowOf = (item: ChatItem): ChatRow | null => {
+const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
   switch (item.type) {
     case 'user':
       return row(item.id, 'user', { text: item.text })
@@ -133,8 +157,10 @@ const rowOf = (item: ChatItem): ChatRow | null => {
       return item.state === 'err' && item.error ? row(item.id, 'notice', { text: item.error }) : null
     case 'error':
       return row(item.id, 'notice', { text: errorText(item.code, item.details) })
-    case 'surface':
-      return row(item.id, 'surface', { surfaceKind: item.kind, text: JSON.stringify(item.messages) })
+    case 'surface': {
+      const messages = JSON.stringify(item.messages)
+      return row(item.id, 'surface', { surfaceKind: item.kind, text: messages, card: [cardOf(item.id, item.kind, messages, ctx)] })
+    }
     case 'file':
       return row(item.id, 'file', { text: item.name, url: item.url })
     case 'think':
@@ -143,7 +169,7 @@ const rowOf = (item: ChatItem): ChatRow | null => {
   }
 }
 
-export const rowsOf = (items: readonly ChatItem[]): ChatRow[] => items.flatMap((i) => rowOf(i) ?? [])
+export const rowsOf = (items: readonly ChatItem[], ctx: CardContext = STILL): ChatRow[] => items.flatMap((i) => rowOf(i, ctx) ?? [])
 
 const statusOf = (s: ChatState): { status: string; mascot: Mascot } => {
   if (s.run.phase === 'awaiting') return { status: '', mascot: 'help' }
@@ -159,15 +185,19 @@ const MS_PER_SECOND = 1_000
 
 const elapsedOf = (s: ChatState, now: number) => (s.run.phase === 'running' ? Math.max(0, Math.floor((now - s.run.startedAt) / MS_PER_SECOND)) : -1)
 
-export const threadOf = (s: ChatState, now: number): ThreadView => {
+export const threadOf = (s: ChatState, now: number, edits: CardContext['edits'] = STILL.edits): ThreadView => {
   const link = s.link
+  const answerable = s.run.phase === 'awaiting' ? (s.run.surfaceId ?? '') : ''
+  const newestResult = s.items.filter((x) => x.type === 'surface' && x.kind === 'result').at(-1)?.id ?? ''
   return {
-    rows: rowsOf(s.items),
+    rows: rowsOf(s.items, { edits, answerable, busy: s.run.phase === 'running', newestResult }),
     running: s.run.phase === 'running',
     ...statusOf(s),
     link: link.phase,
     delayMs: link.phase === 'resume' ? link.delayMs : 0,
     refresh: link.phase === 'resume' && link.refresh,
     elapsed: elapsedOf(s, now),
+    answerable,
+    newestResult,
   }
 }

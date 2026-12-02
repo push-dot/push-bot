@@ -103,13 +103,3 @@ export const A2UI_ICON_SYMBOLS: Readonly<Record<string, string>> = {
   visibilityOff: 'eye.slash',
   warning: 'exclamationmark.triangle',
 }
-
-/** The card takes no answer (not approval or choice) or its frame does not parse: nothing is sent. */
-export const A2UI_NOT_ANSWERABLE = 'A2UI_NOT_ANSWERABLE'
-
-export const A2UI_FAILURE_COPY = {
-  expired: '시간이 지나서 답할 수 없어요.',
-  resolved: '이미 답한 요청이에요.',
-  superseded: '이미 지난 요청이에요.',
-  failed: '답을 보내지 못했어요.',
-} as const

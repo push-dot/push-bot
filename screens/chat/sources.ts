@@ -1,8 +1,10 @@
 import type { Result, Sources } from '../../app.contract.d.ts'
+import { a2uiSources } from '../../components/a2ui/sources'
 import { fetchBot, findInChat } from '../../data/api/chat'
 import { attachmentStage } from '../../data/attachments'
 import { createChatSessions } from '../../data/chat-session'
 import { servicesFor } from '../../data/runtime'
+import type { ModelEdit } from '../../domain/a2ui'
 import { headerOf } from '../../domain/chat'
 
 let chats: ReturnType<typeof createChatSessions> | null = null
@@ -18,10 +20,15 @@ const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
 }
 
 export const chatSources = {
+  ...a2uiSources,
   chatBot: async ([botId], store): Promise<Result<'chatBot'>> => headerOf(await fetchBot(servicesFor(store).api, botId)),
   chatThread: ([botId, step], store) => chatsOf(store).thread(botId, step) as Promise<Result<'chatThread'>>,
   chatOlder: ([botId, _epoch, pages, want], store): Promise<Result<'chatOlder'>> => chatsOf(store).older(botId, pages, want),
   chatSend: ([botId, text], store): Promise<Result<'chatSend'>> => Promise.resolve(chatsOf(store).send(botId, text)),
+  chatAnswer: ([botId, surfaceId, optionId, optionIds], store): Promise<Result<'chatAnswer'>> =>
+    Promise.resolve(chatsOf(store).answer(botId, surfaceId, optionId, optionIds)),
+  chatCardEdit: ([botId, surfaceId, edits], store): Promise<Result<'chatCardEdit'>> =>
+    Promise.resolve(chatsOf(store).edit(botId, surfaceId, edits as ModelEdit[])),
   chatFlush: ([botId], store): Promise<Result<'chatFlush'>> => Promise.resolve(chatsOf(store).flush(botId)),
   chatStop: ([botId], store): Promise<Result<'chatStop'>> => chatsOf(store).stop(botId),
   chatClear: ([botId], store): Promise<Result<'chatClear'>> => chatsOf(store).clear(botId),

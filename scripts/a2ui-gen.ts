@@ -66,7 +66,7 @@ export const levelsSource = () =>
 
 const q = (s: string) => JSON.stringify(s)
 
-const ADMITTED = 'answer source access with {"kind": "admitted"}'
+const ADMITTED = 'answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}'
 
 const frameAnswer = (name: string, version: string) => {
   const raw = rawFixture(name, version as (typeof A2UI_VERSIONS)[number])
@@ -129,9 +129,8 @@ const renderTest = (name: string, version: string) => {
     `test ${q(`${version} ${name} draws every node`)}`,
     `  ${frameAnswer(name, version)}`,
     `  ${ADMITTED}`,
-    '  at "/a2ui-preview/fixture"',
     '  clock data',
-    '  expect tree has "a2ui-surface"',
+    `  expect tree has ${q(`a2ui-surface-${view.surfaceId}`)}`,
     '  expect tree missing "a2ui-surface-unsupported"',
     ...view.nodes.flatMap(expectations).map((line) => `  ${line}`),
     '',
@@ -198,13 +197,10 @@ const answerTest = (name: string, steps: Step[], version: string) => {
     `test ${q(`${version} ${name}: the answer sent is the one ${name}-answered records, and the card closes on it`)}`,
     `  ${frameAnswer(name, version)}`,
     `  ${ADMITTED}`,
-    '  answer source a2uiAnswer with {"ok": true, "resumed": true, "code": "", "message": "", "retry": "none"}',
-    '  at "/a2ui-preview/fixture"',
     '  clock data',
     ...lines.map((line) => `  ${line}`),
     '  clock data',
     `  expect text "a2ui-preview-picked" == ${q(`[${sent.join(',')}]`)}`,
-    '  expect text "a2ui-preview-resumed" == "resumed"',
     ...marked.map((o) => `  expect tree has ${q(recorded.form === 'buttons' ? `${id}-${o}` : `${id}-on-${o}`)}`),
     `  expect tree missing ${q(`${id}-submit`)}`,
     '',
@@ -268,7 +264,6 @@ const INTERACTIONS: { title: string; fixture: string; launch?: string[]; steps: 
   {
     title: 'the submit label follows the picked template, and the secondary button answers with its own id',
     fixture: 'choice-templates',
-    launch: ['answer source a2uiAnswer with {"ok": true, "resumed": false, "code": "", "message": "", "retry": "none"}'],
     steps: [
       'expect text "a2ui-root-submit" == "클래식으로 만들기"',
       'tap "a2ui-root-MODERN"',
@@ -276,45 +271,6 @@ const INTERACTIONS: { title: string; fixture: string; launch?: string[]; steps: 
       'tap "a2ui-root-secondary"',
       'clock data',
       'expect text "a2ui-preview-picked" == "[cancel]"',
-      'expect text "a2ui-preview-resumed" == "idle"',
-    ],
-  },
-  {
-    title: 'an expired card says so and 다시 요청 reopens it for an answer',
-    fixture: 'approval-tool',
-    launch: [
-      'answer source a2uiAnswer with {"ok": false, "resumed": false, "code": "APPROVAL_EXPIRED", "message": "시간이 지나서 답할 수 없어요.", "retry": "card"}',
-      'answer source a2uiRetry with {"ok": true, "resumed": false, "code": "", "message": "", "retry": "none"}',
-    ],
-    steps: [
-      'tap "a2ui-choice-approve"',
-      'clock data',
-      'expect text "a2ui-notice-text" == "시간이 지나서 답할 수 없어요."',
-      'expect text "a2ui-retry" == "다시 요청"',
-      'expect text "a2ui-preview-picked" == ""',
-      'expect tree missing "a2ui-choice-on-approve"',
-      'tap "a2ui-retry"',
-      'clock data',
-      'expect tree missing "a2ui-notice"',
-      'answer source a2uiAnswer with {"ok": true, "resumed": true, "code": "", "message": "", "retry": "none"}',
-      'tap "a2ui-choice-approve"',
-      'clock data',
-      'expect text "a2ui-preview-picked" == "[approve]"',
-    ],
-  },
-  {
-    title: 'an answer that did not reach the server can be sent again',
-    fixture: 'choice-single',
-    launch: ['answer source a2uiAnswer with {"ok": false, "resumed": false, "code": "NETWORK_ERROR", "message": "답을 보내지 못했어요.", "retry": "answer"}'],
-    steps: [
-      'tap "a2ui-root-ready"',
-      'clock data',
-      'expect text "a2ui-retry" == "다시 시도"',
-      'answer source a2uiAnswer with {"ok": true, "resumed": true, "code": "", "message": "", "retry": "none"}',
-      'tap "a2ui-retry"',
-      'clock data',
-      'expect text "a2ui-preview-picked" == "[ready]"',
-      'expect tree has "a2ui-root-on-ready"',
     ],
   },
   {
@@ -330,7 +286,6 @@ const interactionTest = (t: (typeof INTERACTIONS)[number]) =>
     `  ${frameAnswer(t.fixture, 'v0.9.1')}`,
     `  ${ADMITTED}`,
     ...(t.launch ?? []).map((line) => `  ${line}`),
-    '  at "/a2ui-preview/fixture"',
     '  clock data',
     ...t.steps.map((line) => `  ${line}`),
     '',

@@ -432,3 +432,59 @@ test "older pages loaded above the reader do not raise the new messages pill"
   clock +500
   expect text "user-m1" == "질문 1"
   expect tree missing "chat-new-pill"
+test "answering a card closes it at once, a 202 follows the resumed run, and the card keeps the pick"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "00000000-0000-4000-8000-00000000c0de", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이대로 분석을 시작할까요?", "choices": [{"id": "ready", "label": "시작하기", "recommended": true}, {"id": "cancel", "label": "닫기"}], "detail": "공고와 이력서를 비교해요."}], "answer": "pick", "open": {"path": "/open"}, "picked": {"path": "/picked"}, "selected": {"path": "/selected"}}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "status", "text": "답을 기다려요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "00000000-0000-4000-8000-00000000c0de", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "choice", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "분석해 줘"
+  tap "composer-send"
+  clock data
+  expect tree has "a2ui-surface-00000000-0000-4000-8000-00000000c0de"
+  expect tree missing "a2ui-root-on-ready"
+  expect tree missing "chat-status"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/00000000-0000-4000-8000-00000000c0de" method POST with 202 {"data": {"id": "00000000-0000-4000-8000-00000000c0de", "status": "APPROVED", "optionId": "ready"}} after 500
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=3" with 200
+    event {"type": "token", "text": "분석을 시작해요", "seq": 4, "at": "2026-12-03T00:00:04Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 5, "at": "2026-12-03T00:00:05Z", "turn": "j1"} after 100
+  tap "a2ui-root-ready"
+  clock +10
+  expect tree has "a2ui-root-on-ready"
+  expect tree has "chat-status"
+  clock +490
+  clock data
+  expect text "bot-j1:4" == "분석을 시작해요"
+  clock +100
+  expect tree missing "chat-status"
+  expect tree has "a2ui-root-on-ready"
+
+test "a refused answer opens the card again with fo-mobile's error text and the card answers again"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "00000000-0000-4000-8000-00000000c0de", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이대로 분석을 시작할까요?", "choices": [{"id": "ready", "label": "시작하기", "recommended": true}, {"id": "cancel", "label": "닫기"}], "detail": "공고와 이력서를 비교해요."}], "answer": "pick", "open": {"path": "/open"}, "picked": {"path": "/picked"}, "selected": {"path": "/selected"}}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "status", "text": "답을 기다려요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "00000000-0000-4000-8000-00000000c0de", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "choice", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "분석해 줘"
+  tap "composer-send"
+  clock data
+  expect tree has "a2ui-surface-00000000-0000-4000-8000-00000000c0de"
+  expect tree missing "a2ui-root-on-ready"
+  expect tree missing "chat-status"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/00000000-0000-4000-8000-00000000c0de" method POST with 410 {"error": {"code": "APPROVAL_EXPIRED", "message": "the card expired"}} after 500
+  tap "a2ui-root-ready"
+  clock +10
+  expect tree has "a2ui-root-on-ready"
+  expect tree has "chat-status"
+  clock +490
+  clock data
+  expect tree missing "a2ui-root-on-ready"
+  expect text "notice-err-answer-3" == "시간이 지나서 답할 수 없어요. 다시 보내 주세요."
+  expect tree missing "chat-status"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/00000000-0000-4000-8000-00000000c0de" method POST with 200 {"data": {"id": "00000000-0000-4000-8000-00000000c0de", "status": "APPROVED", "optionId": "ready"}}
+  tap "a2ui-root-ready"
+  clock data
+  expect tree has "a2ui-root-on-ready"
+  expect tree missing "chat-status"

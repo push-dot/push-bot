@@ -88,3 +88,6 @@ export type ChatAction =
   | { type: 'closed'; reason: CloseReason }
   | { type: 'stopped'; resumable: boolean }
   | { type: 'paused' }
+  | { type: 'answer'; surfaceId: string; picked: string[]; at: number }
+  | { type: 'answerDone' }
+  | { type: 'reopen'; surfaceId: string; error: ServerError }

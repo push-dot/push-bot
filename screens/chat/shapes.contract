@@ -1,4 +1,5 @@
 // The view's side of domain/chat/thread.ts and data/chat-session.ts: the data module answers these exactly.
+use A2uiView from "../../components/a2ui/shapes.contract"
 shape Part
   text: string
   bold: bool
@@ -34,6 +35,7 @@ shape ChatRow
   url: string
   marked: Line
   live: bool
+  card: A2uiView[]
 
 shape ChatView
   rows: ChatRow[]
@@ -43,6 +45,8 @@ shape ChatView
   link: string
   delayMs: number
   refresh: bool
+  answerable: string
+  newestResult: string
   version: number
   sending: bool
   flushable: bool

@@ -31,21 +31,6 @@ shape A2uiLayout
   gap: number
   scroll: bool
 
-shape A2uiBoxView
-  direction: string
-  justify: string
-  align: string
-  gap: number
-  padX: number
-  padY: number
-  fill: string
-  border: number
-  radius: number
-  ink: string
-  scroll: bool
-  button: bool
-  press: A2uiPress
-
 shape A2uiTextView
   text: string
   style: string
@@ -60,6 +45,7 @@ shape A2uiMedia
 
 shape A2uiButtonView
   variant: string
+  label: string
   press: A2uiPress
 
 shape A2uiField
@@ -206,7 +192,6 @@ shape A2uiNode
   children: string[]
   grow: bool
   layout: A2uiLayout[]
-  box: A2uiBoxView[]
   text: A2uiTextView[]
   media: A2uiMedia[]
   tabs: string[]
@@ -231,13 +216,6 @@ shape A2uiView
   kind: string
   root: string
   nodes: A2uiNode[]
-
-shape A2uiReply
-  ok: bool
-  resumed: bool
-  code: string
-  message: string
-  retry: string
 
 shape A2uiFrame
   surfaceId: string

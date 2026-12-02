@@ -96,5 +96,18 @@ export const answeredByTextModel = (choice: PushChoiceNode, model: DataModel) =>
 
 export const takesAnswer = (surface: A2uiSurface) => (A2UI_ANSWERABLE_KINDS as readonly string[]).includes(surface.kind)
 
+export const approvalPath = (botId: string, cardId: string) => `bots/${encodeURIComponent(botId)}/approvals/${encodeURIComponent(cardId)}`
+
+/** The approvals body as fo-mobile's answer builds it: the first id, and every id when there are more. */
+export const answerBody = (optionId: string, optionIds: readonly string[]): A2uiAnswerContext =>
+  optionIds.length > 0 ? { optionId, optionIds: [...optionIds] } : { optionId }
+
 export const answerRequest = (botId: string, surface: A2uiSurface, body: A2uiAnswerContext): AnswerRequest | undefined =>
-  takesAnswer(surface) ? { method: 'POST', path: `bots/${encodeURIComponent(botId)}/approvals/${encodeURIComponent(surface.surfaceId)}`, body } : undefined
+  takesAnswer(surface) ? { method: 'POST', path: approvalPath(botId, surface.surfaceId), body } : undefined
+
+/** fo-mobile answeredPatch / reopenPatch: data model updates appended to a surface's messages. */
+export const withModel = (messages: readonly unknown[], surfaceId: string, values: Readonly<Record<string, unknown>>): unknown[] => {
+  const [first] = messages
+  const version = typeof first === 'object' && first !== null && 'version' in first ? first.version : undefined
+  return [...messages, ...Object.entries(values).map(([key, value]) => ({ version, updateDataModel: { surfaceId, path: `/${key}`, value } }))]
+}

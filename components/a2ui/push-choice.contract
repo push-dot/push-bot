@@ -74,7 +74,7 @@ component A2uiChoiceRow
             text option.desc class=c1 color="push.t2" text-align="left"
         if option.recommended
           text "추천" class=c2 font-weight=700 color="push.onFill" padding="2px 6px" background-color="push.ac" border-radius=6
-        if option.on
-          image "symbol:checkmark" color="push.acText" font-size=16 font-weight=700 aria-hidden=true testId=`a2ui-${id}-on-${option.id}`
       if option.change
         A2uiPushLink(label="변경", press=press(option.changePress), testId=`a2ui-${id}-change-${option.id}`)
+      if option.on
+        image "symbol:checkmark" color="push.acText" font-size=16 font-weight=700 aria-hidden=true testId=`a2ui-${id}-on-${option.id}`

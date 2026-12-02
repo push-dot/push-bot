@@ -1,5 +1,5 @@
 import type { A2uiAnswerContext } from '../../data/api/contract/a2ui'
-import { answeredModel, canSubmit, choiceState, findChoice, respond, selectionPath, submitLabel } from './answer'
+import { canSubmit, choiceState, respond, selectionPath, submitLabel } from './answer'
 import {
   A2UI_CONTAINER_TYPES,
   A2UI_FIT_EXAMPLES,
@@ -13,7 +13,7 @@ import {
 } from './constants'
 import { isBinding, pathOf, readPointer, resolve, resolveBoolean, resolveString, resolveTodoItems, writePointer } from './data-model'
 import { type A2uiLocalAction, type LocalContext, type LocalEffect, localEffect } from './local-action'
-import { parseFrame } from './parse'
+import { parseFrame, walk } from './parse'
 import type { A2uiNode, A2uiNodeType, A2uiSurface, ButtonNode, DataModel, DiffLine, Dyn, NodeOf, PushChoiceNode } from './types'
 
 /** One write into the surface's data model, as the view sends it back. `kind` says how to read `value`. */
@@ -23,30 +23,21 @@ export type EffectView = { type: LocalEffect['type']; documentId: string; postin
 
 /**
  * What one press does, decided here so the view only routes it.
- * select: apply `edits` now. answer: POST the body, then apply `edits` on a 2xx. local: hand `effect` to the chat.
+ * select: apply `edits` now. answer: hand the body to the chat, which closes the card, posts it and reopens it on a
+ * refusal (fo-mobile answerSurface, reopen). local: hand `effect` to the chat.
  */
-export type PressView = { kind: 'answer' | 'select' | 'local' | 'ignore'; optionId: string; optionIds: string[]; edits: ModelEdit[]; effect: EffectView }
+export type PressView = {
+  kind: 'answer' | 'select' | 'local' | 'ignore'
+  optionId: string
+  optionIds: string[]
+  edits: ModelEdit[]
+  effect: EffectView
+}
 
 export type LayoutView = { direction: 'row' | 'column'; justify: string; align: string; gap: number; scroll: boolean }
-/** How a container frames its children: the basic catalog's SwiftUI layout and styles, as tokens. */
-export type BoxView = {
-  direction: 'row' | 'column'
-  justify: string
-  align: string
-  gap: number
-  padX: number
-  padY: number
-  fill: string
-  border: number
-  radius: number
-  ink: string
-  scroll: boolean
-  button: boolean
-  press: PressView
-}
 export type TextView = { text: string; style: 'heading' | 'body' | 'caption' }
 export type MediaView = { url: string; description: string; fit: string; variant: string; poster: string; symbol: string }
-export type ButtonView = { variant: 'default' | 'primary' | 'borderless'; press: PressView }
+export type ButtonView = { variant: 'default' | 'primary' | 'borderless'; label: string; press: PressView }
 export type FieldView = { label: string; value: string; placeholder: string; type: string; multiline: boolean; min: string; max: string; path: string }
 export type CheckView = { label: string; value: boolean; path: string }
 export type PickerOptionView = { label: string; value: string; on: boolean; press: PressView }
@@ -111,7 +102,6 @@ export type NodeView = {
   children: string[]
   grow: boolean
   layout: LayoutView[]
-  box: BoxView[]
   text: TextView[]
   media: MediaView[]
   tabs: string[]
@@ -140,7 +130,6 @@ export const IGNORE_PRESS: PressView = { kind: 'ignore', optionId: '', optionIds
 
 const EMPTY: Omit<NodeView, 'id' | 'type' | 'children' | 'grow'> = {
   layout: [],
-  box: [],
   text: [],
   media: [],
   tabs: [],
@@ -209,26 +198,13 @@ const localPress = (ctx: ViewContext, action: A2uiLocalAction): PressView => {
   return effect.type === 'none' ? IGNORE_PRESS : { ...IGNORE_PRESS, kind: 'local', effect: effectView(effect) }
 }
 
-/** The edits that close the surface's PushChoice once the server took `body`, as answeredModel writes them. */
-const settleEdits = (choice: PushChoiceNode | undefined, model: DataModel, body: A2uiAnswerContext): ModelEdit[] => {
-  if (!choice) return []
-  const settled = answeredModel(choice, model, body)
-  return [json(pathOf(choice.open, '/open'), false), json(pathOf(choice.picked, '/picked'), readPointer(settled, pathOf(choice.picked, '/picked')))]
-}
-
-const answerPress = (choice: PushChoiceNode | undefined, model: DataModel, body: A2uiAnswerContext): PressView => ({
-  ...IGNORE_PRESS,
-  kind: 'answer',
-  optionId: body.optionId,
-  optionIds: body.optionIds ?? [],
-  edits: settleEdits(choice, model, body),
-})
+const answerPress = (body: A2uiAnswerContext): PressView => ({ ...IGNORE_PRESS, kind: 'answer', optionId: body.optionId, optionIds: body.optionIds ?? [] })
 
 const choicePress = (ctx: ViewContext, choice: PushChoiceNode, input: Parameters<typeof respond>[3]): PressView => {
   const outcome = respond(choice, ctx.model, ctx.interactive, input)
   switch (outcome.type) {
     case 'answer':
-      return answerPress(choice, ctx.model, outcome.body)
+      return answerPress(outcome.body)
     case 'select': {
       const path = selectionPath(choice)
       return { ...IGNORE_PRESS, kind: 'select', edits: [json(path, readPointer(outcome.model, path))] }
@@ -272,11 +248,14 @@ const buttonPress = (ctx: ViewContext, node: ButtonNode): PressView => {
     const optionId = stringIn(context, 'optionId')
     const optionIds = Array.isArray(context.optionIds) ? context.optionIds.filter((id): id is string => typeof id === 'string') : undefined
     if (!ctx.interactive || !optionId) return IGNORE_PRESS
-    return answerPress(findChoice(ctx.surface), ctx.model, optionIds?.length ? { optionId, optionIds } : { optionId })
+    return answerPress(optionIds?.length ? { optionId, optionIds } : { optionId })
   }
   const local = (LOCAL_NAMES as readonly string[]).includes(name) ? toLocalAction(name, context) : undefined
   return local ? localPress(ctx, local) : IGNORE_PRESS
 }
+
+/** A Button's accessible name: the words of its content, as SwiftUI combines them. */
+const labelOf = (node: A2uiNode, model: DataModel) => [...walk(node)].flatMap((n) => (n.type === 'Text' ? [str(n.text, model)] : [])).join(' ')
 
 const CSS_JUSTIFY: Record<string, string> = {
   start: 'flex-start',
@@ -388,11 +367,14 @@ const PAYLOADS: { [T in A2uiNodeType]: PayloadOf<T> } = {
   List: (n) => ({
     layout: [{ ...layout(n.direction === 'horizontal' ? 'row' : 'column', 'start', n.align), gap: n.direction === 'horizontal' ? 12 : 8, scroll: true }],
   }),
-  Card: () => ({}),
-  Tabs: (n, ctx) => ({ tabs: n.tabs.map((t) => str(t.title, ctx.model)) }),
-  Modal: () => ({}),
+  Card: () => ({ layout: [layout('column')] }),
+  Tabs: (n, ctx) => ({ layout: [{ ...layout('column'), gap: 12 }], tabs: n.tabs.map((t) => str(t.title, ctx.model)) }),
+  Modal: () => ({ layout: [layout('column')] }),
   Divider: (n) => ({ layout: [layout(n.axis === 'vertical' ? 'column' : 'row')] }),
-  Button: (n, ctx) => ({ button: [{ variant: n.variant, press: buttonPress(ctx, n) }] }),
+  Button: (n, ctx) => ({
+    layout: [layout('row', 'center', 'center')],
+    button: [{ variant: n.variant, label: labelOf(n.child, ctx.model), press: buttonPress(ctx, n) }],
+  }),
   TextField: (n, ctx) => {
     const value = inputValue(n.value, n.id, ctx.model)
     return {
@@ -545,63 +527,8 @@ const isContainer = (node: A2uiNode) => (A2UI_CONTAINER_TYPES as readonly string
 
 const tooDeep = (node: A2uiNode): A2uiNode => ({ id: node.id, type: 'Unsupported', component: node.type, reason: `nested deeper than ${A2UI_MAX_DEPTH}` })
 
-const PLAIN_BOX: BoxView = {
-  direction: 'column',
-  justify: 'flex-start',
-  align: 'stretch',
-  gap: 8,
-  padX: 0,
-  padY: 0,
-  fill: 'transparent',
-  border: 0,
-  radius: 0,
-  ink: 'push.t1',
-  scroll: false,
-  button: false,
-  press: IGNORE_PRESS,
-}
-
-const BUTTON_LOOK: Record<ButtonNode['variant'], Partial<BoxView>> = {
-  default: { padX: 16, padY: 10, fill: 'push.fill', border: 1, ink: 'push.t1' },
-  primary: { padX: 16, padY: 10, fill: 'push.ac', ink: 'push.onFill' },
-  borderless: { ink: 'push.acText' },
-}
-
-const boxOf = (node: A2uiNode, payload: Partial<Payload>): BoxView | undefined => {
-  const [lay] = payload.layout ?? []
-  switch (node.type) {
-    case 'Row':
-    case 'Column':
-      return lay && { ...PLAIN_BOX, direction: lay.direction, justify: lay.justify, align: lay.align, gap: lay.gap }
-    case 'List':
-      return (
-        lay && {
-          ...PLAIN_BOX,
-          direction: lay.direction,
-          align: lay.align,
-          gap: lay.gap,
-          scroll: true,
-          ...(lay.direction === 'row' ? { padX: 4 } : { padY: 4 }),
-        }
-      )
-    case 'Card':
-      return { ...PLAIN_BOX, padX: 16, padY: 16, fill: 'push.fill', border: 1, radius: 12 }
-    case 'Button': {
-      const [b] = payload.button ?? []
-      return b && { ...PLAIN_BOX, direction: 'row', justify: 'center', align: 'center', radius: 8, button: true, press: b.press, ...BUTTON_LOOK[b.variant] }
-    }
-    case 'Tabs':
-      return { ...PLAIN_BOX, gap: 12 }
-    case 'Modal':
-      return PLAIN_BOX
-    default:
-      return undefined
-  }
-}
-
 const nodeView = (node: A2uiNode, ctx: ViewContext): NodeView => {
   const payload = (PAYLOADS[node.type] as PayloadOf<A2uiNodeType>)(node, ctx)
-  const box = boxOf(node, payload)
   return {
     id: node.id,
     type: node.type,
@@ -609,7 +536,6 @@ const nodeView = (node: A2uiNode, ctx: ViewContext): NodeView => {
     grow: node.weight !== undefined,
     ...EMPTY,
     ...payload,
-    box: box ? [box] : [],
   }
 }
 

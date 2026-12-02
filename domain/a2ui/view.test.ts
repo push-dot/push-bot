@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { card, cardOfFrame, FIXTURE_NAMES, rawFixture } from '../../tests/a2ui-fixtures'
+import { withModel } from './answer'
 import { A2UI_VERSIONS } from './constants'
-import { applyEdits, type ModelEdit, type NodeView, type PressView, surfaceView, type ViewInput } from './view'
+import { applyEdits, IGNORE_PRESS, type ModelEdit, type NodeView, type PressView, surfaceView, type ViewInput } from './view'
 
 const input = (name: string, rest: Partial<ViewInput> = {}): ViewInput => ({
   ...card(name),
@@ -55,10 +56,13 @@ test('a tap that picks writes the selection; applying its edits gives the next v
   expect(submit?.press).toMatchObject({ kind: 'answer', optionId: 'cover_letter', optionIds: [] })
 })
 
-test('an answer press carries the body and the edits that close the card once the server took it', () => {
+test('an answer press carries the body; the closing patch the chat appends shows the pick', () => {
   const press = option('choice-single', 'ready').press
-  expect(press).toMatchObject({ kind: 'answer', optionId: 'ready', optionIds: [] })
-  const closed = choiceOf('choice-single', { edits: press.edits })
+  expect(press).toEqual({ ...IGNORE_PRESS, kind: 'answer', optionId: 'ready' })
+  const base = card('choice-single')
+  const closed = choiceOf('choice-single', {
+    messages: JSON.stringify(withModel(JSON.parse(base.messages), base.surfaceId, { open: false, picked: ['ready'] })),
+  })
   expect(closed.open).toBe(false)
   expect(closed.questions[0]?.options.map((o) => [o.id, o.on, o.dim])).toEqual([
     ['ready', true, false],

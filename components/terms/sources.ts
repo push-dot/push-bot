@@ -8,9 +8,13 @@ type Key = keyof typeof documents.documents
 export const termsSources = {
   termsDocument: ([kind]): Result<'termsDocument'> => {
     const doc = documents.documents[kind as Key] ?? documents.documents.termsOfService
-    return { title: doc.title, effective: doc.effective, blocks: doc.blocks.map((text, id) => {
-      const table = tableOf(text)
-      return { id, text: table ? '' : text, isTable: table !== null, header: table?.header ?? [], rows: table?.rows ?? [] }
-    }) }
+    return {
+      title: doc.title,
+      effective: doc.effective,
+      blocks: doc.blocks.map((text, id) => {
+        const table = tableOf(text)
+        return { id, text: table ? '' : text, isTable: table !== null, header: table?.header ?? [], rows: table?.rows ?? [] }
+      }),
+    }
   },
 } satisfies Partial<Sources>

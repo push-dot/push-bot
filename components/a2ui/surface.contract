@@ -1,83 +1,30 @@
-use A2uiView, A2uiEdit, A2uiPress, A2uiReply from "./shapes.contract"
+use A2uiView, A2uiEdit, A2uiPress from "./shapes.contract"
 use A2uiLevel1 from "./levels.contract"
 use A2uiUnsupportedView from "./basic.contract"
-use A2uiPushLink from "./parts.contract"
-use c1, radiusLg from "../../theme/tokens.contract"
+use radiusLg from "../../theme/tokens.contract"
 
 // The root renderer the chat draws one A2UI surface with. See components/a2ui/README.md.
+// It holds nothing: `view` is domain/a2ui's view model, which the owner builds from the surface's messages and
+// the writes it keeps. A pick or a typed value goes back through `edit`, an answer through `answered`.
 component A2uiSurface
   props
-    botId: string
-    surfaceId: string
-    kind: string
-    messages: string
-    interactive: bool
-    busy: bool
-    newestResult: string
+    view: A2uiView
     answered: action
+    edit: action
     local: action
-  state edits: A2uiEdit[] = []
-  state pendingEdits: A2uiEdit[] = []
-  state pendingOption = ""
-  state pendingOptions: string[] = []
-  state notice = ""
-  state retry = ""
-  resource view = a2uiView(surfaceId, kind, messages, edits, interactive, busy, newestResult) as shape A2uiView
-  mutation sent as shape A2uiReply then afterSend
-  mutation reopened as shape A2uiReply then afterReopen
-
-  action write(next: A2uiEdit[])
-    edits = edits.filter(e => not next.map(n => n.path).includes(e.path)).concat(next)
   action onPress(p: A2uiPress)
     if p.kind == "select"
-      write(p.edits)
-    else if p.kind == "answer" and not pending(sent)
-      pendingEdits = p.edits
-      pendingOption = p.optionId
-      pendingOptions = p.optionIds
-      notice = ""
-      retry = ""
-      send sent = a2uiAnswer(botId, surfaceId, kind, messages, p.optionId, p.optionIds)
+      edit(view.surfaceId, p.edits)
+    else if p.kind == "answer"
+      answered(view.surfaceId, p.optionId, p.optionIds)
     else if p.kind == "local"
       local(p.effect)
   action onEdit(path: string, kind: string, value: string)
-    write([A2uiEdit(path=path, kind=kind, value=value)])
-  action afterSend
-    match sent
-      case some(r)
-        if r.ok
-          write(pendingEdits)
-          answered(surfaceId, pendingOptions.length > 0 ? pendingOptions : [pendingOption], r.resumed)
-        else
-          notice = r.message
-          retry = r.retry
-      case none
-        notice = ""
-  action again
-    if retry == "card"
-      send reopened = a2uiRetry(botId, surfaceId)
-    else if retry == "answer"
-      notice = ""
-      retry = ""
-      send sent = a2uiAnswer(botId, surfaceId, kind, messages, pendingOption, pendingOptions)
-  action afterReopen
-    match reopened
-      case some(r)
-        notice = r.ok ? "" : r.message
-        retry = r.ok ? "" : r.retry
-      case none
-        notice = ""
+    edit(view.surfaceId, [A2uiEdit(path=path, kind=kind, value=value)])
 
   view
-    column width="100%" box-sizing="border-box" padding=16 gap=12 background-color="push.bg2" class=radiusLg testId="a2ui-surface"
+    column width="100%" box-sizing="border-box" padding=16 background-color="push.bg2" class=radiusLg testId=`a2ui-surface-${view.surfaceId}`
       if view.ok
         A2uiLevel1(view=view, at=view.root, press=onPress, edit=onEdit)
       else if view.reason != ""
         A2uiUnsupportedView(id="surface")
-      if notice != ""
-        row gap=8 align-items="center" testId="a2ui-notice"
-          text notice class=c1 color="push.red" flex=1 min-width=0 testId="a2ui-notice-text"
-          if retry == "card"
-            A2uiPushLink(label="다시 요청", press=again, testId="a2ui-retry")
-          else if retry == "answer"
-            A2uiPushLink(label="다시 시도", press=again, testId="a2ui-retry")

@@ -2,33 +2,30 @@
 
 Bot 카드(A2UI 표면)를 그리는 Contract 렌더러예요. 채팅 화면이 표면 하나마다 `A2uiSurface` 를 하나씩 그려요. 모양, 간격, 색은 fo-mobile `modules/push-a2ui/ios/PushComponents.swift`(Push 컴포넌트)와 a2ui SwiftUI 기본 카탈로그(Row, Column, Card…)를 따라요.
 
-## 채팅이 부를 인터페이스
+## 채팅과의 연결
+
+`A2uiSurface` 는 상태도 요청도 없어요. Contract 는 `for` 행마다 자기 resource 를 가진 컴포넌트를 거절해서(`type-child-resource`), 카드의 뷰 모델은 채팅 세션이 만들어 행에 실어 보내요.
 
 ```contract
-use A2uiSurface from "../../components/a2ui/surface.contract"
-use A2uiEffect from "../../components/a2ui/shapes.contract"
-
-A2uiSurface(botId=botId, surfaceId=r.id, kind=r.surfaceKind, messages=r.text, interactive=(waitingOn == r.id), busy=busy, newestResult=newestResultId, answered=onAnswered, local=onLocal)
-
-action onAnswered(surfaceId: string, picked: string[], resumed: bool)
-  // reduce(state, {type: 'answer', ...}) 로 표면을 닫고, resumed 면 GET stream?after= 로 따라가기
-action onLocal(effect: A2uiEffect)
-  // 아래 표의 effect.type 마다 처리
+// screens/chat/bubbles.contract SurfaceRow
+for c in row.card key=row.id
+  A2uiSurface(view=c, answered=answered, edit=edit, local=local)
 ```
 
 | prop | 타입 | 뜻 |
 |---|---|---|
-| `botId` | `string` | 답을 보낼 Bot. `POST bots/{botId}/approvals/{surfaceId}` |
-| `surfaceId` | `string` | 채팅 `surface` 항목의 `id`(= a2ui 프레임의 `surfaceId`, 답할 카드 id) |
-| `kind` | `string` | 프레임의 `kind`(`approval`, `choice`, `plan`, …). 채팅 행의 `surfaceKind` |
-| `messages` | `string` | 프레임의 `messages` 를 `JSON.stringify` 한 값. 채팅 행의 `text`(#9 의 `rowsOf` 가 이미 이렇게 만들어요). 같은 표면에 새 스냅숏이 오면 새 문자열을 넘겨요 |
-| `interactive` | `bool` | 이 표면이 지금 답을 받는 표면인지. `run.phase == 'awaiting'` 이고 `run.surfaceId` 가 이 표면일 때만 `true`. 다른 표면은 `/open` 이 `true` 여도 누르면 아무 일도 없어요 |
-| `busy` | `bool` | 채팅이 실행 중인지. `apply`, `retry_save` 는 실행 중이면 메시지를 보내지 않아요 |
-| `newestResult` | `string` | 가장 최근 result 표면의 `surfaceId`(없으면 `""`). `retry_save` 는 가장 최근 결과 카드에서만 동작해요 |
-| `answered` | `action` | 서버가 답을 받았을 때(2xx) `answered(surfaceId, picked, resumed)` 로 불러요. `picked` 는 보낸 id(`optionIds`, 없으면 `[optionId]`), `resumed` 는 202(실행 재개) 여부예요. 렌더러는 이미 표면을 닫았어요(`/open` false, `/picked`) |
+| `view` | `A2uiView` | `domain/a2ui` `surfaceView` 의 결과. `ChatRow.card` 에 들어 있어요(`domain/chat/thread.ts` 가 표면 행마다 만들어요) |
+| `answered` | `action` | 답을 누르면 `answered(surfaceId, optionId, optionIds)`. 채팅은 `chatAnswer` 로 보내요 |
+| `edit` | `action` | 고르거나 입력하면 `edit(surfaceId, edits)`. 채팅은 `chatCardEdit` 로 세션에 쌓아요(같은 경로는 나중 것이 이겨요) |
 | `local` | `action` | 서버로 가지 않는 동작을 `local(effect)` 로 넘겨요 |
 
-컴포넌트는 `key=r.id` 로 그려 주세요. #9 의 `SurfaceRow` 자리에 이 한 줄을 넣으면 돼요. 사용자가 고른 값(데이터 모델에 쓴 값)과 오류 문구는 그 인스턴스의 상태예요.
+답 흐름은 fo-mobile `answerSurface`, `reopen`, `failWith` 와 같아요(`data/chat-session.ts` `answer`, `domain/chat/reducer.ts` `answer`·`answerDone`·`reopen`).
+
+1. 누르는 즉시 표면 메시지에 `/open` false, `/picked` 를 덧붙여 카드를 닫고 실행 중으로 바꿔요.
+2. 다음 단계에서 `POST bots/{botId}/approvals/{surfaceId}`. 202 면 마지막 프레임 뒤(`stream?after=`)부터 따라가요. 200 이면 실행을 끝내요.
+3. 거절이나 연결 실패면 `/open` true, `/picked` `[]` 로 다시 열고, 그 카드를 다시 기다리고, 오류 항목에 `errorText(code)`(fo-mobile `ERROR_TEXT`)를 보여 줘요. 같은 답을 스스로 다시 보내지 않아요(`VALIDATION_ERROR`, `NOT_FOUND` 도 같아요). 카드 안에는 오류 문구나 재시도 버튼이 없어요.
+
+답을 받는 카드는 실행이 기다리는 카드 하나예요(`ThreadView.answerable`). 다른 카드는 `/open` 이 true 여도 눌러도 아무 일이 없어요.
 
 ### `local(effect)` 의 `effect.type`
 
@@ -36,7 +33,7 @@ action onLocal(effect: A2uiEffect)
 
 | `type` | 채워지는 필드 | 채팅이 할 일 |
 |---|---|---|
-| `openReview` | `documentId`, `lines` (`{sign, text}`) | 수정 내용 전체 보기 시트 |
+| `openReview` | `lines` (`{sign, text}`) | 수정 내용 전체 보기 시트 |
 | `openDocument` | `documentId` | 서류 열기(`result_action view`, 파일 행) |
 | `share` | `documentId`, `name` | 서류 파일 공유 |
 | `openPlan` | | 플랜 화면(`/me/plan`) |
@@ -45,18 +42,18 @@ action onLocal(effect: A2uiEffect)
 | `convert` | `documentId` | `POST documents/{documentId}/profile` |
 | `send` | `text` | 이 문장을 채팅 메시지로 보내기(`apply`, `retry_save`) |
 
+채팅은 지금 `send`, `openPlan`, `openDocument` 를 처리해요. 나머지(`openReview`, `share`, `openPosting`, `change`, `convert`)는 아직 갈 화면이 없어 아무 일도 하지 않아요.
+
 ## 렌더러가 스스로 하는 것
 
-- 입력: PushChoice 선택, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput 의 값은 데이터 모델 경로(`{path}` / `{@path}`)에 쓰여요. 렌더러는 쓰기(`A2uiEdit`)를 모아 두고, `a2uiView` 소스가 서버 모델 위에 순서대로 다시 적용해서 그려요. 바인딩이 없는 입력은 `/_local/<id>` 에 써요.
-- 답: `answer` 를 누르면 `a2uiAnswer` 가 `answerRequest` 로 `POST bots/{botId}/approvals/{surfaceId}` 를 보내요. 2xx 면 `/open` false, `/picked` 를 쓰고 `answered` 를 불러요.
-- 실패: 카드 아래에 문구와 버튼이 나와요. `APPROVAL_EXPIRED` 는 `다시 요청`(`POST .../approvals/{surfaceId}/retry`, 성공하면 다시 답할 수 있어요), 연결 실패처럼 알 수 없는 오류는 `다시 시도`(같은 답을 다시 보내요), `APPROVAL_ALREADY_RESOLVED`·`APPROVAL_SUPERSEDED` 는 문구만 보여요.
+- 입력: PushChoice 선택, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput 의 값은 데이터 모델 경로(`{path}` / `{@path}`)에 쓰여요. 쓰기(`A2uiEdit`)는 채팅 세션이 카드마다 모아 두고, `surfaceView` 가 서버 모델 위에 순서대로 다시 적용해서 그려요. 바인딩이 없는 입력은 `/_local/<id>` 에 써요.
 - PushChoice 의 질문 단계(`1/N`, `다음`)와 PushFit 의 `항목별 점수 보기` 는 컴포넌트 상태예요.
 
 ## 구조
 
 | 파일 | 하는 일 |
 |---|---|
-| `surface.contract` | `A2uiSurface`: 소스 `a2uiView`, 답·재요청 mutation, 쓰기 모음, 실패 문구 |
+| `surface.contract` | `A2uiSurface`: 누름을 `answered`·`edit`·`local` 로 나눠요 |
 | `levels.contract` | `A2uiLevel1`…`A2uiLevel4`. `scripts/a2ui-gen.ts` 가 만들어요 |
 | `box.contract` | 컨테이너(Row, Column, List, Card, Button, Tabs, Modal) |
 | `leaf.contract` | 자식이 없는 노드를 종류별 컴포넌트로 보내요 |
@@ -64,8 +61,8 @@ action onLocal(effect: A2uiEffect)
 | `push-*.contract` | Push 카탈로그: PushChoice, PushTodo, PushDiff, PushPlan, PushFit, PushDocument, PushJobCard |
 | `parts.contract` | 여러 컴포넌트가 같이 쓰는 버튼, 링크, 제목, 캡션 |
 | `shapes.contract` | `domain/a2ui/view.ts` 의 뷰 모델과 같은 shape |
-| `preview.contract` | 테스트·스크린숏용 라우트 `/a2ui-preview/:id`. 앱에서는 아무것도 그리지 않고 테스트가 `a2uiPreviewFrame` 을 답해요 |
-| `sources.ts` | `a2uiView`, `a2uiAnswer`, `a2uiRetry`, `a2uiPreviewFrame` |
+| `preview.contract` | `A2uiTestHarness`: 테스트·스크린숏의 입구. 채팅 대신 쓰기를 모으고, 답하면 채팅 reducer 처럼 카드를 닫아요. 라우트가 아니라 루트 `app.contract` 끝에 한 줄로 있고, 앱의 `a2uiPreviewFrame` 은 빈 값이라 아무것도 그리지 않아요. 테스트가 그 소스를 답하면 앱 위에 카드를 그려요 |
+| `sources.ts` | 테스트 입구가 쓰는 `a2uiView`, `a2uiPreviewFrame`, `a2uiPreviewAnswered`. `screens/chat/sources.ts` 가 펼쳐 등록해요(`components/terms` 와 같은 방식) |
 
 ### 트리를 깊이 4까지만 그려요
 
@@ -79,5 +76,5 @@ Contract 는 컴포넌트가 자기 자신을 쓰는 것을 거절해요(`syntax
 
 ## 테스트
 
-- `fixtures.test.contract`(생성): `domain/a2ui/fixtures` 23개 × 두 버전(46개)을 미리보기 라우트로 그리고, 노드마다 testId 와 글자를 확인해요. 열린 카드 5종(× 두 버전)은 누른 뒤 보낸 id 가 `-answered` 픽스처의 `/picked` 와 같은지, 카드가 그 값으로 닫히는지 확인해요. 로컬 액션, 실패와 재요청, 질문 단계도 있어요.
+- `fixtures.test.contract`(생성): `domain/a2ui/fixtures` 23개 × 두 버전(46개)을 `A2uiTestHarness` 로 그리고, 노드마다 testId 와 글자를 확인해요. 열린 카드 5종(× 두 버전)은 누른 뒤 보낸 id 가 `-answered` 픽스처의 `/picked` 와 같은지, 카드가 그 값으로 닫히는지 확인해요. 로컬 액션, 누르는 즉시 닫힘, 거절 뒤 다시 열림, 질문 단계도 있어요.
 - `bun exact.mjs test web components/a2ui/fixtures.test.contract`
