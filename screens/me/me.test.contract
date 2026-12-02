@@ -213,9 +213,13 @@ test "settings: 약관 및 정책 is one screen with a tab for each document"
   clock data
   expect text "title-me-legal" == "약관 및 정책"
   expect text "terms-effective" == "시행일 2026년 11월 9일 · 버전 1.0"
+  expect text "terms-block-0" == "## 제1조 (목적)"
   tap "legal-tab-privacyPolicy"
   clock data
-  expect tree has "terms-effective"
+  expect text "terms-block-0" == "Push 서비스의 운영자(이하 \"운영자\")는 「개인정보 보호법」 제30조에 따라, 이용자의 개인정보를 어떻게 처리하고 보호하는지와 이용자가 권리를 어떻게 행사하는지 알리려고 이 처리방침을 공개합니다. 이 처리방침에서 쓰는 \"이용자\", \"서비스\", \"Bot\" 같은 말의 뜻은 서비스 이용약관과 같습니다."
+  tap "legal-tab-termsOfService"
+  clock data
+  expect text "terms-block-0" == "## 제1조 (목적)"
 
 test "home: a failed read says so and retries"
   fail source meHome
@@ -338,3 +342,17 @@ test "settings: a refused reference switch says so in a toast"
   type "settings-reference" "false"
   clock data
   expect text "toast" == "동의를 바꾸지 못했어요"
+
+test "settings: picking a language writes it and the row shows the saved one"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  answer source meSettings with {"loaded": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
+  tap "settings-locale"
+  tap "settings-locale-en"
+  clock data
+  expect sent meSetTalk.0 == "locale"
+  expect sent meSetTalk.1 == "en"
+  expect text "settings-locale" == "English"

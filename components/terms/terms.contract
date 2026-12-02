@@ -54,4 +54,4 @@ component TermsBody
                     td padding="6px 8px" class=c1
                       text c
         else
-          text block.text markup="markdown"
+          text block.text markup="markdown" testId=`terms-block-${block.id}`

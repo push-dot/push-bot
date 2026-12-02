@@ -11,25 +11,10 @@ export const THEMES = [
   { key: 'system', label: '시스템' },
 ] as const
 
-export const PICK_TITLES = {
-  locale: '언어',
-  theme: '테마',
-  tone: 'Bot이 어떤 말투로 쓸까요?',
-  access: 'Bot이 어떻게 실행할까요?',
-} as const
-
 export const themeRowLabel = (label: string) => `${label} 테마`
 export const toneRowLabel = (label: string) => `말투 ${label}`
 
-export const MARKETING_COPY = { label: '혜택·이벤트 알림', sub: '할인, 이벤트, 새 기능 소식을 보내 드려요' } as const
-export const REFERENCE_COPY = { label: '참고 데이터 제공', sub: 'Bot을 쓰려면 켜 두어야 해요' } as const
 export const READ_FILES_COPY = { key: 'allowAiReadMyFiles', label: '내 자료 읽기 허용' } as const
-export const AGENT_COPY = {
-  title: 'Bot',
-  note: '마이 › 서류와 북마크 공고를 Bot이 읽어서 이력서를 고쳐요. 끄면 매번 직접 첨부해야 해요.',
-} as const
-export const GENERAL_COPY = { title: '일반', note: '앱 화면과 Bot 답변 언어가 함께 바뀌어요.' } as const
-
 export const FAILED = {
   marketing: '알림 수신 설정을 바꾸지 못했어요',
   reference: '동의를 바꾸지 못했어요',
@@ -72,9 +57,6 @@ export const LEGAL_OPERATOR: LegalOperator = {
 }
 
 export const SUPPORT_MAIL = `mailto:${LEGAL_OPERATOR.contactEmail}`
-export const SUPPORT_LABEL = '고객센터'
-export const LEGAL_LABEL = '약관 및 정책'
-export const BUSINESS_TITLE = '사업자 정보'
 
 export const businessLines = (op: LegalOperator): string[] =>
   op.kind === 'business'
@@ -89,9 +71,8 @@ export const businessLines = (op: LegalOperator): string[] =>
       ]
     : []
 
-export const OPERATOR_PREFIX = ' · 운영자 '
 export const OPERATOR_DOCUMENTS: readonly string[] = ['termsOfService', 'privacyPolicy']
 
 /** The line under a document's title: its effective date, and an individual operator's name on the two operator documents. */
 export const legalSubtitle = (kind: string, effective: string, op: LegalOperator = LEGAL_OPERATOR) =>
-  OPERATOR_DOCUMENTS.includes(kind) && op.kind === 'individual' ? `${effective}${OPERATOR_PREFIX}${op.displayName}` : effective
+  OPERATOR_DOCUMENTS.includes(kind) && op.kind === 'individual' ? `${effective} · 운영자 ${op.displayName}` : effective
