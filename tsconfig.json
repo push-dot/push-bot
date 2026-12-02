@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["domain", "data", "scripts", "tests"]
+  "include": ["app.ts", "app.contract.d.ts", "screens", "domain", "data", "scripts", "tests"]
 }
