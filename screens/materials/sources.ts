@@ -7,6 +7,7 @@ import { createDocsSources } from '../../data/docs-sources'
 import { createMaterialsFeed } from '../../data/materials-feed'
 import { createMaterialsSources } from '../../data/materials-sources'
 import { servicesFor } from '../../data/runtime'
+import { titleInfo } from '../../domain/docs'
 import { linkDraft } from '../../domain/materials'
 
 const materials = createMaterialsSources(() => new Date())
@@ -42,6 +43,9 @@ export const materialsSources = {
   addLink: ([url, kind], store) => materials.addLink(apiOf(store), url, kind),
   linkDraft: ([url, picked]) => linkDraft(url, picked),
   docView: ([kind, id, jobId], store) => docs.docView(docsOf(store), kind, id, jobId),
+  docPreview: ([kind, id], store) => docs.docPreview(docsOf(store), kind, id),
+  setBaseDoc: ([id], store) => docs.setBaseDoc(docsOf(store), id, feedOf(store).clear),
+  titleInfo: ([text]) => titleInfo(text),
   renameDoc: ([kind, id, next], store) => docs.renameDoc(docsOf(store), kind, id, next),
   duplicateDoc: ([id], store) => docs.duplicateDoc(docsOf(store), id),
   convertDoc: ([id], store) => docs.convertDoc(docsOf(store), id),

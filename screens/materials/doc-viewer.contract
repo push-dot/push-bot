@@ -1,6 +1,9 @@
-use h1, h3, b1, b2, c1, radiusButtonIos from "../../theme/tokens.contract"
+use h1, h3, b1, b2, c1, radiusButtonIos, radiusPill from "../../theme/tokens.contract"
 use SavedFile from "../../components/files/shapes.contract"
 use Reply from "./home.contract"
+
+keyframes breathe
+  50% opacity=0.4
 
 shape PreviewCareer
   company: string
@@ -25,6 +28,10 @@ shape ProfileCareer
   description: string
   ended: bool
 
+shape DocPreview
+  state: string
+  preview: Preview
+
 shape DocView
   found: bool
   kind: string
@@ -32,8 +39,9 @@ shape DocView
   title: string
   fileName: string
   deleteBody: string
-  preview: Preview
   hasPosting: bool
+  postingApp: string
+  postingWeb: string
   making: bool
   name: string
   headline: string
@@ -91,13 +99,20 @@ component ResumePaper
       text d.skills class=c1 line-height="19.5px" color="push.t2"
 
 // A Push document's section (fo-mobile PushDocSection): a title over its content, 20px gutters.
+// `editPath` (empty for none) is the 나 tab's edit screen for it; the pencil opens it with `open`.
 component ProfileSection
   props
     title: string
+    editPath: string
+    open: action
   slot
   view
     column padding="0 20px" gap=8 display="flex" flex-direction="column"
-      text title role="heading" aria-level=3 class=h3
+      row align-items="center" justify-content="space-between" display="flex"
+        text title role="heading" aria-level=3 class=h3
+        if editPath != ""
+          button press=open(editPath) appearance="none" aria-label=`${title} 고치기` testId=`doc-edit-${title}` width=44 height=44 margin="-6px" display="flex" align-items="center" justify-content="center"
+            image "symbol:pencil"
       children
 
 // The doc viewer (fo-mobile docs/[id], docs/push/[id]): a file as paper, a Push document as its profile (경력 and 기술 스택,
@@ -112,13 +127,17 @@ component DocViewer
     back: action
     open: action
   resource doc = docView(kind, id, jobId) as shape DocView
+  // A file's paper is read on its own: the name and the buttons show while it loads.
+  resource pv = docPreview(kind, id) as shape DocPreview
   state webUrl = ""
+  state based = false
   state gone = false
   state toast = ""
   mutation saved as shape SavedFile then afterSave
   mutation removed as shape Reply then afterRemove
   mutation restored as shape Reply then afterRestore
   mutation duplicated as shape DocReply then afterDuplicate
+  mutation baseSet as shape DocReply then afterBase
   derive file = kind == "file"
   // fo-mobile: a Push document has its menu and its bar only when it belongs to a posting; the 기본 프로필 can be neither copied nor deleted.
   derive menu = file or doc.hasPosting
@@ -131,6 +150,30 @@ component DocViewer
   // The body is read again while the profile is made (fo-mobile usePushDoc: the versions are read again when the job ends).
   task poll when doc.making
     every(1500, reload)
+  action retryPreview
+    refresh pv
+  // 기본 프로필로 설정 (fo-mobile usePushDoc confirmBase): ask, then the button goes away for good.
+  action askBase
+    showModal("set-base")
+  action confirmBase
+    if not pending(baseSet)
+      send baseSet = setBaseDoc(id)
+  action afterBase
+    match baseSet
+      case some(r)
+        if r.ok
+          based = true
+        else
+          toast = r.error
+      case none
+        based = based
+  // A posting opens in the Push app and falls back to its web page.
+  action openPosting
+    webUrl = doc.postingWeb
+    openURL(doc.postingApp, "opener")
+  action opened(result: string)
+    if result == "failed"
+      openURL(webUrl)
   action shareIt
     if not pending(saved)
       send saved = saveFile(file ? "source" : "document", id, doc.fileName, false)
@@ -197,8 +240,15 @@ component DocViewer
         scroll flex=1 min-height=0
           column padding="0 0 120px 0" display="flex" flex-direction="column"
             if file
-              if doc.preview.has
-                ResumePaper(d=doc.preview)
+              if pending(pv)
+                column width="100%" height=420 background-color="push.fill2" animation="breathe 1.6s ease-in-out infinite" aria-label="불러오는 중" testId="doc-paper-loading"
+              else if pv.state == "ready"
+                ResumePaper(d=pv.preview)
+              else if pv.state == "failed"
+                column align-items="center" gap=12 margin-top=80 display="flex" flex-direction="column"
+                  text "미리보기를 불러오지 못했어요" class=b2 color="push.t3" testId="doc-preview-failed"
+                  button press=retryPreview min-height=44 padding="0 16px" background-color="push.fill" class=radiusPill testId="doc-preview-retry"
+                    text "다시 시도" class=c1 font-weight=700
               else
                 text "미리보기는 곧 볼 수 있어요" class=b2 color="push.t3" text-align="center" margin-top=80 testId="doc-empty"
             else
@@ -208,6 +258,15 @@ component DocViewer
                   text doc.headline class=b2 color="push.t2" text-align="center"
                 if not doc.hasPosting
                   text "지원용 프로필" class=c1 font-weight=600 padding="4px 10px" background-color="push.fill" border-radius=999 testId="doc-profile-badge"
+                if doc.hasPosting
+                  row gap=8 margin-top=10 display="flex"
+                    button press=open("/me/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
+                      text "기본 정보 편집" class=c1 font-weight=700
+                    button press=shareIt disabled=pending(saved) padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
+                      text "내보내기" class=c1 font-weight=700
+                else if not based
+                  button press=askBase disabled=pending(baseSet) padding="0 18px" min-height=40 margin-top=10 background-color="push.ac" class=radiusPill testId="doc-set-base"
+                    text "기본 프로필로 설정" class=c1 font-weight=700 color="push.onFill"
               if doc.making
                 row align-items="center" justify-content="center" gap=8 padding-top=20 testId="doc-making"
                   progress aria-label="만드는 중" width=16 height=16
@@ -216,10 +275,10 @@ component DocViewer
                 text "아직 보여 줄 내용이 없어요" class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
               column gap=24 padding-top=24 display="flex" flex-direction="column"
                 if doc.intro != "" and not doc.making
-                  ProfileSection(title="소개")
+                  ProfileSection(title="소개", editPath=(doc.hasPosting ? "/me/profile/intro" : ""), open=open)
                     text doc.intro class=b2 color="push.t2" testId="doc-intro"
                 if doc.careers.length > 0
-                  ProfileSection(title="경력")
+                  ProfileSection(title="경력", editPath=(doc.hasPosting ? "/me/profile/career" : ""), open=open)
                     for c in doc.careers key=`${c.company}-${c.role}-${c.period}`
                       row gap=16 testId="doc-career"
                         column align-items="center" padding-top=8 display="flex" flex-direction="column"
@@ -232,7 +291,7 @@ component DocViewer
                           if c.description != ""
                             text c.description class=b2 color="push.t2"
                 if doc.skills.length > 0
-                  ProfileSection(title="기술 스택")
+                  ProfileSection(title="기술 스택", editPath=(doc.hasPosting ? "/me/profile/skills" : ""), open=open)
                     row flex-wrap="wrap" gap=8
                       for k in doc.skills key=k
                         text k class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
@@ -266,6 +325,10 @@ component DocViewer
             image "symbol:delete"
             text "서류 삭제하기"
         else
+          if doc.postingApp != ""
+            button role="menuitem" press=openPosting popovertarget="doc-menu" popovertargetaction="hide" testId="doc-posting"
+              image "symbol:link"
+              text "공고 보기"
           button role="menuitem" press=open(`/materials/rename/${kind}/${id}`) popovertarget="doc-menu" popovertargetaction="hide" testId="doc-rename"
             image "symbol:pencil"
             text "이름 바꾸기"
@@ -288,3 +351,11 @@ component DocViewer
           text "삭제"
         button commandfor="remove-doc" command="close" testId="remove-cancel"
           text "취소"
+      dialog id="set-base" role="alertdialog" aria-label="기본 프로필로 설정"
+        text "기본 프로필로 설정" role="heading" aria-level=2 class=h3
+        text "허브에 보이는 내 프로필(기본)이 이 지원용 프로필의 내용으로 바뀌어요." testId="set-base-body"
+        button press=confirmBase commandfor="set-base" command="close" testId="set-base-confirm"
+          text "적용"
+        button commandfor="set-base" command="close" testId="set-base-cancel"
+          text "닫기"
+      column id="opener" change=opened display="none"

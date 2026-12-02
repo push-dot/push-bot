@@ -18,23 +18,10 @@ const setup = (route: (method: string, path: string, body: unknown) => Response)
 const head = { id: 'd1', revision: 4, status: 'ACTIVE', title: '기본 이력서', kind: 'RESUME', applicationId: null }
 
 describe('docView', () => {
-  test('a file is its name without the extension, with the draft as the preview', async () => {
-    const { docs } = setup((_m, path) =>
-      path === '/sources/f1'
-        ? json(200, { data: { id: 'f1', fileName: '서준_이력서.pdf', mimeType: 'application/pdf', size: 1, status: 'READY' } })
-        : json(200, { data: { displayName: '김서준', headline: '', tenureYears: 3, intro: '소개', careers: [], skills: ['Go'] } }),
-    )
-    const v = await sources.docView(docs, 'file', 'f1', '')
-    expect(v).toMatchObject({ found: true, title: '서준_이력서', fileName: '서준_이력서.pdf', preview: { has: true, name: '김서준', skills: 'Go' } })
-  })
-
-  test('a draft that cannot be read leaves the file open without a preview', async () => {
-    const { docs } = setup((_m, path) =>
-      path === '/sources/f1'
-        ? json(200, { data: { id: 'f1', fileName: 'a.pdf', mimeType: 'application/pdf', size: 1, status: 'READY' } })
-        : json(500, { error: { code: 'X', message: 'x' } }),
-    )
-    expect(await sources.docView(docs, 'file', 'f1', '')).toMatchObject({ found: true, preview: { has: false } })
+  test('a file is its name without the extension; the draft is not read with it', async () => {
+    const { docs, calls } = setup(() => json(200, { data: { id: 'f1', fileName: '서준_이력서.pdf', mimeType: 'application/pdf', size: 1, status: 'READY' } }))
+    expect(await sources.docView(docs, 'file', 'f1', '')).toMatchObject({ found: true, title: '서준_이력서', fileName: '서준_이력서.pdf' })
+    expect(calls.map((c) => c.url.replace(BASE, ''))).toEqual(['/sources/f1'])
   })
 
   test('a Push document reads its body, its name, and whether its job is still running', async () => {
@@ -73,6 +60,28 @@ describe('docView', () => {
     expect((await sources.docView(run('RUNNING'), 'document', 'd1', '')).making).toBe(false)
   })
 
+  test('a Push document of a posting opens it in the Push app, then on the web', async () => {
+    const { docs } = setup((_m, path) =>
+      path === '/documents/d1'
+        ? json(200, { data: { ...head, applicationId: 'a1' } })
+        : path === '/applications/a1'
+          ? json(200, { data: { id: 'a1', jobId: 'p1' } })
+          : json(500, { error: { code: 'X', message: 'x' } }),
+    )
+    expect(await sources.docView(docs, 'document', 'd1', '')).toMatchObject({
+      hasPosting: true,
+      postingApp: 'push://postings/p1',
+      postingWeb: 'https://push-fo-web.youngjoon568.workers.dev/postings/p1',
+    })
+  })
+
+  test('a posting that cannot be read leaves the document with its posting actions but no link', async () => {
+    const { docs } = setup((_m, path) =>
+      path === '/documents/d1' ? json(200, { data: { ...head, applicationId: 'a1' } }) : json(404, { error: { code: 'NOT_FOUND', message: 'x' } }),
+    )
+    expect(await sources.docView(docs, 'document', 'd1', '')).toMatchObject({ hasPosting: true, postingApp: '', postingWeb: '' })
+  })
+
   test('a Push document whose version, profile or job cannot be read still opens, empty and not waiting', async () => {
     const { docs } = setup((_m, path) => (path === '/documents/d1' ? json(200, { data: head }) : json(500, { error: { code: 'X', message: 'x' } })))
     expect(await sources.docView(docs, 'document', 'd1', 'j1')).toMatchObject({
@@ -88,6 +97,44 @@ describe('docView', () => {
   test('an archived document and a failed read are not found', async () => {
     expect((await sources.docView(setup(() => json(200, { data: { ...head, status: 'ARCHIVED' } })).docs, 'document', 'd1', '')).found).toBe(false)
     expect((await sources.docView(setup(() => json(404, { error: { code: 'NOT_FOUND', message: 'x' } })).docs, 'file', 'f1', '')).found).toBe(false)
+  })
+})
+
+describe('docPreview', () => {
+  const draft = { displayName: '김서준', headline: '', tenureYears: 3, intro: '소개', careers: [], skills: ['Go'] }
+
+  test('a readable draft is the paper', async () => {
+    expect(await sources.docPreview(setup(() => json(200, { data: draft })).docs, 'file', 'f1')).toMatchObject({
+      state: 'ready',
+      preview: { has: true, name: '김서준', skills: 'Go' },
+    })
+  })
+
+  test('a file the server will not read is none; a failed read is failed and can be tried again', async () => {
+    expect((await sources.docPreview(setup(() => json(422, { error: { code: 'X', message: 'x' } })).docs, 'file', 'f1')).state).toBe('none')
+    expect((await sources.docPreview(setup(() => json(500, { error: { code: 'X', message: 'x' } })).docs, 'file', 'f1')).state).toBe('failed')
+    expect((await sources.docPreview(setup(() => json(0, undefined)).docs, 'file', 'f1')).state).toBe('failed')
+  })
+
+  test('a Push document has no paper and reads nothing', async () => {
+    const { docs, calls } = setup(() => json(200, { data: draft }))
+    expect((await sources.docPreview(docs, 'document', 'd1')).state).toBe('none')
+    expect(calls).toEqual([])
+  })
+})
+
+describe('setBaseDoc', () => {
+  test('posts base-profile and answers ok, or the words to show', async () => {
+    let cleared = 0
+    const ok = setup(() => json(200, { data: { documentId: 'd1' } }))
+    expect(await sources.setBaseDoc(ok.docs, 'd1', () => cleared++)).toMatchObject({ ok: true })
+    expect(cleared).toBe(1)
+    expect(ok.calls[0]).toMatchObject({ method: 'POST', body: {} })
+    expect(ok.calls[0]?.url).toBe(`${BASE}/documents/d1/base-profile`)
+    expect(await sources.setBaseDoc(setup(() => json(500, { error: { code: 'X', message: 'x' } })).docs, 'd1', () => cleared++)).toMatchObject({
+      ok: false,
+      error: '기본 프로필로 바꾸지 못했어요',
+    })
   })
 })
 

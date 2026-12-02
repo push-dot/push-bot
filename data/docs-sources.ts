@@ -5,15 +5,20 @@ import {
   DOC_COPY_COPY,
   DOC_RENAME_COPY,
   DOC_TO_PROFILE_COPY,
+  type DocPreview,
   type DocView,
   documentView,
   emptyBody,
   fileView,
   jobSettled,
   missingDoc,
+  PUSH_DOC_ACTIONS,
+  previewReply,
   renamedFileName,
 } from '../domain/docs'
+import { DomainError } from '../domain/errors'
 import type { DocsApi } from './api/docs'
+import { postingLinks } from './links'
 
 export type DocReply = { ok: boolean; error: string; id: string; jobId: string }
 
@@ -27,24 +32,50 @@ export const createDocsSources = () => ({
     try {
       if (kind === 'file') {
         const source = await api.source(id)
-        // fo-mobile shows 미리보기는 곧 볼 수 있어요 when the draft cannot be read, so a failed draft is not a failed screen.
-        const draft = await api.profileDraft(id).catch(() => null)
-        return fileView(id, source.fileName, draft)
+        return fileView(id, source.fileName)
       }
       const doc = await api.document(id)
       if (archived(doc.status)) return missingDoc(kind, id)
       // The body, the name and the job are read beside the head; one that fails leaves its part empty rather than the whole screen.
-      const [version, me, job] = await Promise.all([
+      const [version, me, job, application] = await Promise.all([
         api.latestVersion(id).catch(() => undefined),
         api.me().catch(() => null),
         jobId === '' ? null : api.job(jobId).catch(() => null),
+        doc.applicationId ? api.application(doc.applicationId).catch(() => null) : null,
       ])
+      // A posting that cannot be read leaves the doc with its posting's actions but without 공고 보기.
+      const jobOf = application?.jobId
+      const posting = jobOf ? postingLinks(jobOf) : null
       // fo-mobile ingestState: a job that is not read yet or not settled is still being made; one that cannot be read is not waited for.
       const making = jobId !== '' && job !== null && !jobSettled(job.status)
       const body = version ? bodyOf(version.content, version.blocks) : emptyBody
-      return documentView(id, doc.title, !!doc.applicationId, making, me?.displayName ?? '', { ...body, headline: body.headline || me?.headline || '' })
+      return documentView(id, doc.title, !!doc.applicationId, posting, making, me?.displayName ?? '', {
+        ...body,
+        headline: body.headline || me?.headline || '',
+      })
     } catch {
       return missingDoc(kind, id)
+    }
+  },
+
+  // The paper of a file. A draft the server refuses (400, 422) is a file it cannot read; anything else can be tried again.
+  async docPreview(api: DocsApi, kind: string, id: string): Promise<DocPreview> {
+    if (kind !== 'file') return previewReply('none')
+    try {
+      return previewReply('ready', await api.profileDraft(id))
+    } catch (error) {
+      return previewReply(error instanceof DomainError && (error.failure.kind === 'invalid' || error.failure.kind === 'notFound') ? 'none' : 'failed')
+    }
+  },
+
+  async setBaseDoc(api: DocsApi, id: string, onBased: () => void): Promise<DocReply> {
+    try {
+      await api.setBase(id)
+      // fo-mobile drops its profile and document queries here; the materials list is read again.
+      onBased()
+      return done()
+    } catch {
+      return failed(PUSH_DOC_ACTIONS.setBaseFailed)
     }
   },
 
