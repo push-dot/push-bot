@@ -230,6 +230,9 @@ component ChatScreen
       send postingLinked = chatPostingLink(e.postingId)
     else if e.type == "change"
       send changeOpened = chatChangeOpen(botId, e.text)
+    else if e.type == "convert"
+      // 지원용 프로필로 만들까요? (fo-mobile docs/[id]/to-profile): the materials tab's docToProfile sheet, shared with the doc viewer.
+      open(`/docs/${e.documentId}/to-profile`)
   action afterChangeOpen
     sheetOpened = true
     open(path("chatChange", botId, "menu"))
