@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
-    "es-hangul": "2.4.0"
+    "es-hangul": "2.4.0",
+    "@exact/purchases": "file:.exact/checkout/packages/purchases"
   }
 }

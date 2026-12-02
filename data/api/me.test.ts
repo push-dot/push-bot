@@ -33,6 +33,22 @@ describe('me api', () => {
     expect(at(calls, 'DELETE', 'me/memories')).toBeDefined()
   })
 
+  test('verifyPurchase posts the signedTransaction to billing/iap/verify with an Idempotency-Key and answers the plan', async () => {
+    const { me, calls } = setup(() => json(200, { data: { plan: 'ULTRA', periodEndsAt: '2027-01-03T00:00:00Z' } }))
+    const body = { platform: 'APP_STORE' as const, productId: 'push.bot.ultra.monthly', signedTransaction: 'jws' }
+    expect(await me.verifyPurchase(body)).toEqual({ plan: 'ULTRA', periodEndsAt: '2027-01-03T00:00:00Z' })
+    const call = at(calls, 'POST', 'billing/iap/verify')
+    expect(call?.body).toEqual(body)
+    expect(call?.headers['Idempotency-Key']).toBeTruthy()
+  })
+
+  test('a refused verify is a DomainError with push-be’s code', async () => {
+    const { me } = setup(() => json(503, { error: { code: 'PAYMENTS_DISABLED', message: 'payments are not open yet' } }))
+    const error = await me.verifyPurchase({ platform: 'APP_STORE', productId: 'push.bot.pro.monthly', signedTransaction: 'jws' }).catch((e) => e)
+    expect(error).toBeInstanceOf(DomainError)
+    expect((error as DomainError).failure.code).toBe('PAYMENTS_DISABLED')
+  })
+
   test('consents: reference data and marketing are two puts', async () => {
     const { me, calls } = setup(() => json(200, { data: { referenceData: true, updatedAt: null, terms: { marketing: false, marketingAt: 'x' } } }))
     expect((await me.consents()).referenceData).toBe(true)

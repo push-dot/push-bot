@@ -1,6 +1,9 @@
 import type { Result, Sources } from '../../app.contract.d.ts'
 import type { NotifyKey } from '../../data/api/me'
+import { exactStore } from '../../data/exact-store'
+import { createFakeStore, createSettler } from '../../data/purchases'
 import { servicesFor } from '../../data/runtime'
+import { deferredNotice, paymentsOpen, planView } from '../../domain/billing'
 import { DomainError } from '../../domain/errors'
 import {
   ACCESS_MODES,
@@ -49,12 +52,6 @@ const NOTIFY_ROWS: { key: NotifyKey; label: string; sub: string }[] = [
   { key: 'notifyApplicationStage', label: '지원 상태 변경', sub: '' },
 ]
 
-const PLANS = [
-  { key: 'ULTRA', price: '$100 / 월', features: ['PRO의 4배 사용량', '역량 보완 프로젝트 무제한'] },
-  { key: 'PRO', price: '$30 / 월', features: ['FREE의 15배 사용량'] },
-  { key: 'FREE', price: '무료', features: ['기본 사용량'] },
-]
-
 const initialOf = (name: string) => [...name][0] ?? ''
 
 const attempt = async <T>(work: () => Promise<T>) => {
@@ -63,6 +60,15 @@ const attempt = async <T>(work: () => Promise<T>) => {
   } catch {
     return null
   }
+}
+
+// The web host has no store: the fake one stands in so the plan flow runs there (data/purchases.ts).
+const fake = createFakeStore()
+let settler: ReturnType<typeof createSettler> | null = null
+const settle = (store: Parameters<typeof servicesFor>[0], real: boolean, restore: boolean) => {
+  const me = servicesFor(store).me
+  settler ??= createSettler(me.verifyPurchase)
+  return settler(real ? exactStore : fake.store, restore)
 }
 
 // Each source answers one screen; a write answers {ok, error} instead of throwing.
@@ -110,15 +116,22 @@ export const meSources = {
       percentText: percentText(Math.max(percent, 0)),
       planLine: usagePlanText(b.plan ?? 'FREE'),
       refill: refillText(monthDayText(b.creditsRefillAt)),
+      open: paymentsOpen(b),
       bots: usageByBot(b).map((u) => ({ name: u.name, percent: percentText(u.percent) })),
     }
   },
-  mePlans: async (_args, store): Promise<Result<'mePlans'>> => {
-    const current = (await meOf(store).billing()).plan ?? 'FREE'
-    return {
-      header: '플랜마다\n쓸 수 있는 양이 달라요',
-      cards: PLANS.map((p) => ({ ...p, current: p.key === current, badge: p.key === current ? '지금 쓰는 중' : p.key === 'ULTRA' ? '추천' : '' })),
-    }
+  // fo-mobile useRecoverPurchases: a transaction left unverified (the app quit, verify failed) is settled before the plan shows.
+  mePlans: async ([real], store): Promise<Result<'mePlans'>> => {
+    await attempt(() => settle(store, real, false))
+    return planView(await meOf(store).billing())
+  },
+  meFakeBuy: async ([itemId]) => {
+    fake.buy(itemId)
+    return OK
+  },
+  meSettle: async ([real, restore, itemId, plan], store) => {
+    const r = await settle(store, real, restore)
+    return { ok: r.ok, error: r.error, notice: r.ok ? deferredNotice(itemId, plan) : '' }
   },
 
   meMemories: async (_args, store): Promise<Result<'meMemories'>> => {

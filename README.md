@@ -63,6 +63,8 @@ data/
   stream/chat-stream.ts   신호 → domain/chat 액션 (chatActionOf)
   chat-session.ts       봇마다 채팅 상태: 대화 기록, 송신·따라가기·이어받기 스트림, 중지, 지우기 (docs/screens/chat.md)
   upload/               고른 파일을 POST sources 로: multipart 직접 조립, 4 MiB 넘으면 exactBodyFrom (채팅 첨부, 자료함 서류 올리기)
+  purchases.ts          앱 내 구매: 스토어 거래를 billing/iap/verify 로 검증하고 끝내기, web 용 가짜 스토어
+  exact-store.ts        @exact/purchases 를 purchases.ts 의 StorePort 로
   files.ts              파일을 exactBodyTo 로 app:/cache/share 에 받기: 아티팩트, 올린 파일, 프로필 PDF, 문서 PDF
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
@@ -165,6 +167,18 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme
 - `pushbot://invite/<code>` 로 열면 코드를 `secret.keep invite` 에 저장하고, 다음 `access` 읽기에서 신청보다 먼저 `POST me/bot-access/redeem` 을 해요. 쓸 수 없는 코드는 버리고 대기 화면에 알려요.
 - 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun scripts/sync-legal.ts --write`). 어느 화면에서든 `TermsDocument(kind=…, close=…)` 로 열어요. 마스코트는 `components/mascot.contract` 예요.
 
+### 앱 내 구매 (`screens/me/billing.contract`)
+
+fo-mobile `features/billing` 과 같은 흐름이에요. 상품은 push-bot 전용(`push.bot.pro.monthly`, `push.bot.ultra.monthly`, `push.bot.credits.topup`, `domain/billing.ts` 의 `PRODUCTS`)이고, push-be #489 가 번들 `app.push.bot` 의 거래로 검증해요.
+
+1. 버튼마다 `MeCheckout` 이 감싸요(플랜 카드, ULTRA로 업그레이드, 크레딧 구매, 사용량의 크레딧 구매, 설정의 구매 복원). `paymentsEnabled: false` 면 누를 때 결제 시트 대신 "지금은 결제할 수 없어요."를 띄워요.
+2. iOS 는 `@exact/purchases` 의 `purchase(itemId)`(복원은 `restorePurchases()`)로 App Store 시트를 열어요. 취소(`AbortError`)와 승인 대기(`pending`)는 아무것도 띄우지 않아요.
+3. 그다음 `meSettle` 이 `data/purchases.ts` 의 `createSettler` 로 스토어가 넘긴 거래(`unfinishedPurchases`, 복원은 `listPurchases` 도)를 하나씩 `POST billing/iap/verify` 에 `{platform: "APP_STORE", productId, signedTransaction}` 로 보내고, 성공한 것만 `acknowledge`(구독)·`consume`(충전)으로 끝내요. 거절된 거래는 끝내지 않아서 다음 실행 때 Apple 이 다시 넘기고, 플랜 화면을 열 때(`mePlans`) 다시 검증해요.
+4. 거절 문구는 fo-mobile 과 같아요: `PAYMENTS_DISABLED` 는 결제 닫힘, `CONFLICT` 는 다른 계정, 나머지는 "결제하지 못했어요.". ULTRA 에서 PRO 를 사면 "다음 결제일부터 PRO로 바뀌어요."예요.
+5. `GET billing` 의 `source`·`sourceBundleId` 가 다른 앱(`app.push.mobile`) 의 App Store 구독이면 플랜 구매 버튼 대신 "Push 앱에서 구독 중이에요"와 구독 관리 열기를 보여 줘요. 웹·Google Play 구독이면 링크 없이 안내만 해요. 크레딧 구매는 그대로 둬요.
+
+web 호스트에는 스토어가 없어서(`purchasesStatus().available` 이 false) `createFakeStore` 가 대신해요. 사면 바로 `fake.<itemId>.<n>` 서명의 거래를 큐에 넣고, 나머지 흐름(`meSettle`, verify, 화면 갱신)은 iOS 와 같아요. 화면 테스트는 `screens/me/purchase.test.contract` 이고 push-be 응답은 `answer fetch` 로 줘요. 가짜 서명은 실제 push-be 가 400 으로 거절해요.
+
 ### SSE
 
 SSE 프레임 해석과 이어받기 정책의 정본은 `domain/chat` 이에요. `sse.ts` 의 `parseData` 가 프레임 하나를 검증하고, `reducer.ts` 의 `reduce(state, action)` 가 상태를 바꾸고, `resume.ts` 가 끊겼을 때 할 일을 정해요. 데이터 계층에는 해석도 정책도 두지 않아요.
@@ -262,7 +276,7 @@ EXACT_EXPERIMENTAL=1 EXACT_BUILD=1 bun exact.mjs share --login <숫자> --json
 
 ### 로컬 스모크 (실제 push-be 대상 계약 확인)
 
-단위 테스트는 가짜 fetch로 돌아서, push-be가 실제로 받는 요청과 다른 요청을 보내도 통과해요. `scripts/smoke/smoke-local.ts` 는 push-bot의 실제 데이터 계층 함수(`createServices`, `data/api/*`, 피드)를 진짜 fetch로 불러요. 로그인 → 약관 → 입장 → Bot 목록·만들기·수정·예약·삭제 → 대화 기록 → 메시지 송신 SSE → 자료함 → 지원함 → 나(프로필, 기억, 설정, 초대) → 로그아웃 순서예요. 실패한 단계마다 엔드포인트, 보낸 것, 받은 것, 요청을 만든 push-bot `파일:줄` 을 적고, 하나라도 실패하면 종료 코드 1이에요.
+단위 테스트는 가짜 fetch로 돌아서, push-be가 실제로 받는 요청과 다른 요청을 보내도 통과해요. `scripts/smoke/smoke-local.ts` 는 push-bot의 실제 데이터 계층 함수(`createServices`, `data/api/*`, 피드)를 진짜 fetch로 불러요. 로그인 → 약관 → 입장 → Bot 목록·만들기·수정·예약·삭제 → 대화 기록 → 메시지 송신 SSE → 자료함 → 지원함 → 나(프로필, 기억, 설정, 결제, 초대) → 로그아웃 순서예요. 결제는 샌드박스 거래가 없어서 `GET billing` 의 `sourceBundleId`·`paymentsEnabled` 와 `POST billing/iap/verify` 의 거절(서명 없는 거래, 모르는 상품) 계약까지 확인해요. `push-be-local.ts` 가 wrangler 의 상품·번들 값과 `PAYMENTS_ENABLED=1` 을 넣어요. 실패한 단계마다 엔드포인트, 보낸 것, 받은 것, 요청을 만든 push-bot `파일:줄` 을 적고, 하나라도 실패하면 종료 코드 1이에요.
 
 채팅 스트림은 앱에서 Exact `fetch` 매퍼로 읽어요. 스모크는 같은 요청(`sendRequest`, `followRequest`)을 일반 fetch로 보내고, 프레임은 `domain/chat` 의 `parseData` 로 읽어요. LLM 키가 없으면 실행이 대기 상태로 남을 수 있어서, 프레임을 하나 이상 받으면 통과로 봐요(`SMOKE_STREAM_MS`, 기본 15초).
 

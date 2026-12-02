@@ -1,11 +1,12 @@
 {
-  "lockfileVersion": 2,
+  "lockfileVersion": 1,
   "configVersion": 1,
   "workspaces": {
     "": {
       "name": "push-bot",
       "dependencies": {
         "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
+        "@exact/purchases": "file:.exact/checkout/packages/purchases",
         "es-hangul": "2.4.0",
       },
       "devDependencies": {
@@ -39,6 +40,8 @@
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.9", "", { "os": "win32", "cpu": "x64" }, "sha512-mwarNc4GEg5JknsRaJDyJDFr4kICD7snsGM8yYFOoIHimSU1ekWNbcZ44QDa6/30fUZC9077wbBpXE8fp03aug=="],
 
     "@exact/clipboard": ["@exact/clipboard@file:.exact/checkout/packages/clipboard", {}],
+
+    "@exact/purchases": ["@exact/purchases@file:.exact/checkout/packages/purchases", {}],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 

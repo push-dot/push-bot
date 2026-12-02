@@ -1,6 +1,7 @@
+import type { BillingSource, VerifyBody } from '../../domain/billing'
 import type { Consent } from '../../domain/consent'
 import { DomainError } from '../../domain/errors'
-import { type BillingLike, type PlanKey, toE164 } from '../../domain/me'
+import { type PlanKey, toE164 } from '../../domain/me'
 import { type Session, type SessionGrant, sessionFromGrant } from '../../domain/session'
 import type { SessionStore } from '../auth/session-store'
 import type { ApiClient } from './client'
@@ -37,7 +38,8 @@ export type Memory = { id: string; text: string; createdAt: string; updatedAt: s
 export type BotAccess = { status: 'NONE' | 'WAITLISTED' | 'ADMITTED'; invitesLeft: number }
 export type Invite = { code: string; url: string; createdAt: string; usedAt: string | null }
 export type Contact = { phone: string | null }
-export type BillingStatus = BillingLike & { plan: PlanKey | null }
+export type BillingStatus = BillingSource & { plan: PlanKey | null }
+export type Verified = { plan: PlanKey | null; periodEndsAt: string | null }
 
 export type MeApiDeps = {
   api: ApiClient
@@ -55,6 +57,8 @@ export const createMeApi = ({ api, sessions, now, pushToken }: MeApiDeps) => {
 
   return {
     billing: () => api.get<BillingStatus>('billing'),
+    /** push-be #489: an App Store transaction's signedTransaction; the plan or credits follow on success. */
+    verifyPurchase: (body: VerifyBody) => api.post<Verified>('billing/iap/verify', { body }),
     profile: () => api.get<Profile>('me/profile'),
     updateProfile: (patch: Partial<Pick<Profile, 'displayName' | 'headline' | 'tenureYears' | 'intro' | 'skills' | 'careers'>>) =>
       api.patch<Profile>('me/profile', { body: patch }),
