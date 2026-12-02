@@ -5,6 +5,7 @@ use ProfileData, BotsData, Reply from "./shapes.contract"
 component BotProfile
   props
     id: string
+    active: bool
     back: action
     open: action
   state mutedLocal = ""
@@ -15,7 +16,10 @@ component BotProfile
   mutation patched as shape Reply refreshes p then afterPatch
   mutation removed as shape Reply then afterRemove
   derive muted = mutedLocal != "" ? mutedLocal == "true" : p.muted
+  task showRefresh when active key=active
+    after(1, reload)
   action reload
+    mutedLocal = ""
     refresh p
   action openPosting
     webUrl = p.webUrl
@@ -27,10 +31,10 @@ component BotProfile
     mutedLocal = on ? "false" : "true"
     send patched = patchBot(p.id, p.revision, on ? "false" : "true", "")
   action afterPatch
-    mutedLocal = ""
     match patched
       case some(r)
         if not r.ok
+          mutedLocal = ""
           errTitle = r.title
           errBody = r.body
           showModal("profile-error")

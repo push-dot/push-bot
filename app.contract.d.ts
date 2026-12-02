@@ -6,9 +6,44 @@
 // answering its shape, or a Promise of it.
 //   access: (args: []) => Access
 //   applications: (args: [number]) => ApplicationsView
+//   botNotifications: (args: []) => NotificationsData
+//   botProfile: (args: [string]) => ProfileData
+//   botSchedules: (args: [string]) => SchedulesData
+//   botSearch: (args: [string]) => SearchData
+//   bots: (args: []) => BotsData
+//   createBot: (args: [string, string]) => CreateReply
+//   createSchedule: (args: [string, string, string, number, number]) => Reply
+//   deleteBot: (args: [string]) => Reply
+//   deleteSchedule: (args: [string, string]) => Reply
+//   markBotRead: (args: [string]) => Reply
 //   moreApplications: (args: [number]) => Done
+//   newSearch: (args: [string]) => NewSearchData
+//   patchBot: (args: [string, number, string, string]) => Reply
+//   readNotification: (args: [string]) => Reply
+//   revokeSite: (args: [string, string]) => Reply
+//   setScheduleEnabled: (args: [string, string, boolean]) => Reply
 // The shapes. None is exported: name one by its source, `type Access = Result<'access'>`.
 //   Access = { kind: "signedOut" | "waiting" | "admitted" }
+//   BotRowView = { id: string; name: string; push: boolean; mascot: string; unreadDot: boolean; line: string; time: string; a11y: string; muted: boolean; revision: number; body: string; foldDark: string; foldLight: string }
+//   SearchBotView = { row: BotRowView; line: string }
+//   SearchMessageView = { botId: string; messageId: string; name: string; snippet: string; time: string; done: boolean; body: string; foldDark: string; foldLight: string; a11y: string }
+//   SearchData = { loaded: boolean; failed: boolean; botTitle: string; messageTitle: string; bots: SearchBotView[]; messages: SearchMessageView[]; empty: boolean }
+//   LimitRowView = { plan: string; value: string; current: boolean }
+//   ExistingBot = { postingId: string; botId: string }
+//   SwatchView = { name: string; body: string; foldDark: string; foldLight: string; a11y: string }
+//   BotsData = { loaded: boolean; failed: boolean; hasPush: boolean; push: BotRowView; companies: BotRowView[]; pollMs: number; hasLimit: boolean; limitTitle: string; limitBody: string; limitRows: LimitRowView[]; limitFull: boolean; companyNames: string[]; existing: ExistingBot[]; swatches: SwatchView[] }
+//   Reply = { ok: boolean; code: string; title: string; body: string }
+//   NotificationRowView = { id: string; group: string; groupStart: boolean; title: string; body: string; time: string; unread: boolean; a11y: string; targetKind: string; targetId: string; appUrl: string; webUrl: string }
+//   NotificationsData = { loaded: boolean; failed: boolean; unread: number; label: string; rows: NotificationRowView[] }
+//   ProfileRowView = { id: string; label: string; value: string }
+//   ProfileGroupView = { key: string; rows: ProfileRowView[] }
+//   SiteView = { id: string; host: string; line: string }
+//   ProfileData = { loaded: boolean; failed: boolean; id: string; name: string; sub: string; push: boolean; hasPosting: boolean; postingId: string; appUrl: string; webUrl: string; muted: boolean; revision: number; colorName: string; body: string; foldDark: string; foldLight: string; groups: ProfileGroupView[]; sites: SiteView[]; swatches: SwatchView[]; companies: string[] }
+//   ScheduleView = { id: string; prompt: string; timing: string; error: string; enabled: boolean }
+//   SchedulesData = { loaded: boolean; failed: boolean; rows: ScheduleView[] }
+//   PostingRowView = { postingId: string; company: string; title: string; meta: string; line: string; host: string }
+//   NewSearchData = { loaded: boolean; failed: boolean; isLink: boolean; linkStatus: string; link: PostingRowView; rows: PostingRowView[]; empty: boolean }
+//   CreateReply = { ok: boolean; code: string; title: string; body: string; botId: string }
 //   ApplicationItem = { id: string; postingId: string; initial: string; brand: string; title: string; meta: string; badge: string; solid: boolean; label: string; appUrl: string; webUrl: string }
 //   ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean; jobsAppUrl: string; jobsWebUrl: string }
 //   Done = { ok: boolean }
@@ -256,27 +291,79 @@ type T0 = string;
 type T1 = "signedOut" | "waiting" | "admitted";
 type T2 = { "kind": T1; };
 type T3 = boolean;
-type T4 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T3; "label": T0; "appUrl": T0; "webUrl": T0; };
-type T5 = number;
-type T6 = T4[];
-type T7 = { "epoch": T5; "rows": T6; "total": T5; "hasMore": T3; "jobsAppUrl": T0; "jobsWebUrl": T0; };
-type T8 = { "ok": T3; };
-type T9 = { "botId": T0; "kind": T0; "id": T0; "section": T0; };
-type T10 = { "id": T5; "name": T0; "url": T0; "tab": T0; "params": T9; "fragment": T0; };
-type T11 = T10[];
-type T12 = { "name": T0; "stack": T11; };
-type T13 = T12[];
-type T14 = { "tab": T0; "tabs": T13; "next": T5; };
-type T15 = T8 | null;
+type T4 = number;
+type T5 = { "id": T0; "name": T0; "push": T3; "mascot": T0; "unreadDot": T3; "line": T0; "time": T0; "a11y": T0; "muted": T3; "revision": T4; "body": T0; "foldDark": T0; "foldLight": T0; };
+type T6 = { "row": T5; "line": T0; };
+type T7 = { "botId": T0; "messageId": T0; "name": T0; "snippet": T0; "time": T0; "done": T3; "body": T0; "foldDark": T0; "foldLight": T0; "a11y": T0; };
+type T8 = T6[];
+type T9 = T7[];
+type T10 = { "loaded": T3; "failed": T3; "botTitle": T0; "messageTitle": T0; "bots": T8; "messages": T9; "empty": T3; };
+type T11 = { "prefersReducedMotion": T3; };
+type T12 = { "plan": T0; "value": T0; "current": T3; };
+type T13 = { "postingId": T0; "botId": T0; };
+type T14 = { "name": T0; "body": T0; "foldDark": T0; "foldLight": T0; "a11y": T0; };
+type T15 = T5[];
+type T16 = T12[];
+type T17 = T0[];
+type T18 = T13[];
+type T19 = T14[];
+type T20 = { "loaded": T3; "failed": T3; "hasPush": T3; "push": T5; "companies": T15; "pollMs": T4; "hasLimit": T3; "limitTitle": T0; "limitBody": T0; "limitRows": T16; "limitFull": T3; "companyNames": T17; "existing": T18; "swatches": T19; };
+type T21 = { "ok": T3; "code": T0; "title": T0; "body": T0; };
+type T22 = { "id": T0; "group": T0; "groupStart": T3; "title": T0; "body": T0; "time": T0; "unread": T3; "a11y": T0; "targetKind": T0; "targetId": T0; "appUrl": T0; "webUrl": T0; };
+type T23 = T22[];
+type T24 = { "loaded": T3; "failed": T3; "unread": T4; "label": T0; "rows": T23; };
+type T25 = { "id": T0; "label": T0; "value": T0; };
+type T26 = T25[];
+type T27 = { "key": T0; "rows": T26; };
+type T28 = { "id": T0; "host": T0; "line": T0; };
+type T29 = T27[];
+type T30 = T28[];
+type T31 = { "loaded": T3; "failed": T3; "id": T0; "name": T0; "sub": T0; "push": T3; "hasPosting": T3; "postingId": T0; "appUrl": T0; "webUrl": T0; "muted": T3; "revision": T4; "colorName": T0; "body": T0; "foldDark": T0; "foldLight": T0; "groups": T29; "sites": T30; "swatches": T19; "companies": T17; };
+type T32 = { "id": T0; "prompt": T0; "timing": T0; "error": T0; "enabled": T3; };
+type T33 = T32[];
+type T34 = { "loaded": T3; "failed": T3; "rows": T33; };
+type T35 = { "postingId": T0; "company": T0; "title": T0; "meta": T0; "line": T0; "host": T0; };
+type T36 = T35[];
+type T37 = { "loaded": T3; "failed": T3; "isLink": T3; "linkStatus": T0; "link": T35; "rows": T36; "empty": T3; };
+type T38 = { "ok": T3; "code": T0; "title": T0; "body": T0; "botId": T0; };
+type T39 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T3; "label": T0; "appUrl": T0; "webUrl": T0; };
+type T40 = T39[];
+type T41 = { "epoch": T4; "rows": T40; "total": T4; "hasMore": T3; "jobsAppUrl": T0; "jobsWebUrl": T0; };
+type T42 = { "ok": T3; };
+type T43 = { "botId": T0; "kind": T0; "id": T0; "section": T0; };
+type T44 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T43; "fragment": T0; };
+type T45 = T44[];
+type T46 = { "name": T0; "stack": T45; };
+type T47 = T46[];
+type T48 = { "tab": T0; "tabs": T47; "next": T4; };
+type T49 = T21 | null;
+type T50 = T38 | null;
+type T51 = T42 | null;
+type T52 = T14 | null;
 export type AccessKind = "signedOut" | "waiting" | "admitted";
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "moreApplications";
+export type MutationSource = "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "markBotRead" | "moreApplications" | "patchBot" | "readNotification" | "revokeSite" | "setScheduleEnabled";
 
 export interface SourceMap {
   "access": { args: []; result: T2 };
-  "applications": { args: [T5]; result: T7 };
-  "moreApplications": { args: [T5]; result: T8 };
+  "applications": { args: [T4]; result: T41 };
+  "botNotifications": { args: []; result: T24 };
+  "botProfile": { args: [T0]; result: T31 };
+  "botSchedules": { args: [T0]; result: T34 };
+  "botSearch": { args: [T0]; result: T10 };
+  "bots": { args: []; result: T20 };
+  "createBot": { args: [T0, T0]; result: T38 };
+  "createSchedule": { args: [T0, T0, T0, T4, T4]; result: T21 };
+  "deleteBot": { args: [T0]; result: T21 };
+  "deleteSchedule": { args: [T0, T0]; result: T21 };
+  "markBotRead": { args: [T0]; result: T21 };
+  "moreApplications": { args: [T4]; result: T42 };
+  "newSearch": { args: [T0]; result: T37 };
+  "patchBot": { args: [T0, T4, T0, T0]; result: T21 };
+  "readNotification": { args: [T0]; result: T21 };
+  "revokeSite": { args: [T0, T0]; result: T21 };
+  "setScheduleEnabled": { args: [T0, T0, T3]; result: T21 };
 }
 
 export type Source = keyof SourceMap;

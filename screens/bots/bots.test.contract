@@ -117,3 +117,26 @@ test "an empty and a failed notification list"
   tap "bell"
   clock settle
   expect tree has "notifications-empty"
+
+test "deleting a Bot from its profile removes its home row, through the real data layer"
+  answer source access with {"kind": "admitted"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null, "posting": {"id": "p1", "title": "서버 개발자", "deadline": "2026-12-25", "closed": false}, "fit": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": []}
+  clock data
+  expect tree has "bot-b1"
+  tap "bot-b1" contextmenu
+  clock settle
+  tap "menu-profile"
+  clock settle
+  clock data
+  tap "row-delete"
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
+  tap "profile-delete-confirm"
+  clock data
+  clock settle
+  clock +10
+  clock data
+  expect tree missing "bot-b1"

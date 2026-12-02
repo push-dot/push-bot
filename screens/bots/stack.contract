@@ -22,7 +22,7 @@ component BotsScreens
       if route == "bots"
         BotsHome(active=active, open=open)
       else if route == "botProfile"
-        BotProfile(id=botId, back=back, open=open)
+        BotProfile(id=botId, active=active, back=back, open=open)
       else if route == "botColor"
         BotColorSheet(id=botId, back=back)
       else if route == "botAllowed"

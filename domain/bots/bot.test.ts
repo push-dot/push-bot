@@ -20,10 +20,14 @@ const dto = (over: Partial<C.Bot> = {}): C.Bot => ({
   outcome: null,
   ...over,
 })
+const must = <T>(value: T | null | undefined): T => {
+  if (value == null) throw new Error('expected a value')
+  return value
+}
 const since = '2026-12-03T11:59:00'
 
 describe('mascot state', () => {
-  const bot = (over: Partial<C.Bot>) => toBot(dto(over))!
+  const bot = (over: Partial<C.Bot>) => must(toBot(dto(over)))
   test('help beats done beats work beats think', () => {
     expect(mascotOf(bot({ activity: { phase: 'waiting', since, for: 'answer', cardId: 'c', cardTitle: '고르세요', expiresAt: null }, unread: true }))).toBe(
       'help',
@@ -41,24 +45,25 @@ describe('mascot state', () => {
 
 describe('row', () => {
   test('a working bot shows its label, a waiting bot its card, a failed idle bot the failure line', () => {
-    expect(botRow(toBot(dto({ activity: { phase: 'working', since, label: '공고 읽는 중' } }))!, NOW).line).toBe('공고 읽는 중')
+    expect(botRow(must(toBot(dto({ activity: { phase: 'working', since, label: '공고 읽는 중' } }))), NOW).line).toBe('공고 읽는 중')
     expect(
-      botRow(toBot(dto({ activity: { phase: 'waiting', since, for: 'confirm', cardId: 'c', cardTitle: '이력서를 바꿀까요?', expiresAt: null } }))!, NOW).line,
+      botRow(must(toBot(dto({ activity: { phase: 'waiting', since, for: 'confirm', cardId: 'c', cardTitle: '이력서를 바꿀까요?', expiresAt: null } }))), NOW)
+        .line,
     ).toBe('이력서를 바꿀까요?')
-    expect(botRow(toBot(dto({ outcome: { kind: 'failed', at: since } }))!, NOW).line).toBe('작업을 끝내지 못했어요. 다시 시도해 주세요.')
-    expect(botRow(toBot(dto())!, NOW).line).toBe('서류 마감이 내일이에요')
+    expect(botRow(must(toBot(dto({ outcome: { kind: 'failed', at: since } }))), NOW).line).toBe('작업을 끝내지 못했어요. 다시 시도해 주세요.')
+    expect(botRow(must(toBot(dto())), NOW).line).toBe('서류 마감이 내일이에요')
   })
   test('accessibility label speaks name, state, line and time', () => {
-    expect(botRow(toBot(dto({ unread: true }))!, NOW).a11y).toBe('토스 Bot, 완료, 안 읽음, 서류 마감이 내일이에요, 30분 전')
+    expect(botRow(must(toBot(dto({ unread: true }))), NOW).a11y).toBe('토스 Bot, 완료, 안 읽음, 서류 마감이 내일이에요, 30분 전')
   })
   test('company rows carry their palette and the Push Bot follows the theme', () => {
-    expect(botRow(toBot(dto())!, NOW).body).toBe('#8B6FE8')
-    const push = botRow(toBot(dto({ kind: 'push', color: null, displayName: 'Push Bot' }))!, NOW)
+    expect(botRow(must(toBot(dto())), NOW).body).toBe('#8B6FE8')
+    const push = botRow(must(toBot(dto({ kind: 'push', color: null, displayName: 'Push Bot' }))), NOW)
     expect(push.body).toBe('push.t1')
     expect(push.a11y).toBe('Push Bot, 대기')
   })
   test('an unknown color falls back to gray', () => {
-    expect(toBot(dto({ color: 'neon' as C.BotColor }))!.color).toBe('gray')
+    expect(must(toBot(dto({ color: 'neon' as C.BotColor }))).color).toBe('gray')
   })
 })
 

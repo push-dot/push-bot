@@ -68,12 +68,16 @@ component BotsHome
   derive rowMuted = match aimedRow { case some(r) => r.muted, case none => false }
   derive rowRevision = match aimedRow { case some(r) => r.revision, case none => 0 }
   derive rowPush = match aimedRow { case some(r) => r.push, case none => false }
+  // Writes on other screens (delete, create, mute, read) change what this list shows; read again each time it returns to the top.
+  task showRefresh when active key=active
+    after(1, reload)
   task poll when active and data.pollMs > 0
     every(3000, reload)
   task debounce key=text
     after(300, commit)
   action reload
     refresh data
+    refresh notes
   action afterChanged
     match changed
       case some(r)

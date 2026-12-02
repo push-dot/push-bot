@@ -6,14 +6,14 @@ Bot 홈, 알림, 새 Bot, Bot 프로필(색·허용 사이트·예약 시트, �
 |---|---|---|
 | Bot 홈(목록, 검색, 행 메뉴, 라이브 폴링) | `/` | `screens/bots/home.contract` |
 | 알림(`GET me/notifications?source=bot`) | `/notifications` | `screens/bots/notifications.contract` |
-| 새 Bot(공고 검색, 링크 미리보기, 색, 한도) | `/new` (시트) | `screens/bots/new-bot.contract` |
-| Bot 프로필, 회사 목록 | `/bots/:id/profile`, `/bots/:id/companies` | `screens/bots/profile.contract` |
-| 색, 허용한 사이트, 예약한 일 | `/bots/:id/color`, `/allowed`, `/schedules` (시트) | `screens/bots/sheets.contract` |
+| 새 Bot(공고 검색, 링크 미리보기, 색, 한도) | `/new-bot` (시트) | `screens/bots/new-bot.contract` |
+| Bot 프로필, 회사 목록 | `/bots/:botId/profile`, `/companies` | `screens/bots/profile.contract` |
+| 색, 허용한 사이트, 예약한 일 | `/bots/:botId/color`, `/allowed`, `/schedules` (시트) | `screens/bots/sheets.contract` |
 | 마스코트 | | `screens/bots/mascot.contract` |
 
-데이터는 `data/api/bots.ts`(요청), `data/bots-sources.ts`(Contract 소스), `domain/bots/*`(순수 함수와 문구)에 있어요. 문구는 fo-mobile `features/bots/constants.ts`(9d2047a4) 그대로예요. 공고 열기는 `data/links.ts` 의 `postingLinks` 하나를 써요.
+데이터는 `data/api/bots.ts`(요청), `screens/bots/sources.ts`(Contract 소스), `domain/bots/*`(순수 함수와 문구)에 있어요. 문구는 fo-mobile `features/bots/constants.ts`(9d2047a4) 그대로예요. 공고 열기는 `data/links.ts` 의 `postingLinks` 하나를 써요.
 
-테스트는 `bun test`(domain, data)와 `bun exact.mjs test web screens/bots/<home|profile|new-bot|poll>.test.contract` 예요. `poll` 은 가짜 `fetch` 로 실제 데이터 계층을 거쳐 3초 폴링을 확인해요.
+테스트는 `bun test`(domain, data)와 `bun run test:web` 예요. `bots.test.contract` 와 `poll.test.contract` 의 일부는 가짜 `fetch` 로 실제 데이터 계층을 거쳐요(3초 폴링, 프로필에서 삭제한 뒤 홈 행이 사라지는지). 소스가 보내는 요청 본문은 `tests/bots-sources.test.ts` 가 확인해요.
 
 ## fo-mobile과 비교
 
@@ -47,7 +47,7 @@ fo-mobile은 네이티브 모듈(unistyles, expo-glass-effect)이 필요한 dev 
 | 행 메뉴가 UIMenu 미리보기 없이 팝오버 | Exact `contextmenu` 가 팝오버를 그려요. 미리보기 카드는 못 만들어요. |
 | 시트가 Exact modal 라우트 | fo-mobile 의 `ios-sheet` 대신 플랫폼의 시트예요. |
 | Push Bot 마스코트 색이 토큰 | 라이트 `#16191D`, `#D9DDE2`, `#4B525C` 를 `push.t1`, `push.fill2`, `push.t2` 로 맞췄어요. 접힌 모서리 색은 `#E9EBEE`(라이트)로 조금 달라요. |
-| 낙관적 갱신은 프로필의 알림 스위치와 색 시트 | 홈 목록은 쓰기가 끝나면 다시 읽어요(보통 한 번의 왕복). |
+| 낙관적 갱신은 프로필의 알림 스위치만 | 색 시트는 응답 뒤에 닫혀요. 홈 목록은 화면이 맨 위로 돌아올 때 다시 읽어요(삭제·생성·음소거·읽음이 거기서 반영돼요). |
 
 ## 스크린샷
 

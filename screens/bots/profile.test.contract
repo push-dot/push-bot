@@ -16,7 +16,7 @@ test "the profile shows its rows, mutes optimistically and says why when refused
   type "notify-switch" "false"
   clock data
   answer source patchBot with {"ok": false, "code": "REVISION_CONFLICT", "title": "다시 열어 주세요", "body": "다른 곳에서 먼저 바뀌었어요."}
-  type "notify-switch" "false"
+  type "notify-switch" "true"
   clock data
   clock settle
   expect text "profile-error-body" == "다른 곳에서 먼저 바뀌었어요."
