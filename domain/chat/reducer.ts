@@ -1,5 +1,5 @@
 import { MS_PER_SECOND } from './constants'
-import { CLOSED, IDLE, closeLink } from './resume'
+import { CLOSED, closeLink, IDLE } from './resume'
 import type { ChatAction, ChatItem, ChatState, Link, Run, StreamEvent } from './types'
 
 type Frame<T extends StreamEvent['type']> = Extract<StreamEvent, { type: T }>
@@ -18,6 +18,16 @@ const isFresh = (link: OpenLink, ev: StreamEvent) => {
   return ev.seq > link.seq
 }
 
+const lastIndex = (items: ChatItem[], match: (item: ChatItem) => boolean) => {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    const item = items[i]
+    if (item && match(item)) return i
+  }
+  return -1
+}
+
+const lastItem = (items: ChatItem[]): ChatItem | undefined => items[items.length - 1]
+
 const replaceAt = (items: ChatItem[], i: number, item: ChatItem) => items.map((x, j) => (j === i ? item : x))
 
 const mergeSurface = (current: SurfaceItem, next: SurfaceItem): SurfaceItem => ({
@@ -29,17 +39,17 @@ const mergeSurface = (current: SurfaceItem, next: SurfaceItem): SurfaceItem => (
 const upsert = (items: ChatItem[], item: ChatItem) => {
   const i = items.findIndex((x) => x.id === item.id)
   if (i < 0) return [...items, item]
-  const current = items[i]!
-  return replaceAt(items, i, current.type === 'surface' && item.type === 'surface' ? mergeSurface(current, item) : item)
+  const current = items[i]
+  return replaceAt(items, i, current?.type === 'surface' && item.type === 'surface' ? mergeSurface(current, item) : item)
 }
 
 const running = (s: ChatState, startedAt: number): Running =>
-  s.run.phase === 'running' ? s.run : { phase: 'running', startedAt, status: null, waitingOn: null, after: s.items.at(-1)?.id ?? null }
+  s.run.phase === 'running' ? s.run : { phase: 'running', startedAt, status: null, waitingOn: null, after: lastItem(s.items)?.id ?? null }
 
 const withItems = (s: ChatState, items: ChatItem[], at: string): ChatState => ({ ...s, items, run: running(s, Date.parse(at)) })
 
 const token = (s: ChatState, ev: Frame<'token'>): ChatState => {
-  const last = s.items.at(-1)
+  const last = lastItem(s.items)
   const items =
     last?.type === 'agentText'
       ? replaceAt(s.items, s.items.length - 1, { ...last, text: last.text + ev.text })
@@ -61,11 +71,11 @@ const status = (s: ChatState, ev: Frame<'status'>): ChatState => {
 }
 
 const tool = (s: ChatState, ev: Frame<'tool'>): ChatState => {
-  const open = s.items.findLastIndex((x) => x.type === 'tool' && x.name === ev.name && (x.state === 'run' || x.state === 'wait'))
+  const open = lastIndex(s.items, (x) => x.type === 'tool' && x.name === ev.name && (x.state === 'run' || x.state === 'wait'))
   const error = ev.state === 'err' && typeof ev.result?.error === 'string' ? ev.result.error : undefined
   const item: ChatItem = {
     type: 'tool',
-    id: open < 0 ? `tool-${ev.turn}:${ev.seq}` : s.items[open]!.id,
+    id: s.items[open]?.id ?? `tool-${ev.turn}:${ev.seq}`,
     name: ev.name,
     action: ev.summary,
     state: ev.state,
@@ -79,7 +89,7 @@ const tool = (s: ChatState, ev: Frame<'tool'>): ChatState => {
 }
 
 const stop = (s: ChatState, resumable: boolean, turn: string | undefined): ChatState => {
-  const last = s.items.at(-1)
+  const last = lastItem(s.items)
   const items = last?.type === 'notice' && last.notice.kind === 'stopped' ? s.items.slice(0, -1) : s.items
   return {
     items: upsert(items, { type: 'notice', id: `stopped-${turn ?? items.length}`, notice: { kind: 'stopped', resumable } }),
@@ -90,11 +100,12 @@ const stop = (s: ChatState, resumable: boolean, turn: string | undefined): ChatS
 
 const lastSurfaceId = (s: ChatState, after: string | null) => {
   const from = after === null ? 0 : s.items.findIndex((x) => x.id === after) + 1
-  return s.items.slice(from).findLast((x) => x.type === 'surface')?.id ?? null
+  const at = lastIndex(s.items, (x) => x.type === 'surface')
+  return at >= from ? (s.items[at]?.id ?? null) : null
 }
 
 const withSources = (items: ChatItem[], ev: Frame<'done'>) => {
-  const at = items.findLastIndex((x) => x.type === 'agentText' || x.type === 'user')
+  const at = lastIndex(items, (x) => x.type === 'agentText' || x.type === 'user')
   const line = items[at]
   return ev.sources?.length && line?.type === 'agentText' ? replaceAt(items, at, { ...line, sources: ev.sources }) : items
 }

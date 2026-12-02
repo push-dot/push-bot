@@ -51,5 +51,4 @@ export const parseData = (data: string): StreamEvent | null => {
 export const parseLine = (line: string): StreamEvent | null =>
   line.startsWith(SSE_DATA_PREFIX) ? parseData(line.slice(SSE_DATA_PREFIX.length).trimStart()) : null
 
-export const parseFrame = (frame: string): StreamEvent[] =>
-  frame.split(SSE_LINE_BREAK).flatMap((line) => parseLine(line) ?? [])
+export const parseFrame = (frame: string): StreamEvent[] => frame.split(SSE_LINE_BREAK).flatMap((line) => parseLine(line) ?? [])

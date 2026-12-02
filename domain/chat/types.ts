@@ -78,11 +78,7 @@ export type Link =
 
 export type ChatState = { items: ChatItem[]; run: Run; link: Link }
 
-export type CloseReason =
-  | { kind: 'ended' }
-  | { kind: 'idle' }
-  | { kind: 'unauthorized' }
-  | { kind: 'rejected'; error: ServerError }
+export type CloseReason = { kind: 'ended' } | { kind: 'idle' } | { kind: 'unauthorized' } | { kind: 'rejected'; error: ServerError }
 
 export type ChatAction =
   | { type: 'send'; id: string; text: string; at: number }

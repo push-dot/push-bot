@@ -33,7 +33,9 @@ describe('parseFrame', () => {
   })
 
   it('takes an error frame without a stamp, as the stream itself raises it', () => {
-    expect(frame({ type: 'error', error: { code: 'FEATURE_DISABLED', message: '' } })).toEqual([{ type: 'error', error: { code: 'FEATURE_DISABLED', message: '' } }])
+    expect(frame({ type: 'error', error: { code: 'FEATURE_DISABLED', message: '' } })).toEqual([
+      { type: 'error', error: { code: 'FEATURE_DISABLED', message: '' } },
+    ])
   })
 })
 

@@ -1,3 +1,4 @@
+import type { CloseReason } from '../../domain/chat'
 import { HTTP_NO_CONTENT, HTTP_UNAUTHORIZED } from '../../domain/constants'
 
 export type ExactStreamEvent = {
@@ -8,7 +9,7 @@ export type ExactStreamEvent = {
   status?: number
 }
 
-export type StreamClose = { kind: 'ended' } | { kind: 'idle' } | { kind: 'unauthorized' } | { kind: 'rejected'; error: { code: string; message: string } }
+export type StreamClose = CloseReason
 
 export type StreamSignal = { type: 'open' } | { type: 'data'; data: string } | { type: 'close'; reason: StreamClose }
 
