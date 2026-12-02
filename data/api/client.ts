@@ -3,6 +3,7 @@ import { DomainError, failureFrom, malformedFailure, networkFailure } from '../.
 import { isAccessExpiring } from '../../domain/session'
 import type { Refresh } from '../auth/refresher'
 import type { SessionStore } from '../auth/session-store'
+import { unwrap } from './envelope'
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>
 
@@ -71,12 +72,23 @@ export const createApiClient = (deps: ClientDeps) => {
     return res
   }
 
-  const request = async <T>(method: string, path: string, options: RequestOptions = {}): Promise<T> => {
+  const body = async (method: string, path: string, options: RequestOptions) => {
     const res = await send(method, path, options, false)
-    if (res.status === HTTP_NO_CONTENT) return undefined as T
-    const body = await readJson(res)
-    if (body === null) throw new DomainError(malformedFailure(res.status))
-    return body as T
+    if (res.status === HTTP_NO_CONTENT) return { status: res.status, body: undefined }
+    const json = await readJson(res)
+    if (json === null) throw new DomainError(malformedFailure(res.status))
+    return { status: res.status, body: json }
+  }
+
+  const data = async <T>(method: string, path: string, options: RequestOptions = {}): Promise<T> => {
+    const reply = await body(method, path, options)
+    return reply.body === undefined ? (undefined as T) : unwrap<T>(reply.body, reply.status)
+  }
+
+  const envelope = async <E>(method: string, path: string, options: RequestOptions = {}): Promise<E> => {
+    const reply = await body(method, path, options)
+    if (reply.body === undefined) throw new DomainError(malformedFailure(reply.status))
+    return reply.body as E
   }
 
   const freshToken = async (): Promise<string | null> => {
@@ -87,13 +99,13 @@ export const createApiClient = (deps: ClientDeps) => {
   }
 
   return {
-    request,
+    envelope,
     urlOf,
     freshToken,
-    get: <T>(path: string, options?: RequestOptions) => request<T>('GET', path, options),
-    post: <T>(path: string, options?: RequestOptions) => request<T>('POST', path, options),
-    patch: <T>(path: string, options?: RequestOptions) => request<T>('PATCH', path, options),
-    put: <T>(path: string, options?: RequestOptions) => request<T>('PUT', path, options),
-    delete: <T>(path: string, options?: RequestOptions) => request<T>('DELETE', path, options),
+    get: <T>(path: string, options?: RequestOptions) => data<T>('GET', path, options),
+    post: <T = void>(path: string, options?: RequestOptions) => data<T>('POST', path, options),
+    patch: <T>(path: string, options?: RequestOptions) => data<T>('PATCH', path, options),
+    put: <T = void>(path: string, options?: RequestOptions) => data<T>('PUT', path, options),
+    delete: (path: string, options?: RequestOptions) => data<void>('DELETE', path, options),
   }
 }

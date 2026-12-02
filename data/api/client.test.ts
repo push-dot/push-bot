@@ -46,7 +46,7 @@ describe('api client', () => {
 
   test('a 401 refreshes the session once and retries the request with the new token', async () => {
     const { api, calls, sessions } = setup(refreshing)
-    expect(await api.get<{ data: string }>('bots')).toEqual({ data: 'ok' })
+    expect(await api.get<string>('bots')).toBe('ok')
     expect(calls.map((c) => [c.url.replace(BASE, ''), c.headers.Authorization ?? null])).toEqual([
       ['/bots', bearer('old')],
       ['/auth/refresh', null],
@@ -113,6 +113,20 @@ describe('api client', () => {
     const { api, calls } = setup(() => new Response(null, { status: 204 }), memoryStore())
     expect(await api.delete('bots/b1')).toBeUndefined()
     expect(calls[0]?.headers.Authorization).toBeUndefined()
+  })
+
+  test('verbs answer the data inside the envelope; envelope keeps the whole body for paged replies', async () => {
+    const { api } = setup(({ url }) => (url.endsWith('/bots') ? json(200, { data: [{ id: 'b1' }], limit: { max: 3 } }) : json(200, { bots: [] })))
+    expect(await api.get<{ id: string }[]>('bots')).toEqual([{ id: 'b1' }])
+    expect(await api.envelope<{ data: unknown[]; limit: { max: number } }>('GET', 'bots')).toEqual({ data: [{ id: 'b1' }], limit: { max: 3 } })
+    expect(await failureOf(api.get('search'))).toMatchObject({ kind: 'server', code: 'INVALID_RESPONSE' })
+  })
+
+  test('204 answers undefined from every verb and is an error for envelope', async () => {
+    const { api } = setup(() => new Response(null, { status: 204 }))
+    expect(await api.get('bots')).toBeUndefined()
+    expect(await api.post('bots/b1/read')).toBeUndefined()
+    expect(await failureOf(api.envelope('GET', 'bots'))).toMatchObject({ code: 'INVALID_RESPONSE', status: 204 })
   })
 
   test('freshToken refreshes first when access expires within a minute', async () => {
