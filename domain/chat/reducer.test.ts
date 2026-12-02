@@ -27,6 +27,24 @@ describe('reduce frames', () => {
     expect(s.items[1]).toMatchObject({ state: 'ok', action: '공고 읽음', result: '필수 3 · 우대 2' })
   })
 
+  it('a profile change line offers its undo, and the next tokens start a new line', () => {
+    const s = run([
+      send,
+      ev(1, { type: 'tool', name: 'update_my_profile', state: 'run', summary: '프로필 고치는 중' }),
+      ev(2, { type: 'tool', name: 'update_my_profile', state: 'ok', summary: '프로필 고침', result: { changeId: 'c1' } }),
+      ev(3, { type: 'token', text: '고쳤어요' }),
+    ])
+    expect(s.items.map((i) => [i.type, i.type === 'agentText' ? (i.undo ?? '') : ''])).toEqual([
+      ['user', ''],
+      ['tool', ''],
+      ['agentText', 'c1'],
+      ['agentText', ''],
+    ])
+    expect(texts(s)).toEqual(['프로필을 고쳤어요.', '고쳤어요'])
+    const failed = run([send, ev(1, { type: 'tool', name: 'update_my_profile', state: 'err', summary: 'x', result: { changeId: 'c2', error: 'no' } })])
+    expect(failed.items.some((i) => i.type === 'agentText')).toBe(false)
+  })
+
   it('takes the run start from the status frame, so a reopened chat shows the real elapsed time', () => {
     const s = run([
       { type: 'follow', turn: 'turn-1', after: 0, at: T0 + 9_000 },

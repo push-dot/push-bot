@@ -1,4 +1,5 @@
 import type { Sources, Store } from '../../app.contract.d.ts'
+import { filesSources } from '../../components/files/sources'
 import { createMaterialsApi, type MaterialsApi } from '../../data/api/materials'
 import { attachmentStage as stage } from '../../data/attachments'
 import { createMaterialsFeed } from '../../data/materials-feed'
@@ -26,7 +27,9 @@ const stateOf = (store: Store) => {
 const apiOf = (store: Store) => stateOf(store).api
 const feedOf = (store: Store) => stateOf(store).feed
 
+// filesSources (saveFile, uploadFile) serves the chat and the me tab too; one feature spreads it, as chat does a2uiSources.
 export const materialsSources = {
+  ...filesSources,
   materials: ([tab, q, epoch], store) => feedOf(store).load(tab, q, epoch),
   moreMaterials: ([tab, q, epoch], store) => feedOf(store).more(tab, q, epoch),
   materialDetail: ([kind, id], store) => materials.materialDetail(apiOf(store), kind, id),

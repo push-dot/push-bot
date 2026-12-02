@@ -1,22 +1,37 @@
 import type { Result, Sources } from '../../app.contract.d.ts'
 import { a2uiSources } from '../../components/a2ui/sources'
+import { refusalReply, uploadSourceId } from '../../components/files/sources'
 import { fetchBot, findInChat } from '../../data/api/chat'
+import { changeState, undoChange } from '../../data/api/profile-changes'
 import { createQuickStartApi, MENTION_BOOKMARK_LIMIT } from '../../data/api/quick-start'
 import { attachmentStage } from '../../data/attachments'
 import { createChatSessions } from '../../data/chat-session'
 import { createQuickStarts, mentionItems } from '../../data/quick-start'
 import { servicesFor } from '../../data/runtime'
 import type { ModelEdit } from '../../domain/a2ui'
-import { headerOf } from '../../domain/chat'
+import { headerOf, REVIEW_COPY, type ReviewLine, reviewView } from '../../domain/chat'
+import { TRY_LATER } from '../../domain/files'
 import { filterMentions, insertMention, mentionEmpty, mentionQuery, quickStartsFor } from '../../domain/quick-start'
 
 let chats: ReturnType<typeof createChatSessions> | null = null
 
+// The lines the review sheet shows, per bot: the chat puts them here and opens /bots/:botId/review (fo-mobile useReviewPage).
+const reviews = new Map<string, ReviewLine[]>()
+
 const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
   if (chats === null) {
     const { api, sessions } = servicesFor(store)
-    const created = createChatSessions({ api, stage: attachmentStage, fetch: (url, init) => fetch(url, init), now: () => Date.now() })
-    sessions.onSignInOrOut(created.clearAll)
+    const created = createChatSessions({
+      api,
+      stage: attachmentStage,
+      fetch: (url, init) => fetch(url, init),
+      now: () => Date.now(),
+      upload: (fs, file) => uploadSourceId(store, fs, file),
+    })
+    sessions.onSignInOrOut(() => {
+      created.clearAll()
+      reviews.clear()
+    })
     chats = created
   }
   return chats
@@ -55,7 +70,7 @@ const mentionRows = (store: Parameters<typeof servicesFor>[0]) => {
 export const chatSources = {
   ...a2uiSources,
   chatBot: async ([botId], store): Promise<Result<'chatBot'>> => headerOf(await fetchBot(servicesFor(store).api, botId)),
-  chatThread: ([botId, step], store) => chatsOf(store).thread(botId, step) as Promise<Result<'chatThread'>>,
+  chatThread: ([botId, step], store, storage) => chatsOf(store).thread(botId, step, storage.fs) as Promise<Result<'chatThread'>>,
   chatOlder: ([botId, _epoch, pages, want], store): Promise<Result<'chatOlder'>> => chatsOf(store).older(botId, pages, want),
   chatSend: ([botId, text], store): Promise<Result<'chatSend'>> => Promise.resolve(chatsOf(store).send(botId, text)),
   chatAnswer: ([botId, surfaceId, optionId, optionIds], store): Promise<Result<'chatAnswer'>> =>
@@ -101,5 +116,26 @@ export const chatSources = {
   chatMention: ([botId, id, title, draft]): Promise<Result<'chatMention'>> => {
     attachmentStage.stage(botId, { kind: 'posting', id, title })
     return Promise.resolve({ draft: insertMention(draft, title) })
+  },
+  // 파일에서 고르기 (fo-mobile useAttachFile, attachDraftFile): the picked file waits as the draft's one file and
+  // goes up only when its message is sent, so a file taken off or never sent leaves nothing in the materials.
+  chatAttach: ([botId, path, name, type, size]): Promise<Result<'chatAttach'>> => {
+    const file = { path, name, type, size }
+    const reply = refusalReply('chat', file)
+    if (reply.ok) attachmentStage.stage(botId, { kind: 'picked', id: 'file', title: name, file })
+    return Promise.resolve(reply)
+  },
+  chatOpenReview: ([botId, lines]): Promise<Result<'chatOpenReview'>> => {
+    reviews.set(botId, lines)
+    return Promise.resolve({ ok: true })
+  },
+  chatReview: ([botId]): Promise<Result<'chatReview'>> => Promise.resolve({ title: REVIEW_COPY.title, rows: reviewView(reviews.get(botId) ?? []) }),
+  // The profile changes the thread's lines offer to put back: one read each, together.
+  profileChanges: ([ids], store): Promise<Result<'profileChanges'>> =>
+    // fo-mobile useProfileUndo hides 되돌리기 only for a change the server no longer has (404): a failed read keeps it.
+    Promise.all(ids.map(async (id) => ({ id, state: await changeState(servicesFor(store).api, id).catch(() => 'open'), error: '' }))),
+  undoProfileChange: async ([changeId], store): Promise<Result<'undoProfileChange'>> => {
+    const { state, failed } = await undoChange(servicesFor(store).api, changeId)
+    return { id: changeId, state, error: failed ? TRY_LATER : '' }
   },
 } satisfies Partial<Sources>

@@ -44,7 +44,7 @@ export type RunNotice = { kind: 'stopped'; resumable: boolean } | { kind: 'faile
 
 export type ChatItem =
   | { type: 'user'; id: string; text: string }
-  | { type: 'agentText'; id: string; text: string; sources?: Attachment[] }
+  | { type: 'agentText'; id: string; text: string; sources?: Attachment[]; undo?: string }
   | {
       type: 'tool'
       id: string

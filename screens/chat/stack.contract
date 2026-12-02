@@ -1,9 +1,10 @@
 use ChatScreen from "./chat.contract"
 use ConsentSheet from "./consent-sheet.contract"
 use QuickStartSheet from "./quick.contract"
+use ReviewSheet from "./review.contract"
 
-fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll"].includes(route)
-fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll"].includes(route)
+fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview"].includes(route)
+fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview"].includes(route)
 
 component ChatScreens
   props
@@ -22,5 +23,7 @@ component ChatScreens
         ChatScreen(botId=botId, at=at, back=back, open=open, active=active)
       else if route == "chatConsent"
         ConsentSheet(botId=botId, back=back, open=open)
+      else if route == "chatReview"
+        ReviewSheet(botId=botId, back=back)
       else
         QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), back=back, swap=swap)

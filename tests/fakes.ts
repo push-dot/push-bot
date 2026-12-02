@@ -31,3 +31,27 @@ export const fakeServer = (route: Route) => {
   }
   return { calls, fetch }
 }
+
+/** Exact's app files in memory: what `storage.fs` holds, for the upload and download modules. */
+export const memoryFs = (initial: Record<string, Uint8Array> = {}) => {
+  const files = new Map(Object.entries(initial))
+  const bytesOf = (path: string) => {
+    const b = files.get(path)
+    if (!b) throw new Error(`ENOENT ${path}`)
+    return b
+  }
+  return {
+    files,
+    readFile: async (path: string) => bytesOf(path).slice().buffer as ArrayBuffer,
+    writeFile: async (path: string, data: Uint8Array) => void files.set(path, new Uint8Array(data)),
+    appendFile: async (path: string, data: Uint8Array) => {
+      const prev = files.get(path) ?? new Uint8Array()
+      const next = new Uint8Array(prev.length + data.length)
+      next.set(prev)
+      next.set(data, prev.length)
+      files.set(path, next)
+    },
+    mkdir: async (_path: string) => undefined,
+    rm: async (path: string) => void files.delete(path),
+  }
+}

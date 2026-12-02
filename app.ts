@@ -7,7 +7,16 @@ import { chatSources } from './screens/chat/sources'
 import { materialsSources } from './screens/materials/sources'
 import { meSources } from './screens/me/sources'
 
-export const grants = `net.fetch ${API_ORIGIN}\nsecret.keep session\nsecret.keep invite`
+// Picked files are read to frame their upload (data/upload); uploads past 4 MiB and downloads for the share sheet
+// (data/files) live in app files.
+export const grants = `net.fetch ${API_ORIGIN}
+secret.keep session
+secret.keep invite
+fs.read app:/tmp/picked
+fs.read app:/tmp/upload
+fs.write app:/tmp/upload
+fs.read app:/cache/share
+fs.write app:/cache/share`
 
 const sources: Sources = {
   ...authSources,

@@ -37,6 +37,7 @@ routes nav
     chatConsent "/bots/:botId/consent"
     quickStart "/bots/:botId/quick/:qs"
     quickAll "/bots/:botId/quick/:qs/all"
+    chatReview "/bots/:botId/review"
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"

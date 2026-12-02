@@ -2,9 +2,10 @@
 // run works, and the glass composer. The stream lives in `chat`; every action that changes the run bumps `step`.
 use h2, h3, b1, b2, c1, c2, radiusSm from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
-use ChatRow, ChatView, OlderView, MarkedView, ConsentState, ChatHeader, Matches, Staged, Done, MentionView, Mentioned from "./shapes.contract"
+use ChatRow, ChatView, OlderView, MarkedView, ConsentState, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, ReviewLine, ChangeView from "./shapes.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
+use SavedFile, Uploaded from "../../components/files/shapes.contract"
 use Reply from "../bots/shapes.contract"
 use A2uiEffect, A2uiEdit from "../../components/a2ui/shapes.contract"
 
@@ -29,6 +30,8 @@ component StatusTail
   view
     text elapsedLabel(base + ticks) class=c1 color="push.t3" font-variant-numeric="tabular-nums" white-space="nowrap" testId="chat-status-tail"
 
+fn changeStateOf(changes: ChangeView[], id: string): string = match changes.filter(c => c.id == id).at(0) { case some(c) => c.state, case none => "" }
+
 fn findLabel(i: number, total: number): string = total == 0 ? "" : `${i + 1}/${total}`
 
 component ChatRowView
@@ -38,15 +41,20 @@ component ChatRowView
     answered: action
     edit: action
     local: action
+    save: action
+    saving: bool
+    changeState: string
+    undoBusy: bool
+    undo: action
   view
     if r.kind == "user"
       UserBubble(row=r, current=current)
     else if r.kind == "bot"
-      BotBubble(row=r, current=current)
+      BotBubble(row=r, current=current, changeState=changeState, undoBusy=undoBusy, undo=undo)
     else if r.kind == "surface"
       SurfaceRow(row=r, answered=answered, edit=edit, local=local)
     else if r.kind == "file"
-      FileCard(row=r)
+      FileCard(row=r, save=save, busy=saving)
     else if r.kind == "queued"
       QueuedBubble(row=r)
     else
@@ -88,18 +96,28 @@ component ChatScreen
   mutation quickSent as shape Done then afterQuick
   mutation mentioned as shape Mentioned then afterMention
   resource mention = chatMentions(draft) as shape MentionView else empty()
+  mutation attached as shape Uploaded then afterAttach
+  mutation saved as shape SavedFile then afterSave
+  mutation reviewOpened as shape Done then afterReview
+  state alertTitle = ""
+  state alertBody = ""
+  state shareError = ""
   derive view = newer(newer(newer(newer(newer(newer(chat, sent), answeredCard), editedCard), flushed), stopped), cleared)
   derive base = older.rows.concat(view.rows)
   derive marking = finding and query.trim() != "" and matches.total > 0 and current(marked)
   derive rows = marking ? marked.rows : base
   derive loaded = view.version > 0
+  derive undoIds = rows.filter(r => r.undo != "").map(r => r.undo)
+  resource changes = profileChanges(undoIds) as shape ChangeView[] else empty()
+  mutation undone as shape ChangeView refreshes changes then afterUndo
+  derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
   derive canSend = draft.trim() != "" and not pending(sent)
   derive stopping = pending(stopped)
   derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""
   derive statusText = stopping ? "중지하는 중" : view.status
   derive clearFailed = match failure(cleared) { case some(f) => not pending(cleared), case none => false }
-  derive actionError = clearFailed or deleteFailed or quickFailed ? "잠시 뒤에 다시 해 주세요." : stopError
+  derive actionError = clearFailed or deleteFailed or quickFailed ? "잠시 뒤에 다시 해 주세요." : shareError != "" ? shareError : stopError
   // fo-mobile BotChatList: the pill counts bot messages that came in while the reader was above the end.
   state deleteFailed = false
   state away = false
@@ -167,6 +185,10 @@ component ChatScreen
       open(path("plan"))
     else if e.type == "openDocument"
       open(path("material", "document", e.documentId))
+    else if e.type == "openReview"
+      review(e.lines.map(l => ReviewLine(sign=l.sign, text=l.text)))
+    else if e.type == "share"
+      shareDocument(e.documentId, e.name)
   action afterSend
     if view.sending
       step = step + 1
@@ -270,6 +292,60 @@ component ChatScreen
         draft = draft
   action unstage(key: string)
     send unstaged = chatUnstage(botId, key)
+  action undoChange(changeId: string)
+    if not pending(undone)
+      send undone = undoProfileChange(changeId)
+  action afterUndo
+    if undoError != ""
+      alert("되돌리지 못했어요", undoError)
+  // 파일에서 고르기 (fo-mobile useAttachFile): the picked file waits as the draft's one file and goes up with its message.
+  action pickFile
+    showPicker("attach-input")
+  action picked(files: Picked[])
+    match files.at(0)
+      case some(f)
+        send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
+      case none
+        refresh staged
+  action afterAttach
+    match attached
+      case some(u)
+        if u.ok
+          refresh staged
+        else
+          alert(u.errorTitle, u.errorBody)
+      case none
+        refresh staged
+  action alert(title: string, body: string)
+    alertTitle = title
+    alertBody = body
+    showModal("chat-alert")
+  // A file the chat shows, downloaded for the share sheet (fo-mobile useOpenArtifact, useShareFile).
+  action shareArtifact(url: string, name: string)
+    if not pending(saved)
+      shareError = ""
+      send saved = saveFile("artifact", url, name, false)
+  // A card's `share` effect: a Push document as its PDF.
+  action shareDocument(documentId: string, name: string)
+    if not pending(saved)
+      shareError = ""
+      send saved = saveFile("document", documentId, name, false)
+  action afterSave
+    match saved
+      case some(f)
+        if f.ok
+          share(title=f.name, files=[f.path])
+        else if f.errorTitle != ""
+          alert(f.errorTitle, f.errorBody)
+        else
+          shareError = f.errorBody
+      case none
+        shareError = ""
+  // A card's `openReview` effect: the changed document in the review sheet.
+  action review(lines: ReviewLine[])
+    send reviewOpened = chatOpenReview(botId, lines)
+  action afterReview
+    open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
       if finding
@@ -314,7 +390,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding="16px 20px 0" testId="transcript"
             for r in rows key=r.id
               column margin-bottom=18
-                ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect)
+                ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange)
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4
               button press=toEnd pointer-events="auto" display="flex" flex-direction="row" align-items="center" gap=6 height=40 padding="0 16px" border-radius=999 border="1px solid push.line" backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="chat-new-pill"
@@ -384,12 +460,14 @@ component ChatScreen
       column id="attach-menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="attach-menu"
         button press=open("/materials") popovertarget="attach-menu" popovertargetaction="hide" testId="attach-materials" padding="12px 16px"
           text "자료함에서 첨부" class=b1
-        button disabled=true testId="attach-file" padding="12px 16px"
-          text "파일 올리기 · 준비 중" class=b1 color="push.t3"
-        button disabled=true testId="attach-review" padding="12px 16px"
-          text "문서 검토 · 준비 중" class=b1 color="push.t3"
-        button disabled=true testId="attach-results" padding="12px 16px"
-          text "결과 받기 · 준비 중" class=b1 color="push.t3"
+        button press=pickFile popovertarget="attach-menu" popovertargetaction="hide" disabled=pending(attached) testId="attach-file" padding="12px 16px"
+          text "파일에서 고르기" class=b1
+      input type="file" id="attach-input" change=picked display="none" aria-label="첨부할 파일" testId="attach-input"
+      dialog id="chat-alert" role="alertdialog" aria-label=alertTitle
+        text alertTitle role="heading" aria-level=2 class=h3 testId="chat-alert-title"
+        text alertBody testId="chat-alert-body"
+        button commandfor="chat-alert" command="close" testId="chat-alert-ok"
+          text "확인"
       dialog id="chat-clear" role="alertdialog" aria-label=head.clearTitle
         text head.clearTitle role="heading" aria-level=2 class=h3 testId="chat-clear-title"
         text "대화 내용이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일과 자료는 그대로 남아요."

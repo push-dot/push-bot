@@ -1,6 +1,7 @@
 import { type ModelEdit, type SurfaceView, surfaceView } from '../a2ui/view'
+import { UPLOAD_COPY } from '../files'
 import { type Block, type Line, splitBotText } from './bot-text'
-import { STREAM_ERROR } from './constants'
+import { STREAM_ERROR, UPLOAD_ERROR } from './constants'
 import type { Attachment, ChatItem, ChatState, RunNotice } from './types'
 
 // The view's picture of a chat: one row shape for every kind, so a Contract `for` draws the thread from one list.
@@ -23,6 +24,8 @@ export type ChatRow = {
   live: boolean
   /** A Bot card's view model (components/a2ui), one element for a surface row, none for any other. */
   card: SurfaceView[]
+  /** A profile change this bot line can put back (`PROFILE_UPDATE_TOOL`). */
+  undo: string
 }
 
 /** What a card's view depends on beyond its messages: the run, and what the person picked or typed in it. */
@@ -81,6 +84,10 @@ const ERROR_TEXT: Record<string, string> = {
   APPROVAL_ALREADY_RESOLVED: '이미 답한 요청이에요.',
   APPROVAL_EXPIRED: '시간이 지나서 답할 수 없어요. 다시 보내 주세요.',
   NOT_CONFIGURED: '지금은 Bot을 쓸 수 없어요. 잠시 뒤에 다시 해 주세요.',
+  // fo-mobile UPLOAD_ERROR_TEXT, and its words for a file push-be refuses or finds too large.
+  [UPLOAD_ERROR.failed]: `${UPLOAD_COPY.failed.title}. ${UPLOAD_COPY.failed.body}`,
+  [UPLOAD_ERROR.rejected]: `${UPLOAD_COPY.rejected.title}. ${UPLOAD_COPY.rejected.chat}`,
+  [UPLOAD_ERROR.tooBig]: `${UPLOAD_COPY.tooBig.title}. ${UPLOAD_COPY.tooBig.body}`,
 }
 
 const STORED_THINKING = new Set(['생각 중', '생각하는 중…'])
@@ -138,6 +145,7 @@ const row = (id: string, kind: RowKind, fields: Partial<ChatRow> = {}): ChatRow 
   marked: { parts: [] },
   live: false,
   card: [],
+  undo: '',
   ...fields,
 })
 
@@ -150,6 +158,7 @@ const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
         text: item.text,
         blocks: splitBotText(item.text),
         sources: (item.sources ?? []).map((s) => ({ key: `${s.kind}-${s.id}`, title: s.title, path: sourcePath(s) })),
+        undo: item.undo ?? '',
       })
     case 'notice':
       return row(item.id, 'notice', { text: noticeText(item.notice) })

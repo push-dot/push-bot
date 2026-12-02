@@ -13,3 +13,13 @@ test('a staged material waits for its bot, once, and is dropped on clear', () =>
   stage.clear()
   expect(stage.peek('b2')).toEqual([])
 })
+
+test('a picked file replaces the staged materials, and a material put after it drops the file', () => {
+  const stage = createAttachmentStage()
+  const file = { path: 'app:/tmp/picked/1.pdf', name: 'a.pdf', type: 'application/pdf', size: 3 }
+  stage.stage('b1', { kind: 'link', id: 'l1', title: 'b' })
+  stage.stage('b1', { kind: 'picked', id: file.path, title: 'a.pdf', file })
+  expect(stage.peek('b1').map((a) => a.kind)).toEqual(['picked'])
+  stage.stage('b1', { kind: 'posting', id: 'p1', title: 'c' })
+  expect(stage.peek('b1').map((a) => a.kind)).toEqual(['posting'])
+})

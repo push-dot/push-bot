@@ -32,7 +32,7 @@ const turn = (id: string, text: string, reply: string, seq = 1) => ({
 const page = (data: unknown[], nextCursor: string | null = null, live: unknown = null) =>
   json(200, { data, page: { nextCursor, hasMore: nextCursor !== null }, live })
 
-const setup = (route: Parameters<typeof fakeServer>[0]) => {
+const setup = (route: Parameters<typeof fakeServer>[0], upload?: Parameters<typeof createChatSessions>[0]['upload']) => {
   const store = memoryStore({ [SESSION_SECRET]: JSON.stringify({ accessToken: 'old', refreshToken: 'r1', accessExpiresAt: NOW + 600_000 }) })
   const server = fakeServer(route)
   const { api } = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => NOW })
@@ -43,13 +43,56 @@ const setup = (route: Parameters<typeof fakeServer>[0]) => {
     return new Promise(() => {})
   }
   const stage = createAttachmentStage()
-  const chats = createChatSessions({ api, stage, fetch: streamFetch, now: () => NOW })
+  const chats = createChatSessions({ api, stage, fetch: streamFetch, now: () => NOW, upload })
   return { chats, streams, stage, api, calls: server.calls }
 }
 
 const texts = (v: ChatView) => v.rows.map((r) => `${r.kind}:${r.text}`)
 
+const FS = {} as Parameters<NonNullable<Parameters<typeof createChatSessions>[0]['upload']>>[0]
+const PICKED = { path: 'app:/tmp/picked/1.pdf', name: '이력서.pdf', type: 'application/pdf', size: 3 }
+
 describe('chat sessions', () => {
+  test('a picked file goes up only when its message is sent, and rides with it as a file', async () => {
+    const uploaded: string[] = []
+    const { chats, streams, stage } = setup(
+      () => page([]),
+      async (_fs, file) => {
+        uploaded.push(file.name)
+        return 's9'
+      },
+    )
+    await chats.thread('b1', 0)
+    stage.stage('b1', { kind: 'picked', id: 'file', title: PICKED.name, file: PICKED })
+    expect(uploaded).toEqual([])
+    chats.send('b1', '검토해 줘')
+    void chats.thread('b1', 1, FS)
+    await Bun.sleep(0)
+    expect(uploaded).toEqual(['이력서.pdf'])
+    expect(streams[0]?.body).toEqual({ text: '검토해 줘', attachments: [{ kind: 'file', id: 's9' }] })
+  })
+
+  test('an upload that fails ends the run with its words and sends nothing', async () => {
+    const { DomainError } = await import('../domain/errors')
+    const refuse = (status: number) => async () => {
+      throw new DomainError({ kind: 'invalid', status, code: 'X', message: 'no', details: null })
+    }
+    for (const [status, text] of [
+      [500, '파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.'],
+      [400, '올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.'],
+      [413, '16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.'],
+    ] as const) {
+      const { chats, streams, stage } = setup(() => page([]), refuse(status))
+      await chats.thread('b1', 0)
+      stage.stage('b1', { kind: 'picked', id: 'file', title: PICKED.name, file: PICKED })
+      chats.send('b1', '봐 줘')
+      const v = (await chats.thread('b1', 1, FS)) as ChatView
+      expect(streams).toHaveLength(0)
+      expect(texts(v)).toEqual(['user:봐 줘', `notice:${text}`])
+      expect(v.running).toBe(false)
+    }
+  })
+
   test('opening reads the newest transcript page and draws its turns oldest first', async () => {
     const { chats, streams } = setup(() => page([turn('t2', '두 번째', '네'), turn('t1', '처음', '안녕하세요')]))
     const v = (await chats.thread('b1', 0)) as ChatView

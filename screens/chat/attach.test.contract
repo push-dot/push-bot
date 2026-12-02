@@ -1,0 +1,173 @@
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+
+test "파일에서 고르기 keeps the picked file as the draft's one file, and it goes up only when the message is sent"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "resume.pdf", "mimeType": "application/pdf", "size": 52, "status": "STORED", "jobId": "j9"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "읽었어요", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  clock settle
+  expect text "staged-picked-file" == "resume.pdf"
+  type "composer" "이 이력서 봐 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "user-local-1" == "이 이력서 봐 줘"
+  expect text "bot-j1:1" == "읽었어요"
+  expect tree missing "chat-staged"
+
+test "a picked file taken off before sending never goes up"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "UNEXPECTED", "message": "a file taken off must not be sent"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  tap "unstage-picked-file"
+  clock data
+  expect tree missing "chat-staged"
+  type "composer" "그냥 보내요"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "user-local-1" == "그냥 보내요"
+  expect tree missing "notice-err-1"
+
+test "a picked file the chat cannot take is refused with fo-mobile's words, and nothing goes up"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "UNEXPECTED", "message": "a refused file must not be sent"}}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  tap "attach-file"
+  pick "attach-input" "fixtures/photo.png"
+  clock data
+  expect text "chat-alert-title" == "올릴 수 없는 파일이에요"
+  expect text "chat-alert-body" == "PDF, Word, 텍스트 파일만 올릴 수 있어요."
+  expect tree missing "chat-staged"
+
+test "a file push-be will not take ends the send with its words: a refused type, or a failed upload"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 400 {"error": {"code": "VALIDATION", "message": "unsupported file type text/x-markdown"}}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  type "composer" "봐 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "notice-err-1" == "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요."
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "INTERNAL", "message": "boom"}}
+  tap "composer-attach"
+  tap "attach-file"
+  pick "attach-input" "fixtures/resume.pdf"
+  clock data
+  type "composer" "다시 봐 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "notice-err-3" == "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요."
+
+test "a result file shows its name with 미리보기 and share; one that will not download alerts"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이력서 PDF로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서_토스.pdf", "mime": "application/pdf", "fileId": "f7", "documentId": null, "downloadUrl": "/conversations/c1/artifacts/이력서_토스.pdf", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer source saveFile with {"ok": false, "path": "", "name": "이력서_토스.pdf", "errorTitle": "파일을 열지 못했어요", "errorBody": "잠시 뒤에 다시 해 주세요."}
+  at "/bots/b1"
+  clock data
+  expect text "file-name-file-f7" == "이력서_토스.pdf"
+  expect tree has "file-preview-file-f7"
+  tap "file-share-file-f7"
+  clock data
+  expect text "chat-alert-title" == "파일을 열지 못했어요"
+
+test "a result file that downloads goes to the share sheet with no error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이력서 PDF로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서_토스.pdf", "mime": "application/pdf", "fileId": "f7", "documentId": null, "downloadUrl": "/conversations/c1/artifacts/이력서_토스.pdf", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer source saveFile with {"ok": true, "path": "app:/cache/share/1/이력서_토스.pdf", "name": "이력서_토스.pdf", "errorTitle": "", "errorBody": ""}
+  at "/bots/b1"
+  clock data
+  tap "file-preview-file-f7"
+  clock data
+  expect tree missing "chat-action-error"
+  expect enabled "file-share-file-f7"
+
+test "a profile change offers 되돌리기, and an undo turns it into 되돌렸어요"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "헤드라인 고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "tool", "name": "update_my_profile", "state": "ok", "summary": "프로필 고침", "result": {"changeId": "c1"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c1" method GET with 200 {"data": {"id": "c1", "fields": ["headline"], "undone": false, "createdAt": "2026-12-03T00:00:01Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c1/undo" method POST with 200 {"data": {"userId": "u1"}}
+  at "/bots/b1"
+  clock data
+  expect text "undo-c1" == "되돌리기"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c1" method GET with 200 {"data": {"id": "c1", "fields": ["headline"], "undone": true, "createdAt": "2026-12-03T00:00:01Z"}}
+  tap "undo-c1"
+  clock data
+  clock settle
+  expect text "undone-c1" == "되돌렸어요"
+  expect tree missing "undo-c1"
+
+test "a change whose state will not read still offers 되돌리기; an undo that fails alerts and keeps it; a forgotten change shows nothing"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "tool", "name": "update_my_profile", "state": "ok", "summary": "고침", "result": {"changeId": "c1"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}, {"type": "tool", "name": "update_my_profile", "state": "ok", "summary": "고침", "result": {"changeId": "c2"}, "seq": 2, "at": "2026-12-03T00:00:02Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c1" method GET with 500 {"error": {"code": "INTERNAL", "message": "read failed"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c2" method GET with 404 {"error": {"code": "NOT_FOUND", "message": "gone"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile/changes/c1/undo" method POST with 500 {"error": {"code": "INTERNAL", "message": "boom"}}
+  at "/bots/b1"
+  clock data
+  expect tree has "undo-c1"
+  expect tree missing "undo-c2"
+  expect tree missing "undone-c2"
+  tap "undo-c1"
+  clock data
+  expect text "chat-alert-title" == "되돌리지 못했어요"
+  expect text "chat-alert-body" == "잠시 뒤에 다시 해 주세요."
+  expect tree has "undo-c1"
+
+test "the review sheet reads the changed document: title, roles, and each changed line with its sign"
+  answer source chatReview with {"title": "Push 프로필", "rows": [{"key": "0", "kind": "title", "sign": "", "parts": [{"text": "김서준", "strong": false}], "text": "김서준", "date": "", "pull": false, "label": ""}, {"key": "1", "kind": "role", "sign": "", "parts": [{"text": "모아페이 · 백엔드 엔지니어", "strong": false}], "text": "모아페이 · 백엔드 엔지니어", "date": "2022.03 – 현재", "pull": false, "label": ""}, {"key": "2", "kind": "text", "sign": "-", "parts": [{"text": "결제 API 개발", "strong": false}], "text": "결제 API 개발", "date": "", "pull": false, "label": "이전 줄, 결제 API 개발"}, {"key": "3", "kind": "text", "sign": "+", "parts": [{"text": "결제 승인 API 재설계, p95 ", "strong": false}, {"text": "320ms → 140ms", "strong": true}], "text": "결제 승인 API 재설계, p95 320ms → 140ms", "date": "", "pull": true, "label": "새 줄, 결제 승인 API 재설계, p95 320ms → 140ms"}]}
+  at "/bots/b1/review"
+  clock data
+  clock settle
+  expect state nav.tab == "bots"
+  expect text "review-title" == "Push 프로필"
+  expect text "review-0" == "김서준"
+  expect tree has "review-1"
+  expect tree has "review-2"
+  expect tree has "review-3"
+  tap "review-close"
+  clock settle
+  expect tree missing "review-sheet"
+
+test "a diff card's 전체 보기 opens the review sheet with its lines"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "diff", "surfaceId": "00000000-0000-4000-8000-0000000051d0", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "components": [{"id": "root", "component": "PushDiff", "title": "1줄을 더하고 1줄을 뺐어요", "documentId": "d1", "lines": [{"sign": "-", "text": "결제 API 개발"}, {"sign": "+", "text": "결제 승인 API 재설계, p95 320ms → 140ms"}]}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "path": "/", "value": {}}}], "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  clock settle
+  tap "a2ui-root-review"
+  clock data
+  clock settle
+  expect text "review-title" == "Push 프로필"
+  expect tree has "review-0"
+  expect tree has "review-1"
+  tap "review-close"
+  clock settle
+  expect tree has "chat"
+
+// `answer fetch` does not cover exactBodyTo, so the export below reaches no server and fails as a network error:
+// the test shows the card's share runs saveFile through GET documents/:id to the export and toasts the failure.
+test "a result card's share reads the document and exports its PDF; a failed export says so"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "result", "surfaceId": "00000000-0000-4000-8000-0000000051d0", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "components": [{"id": "root", "component": "Column", "children": ["document"]}, {"id": "document", "component": "PushDocument", "status": "done", "title": "이력서를 저장했어요", "name": "이력서_모아페이.pdf", "meta": "A4 2쪽", "documentId": "d2", "share": true, "actions": []}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "path": "/", "value": {}}}], "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d2" method GET with 200 {"data": {"title": "이력서", "finalizedVersionId": null, "latestVersionId": "v1"}}
+  at "/bots/b1"
+  clock data
+  clock settle
+  tap "a2ui-document-share"
+  clock data
+  expect text "chat-action-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."

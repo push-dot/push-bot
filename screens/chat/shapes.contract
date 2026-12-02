@@ -36,6 +36,7 @@ shape ChatRow
   marked: Line
   live: bool
   card: A2uiView[]
+  undo: string
 
 shape ChatView
   rows: ChatRow[]
@@ -154,3 +155,32 @@ shape MentionView
 
 shape Mentioned
   draft: string
+
+// The review sheet (domain/chat/review.ts): a diff's lines, read as rows.
+shape ReviewLine
+  sign: string
+  text: string
+
+shape ReviewPart
+  text: string
+  strong: bool
+
+shape ReviewRow
+  key: string
+  kind: string
+  sign: string
+  parts: ReviewPart[]
+  text: string
+  date: string
+  pull: bool
+  label: string
+
+shape ReviewPage
+  title: string
+  rows: ReviewRow[]
+
+// A profile change a run made (`open`, `done` or `gone`), and why putting it back failed.
+shape ChangeView
+  id: string
+  state: string
+  error: string
