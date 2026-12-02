@@ -8,6 +8,7 @@ use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, 
 use SavedFile, Uploaded from "../../components/files/shapes.contract"
 use Reply from "../bots/shapes.contract"
 use A2uiEffect, A2uiEdit from "../../components/a2ui/shapes.contract"
+use ClipboardItem from "@exact/clipboard"
 
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 
@@ -123,6 +124,7 @@ component ChatScreen
   mutation removed as shape Reply then afterRemove
   mutation unstaged as shape Done refreshes staged
   mutation quickSent as shape Done then afterQuick
+  mutation copied as shape Done
   mutation mentioned as shape Mentioned then afterMention
   resource mention = chatMentions(draft) as shape MentionView else empty()
   mutation attached as shape Uploaded then afterAttach
@@ -312,6 +314,8 @@ component ChatScreen
         quickFailed = false
         send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "")
     else
+      // The press reads the clipboard for the link sheet's 복사한 링크 chip: only a person's press may read it.
+      send copied = chatReadClipboard(botId, key)
       // The sheet may send the first message: afterSheet reads the run it left when this chat shows again.
       sheetOpened = true
       open(path("quickStart", botId, key))

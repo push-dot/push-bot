@@ -151,6 +151,11 @@ shape QuickView
   items: QsItem[]
   docs: QsDoc[]
 
+// The address the clipboard held when the link sheet opened, and how the chip shows it.
+shape CopiedLink
+  url: string
+  label: string
+
 shape MentionItem
   id: string
   kind: string

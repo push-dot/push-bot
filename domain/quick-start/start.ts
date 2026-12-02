@@ -93,3 +93,13 @@ const STARTS: Record<string, (i: QsInput) => Sent | null> = {
 export const startOf = (key: string, input: QsInput): Sent | null => STARTS[key]?.(input) ?? null
 
 export const NO_INPUT: QsInput = { picked: [], url: '', chips: [], option: false, doc: '', documentId: '', task: '', custom: '' }
+
+const LINK = /^https?:\/\/\S+$/
+
+/** fo-mobile copiedLink: what the clipboard holds when it is one web address, else "". */
+export const copiedLink = (text: string) => {
+  const trimmed = text.trim()
+  return LINK.test(trimmed) ? trimmed : ''
+}
+
+export const withoutScheme = (url: string) => url.replace(/^https?:\/\//, '')

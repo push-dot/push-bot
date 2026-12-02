@@ -20,5 +20,8 @@
   },
   "dependencies": {
     "es-hangul": "2.4.0"
+  },
+  "optionalDependencies": {
+    "@exact/clipboard": "file:.exact/checkout/packages/clipboard"
   }
 }

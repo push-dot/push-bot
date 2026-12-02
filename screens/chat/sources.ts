@@ -1,3 +1,4 @@
+import { readText } from '@exact/clipboard'
 import type { Result, Sources } from '../../app.contract.d.ts'
 import { a2uiSources } from '../../components/a2ui/sources'
 import { refusalReply, uploadSourceId } from '../../components/files/sources'
@@ -6,13 +7,23 @@ import { changeState, undoChange } from '../../data/api/profile-changes'
 import { createQuickStartApi } from '../../data/api/quick-start'
 import { attachmentStage } from '../../data/attachments'
 import { createChatSessions } from '../../data/chat-session'
+import { createCopiedLinks } from '../../data/clipboard'
 import { postingLinks } from '../../data/links'
 import { createQuickStarts, loadMentionGroups } from '../../data/quick-start'
 import { servicesFor } from '../../data/runtime'
 import type { ModelEdit } from '../../domain/a2ui'
 import { creditBanner, headerOf, REVIEW_COPY, type ReviewLine, reviewView } from '../../domain/chat'
 import { TRY_LATER } from '../../domain/files'
-import { filterMentions, firstMention, insertMention, type MentionGroup, mentionEmpty, mentionQuery, quickStartsFor } from '../../domain/quick-start'
+import {
+  filterMentions,
+  firstMention,
+  insertMention,
+  type MentionGroup,
+  mentionEmpty,
+  mentionQuery,
+  quickStartsFor,
+  withoutScheme,
+} from '../../domain/quick-start'
 
 let chats: ReturnType<typeof createChatSessions> | null = null
 
@@ -39,6 +50,7 @@ const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
 }
 
 let quick: ReturnType<typeof createQuickStarts> | null = null
+const copied = createCopiedLinks(readText)
 let mentionable: { at: number; groups: Promise<MentionGroup[]> } | null = null
 const MENTION_FRESH_MS = 30_000
 const NO_MENTION = { id: '', kind: 'posting', title: '', sub: '', mark: '', color: '' } as const
@@ -50,6 +62,7 @@ const quickOf = (store: Parameters<typeof servicesFor>[0]) => {
     sessions.onSignInOrOut(() => {
       created.clear()
       mentionable = null
+      copied.clear()
     })
     quick = created
   }
@@ -100,6 +113,15 @@ export const chatSources = {
   chatChips: ([kind]): Promise<Result<'chatChips'>> =>
     Promise.resolve({ items: quickStartsFor(kind).map(({ key, label, icon, instant }) => ({ key, label, icon, instant })) }),
   chatQuick: ([botId, key], store): Promise<Result<'chatQuick'>> => quickOf(store).read(botId, key),
+  chatReadClipboard: async ([botId, key], store): Promise<Result<'chatReadClipboard'>> => {
+    quickOf(store) // registers the sign-out reset that forgets a read link
+    await copied.read(botId, key)
+    return { ok: true }
+  },
+  chatCopiedLink: async ([botId]): Promise<Result<'chatCopiedLink'>> => {
+    const url = await copied.of(botId)
+    return { url, label: withoutScheme(url) }
+  },
   chatQuickStart: async ([botId, key, ids, url, chips, option, docId, task, custom], store): Promise<Result<'chatQuickStart'>> => {
     const chat = chatsOf(store)
     try {

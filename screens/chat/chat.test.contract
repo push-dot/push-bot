@@ -628,6 +628,20 @@ test "the link sheet takes an address and sends it with the hub profile"
   clock settle
   expect text "user-local-1" == "https://toss.im/jobs/1 공고에 맞춰 허브 프로필을 고쳐 주세요"
 
+test "the link sheet offers the copied address as a 붙여넣기 chip, and pasting it hides the chip"
+  answer source chatCopiedLink with {"url": "https://toss.im/jobs/2", "label": "toss.im/jobs/2"}
+  at "/bots/b1"
+  clock data
+  tap "chip-link"
+  clock data
+  clock settle
+  expect sent chatReadClipboard.1 == "link"
+  expect text "qs-paste-url" == "toss.im/jobs/2"
+  expect enabled "qs-go"
+  tap "qs-paste"
+  expect text "qs-url" == "https://toss.im/jobs/2"
+  expect tree missing "qs-paste"
+
 test "a quick start whose lists fail says so"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks" with 500 {"error": {"code": "INTERNAL", "message": "down"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/posting-views" with 500 {"error": {"code": "INTERNAL", "message": "down"}}
