@@ -1,4 +1,5 @@
 use h3, b1, b2, c1, c2 from "../../theme/tokens.contract"
+use Toast from "../../components/toast.contract"
 use Mascot from "../../components/mascot.contract"
 use BotRowView, BotsData, NotificationsData, Reply from "./shapes.contract"
 
@@ -54,15 +55,15 @@ component BotsHome
   state text = ""
   state q = ""
   state aimed = ""
-  state errTitle = ""
-  state errBody = ""
+  state toast = ""
   resource data = bots() as shape BotsData else empty()
   resource media = exactViewport() as shape Media else empty()
   resource notes = botNotifications() as shape NotificationsData else empty()
   resource found = botSearch(q) as shape SearchData else empty()
-  mutation changed as shape Reply refreshes data then afterChanged
-  mutation removed as shape Reply refreshes data then afterRemoved
-  mutation readOne as shape Reply refreshes data then afterRead
+  // Each write shows at once (the data module's overlay); one that fails shows the Bot as the server has it and says why, as fo-mobile's toast does.
+  mutation changed as shape Reply queue refreshes data then afterChanged
+  mutation removed as shape Reply queue refreshes data then afterRemoved
+  mutation readOne as shape Reply queue refreshes data
   derive aimedRow = first(data.companies.concat([data.push]).filter(r => r.id == aimed))
   derive rowName = match aimedRow { case some(r) => r.name, case none => "" }
   derive rowMuted = match aimedRow { case some(r) => r.muted, case none => false }
@@ -82,29 +83,20 @@ component BotsHome
     match changed
       case some(r)
         if not r.ok
-          errTitle = r.title
-          errBody = r.body
-          showModal("home-error-alert")
+          toast = r.title
       case none
-        errTitle = errTitle
+        toast = toast
   action afterRemoved
     match removed
       case some(r)
         if not r.ok
-          errTitle = r.title
-          errBody = r.body
-          showModal("home-error-alert")
+          toast = r.title
       case none
-        errTitle = errTitle
-  action afterRead
-    match readOne
-      case some(r)
-        if not r.ok
-          errTitle = r.title
-          errBody = r.body
-          showModal("home-error-alert")
-      case none
-        errTitle = errTitle
+        toast = toast
+  action hideToast
+    toast = ""
+  task dismiss when toast != "" key=toast
+    after(2500, hideToast)
   action commit
     q = text.trim()
   action type(v: string)
@@ -204,7 +196,5 @@ component BotsHome
           text "삭제"
         button commandfor="bot-delete" command="close" testId="delete-cancel"
           text "취소"
-      dialog id="home-error-alert" role="alertdialog" aria-label=errTitle
-        text errBody testId="home-error-body"
-        button commandfor="home-error-alert" command="close" testId="home-error-ok"
-          text "확인"
+      if toast != ""
+        Toast(message=toast)

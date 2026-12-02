@@ -1,4 +1,5 @@
 use h3, b1, b2, c1 from "../../theme/tokens.contract"
+use Toast from "../../components/toast.contract"
 use ProfileData, Reply, SchedulesData from "./shapes.contract"
 
 fn weekdayName(d: number): string = d == 0 ? "일" : d == 1 ? "월" : d == 2 ? "화" : d == 3 ? "수" : d == 4 ? "목" : d == 5 ? "금" : "토"
@@ -9,10 +10,9 @@ component BotColorSheet
     id: string
     back: action
   state picked = ""
-  state errTitle = ""
-  state errBody = ""
+  state toast = ""
   resource p = botProfile(id) as shape ProfileData else empty()
-  mutation patched as shape Reply refreshes p then afterApply
+  mutation patched as shape Reply queue refreshes p then afterApply
   derive shown = picked != "" ? picked : p.colorName
   action pick(name: string)
     picked = name
@@ -28,11 +28,13 @@ component BotColorSheet
           back()
         else
           picked = ""
-          errTitle = r.title
-          errBody = r.body
-          showModal("color-error")
+          toast = r.title
       case none
         picked = picked
+  action hideToast
+    toast = ""
+  task dismiss when toast != "" key=toast
+    after(2500, hideToast)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=16
       header display="flex" align-items="center" justify-content="space-between"
@@ -46,30 +48,29 @@ component BotColorSheet
             column width=34 height=34 border-radius=17 background-color=s.body border=(shown == s.name ? "2px solid" : "0px solid") border-color="push.t1"
       button press=apply disabled=pending(patched) buttonStyle="filled" testId="color-apply"
         text "적용"
-      dialog id="color-error" role="alertdialog" aria-label=errTitle
-        text errBody testId="color-error-body"
-        button commandfor="color-error" command="close"
-          text "확인"
+      if toast != ""
+        Toast(message=toast)
 
 component BotAllowedSheet
   props
     id: string
     back: action
-  state errTitle = ""
-  state errBody = ""
+  state toast = ""
   resource p = botProfile(id) as shape ProfileData else empty()
-  mutation revoked as shape Reply refreshes p then afterRevoke
+  mutation revoked as shape Reply queue refreshes p then afterRevoke
   action revoke(host: string)
     send revoked = revokeSite(p.id, host)
   action afterRevoke
     match revoked
       case some(r)
         if not r.ok
-          errTitle = r.title
-          errBody = r.body
-          showModal("allowed-error")
+          toast = r.title
       case none
-        errTitle = errTitle
+        toast = toast
+  action hideToast
+    toast = ""
+  task dismiss when toast != "" key=toast
+    after(2500, hideToast)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=8
       header display="flex" align-items="center" justify-content="space-between"
@@ -86,10 +87,8 @@ component BotAllowedSheet
               text s.line class=c1 color="push.t3"
             button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=`${s.host} 허용 해제` testId=`revoke-${s.id}` padding="6px 14px" border-radius=12 background-color="push.fill"
               text "허용 해제" class=b2 font-weight=600
-      dialog id="allowed-error" role="alertdialog" aria-label=errTitle
-        text errBody
-        button commandfor="allowed-error" command="close"
-          text "확인"
+      if toast != ""
+        Toast(message=toast)
 
 component BotSchedulesSheet
   props
@@ -101,11 +100,10 @@ component BotSchedulesSheet
   state weekday = 1
   state hour = 9
   state formError = ""
-  state errBody = ""
   resource sched = botSchedules(id) as shape SchedulesData else empty()
   mutation created as shape Reply refreshes sched then afterCreate
-  mutation toggled as shape Reply refreshes sched then afterRow
-  mutation deleted as shape Reply refreshes sched then afterRow
+  mutation toggled as shape Reply queue refreshes sched
+  mutation deleted as shape Reply queue refreshes sched
   derive canSave = prompt.trim() != "" and prompt.length <= 500 and not pending(created)
   action startAdd
     adding = true
@@ -142,12 +140,6 @@ component BotSchedulesSheet
     send toggled = setScheduleEnabled(id, sid, on)
   action remove(sid: string)
     send deleted = deleteSchedule(id, sid)
-  action afterRow
-    match toggled
-      case some(r)
-        errBody = r.ok ? errBody : "바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
-      case none
-        errBody = errBody
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=8
       header display="flex" align-items="center" justify-content="space-between"

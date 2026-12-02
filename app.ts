@@ -1,8 +1,8 @@
-import type { Answer, Sources } from './app.contract.d.ts'
+import type { Answer, Overlay, Sources } from './app.contract.d.ts'
 import { API_ORIGIN } from './data/runtime'
 import { applicationsSources } from './screens/applications/sources'
 import { authSources } from './screens/auth/sources'
-import { botsSources } from './screens/bots/sources'
+import { botsOverlay, botsSources } from './screens/bots/sources'
 import { chatSources } from './screens/chat/sources'
 import { materialsSources } from './screens/materials/sources'
 import { meSources } from './screens/me/sources'
@@ -19,3 +19,5 @@ const sources: Sources = {
 }
 
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native)
+
+export const overlay: Overlay = botsOverlay

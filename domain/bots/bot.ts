@@ -121,6 +121,9 @@ export type BotRow = {
   push: boolean
   mascot: MascotState
   unreadDot: boolean
+  /** What the row shows once read: fo-mobile clears `unread` and the mascot follows the activity. */
+  readMascot: MascotState
+  readA11y: string
   line: string
   time: string
   a11y: string
@@ -131,21 +134,28 @@ export type BotRow = {
   foldLight: string
 }
 
+const a11yOf = (bot: Bot, mascot: MascotState, line: string, time: string) =>
+  bot.kind === 'push'
+    ? `${bot.name}, ${MASCOT_LABEL[mascot]}`
+    : [`${bot.name}${T.botSuffix}`, MASCOT_SPOKEN[mascot], line, time].filter((p) => p !== '').join(', ')
+
 export const botRow = (bot: Bot, now: Date): BotRow => {
   const mascot = mascotOf(bot)
+  const readMascot = mascotOf({ ...bot, unread: false })
   const line = lineOf(bot)
   const time = rowTime(bot.lastActivityAt, now)
-  const push = bot.kind === 'push'
   const palette: Palette = paletteOf(bot.color ?? 'push')
   return {
     id: bot.id,
     name: bot.name,
-    push,
+    push: bot.kind === 'push',
     mascot,
     unreadDot: mascot === 'done',
+    readMascot,
+    readA11y: a11yOf(bot, readMascot, line, time),
     line,
     time,
-    a11y: push ? `${bot.name}, ${MASCOT_LABEL[mascot]}` : [`${bot.name}${T.botSuffix}`, MASCOT_SPOKEN[mascot], line, time].filter((p) => p !== '').join(', '),
+    a11y: a11yOf(bot, mascot, line, time),
     muted: bot.muted,
     revision: bot.revision,
     ...palette,

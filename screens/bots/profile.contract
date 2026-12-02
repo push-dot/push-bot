@@ -1,5 +1,6 @@
 use h2, h3, b1, b2, c1 from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
+use Toast from "../../components/toast.contract"
 use ProfileData, BotsData, Reply from "./shapes.contract"
 
 component BotProfile
@@ -8,18 +9,15 @@ component BotProfile
     active: bool
     back: action
     open: action
-  state mutedLocal = ""
-  state errTitle = ""
-  state errBody = ""
+  state toast = ""
   state webUrl = ""
   resource p = botProfile(id) as shape ProfileData else empty()
-  mutation patched as shape Reply refreshes p then afterPatch
+  // The switch and the color show the write at once (the data module's overlay); a failure shows the server's Bot and says why.
+  mutation patched as shape Reply queue refreshes p then afterPatch
   mutation removed as shape Reply then afterRemove
-  derive muted = mutedLocal != "" ? mutedLocal == "true" : p.muted
   task showRefresh when active key=active
     after(1, reload)
   action reload
-    mutedLocal = ""
     refresh p
   action openPosting
     webUrl = p.webUrl
@@ -28,18 +26,18 @@ component BotProfile
     if result == "failed"
       openURL(webUrl)
   action setNotify(on: bool)
-    mutedLocal = on ? "false" : "true"
     send patched = patchBot(p.id, p.revision, on ? "false" : "true", "")
   action afterPatch
     match patched
       case some(r)
         if not r.ok
-          mutedLocal = ""
-          errTitle = r.title
-          errBody = r.body
-          showModal("profile-error")
+          toast = r.title
       case none
-        errTitle = errTitle
+        toast = toast
+  action hideToast
+    toast = ""
+  task dismiss when toast != "" key=toast
+    after(2500, hideToast)
   action askDelete
     showModal("profile-delete")
   action confirmDelete
@@ -50,11 +48,9 @@ component BotProfile
         if r.ok
           back()
         else
-          errTitle = r.title
-          errBody = r.body
-          showModal("profile-error")
+          toast = r.title
       case none
-        errTitle = errTitle
+        toast = toast
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       column id="opener" change=opened display="none"
@@ -82,7 +78,7 @@ component BotProfile
                 if r.id == "notify"
                   row min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line"
                     text r.label class=b1 flex=1
-                    input type="checkbox" switch checked=(not muted) change=setNotify aria-label=r.label testId="notify-switch"
+                    input type="checkbox" switch checked=(not p.muted) change=setNotify aria-label=r.label testId="notify-switch"
                 else if r.id == "color"
                   link appearance="none" color="push.t1" text-align="left" href=path("botColor", p.id) testId="row-color" display="flex" flex-direction="row" min-height=56 align-items="center" gap=12 padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line" aria-label="Bot 색 바꾸기"
                     text r.label class=b1 flex=1
@@ -122,10 +118,8 @@ component BotProfile
           text "삭제"
         button commandfor="profile-delete" command="close"
           text "취소"
-      dialog id="profile-error" role="alertdialog" aria-label=errTitle
-        text errBody testId="profile-error-body"
-        button commandfor="profile-error" command="close" testId="profile-error-ok"
-          text "확인"
+      if toast != ""
+        Toast(message=toast)
 
 component BotCompanies
   resource data = bots() as shape BotsData else empty()
