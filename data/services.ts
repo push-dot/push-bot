@@ -25,12 +25,13 @@ export type ServiceDeps = {
   baseUrl: string
   fetch: FetchLike
   now: () => number
+  uuid?: () => string
 }
 
-export const createServices = ({ store, baseUrl, fetch: fetchFn, now }: ServiceDeps) => {
+export const createServices = ({ store, baseUrl, fetch: fetchFn, now, uuid }: ServiceDeps) => {
   const sessions = createSessionStore(store)
   const refresh = createRefresher({ sessions, exchange: createExchange(baseUrl, fetchFn), now })
-  const api = createApiClient({ baseUrl, fetch: fetchFn, sessions, refresh, now })
+  const api = createApiClient({ baseUrl, fetch: fetchFn, sessions, refresh, now, uuid })
   const entry = createEntry({ api, auth: createAuthApi(api), sessions, invites: createInviteStore(store), now })
   const me = createMeApi({ api, sessions, now, pushToken: () => pushTokenOf(store) })
   return { sessions, api, entry, bots: createBotsApi(api), me }
