@@ -171,3 +171,11 @@ test "a result card's share reads the document and exports its PDF; a failed exp
   tap "a2ui-document-share"
   clock data
   expect text "chat-action-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+
+test "a job card opens its posting in the Push app"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "공고 찾아 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "paper", "surfaceId": "00000000-0000-4000-8000-0000000051d0", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "components": [{"id": "root", "component": "PushJobCard", "postingId": "p1", "company": "토스", "title": "서버 개발자", "bookmarked": false}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "path": "/", "value": {}}}], "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  tap "a2ui-root"
+  clock data
+  expect sent chatPostingLink.0 == "p1"

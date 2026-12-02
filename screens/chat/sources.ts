@@ -6,6 +6,7 @@ import { changeState, undoChange } from '../../data/api/profile-changes'
 import { createQuickStartApi } from '../../data/api/quick-start'
 import { attachmentStage } from '../../data/attachments'
 import { createChatSessions } from '../../data/chat-session'
+import { postingLinks } from '../../data/links'
 import { createQuickStarts, loadMentionGroups } from '../../data/quick-start'
 import { servicesFor } from '../../data/runtime'
 import type { ModelEdit } from '../../domain/a2ui'
@@ -125,6 +126,10 @@ export const chatSources = {
     const reply = refusalReply('chat', file)
     if (reply.ok) attachmentStage.stage(botId, { kind: 'picked', id: 'file', title: name, file })
     return Promise.resolve(reply)
+  },
+  chatPostingLink: ([postingId]): Promise<Result<'chatPostingLink'>> => {
+    const { app, web } = postingLinks(postingId)
+    return Promise.resolve({ appUrl: app, webUrl: web })
   },
   chatOpenReview: ([botId, lines]): Promise<Result<'chatOpenReview'>> => {
     reviews.set(botId, lines)

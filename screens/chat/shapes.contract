@@ -172,6 +172,11 @@ shape MentionView
 shape Mentioned
   draft: string
 
+// Where a posting opens: the Push app, else its web page (data/links.ts).
+shape PostingLink
+  appUrl: string
+  webUrl: string
+
 // The review sheet (domain/chat/review.ts): a diff's lines, read as rows.
 shape ReviewLine
   sign: string
