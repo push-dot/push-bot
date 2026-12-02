@@ -19,6 +19,7 @@ shape Block
   lines: Line[]
   head: string[]
   rows: TableRow[]
+  widths: string[]
 
 shape SourceLink
   key: string
@@ -54,6 +55,9 @@ shape ChatView
   stopError: string
   elapsed: number
   consent: bool
+  awaiting: bool
+  creditsOut: bool
+  failed: bool
 
 shape OlderView
   rows: ChatRow[]
@@ -92,6 +96,12 @@ shape Done
 
 shape ConsentState
   off: bool
+
+// fo-mobile CreditBanner (domain/chat/credits.ts): shown when `spent` or the thread's last message was refused for credits.
+shape CreditBanner
+  spent: bool
+  text: string
+  label: string
 
 shape MarkedView
   rows: ChatRow[]

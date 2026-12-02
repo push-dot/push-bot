@@ -9,7 +9,7 @@ import { createChatSessions } from '../../data/chat-session'
 import { createQuickStarts, mentionItems } from '../../data/quick-start'
 import { servicesFor } from '../../data/runtime'
 import type { ModelEdit } from '../../domain/a2ui'
-import { headerOf, REVIEW_COPY, type ReviewLine, reviewView } from '../../domain/chat'
+import { creditBanner, headerOf, REVIEW_COPY, type ReviewLine, reviewView } from '../../domain/chat'
 import { TRY_LATER } from '../../domain/files'
 import { filterMentions, insertMention, mentionEmpty, mentionQuery, quickStartsFor } from '../../domain/quick-start'
 
@@ -82,6 +82,13 @@ export const chatSources = {
   chatClear: ([botId], store): Promise<Result<'chatClear'>> => chatsOf(store).clear(botId),
   chatMarked: ([botId, query, want, ordinal], store): Promise<Result<'chatMarked'>> => chatsOf(store).marked(botId, query, want, ordinal),
   chatGrant: async ([botId], store): Promise<Result<'chatGrant'>> => ({ ok: await chatsOf(store).grant(botId) }),
+  // fo-mobile useChatLimit: the plan and its credits, read again when the chat shows or a send is refused for credits.
+  chatCredits: async ([_botId, _refused, _active], store): Promise<Result<'chatCredits'>> =>
+    creditBanner(
+      await servicesFor(store)
+        .me.billing()
+        .catch(() => null),
+    ),
   chatConsent: async ([_botId, _step], store): Promise<Result<'chatConsent'>> => ({ off: await chatsOf(store).consentOff() }),
   chatMatches: ([botId, q], store): Promise<Result<'chatMatches'>> => findInChat(servicesFor(store).api, botId, q),
   chatStaged: ([botId, _step]): Promise<Result<'chatStaged'>> =>

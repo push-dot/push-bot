@@ -40,7 +40,7 @@ fo-mobile은 네이티브 모듈이 필요한 dev client라 web으로 띄울 수
 | Bot 말풍선 | `colors.fill`, 패딩 11/15, 20 · 왼쪽 아래 6, 블록 간격 6, 최대 폭 88% | `push.fill`, 같은 패딩·모서리, `gap=6`, `max-width="88%"` |
 | 블록 | `splitBotText`: 제목(`h3` 700 / `b2` 600), 문단 `b1`, 목록 점 6·간격 13, 번호 목록, `>` 보조 줄 14/20 `t3`, 링크 줄 밑줄 | `domain/chat/bot-text.ts` 가 같은 정규식으로 나눠요. 크기·색 같음 |
 | 인라인 | `**굵게**` 700, `[이름](/경로)` `ac` 600 | 같음(`text` 안의 `text` 런, 링크는 `href`) |
-| 표 | `MdTable`: 머리 `c1` 600 `t3`, 본문 14/20, 행 세로 6, 열 오른쪽 14, 행 사이 `line` 1px, 마지막 행 선 없음 | 같은 값. HTML `table` 로 그려 열 폭은 내용대로예요(fo-mobile `tableColumns` 의 폭 나누기는 옮기지 않았어요) |
+| 표 | `MdTable`: 머리 `c1` 600 `t3`, 본문 14/20, 행 세로 6, 열 오른쪽 14, 행 사이 `line` 1px, 마지막 행 선 없음 | 같은 값. 열 폭은 fo-mobile `tableColumns` 를 옮긴 `domain/chat/table-columns.ts` 가 나눠요(아래 "크레딧 배너·불빛·자료 읽기·기다림·표 열 폭" 절) |
 | 출처 | `출처:` 14/20 `t2`, 제목 14/20 밑줄, 가로 10·세로 6 | 같음. 누르면 `/materials/:kind/:id` |
 | 알림·오류 | 중지 문구 `stopResumable`/`stopDropped`, 오류 코드별 문구, 실패한 도구 줄 | 같은 문구(`domain/chat/thread.ts`) |
 | 상태 줄 | 마스코트 24, 간격 10, 최소 높이 40, `b2` 600 `t2`(도움 요청은 `orange`), 대기열 `· 앞에 작업 N개` | 같음. 마스코트는 상태(`think`/`work`/`idle`/`help`)대로 움직여요 |
@@ -61,7 +61,6 @@ fo-mobile은 네이티브 모듈이 필요한 dev client라 web으로 띄울 수
 |---|---|
 | A2UI 카드 | `SurfaceRow` 가 `components/a2ui` 의 `A2uiSurface` 로 그려요. 답은 fo-mobile 처럼 누르는 즉시 닫고, 202 면 따라가고, 거절이면 다시 열고 오류 항목을 보여 줘요(`components/a2ui/README.md`). 카드의 로컬 동작은 `send`, `openPlan`, `openDocument`, `openReview`(검토 시트), `share`(문서 PDF 공유)를 처리해요 |
 | 빠른 시작, @멘션 | 계획서 M6(W6-1). `@` 버튼과 "빠른 시작" 줄은 자리만 있어요. 파일·결과 파일·문서 검토·되돌리기는 아래 "파일과 문서 검토" 절이에요 |
-| 머리 불빛(읽지 않음·실패) | 이번 범위 밖이에요 |
 | 첨부 칩이 사용자 말풍선에 남는 것 | `ChatItem` 의 `user` 에 첨부가 없어서 입력창 위 칩까지만 보여요 |
 | 이어받기 횟수 | fo-mobile은 한 번 다시 붙고 transport가 이어요. 여기는 #4에서 정한 1·2·4초 3회예요 |
 | A2UI 답하기 | M5 범위예요 |
@@ -235,3 +234,35 @@ web 화면 테스트는 `pick` 으로 파일 선택을 대신하고, 공유 시�
 - [ ] 자료함 빈 목록 버튼과 `+` → `서류 올리기` → `서류 가져오기` → 파일에서 고르기 → 올린 뒤 목록에 나타나요
 - [ ] diff 카드의 전체 보기가 검토 시트를 모달로 열고 닫기로 채팅에 돌아와요
 - [ ] 되돌리기 → 허브 프로필이 바뀐 값에서 이전 값으로 돌아와요
+
+## 크레딧 배너·불빛·자료 읽기·기다림·표 열 폭
+
+fo-mobile `9d2047a4` 의 `features/chat` 에서 옮겼어요(차이 조사 표 2·6·12·20번).
+
+| 항목 | fo-mobile (파일) | push-bot |
+|---|---|---|
+| 배너가 뜨는 때 | `hooks.ts useChatLimit`: 마지막 항목이 `FEATURE_DISABLED`·`INSUFFICIENT_CREDITS` 오류거나 `credits.used >= credits.total` | `threadOf` 의 `creditsOut`(마지막 항목) 또는 `chatCredits` 가 읽은 `GET billing` 의 `spentMicroCredits >= monthlyMicroCredits`. 채팅이 다시 보이거나 거절될 때 다시 읽어요 |
+| 배너 문구 | `header-state.ts creditBanner`: `사용량을 모두 썼어요`, 플랜이 FREE·PRO면 둘째 줄 `n월 n일에 채워져요`, 플랜을 모르면 첫 줄만 | `domain/chat/credits.ts creditBanner` 가 같은 규칙. `GET billing` 이 실패하면 첫 줄만 |
+| 배너 버튼 | FREE·PRO `플랜 업그레이드` → 플랜 화면, ULTRA `크레딧 구매` → 결제. `paymentsEnabled === false` 면 버튼 없음 | 같은 글자와 조건. 둘 다 `/me/plan` 으로 가요(앱 안 결제가 아직 없어서, 아래 "다른 곳") |
+| 배너 모양 | `CREDIT_BANNER_LAYOUT`: 가로 여백 16, 아래 7, `bg2`, 모서리 18, 패딩 10/10/14, 간격 10, `alert` 20 `t2`, 글자 `c1` 14/20, 버튼 높이 36·가로 14·모서리 18·`t1` 바탕에 `bg` 글자 700 | `CreditBannerView` 가 같은 값, `role="alert"` |
+| 배너가 있을 때 입력창 | `ComposerArea disabled`: 입력 막음, @ 목록 닫음 | `textarea disabled`, 보내기 막음, @ 목록 닫음 |
+| 사용량 오류 줄 | `errorView` 가 `hidden`: 스레드에 그리지 않아요 | 같음(`rowOf` 가 그 오류에 줄을 만들지 않아요) |
+| 머리 불빛 | `headerLightOf`: 크레딧 소진 `limit`, 실패한 턴이나 카드를 기다림 `error`, 끝에서 벗어난 동안 온 봇 말 `new`. `HeaderLamp`: 마스코트 오른쪽 위 -5, `bg` 링 15, 불빛 11, `new` 는 `green`, 나머지 `red`, 빛 8 | `lightOf` 가 같은 순서. `turnFailed` 는 마지막 사용자 말 뒤의 오류(업로드·`QUEUE_BUSY` 빼고)·실패한 도구·멈춤이 아닌 알림. 기다림은 실행 중 `waitingOn`, 카드에서 끝난 `awaiting`. 모양 값 같음 |
+| `FILES_READ_OFF` | `entries/read-off.tsx`: 봇 말풍선 안에 `READ_OFF_TEXT`(b1), 위 12 띄워 `Button sm secondary` 둘(`bg` 바탕), 간격 8. `서류 첨부` → 자료 고르기, `설정 열기` → 설정 | `ReadOffBubble`: 같은 글자와 값(버튼 높이 40·가로 14·`c1` 14 700, `radiusButtonSmIos`). `서류 첨부` → 자료함(입력창 `+` 의 `자료함에서 첨부` 와 같은 곳), `설정 열기` → `/me/settings` |
+| 기다리는 카드 줄 | `bot-chat-above.tsx`: `awaiting` 이면 입력창 위에 `확인을 기다리고 있어요`(approval)·`답을 기다리고 있어요`(choice), 마스코트 `help`, 글자 `orange`, 줄이 뜬 때부터 초 | `statusOf` 가 같은 글자, 상태 줄이 `awaiting` 일 때도 떠요. 꼬리 초는 0부터 세요 |
+| 표 열 폭 | `table-columns.ts tableColumns` + `textWidth`(글꼴 폭 표, 넓은 글자 0.92em, 자간 -0.02em): 들어가면 내용 폭과 마지막 열이 나머지, 넘치면 비율로 나누되 가장 긴 낱말보다 좁히지 않아요 | `domain/chat/table-columns.ts` 가 같은 표와 계산. Contract 에는 글자 폭을 재는 수단이 없어서 390pt 화면의 표 폭 278pt 로 계산한 비율(%)을 `th`·`td` `width` 로 줘요 |
+
+### 다른 곳
+
+| 곳 | 이유 |
+|---|---|
+| `크레딧 구매` | fo-mobile 은 앱 안 결제(`purchase.buyCredits`)예요. push-bot 은 결제가 없어서 플랜 화면으로 보내요(작업 지시) |
+| 플랜·설정이 열리는 탭 | `open(path(...))` 는 채팅 위에 화면을 쌓아요. fo-mobile `router.push` 처럼 뒤로 가면 채팅으로 돌아와요 |
+| `설정 열기` | 나 › 설정에 `내 자료 읽기 허용` 행이 아직 없어요(차이 4번, 다른 작업). 그 행이 생기면 같은 `/me/settings` 에서 보여요 |
+| 표 열 폭 비율 | 390pt 보다 넓거나 좁은 화면에서는 fo-mobile 처럼 다시 재지 않고 같은 비율을 써요 |
+
+| 스크린샷 | 라이트 | 다크 |
+|---|---|---|
+| 크레딧 배너·불빛 `limit` | ![](chat/light-credit-banner.png) | ![](chat/dark-credit-banner.png) |
+| 자료 읽기 꺼짐·불빛 `error` | ![](chat/light-read-off.png) | ![](chat/dark-read-off.png) |
+| 기다리는 카드 줄, 표 열 폭 | ![](chat/light-awaiting-table.png) | ![](chat/dark-awaiting-table.png) |

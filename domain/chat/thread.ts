@@ -2,11 +2,11 @@ import { type ModelEdit, type SurfaceView, surfaceView } from '../a2ui/view'
 import { UPLOAD_COPY } from '../files'
 import { type Block, type Line, splitBotText } from './bot-text'
 import { STREAM_ERROR, UPLOAD_ERROR } from './constants'
-import type { Attachment, ChatItem, ChatState, RunNotice } from './types'
+import type { Attachment, Awaiting, ChatItem, ChatState, RunNotice } from './types'
 
 // The view's picture of a chat: one row shape for every kind, so a Contract `for` draws the thread from one list.
 
-export type RowKind = 'user' | 'bot' | 'notice' | 'surface' | 'file' | 'queued'
+export type RowKind = 'user' | 'bot' | 'notice' | 'readOff' | 'surface' | 'file' | 'queued'
 
 export type SourceLink = { key: string; title: string; path: string }
 
@@ -62,6 +62,12 @@ export type ThreadView = {
   answerable: string
   /** The newest result surface: only it may send 내 서류에 저장해 줘. */
   newestResult: string
+  /** The run ended on a card the person must answer (fo-mobile `awaiting`): the status line asks for it. */
+  awaiting: boolean
+  /** The newest message was refused for spent credits (fo-mobile useChatLimit `refused`). */
+  creditsOut: boolean
+  /** The newest turn failed, or the run waits on the person: the header lamp goes red (fo-mobile turnFailed, `attention`). */
+  failed: boolean
 }
 
 export const COPY = {
@@ -76,6 +82,17 @@ const SECONDS_PER_MINUTE = 60
 
 const USAGE_BODY = '이번 달 사용량을 모두 썼어요.'
 
+// fo-mobile USAGE_EXHAUSTED_CODES: the credit banner says it, so the thread draws no line for them (entries.ts errorView).
+const USAGE_EXHAUSTED = new Set(['FEATURE_DISABLED', 'INSUFFICIENT_CREDITS'])
+
+export const READ_OFF_CODE = 'FILES_READ_OFF'
+
+// fo-mobile READ_OFF_TEXT: the line over 서류 첨부 and 설정 열기.
+export const READ_OFF_TEXT = '내 자료 읽기가 꺼져 있어서 마이 › 서류와 북마크 공고를 읽을 수 없어요. 서류를 직접 첨부하거나, 설정에서 내 자료 읽기를 켜 주세요.'
+
+/** fo-mobile AWAITING_TEXT: the status line while a card waits on the person. */
+export const AWAITING_TEXT: Record<Awaiting, string> = { approval: '확인을 기다리고 있어요', choice: '답을 기다리고 있어요' }
+
 const ERROR_TEXT: Record<string, string> = {
   FEATURE_DISABLED: USAGE_BODY,
   INSUFFICIENT_CREDITS: USAGE_BODY,
@@ -84,6 +101,7 @@ const ERROR_TEXT: Record<string, string> = {
   APPROVAL_ALREADY_RESOLVED: '이미 답한 요청이에요.',
   APPROVAL_EXPIRED: '시간이 지나서 답할 수 없어요. 다시 보내 주세요.',
   NOT_CONFIGURED: '지금은 Bot을 쓸 수 없어요. 잠시 뒤에 다시 해 주세요.',
+  [READ_OFF_CODE]: READ_OFF_TEXT,
   // fo-mobile UPLOAD_ERROR_TEXT, and its words for a file push-be refuses or finds too large.
   [UPLOAD_ERROR.failed]: `${UPLOAD_COPY.failed.title}. ${UPLOAD_COPY.failed.body}`,
   [UPLOAD_ERROR.rejected]: `${UPLOAD_COPY.rejected.title}. ${UPLOAD_COPY.rejected.chat}`,
@@ -165,6 +183,8 @@ const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
     case 'tool':
       return item.state === 'err' && item.error ? row(item.id, 'notice', { text: item.error }) : null
     case 'error':
+      if (USAGE_EXHAUSTED.has(item.code)) return null
+      if (item.code === READ_OFF_CODE) return row(item.id, 'readOff', { text: READ_OFF_TEXT })
       return row(item.id, 'notice', { text: errorText(item.code, item.details) })
     case 'surface': {
       const messages = JSON.stringify(item.messages)
@@ -181,7 +201,7 @@ const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
 export const rowsOf = (items: readonly ChatItem[], ctx: CardContext = STILL): ChatRow[] => items.flatMap((i) => rowOf(i, ctx) ?? [])
 
 const statusOf = (s: ChatState): { status: string; mascot: Mascot } => {
-  if (s.run.phase === 'awaiting') return { status: '', mascot: 'help' }
+  if (s.run.phase === 'awaiting') return { status: AWAITING_TEXT[s.run.awaiting], mascot: 'help' }
   if (s.run.phase !== 'running') return { status: '', mascot: 'idle' }
   const st = s.run.status
   if (s.run.waitingOn !== null) return { status: st?.text ?? '', mascot: 'help' }
@@ -192,7 +212,26 @@ const statusOf = (s: ChatState): { status: string; mascot: Mascot } => {
 
 const MS_PER_SECOND = 1_000
 
-const elapsedOf = (s: ChatState, now: number) => (s.run.phase === 'running' ? Math.max(0, Math.floor((now - s.run.startedAt) / MS_PER_SECOND)) : -1)
+// A waiting card counts from when the line shows (fo-mobile AwaitingRow `since`), so its base stays 0.
+const elapsedOf = (s: ChatState, now: number) =>
+  s.run.phase === 'running' ? Math.max(0, Math.floor((now - s.run.startedAt) / MS_PER_SECOND)) : s.run.phase === 'awaiting' ? 0 : -1
+
+const UNCOUNTED_ERRORS = new Set<string>([...Object.values(UPLOAD_ERROR), QUEUE_BUSY])
+
+const failedItem = (item: ChatItem) =>
+  item.type === 'error'
+    ? !UNCOUNTED_ERRORS.has(item.code)
+    : item.type === 'tool'
+      ? item.state === 'err' && !!item.error
+      : item.type === 'notice' && item.notice.kind !== 'stopped'
+
+/** fo-mobile turnFailed: something after the person's last message went wrong. */
+export const turnFailed = (items: readonly ChatItem[]) => items.slice(items.map((item) => item.type).lastIndexOf('user') + 1).some(failedItem)
+
+const creditsRefused = (items: readonly ChatItem[]) => {
+  const last = items.at(-1)
+  return last?.type === 'error' && USAGE_EXHAUSTED.has(last.code)
+}
 
 export const threadOf = (s: ChatState, now: number, edits: CardContext['edits'] = STILL.edits): ThreadView => {
   const link = s.link
@@ -208,5 +247,9 @@ export const threadOf = (s: ChatState, now: number, edits: CardContext['edits'] 
     elapsed: elapsedOf(s, now),
     answerable,
     newestResult,
+    awaiting: s.run.phase === 'awaiting',
+    creditsOut: creditsRefused(s.items),
+    // fo-mobile `waiting`: the card a run waits on, kept when it ends on that card.
+    failed: turnFailed(s.items) || (s.run.phase === 'running' && s.run.waitingOn !== null) || (s.run.phase === 'awaiting' && s.run.surfaceId !== null),
   }
 }
