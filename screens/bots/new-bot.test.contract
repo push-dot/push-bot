@@ -21,7 +21,7 @@ test "a posting search picks a posting and creates a Bot that opens its chat"
   tap "new-create"
   clock data
   clock settle
-  expect tree has "todo-chat"
+  expect tree has "chat"
 
 test "a pasted link shows its posting, and a link that is no posting says so"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -58,7 +58,7 @@ test "a posting that already has a Bot opens that Bot"
   clock data
   tap "posting-p-old"
   clock settle
-  expect tree has "todo-chat"
+  expect tree has "chat"
 
 test "hitting the Bot limit shows the plans, then deleting a Bot makes room"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

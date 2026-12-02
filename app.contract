@@ -91,9 +91,9 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(ownsChat(e.name) ? "none" : "auto") position="absolute" inset=0 display="flex" flex-direction="column"
                   if ownsChat(e.name)
-                    ChatScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged)
+                    ChatScreens(route=e.name, botId=e.params.botId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, active=(top(nav).name == e.name))
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, toPlan=toPlan)
                   else if ownsMaterials(e.name)

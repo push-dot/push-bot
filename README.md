@@ -57,6 +57,7 @@ data/
   auth/                 세션 저장, 단일 비행 갱신, refresh 요청
   stream/exact-stream.ts  exactStream 이벤트 → open/data/close 신호
   stream/chat-stream.ts   신호 → domain/chat 액션 (chatActionOf)
+  chat-session.ts       봇마다 채팅 상태: 대화 기록, 송신·따라가기·이어받기 스트림, 중지, 지우기 (docs/screens/chat.md)
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
 scripts/                Exact 고정·갱신, 계약·토큰 동기화

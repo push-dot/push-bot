@@ -1,0 +1,81 @@
+// The view's side of domain/chat/thread.ts and data/chat-session.ts: the data module answers these exactly.
+shape Part
+  text: string
+  bold: bool
+  route: string
+
+shape Line
+  parts: Part[]
+
+shape TableRow
+  cells: Line[]
+
+shape Block
+  kind: string
+  level: number
+  route: string
+  lines: Line[]
+  head: string[]
+  rows: TableRow[]
+
+shape SourceLink
+  key: string
+  title: string
+  path: string
+
+shape ChatRow
+  id: string
+  kind: string
+  text: string
+  blocks: Block[]
+  sources: SourceLink[]
+  surfaceKind: string
+  url: string
+
+shape ChatView
+  rows: ChatRow[]
+  running: bool
+  status: string
+  mascot: string
+  link: string
+  delayMs: number
+  refresh: bool
+  version: number
+  sending: bool
+  flushable: bool
+  stopError: string
+
+shape OlderView
+  rows: ChatRow[]
+  hasMore: bool
+  focusId: string
+
+shape ChatHeader
+  name: string
+  kind: string
+  body: string
+  foldDark: string
+  foldLight: string
+  placeholder: string
+  clearTitle: string
+  deleteTitle: string
+  greeting: string
+
+shape Match
+  messageId: string
+  turnId: string
+  at: string
+
+shape Matches
+  total: number
+  items: Match[]
+
+shape StagedItem
+  key: string
+  title: string
+
+shape Staged
+  items: StagedItem[]
+
+shape Done
+  ok: bool

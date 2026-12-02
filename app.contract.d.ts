@@ -14,6 +14,16 @@
 //   botSchedules: (args: [string]) => SchedulesData
 //   botSearch: (args: [string]) => SearchData
 //   bots: (args: []) => BotsData
+//   chatBot: (args: [string]) => ChatHeader
+//   chatClear: (args: [string]) => ChatView
+//   chatFlush: (args: [string]) => ChatView
+//   chatMatches: (args: [string, string]) => Matches
+//   chatOlder: (args: [string, number, number, string]) => OlderView
+//   chatSend: (args: [string, string]) => ChatView
+//   chatStaged: (args: [string, number]) => Staged
+//   chatStop: (args: [string]) => ChatView
+//   chatThread: (args: [string, number]) => ChatView
+//   chatUnstage: (args: [string, string]) => Done__shapes
 //   createBot: (args: [string, string]) => CreateReply
 //   createSchedule: (args: [string, string, string, number, number]) => Reply
 //   deleteBot: (args: [string]) => Reply
@@ -84,6 +94,20 @@
 //   PostingRowView = { postingId: string; company: string; title: string; meta: string; line: string; host: string }
 //   NewSearchData = { loaded: boolean; failed: boolean; isLink: boolean; linkStatus: string; link: PostingRowView; rows: PostingRowView[]; empty: boolean }
 //   CreateReply = { ok: boolean; code: string; title: string; body: string; botId: string }
+//   Part = { text: string; bold: boolean; route: string }
+//   Line = { parts: Part[] }
+//   TableRow = { cells: Line[] }
+//   Block = { kind: string; level: number; route: string; lines: Line[]; head: string[]; rows: TableRow[] }
+//   SourceLink = { key: string; title: string; path: string }
+//   ChatRow = { id: string; kind: string; text: string; blocks: Block[]; sources: SourceLink[]; surfaceKind: string; url: string }
+//   ChatView = { rows: ChatRow[]; running: boolean; status: string; mascot: string; link: string; delayMs: number; refresh: boolean; version: number; sending: boolean; flushable: boolean; stopError: string }
+//   OlderView = { rows: ChatRow[]; hasMore: boolean; focusId: string }
+//   ChatHeader = { name: string; kind: string; body: string; foldDark: string; foldLight: string; placeholder: string; clearTitle: string; deleteTitle: string; greeting: string }
+//   Match = { messageId: string; turnId: string; at: string }
+//   Matches = { total: number; items: Match[] }
+//   StagedItem = { key: string; title: string }
+//   Staged = { items: StagedItem[] }
+//   Done__shapes = { ok: boolean }
 //   Reply__home = { ok: boolean; error: string }
 //   MoreDone = { ok: boolean }
 //   MaterialRow = { key: string; type: string; section: string; count: number; kind: string; id: string; title: string; sub: string; askTitle: string; done: string }
@@ -401,123 +425,157 @@ type T43 = { "postingId": T0; "company": T0; "title": T0; "meta": T0; "line": T0
 type T44 = T43[];
 type T45 = { "loaded": T2; "failed": T2; "isLink": T2; "linkStatus": T0; "link": T43; "rows": T44; "empty": T2; };
 type T46 = { "ok": T2; "code": T0; "title": T0; "body": T0; "botId": T0; };
-type T47 = { "ok": T2; "error": T0; };
-type T48 = { "ok": T2; };
-type T49 = { "key": T0; "type": T0; "section": T0; "count": T4; "kind": T0; "id": T0; "title": T0; "sub": T0; "askTitle": T0; "done": T0; };
+type T47 = { "text": T0; "bold": T2; "route": T0; };
+type T48 = T47[];
+type T49 = { "parts": T48; };
 type T50 = T49[];
-type T51 = { "state": T0; "title": T0; "body": T0; "action": T0; "actionLabel": T0; "tab": T0; "q": T0; "appUrl": T0; "webUrl": T0; "hasMore": T2; "rows": T50; };
-type T52 = { "label": T0; "value": T0; };
-type T53 = T52[];
-type T54 = { "found": T2; "kind": T0; "id": T0; "title": T0; "openLabel": T0; "openUrl": T0; "openAppUrl": T0; "facts": T53; };
-type T55 = { "ok": T2; "error": T0; };
-type T56 = { "full": T0; "kind": T0; "valid": T2; };
-type T57 = { "id": T0; "name": T0; "kind": T0; "color": T0; "body": T0; "foldDark": T0; "foldLight": T0; };
-type T58 = { "ok": T2; "error": T0; };
-type T59 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T2; "label": T0; "appUrl": T0; "webUrl": T0; };
-type T60 = T59[];
-type T61 = { "epoch": T4; "rows": T60; "total": T4; "hasMore": T2; "jobsAppUrl": T0; "jobsWebUrl": T0; };
-type T62 = { "ok": T2; };
-type T63 = { "key": T0; "label": T0; };
-type T64 = T63[];
-type T65 = { "name": T0; "initial": T0; "role": T0; "tenure": T0; "plan": T0; "usage": T0; "toneKey": T0; "accessKey": T0; "toneOptions": T64; "accessOptions": T64; "memories": T0; };
-type T66 = { "ok": T2; "error": T0; };
-type T67 = { "name": T0; "percent": T0; };
-type T68 = T67[];
-type T69 = { "plan": T0; "hasUsage": T2; "percent": T4; "percentText": T0; "planLine": T0; "refill": T0; "bots": T68; };
-type T70 = { "key": T0; "price": T0; "badge": T0; "current": T2; "features": T8; };
-type T71 = T70[];
-type T72 = { "header": T0; "cards": T71; };
-type T73 = { "id": T0; "text": T0; "ago": T0; };
-type T74 = T73[];
-type T75 = { "loaded": T2; "items": T74; };
-type T76 = { "role": T0; "company": T0; "period": T0; };
-type T77 = { "company": T0; "role": T0; "start": T0; "end": T0; "current": T2; "description": T0; };
-type T78 = T76[];
-type T79 = T77[];
-type T80 = { "loaded": T2; "name": T0; "initial": T0; "headline": T0; "tenure": T0; "tenureYears": T0; "intro": T0; "skills": T8; "skillsText": T0; "careers": T78; "careerDrafts": T79; };
-type T81 = { "code": T0; "url": T0; "used": T2; };
+type T51 = { "cells": T50; };
+type T52 = T51[];
+type T53 = { "kind": T0; "level": T4; "route": T0; "lines": T50; "head": T8; "rows": T52; };
+type T54 = { "key": T0; "title": T0; "path": T0; };
+type T55 = T53[];
+type T56 = T54[];
+type T57 = { "id": T0; "kind": T0; "text": T0; "blocks": T55; "sources": T56; "surfaceKind": T0; "url": T0; };
+type T58 = T57[];
+type T59 = { "rows": T58; "running": T2; "status": T0; "mascot": T0; "link": T0; "delayMs": T4; "refresh": T2; "version": T4; "sending": T2; "flushable": T2; "stopError": T0; };
+type T60 = { "rows": T58; "hasMore": T2; "focusId": T0; };
+type T61 = { "name": T0; "kind": T0; "body": T0; "foldDark": T0; "foldLight": T0; "placeholder": T0; "clearTitle": T0; "deleteTitle": T0; "greeting": T0; };
+type T62 = { "messageId": T0; "turnId": T0; "at": T0; };
+type T63 = T62[];
+type T64 = { "total": T4; "items": T63; };
+type T65 = { "key": T0; "title": T0; };
+type T66 = T65[];
+type T67 = { "items": T66; };
+type T68 = { "ok": T2; };
+type T69 = { "ok": T2; "error": T0; };
+type T70 = { "ok": T2; };
+type T71 = { "key": T0; "type": T0; "section": T0; "count": T4; "kind": T0; "id": T0; "title": T0; "sub": T0; "askTitle": T0; "done": T0; };
+type T72 = T71[];
+type T73 = { "state": T0; "title": T0; "body": T0; "action": T0; "actionLabel": T0; "tab": T0; "q": T0; "appUrl": T0; "webUrl": T0; "hasMore": T2; "rows": T72; };
+type T74 = { "label": T0; "value": T0; };
+type T75 = T74[];
+type T76 = { "found": T2; "kind": T0; "id": T0; "title": T0; "openLabel": T0; "openUrl": T0; "openAppUrl": T0; "facts": T75; };
+type T77 = { "ok": T2; "error": T0; };
+type T78 = { "full": T0; "kind": T0; "valid": T2; };
+type T79 = { "id": T0; "name": T0; "kind": T0; "color": T0; "body": T0; "foldDark": T0; "foldLight": T0; };
+type T80 = { "ok": T2; "error": T0; };
+type T81 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T2; "label": T0; "appUrl": T0; "webUrl": T0; };
 type T82 = T81[];
-type T83 = { "loaded": T2; "admitted": T2; "left": T4; "leftText": T0; "links": T82; };
-type T84 = { "ok": T2; "error": T0; "url": T0; };
-type T85 = { "key": T0; "label": T0; "sub": T0; "on": T2; };
+type T83 = { "epoch": T4; "rows": T82; "total": T4; "hasMore": T2; "jobsAppUrl": T0; "jobsWebUrl": T0; };
+type T84 = { "ok": T2; };
+type T85 = { "key": T0; "label": T0; };
 type T86 = T85[];
-type T87 = { "loaded": T2; "notifications": T86; };
-type T88 = { "botId": T0; "kind": T0; "id": T0; "section": T0; "code": T0; };
-type T89 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T88; "fragment": T0; };
+type T87 = { "name": T0; "initial": T0; "role": T0; "tenure": T0; "plan": T0; "usage": T0; "toneKey": T0; "accessKey": T0; "toneOptions": T86; "accessOptions": T86; "memories": T0; };
+type T88 = { "ok": T2; "error": T0; };
+type T89 = { "name": T0; "percent": T0; };
 type T90 = T89[];
-type T91 = { "name": T0; "stack": T90; };
-type T92 = T91[];
-type T93 = { "tab": T0; "tabs": T92; "next": T4; };
-type T94 = T57[];
-type T95 = T7 | null;
-type T96 = T29 | null;
-type T97 = T46 | null;
-type T98 = T48 | null;
-type T99 = T47 | null;
-type T100 = T55 | null;
-type T101 = T58 | null;
-type T102 = T62 | null;
-type T103 = T66 | null;
-type T104 = T84 | null;
-type T105 = T5 | null;
-type T106 = T6 | null;
-type T107 = T23 | null;
+type T91 = { "plan": T0; "hasUsage": T2; "percent": T4; "percentText": T0; "planLine": T0; "refill": T0; "bots": T90; };
+type T92 = { "key": T0; "price": T0; "badge": T0; "current": T2; "features": T8; };
+type T93 = T92[];
+type T94 = { "header": T0; "cards": T93; };
+type T95 = { "id": T0; "text": T0; "ago": T0; };
+type T96 = T95[];
+type T97 = { "loaded": T2; "items": T96; };
+type T98 = { "role": T0; "company": T0; "period": T0; };
+type T99 = { "company": T0; "role": T0; "start": T0; "end": T0; "current": T2; "description": T0; };
+type T100 = T98[];
+type T101 = T99[];
+type T102 = { "loaded": T2; "name": T0; "initial": T0; "headline": T0; "tenure": T0; "tenureYears": T0; "intro": T0; "skills": T8; "skillsText": T0; "careers": T100; "careerDrafts": T101; };
+type T103 = { "code": T0; "url": T0; "used": T2; };
+type T104 = T103[];
+type T105 = { "loaded": T2; "admitted": T2; "left": T4; "leftText": T0; "links": T104; };
+type T106 = { "ok": T2; "error": T0; "url": T0; };
+type T107 = { "key": T0; "label": T0; "sub": T0; "on": T2; };
+type T108 = T107[];
+type T109 = { "loaded": T2; "notifications": T108; };
+type T110 = { "botId": T0; "kind": T0; "id": T0; "section": T0; "code": T0; };
+type T111 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T110; "fragment": T0; };
+type T112 = T111[];
+type T113 = { "name": T0; "stack": T112; };
+type T114 = T113[];
+type T115 = { "tab": T0; "tabs": T114; "next": T4; };
+type T116 = T79[];
+type T117 = T7 | null;
+type T118 = T59 | null;
+type T119 = T29 | null;
+type T120 = T68 | null;
+type T121 = T46 | null;
+type T122 = T70 | null;
+type T123 = T69 | null;
+type T124 = T77 | null;
+type T125 = T80 | null;
+type T126 = T84 | null;
+type T127 = T88 | null;
+type T128 = T106 | null;
+type T129 = T5 | null;
+type T130 = T6 | null;
+type T131 = T23 | null;
 export type AccessKind = "signedOut" | "waiting" | "admitted";
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "addLink" | "agreeTerms" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
+export type MutationSource = "addLink" | "agreeTerms" | "chatClear" | "chatFlush" | "chatSend" | "chatStop" | "chatUnstage" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
 
 export interface SourceMap {
   "access": { args: []; result: T3 };
-  "addLink": { args: [T0, T0]; result: T55 };
+  "addLink": { args: [T0, T0]; result: T77 };
   "agreeTerms": { args: [T2]; result: T6 };
-  "applications": { args: [T4]; result: T61 };
-  "botChoices": { args: []; result: T94 };
+  "applications": { args: [T4]; result: T83 };
+  "botChoices": { args: []; result: T116 };
   "botNotifications": { args: []; result: T32 };
   "botProfile": { args: [T0]; result: T39 };
   "botSchedules": { args: [T0]; result: T42 };
   "botSearch": { args: [T0]; result: T19 };
   "bots": { args: []; result: T28 };
+  "chatBot": { args: [T0]; result: T61 };
+  "chatClear": { args: [T0]; result: T59 };
+  "chatFlush": { args: [T0]; result: T59 };
+  "chatMatches": { args: [T0, T0]; result: T64 };
+  "chatOlder": { args: [T0, T4, T4, T0]; result: T60 };
+  "chatSend": { args: [T0, T0]; result: T59 };
+  "chatStaged": { args: [T0, T4]; result: T67 };
+  "chatStop": { args: [T0]; result: T59 };
+  "chatThread": { args: [T0, T4]; result: T59 };
+  "chatUnstage": { args: [T0, T0]; result: T68 };
   "createBot": { args: [T0, T0]; result: T46 };
   "createSchedule": { args: [T0, T0, T0, T4, T4]; result: T29 };
   "deleteBot": { args: [T0]; result: T29 };
   "deleteSchedule": { args: [T0, T0]; result: T29 };
   "keepInvite": { args: [T0]; result: T7 };
-  "linkDraft": { args: [T0, T0]; result: T56 };
+  "linkDraft": { args: [T0, T0]; result: T78 };
   "markBotRead": { args: [T0]; result: T29 };
-  "materialDetail": { args: [T0, T0]; result: T54 };
-  "materials": { args: [T0, T0, T4]; result: T51 };
-  "meBilling": { args: []; result: T69 };
-  "meClearMemories": { args: []; result: T66 };
-  "meCreateInvite": { args: []; result: T84 };
-  "meDeleteAccount": { args: [T0]; result: T66 };
-  "meEditMemory": { args: [T0, T0]; result: T66 };
-  "meHome": { args: []; result: T65 };
-  "meInvites": { args: []; result: T83 };
-  "meLogout": { args: []; result: T66 };
-  "meMemories": { args: []; result: T75 };
-  "mePlans": { args: []; result: T72 };
-  "meProfile": { args: []; result: T80 };
-  "meRemoveMemory": { args: [T0]; result: T66 };
-  "meSaveCareers": { args: [T79]; result: T66 };
-  "meSaveProfile": { args: [T0, T0, T0, T0, T0, T0]; result: T66 };
-  "meSendCode": { args: []; result: T66 };
-  "meSetNotify": { args: [T0, T2]; result: T66 };
-  "meSetTalk": { args: [T0, T0]; result: T66 };
-  "meSettings": { args: []; result: T87 };
-  "moreApplications": { args: [T4]; result: T62 };
-  "moreMaterials": { args: [T0, T0, T4]; result: T48 };
+  "materialDetail": { args: [T0, T0]; result: T76 };
+  "materials": { args: [T0, T0, T4]; result: T73 };
+  "meBilling": { args: []; result: T91 };
+  "meClearMemories": { args: []; result: T88 };
+  "meCreateInvite": { args: []; result: T106 };
+  "meDeleteAccount": { args: [T0]; result: T88 };
+  "meEditMemory": { args: [T0, T0]; result: T88 };
+  "meHome": { args: []; result: T87 };
+  "meInvites": { args: []; result: T105 };
+  "meLogout": { args: []; result: T88 };
+  "meMemories": { args: []; result: T97 };
+  "mePlans": { args: []; result: T94 };
+  "meProfile": { args: []; result: T102 };
+  "meRemoveMemory": { args: [T0]; result: T88 };
+  "meSaveCareers": { args: [T101]; result: T88 };
+  "meSaveProfile": { args: [T0, T0, T0, T0, T0, T0]; result: T88 };
+  "meSendCode": { args: []; result: T88 };
+  "meSetNotify": { args: [T0, T2]; result: T88 };
+  "meSetTalk": { args: [T0, T0]; result: T88 };
+  "meSettings": { args: []; result: T109 };
+  "moreApplications": { args: [T4]; result: T84 };
+  "moreMaterials": { args: [T0, T0, T4]; result: T70 };
   "newSearch": { args: [T0]; result: T45 };
   "patchBot": { args: [T0, T4, T0, T0]; result: T29 };
   "readNotification": { args: [T0]; result: T29 };
   "recheck": { args: []; result: T7 };
-  "removeMaterial": { args: [T0, T0, T0]; result: T47 };
-  "restoreMaterial": { args: [T0, T0]; result: T47 };
+  "removeMaterial": { args: [T0, T0, T0]; result: T69 };
+  "restoreMaterial": { args: [T0, T0]; result: T69 };
   "revokeSite": { args: [T0, T0]; result: T29 };
   "sendCode": { args: [T0]; result: T5 };
   "setScheduleEnabled": { args: [T0, T0, T2]; result: T29 };
   "signOut": { args: []; result: T7 };
-  "stageAttachment": { args: [T0, T0, T0, T0]; result: T58 };
+  "stageAttachment": { args: [T0, T0, T0, T0]; result: T80 };
   "termsDocument": { args: [T0]; result: T13 };
   "verifyCode": { args: [T0, T0]; result: T5 };
 }
