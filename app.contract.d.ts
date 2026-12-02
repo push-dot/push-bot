@@ -5,7 +5,9 @@
 // function per source, given its arguments as an array (then store, storage, native) and
 // answering its shape, or a Promise of it.
 //   access: (args: []) => Access
+//   addLink: (args: [string, string]) => LinkReply
 //   applications: (args: [number]) => ApplicationsView
+//   botChoices: (args: []) => BotChoice[]
 //   botNotifications: (args: []) => NotificationsData
 //   botProfile: (args: [string]) => ProfileData
 //   botSchedules: (args: [string]) => SchedulesData
@@ -15,13 +17,20 @@
 //   createSchedule: (args: [string, string, string, number, number]) => Reply
 //   deleteBot: (args: [string]) => Reply
 //   deleteSchedule: (args: [string, string]) => Reply
+//   linkDraft: (args: [string, string]) => LinkDraft
 //   markBotRead: (args: [string]) => Reply
+//   materialDetail: (args: [string, string]) => MaterialDetailView
+//   materials: (args: [string, string, number]) => MaterialsView
 //   moreApplications: (args: [number]) => Done
+//   moreMaterials: (args: [string, string, number]) => MoreDone
 //   newSearch: (args: [string]) => NewSearchData
 //   patchBot: (args: [string, number, string, string]) => Reply
 //   readNotification: (args: [string]) => Reply
+//   removeMaterial: (args: [string, string, string]) => Reply__home
+//   restoreMaterial: (args: [string, string]) => Reply__home
 //   revokeSite: (args: [string, string]) => Reply
 //   setScheduleEnabled: (args: [string, string, boolean]) => Reply
+//   stageAttachment: (args: [string, string, string, string]) => StageReply
 // The shapes. None is exported: name one by its source, `type Access = Result<'access'>`.
 //   Access = { kind: "signedOut" | "waiting" | "admitted" }
 //   BotRowView = { id: string; name: string; push: boolean; mascot: string; unreadDot: boolean; line: string; time: string; a11y: string; muted: boolean; revision: number; body: string; foldDark: string; foldLight: string }
@@ -44,6 +53,16 @@
 //   PostingRowView = { postingId: string; company: string; title: string; meta: string; line: string; host: string }
 //   NewSearchData = { loaded: boolean; failed: boolean; isLink: boolean; linkStatus: string; link: PostingRowView; rows: PostingRowView[]; empty: boolean }
 //   CreateReply = { ok: boolean; code: string; title: string; body: string; botId: string }
+//   Reply__home = { ok: boolean; error: string }
+//   MoreDone = { ok: boolean }
+//   MaterialRow = { key: string; type: string; section: string; count: number; kind: string; id: string; title: string; sub: string; askTitle: string; done: string }
+//   MaterialsView = { state: string; title: string; body: string; action: string; actionLabel: string; tab: string; q: string; appUrl: string; webUrl: string; hasMore: boolean; rows: MaterialRow[] }
+//   Fact = { label: string; value: string }
+//   MaterialDetailView = { found: boolean; kind: string; id: string; title: string; openLabel: string; openUrl: string; openAppUrl: string; facts: Fact[] }
+//   LinkReply = { ok: boolean; error: string }
+//   LinkDraft = { full: string; kind: string; valid: boolean }
+//   BotChoice = { id: string; name: string; kind: string; color: string; body: string; foldDark: string; foldLight: string }
+//   StageReply = { ok: boolean; error: string }
 //   ApplicationItem = { id: string; postingId: string; initial: string; brand: string; title: string; meta: string; badge: string; solid: boolean; label: string; appUrl: string; webUrl: string }
 //   ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean; jobsAppUrl: string; jobsWebUrl: string }
 //   Done = { ok: boolean }
@@ -326,28 +345,47 @@ type T35 = { "postingId": T0; "company": T0; "title": T0; "meta": T0; "line": T0
 type T36 = T35[];
 type T37 = { "loaded": T3; "failed": T3; "isLink": T3; "linkStatus": T0; "link": T35; "rows": T36; "empty": T3; };
 type T38 = { "ok": T3; "code": T0; "title": T0; "body": T0; "botId": T0; };
-type T39 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T3; "label": T0; "appUrl": T0; "webUrl": T0; };
-type T40 = T39[];
-type T41 = { "epoch": T4; "rows": T40; "total": T4; "hasMore": T3; "jobsAppUrl": T0; "jobsWebUrl": T0; };
-type T42 = { "ok": T3; };
-type T43 = { "botId": T0; "kind": T0; "id": T0; "section": T0; };
-type T44 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T43; "fragment": T0; };
+type T39 = { "ok": T3; "error": T0; };
+type T40 = { "ok": T3; };
+type T41 = { "key": T0; "type": T0; "section": T0; "count": T4; "kind": T0; "id": T0; "title": T0; "sub": T0; "askTitle": T0; "done": T0; };
+type T42 = T41[];
+type T43 = { "state": T0; "title": T0; "body": T0; "action": T0; "actionLabel": T0; "tab": T0; "q": T0; "appUrl": T0; "webUrl": T0; "hasMore": T3; "rows": T42; };
+type T44 = { "label": T0; "value": T0; };
 type T45 = T44[];
-type T46 = { "name": T0; "stack": T45; };
-type T47 = T46[];
-type T48 = { "tab": T0; "tabs": T47; "next": T4; };
-type T49 = T21 | null;
-type T50 = T38 | null;
-type T51 = T42 | null;
-type T52 = T14 | null;
+type T46 = { "found": T3; "kind": T0; "id": T0; "title": T0; "openLabel": T0; "openUrl": T0; "openAppUrl": T0; "facts": T45; };
+type T47 = { "ok": T3; "error": T0; };
+type T48 = { "full": T0; "kind": T0; "valid": T3; };
+type T49 = { "id": T0; "name": T0; "kind": T0; "color": T0; "body": T0; "foldDark": T0; "foldLight": T0; };
+type T50 = { "ok": T3; "error": T0; };
+type T51 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T3; "label": T0; "appUrl": T0; "webUrl": T0; };
+type T52 = T51[];
+type T53 = { "epoch": T4; "rows": T52; "total": T4; "hasMore": T3; "jobsAppUrl": T0; "jobsWebUrl": T0; };
+type T54 = { "ok": T3; };
+type T55 = { "botId": T0; "kind": T0; "id": T0; "section": T0; };
+type T56 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T55; "fragment": T0; };
+type T57 = T56[];
+type T58 = { "name": T0; "stack": T57; };
+type T59 = T58[];
+type T60 = { "tab": T0; "tabs": T59; "next": T4; };
+type T61 = T49[];
+type T62 = T21 | null;
+type T63 = T38 | null;
+type T64 = T40 | null;
+type T65 = T39 | null;
+type T66 = T47 | null;
+type T67 = T50 | null;
+type T68 = T54 | null;
+type T69 = T14 | null;
 export type AccessKind = "signedOut" | "waiting" | "admitted";
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "markBotRead" | "moreApplications" | "patchBot" | "readNotification" | "revokeSite" | "setScheduleEnabled";
+export type MutationSource = "addLink" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "markBotRead" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "setScheduleEnabled" | "stageAttachment";
 
 export interface SourceMap {
   "access": { args: []; result: T2 };
-  "applications": { args: [T4]; result: T41 };
+  "addLink": { args: [T0, T0]; result: T47 };
+  "applications": { args: [T4]; result: T53 };
+  "botChoices": { args: []; result: T61 };
   "botNotifications": { args: []; result: T24 };
   "botProfile": { args: [T0]; result: T31 };
   "botSchedules": { args: [T0]; result: T34 };
@@ -357,13 +395,20 @@ export interface SourceMap {
   "createSchedule": { args: [T0, T0, T0, T4, T4]; result: T21 };
   "deleteBot": { args: [T0]; result: T21 };
   "deleteSchedule": { args: [T0, T0]; result: T21 };
+  "linkDraft": { args: [T0, T0]; result: T48 };
   "markBotRead": { args: [T0]; result: T21 };
-  "moreApplications": { args: [T4]; result: T42 };
+  "materialDetail": { args: [T0, T0]; result: T46 };
+  "materials": { args: [T0, T0, T4]; result: T43 };
+  "moreApplications": { args: [T4]; result: T54 };
+  "moreMaterials": { args: [T0, T0, T4]; result: T40 };
   "newSearch": { args: [T0]; result: T37 };
   "patchBot": { args: [T0, T4, T0, T0]; result: T21 };
   "readNotification": { args: [T0]; result: T21 };
+  "removeMaterial": { args: [T0, T0, T0]; result: T39 };
+  "restoreMaterial": { args: [T0, T0]; result: T39 };
   "revokeSite": { args: [T0, T0]; result: T21 };
   "setScheduleEnabled": { args: [T0, T0, T3]; result: T21 };
+  "stageAttachment": { args: [T0, T0, T0, T0]; result: T50 };
 }
 
 export type Source = keyof SourceMap;
