@@ -27,7 +27,7 @@ const frame = (components: unknown[], extra: Record<string, unknown> = {}) => ({
 })
 
 const rootOf = (components: unknown[]) => {
-  const result = parseFrame(frame(components))
+  const result = parseFrame(frame(components) as never)
   if (!result.ok) throw new Error(result.reason)
   return result.surface.root
 }
@@ -168,10 +168,10 @@ test('basic catalog components normalize their bindings and child references', (
 })
 
 test('a binding uses the key of its own protocol version', () => {
-  const v1 = rawFixture('todo', '1.0') as { messages: { updateComponents?: { components: Record<string, unknown>[] } }[] }
+  const v1 = rawFixture('todo', '1.0') as unknown as { messages: { updateComponents?: { components: Record<string, unknown>[] } }[] }
   const components = v1.messages.find((m) => m.updateComponents)?.updateComponents?.components ?? []
   components[0] = { ...components[0], items: { path: '/items' } }
-  const result = parseFrame(v1)
+  const result = parseFrame(v1 as never)
   expect(result.ok && result.surface.root.type).toBe('Unsupported')
 })
 
@@ -186,5 +186,5 @@ test('frames that break the envelope are rejected with a reason', () => {
     ['other surface', { ...frame([]), messages: [{ version: 'v0.9.1', updateComponents: { surfaceId: 's2', components: [] } }] }],
     ['no components', { ...frame([]), messages: [{ version: 'v0.9.1', createSurface: { surfaceId: 's1', catalogId: 'c' } }] }],
   ]
-  for (const [label, input] of bad) expect([label, parseFrame(input).ok]).toEqual([label, false])
+  for (const [label, input] of bad) expect([label, parseFrame(input as never).ok]).toEqual([label, false])
 })

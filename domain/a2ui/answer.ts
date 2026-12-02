@@ -1,15 +1,16 @@
-import { A2UI_ANSWERABLE_KINDS, A2UI_APPROVALS_ROUTE, A2UI_MODEL_PATH, A2UI_SUBMIT_OPTION_ID } from './constants'
+import { type A2uiAnswerContext, answerBody } from '../../data/api/contract/a2ui'
+import { A2UI_ANSWERABLE_KINDS, A2UI_APPROVALS_ROUTE, A2UI_MODEL_PATH } from './constants'
 import { isBinding, isSelection, pathOf, readPointer, resolveBoolean, resolveStrings, writePointer } from './data-model'
 import { walk } from './parse'
-import type { A2uiSurface, AnswerBody, ChoiceQuestion, DataModel, PushChoiceNode, Selection } from './types'
+import type { A2uiSurface, ChoiceQuestion, DataModel, PushChoiceNode, Selection } from './types'
 
 export type ChoiceState = { open: boolean; picked: string[]; selected: Selection }
 
 export type ChoiceInput = { type: 'tap'; questionId: string; optionId: string } | { type: 'submit' } | { type: 'secondary' }
 
-export type ChoiceOutcome = { type: 'answer'; body: AnswerBody } | { type: 'select'; model: DataModel } | { type: 'ignore' }
+export type ChoiceOutcome = { type: 'answer'; body: A2uiAnswerContext } | { type: 'select'; model: DataModel } | { type: 'ignore' }
 
-export type AnswerRequest = { method: 'POST'; path: string; body: AnswerBody }
+export type AnswerRequest = { method: 'POST'; path: string; body: A2uiAnswerContext }
 
 const IGNORE: ChoiceOutcome = { type: 'ignore' }
 
@@ -30,13 +31,7 @@ export const choiceState = (choice: PushChoiceNode, model: DataModel): ChoiceSta
   }
 }
 
-export const pickBody = (ids: readonly string[]): AnswerBody | undefined => {
-  const [first, ...rest] = ids
-  if (first === undefined) return undefined
-  return rest.length > 0 ? { optionId: first, optionIds: [...ids] } : { optionId: first }
-}
-
-export const submitBody = (ids: readonly string[]): AnswerBody => ({ optionId: A2UI_SUBMIT_OPTION_ID, optionIds: [A2UI_SUBMIT_OPTION_ID, ...ids] })
+const pickBody = (ids: string[]) => (ids.length > 0 ? answerBody('pick', ids) : undefined)
 
 const inChoiceOrder = (question: ChoiceQuestion, ids: readonly string[]) => question.choices.map((c) => c.id).filter((id) => ids.includes(id))
 
@@ -55,7 +50,7 @@ export const submitLabel = (choice: PushChoiceNode, selected: Selection) => {
 
 export const canSubmit = (choice: PushChoiceNode, selected: Selection) => choice.answer === 'submit' || answerIds(choice, selected).length > 0
 
-const answer = (body: AnswerBody | undefined): ChoiceOutcome => (body ? { type: 'answer', body } : IGNORE)
+const answer = (body: A2uiAnswerContext | undefined): ChoiceOutcome => (body ? { type: 'answer', body } : IGNORE)
 
 const tap = (choice: PushChoiceNode, state: ChoiceState, model: DataModel, questionId: string, optionId: string): ChoiceOutcome => {
   const question = choice.questions.find((q) => q.id === questionId)
@@ -79,7 +74,7 @@ export const respond = (choice: PushChoiceNode, model: DataModel, interactive: b
       return tap(choice, state, model, input.questionId, input.optionId)
     case 'submit': {
       const ids = answerIds(choice, state.selected)
-      return answer(choice.answer === 'submit' ? submitBody(ids) : pickBody(ids))
+      return answer(choice.answer === 'submit' ? answerBody('submit', ids) : pickBody(ids))
     }
     case 'secondary':
       return answer(choice.secondary && pickBody([choice.secondary.id]))
@@ -89,11 +84,11 @@ export const respond = (choice: PushChoiceNode, model: DataModel, interactive: b
 const settle = (choice: PushChoiceNode, model: DataModel, picked: readonly string[]) =>
   writePointer(writePointer(model, pathOf(choice.open, A2UI_MODEL_PATH.open), false), pathOf(choice.picked, A2UI_MODEL_PATH.picked), [...picked])
 
-export const answeredModel = (choice: PushChoiceNode, model: DataModel, body: AnswerBody) => settle(choice, model, body.optionIds ?? [body.optionId])
+export const answeredModel = (choice: PushChoiceNode, model: DataModel, body: A2uiAnswerContext) => settle(choice, model, body.optionIds ?? [body.optionId])
 
 export const answeredByTextModel = (choice: PushChoiceNode, model: DataModel) => settle(choice, model, [])
 
 export const takesAnswer = (surface: A2uiSurface) => (A2UI_ANSWERABLE_KINDS as readonly string[]).includes(surface.kind)
 
-export const answerRequest = (surface: A2uiSurface, body: AnswerBody): AnswerRequest | undefined =>
+export const answerRequest = (surface: A2uiSurface, body: A2uiAnswerContext): AnswerRequest | undefined =>
   takesAnswer(surface) ? { method: 'POST', path: `${A2UI_APPROVALS_ROUTE}/${encodeURIComponent(surface.surfaceId)}`, body } : undefined

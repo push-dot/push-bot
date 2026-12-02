@@ -1,8 +1,9 @@
+import type { A2uiFrame, A2uiKind, A2uiVersion } from '../../data/api/contract/a2ui'
 import { A2UI_BINDING_KEY, A2UI_CARD_KINDS, A2UI_ROOT_ID, A2UI_VERSIONS } from './constants'
 import { writePointer } from './data-model'
 import { InvalidProp, isRaw, number, optional, type Raw, type Read, string } from './read'
 import { type BuildContext, COMPONENT_REGISTRY, type ComponentParser, isCatalogType } from './registry'
-import type { A2uiCardKind, A2uiNode, A2uiVersion, CatalogType, DataModel, ParseResult, UnsupportedNode } from './types'
+import type { A2uiNode, CatalogType, DataModel, ParseResult, UnsupportedNode } from './types'
 
 const unsupported = (id: string, component: string, reason: string): UnsupportedNode => ({ id, type: 'Unsupported', component, reason })
 
@@ -44,13 +45,14 @@ const buildTree = (components: readonly unknown[], version: A2uiVersion): A2uiNo
 
 const isVersion = (value: unknown): value is A2uiVersion => A2UI_VERSIONS.includes(value as A2uiVersion)
 
-const isCardKind = (value: unknown): value is A2uiCardKind => A2UI_CARD_KINDS.includes(value as A2uiCardKind)
+const isCardKind = (value: unknown): value is A2uiKind => A2UI_CARD_KINDS.includes(value as A2uiKind)
 
 const MESSAGE_KEYS = ['createSurface', 'updateComponents', 'updateDataModel'] as const
 
 const fail = (reason: string): ParseResult => ({ ok: false, reason })
 
-export const parseFrame = (frame: unknown): ParseResult => {
+export const parseFrame = (input: A2uiFrame): ParseResult => {
+  const frame: unknown = input
   if (!isRaw(frame) || frame.type !== 'a2ui') return fail('not an a2ui frame')
   const { kind, surfaceId, messages } = frame
   if (!isCardKind(kind)) return fail(`unknown card kind ${String(kind)}`)

@@ -1,10 +1,4 @@
-import type { A2UI_CARD_KINDS, A2UI_RESULT_ACTION_IDS, A2UI_VERSIONS } from './constants'
-
-export type A2uiVersion = (typeof A2UI_VERSIONS)[number]
-
-export type A2uiCardKind = (typeof A2UI_CARD_KINDS)[number]
-
-export type A2uiResultActionId = (typeof A2UI_RESULT_ACTION_IDS)[number]
+import type { A2uiKind, A2uiResultActionId, A2uiVersion } from '../../data/api/contract/a2ui'
 
 export type DataModel = Readonly<Record<string, unknown>>
 
@@ -145,8 +139,6 @@ export type CatalogType = Exclude<A2uiNodeType, 'Unsupported'>
 
 export type NodeOf<T extends A2uiNodeType> = Extract<A2uiNode, { type: T }>
 
-export type A2uiSurface = { surfaceId: string; kind: A2uiCardKind; version: A2uiVersion; root: A2uiNode; model: DataModel }
+export type A2uiSurface = { surfaceId: string; kind: A2uiKind; version: A2uiVersion; root: A2uiNode; model: DataModel }
 
 export type ParseResult = { ok: true; surface: A2uiSurface } | { ok: false; reason: string }
-
-export type AnswerBody = { optionId: string; optionIds?: string[] }
