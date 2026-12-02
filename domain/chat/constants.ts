@@ -9,7 +9,3 @@ export const STREAM_ERROR = {
   lost: 'STREAM_LOST',
   unauthorized: 'UNAUTHORIZED',
 } as const
-
-export const SSE_DATA_PREFIX = 'data:'
-
-export const SSE_LINE_BREAK = /\r?\n/

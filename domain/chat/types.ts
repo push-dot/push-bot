@@ -73,6 +73,7 @@ export type Run =
 
 export type Link =
   | { phase: 'closed' }
+  | { phase: 'reload' }
   | { phase: 'open'; turn: string | null; seq: number | null; retries: number }
   | { phase: 'resume'; turn: string | null; seq: number; retries: number; delayMs: number; refresh: boolean }
 

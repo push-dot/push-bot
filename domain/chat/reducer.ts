@@ -4,14 +4,14 @@ import type { ChatAction, ChatItem, ChatState, Link, Run, StreamEvent } from './
 
 type Frame<T extends StreamEvent['type']> = Extract<StreamEvent, { type: T }>
 type Running = Extract<Run, { phase: 'running' }>
-type OpenLink = Exclude<Link, { phase: 'closed' }>
+type OpenLink = Extract<Link, { phase: 'open' | 'resume' }>
 type SurfaceItem = Extract<ChatItem, { type: 'surface' }>
 
 export const emptyChat: ChatState = { items: [], run: IDLE, link: CLOSED }
 
 const TERMINAL: ReadonlySet<StreamEvent['type']> = new Set(['done', 'error', 'cancelled'])
 
-const openLink = (turn: string | null, seq: number | null): Link => ({ phase: 'open', turn, seq, retries: 0 })
+const openLink = (turn: string | null, seq: number | null, retries = 0): Link => ({ phase: 'open', turn, seq, retries })
 
 const isFresh = (link: OpenLink, ev: StreamEvent) => {
   if (ev.seq === undefined || ev.turn !== link.turn || link.seq === null) return true
@@ -148,7 +148,7 @@ const applyEvent = (s: ChatState, ev: StreamEvent): ChatState => {
 
 const frame = (s: ChatState, ev: StreamEvent): ChatState => {
   const { link } = s
-  if (link.phase === 'closed' || !isFresh(link, ev)) return s
+  if (link.phase === 'closed' || link.phase === 'reload' || !isFresh(link, ev)) return s
   return { ...applyEvent(s, ev), link: TERMINAL.has(ev.type) ? CLOSED : openLink(ev.turn ?? link.turn, ev.seq ?? link.seq) }
 }
 
@@ -161,7 +161,7 @@ export const reduce = (s: ChatState, action: ChatAction): ChatState => {
         link: openLink(null, null),
       }
     case 'follow':
-      return { ...s, run: running(s, action.at), link: openLink(action.turn, action.after) }
+      return { ...s, run: running(s, action.at), link: openLink(action.turn, action.after, s.link.phase === 'resume' ? s.link.retries : 0) }
     case 'frame':
       return frame(s, action.event)
     case 'closed':

@@ -65,11 +65,29 @@ describe('a stream that closes', () => {
     expect(denied.items.at(-1)).toMatchObject({ type: 'error', code: STREAM_ERROR.unauthorized })
   })
 
-  it('ends the run without an error when the server says nothing runs (204)', () => {
+  it('asks for the transcript to be read again when a resume finds nothing running (204)', () => {
     const s = run([send, token(1, '안'), ended, { type: 'closed', reason: { kind: 'idle' } }])
-    expect(s.link).toEqual({ phase: 'closed' })
+    expect(s.link).toEqual({ phase: 'reload' })
     expect(s.run).toEqual({ phase: 'idle', interrupted: false })
     expect(s.items.some((i) => i.type === 'error')).toBe(false)
+    expect(reduce(s, token(2, '녕'))).toBe(s)
+    expect(reduce(s, ended)).toBe(s)
+    const reopened = reduce(s, { type: 'follow', turn: 'job-2', after: null, at: T0 })
+    expect(reopened.link).toEqual({ phase: 'open', turn: 'job-2', seq: null, retries: 0 })
+  })
+
+  it('keeps the reconnect count when the driver reconnects with follow, so the limit of three holds', () => {
+    const reconnect: ChatAction = { type: 'follow', turn: 'job-1', after: 1, at: T0 }
+    const once = run([send, token(1, '안'), ended, reconnect])
+    expect(once.link).toEqual({ phase: 'open', turn: 'job-1', seq: 1, retries: 1 })
+    const s = run([ended, reconnect, ended, reconnect, ended], once)
+    expect(s.link).toEqual({ phase: 'closed' })
+    expect(s.items.at(-1)).toMatchObject({ type: 'error', code: STREAM_ERROR.lost })
+  })
+
+  it('starts the count from zero when a chat opens and follows a live run', () => {
+    const s = run([{ type: 'follow', turn: 'job-1', after: 4, at: T0 }])
+    expect(s.link).toEqual({ phase: 'open', turn: 'job-1', seq: 4, retries: 0 })
   })
 
   it('shows the server error when a reconnect is refused', () => {

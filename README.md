@@ -32,7 +32,7 @@ bun run check                           # 타입 검사, 린트, 단위 테스�
 | 계층 | 위치 | 하는 일 | 하지 않는 일 |
 |---|---|---|---|
 | 뷰 | `app.contract`, `screens/**`, `components/**`, `theme/**` | 화면, 상태 바인딩, 액션 | `fetch`, 저장소, 업무 규칙 |
-| 도메인 | `domain/**/*.ts` | 순수 함수와 타입: 세션 만료, 입장 상태, 에러 분류. 채팅 SSE 해석·이어받기는 `domain/chat` (feat/chat-domain) | 네트워크, 저장소, Exact API |
+| 도메인 | `domain/**/*.ts` | 순수 함수와 타입: 세션 만료, 입장 상태, 에러 분류. 채팅 상태·SSE 해석·이어받기는 `domain/chat` | 네트워크, 저장소, Exact API |
 | 데이터 | `data/**`, `screens/*/sources.ts`, `app.ts` | API 클라이언트, 세션 저장(`secret.keep`), 토큰 갱신, `exactStream` 어댑터, Contract 소스 연결 | 화면 배치 |
 
 ```
@@ -55,7 +55,8 @@ data/
   api/envelope.ts       `{data}` 봉투 풀기(unwrap)
   api/contract/         push-fe 계약 타입 복사본 (직접 고치지 않음)
   auth/                 세션 저장, 단일 비행 갱신, refresh 요청
-  stream/exact-stream.ts  exactStream 이벤트 → open/data/close 신호 (해석은 domain/chat)
+  stream/exact-stream.ts  exactStream 이벤트 → open/data/close 신호
+  stream/chat-stream.ts   신호 → domain/chat 액션 (chatActionOf)
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
 scripts/                Exact 고정·갱신, 계약·토큰 동기화
@@ -80,7 +81,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 1. `screens/<기능>/<화면>.contract` 에 컴포넌트를 하나 만들어요. 파일 이름은 kebab-case, 컴포넌트 이름은 PascalCase예요.
 2. `screens/<기능>/stack.contract` 의 `<기능>Screens` 에서 `if route == "<라우트>"` 로 그 화면을 그려요. 새 라우트면 같은 파일의 `owns<기능>` 목록에도 넣어요.
 3. 라우트가 아직 없으면 `app.contract` 의 `routes nav` 에서 자기 기능 탭 아래에 한 줄 더해요. 계획서 2장의 라우트(`chat`, `botProfile`, `newBot`, `companies`, `notifications`, `material`, `profileSection`, `plan`, `usage`, `memory`, `settings`)는 이미 있어요. 매개변수 이름은 `botId`, `kind`, `id`, `section` 만 루트가 넘겨요. 다른 매개변수가 필요하면 루트를 고치기 전에 먼저 알려 주세요.
-4. 서버 데이터가 필요하면 `data/api/<기능>.ts` 에 요청 함수를, 순수 로직은 `domain/<기능>.ts` 에 두고 같은 이름의 `*.test.ts` 로 테스트해요. Contract가 부를 소스는 `screens/<기능>/sources.ts` 의 객체에 더해요. 소스는 `servicesFor(store)` 로 데이터 함수를 부르기만 해요. `app.ts` 는 고치지 않아요.
+4. 서버 데이터가 필요하면 `data/api/<기능>.ts` 에 요청 함수를, 순수 로직은 `domain/<기능>.ts` (파일이 여럿이면 `domain/<기능>/` 폴더와 `index.ts`)에 두고 같은 이름의 `*.test.ts` 로 테스트해요. Contract가 부를 소스는 `screens/<기능>/sources.ts` 의 객체에 더해요. 소스는 `servicesFor(store)` 로 데이터 함수를 부르기만 해요. `app.ts` 는 고치지 않아요.
 5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun exact.mjs test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요.
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
@@ -136,9 +137,9 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme
 
 ### SSE
 
-SSE 프레임 해석과 이어받기 정책의 정본은 `domain/chat` (feat/chat-domain 브랜치의 `sse.ts`, `reducer.ts`, `resume.ts`)이에요. 기반에는 해석도 정책도 두지 않아요.
+SSE 프레임 해석과 이어받기 정책의 정본은 `domain/chat` 이에요. `sse.ts` 의 `parseData` 가 프레임 하나를 검증하고, `reducer.ts` 의 `reduce(state, action)` 가 상태를 바꾸고, `resume.ts` 가 끊겼을 때 할 일을 정해요. 데이터 계층에는 해석도 정책도 두지 않아요.
 
-`data/stream/exact-stream.ts` 의 `signalOf` 는 `exactStream` 이벤트를 신호로만 바꿔 넘겨요.
+`data/stream/exact-stream.ts` 의 `signalOf` 는 `exactStream` 이벤트를 신호로만 바꿔요. `data/stream/chat-stream.ts` 의 `chatActionOf` 가 그 신호를 `reduce` 에 넣을 액션으로 바꿔요.
 
 | exactStream 이벤트 | 신호 |
 |---|---|
@@ -149,7 +150,23 @@ SSE 프레임 해석과 이어받기 정책의 정본은 `domain/chat` (feat/cha
 | `error` `Response` 401 | `{kind: 'unauthorized'}` |
 | `error` `Response` 그 밖, `Refused` | `{kind: 'rejected', error: {code, message}}` |
 
-`reason` 은 `domain/chat` 의 `CloseReason` 과 같은 모양이라 그대로 `closed` 액션에 넣으면 돼요.
+`reason` 은 `domain/chat` 의 `CloseReason` 타입 그대로예요.
+
+액션은 다섯 가지예요.
+
+| 액션 | 언제 보내요 |
+|---|---|
+| `send` | 메시지를 `POST messages/stream` 으로 보낼 때 |
+| `follow` | `GET stream?after=` 를 열 때. 채팅을 열어 실행 중인 걸 따라갈 때와 이어받기 다시 연결할 때 둘 다예요 |
+| `frame` | `parseData` 가 돌려준 프레임마다 |
+| `closed` | 스트림이 닫힐 때(`chatActionOf` 가 만들어 줘요) |
+| `stopped` | 중지 요청(`POST stream/cancel`)이 성공했을 때 |
+
+`closed` 뒤에는 `state.link` 를 보고 다음 일을 해요.
+
+- `resume`: `delayMs` 만큼 기다리고, `refresh` 면 세션을 갱신한 뒤 `follow` 로 `after=seq` 를 다시 열어요. 메시지를 다시 보내지 않아요. 간격은 1·2·4초, 최대 3회이고 401도 횟수에 들어가요(401은 기다리지 않아요). 다시 연 연결에서 새 프레임이 오면 횟수를 0부터 다시 세요.
+- `reload`: 이어받기가 204(실행 없음)를 받았어요. 끊긴 사이에 실행이 끝났으니 대화 기록 최신 페이지를 다시 읽어 상태를 맞춰요.
+- `closed`: 할 일이 없어요. 실패했으면 `items` 끝에 `error` 항목이 있어요.
 
 ### 서버 계약 타입
 
