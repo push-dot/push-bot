@@ -1,4 +1,109 @@
-test "the materials tab opens on its home"
+test "the materials tab lists sections and rows under the tabs"
   answer source access with {"kind": "admitted"}
+  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "hasMore": false, "rows": [{"key": "doc", "type": "section", "section": "doc", "count": 2, "kind": "file", "id": "", "title": "서류", "sub": "", "askTitle": "", "done": ""}, {"key": "file:f1", "type": "material", "section": "doc", "count": 0, "kind": "file", "id": "f1", "title": "서준_이력서", "sub": "11월 2일 · 모아페이 Bot이 만듦", "askTitle": "‘서준_이력서’를 삭제할까요?", "done": "서류를 삭제했어요"}]}
   tap "tab-materials"
+  clock settle
   expect text "title-materials" == "자료함"
+  expect tree has "tab-doc"
+  expect tree has "section-doc"
+  expect text "open-file-f1" == "서준_이력서11월 2일 · 모아페이 Bot이 만듦"
+
+test "an empty tab names the next step"
+  answer source access with {"kind": "admitted"}
+  answer source materials with {"state": "empty", "title": "저장한 링크가 없어요", "body": "GitHub, 블로그, 포트폴리오 주소를 저장해\n두면 Bot이 서류를 고칠 때 참고해요.", "action": "link", "actionLabel": "링크 추가", "hasMore": false, "rows": []}
+  tap "tab-materials"
+  clock settle
+  expect text "materials-empty-title" == "저장한 링크가 없어요"
+  tap "materials-empty-action"
+  clock settle
+  expect tree has "link-sheet"
+
+test "a failed load says so and offers a retry"
+  answer source access with {"kind": "admitted"}
+  answer source materials with {"state": "error", "title": "자료를 불러오지 못했어요", "body": "인터넷 연결을 확인하고 다시 시도해 주세요.", "action": "link", "actionLabel": "다시 시도", "hasMore": false, "rows": []}
+  tap "tab-materials"
+  clock settle
+  expect tree has "materials-error"
+  expect tree has "materials-retry"
+
+test "a detail sheet shows facts and sends the material to a chosen Bot"
+  answer source stageAttachment with {"ok": true, "error": ""}
+  answer source access with {"kind": "admitted"}
+  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "hasMore": false, "rows": [{"key": "file:f1", "type": "material", "section": "doc", "count": 0, "kind": "file", "id": "f1", "title": "서준_이력서", "sub": "11월 2일 · 직접 올림", "askTitle": "‘서준_이력서’를 삭제할까요?", "done": "서류를 삭제했어요"}]}
+  answer source materialDetail with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "openLabel": "", "openUrl": "", "facts": [{"label": "종류", "value": "2쪽 · 312KB"}, {"label": "수정", "value": "11월 2일 오후 3:00"}]}
+  answer source botChoices with [{"id": "push", "name": "Push", "kind": "push", "color": "", "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, {"id": "b1", "name": "모아페이 Bot", "kind": "company", "color": "teal", "body": "#2BB5A0", "foldDark": "#1B7063", "foldLight": "#95DAD0"}]
+  tap "tab-materials"
+  clock settle
+  tap "open-file-f1"
+  clock settle
+  expect text "material-title" == "서준_이력서"
+  expect tree has "material-facts"
+  tap "material-send"
+  clock settle
+  expect text "bot-pick-title" == "어느 Bot한테 보낼까요?"
+  tap "pick-b1"
+  clock data
+  clock settle
+  expect state nav.tab == "bots"
+  tap "tab-materials"
+  clock settle
+  expect tree has "title-materials"
+  expect tree missing "bot-pick-sheet"
+
+test "a link is added from its sheet"
+  answer source access with {"kind": "admitted"}
+  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "hasMore": false, "rows": []}
+  answer source addLink with {"ok": true, "error": ""}
+  tap "tab-materials"
+  clock settle
+  tap "add-material"
+  tap "add-link"
+  clock settle
+  expect disabled "link-submit"
+  type "link-url" "seojun.dev"
+  tap "link-kind-blog"
+  tap "link-submit"
+  clock data
+  clock settle
+  expect tree missing "link-sheet"
+
+test "a refused link keeps the sheet and says why"
+  answer source access with {"kind": "admitted"}
+  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "hasMore": false, "rows": []}
+  answer source addLink with {"ok": false, "error": "링크를 추가하지 못했어요"}
+  tap "tab-materials"
+  clock settle
+  tap "add-material"
+  tap "add-link"
+  clock settle
+  type "link-url" "seojun.dev"
+  tap "link-submit"
+  clock data
+  expect text "link-error" == "링크를 추가하지 못했어요"
+
+test "deleting asks first, then toasts with an undo"
+  answer source access with {"kind": "admitted"}
+  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "hasMore": false, "rows": [{"key": "link:l1", "type": "material", "section": "link", "count": 0, "kind": "link", "id": "l1", "title": "github.com/seojun-kim", "sub": "링크 · GitHub · 10월 3일 추가", "askTitle": "‘github.com/seojun-kim’를 삭제할까요?", "done": "링크를 삭제했어요"}]}
+  answer source removeMaterial with {"ok": true, "error": ""}
+  answer source restoreMaterial with {"ok": true, "error": ""}
+  tap "tab-materials"
+  clock settle
+  tap "material-link-l1-delete"
+  clock settle
+  tap "remove-confirm"
+  clock data
+  clock settle
+  expect text "toast" == "링크를 삭제했어요되돌리기"
+  tap "toast-undo"
+  clock data
+  expect tree missing "toast"
+
+test "a link detail opens its address and a posting detail its page"
+  answer source access with {"kind": "admitted"}
+  answer source materials with {"state": "list", "title": "", "body": "", "action": "link", "actionLabel": "", "hasMore": false, "rows": [{"key": "link:l1", "type": "material", "section": "link", "count": 0, "kind": "link", "id": "l1", "title": "seojun.dev", "sub": "링크 · 블로그 · 10월 3일 추가", "askTitle": "", "done": ""}]}
+  answer source materialDetail with {"found": true, "kind": "link", "id": "l1", "title": "서준 블로그", "openLabel": "바로가기", "openUrl": "https://seojun.dev", "facts": [{"label": "주소", "value": "seojun.dev"}]}
+  tap "tab-materials"
+  clock settle
+  tap "open-link-l1"
+  clock settle
+  expect text "material-open" == "바로가기"

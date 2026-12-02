@@ -1,17 +1,32 @@
-use ScreenTitle from "../../components/screen-title.contract"
 use MaterialsHome from "./home.contract"
+use MaterialSheet from "./material-sheet.contract"
+use LinkAddSheet from "./link-add-sheet.contract"
+use SendBotSheet, CreateBotSheet from "./bot-pick-sheet.contract"
 
-fn ownsMaterials(route: string): bool = ["materials", "material"].includes(route)
+fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "botPick", "botCreate"].includes(route)
+fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "botPick", "botCreate"].includes(route)
 
+// The materials tab: the list, and the sheets that open over it.
+// botPick is "send this material to which Bot"; botCreate is "make a Bot from which Bot", entered from the Bots tab.
 component MaterialsScreens
   props
     route: string
     sessionChanged: action
     kind: string
     id: string
+    active: bool
+    back: action
+    open: action
+    openInTab: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "materials"
-        MaterialsHome()
+        MaterialsHome(active=active, open=open)
+      else if route == "material"
+        MaterialSheet(kind=kind, id=id, back=back, open=open)
+      else if route == "linkAdd"
+        LinkAddSheet(back=back)
+      else if route == "botPick"
+        SendBotSheet(kind=kind, id=id, back=back, open=openInTab)
       else
-        ScreenTitle(title="준비 중", testId=`todo-${route}`)
+        CreateBotSheet(back=back, open=openInTab)

@@ -7,7 +7,7 @@ shape LinkReply
 // The link add sheet: an address, an optional kind, and 추가하기.
 component LinkAddSheet
   props
-    done: action
+    back: action
   state url = ""
   state picked = ""
   mutation added as shape LinkReply then afterAdd
@@ -23,9 +23,12 @@ component LinkAddSheet
       send added = addLink(full, picked)
   action afterAdd
     if error == ""
-      done()
+      back()
   view
     column flex=1 min-height=0 padding="24px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="link-sheet"
+      row justify-content="flex-end"
+        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+          image "symbol:close"
       text "링크 추가" role="heading" aria-level=2 class=h3 text-align="center"
       input value=url input=edit placeholder="https://" aria-label="링크 주소" autofocus=true inputmode="url" testId="link-url"
       row flex-wrap="wrap" gap=6

@@ -1,4 +1,4 @@
-use h3, b1, b2, c1, radiusPill from "../theme/tokens.contract"
+use h3, b1, b2, c1, radiusPill, radiusXs, radiusSm from "../theme/tokens.contract"
 
 shape MaterialRow
   key: string
@@ -21,19 +21,33 @@ shape MaterialsView
   hasMore: bool
   rows: MaterialRow[]
 
+keyframes breathe
+  50% opacity=0.4
+
 // The body of the materials list, shared by the materials tab and the chat's material picker.
 // `act` runs the empty state's button; `send` is the row's trailing button.
 component MaterialsList
   props
     view: MaterialsView
+    loading: bool
     open: action
-    send: action
     remove: action
     act: action
     more: action
   view
     column flex=1 min-height=0 background-color="push.bg" color="push.t1"
-      if view.state == "error"
+      if loading and view.rows.length == 0 and view.state == "list"
+        column role="progressbar" aria-label="자료를 불러오는 중이에요" testId="materials-loading"
+          row padding="18px 20px 6px"
+            text "" width=40 height=12 background-color="push.fill2" class=radiusXs animation="breathe 1.6s ease-in-out infinite"
+          for w in [170, 140, 190, 120, 160, 150, 180] key=`${w}`
+            row align-items="center" gap=12 min-height=68 padding="10px 16px 10px 20px"
+              text "" width=44 height=44 background-color="push.fill2" class=radiusSm animation="breathe 1.6s ease-in-out infinite"
+              column flex=1 gap=8
+                text "" width=w height=14 background-color="push.fill2" class=radiusXs animation="breathe 1.6s ease-in-out infinite"
+                text "" width=(w - 30) height=12 background-color="push.fill2" class=radiusXs animation="breathe 1.6s ease-in-out infinite"
+              text "" width=96 height=34 background-color="push.fill2" class=radiusPill animation="breathe 1.6s ease-in-out infinite"
+      else if view.state == "error"
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId="materials-error"
           text view.title class=h3 text-align="center"
           text view.body class=b2 color="push.t3" text-align="center"
@@ -56,11 +70,11 @@ component MaterialsList
                   text `${r.count}` class=c1 font-weight=700 color="push.t3"
               else
                 row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) testId=`material-${r.kind}-${r.id}`
-                  button press=open(r.kind, r.id) flex=1 min-width=0 text-align="left" testId=`open-${r.kind}-${r.id}`
+                  button press=open(`/materials/${r.kind}/${r.id}`) flex=1 min-width=0 text-align="left" testId=`open-${r.kind}-${r.id}`
                     column gap=2 min-width=0 align-items="flex-start"
                       text r.title class=b1 font-weight=600 line-clamp=1 text-align="left"
                       text r.sub class=c1 color="push.t3" line-clamp=1 text-align="left"
-                  button press=send(r.kind, r.id, r.title) aria-label=`${r.title} 보내기` testId=`send-${r.kind}-${r.id}` padding="7px 13px" background-color="push.fill" class=radiusPill
+                  button press=open(`/materials/send/${r.kind}/${r.id}`) aria-label=`${r.title} 보내기` testId=`send-${r.kind}-${r.id}` padding="7px 13px" background-color="push.fill" class=radiusPill
                     text "보내기" class=c1 font-weight=700
           if view.hasMore
             section

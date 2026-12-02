@@ -31,9 +31,9 @@ export type MaterialsView = {
 
 export type Fact = { label: string; value: string }
 
-export type MaterialDetailView = { found: boolean; kind: MaterialKind; id: string; title: string; openLabel: string; facts: Fact[] }
+export type MaterialDetailView = { found: boolean; kind: MaterialKind; id: string; title: string; openLabel: string; openUrl: string; facts: Fact[] }
 
-export type BotChoice = { id: string; name: string; kind: string; color: string }
+export type BotChoice = { id: string; name: string; kind: string; color: string; body: string; foldDark: string; foldLight: string }
 
 export const MATERIALS_TITLE = '자료'
 export const SEARCH_PLACEHOLDER = '자료 이름, 회사, 주소로 검색'
@@ -73,7 +73,8 @@ const EMPTY: Record<MaterialTab, { title: string; body: string; action: AddActio
 
 const SEARCH_EMPTY_BODY = '자료 이름, 회사 이름, 링크 주소로\n찾아요. 다른 단어로 다시 검색해 보세요.'
 
-const OPEN_LABEL: Record<MaterialKind, string> = { file: '서류로 들어가기', document: '서류로 들어가기', posting: '공고로 이동', link: '바로가기' }
+// Files and Push documents open inside Push, which push-bot cannot reach, so they have no way in.
+const OPEN_LABEL: Record<MaterialKind, string> = { file: '', document: '', posting: '공고로 이동', link: '바로가기' }
 const NOUN: Record<MaterialKind, string> = { file: '서류', document: '서류', posting: '북마크', link: '링크' }
 const SECTION_OF: Record<MaterialKind, MaterialSection> = { file: 'doc', document: 'doc', posting: 'bookmark', link: 'link' }
 
@@ -318,10 +319,18 @@ export const detailFacts = (d: MaterialDetail, now: Date): Fact[] => {
 
 export const detailTitle = (m: Material) => (m.kind === 'link' ? m.title : materialTitle(m))
 
-export const detailView = (d: MaterialDetail | null, kind: MaterialKind, id: string, now: Date): MaterialDetailView =>
+export const detailView = (d: MaterialDetail | null, kind: MaterialKind, id: string, now: Date, openUrl = ''): MaterialDetailView =>
   d === null
-    ? { found: false, kind, id, title: '', openLabel: '', facts: [] }
-    : { found: true, kind: d.kind, id: d.id, title: detailTitle(d), openLabel: OPEN_LABEL[d.kind], facts: detailFacts(d, now) }
+    ? { found: false, kind, id, title: '', openLabel: '', openUrl: '', facts: [] }
+    : {
+        found: true,
+        kind: d.kind,
+        id: d.id,
+        title: detailTitle(d),
+        openLabel: OPEN_LABEL[d.kind],
+        openUrl: OPEN_LABEL[d.kind] === '' ? '' : openUrl,
+        facts: detailFacts(d, now),
+      }
 
 export const deleteCopy = (kind: MaterialKind, title: string) => {
   const noun = NOUN[kind]

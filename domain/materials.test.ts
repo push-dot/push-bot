@@ -141,7 +141,7 @@ describe('detailView', () => {
 
   test('file facts', () => {
     const v = detailView(detail(file), 'file', 'f1', now)
-    expect(v).toMatchObject({ found: true, title: '서준_이력서', openLabel: '서류로 들어가기' })
+    expect(v).toMatchObject({ found: true, title: '서준_이력서', openLabel: '', openUrl: '' })
     expect(v.facts).toEqual([
       { label: '종류', value: '2쪽 · 312KB' },
       { label: '만든 곳', value: '모아페이 Bot' },
@@ -152,7 +152,10 @@ describe('detailView', () => {
 
   test('posting facts show the countdown and employment type', () => {
     const v = detailView(detail(posting('2026-11-12')), 'posting', 'p1', now)
-    expect(v.openLabel).toBe('공고로 이동')
+    expect(detailView(detail(posting('2026-11-12')), 'posting', 'p1', now, 'https://web/postings/p1')).toMatchObject({
+      openLabel: '공고로 이동',
+      openUrl: 'https://web/postings/p1',
+    })
     expect(v.facts).toEqual([
       { label: '마감', value: '11월 12일 (D-3)' },
       { label: '경력', value: '3년 이상 · 정규직' },
@@ -162,7 +165,11 @@ describe('detailView', () => {
   })
 
   test('link detail keeps the title the person saw; a missing detail is not found', () => {
-    expect(detailView(detail(link('https://seojun.dev/a', 'seojun.dev', 'blog')), 'link', 'l1', now)).toMatchObject({ title: 'x', openLabel: '바로가기' })
+    expect(detailView(detail(link('https://seojun.dev/a', 'seojun.dev', 'blog')), 'link', 'l1', now, 'https://seojun.dev/a')).toMatchObject({
+      title: 'x',
+      openLabel: '바로가기',
+      openUrl: 'https://seojun.dev/a',
+    })
     expect(detailView(null, 'link', 'l9', now)).toMatchObject({ found: false, id: 'l9' })
   })
 })

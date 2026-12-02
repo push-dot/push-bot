@@ -1,22 +1,33 @@
 use h2, b1, b2, c1 from "../../theme/tokens.contract"
+use Mascot from "../../components/mascot.contract"
+use MaterialDetailView from "./material-sheet.contract"
 
 shape BotChoice
   id: string
   name: string
   kind: string
   color: string
+  body: string
+  foldDark: string
+  foldLight: string
 
-// Who to send a material to ("어느 Bot한테 보낼까요?"), or which Bot to start from.
-component BotPickSheet
+shape StageReply
+  ok: bool
+  error: string
+
+// Who to pick: a list of the person's Bots (the Push Bot first) under a title.
+component BotPickList
   props
     title: string
     subtitle: string
-    kind: string
-    id: string
     pick: action
+    back: action
   resource bots = botChoices() as shape BotChoice[] else empty()
   view
-    column flex=1 min-height=0 padding="24px 16px 16px" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
+    column flex=1 min-height=0 padding="16px 16px 0" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
+      row justify-content="flex-end"
+        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+          image "symbol:close"
       list id="bot-pick-list" appearance="auto" listStyle="plain" flex=1 min-height=0
         section
           header
@@ -26,6 +37,35 @@ component BotPickSheet
                 text subtitle class=b2 color="push.t3" line-clamp=1
           for b in bots key=b.id
             row testId=`bot-${b.id}`
-              button press=pick(kind, id, b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" testId=`pick-${b.id}`
+              button press=pick(b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
+                Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false)
                 text b.name class=b1 font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
                 image "symbol:forward-chevron"
+
+// "어느 Bot한테 보낼까요?": stage the material for that Bot's chat, then open the chat.
+component SendBotSheet
+  props
+    kind: string
+    id: string
+    back: action
+    open: action
+  resource head = materialDetail(kind, id) as shape MaterialDetailView
+  state botId = ""
+  mutation staged as shape StageReply then afterStage
+  action pick(chosen: string)
+    botId = chosen
+    send staged = stageAttachment(chosen, kind, id, head.title)
+  action afterStage
+    open(`/bots/${botId}`)
+  view
+    BotPickList(title="어느 Bot한테 보낼까요?", subtitle=head.title, pick=pick, back=back)
+
+// "어느 Bot에서 만들까요?": open that Bot's chat.
+component CreateBotSheet
+  props
+    back: action
+    open: action
+  action pick(chosen: string)
+    open(`/bots/${chosen}`)
+  view
+    BotPickList(title="어느 Bot에서 만들까요?", subtitle="", pick=pick, back=back)

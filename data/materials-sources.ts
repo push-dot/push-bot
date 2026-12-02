@@ -1,3 +1,4 @@
+import { paletteOf } from '../domain/bots/palette'
 import { DomainError } from '../domain/errors'
 import {
   type BotChoice,
@@ -13,6 +14,7 @@ import {
 import type { MaterialKind } from './api/contract/bot-contract'
 import type { LinkKind } from './api/contract/types'
 import type { MaterialsApi } from './api/materials'
+import { postingLinks } from './links'
 
 export type Reply = { ok: boolean; error: string }
 
@@ -36,7 +38,9 @@ export const createMaterialsSources = (now: () => Date) => ({
 
   async materialDetail(api: MaterialsApi, kind: string, id: string): Promise<MaterialDetailView> {
     try {
-      return detailView(await api.get(kindOf(kind), id), kindOf(kind), id, now())
+      const detail = await api.get(kindOf(kind), id)
+      const openUrl = detail.kind === 'link' ? detail.url : detail.kind === 'posting' ? postingLinks(detail.id).web : ''
+      return detailView(detail, kindOf(kind), id, now(), openUrl)
     } catch {
       return detailView(null, kindOf(kind), id, now())
     }
@@ -71,6 +75,12 @@ export const createMaterialsSources = (now: () => Date) => ({
 
   async botChoices(api: MaterialsApi): Promise<BotChoice[]> {
     const bots = await api.bots()
-    return bots.map((b) => ({ id: b.id, name: b.displayName, kind: b.kind, color: b.color ?? '' }))
+    return bots.map((b) => ({
+      id: b.kind === 'push' ? 'push' : b.id,
+      name: b.displayName,
+      kind: b.kind,
+      color: b.color ?? '',
+      ...paletteOf(b.kind === 'push' || b.color === null ? 'push' : b.color),
+    }))
   },
 })

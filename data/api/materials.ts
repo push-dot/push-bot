@@ -3,10 +3,8 @@ import type { ApiClient } from './client'
 import type { BotList, MaterialDetail, MaterialKind, MaterialsPage, MaterialsQuery } from './contract/bot-contract'
 import type { LinkKind } from './contract/types'
 
-type Envelope<T> = { data: T }
-
 export const createMaterialsApi = (api: ApiClient) => {
-  const list = async (query: MaterialsQuery) => (await api.get<Envelope<MaterialsPage>>('materials', { query })).data
+  const list = async (query: MaterialsQuery) => api.get<MaterialsPage>('materials', { query })
 
   // The `all` tab answers a preview with no cursor; a section tab follows its cursor for `count` pages.
   const pages = async (query: MaterialsQuery, count: number) => {
@@ -24,11 +22,12 @@ export const createMaterialsApi = (api: ApiClient) => {
   return {
     list,
     pages,
-    get: async (kind: MaterialKind, id: string) => (await api.get<Envelope<MaterialDetail>>(`materials/${kind}/${encodeURIComponent(id)}`)).data,
-    remove: (kind: MaterialKind, id: string) => api.delete<void>(`materials/${kind}/${encodeURIComponent(id)}`),
-    restore: async (kind: MaterialKind, id: string) => void (await api.post<Envelope<unknown>>(`materials/${kind}/${encodeURIComponent(id)}/restore`)),
-    addLink: async (body: { url: string; kind?: LinkKind; aiRead?: boolean }) => void (await api.post<Envelope<unknown>>('me/links', { body })),
-    bots: async () => (await api.get<BotList>('bots')).data,
+    get: (kind: MaterialKind, id: string) => api.get<MaterialDetail>(`materials/${kind}/${encodeURIComponent(id)}`),
+    remove: (kind: MaterialKind, id: string) => api.delete(`materials/${kind}/${encodeURIComponent(id)}`),
+    restore: (kind: MaterialKind, id: string) => api.post(`materials/${kind}/${encodeURIComponent(id)}/restore`),
+    addLink: (body: { url: string; kind?: LinkKind; aiRead?: boolean }) => api.post('me/links', { body }),
+    // `limit` rides beside `data` here, so the list is read from the whole envelope.
+    bots: async () => (await api.envelope<BotList>('GET', 'bots')).data,
   }
 }
 

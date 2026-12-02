@@ -10,9 +10,7 @@ shape Reply
 component MaterialsHome
   props
     active: bool
-    openDetail: action
-    openLink: action
-    send: action
+    open: action
   state tab = "all"
   state q = ""
   state pages = 1
@@ -28,6 +26,7 @@ component MaterialsHome
   mutation removed as shape Reply refreshes lib then afterRemove
   mutation restored as shape Reply refreshes lib then afterRestore
   derive removeError = match removed { case some(r) => r.error, case none => "" }
+  // `active` is true while the list is the screen showing, so coming back from a sheet (a link added) reloads it.
 
   task reload when active key=active
     after(1, retry)
@@ -38,6 +37,9 @@ component MaterialsHome
   action search(v: string)
     q = v
     pages = 1
+  action clearSearch
+    q = ""
+    pages = 1
   action more
     pages = pages + 1
   action retry
@@ -46,7 +48,7 @@ component MaterialsHome
     if lib.state == "error"
       refresh lib
     else if lib.action == "link"
-      openLink()
+      open("/materials/link")
   action ask(kind: string, id: string, title: string, askTitle: string, done: string)
     aimedKind = kind
     aimedId = id
@@ -77,7 +79,7 @@ component MaterialsHome
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       header display="flex" align-items="center" padding="8px 16px"
         text "자료함" role="heading" aria-level=1 flex=1 testId="title-materials" class=h1
-        button popovertarget="add-menu" aria-label="자료 추가" testId="add-material"
+        button popovertarget="add-menu" aria-label="자료 추가" testId="add-material" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
           image "symbol:add"
       // exact-accept lower-list-beside-fixed
       row role="radiogroup" aria-label="자료 종류" margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
@@ -85,16 +87,23 @@ component MaterialsHome
           button role="radio" aria-checked=(tab == t) press=pickTab(t) testId=`tab-${t}` flex=1 padding="8px 0" class=radiusPill
             background-color=(tab == t ? "push.paper" : "transparent")
             text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel color=(tab == t ? "push.t1" : "push.t3") text-align="center"
-      input type="search" value=q input=search placeholder="자료 이름, 회사, 주소로 검색" aria-label="자료 검색" testId="materials-search" margin="8px 16px" padding="0 16px" height=44 background-color="push.fill" class=radiusPill
-      MaterialsList(view=lib, open=openDetail, send=send, remove=ask, act=emptyOrRetry, more=more)
+      MaterialsList(view=lib, loading=pending(lib), open=open, remove=ask, act=emptyOrRetry, more=more)
+      // The search dock sits under the list, as fo-mobile's glass field does.
+      // exact-accept lower-list-beside-fixed
+      row align-items="center" gap=8 margin="8px 16px 12px" padding="0 6px 0 16px" height=44 backgroundMaterial="thin" border-radius=22 box-shadow="push.shadow.glass"
+        image "symbol:search"
+        input type="search" value=q input=search placeholder="자료 이름, 회사, 주소로 검색" aria-label="자료 검색" testId="materials-search" flex=1 class=b1 border="none" background-color="transparent"
+        if q != ""
+          button press=clearSearch aria-label="검색어 지우기" testId="materials-search-clear" width=32 height=32
+            image "symbol:close"
       if toast != ""
-        row position="absolute" left=16 right=16 bottom=16 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" testId="toast"
+        row position="absolute" left=16 right=16 bottom=72 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" testId="toast"
           text toast class=c1 flex=1
           if undoId != "" and removeError == "" and toast == aimedDone
             button press=undo testId="toast-undo"
               text "되돌리기" class=c1 font-weight=700 color="push.acText"
       column id="add-menu" popover="auto" role="menu"
-        button role="menuitem" press=openLink popovertarget="add-menu" popovertargetaction="hide" testId="add-link"
+        button role="menuitem" press=open("/materials/link") popovertarget="add-menu" popovertargetaction="hide" testId="add-link"
           image "symbol:link"
           text "링크 추가"
       dialog id="remove" role="alertdialog" aria-label=aimedAsk
