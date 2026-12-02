@@ -8,7 +8,6 @@
 //   addLink: (args: [string, string]) => LinkReply
 //   agreeTerms: (args: [boolean]) => AgreeReply
 //   applications: (args: [number]) => ApplicationsView
-<<<<<<< HEAD
 //   botChoices: (args: []) => BotChoice[]
 //   botNotifications: (args: []) => NotificationsData
 //   botProfile: (args: [string]) => ProfileData
@@ -24,6 +23,24 @@
 //   markBotRead: (args: [string]) => Reply
 //   materialDetail: (args: [string, string]) => MaterialDetailView
 //   materials: (args: [string, string, number]) => MaterialsView
+//   meBilling: (args: []) => MeBilling
+//   meClearMemories: (args: []) => Reply__shapes
+//   meCreateInvite: (args: []) => MeInviteReply
+//   meDeleteAccount: (args: [string]) => Reply__shapes
+//   meEditMemory: (args: [string, string]) => Reply__shapes
+//   meHome: (args: []) => MeHomeData
+//   meInvites: (args: []) => MeInvites
+//   meLogout: (args: []) => Reply__shapes
+//   meMemories: (args: []) => MeMemories
+//   mePlans: (args: []) => MePlans
+//   meProfile: (args: []) => MeProfile
+//   meRemoveMemory: (args: [string]) => Reply__shapes
+//   meSaveCareers: (args: [MeCareerDraft[]]) => Reply__shapes
+//   meSaveProfile: (args: [string, string, string, string, string, string]) => Reply__shapes
+//   meSendCode: (args: []) => Reply__shapes
+//   meSetNotify: (args: [string, boolean]) => Reply__shapes
+//   meSetTalk: (args: [string, string]) => Reply__shapes
+//   meSettings: (args: []) => MeSettings
 //   moreApplications: (args: [number]) => Done__home
 //   moreMaterials: (args: [string, string, number]) => MoreDone
 //   newSearch: (args: [string]) => NewSearchData
@@ -39,28 +56,6 @@
 //   stageAttachment: (args: [string, string, string, string]) => StageReply
 //   termsDocument: (args: [string]) => TermsText
 //   verifyCode: (args: [string, string]) => PhoneReply
-=======
-//   legalDocument: (args: [string]) => LegalDocument
-//   meBilling: (args: []) => MeBilling
-//   meClearMemories: (args: []) => Reply
-//   meCreateInvite: (args: []) => MeInviteReply
-//   meDeleteAccount: (args: [string]) => Reply
-//   meEditMemory: (args: [string, string]) => Reply
-//   meHome: (args: []) => MeHomeData
-//   meInvites: (args: []) => MeInvites
-//   meLogout: (args: []) => Reply
-//   meMemories: (args: []) => MeMemories
-//   mePlans: (args: []) => MePlans
-//   meProfile: (args: []) => MeProfile
-//   meRemoveMemory: (args: [string]) => Reply
-//   meSaveCareers: (args: [MeCareerDraft[]]) => Reply
-//   meSaveProfile: (args: [string, string, string, string, string, string]) => Reply
-//   meSendCode: (args: []) => Reply
-//   meSetNotify: (args: [string, boolean]) => Reply
-//   meSetTalk: (args: [string, string]) => Reply
-//   meSettings: (args: []) => MeSettings
-//   moreApplications: (args: [number]) => Done
->>>>>>> 0ba0f9c (feat(me): add the me tab screens for profile, usage, memories, invites and settings)
 // The shapes. None is exported: name one by its source, `type Access = Result<'access'>`.
 //   Access = { kind: "signedOut" | "waiting" | "admitted"; step: string; inviteFailed: boolean }
 //   PhoneReply = { ok: boolean; kind: string; message: string; retryAfterSec: number }
@@ -101,13 +96,10 @@
 //   StageReply = { ok: boolean; error: string }
 //   ApplicationItem = { id: string; postingId: string; initial: string; brand: string; title: string; meta: string; badge: string; solid: boolean; label: string; appUrl: string; webUrl: string }
 //   ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean; jobsAppUrl: string; jobsWebUrl: string }
-<<<<<<< HEAD
 //   Done__home = { ok: boolean }
-=======
-//   Done = { ok: boolean }
 //   MeOption = { key: string; label: string }
 //   MeHomeData = { name: string; initial: string; role: string; tenure: string; plan: string; usage: string; toneKey: string; accessKey: string; toneOptions: MeOption[]; accessOptions: MeOption[]; memories: string }
-//   Reply = { ok: boolean; error: string }
+//   Reply__shapes = { ok: boolean; error: string }
 //   MeBotUsage = { name: string; percent: string }
 //   MeBilling = { plan: string; hasUsage: boolean; percent: number; percentText: string; planLine: string; refill: string; bots: MeBotUsage[] }
 //   MePlanCard = { key: string; price: string; badge: string; current: boolean; features: string[] }
@@ -122,9 +114,6 @@
 //   MeInviteReply = { ok: boolean; error: string; url: string }
 //   MeNotify = { key: string; label: string; sub: string; on: boolean }
 //   MeSettings = { loaded: boolean; notifications: MeNotify[] }
-//   LegalLine = { kind: string; text: string }
-//   LegalDocument = { title: string; lines: LegalLine[] }
->>>>>>> 0ba0f9c (feat(me): add the me tab screens for profile, usage, memories, invites and settings)
 
 /** Storage capabilities supplied by the host. Import these types; there are
  * no ambient fs/sqlite globals and importing a type conveys no authority. */
@@ -367,7 +356,6 @@ export interface Statement {
 
 type T0 = string;
 type T1 = "signedOut" | "waiting" | "admitted";
-<<<<<<< HEAD
 type T2 = boolean;
 type T3 = { "kind": T1; "step": T0; "inviteFailed": T2; };
 type T4 = number;
@@ -429,35 +417,62 @@ type T59 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0;
 type T60 = T59[];
 type T61 = { "epoch": T4; "rows": T60; "total": T4; "hasMore": T2; "jobsAppUrl": T0; "jobsWebUrl": T0; };
 type T62 = { "ok": T2; };
-type T63 = { "botId": T0; "kind": T0; "id": T0; "section": T0; "code": T0; };
-type T64 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T63; "fragment": T0; };
-type T65 = T64[];
-type T66 = { "name": T0; "stack": T65; };
-type T67 = T66[];
-type T68 = { "tab": T0; "tabs": T67; "next": T4; };
-type T69 = T57[];
-type T70 = T7 | null;
-type T71 = T29 | null;
-type T72 = T46 | null;
-type T73 = T48 | null;
-type T74 = T47 | null;
-type T75 = T55 | null;
-type T76 = T58 | null;
-type T77 = T62 | null;
-type T78 = T5 | null;
-type T79 = T6 | null;
-type T80 = T23 | null;
+type T63 = { "key": T0; "label": T0; };
+type T64 = T63[];
+type T65 = { "name": T0; "initial": T0; "role": T0; "tenure": T0; "plan": T0; "usage": T0; "toneKey": T0; "accessKey": T0; "toneOptions": T64; "accessOptions": T64; "memories": T0; };
+type T66 = { "ok": T2; "error": T0; };
+type T67 = { "name": T0; "percent": T0; };
+type T68 = T67[];
+type T69 = { "plan": T0; "hasUsage": T2; "percent": T4; "percentText": T0; "planLine": T0; "refill": T0; "bots": T68; };
+type T70 = { "key": T0; "price": T0; "badge": T0; "current": T2; "features": T8; };
+type T71 = T70[];
+type T72 = { "header": T0; "cards": T71; };
+type T73 = { "id": T0; "text": T0; "ago": T0; };
+type T74 = T73[];
+type T75 = { "loaded": T2; "items": T74; };
+type T76 = { "role": T0; "company": T0; "period": T0; };
+type T77 = { "company": T0; "role": T0; "start": T0; "end": T0; "current": T2; "description": T0; };
+type T78 = T76[];
+type T79 = T77[];
+type T80 = { "loaded": T2; "name": T0; "initial": T0; "headline": T0; "tenure": T0; "tenureYears": T0; "intro": T0; "skills": T8; "skillsText": T0; "careers": T78; "careerDrafts": T79; };
+type T81 = { "code": T0; "url": T0; "used": T2; };
+type T82 = T81[];
+type T83 = { "loaded": T2; "admitted": T2; "left": T4; "leftText": T0; "links": T82; };
+type T84 = { "ok": T2; "error": T0; "url": T0; };
+type T85 = { "key": T0; "label": T0; "sub": T0; "on": T2; };
+type T86 = T85[];
+type T87 = { "loaded": T2; "notifications": T86; };
+type T88 = { "botId": T0; "kind": T0; "id": T0; "section": T0; "code": T0; };
+type T89 = { "id": T4; "name": T0; "url": T0; "tab": T0; "params": T88; "fragment": T0; };
+type T90 = T89[];
+type T91 = { "name": T0; "stack": T90; };
+type T92 = T91[];
+type T93 = { "tab": T0; "tabs": T92; "next": T4; };
+type T94 = T57[];
+type T95 = T7 | null;
+type T96 = T29 | null;
+type T97 = T46 | null;
+type T98 = T48 | null;
+type T99 = T47 | null;
+type T100 = T55 | null;
+type T101 = T58 | null;
+type T102 = T62 | null;
+type T103 = T66 | null;
+type T104 = T84 | null;
+type T105 = T5 | null;
+type T106 = T6 | null;
+type T107 = T23 | null;
 export type AccessKind = "signedOut" | "waiting" | "admitted";
 
 /** Sources called by compiled mutation sends. */
-export type MutationSource = "addLink" | "agreeTerms" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
+export type MutationSource = "addLink" | "agreeTerms" | "createBot" | "createSchedule" | "deleteBot" | "deleteSchedule" | "keepInvite" | "markBotRead" | "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications" | "moreMaterials" | "patchBot" | "readNotification" | "recheck" | "removeMaterial" | "restoreMaterial" | "revokeSite" | "sendCode" | "setScheduleEnabled" | "signOut" | "stageAttachment" | "verifyCode";
 
 export interface SourceMap {
   "access": { args: []; result: T3 };
   "addLink": { args: [T0, T0]; result: T55 };
   "agreeTerms": { args: [T2]; result: T6 };
   "applications": { args: [T4]; result: T61 };
-  "botChoices": { args: []; result: T69 };
+  "botChoices": { args: []; result: T94 };
   "botNotifications": { args: []; result: T32 };
   "botProfile": { args: [T0]; result: T39 };
   "botSchedules": { args: [T0]; result: T42 };
@@ -472,6 +487,24 @@ export interface SourceMap {
   "markBotRead": { args: [T0]; result: T29 };
   "materialDetail": { args: [T0, T0]; result: T54 };
   "materials": { args: [T0, T0, T4]; result: T51 };
+  "meBilling": { args: []; result: T69 };
+  "meClearMemories": { args: []; result: T66 };
+  "meCreateInvite": { args: []; result: T84 };
+  "meDeleteAccount": { args: [T0]; result: T66 };
+  "meEditMemory": { args: [T0, T0]; result: T66 };
+  "meHome": { args: []; result: T65 };
+  "meInvites": { args: []; result: T83 };
+  "meLogout": { args: []; result: T66 };
+  "meMemories": { args: []; result: T75 };
+  "mePlans": { args: []; result: T72 };
+  "meProfile": { args: []; result: T80 };
+  "meRemoveMemory": { args: [T0]; result: T66 };
+  "meSaveCareers": { args: [T79]; result: T66 };
+  "meSaveProfile": { args: [T0, T0, T0, T0, T0, T0]; result: T66 };
+  "meSendCode": { args: []; result: T66 };
+  "meSetNotify": { args: [T0, T2]; result: T66 };
+  "meSetTalk": { args: [T0, T0]; result: T66 };
+  "meSettings": { args: []; result: T87 };
   "moreApplications": { args: [T4]; result: T62 };
   "moreMaterials": { args: [T0, T0, T4]; result: T48 };
   "newSearch": { args: [T0]; result: T45 };
@@ -487,81 +520,6 @@ export interface SourceMap {
   "stageAttachment": { args: [T0, T0, T0, T0]; result: T58 };
   "termsDocument": { args: [T0]; result: T13 };
   "verifyCode": { args: [T0, T0]; result: T5 };
-=======
-type T2 = { "kind": T1; };
-type T3 = boolean;
-type T4 = { "id": T0; "postingId": T0; "initial": T0; "brand": T0; "title": T0; "meta": T0; "badge": T0; "solid": T3; "label": T0; "appUrl": T0; "webUrl": T0; };
-type T5 = number;
-type T6 = T4[];
-type T7 = { "epoch": T5; "rows": T6; "total": T5; "hasMore": T3; "jobsAppUrl": T0; "jobsWebUrl": T0; };
-type T8 = { "ok": T3; };
-type T9 = { "key": T0; "label": T0; };
-type T10 = T9[];
-type T11 = { "name": T0; "initial": T0; "role": T0; "tenure": T0; "plan": T0; "usage": T0; "toneKey": T0; "accessKey": T0; "toneOptions": T10; "accessOptions": T10; "memories": T0; };
-type T12 = { "ok": T3; "error": T0; };
-type T13 = { "name": T0; "percent": T0; };
-type T14 = T13[];
-type T15 = { "plan": T0; "hasUsage": T3; "percent": T5; "percentText": T0; "planLine": T0; "refill": T0; "bots": T14; };
-type T16 = T0[];
-type T17 = { "key": T0; "price": T0; "badge": T0; "current": T3; "features": T16; };
-type T18 = T17[];
-type T19 = { "header": T0; "cards": T18; };
-type T20 = { "id": T0; "text": T0; "ago": T0; };
-type T21 = T20[];
-type T22 = { "loaded": T3; "items": T21; };
-type T23 = { "role": T0; "company": T0; "period": T0; };
-type T24 = { "company": T0; "role": T0; "start": T0; "end": T0; "current": T3; "description": T0; };
-type T25 = T23[];
-type T26 = T24[];
-type T27 = { "loaded": T3; "name": T0; "initial": T0; "headline": T0; "tenure": T0; "tenureYears": T0; "intro": T0; "skills": T16; "skillsText": T0; "careers": T25; "careerDrafts": T26; };
-type T28 = { "code": T0; "url": T0; "used": T3; };
-type T29 = T28[];
-type T30 = { "loaded": T3; "admitted": T3; "left": T5; "leftText": T0; "links": T29; };
-type T31 = { "ok": T3; "error": T0; "url": T0; };
-type T32 = { "key": T0; "label": T0; "sub": T0; "on": T3; };
-type T33 = T32[];
-type T34 = { "loaded": T3; "notifications": T33; };
-type T35 = { "kind": T0; "text": T0; };
-type T36 = T35[];
-type T37 = { "title": T0; "lines": T36; };
-type T38 = { "botId": T0; "kind": T0; "id": T0; "section": T0; };
-type T39 = { "id": T5; "name": T0; "url": T0; "tab": T0; "params": T38; "fragment": T0; };
-type T40 = T39[];
-type T41 = { "name": T0; "stack": T40; };
-type T42 = T41[];
-type T43 = { "tab": T0; "tabs": T42; "next": T5; };
-type T44 = T8 | null;
-type T45 = T12 | null;
-type T46 = T31 | null;
-export type AccessKind = "signedOut" | "waiting" | "admitted";
-
-/** Sources called by compiled mutation sends. */
-export type MutationSource = "meClearMemories" | "meCreateInvite" | "meDeleteAccount" | "meEditMemory" | "meLogout" | "meRemoveMemory" | "meSaveCareers" | "meSaveProfile" | "meSendCode" | "meSetNotify" | "meSetTalk" | "moreApplications";
-
-export interface SourceMap {
-  "access": { args: []; result: T2 };
-  "applications": { args: [T5]; result: T7 };
-  "legalDocument": { args: [T0]; result: T37 };
-  "meBilling": { args: []; result: T15 };
-  "meClearMemories": { args: []; result: T12 };
-  "meCreateInvite": { args: []; result: T31 };
-  "meDeleteAccount": { args: [T0]; result: T12 };
-  "meEditMemory": { args: [T0, T0]; result: T12 };
-  "meHome": { args: []; result: T11 };
-  "meInvites": { args: []; result: T30 };
-  "meLogout": { args: []; result: T12 };
-  "meMemories": { args: []; result: T22 };
-  "mePlans": { args: []; result: T19 };
-  "meProfile": { args: []; result: T27 };
-  "meRemoveMemory": { args: [T0]; result: T12 };
-  "meSaveCareers": { args: [T26]; result: T12 };
-  "meSaveProfile": { args: [T0, T0, T0, T0, T0, T0]; result: T12 };
-  "meSendCode": { args: []; result: T12 };
-  "meSetNotify": { args: [T0, T3]; result: T12 };
-  "meSetTalk": { args: [T0, T0]; result: T12 };
-  "meSettings": { args: []; result: T34 };
-  "moreApplications": { args: [T5]; result: T8 };
->>>>>>> 0ba0f9c (feat(me): add the me tab screens for profile, usage, memories, invites and settings)
 }
 
 export type Source = keyof SourceMap;
