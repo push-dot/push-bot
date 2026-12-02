@@ -313,8 +313,13 @@ component ChatScreen
     // An @ joins the draft after a space, unless the draft is empty or already ends in one (fo-mobile startMention).
     draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
     focus("composer")
-  action pickMention(id: string, title: string)
-    send mentioned = chatMention(botId, id, title, draft)
+  action pickMention(kind: string, id: string, title: string)
+    send mentioned = chatMention(botId, kind, id, title, draft)
+  // fo-mobile lights the first row once something follows the @; Enter (the keyboard's Return) picks it.
+  action composerKey(k: string, e: KeyboardEvent)
+    if k == "Enter" and not e.shiftKey and not e.isComposing and mention.open and mention.first.id != ""
+      pickMention(mention.first.kind, mention.first.id, mention.first.title)
+      preventDefault()
   action afterMention
     match mentioned
       case some(m)
@@ -457,16 +462,18 @@ component ChatScreen
         if mention.open and not limitOut
           column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" testId="mention-list"
             scroll padding=8
-              text "북마크 공고" class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
               if mention.empty != ""
                 text mention.empty class=b2 color="push.t3" padding=10 testId="mention-empty"
-              for m in mention.items key=m.id
-                button press=pickMention(m.id, m.title) aria-label=`북마크 공고, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left"
-                  column width=36 height=36 flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
-                    text m.mark class=b2 font-weight=800 color="push.onFill"
-                  column flex=1 min-width=0
-                    text m.title class=b2 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                    text m.sub class=c2 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+              for g in mention.groups key=g.title
+                text g.title class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
+                for m in g.items key=m.id
+                  button press=pickMention(m.kind, m.id, m.title) aria-label=`${g.title}, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left" background-color=(m.id == mention.first.id ? "push.fill" : "transparent")
+                    if m.kind == "posting"
+                      column width=36 height=36 flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
+                        text m.mark class=b2 font-weight=800 color="push.onFill"
+                    column flex=1 min-width=0
+                      text m.title class=b2 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                      text m.sub class=c2 font-weight=(m.id == mention.first.id ? 700 : 400) color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
         row align-items="flex-end" padding=4 border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
           button popovertarget="attach-menu" aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"

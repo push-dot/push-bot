@@ -3,15 +3,15 @@ import { a2uiSources } from '../../components/a2ui/sources'
 import { refusalReply, uploadSourceId } from '../../components/files/sources'
 import { fetchBot, findInChat } from '../../data/api/chat'
 import { changeState, undoChange } from '../../data/api/profile-changes'
-import { createQuickStartApi, MENTION_BOOKMARK_LIMIT } from '../../data/api/quick-start'
+import { createQuickStartApi } from '../../data/api/quick-start'
 import { attachmentStage } from '../../data/attachments'
 import { createChatSessions } from '../../data/chat-session'
-import { createQuickStarts, mentionItems } from '../../data/quick-start'
+import { createQuickStarts, loadMentionGroups } from '../../data/quick-start'
 import { servicesFor } from '../../data/runtime'
 import type { ModelEdit } from '../../domain/a2ui'
 import { creditBanner, headerOf, REVIEW_COPY, type ReviewLine, reviewView } from '../../domain/chat'
 import { TRY_LATER } from '../../domain/files'
-import { filterMentions, insertMention, mentionEmpty, mentionQuery, quickStartsFor } from '../../domain/quick-start'
+import { filterMentions, firstMention, insertMention, type MentionGroup, mentionEmpty, mentionQuery, quickStartsFor } from '../../domain/quick-start'
 
 let chats: ReturnType<typeof createChatSessions> | null = null
 
@@ -38,8 +38,9 @@ const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
 }
 
 let quick: ReturnType<typeof createQuickStarts> | null = null
-let bookmarks: { at: number; rows: Promise<ReturnType<typeof mentionItems>> } | null = null
+let mentionable: { at: number; groups: Promise<MentionGroup[]> } | null = null
 const MENTION_FRESH_MS = 30_000
+const NO_MENTION = { id: '', kind: 'posting', title: '', sub: '', mark: '', color: '' } as const
 
 const quickOf = (store: Parameters<typeof servicesFor>[0]) => {
   if (quick === null) {
@@ -47,24 +48,21 @@ const quickOf = (store: Parameters<typeof servicesFor>[0]) => {
     const created = createQuickStarts(createQuickStartApi(api), () => new Date())
     sessions.onSignInOrOut(() => {
       created.clear()
-      bookmarks = null
+      mentionable = null
     })
     quick = created
   }
   return quick
 }
 
-// The bookmarked postings an @ lists: read once and kept for a short while, so typing after the @ filters without a request per key.
-const mentionRows = (store: Parameters<typeof servicesFor>[0]) => {
+// What an @ lists: read once and kept for a short while, so typing after the @ filters without a request per key.
+const mentionGroupsOf = (store: Parameters<typeof servicesFor>[0]) => {
   const now = Date.now()
-  if (bookmarks === null || now - bookmarks.at > MENTION_FRESH_MS) {
-    const rows = createQuickStartApi(servicesFor(store).api).bookmarks(MENTION_BOOKMARK_LIMIT).then(mentionItems)
-    rows.catch(() => {
-      bookmarks = null
-    })
-    bookmarks = { at: now, rows }
+  if (mentionable === null || now - mentionable.at > MENTION_FRESH_MS) {
+    quickOf(store) // registers the sign-out reset that forgets these lists
+    mentionable = { at: now, groups: loadMentionGroups(createQuickStartApi(servicesFor(store).api), now) }
   }
-  return bookmarks.rows
+  return mentionable.groups
 }
 
 export const chatSources = {
@@ -111,17 +109,13 @@ export const chatSources = {
   },
   chatMentions: async ([draft], store): Promise<Result<'chatMentions'>> => {
     const query = mentionQuery(draft)
-    if (query === null) return { open: false, empty: '', items: [] }
-    try {
-      const items = filterMentions(await mentionRows(store), query)
-      return { open: true, empty: items.length === 0 ? mentionEmpty(query) : '', items }
-    } catch {
-      return { open: false, empty: '', items: [] }
-    }
+    if (query === null) return { open: false, empty: '', groups: [], first: NO_MENTION }
+    const groups = filterMentions(await mentionGroupsOf(store), query)
+    return { open: true, empty: groups.length === 0 ? mentionEmpty(query) : '', groups, first: firstMention(groups, query) ?? NO_MENTION }
   },
-  // A picked posting is attached like one picked in the materials tab (the chat's staged chips), and its title replaces the typed @query.
-  chatMention: ([botId, id, title, draft]): Promise<Result<'chatMention'>> => {
-    attachmentStage.stage(botId, { kind: 'posting', id, title })
+  // A pick is attached like one picked in the materials tab (the chat's staged chips), and its title replaces the typed @query.
+  chatMention: ([botId, kind, id, title, draft]): Promise<Result<'chatMention'>> => {
+    attachmentStage.stage(botId, { kind, id, title })
     return Promise.resolve({ draft: insertMention(draft, title) })
   },
   // 파일에서 고르기 (fo-mobile useAttachFile, attachDraftFile): the picked file waits as the draft's one file and

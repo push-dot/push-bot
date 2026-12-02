@@ -1,9 +1,9 @@
-import { brandColor } from '../domain/applications'
 import {
   docChoices,
   HUB_DOC_ID,
   itemsOf,
-  type MentionItem,
+  type MentionGroup,
+  mentionGroups,
   NEEDS,
   NO_INPUT,
   pickedOf,
@@ -14,7 +14,7 @@ import {
   startOf,
 } from '../domain/quick-start'
 import type { Intent } from './api/contract/bot-contract'
-import type { QuickStartApi } from './api/quick-start'
+import { MENTION_BOOKMARK_LIMIT, type QuickStartApi } from './api/quick-start'
 
 export type QuickStartView = {
   loaded: boolean
@@ -141,5 +141,10 @@ export const createQuickStarts = (api: QuickStartApi, now: () => Date) => {
   }
 }
 
-export const mentionItems = (rows: { id: string; company: string; title: string; location: string }[]): MentionItem[] =>
-  rows.map((p) => ({ id: p.id, title: p.title, sub: `${p.company} · ${p.location}`, mark: [...p.company][0] ?? '', color: brandColor(p.company) }))
+const settled = async <T>(read: Promise<T[]>): Promise<T[]> => read.catch(() => [])
+
+// fo-mobile useMentionGroups reads the three lists apart: one that fails leaves its group out, the others still list.
+export const loadMentionGroups = async (api: QuickStartApi, now: number): Promise<MentionGroup[]> => {
+  const [postings, docs, links] = await Promise.all([settled(api.bookmarks(MENTION_BOOKMARK_LIMIT)), settled(api.documents()), settled(api.links())])
+  return mentionGroups({ postings, docs, links }, now)
+}

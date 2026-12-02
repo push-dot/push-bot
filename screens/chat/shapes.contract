@@ -153,15 +153,21 @@ shape QuickView
 
 shape MentionItem
   id: string
+  kind: string
   title: string
   sub: string
   mark: string
   color: string
 
+shape MentionGroup
+  title: string
+  items: MentionItem[]
+
 shape MentionView
   open: bool
   empty: string
-  items: MentionItem[]
+  groups: MentionGroup[]
+  first: MentionItem
 
 shape Mentioned
   draft: string

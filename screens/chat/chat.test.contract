@@ -642,15 +642,18 @@ test "a quick start whose lists fail says so"
   clock data
   expect tree has "qs-item-p1"
 
-test "an @ lists the bookmarked postings, filters as it is typed, and a pick attaches the posting"
+test "an @ lists postings, files and links, searches 초성, lights the first row and Enter picks it"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks" with 200 {"data": [{"id": "p1", "company": "토스", "title": "백엔드", "location": "서울"}, {"id": "p2", "company": "당근", "title": "디자이너", "location": "서울"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "카카오 자소서.pdf", "size": 120400, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links?limit=100" with 200 {"data": [{"id": "l1", "title": "내 깃허브", "url": "https://github.com/me", "kind": "github"}], "page": {"nextCursor": null, "hasMore": false}}
   at "/bots/b1"
   clock data
   tap "composer-mention"
   clock data
   expect text "composer" == "@"
   expect tree has "mention-p1"
-  expect tree has "mention-p2"
+  expect tree has "mention-s1"
+  expect tree has "mention-l1"
   type "composer" "@디자"
   clock data
   expect tree missing "mention-p1"
@@ -664,6 +667,15 @@ test "an @ lists the bookmarked postings, filters as it is typed, and a pick att
   clock data
   expect text "composer" == "이 공고 @백엔드 "
   expect text "staged-posting-p1" == "백엔드"
+  expect tree missing "mention-list"
+  type "composer" "이 공고 @백엔드 @ㅋㅋㅇ"
+  clock data
+  expect tree missing "mention-p2"
+  expect tree has "mention-s1"
+  type "composer" key "Enter"
+  clock data
+  expect text "composer" == "이 공고 @백엔드 @카카오 자소서 "
+  expect text "staged-file-s1" == "카카오 자소서"
   expect tree missing "mention-list"
 
 test "the match sheet adds a condition chip, then sends the search"
