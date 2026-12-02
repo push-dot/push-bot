@@ -34,6 +34,9 @@ export const createDocsApi = (api: ApiClient) => {
     /** push-be `GET ai/jobs/:id`: only its status matters here. */
     job: (id: string) => api.get<{ status: string }>(`ai/jobs/${encode(id)}`),
     me: () => api.get<{ displayName: string; headline: string }>('me/profile'),
+    /** The first page of applications, to find the one a Push document belongs to. */
+    applications: async () => (await api.envelope<{ data: { id: string; jobId: string }[] }>('GET', 'applications', { query: { limit: 100 } })).data,
+    setBase: (id: string) => api.post<{ documentId: string }>(`documents/${encode(id)}/base-profile`, { body: {} }),
     document: (id: string) => api.get<DocumentWire>(`documents/${encode(id)}`),
     renameDocument: (id: string, title: string) =>
       atRevision(api, id, (revision) => api.patch<DocumentWire>(`documents/${encode(id)}`, { body: { expectedRevision: revision, title } })),

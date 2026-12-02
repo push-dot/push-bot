@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { copyBody, copyTitle, copyVersionBody, deleteDocBody, displayName, previewOf, renamedFileName } from './docs'
+import { copyBody, copyTitle, copyVersionBody, deleteDocBody, displayName, previewOf, renamedFileName, titleInfo } from './docs'
 
 describe('names', () => {
   test('a file name loses only a known extension, and the new name keeps it', () => {
@@ -67,5 +67,13 @@ describe('preview', () => {
     expect(p.careers.map((c) => c.period)).toEqual(['2021.03 – 현재', '2019.01 – 2021.02'])
     expect(p.skills).toBe('Go · SQL')
     expect(p.has).toBe(true)
+  })
+})
+
+describe('titleInfo', () => {
+  test('counts code points, so an emoji is one, and flags a name over 40', () => {
+    expect(titleInfo('😀'.repeat(40))).toEqual({ count: 40, over: false })
+    expect(titleInfo(`${'가'.repeat(40)} `)).toEqual({ count: 40, over: false })
+    expect(titleInfo('가'.repeat(41)).over).toBe(true)
   })
 })

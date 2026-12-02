@@ -234,9 +234,11 @@ export type DocView = {
   // The name the share sheet and the saved file use.
   fileName: string
   deleteBody: string
-  preview: PreviewView
   // A Push document only: its posting decides the menu and the bar, the job says it is still being made, the rest is its body.
   hasPosting: boolean
+  // Where its posting opens: the Push app first, the web page when that fails; empty when it has no posting or the posting is not in the first page of applications.
+  postingApp: string
+  postingWeb: string
   making: boolean
   name: string
   headline: string
@@ -245,7 +247,7 @@ export type DocView = {
   skills: string[]
 }
 
-const noBody = { hasPosting: false, making: false, name: '', headline: '', intro: '', careers: [], skills: [] }
+const noBody = { hasPosting: false, postingApp: '', postingWeb: '', making: false, name: '', headline: '', intro: '', careers: [], skills: [] }
 
 export const missingDoc = (kind: string, id: string): DocView => ({
   found: false,
@@ -254,30 +256,37 @@ export const missingDoc = (kind: string, id: string): DocView => ({
   title: '',
   fileName: '',
   deleteBody: '',
-  preview: emptyPreview,
   ...noBody,
 })
 
-export const fileView = (id: string, fileName: string, draft: ProfileDraftWire | null): DocView => ({
+export const fileView = (id: string, fileName: string): DocView => ({
   found: true,
   kind: 'file',
   id,
   title: displayName(fileName),
   fileName,
   deleteBody: deleteDocBody(fileName),
-  preview: draft ? previewOf(draft) : emptyPreview,
   ...noBody,
 })
 
-export const documentView = (id: string, title: string, hasPosting: boolean, making: boolean, name: string, body: DocBody): DocView => ({
+export const documentView = (
+  id: string,
+  title: string,
+  hasPosting: boolean,
+  posting: { app: string; web: string } | null,
+  making: boolean,
+  name: string,
+  body: DocBody,
+): DocView => ({
   found: true,
   kind: 'document',
   id,
   title,
   fileName: title,
   deleteBody: deleteDocBody(title),
-  preview: emptyPreview,
   hasPosting,
+  postingApp: posting?.app ?? '',
+  postingWeb: posting?.web ?? '',
   making,
   name,
   headline: body.headline,
@@ -294,3 +303,29 @@ export const DELETE_DOC_COPY = {
   undo: '되돌리기',
   failed: '서류를 삭제하지 못했어요',
 } as const
+
+// The paper of a file: read on its own so the name and the buttons show while it loads.
+// 'none' is a file the server cannot read a draft from (fo-mobile's 미리보기는 곧 볼 수 있어요); 'failed' is a read that went wrong and can be tried again.
+export type DocPreview = { state: 'ready' | 'none' | 'failed'; preview: PreviewView }
+export const previewReply = (state: DocPreview['state'], draft: ProfileDraftWire | null = null): DocPreview => ({
+  state,
+  preview: draft ? previewOf(draft) : emptyPreview,
+})
+
+export const PUSH_DOC_ACTIONS = {
+  editBasic: '기본 정보 편집',
+  export: '내보내기',
+  posting: '공고 보기',
+  setBase: '기본 프로필로 설정',
+  setBaseBody: '허브에 보이는 내 프로필(기본)이 이 지원용 프로필의 내용으로 바뀌어요.',
+  setBaseConfirm: '적용',
+  setBaseFailed: '기본 프로필로 바꾸지 못했어요',
+  previewFailed: '미리보기를 불러오지 못했어요',
+  retry: '다시 시도',
+} as const
+
+// A title counts what a person sees: one code point each (fo-mobile titleLength).
+export const titleInfo = (text: string) => {
+  const count = Array.from(text.trim()).length
+  return { count, over: count > DOC_TITLE_MAX }
+}

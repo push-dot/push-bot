@@ -1,6 +1,10 @@
 use h3, b2, c1, radiusButtonIos, radiusCard from "../../theme/tokens.contract"
 use DocView, DocReply from "./doc-viewer.contract"
 
+shape TitleInfo
+  count: number
+  over: bool
+
 // 서류 이름 바꾸기 (fo-mobile RenameSheet): a field with a clear button, n/40, and 적용.
 // A file keeps its extension; the screen shows and edits the name without it.
 component DocRenameSheet
@@ -12,11 +16,11 @@ component DocRenameSheet
   state typed = ""
   state edited = false
   mutation renamed as shape DocReply then afterRename
-  // The field shows the current name until it is edited. A title is at most 40 characters; the field stops there.
-  // shortcut: length counts UTF-16 units, so an emoji counts two; fo-mobile counts code points, switch to a source if that matters.
+  // The field shows the current name until it is edited. A title is at most 40 characters, counted as a person sees them (domain/docs.ts titleInfo).
   derive shown = edited ? typed : doc.title
   derive next = shown.trim()
-  derive over = next.length > 40
+  resource info = titleInfo(shown) as shape TitleInfo else empty()
+  derive over = info.over
   derive ok = doc.found and next != "" and not over
   derive error = match renamed { case some(r) => r.error, case none => "" }
   action edit(v: string)
@@ -47,7 +51,7 @@ component DocRenameSheet
           if shown != ""
             button press=clear aria-label="모두 지우기" testId="doc-rename-clear" width=24 height=24 border-radius=12 background-color="push.fill2"
               image "symbol:close"
-        text `${next.length}/40` class=c1 color=(over ? "push.red" : "push.t3") text-align="right" padding="0 4px" testId="doc-rename-count"
+        text `${info.count}/40` class=c1 color=(over ? "push.red" : "push.t3") text-align="right" padding="0 4px" testId="doc-rename-count"
       if error != ""
         text error class=c1 color="push.red" role="alert" testId="doc-rename-error"
       button press=save disabled=(not ok or pending(renamed)) min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-rename-save"
