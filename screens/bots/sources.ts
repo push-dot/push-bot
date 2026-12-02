@@ -310,6 +310,12 @@ export const createBotSources = (services: Services, now: () => Date) => {
     setScheduleEnabled: (id: string, scheduleId: string, enabled: boolean) => write(() => api.updateSchedule(id, scheduleId, { enabled })),
     deleteSchedule: (id: string, scheduleId: string) => write(() => api.removeSchedule(id, scheduleId)),
     readNotification: (id: string) => write(() => api.readNotifications([id])),
+    // fo-mobile sends `{all: true}`; this list holds only Bot notifications, so it sends the unread Bot ids instead.
+    readAllNotifications: () =>
+      write(async () => {
+        const ids = (await api.notifications(NOTIFICATION_LIMIT)).data.filter((n) => !n.readAt).map((n) => n.id)
+        if (ids.length > 0) await api.readNotifications(ids)
+      }),
   }
 }
 
@@ -340,6 +346,7 @@ export const botsSources = {
   setScheduleEnabled: ([id, scheduleId, enabled], store) => botSources(store).setScheduleEnabled(id, scheduleId, enabled),
   deleteSchedule: ([id, scheduleId], store) => botSources(store).deleteSchedule(id, scheduleId),
   readNotification: ([id], store) => botSources(store).readNotification(id),
+  readAllNotifications: (_args, store) => botSources(store).readAllNotifications(),
 } satisfies Partial<Sources>
 
 const refused = (reply: unknown) => typeof reply === 'object' && reply !== null && 'ok' in reply && reply.ok === false

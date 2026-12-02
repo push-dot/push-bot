@@ -1,14 +1,20 @@
 use h3, b1, b2, c1, c2 from "../../theme/tokens.contract"
 use NotificationsData, Reply from "./shapes.contract"
 
+keyframes breathe
+  50% opacity=0.4
+
 component BotNotifications
   props
     open: action
   state webUrl = ""
   resource data = botNotifications() as shape NotificationsData else empty()
   mutation read as shape Reply refreshes data
+  mutation readEvery as shape Reply refreshes data
   action reload
     refresh data
+  action readAll
+    send readEvery = readAllNotifications()
   action tap(id: string, unread: bool, kind: string, path: string, appUrl: string, web: string)
     if unread
       send read = readNotification(id)
@@ -25,12 +31,19 @@ component BotNotifications
       column id="opener" change=opened display="none"
       header display="flex" align-items="center" padding="8px 16px"
         text "알림" role="heading" aria-level=2 flex=1 testId="notifications-title"
+        button press=readAll disabled=(data.unread == 0 or pending(readEvery)) backgroundMaterial="glass" padding="6px 14px" border-radius=999 testId="notifications-read-all"
+          text "모두 읽음" class=c1 font-weight=600
       scroll refresh=reload refreshing=(pending(data) and data.loaded) flex=1 min-height=0 testId="notifications-list"
         if data.failed
           text "알림을 불러오지 못했어요. 잠시 후 다시 열어 주세요." class=b2 color="push.t3" text-align="center" padding="40px 32px" testId="notifications-error"
         else if not data.loaded
-          column align-items="center" padding="48px 32px" testId="notifications-loading"
-            progress aria-label="불러오는 중"
+          column role="progressbar" aria-label="불러오는 중" testId="notifications-loading"
+            for i in [0, 1, 2, 3, 4, 5] key=`${i}`
+              row align-items="flex-start" gap=12 padding="12px 20px"
+                text "" width=44 height=44 background-color="push.fill2" border-radius=15 animation="breathe 1.6s ease-in-out infinite"
+                column flex=1 gap=8
+                  text "" width="35%" height=12 background-color="push.fill2" border-radius=8 animation="breathe 1.6s ease-in-out infinite"
+                  text "" width="90%" height=16 background-color="push.fill2" border-radius=8 animation="breathe 1.6s ease-in-out infinite"
         else if data.rows.length == 0
           text "아직 받은 알림이 없어요." class=b2 color="push.t3" text-align="center" padding="80px 32px" testId="notifications-empty"
         else

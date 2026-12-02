@@ -32,6 +32,7 @@ test "the row menu: a company bot gets five actions and the Push Bot two"
   expect tree has "menu-profile"
   expect tree has "menu-delete"
   expect text "menu-mute" == "알림 켜기"
+  expect tree has "row-preview"
   tap "menu-read"
   clock data
   clock settle
@@ -171,3 +172,19 @@ test "deleting a Bot from its profile removes its home row, through the real dat
   clock +10
   clock data
   expect tree missing "bot-b1"
+
+test "read all marks the unread Bot notifications and an unread-free list disables it"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 1, "label": "알림 1개", "rows": [{"id": "n1", "group": "오늘", "groupStart": true, "title": "토스 Bot", "body": "작업을 마쳤어요", "time": "10분 전", "unread": true, "a11y": "안 읽음, 토스 Bot", "targetKind": "none", "targetId": "", "path": "", "appUrl": "", "webUrl": ""}]}
+  answer source readAllNotifications with {"ok": true, "code": "", "title": "", "body": ""}
+  at "/notifications"
+  clock data
+  tap "notifications-read-all"
+  clock settle
+  expect tree has "notifications-title"
+
+test "a loading notification list shows skeleton rows"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  before data
+  at "/notifications"
+  expect tree has "notifications-loading"

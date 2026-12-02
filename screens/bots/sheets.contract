@@ -102,8 +102,9 @@ component BotSchedulesSheet
   state formError = ""
   resource sched = botSchedules(id) as shape SchedulesData else empty()
   mutation created as shape Reply refreshes sched then afterCreate
-  mutation toggled as shape Reply queue refreshes sched
-  mutation deleted as shape Reply queue refreshes sched
+  mutation toggled as shape Reply queue refreshes sched then afterToggle
+  mutation deleted as shape Reply queue refreshes sched then afterDelete
+  state toast = ""
   derive canSave = prompt.trim() != "" and prompt.length <= 500 and not pending(created)
   action startAdd
     adding = true
@@ -140,6 +141,24 @@ component BotSchedulesSheet
     send toggled = setScheduleEnabled(id, sid, on)
   action remove(sid: string)
     send deleted = deleteSchedule(id, sid)
+  action afterToggle
+    match toggled
+      case some(r)
+        if not r.ok
+          toast = "바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
+      case none
+        toast = toast
+  action afterDelete
+    match deleted
+      case some(r)
+        if not r.ok
+          toast = "삭제하지 못했어요. 잠시 뒤에 다시 해 주세요."
+      case none
+        toast = toast
+  action hideToast
+    toast = ""
+  task dismiss when toast != "" key=toast
+    after(2500, hideToast)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=8
       header display="flex" align-items="center" justify-content="space-between"
@@ -201,3 +220,5 @@ component BotSchedulesSheet
                 text "삭제" class=b2 font-weight=600
         button press=startAdd buttonStyle="filled" testId="schedule-add"
           text "새로 예약하기"
+      if toast != ""
+        Toast(message=toast)
