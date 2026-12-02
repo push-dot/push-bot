@@ -3,7 +3,7 @@ use h1 from "../../theme/tokens.contract"
 use b1 from "../../theme/tokens.contract"
 use b2 from "../../theme/tokens.contract"
 use c1 from "../../theme/tokens.contract"
-use MeGroup, MeTitle, MeNote, MeRow from "./parts.contract"
+use MeGroup, MeTitle, MeNote, MeRow, MePick from "./parts.contract"
 use MeOption, Reply from "./shapes.contract"
 
 shape MeHomeData
@@ -23,6 +23,10 @@ component MeHome
   resource home = meHome() as shape MeHomeData else empty()
   mutation saved as shape Reply refreshes home
   derive saveError = match saved { case some(r) => r.error, case none => "" }
+  derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
+  derive toneShown = match toneRow { case some(o) => o.label, case none => "" }
+  derive accessRow = first(home.accessOptions.filter(o => o.key == home.accessKey))
+  derive accessShown = match accessRow { case some(o) => o.label, case none => "" }
   action reload
     refresh home
   action pickTone(v: string)
@@ -60,17 +64,8 @@ component MeHome
             MeNote(text="대화를 시작할 때 Bot이 이 정보부터 읽어요.", testId="me-reference-note")
             MeTitle(label="대화")
             MeGroup()
-              row display="flex" flex-wrap="wrap" align-items="center" gap=12 min-height=56
-                text "말투" flex=1 class=b1
-                select value=home.toneKey change=pickTone aria-label="말투" testId="me-tone"
-                  for o in home.toneOptions key=o.key
-                    option o.label value=o.key
-              column height=1 background-color="push.line"
-              row display="flex" flex-wrap="wrap" align-items="center" gap=12 min-height=56
-                text "실행 방식" flex=1 class=b1
-                select value=home.accessKey change=pickAccess aria-label="실행 방식" testId="me-access"
-                  for o in home.accessOptions key=o.key
-                    option o.label value=o.key
+              MePick(label="말투", shown=toneShown, title="Bot이 어떤 말투로 쓸까요?", options=home.toneOptions, value=home.toneKey, menuId="menu-home-tone", first=true, testId="me-tone", pick=pickTone)
+              MePick(label="실행 방식", shown=accessShown, title="Bot이 어떻게 실행할까요?", options=home.accessOptions, value=home.accessKey, menuId="menu-home-access", first=false, testId="me-access", pick=pickAccess)
               MeRow(label="기억", value=home.memories, href=path("memory"), first=false, bold=false, testId="me-memories")
             if saveError != ""
               text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="me-save-error"

@@ -5,3 +5,8 @@ shape MeOption
 shape Reply
   ok: bool
   error: string
+
+shape MarketingReply
+  ok: bool
+  error: string
+  message: string

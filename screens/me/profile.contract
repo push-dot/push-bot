@@ -53,7 +53,7 @@ component MeProfileScreen
       case none
         refresh profile
   view
-    MePage(title="허브 프로필", testId="title-me-profile")
+    MePage(title="허브 프로필", testId="title-me-profile", toast="")
       if failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-failed"
@@ -231,7 +231,7 @@ component MeProfileEdit
     section: string
   resource profile = meProfile() as shape MeProfile else empty()
   view
-    MePage(title=(section == "basic" ? "기본 정보" : section == "intro" ? "소개" : section == "career" ? "경력" : "기술 스택"), testId="title-me-profile-edit")
+    MePage(title=(section == "basic" ? "기본 정보" : section == "intro" ? "소개" : section == "career" ? "경력" : "기술 스택"), testId="title-me-profile-edit", toast="")
       if profile.loaded and section == "career"
         MeCareerForm(initial=profile.careerDrafts)
       else if profile.loaded

@@ -37,7 +37,7 @@ component MeUsage
   action reload
     refresh billing
   view
-    MePage(title="사용량", testId="title-me-usage")
+    MePage(title="사용량", testId="title-me-usage", toast="")
       if failed(billing)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="usage-failed"
@@ -69,7 +69,7 @@ component MePlan
   action reload
     refresh plans
   view
-    MePage(title="플랜", testId="title-me-plan")
+    MePage(title="플랜", testId="title-me-plan", toast="")
       if failed(plans)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="plan-failed"

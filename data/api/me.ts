@@ -1,3 +1,4 @@
+import type { Consent } from '../../domain/consent'
 import { DomainError } from '../../domain/errors'
 import { type BillingLike, type PlanKey, toE164 } from '../../domain/me'
 import { type Session, type SessionGrant, sessionFromGrant } from '../../domain/session'
@@ -28,6 +29,7 @@ export type Settings = {
   defaultTone: Tone
   aiAccessMode: AccessModeKey | null
   allowAiReadMyFiles?: boolean
+  locale?: 'ko' | 'en'
 }
 export type NotifyKey = 'notifyDeadline' | 'notifyOffer' | 'notifyComment' | 'notifyAiDone' | 'notifyApplicationStage'
 
@@ -58,6 +60,9 @@ export const createMeApi = ({ api, sessions, now, pushToken }: MeApiDeps) => {
       api.patch<Profile>('me/profile', { body: patch }),
     settings: () => api.get<Settings>('me/settings'),
     updateSettings: (patch: Partial<Settings>) => api.patch<Settings>('me/settings', { body: patch }),
+    consents: () => api.get<Consent>('me/consents'),
+    updateReference: (referenceData: boolean) => api.put<Consent>('me/consents', { body: { referenceData } }),
+    updateMarketing: (marketing: boolean) => api.put<Consent>('me/consents/terms', { body: { marketing } }),
     memories: () => api.get<Memory[]>('me/memories'),
     updateMemory: (id: string, text: string) => api.patch<Memory>(`me/memories/${encodeURIComponent(id)}`, { body: { text } }),
     removeMemory: (id: string) => api.delete(`me/memories/${encodeURIComponent(id)}`),

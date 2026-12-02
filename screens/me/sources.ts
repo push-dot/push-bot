@@ -28,6 +28,18 @@ import {
   usagePercent,
   usagePlanText,
 } from '../../domain/me'
+import {
+  businessLines,
+  FAILED,
+  failedText,
+  LANGS,
+  LEGAL_OPERATOR,
+  marketingResult,
+  READ_FILES_COPY,
+  SUPPORT_MAIL,
+  THEMES,
+  toneRowLabel,
+} from '../../domain/settings-copy'
 
 const NOTIFY_ROWS: { key: NotifyKey; label: string; sub: string }[] = [
   { key: 'notifyDeadline', label: '마감 임박 공고', sub: '북마크한 공고 마감 3일 전' },
@@ -56,12 +68,13 @@ const attempt = async <T>(work: () => Promise<T>) => {
 // Each source answers one screen; a write answers {ok, error} instead of throwing.
 const meOf = (store: Parameters<typeof servicesFor>[0]) => servicesFor(store).me
 
-const write = async (work: () => Promise<unknown>) => {
+// `failure` is a fixed sentence for the writes fo-mobile answers with one alert whatever went wrong.
+const write = async (work: () => Promise<unknown>, failure?: string) => {
   try {
     await work()
     return OK
   } catch (error) {
-    return replyFor(error)
+    return failure ? { ok: false, error: failure } : replyFor(error)
   }
 }
 
@@ -113,9 +126,9 @@ export const meSources = {
     const rows = await meOf(store).memories()
     return { loaded: true, items: rows.map((m) => ({ id: m.id, text: m.text, ago: agoText(m.updatedAt, now) })) }
   },
-  meEditMemory: ([id, text], store) => write(() => meOf(store).updateMemory(id, text)),
-  meRemoveMemory: ([id], store) => write(() => meOf(store).removeMemory(id)),
-  meClearMemories: (_args, store) => write(() => meOf(store).clearMemories()),
+  meEditMemory: ([id, text], store) => write(() => meOf(store).updateMemory(id, text), failedText(FAILED.memoryUpdate)),
+  meRemoveMemory: ([id], store) => write(() => meOf(store).removeMemory(id), failedText(FAILED.memoryRemove)),
+  meClearMemories: (_args, store) => write(() => meOf(store).clearMemories(), failedText(FAILED.memoryRemove)),
 
   meProfile: async (_args, store): Promise<Result<'meProfile'>> => {
     const p = await meOf(store).profile()
@@ -176,8 +189,35 @@ export const meSources = {
   },
 
   meSettings: async (_args, store): Promise<Result<'meSettings'>> => {
-    const s = await meOf(store).settings()
-    return { loaded: true, notifications: NOTIFY_ROWS.map((r) => ({ ...r, on: s[r.key] ?? false })) }
+    const api = meOf(store)
+    const [s, consent] = await Promise.all([api.settings(), attempt(api.consents)])
+    const tone = TONES.find((t) => t.key === s.defaultTone) ?? TONES[0]
+    const locale = LANGS.find((l) => l.key === s.locale) ?? LANGS[0]
+    return {
+      loaded: true,
+      notifications: NOTIFY_ROWS.map((r) => ({ ...r, on: s[r.key] ?? false })),
+      marketing: consent?.terms?.marketing ?? false,
+      reference: consent?.referenceData ?? false,
+      readFiles: s[READ_FILES_COPY.key] ?? false,
+      localeKey: locale.key,
+      localeLabel: locale.label,
+      localeOptions: LANGS.map((l) => ({ key: l.key, label: l.label })),
+      themeOptions: THEMES.map((t) => ({ key: t.key, label: t.label })),
+      toneKey: tone.key,
+      toneLabel: toneRowLabel(tone.label),
+      toneOptions: TONES.map((t) => ({ key: t.key, label: t.label })),
+      supportUrl: SUPPORT_MAIL,
+      business: businessLines(LEGAL_OPERATOR),
+    }
+  },
+  meSetReference: ([on], store) => write(() => meOf(store).updateReference(on), FAILED.reference),
+  meSetMarketing: async ([on], store) => {
+    try {
+      const consent = await meOf(store).updateMarketing(on)
+      return { ok: true, error: '', message: marketingResult(consent.terms?.marketing ?? on, consent.terms?.marketingAt ?? null, new Date()) }
+    } catch {
+      return { ok: false, error: FAILED.marketing, message: '' }
+    }
   },
   meSetNotify: ([key, on], store) => write(() => meOf(store).updateSettings({ [key]: on })),
   meLogout: (_args, store) => write(() => meOf(store).logout()),

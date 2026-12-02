@@ -8,7 +8,9 @@ answer source meRemoveMemory with {"ok": true, "error": ""}
 answer source meClearMemories with {"ok": true, "error": ""}
 answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
 answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
-answer source meSettings with {"loaded": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}]}
+answer source meSettings with {"loaded": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+answer source meSetReference with {"ok": true, "error": ""}
+answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
 answer source meSetNotify with {"ok": true, "error": ""}
 answer source meLogout with {"ok": true, "error": ""}
 answer source meSendCode with {"ok": true, "error": ""}
@@ -109,7 +111,7 @@ test "settings: notification switch, terms and logout back to the login gate"
   clock data
   expect text "title-me-settings" == "설정"
   expect tree has "notify-notifyAiDone"
-  expect tree has "settings-terms"
+  expect tree has "settings-legal"
   tap "settings-logout"
   tap "logout-confirm"
   clock data
@@ -200,16 +202,24 @@ test "profile: a refused career save keeps the form and says why"
   expect tree has "career-error"
   expect tree has "career-company-0"
 
-test "settings: the terms open in the app as text"
+test "settings: 약관 및 정책 is one screen with a tab for each document"
   tap "tab-me"
   clock data
   tap "me-settings"
   clock settle
   clock data
-  tap "settings-terms"
+  tap "settings-legal"
   clock settle
   clock data
-  expect text "terms-title" == "서비스 이용약관"
+  expect text "title-me-legal" == "약관 및 정책"
+  expect text "terms-effective" == "시행일 2026년 11월 9일 · 버전 1.0"
+  expect text "terms-block-0" == "## 제1조 (목적)"
+  tap "legal-tab-privacyPolicy"
+  clock data
+  expect text "terms-block-0" == "Push 서비스의 운영자(이하 \"운영자\")는 「개인정보 보호법」 제30조에 따라, 이용자의 개인정보를 어떻게 처리하고 보호하는지와 이용자가 권리를 어떻게 행사하는지 알리려고 이 처리방침을 공개합니다. 이 처리방침에서 쓰는 \"이용자\", \"서비스\", \"Bot\" 같은 말의 뜻은 서비스 이용약관과 같습니다."
+  tap "legal-tab-termsOfService"
+  clock data
+  expect text "terms-block-0" == "## 제1조 (목적)"
 
 test "home: a failed read says so and retries"
   fail source meHome
@@ -284,3 +294,65 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
   tap "profile-export"
   clock data
   expect tree missing "profile-export-error"
+
+test "settings: language, theme and Bot rows, the business info and the support mail"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  expect text "settings-locale" == "한국어"
+  expect text "settings-theme" == "시스템 테마"
+  expect text "settings-tone" == "말투 그대로"
+  expect tree has "settings-support"
+  expect text "settings-business" == "사업자 정보상호 데브씨와이준대표자 채영준"
+  tap "settings-theme"
+  tap "settings-theme-dark"
+  expect text "settings-theme" == "다크 테마"
+  expect state theme == "dark"
+
+test "settings: the marketing switch answers with a toast naming the day"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "notify-marketing" "true"
+  clock data
+  expect text "toast" == "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"
+
+test "settings: a refused marketing switch says so in a toast"
+  answer source meSetMarketing with {"ok": false, "error": "알림 수신 설정을 바꾸지 못했어요", "message": ""}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "notify-marketing" "true"
+  clock data
+  expect text "toast" == "알림 수신 설정을 바꾸지 못했어요"
+
+test "settings: a refused reference switch says so in a toast"
+  answer source meSetReference with {"ok": false, "error": "동의를 바꾸지 못했어요"}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "settings-reference" "false"
+  clock data
+  expect text "toast" == "동의를 바꾸지 못했어요"
+
+test "settings: picking a language writes it and the row shows the saved one"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  answer source meSettings with {"loaded": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
+  tap "settings-locale"
+  tap "settings-locale-en"
+  clock data
+  expect sent meSetTalk.0 == "locale"
+  expect sent meSetTalk.1 == "en"
+  expect text "settings-locale" == "English"

@@ -3,8 +3,8 @@ use b2 from "../../theme/tokens.contract"
 use c1 from "../../theme/tokens.contract"
 use c2 from "../../theme/tokens.contract"
 use radiusCard from "../../theme/tokens.contract"
-use MePage, MeGroup, MeTitle, MeNote, MeButton from "./parts.contract"
-use Reply from "./shapes.contract"
+use MePage, MeGroup, MeTitle, MeNote, MePick from "./parts.contract"
+use MeOption, Reply, MarketingReply from "./shapes.contract"
 
 shape MeNotify
   key: string
@@ -15,19 +15,63 @@ shape MeNotify
 shape MeSettings
   loaded: bool
   notifications: MeNotify[]
+  marketing: bool
+  reference: bool
+  readFiles: bool
+  localeKey: string
+  localeLabel: string
+  localeOptions: MeOption[]
+  themeOptions: MeOption[]
+  toneKey: string
+  toneLabel: string
+  toneOptions: MeOption[]
+  supportUrl: string
+  business: string[]
 
-// Settings: notification switches, terms, log out and delete the account (fo-mobile SettingsScreen, Bot's share of it).
+fn themeLabel(key: string): string = (key == "light" ? "라이트 테마" : key == "dark" ? "다크 테마" : "시스템 테마")
+
+// Settings (fo-mobile SettingsScreen, Bot's share of it): 일반, 알림, Bot, 기타 and the business info under them.
 component MeSettingsScreen
   props
     sessionChanged: action
+    theme: string
+    pickTheme: action
+  state toast = ""
   resource settings = meSettings() as shape MeSettings else empty()
   mutation changed as shape Reply refreshes settings
+  mutation referenced as shape Reply refreshes settings then afterReferenced
+  mutation marketed as shape MarketingReply refreshes settings then afterMarketed
   mutation leaving as shape Reply then afterLogout
   derive writeError = match changed { case some(r) => r.error, case none => "" }
   action reload
     refresh settings
   action toggle(key: string, on: bool)
     send changed = meSetNotify(key, on)
+  action pickLocale(v: string)
+    send changed = meSetTalk("locale", v)
+  action pickTone(v: string)
+    send changed = meSetTalk("defaultTone", v)
+  action toggleReference(on: bool)
+    send referenced = meSetReference(on)
+  action afterReferenced
+    match referenced
+      case some(r)
+        if not r.ok
+          toast = r.error
+      case none
+        toast = toast
+  action toggleMarketing(on: bool)
+    send marketed = meSetMarketing(on)
+  action afterMarketed
+    match marketed
+      case some(r)
+        toast = r.ok ? r.message : r.error
+      case none
+        toast = toast
+  action hideToast
+    toast = ""
+  task dismiss when toast != "" key=toast
+    after(2500, hideToast)
   action askLogout
     showModal("logout")
   action logout
@@ -35,13 +79,18 @@ component MeSettingsScreen
   action afterLogout
     sessionChanged()
   view
-    MePage(title="설정", testId="title-me-settings")
+    MePage(title="설정", testId="title-me-settings", toast=toast)
       if failed(settings)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="settings-failed"
           button press=reload testId="settings-retry"
             text "다시 시도"
       else
+        MeTitle(label="일반")
+        MeGroup()
+          MePick(label=settings.localeLabel, shown="", title="언어", options=settings.localeOptions, value=settings.localeKey, menuId="menu-locale", first=true, testId="settings-locale", pick=pickLocale)
+          MePick(label=themeLabel(theme), shown="", title="테마", options=settings.themeOptions, value=theme, menuId="menu-theme", first=false, testId="settings-theme", pick=pickTheme)
+        MeNote(text="앱 화면과 Bot 답변 언어가 함께 바뀌어요.", testId="settings-general-note")
         MeTitle(label="알림")
         MeGroup()
           for n, i in settings.notifications key=n.key
@@ -54,17 +103,35 @@ component MeSettingsScreen
                   if n.sub != ""
                     text n.sub color="push.t3" class=c1
                 input type="checkbox" switch checked=n.on change=toggle(n.key) aria-label=n.label testId=`notify-${n.key}`
+          column height=1 background-color="push.line"
+          row display="flex" align-items="center" gap=12 min-height=56
+            column flex=1 gap=2 display="flex" flex-direction="column" padding="8px 0"
+              text "혜택·이벤트 알림" class=b1
+              text "할인, 이벤트, 새 기능 소식을 보내 드려요" color="push.t3" class=c1
+            input type="checkbox" switch checked=settings.marketing change=toggleMarketing aria-label="혜택·이벤트 알림" testId="notify-marketing"
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="settings-error"
+        MeTitle(label="Bot")
+        MeGroup()
+          MePick(label=settings.toneLabel, shown="", title="Bot이 어떤 말투로 쓸까요?", options=settings.toneOptions, value=settings.toneKey, menuId="menu-tone", first=true, testId="settings-tone", pick=pickTone)
+          column height=1 background-color="push.line"
+          row display="flex" align-items="center" gap=12 min-height=56
+            text "내 자료 읽기 허용" flex=1 class=b1
+            input type="checkbox" switch checked=settings.readFiles change=toggle("allowAiReadMyFiles") aria-label="내 자료 읽기 허용" testId="settings-read-files"
+          column height=1 background-color="push.line"
+          row display="flex" align-items="center" gap=12 min-height=56
+            column flex=1 gap=2 display="flex" flex-direction="column" padding="8px 0"
+              text "참고 데이터 제공" class=b1
+              text "Bot을 쓰려면 켜 두어야 해요" color="push.t3" class=c1
+            input type="checkbox" switch checked=settings.reference change=toggleReference aria-label="참고 데이터 제공" testId="settings-reference"
+        MeNote(text="마이 › 서류와 북마크 공고를 Bot이 읽어서 이력서를 고쳐요. 끄면 매번 직접 첨부해야 해요.", testId="settings-bot-note")
         MeTitle(label="기타")
         MeGroup()
-          link href=path("terms", "termsOfService") display="flex" align-items="center" gap=12 min-height=56 testId="settings-terms"
-            text "서비스 이용약관" flex=1 class=b1
-            image "symbol:forward-chevron" color="push.t3"
+          link href=settings.supportUrl display="flex" align-items="center" gap=12 min-height=56 testId="settings-support"
+            text "고객센터" flex=1 class=b1
           column height=1 background-color="push.line"
-          link href=path("terms", "privacyPolicy") display="flex" align-items="center" gap=12 min-height=56 testId="settings-privacy"
-            text "개인정보 처리방침" flex=1 class=b1
-            image "symbol:forward-chevron" color="push.t3"
+          link href=path("terms", "termsOfService") display="flex" align-items="center" gap=12 min-height=56 testId="settings-legal"
+            text "약관 및 정책" flex=1 class=b1
           column height=1 background-color="push.line"
           button press=askLogout display="flex" align-items="center" gap=12 min-height=56 testId="settings-logout"
             text "로그아웃" flex=1 class=b1 color="push.red" text-align="left"
@@ -72,6 +139,11 @@ component MeSettingsScreen
           link href=path("deleteAccount") display="flex" align-items="center" gap=12 min-height=56 testId="settings-delete"
             text "회원 탈퇴" flex=1 class=b1 color="push.red"
             image "symbol:forward-chevron" color="push.t3"
+        if settings.business.length > 0
+          column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label="사업자 정보" testId="settings-business"
+            text "사업자 정보" color="push.t3" font-weight=700 class=c1
+            for line in settings.business key=line
+              text line color="push.t3" class=c1 user-select="text"
       dialog id="logout" role="alertdialog" aria-label="로그아웃할까요?"
         button press=logout destructive=true commandfor="logout" command="close" testId="logout-confirm"
           text "로그아웃"

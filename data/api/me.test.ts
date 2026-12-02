@@ -33,6 +33,15 @@ describe('me api', () => {
     expect(at(calls, 'DELETE', 'me/memories')).toBeDefined()
   })
 
+  test('consents: reference data and marketing are two puts', async () => {
+    const { me, calls } = setup(() => json(200, { data: { referenceData: true, updatedAt: null, terms: { marketing: false, marketingAt: 'x' } } }))
+    expect((await me.consents()).referenceData).toBe(true)
+    await me.updateReference(false)
+    await me.updateMarketing(true)
+    expect(at(calls, 'PUT', 'me/consents')?.body).toEqual({ referenceData: false })
+    expect(at(calls, 'PUT', 'me/consents/terms')?.body).toEqual({ marketing: true })
+  })
+
   test('invites: reads the left count and creates a link', async () => {
     const { me, calls } = setup(({ url, method }) =>
       url.endsWith('/me/bot-access')

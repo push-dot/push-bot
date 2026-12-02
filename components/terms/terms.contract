@@ -29,21 +29,29 @@ component TermsDocument
           image "symbol:back"
         text doc.title role="heading" aria-level=1 class=h2 testId="terms-title"
       scroll flex=1 min-height=0
-        column padding="8px 24px 40px" gap=12
-          text doc.effective class=c1 color="push.t3" testId="terms-effective"
-          for block in doc.blocks key=block.id
-            if block.isTable
-              table width="100%" testId=`terms-table-${block.id}`
-                thead
-                  tr
-                    for h, i in block.header key=i
-                      th scope="col" text-align="left" padding="6px 8px" class=c1 color="push.t3"
-                        text h
-                tbody
-                  for r in block.rows key=r.id
-                    tr
-                      for c, i in r.cells key=i
-                        td padding="6px 8px" class=c1
-                          text c
-            else
-              text block.text markup="markdown"
+        TermsBody(kind=kind)
+
+// The effective line and the text under a document's title; the login terms screen and the 나 tab's legal screen share it.
+component TermsBody
+  props
+    kind: string
+  resource doc = termsDocument(kind) as shape TermsText
+  view
+    column padding="8px 24px 40px" gap=12 display="flex" flex-direction="column"
+      text doc.effective class=c1 color="push.t3" testId="terms-effective"
+      for block in doc.blocks key=block.id
+        if block.isTable
+          table width="100%" testId=`terms-table-${block.id}`
+            thead
+              tr
+                for h, i in block.header key=i
+                  th scope="col" text-align="left" padding="6px 8px" class=c1 color="push.t3"
+                    text h
+            tbody
+              for r in block.rows key=r.id
+                tr
+                  for c, i in r.cells key=i
+                    td padding="6px 8px" class=c1
+                      text c
+        else
+          text block.text markup="markdown" testId=`terms-block-${block.id}`
