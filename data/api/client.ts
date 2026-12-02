@@ -8,6 +8,9 @@ import { unwrap } from './envelope'
 // push-be gates /bots* for this app by this header (push-be #490); Push app requests omit it.
 export const CLIENT_APP = 'push-bot'
 
+// push-be core-api handler.ts `idempotent`: a signed-in POST other than `.../stream` without a UUID here is refused 400.
+export const IDEMPOTENCY_KEY = 'Idempotency-Key'
+
 export type FetchLike = (url: string, init: ExactInit) => Promise<Response>
 
 export type Query = Record<string, string | number | boolean | null | undefined>
@@ -35,6 +38,8 @@ export type ClientDeps = {
   sessions: SessionStore
   refresh: Refresh
   now: () => number
+  /** A fresh UUID per write; the default is the runtime's. */
+  uuid?: () => string
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>
@@ -57,6 +62,7 @@ const readJson = async (res: Response): Promise<unknown> => {
 }
 
 export const createApiClient = (deps: ClientDeps) => {
+  const uuid = deps.uuid ?? (() => crypto.randomUUID())
   const base = deps.baseUrl.replace(/\/+$/, '')
   const urlOf = (path: string, query?: Query) => `${base}/${path.replace(/^\/+/, '')}${searchOf(query)}`
 
@@ -89,8 +95,14 @@ export const createApiClient = (deps: ClientDeps) => {
     return res
   }
 
+  // push-fe api-client `send`: one key per request, made before the first try, so the 401 retry resends the same key.
+  const request = (method: string, path: string, options: RequestOptions) => {
+    const keyed = method === 'POST' && !path.endsWith('/stream')
+    return send(method, path, keyed ? { ...options, headers: { [IDEMPOTENCY_KEY]: uuid(), ...options.headers } } : options, false)
+  }
+
   const body = async (method: string, path: string, options: RequestOptions) => {
-    const res = await send(method, path, options, false)
+    const res = await request(method, path, options)
     if (res.status === HTTP_NO_CONTENT) return { status: res.status, body: undefined }
     const json = await readJson(res)
     if (json === null) throw new DomainError(malformedFailure(res.status))
@@ -133,7 +145,9 @@ export const createApiClient = (deps: ClientDeps) => {
     envelope,
     withStatus,
     /** The reply itself, after the 401 retry and error mapping: a file download (`exactBodyTo`) has no JSON to unwrap. */
-    raw: (method: string, path: string, options: RequestOptions = {}) => send(method, path, options, false) as Promise<ExactResponse>,
+    raw: (method: string, path: string, options: RequestOptions = {}) => request(method, path, options) as Promise<ExactResponse>,
+    /** A new Idempotency-Key, for a write sent outside `request` (the chat stream). */
+    newKey: () => uuid(),
     urlOf,
     freshToken,
     renewToken,

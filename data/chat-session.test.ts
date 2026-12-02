@@ -35,7 +35,8 @@ const page = (data: unknown[], nextCursor: string | null = null, live: unknown =
 const setup = (route: Parameters<typeof fakeServer>[0], upload?: Parameters<typeof createChatSessions>[0]['upload']) => {
   const store = memoryStore({ [SESSION_SECRET]: JSON.stringify({ accessToken: 'old', refreshToken: 'r1', accessExpiresAt: NOW + 600_000 }) })
   const server = fakeServer(route)
-  const { api } = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => NOW })
+  let keys = 0
+  const { api } = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => NOW, uuid: () => `key-${++keys}` })
   const streams: Opened[] = []
   const streamFetch = async (url: string, init: RequestInit & { exactStream: (e: ExactStreamEvent) => ChatView }) => {
     const headers = init.headers as Record<string, string>
@@ -94,8 +95,9 @@ describe('chat sessions', () => {
   })
 
   test('opening reads the newest transcript page and draws its turns oldest first', async () => {
-    const { chats, streams } = setup(() => page([turn('t2', '두 번째', '네'), turn('t1', '처음', '안녕하세요')]))
+    const { chats, streams, calls } = setup(() => page([turn('t2', '두 번째', '네'), turn('t1', '처음', '안녕하세요')]))
     const v = (await chats.thread('b1', 0)) as ChatView
+    expect(calls[0]?.headers['A2UI-Version']).toBe('1.0')
     expect(texts(v)).toEqual(['user:처음', 'bot:안녕하세요', 'user:두 번째', 'bot:네'])
     expect(v.running).toBe(false)
     expect(streams).toHaveLength(0)
@@ -125,7 +127,7 @@ describe('chat sessions', () => {
       method: 'POST',
       body: { text: '검토해 줘', attachments: [{ kind: 'document', id: 'd1' }] },
     })
-    expect(streams[0]?.headers).toMatchObject({ Authorization: 'Bearer old', 'X-Client-App': 'push-bot' })
+    expect(streams[0]?.headers).toMatchObject({ Authorization: 'Bearer old', 'X-Client-App': 'push-bot', 'A2UI-Version': '1.0', 'Idempotency-Key': 'key-1' })
     expect(stage.peek('b1')).toEqual([])
     const push = streams[0]?.push ?? (() => sent)
     push(frame({ type: 'token', text: '좋아요, ' }, 1))
@@ -134,7 +136,13 @@ describe('chat sessions', () => {
     void chats.thread('b1', 2)
     await Bun.sleep(0)
     expect(streams[1]?.url).toBe(`${BASE}/bots/b1/stream?after=2`)
+    expect(streams[1]?.headers['A2UI-Version']).toBe('1.0')
+    expect(streams[1]?.headers['Idempotency-Key']).toBeUndefined()
     expect(streams[1]?.push(frame({ type: 'done', operation: null }, 3))).toMatchObject({ link: 'closed', running: false })
+    chats.send('b1', '하나 더')
+    void chats.thread('b1', 3)
+    await Bun.sleep(0)
+    expect(streams[2]?.headers['Idempotency-Key']).toBe('key-2')
   })
 
   test('a quick start posts its intent and document with the text and the staged materials', async () => {
