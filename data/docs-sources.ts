@@ -1,4 +1,5 @@
 import {
+  bodyOf,
   copyBody,
   copyVersionBody,
   DOC_COPY_COPY,
@@ -6,21 +7,23 @@ import {
   DOC_TO_PROFILE_COPY,
   type DocView,
   documentView,
+  emptyBody,
   fileView,
+  jobSettled,
   missingDoc,
   renamedFileName,
 } from '../domain/docs'
 import type { DocsApi } from './api/docs'
 
-export type DocReply = { ok: boolean; error: string; id: string }
+export type DocReply = { ok: boolean; error: string; id: string; jobId: string }
 
-const done = (id = ''): DocReply => ({ ok: true, error: '', id })
-const failed = (error: string): DocReply => ({ ok: false, error, id: '' })
+const done = (id = '', jobId = ''): DocReply => ({ ok: true, error: '', id, jobId })
+const failed = (error: string): DocReply => ({ ok: false, error, id: '', jobId: '' })
 const archived = (status: string) => status === 'ARCHIVED'
 
 // Sources the doc viewer, its rename sheet and the 지원용 프로필 sheet call (fo-mobile docs/[id], docs/push/[id]).
 export const createDocsSources = () => ({
-  async docView(api: DocsApi, kind: string, id: string): Promise<DocView> {
+  async docView(api: DocsApi, kind: string, id: string, jobId: string): Promise<DocView> {
     try {
       if (kind === 'file') {
         const source = await api.source(id)
@@ -29,7 +32,17 @@ export const createDocsSources = () => ({
         return fileView(id, source.fileName, draft)
       }
       const doc = await api.document(id)
-      return archived(doc.status) ? missingDoc(kind, id) : documentView(id, doc.title)
+      if (archived(doc.status)) return missingDoc(kind, id)
+      // The body, the name and the job are read beside the head; one that fails leaves its part empty rather than the whole screen.
+      const [version, me, job] = await Promise.all([
+        api.latestVersion(id).catch(() => undefined),
+        api.me().catch(() => null),
+        jobId === '' ? null : api.job(jobId).catch(() => null),
+      ])
+      // fo-mobile ingestState: a job that is not read yet or not settled is still being made; one that cannot be read is not waited for.
+      const making = jobId !== '' && job !== null && !jobSettled(job.status)
+      const body = version ? bodyOf(version.content, version.blocks) : emptyBody
+      return documentView(id, doc.title, !!doc.applicationId, making, me?.displayName ?? '', { ...body, headline: body.headline || me?.headline || '' })
     } catch {
       return missingDoc(kind, id)
     }
@@ -68,7 +81,7 @@ export const createDocsSources = () => ({
   async convertDoc(api: DocsApi, id: string): Promise<DocReply> {
     try {
       const made = await api.convert(id)
-      return made.documentId ? done(made.documentId) : failed(DOC_TO_PROFILE_COPY.failed)
+      return made.documentId ? done(made.documentId, made.jobId) : failed(DOC_TO_PROFILE_COPY.failed)
     } catch {
       return failed(DOC_TO_PROFILE_COPY.failed)
     }

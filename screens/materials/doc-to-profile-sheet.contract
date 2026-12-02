@@ -18,7 +18,8 @@ component DocToProfileSheet
     match made
       case some(r)
         if r.ok
-          openInTab(`/materials/view/document/${r.id}`)
+          // The job id rides along so the new profile shows 만드는 중 until its body is read (a pdf or a docx is read in the background).
+          openInTab(r.jobId == "" ? `/materials/view/document/${r.id}` : `/materials/view/document/${r.id}?jobId=${r.jobId}`)
       case none
         idle = false
   view

@@ -18,6 +18,7 @@ component MaterialsScreens
     sessionChanged: action
     kind: string
     id: string
+    jobId: string
     active: bool
     back: action
     open: action
@@ -29,7 +30,7 @@ component MaterialsScreens
       else if route == "material"
         MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab)
       else if route == "docView"
-        DocViewer(kind=kind, id=id, active=active, back=back, open=open)
+        DocViewer(kind=kind, id=id, jobId=jobId, active=active, back=back, open=open)
       else if route == "docRename"
         DocRenameSheet(kind=kind, id=id, back=back)
       else if route == "docToProfile"

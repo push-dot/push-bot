@@ -31,11 +31,20 @@ export const createDocsApi = (api: ApiClient) => {
     renameSource: (id: string, fileName: string) => api.patch<SourceWire>(`sources/${encode(id)}`, { body: { fileName } }),
     /** The profile made from a document or an uploaded file (fo-mobile convertDocumentProfile). */
     convert: (id: string) => api.post<ProfileConversion>(`documents/${encode(id)}/profile`, { body: {} }),
+    /** push-be `GET ai/jobs/:id`: only its status matters here. */
+    job: (id: string) => api.get<{ status: string }>(`ai/jobs/${encode(id)}`),
+    me: () => api.get<{ displayName: string; headline: string }>('me/profile'),
     document: (id: string) => api.get<DocumentWire>(`documents/${encode(id)}`),
     renameDocument: (id: string, title: string) =>
       atRevision(api, id, (revision) => api.patch<DocumentWire>(`documents/${encode(id)}`, { body: { expectedRevision: revision, title } })),
     latestVersion: async (id: string) =>
-      (await api.envelope<{ data: CopyVersion[] }>('GET', `documents/${encode(id)}/versions`, { query: { limit: 1 } })).data[0],
+      (
+        await api.envelope<{ data: (CopyVersion & { blocks?: { id: string; text: string; evidenceRefs?: unknown }[] })[] }>(
+          'GET',
+          `documents/${encode(id)}/versions`,
+          { query: { limit: 1 } },
+        )
+      ).data[0],
     createDocument: (body: object) => api.post<DocumentWire>('documents', { body }),
     createVersion: (id: string, body: object) => api.post(`documents/${encode(id)}/versions`, { body }),
     archive,

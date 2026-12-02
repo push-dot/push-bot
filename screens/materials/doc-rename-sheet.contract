@@ -8,7 +8,7 @@ component DocRenameSheet
     kind: string
     id: string
     back: action
-  resource doc = docView(kind, id) as shape DocView
+  resource doc = docView(kind, id, "") as shape DocView
   state typed = ""
   state edited = false
   mutation renamed as shape DocReply then afterRename

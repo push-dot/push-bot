@@ -123,6 +123,106 @@ export const previewOf = (d: ProfileDraftWire): PreviewView => ({
   skills: d.skills.join(' · '),
 })
 
+// ---- a Push document's body (fo-mobile hubProfile, push-doc-screen) ----
+
+export const PUSH_DOC_COPY = {
+  hubBadge: '지원용 프로필',
+  making: '만드는 중',
+  intro: '소개',
+  career: '경력',
+  skills: '기술 스택',
+  empty: '아직 보여 줄 내용이 없어요',
+} as const
+
+const SECTION_ALIASES = {
+  intro: ['소개', 'intro'],
+  careers: ['경력', 'careers', 'career'],
+  skills: ['기술', '기술 스택', 'skills', 'skill'],
+  headline: ['한 줄', '헤드라인', 'headline'],
+} as const
+type Section = keyof typeof SECTION_ALIASES | 'skip'
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+const SETTLED_JOB = ['DONE', 'FAILED', 'DEAD', 'CANCELLED']
+export const jobSettled = (status: string) => SETTLED_JOB.includes(status)
+
+export type ProfileCareer = { company: string; role: string; period: string; description: string; ended: boolean }
+export type DocBody = { headline: string; intro: string; careers: ProfileCareer[]; skills: string[] }
+export const emptyBody: DocBody = { headline: '', intro: '', careers: [], skills: [] }
+
+type Node = { type?: unknown; text?: unknown; content?: unknown }
+const nodeText = (n: Node): string =>
+  (typeof n.text === 'string' ? n.text : '') + (Array.isArray(n.content) ? n.content.map((c) => nodeText(c as Node)).join('') : '')
+
+// The editor tree of a version's content, flattened to headings and lines.
+const linesOf = (content: unknown) => {
+  const lines: { heading: boolean; text: string }[] = []
+  const visit = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      node.forEach(visit)
+      return
+    }
+    const n = node as Node
+    if (n.type === 'heading' || n.type === 'paragraph' || n.type === 'listItem') {
+      lines.push({ heading: n.type === 'heading', text: nodeText(n).trim() })
+      return
+    }
+    visit(n.content)
+  }
+  visit(content)
+  return lines
+}
+
+const sectionOf = (label: string): Section => {
+  const key = label
+    .trim()
+    .replace(/[:：]\s*$/, '')
+    .toLowerCase()
+  const found = (Object.keys(SECTION_ALIASES) as (keyof typeof SECTION_ALIASES)[]).find((k) => (SECTION_ALIASES[k] as readonly string[]).includes(key))
+  return found ?? 'skip'
+}
+
+const ymLabel = (ym: string) => {
+  const [y, m] = ym.split('-')
+  return `${y}년 ${Number(m)}월`
+}
+
+const careerOf = (line: string): ProfileCareer => {
+  const [company = '', role = '', start = '', end = '', description = ''] = line.split('|').map((part) => part.trim())
+  if (!company || !role) return { company: line.trim(), role: line.trim(), period: '', description: '', ended: false }
+  const from = ISO_DATE.test(start) ? start : ''
+  const to = ISO_DATE.test(end) ? end : ''
+  return { company, role, period: from ? `${ymLabel(from)} – ${to ? ymLabel(to) : DOC_VIEWER_COPY.present}` : '', description, ended: to !== '' }
+}
+
+export const bodyOf = (content: unknown, blocks: { text: string }[] = []): DocBody => {
+  const buckets: Record<Exclude<Section, 'skip'>, string[]> = { headline: [], intro: [], careers: [], skills: [] }
+  let current: Section = 'intro'
+  for (const line of linesOf(content)) {
+    if (line.heading) {
+      current = sectionOf(line.text)
+      continue
+    }
+    const text = line.text.replace(/^•\s*/, '').trim()
+    if (text && current !== 'skip') buckets[current].push(text)
+  }
+  return {
+    headline: buckets.headline.join('\n'),
+    // fo-mobile: a document with no intro section reads its blocks as the intro.
+    intro:
+      buckets.intro.join('\n') ||
+      blocks
+        .map((b) => b.text)
+        .filter(Boolean)
+        .join('\n'),
+    careers: buckets.careers.map(careerOf),
+    skills: buckets.skills
+      .flatMap((line) => line.split(/[,·\u3001]/))
+      .map((skill) => skill.trim())
+      .filter(Boolean),
+  }
+}
+
 // ---- what a screen draws ----
 
 export type DocView = {
@@ -135,9 +235,28 @@ export type DocView = {
   fileName: string
   deleteBody: string
   preview: PreviewView
+  // A Push document only: its posting decides the menu and the bar, the job says it is still being made, the rest is its body.
+  hasPosting: boolean
+  making: boolean
+  name: string
+  headline: string
+  intro: string
+  careers: ProfileCareer[]
+  skills: string[]
 }
 
-export const missingDoc = (kind: string, id: string): DocView => ({ found: false, kind, id, title: '', fileName: '', deleteBody: '', preview: emptyPreview })
+const noBody = { hasPosting: false, making: false, name: '', headline: '', intro: '', careers: [], skills: [] }
+
+export const missingDoc = (kind: string, id: string): DocView => ({
+  found: false,
+  kind,
+  id,
+  title: '',
+  fileName: '',
+  deleteBody: '',
+  preview: emptyPreview,
+  ...noBody,
+})
 
 export const fileView = (id: string, fileName: string, draft: ProfileDraftWire | null): DocView => ({
   found: true,
@@ -147,9 +266,10 @@ export const fileView = (id: string, fileName: string, draft: ProfileDraftWire |
   fileName,
   deleteBody: deleteDocBody(fileName),
   preview: draft ? previewOf(draft) : emptyPreview,
+  ...noBody,
 })
 
-export const documentView = (id: string, title: string): DocView => ({
+export const documentView = (id: string, title: string, hasPosting: boolean, making: boolean, name: string, body: DocBody): DocView => ({
   found: true,
   kind: 'document',
   id,
@@ -157,6 +277,13 @@ export const documentView = (id: string, title: string): DocView => ({
   fileName: title,
   deleteBody: deleteDocBody(title),
   preview: emptyPreview,
+  hasPosting,
+  making,
+  name,
+  headline: body.headline,
+  intro: body.intro,
+  careers: body.careers,
+  skills: body.skills,
 })
 
 export const DELETE_DOC_COPY = {

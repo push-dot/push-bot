@@ -24,7 +24,7 @@ describe('docView', () => {
         ? json(200, { data: { id: 'f1', fileName: '서준_이력서.pdf', mimeType: 'application/pdf', size: 1, status: 'READY' } })
         : json(200, { data: { displayName: '김서준', headline: '', tenureYears: 3, intro: '소개', careers: [], skills: ['Go'] } }),
     )
-    const v = await sources.docView(docs, 'file', 'f1')
+    const v = await sources.docView(docs, 'file', 'f1', '')
     expect(v).toMatchObject({ found: true, title: '서준_이력서', fileName: '서준_이력서.pdf', preview: { has: true, name: '김서준', skills: 'Go' } })
   })
 
@@ -34,12 +34,60 @@ describe('docView', () => {
         ? json(200, { data: { id: 'f1', fileName: 'a.pdf', mimeType: 'application/pdf', size: 1, status: 'READY' } })
         : json(500, { error: { code: 'X', message: 'x' } }),
     )
-    expect(await sources.docView(docs, 'file', 'f1')).toMatchObject({ found: true, preview: { has: false } })
+    expect(await sources.docView(docs, 'file', 'f1', '')).toMatchObject({ found: true, preview: { has: false } })
+  })
+
+  test('a Push document reads its body, its name, and whether its job is still running', async () => {
+    const content = {
+      type: 'doc',
+      content: [
+        { type: 'heading', content: [{ type: 'text', text: '소개' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '백엔드 개발자예요' }] },
+        { type: 'heading', content: [{ type: 'text', text: '경력' }] },
+        { type: 'listItem', content: [{ type: 'text', text: '모아페이 | 백엔드 | 2021-03-01 | | 결제' }] },
+        { type: 'heading', content: [{ type: 'text', text: '기술 스택' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Go, SQL' }] },
+      ],
+    }
+    const run = (status: string) =>
+      setup((_m, path) =>
+        path === '/documents/d1'
+          ? json(200, { data: { ...head, applicationId: 'a1' } })
+          : path.startsWith('/documents/d1/versions')
+            ? json(200, { data: [{ content }] })
+            : path === '/me/profile'
+              ? json(200, { data: { displayName: '김서준', headline: '서버 개발자' } })
+              : json(200, { data: { status } }),
+      ).docs
+    expect(await sources.docView(run('RUNNING'), 'document', 'd1', 'j1')).toMatchObject({
+      found: true,
+      hasPosting: true,
+      making: true,
+      name: '김서준',
+      headline: '서버 개발자',
+      intro: '백엔드 개발자예요',
+      careers: [{ company: '모아페이', role: '백엔드', period: '2021년 3월 – 현재', description: '결제', ended: false }],
+      skills: ['Go', 'SQL'],
+    })
+    expect((await sources.docView(run('DONE'), 'document', 'd1', 'j1')).making).toBe(false)
+    expect((await sources.docView(run('RUNNING'), 'document', 'd1', '')).making).toBe(false)
+  })
+
+  test('a Push document whose version, profile or job cannot be read still opens, empty and not waiting', async () => {
+    const { docs } = setup((_m, path) => (path === '/documents/d1' ? json(200, { data: head }) : json(500, { error: { code: 'X', message: 'x' } })))
+    expect(await sources.docView(docs, 'document', 'd1', 'j1')).toMatchObject({
+      found: true,
+      hasPosting: false,
+      making: false,
+      name: '',
+      intro: '',
+      careers: [],
+    })
   })
 
   test('an archived document and a failed read are not found', async () => {
-    expect((await sources.docView(setup(() => json(200, { data: { ...head, status: 'ARCHIVED' } })).docs, 'document', 'd1')).found).toBe(false)
-    expect((await sources.docView(setup(() => json(404, { error: { code: 'NOT_FOUND', message: 'x' } })).docs, 'file', 'f1')).found).toBe(false)
+    expect((await sources.docView(setup(() => json(200, { data: { ...head, status: 'ARCHIVED' } })).docs, 'document', 'd1', '')).found).toBe(false)
+    expect((await sources.docView(setup(() => json(404, { error: { code: 'NOT_FOUND', message: 'x' } })).docs, 'file', 'f1', '')).found).toBe(false)
   })
 })
 
@@ -48,7 +96,7 @@ describe('renameDoc', () => {
     const { docs, calls } = setup((m, path) =>
       m === 'GET' ? json(200, { data: { id: 'f1', fileName: '옛.pdf', mimeType: '', size: 1, status: 'READY' } }) : json(200, { data: { id: path } }),
     )
-    expect(await sources.renameDoc(docs, 'file', 'f1', '새')).toEqual({ ok: true, error: '', id: '' })
+    expect(await sources.renameDoc(docs, 'file', 'f1', '새')).toEqual({ ok: true, error: '', id: '', jobId: '' })
     expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { fileName: '새.pdf' } })
   })
 
@@ -74,6 +122,7 @@ describe('renameDoc', () => {
       ok: false,
       error: '서류 이름을 바꾸지 못했어요',
       id: '',
+      jobId: '',
     })
   })
 })
@@ -86,7 +135,7 @@ describe('duplicateDoc', () => {
       if (path === '/documents') return json(200, { data: { ...head, id: 'd2', revision: 1 } })
       return json(200, { data: {} })
     })
-    expect(await sources.duplicateDoc(docs, 'd1')).toEqual({ ok: true, error: '', id: 'd2' })
+    expect(await sources.duplicateDoc(docs, 'd1')).toEqual({ ok: true, error: '', id: 'd2', jobId: '' })
     expect(calls.filter((c) => c.method === 'POST').map((c) => [c.url.replace(BASE, ''), c.body])).toEqual([
       ['/documents', { applicationId: null, title: '기본 이력서 사본', kind: 'RESUME', template: 'SIMPLE', language: 'ko' }],
       ['/documents/d2/versions', { expectedRevision: 1, content: { a: 1 }, blocks: [{ id: 'b', text: 't' }] }],
@@ -101,7 +150,7 @@ describe('duplicateDoc', () => {
       if (path.endsWith('/versions')) return json(500, { error: { code: 'X', message: 'x' } })
       return json(200, { data: {} })
     })
-    expect(await sources.duplicateDoc(docs, 'd1')).toEqual({ ok: false, error: '서류를 복제하지 못했어요', id: '' })
+    expect(await sources.duplicateDoc(docs, 'd1')).toEqual({ ok: false, error: '서류를 복제하지 못했어요', id: '', jobId: '' })
     expect(calls.at(-1)?.url.replace(BASE, '')).toBe('/documents/d2/archive')
   })
 })
@@ -109,7 +158,7 @@ describe('duplicateDoc', () => {
 describe('convertDoc', () => {
   test('answers the id of the profile document it made', async () => {
     const { docs, calls } = setup(() => json(200, { data: { documentId: 'd9', jobId: 'j1' } }))
-    expect(await sources.convertDoc(docs, 'f1')).toEqual({ ok: true, error: '', id: 'd9' })
+    expect(await sources.convertDoc(docs, 'f1')).toEqual({ ok: true, error: '', id: 'd9', jobId: 'j1' })
     expect(calls[0]).toMatchObject({ method: 'POST', body: {} })
     expect(calls[0]?.url).toBe(`${BASE}/documents/f1/profile`)
   })
