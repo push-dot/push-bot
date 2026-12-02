@@ -6,7 +6,7 @@ import type { SessionStore } from '../auth/session-store'
 import { unwrap } from './envelope'
 
 // push-be gates /bots* for this app by this header (push-be #490); Push app requests omit it.
-const CLIENT_APP = 'push-bot'
+export const CLIENT_APP = 'push-bot'
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>
 
@@ -102,10 +102,19 @@ export const createApiClient = (deps: ClientDeps) => {
     return deps.sessions.load()?.accessToken ?? null
   }
 
+  // A stream the server closed with 401: renew even when the token does not look expiring, then reattach.
+  const renewToken = async (): Promise<string | null> => {
+    const session = deps.sessions.load()
+    if (session === null) return null
+    await deps.refresh(session.accessToken)
+    return deps.sessions.load()?.accessToken ?? null
+  }
+
   return {
     envelope,
     urlOf,
     freshToken,
+    renewToken,
     get: <T>(path: string, options?: RequestOptions) => data<T>('GET', path, options),
     post: <T = void>(path: string, options?: RequestOptions) => data<T>('POST', path, options),
     patch: <T>(path: string, options?: RequestOptions) => data<T>('PATCH', path, options),

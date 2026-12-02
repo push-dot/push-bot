@@ -1,0 +1,143 @@
+import { describe, expect, test } from 'bun:test'
+import { fakeServer, json, memoryStore } from '../tests/fakes'
+import { createAttachmentStage } from './attachments'
+import { SESSION_SECRET } from './auth/session-store'
+import { type ChatView, createChatSessions } from './chat-session'
+import { createServices } from './services'
+import type { ExactStreamEvent } from './stream/exact-stream'
+
+const BASE = 'https://api.test/api/v1'
+const NOW = 1_000_000
+const AT = '2026-11-25T21:00:00Z'
+
+type Opened = { url: string; method: string; headers: Record<string, string>; body: unknown; push: (e: ExactStreamEvent) => ChatView }
+
+const frame = (body: Record<string, unknown>, seq: number, turn = 'job-1'): ExactStreamEvent => ({
+  type: 'message',
+  data: JSON.stringify({ ...body, seq, at: AT, turn }),
+})
+const cut: ExactStreamEvent = { type: 'error', kind: 'Network', message: 'the event stream ended' }
+
+const turn = (id: string, text: string, reply: string, seq = 1) => ({
+  id,
+  status: 'DONE',
+  createdAt: AT,
+  user: { messageId: `m-${id}`, text, attachments: [] },
+  answer: null,
+  events: [{ type: 'token', text: reply, seq, at: AT }],
+  assistant: { messageId: `a-${id}`, text: reply, sources: [] },
+})
+
+const page = (data: unknown[], nextCursor: string | null = null, live: unknown = null) =>
+  json(200, { data, page: { nextCursor, hasMore: nextCursor !== null }, live })
+
+const setup = (route: Parameters<typeof fakeServer>[0]) => {
+  const store = memoryStore({ [SESSION_SECRET]: JSON.stringify({ accessToken: 'old', refreshToken: 'r1', accessExpiresAt: NOW + 600_000 }) })
+  const server = fakeServer(route)
+  const { api } = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => NOW })
+  const streams: Opened[] = []
+  const streamFetch = async (url: string, init: RequestInit & { exactStream: (e: ExactStreamEvent) => ChatView }) => {
+    const headers = init.headers as Record<string, string>
+    streams.push({ url, method: init.method ?? 'GET', headers, body: init.body ? JSON.parse(String(init.body)) : undefined, push: init.exactStream })
+    return new Promise(() => {})
+  }
+  const stage = createAttachmentStage()
+  const chats = createChatSessions({ api, stage, fetch: streamFetch, now: () => NOW })
+  return { chats, streams, stage, calls: server.calls }
+}
+
+const texts = (v: ChatView) => v.rows.map((r) => `${r.kind}:${r.text}`)
+
+describe('chat sessions', () => {
+  test('opening reads the newest transcript page and draws its turns oldest first', async () => {
+    const { chats, streams } = setup(() => page([turn('t2', '두 번째', '네'), turn('t1', '처음', '안녕하세요')]))
+    const v = (await chats.thread('b1', 0)) as ChatView
+    expect(texts(v)).toEqual(['user:처음', 'bot:안녕하세요', 'user:두 번째', 'bot:네'])
+    expect(v.running).toBe(false)
+    expect(streams).toHaveLength(0)
+  })
+
+  test('a run under way is followed after the last stored frame', async () => {
+    const live = { ...turn('t1', '찾아줘', '찾는 중'), status: 'RUNNING', assistant: null }
+    const { chats, streams } = setup(() => page([live], null, { turnId: 't1', lastSeq: 1 }))
+    void chats.thread('b1', 0)
+    await Bun.sleep(0)
+    expect(streams[0]?.url).toBe(`${BASE}/bots/b1/stream?after=1`)
+    const v = streams[0]?.push(frame({ type: 'token', text: '이에요' }, 2, 't1'))
+    expect(v?.rows.at(-1)?.text).toBe('찾는 중이에요')
+    expect(v?.running).toBe(true)
+  })
+
+  test('a send posts the text with staged materials, folds tokens and resumes after a cut', async () => {
+    const { chats, streams, stage } = setup(() => page([]))
+    await chats.thread('b1', 0)
+    stage.stage('b1', { kind: 'document', id: 'd1', title: '이력서' })
+    const sent = chats.send('b1', '검토해 줘')
+    expect(texts(sent)).toEqual(['user:검토해 줘'])
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    expect(streams[0]).toMatchObject({
+      url: `${BASE}/bots/b1/messages/stream`,
+      method: 'POST',
+      body: { text: '검토해 줘', attachments: [{ kind: 'document', id: 'd1' }] },
+    })
+    expect(streams[0]?.headers).toMatchObject({ Authorization: 'Bearer old', 'X-Client-App': 'push-bot' })
+    expect(stage.peek('b1')).toEqual([])
+    const push = streams[0]?.push ?? (() => sent)
+    push(frame({ type: 'token', text: '좋아요, ' }, 1))
+    expect(push(frame({ type: 'token', text: '볼게요' }, 2)).rows.at(-1)?.text).toBe('좋아요, 볼게요')
+    expect(push(cut)).toMatchObject({ link: 'resume', delayMs: 1_000, running: true })
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(streams[1]?.url).toBe(`${BASE}/bots/b1/stream?after=2`)
+    expect(streams[1]?.push(frame({ type: 'done', operation: null }, 3))).toMatchObject({ link: 'closed', running: false })
+  })
+
+  test('a 401 renews the session before reattaching, and a 204 rereads the transcript', async () => {
+    let refreshed = 0
+    const { chats, streams } = setup(({ url }) => {
+      if (url.endsWith('/auth/refresh')) {
+        refreshed += 1
+        return json(200, { data: { accessToken: 'new', refreshToken: 'r2', expiresIn: 900 } })
+      }
+      return page([turn('t1', '안녕', '끝났어요')])
+    })
+    await chats.thread('b1', 0)
+    chats.send('b1', '계속')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    streams[0]?.push(frame({ type: 'token', text: '하는 중' }, 4, 't2'))
+    expect(streams[0]?.push({ type: 'error', kind: 'Response', status: 401, message: '' })).toMatchObject({ link: 'resume', refresh: true, delayMs: 0 })
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(refreshed).toBe(1)
+    expect(streams[1]?.headers.Authorization).toBe('Bearer new')
+    expect(streams[1]?.push({ type: 'error', kind: 'Response', status: 204, message: '' })).toMatchObject({ link: 'reload' })
+    const reread = (await chats.thread('b1', 3)) as ChatView
+    expect(texts(reread)).toEqual(['user:안녕', 'bot:끝났어요'])
+  })
+
+  test('stop cancels the run and says so in the thread', async () => {
+    const { chats, calls } = setup(({ url }) => (url.endsWith('/stream/cancel') ? json(200, { data: { status: 'CANCELLED', resumable: true } }) : page([])))
+    await chats.thread('b1', 0)
+    chats.send('b1', '오래 걸리는 일')
+    const v = await chats.stop('b1')
+    expect(calls.at(-1)).toMatchObject({ method: 'POST', url: `${BASE}/bots/b1/stream/cancel` })
+    expect(v.running).toBe(false)
+    expect(v.rows.at(-1)).toMatchObject({ kind: 'notice', text: '작업을 중지했어요. 어떻게 할지 알려 주세요.' })
+  })
+
+  test('older pages load on demand and until a searched message is among them', async () => {
+    const { chats } = setup(({ url }) => {
+      if (url.includes('cursor=c2')) return page([turn('t1', '아주 예전', '옛 답')])
+      if (url.includes('cursor=c1')) return page([turn('t2', '예전', '답')], 'c2')
+      return page([turn('t3', '최근', '새 답')], 'c1')
+    })
+    await chats.thread('b1', 0)
+    expect(await chats.older('b1', 1, '')).toMatchObject({ hasMore: true, focusId: '' })
+    const found = await chats.older('b1', 1, 'a-t1')
+    expect(found.rows.map((r) => r.text)).toEqual(['아주 예전', '옛 답', '예전', '답'])
+    expect(found).toMatchObject({ hasMore: false, focusId: 't1:1' })
+    expect((await chats.older('b1', 1, 'm-t3')).focusId).toBe('m-t3')
+  })
+})
