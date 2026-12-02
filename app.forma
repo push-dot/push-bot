@@ -1,0 +1,52 @@
+// Generated from push-fe packages/design-system/src/tokens.ts and fo-mobile src/theme/tokens.ts (9d2047a49b309a69eb0f816dfe76f06af827996a) at 25be7cf4c02f0460e55d1a59f096ae257eed4d25 by scripts/sync-tokens.ts.
+// Do not edit. Run `bun scripts/sync-tokens.ts --write` to generate again.
+forma push
+
+theme
+  AccentColor = light-dark(#5B4CF0, #6B5BFA)
+  push.bg = light-dark(#FFFFFF, #0F1012)
+  push.bg2 = light-dark(#F4F5F7, #17181B)
+  push.card = light-dark(#FFFFFF, #1C1E22)
+  push.fill = light-dark(#F2F3F5, #24272C)
+  push.fill2 = light-dark(#E9EBEE, #2E3238)
+  push.line = light-dark(#EBEDF0, #2A2D33)
+  push.t1 = light-dark(#16191D, #F3F4F6)
+  push.t2 = light-dark(#4B525C, #C2C7CE)
+  push.t3 = light-dark(#646B75, #8C939C)
+  push.t4 = light-dark(#646B75, #8C939C)
+  push.ac = light-dark(#5B4CF0, #6B5BFA)
+  push.acSoft = light-dark(#EFEDFF, rgba(116,100,255,.18))
+  push.acText = light-dark(#4A3BDF, #A69CFF)
+  push.green = light-dark(#087A3E, #3CCB7F)
+  push.greenSoft = light-dark(#E6F6EE, rgba(60,203,127,.14))
+  push.red = light-dark(#C9302C, #FF6B6F)
+  push.redSoft = light-dark(#FDEEEE, rgba(255,107,111,.14))
+  push.orange = light-dark(#AD4E00, #FF9A3D)
+  push.orangeSoft = light-dark(#FFF2E6, rgba(255,154,61,.14))
+  push.scrim = light-dark(rgba(0,0,0,.4), rgba(0,0,0,.6))
+  push.glass = light-dark(rgba(255,255,255,.6), rgba(44,46,52,.58))
+  push.sheet = light-dark(rgba(250,250,252,.84), rgba(32,34,38,.86))
+  push.acPress = light-dark(#4A3BDF, #5E4FEA)
+  push.redFill = #C9302C  scheme=fixed
+  push.orangeFill = #AD4E00  scheme=fixed
+  push.paper = light-dark(#FFFFFF, #24272C)
+  push.deco = light-dark(#B4BAC2, #5C636C)
+  push.headerGlass = light-dark(rgba(255,255,255,.88), rgba(15,16,18,.86))
+  push.bookmarkGlass = light-dark(rgba(255,255,255,.9), rgba(28,30,34,.9))
+  push.ctl = light-dark(#848C96, #6E7680)
+  push.toastBg = light-dark(#16191D, #2E3238)
+  push.toastText = light-dark(#FFFFFF, #F3F4F6)
+  push.onFill = #FFFFFF  scheme=fixed
+  push.notifStage = #0E9F55  scheme=fixed
+  push.notifOffer = #5B4CF0  scheme=fixed
+  push.notifComment = #0C8093  scheme=fixed
+  push.notifDeadline = #E5484D  scheme=fixed
+  push.notifAi = #7C5CFF  scheme=fixed
+  push.verified = light-dark(#0B5FD3, #8FBEFF)
+  push.verifiedSoft = light-dark(#E5F0FF, #12305C)
+  push.iosSystemFill = light-dark(rgba(118,118,128,.12), rgba(118,118,128,.24))
+  push.iosSheetFill = light-dark(#F2F2F7, #1C1C1E)
+  push.bubbleFill = light-dark(#E1E4E8, #383C43)
+  push.bubbleChipFill = light-dark(#CFD2D5, #4C5056)
+  push.iosSeparator = light-dark(rgba(118,118,128,0.06), #2A2D33)
+  push.iosMaterial = light-dark(rgb(246,246,248), rgb(44,44,46))
