@@ -1,6 +1,8 @@
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "이력서.pdf", "size": 120400, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [{"id": "p1", "company": "토스", "title": "서버 개발자", "location": "서울", "careerMin": 3, "careerMax": 5, "deadline": null}], "page": {"nextCursor": null, "hasMore": false}}
 
 test "파일에서 고르기 keeps the picked file as the draft's one file, and it goes up only when the message is sent"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "resume.pdf", "mimeType": "application/pdf", "size": 52, "status": "STORED", "jobId": "j9"}}
@@ -10,6 +12,8 @@ test "파일에서 고르기 keeps the picked file as the draft's one file, and 
   at "/bots/b1"
   clock data
   tap "composer-attach"
+  clock data
+  clock settle
   tap "attach-file"
   pick "attach-input" "fixtures/resume.pdf"
   clock data
@@ -30,6 +34,8 @@ test "a picked file taken off before sending never goes up"
   at "/bots/b1"
   clock data
   tap "composer-attach"
+  clock data
+  clock settle
   tap "attach-file"
   pick "attach-input" "fixtures/resume.pdf"
   clock data
@@ -48,11 +54,16 @@ test "a picked file the chat cannot take is refused with fo-mobile's words, and 
   at "/bots/b1"
   clock data
   tap "composer-attach"
+  clock data
+  clock settle
   tap "attach-file"
   pick "attach-input" "fixtures/photo.png"
   clock data
-  expect text "chat-alert-title" == "올릴 수 없는 파일이에요"
-  expect text "chat-alert-body" == "PDF, Word, 텍스트 파일만 올릴 수 있어요."
+  expect text "pick-alert-title" == "올릴 수 없는 파일이에요"
+  expect text "pick-alert-body" == "PDF, Word, 텍스트 파일만 올릴 수 있어요."
+  tap "pick-alert-ok"
+  tap "sheet-close"
+  clock data
   expect tree missing "chat-staged"
 
 test "a file push-be will not take ends the send with its words: a refused type, or a failed upload"
@@ -60,6 +71,8 @@ test "a file push-be will not take ends the send with its words: a refused type,
   at "/bots/b1"
   clock data
   tap "composer-attach"
+  clock data
+  clock settle
   tap "attach-file"
   pick "attach-input" "fixtures/resume.pdf"
   clock data
@@ -70,6 +83,8 @@ test "a file push-be will not take ends the send with its words: a refused type,
   expect text "notice-err-1" == "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "INTERNAL", "message": "boom"}}
   tap "composer-attach"
+  clock data
+  clock settle
   tap "attach-file"
   pick "attach-input" "fixtures/resume.pdf"
   clock data
@@ -179,3 +194,31 @@ test "a job card opens its posting in the Push app"
   tap "a2ui-root"
   clock data
   expect sent chatPostingLink.0 == "p1"
+
+test "the + sheet lists files and bookmarks; picks join the draft as n개 추가, and a pasted link goes in with 넣기"
+  at "/bots/b1"
+  clock data
+  type "composer" "이걸로"
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect text "pick-go" == "0개 추가"
+  expect disabled "pick-go"
+  expect text "pick-s1" == "이력서120KB · 12월 1일선택"
+  tap "pick-s1"
+  tap "pick-p1"
+  expect text "pick-go" == "2개 추가"
+  tap "pick-go"
+  clock data
+  clock settle
+  expect text "composer" == "이걸로 이력서, 토스 · 서버 개발자"
+  tap "composer-attach"
+  clock data
+  clock settle
+  tap "pick-paste"
+  expect text "pick-go" == "넣기"
+  type "pick-url" "https://toss.im/jobs/9"
+  tap "pick-go"
+  clock data
+  clock settle
+  expect text "composer" == "이걸로 이력서, 토스 · 서버 개발자 https://toss.im/jobs/9"

@@ -5,7 +5,7 @@ import { refusalReply, uploadSourceId } from '../../components/files/sources'
 import { fetchBot, findInChat } from '../../data/api/chat'
 import { changeState, undoChange } from '../../data/api/profile-changes'
 import { createQuickStartApi } from '../../data/api/quick-start'
-import { attachmentStage } from '../../data/attachments'
+import { attachmentStage, draftInbox } from '../../data/attachments'
 import { createChatSessions } from '../../data/chat-session'
 import { createCopiedLinks } from '../../data/clipboard'
 import { postingLinks } from '../../data/links'
@@ -21,7 +21,9 @@ import {
   type MentionGroup,
   mentionEmpty,
   mentionQuery,
+  pickSections,
   quickStartsFor,
+  withMaterial,
   withoutScheme,
 } from '../../domain/quick-start'
 
@@ -43,6 +45,7 @@ const chatsOf = (store: Parameters<typeof servicesFor>[0]) => {
     sessions.onSignInOrOut(() => {
       created.clearAll()
       reviews.clear()
+      draftInbox.clear()
     })
     chats = created
   }
@@ -153,6 +156,17 @@ export const chatSources = {
     const { app, web } = postingLinks(postingId)
     return Promise.resolve({ appUrl: app, webUrl: web })
   },
+  // 자료 고르기: the uploaded files and the bookmarked postings; a list that fails is left out, as fo-mobile's queries are.
+  chatPickList: async ([_botId], store): Promise<Result<'chatPickList'>> => {
+    const api = createQuickStartApi(servicesFor(store).api)
+    const [docs, postings] = await Promise.all([api.documents().catch(() => []), api.bookmarks().catch(() => [])])
+    return { sections: pickSections(docs, postings, new Date()) }
+  },
+  chatDraftAdd: ([botId, text]): Promise<Result<'chatDraftAdd'>> => {
+    draftInbox.add(botId, text)
+    return Promise.resolve({ draft: '' })
+  },
+  chatDraftTake: ([botId, draft]): Promise<Result<'chatDraftTake'>> => Promise.resolve({ draft: draftInbox.take(botId).reduce(withMaterial, draft) }),
   chatOpenReview: ([botId, lines]): Promise<Result<'chatOpenReview'>> => {
     reviews.set(botId, lines)
     return Promise.resolve({ ok: true })

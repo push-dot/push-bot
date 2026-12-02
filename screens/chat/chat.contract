@@ -5,7 +5,7 @@ use Mascot from "../../components/mascot.contract"
 use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, ReviewLine, ChangeView from "./shapes.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
-use SavedFile, Uploaded from "../../components/files/shapes.contract"
+use SavedFile from "../../components/files/shapes.contract"
 use Reply from "../bots/shapes.contract"
 use A2uiEffect, A2uiEdit from "../../components/a2ui/shapes.contract"
 use ClipboardItem from "@exact/clipboard"
@@ -127,7 +127,7 @@ component ChatScreen
   mutation copied as shape Done
   mutation mentioned as shape Mentioned then afterMention
   resource mention = chatMentions(draft) as shape MentionView else empty()
-  mutation attached as shape Uploaded then afterAttach
+  mutation taken as shape Mentioned then afterTake
   mutation saved as shape SavedFile then afterSave
   mutation reviewOpened as shape Done then afterReview
   mutation postingLinked as shape PostingLink then afterPostingLink
@@ -245,6 +245,13 @@ component ChatScreen
     send flushed = chatFlush(botId)
   action reloadStaged
     refresh staged
+    send taken = chatDraftTake(botId, draft)
+  action afterTake
+    match taken
+      case some(m)
+        draft = m.draft
+      case none
+        draft = draft
   action stop
     if not stopping
       send stopped = chatStop(botId)
@@ -354,24 +361,9 @@ component ChatScreen
   action afterUndo
     if undoError != ""
       alert("되돌리지 못했어요", undoError)
-  // 파일에서 고르기 (fo-mobile useAttachFile): the picked file waits as the draft's one file and goes up with its message.
-  action pickFile
-    showPicker("attach-input")
-  action picked(files: Picked[])
-    match files.at(0)
-      case some(f)
-        send attached = chatAttach(botId, f.path, f.name, f.type, f.size)
-      case none
-        refresh staged
-  action afterAttach
-    match attached
-      case some(u)
-        if u.ok
-          refresh staged
-        else
-          alert(u.errorTitle, u.errorBody)
-      case none
-        refresh staged
+  // fo-mobile's `+` opens 자료 고르기 (screens/chat/material-pick.contract): what it picks joins the draft, a file waits as the draft's one file.
+  action attach
+    open(path("chatPick", botId))
   action alert(title: string, body: string)
     alertTitle = title
     alertBody = body
@@ -494,7 +486,7 @@ component ChatScreen
                       text m.title class=b2 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                       text m.sub class=c2 font-weight=(m.id == mention.first.id ? 700 : 400) color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
         row align-items="flex-end" padding=4 border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
-          button popovertarget="attach-menu" aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
+          button press=attach aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"
               image "symbol:add" color="push.t1"
           textarea id="composer" value=draft input=edit disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex=1 min-width=0 padding="10px 4px" font-size=17 line-height="24px" letter-spacing=-0.34 color="push.t1" testId="composer"
@@ -521,12 +513,6 @@ component ChatScreen
         else
           button press=askDelete popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-delete" padding="12px 16px"
             text "삭제" class=b1 color="push.red"
-      column id="attach-menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="attach-menu"
-        button press=open("/materials") popovertarget="attach-menu" popovertargetaction="hide" testId="attach-materials" padding="12px 16px"
-          text "자료함에서 첨부" class=b1
-        button press=pickFile popovertarget="attach-menu" popovertargetaction="hide" disabled=pending(attached) testId="attach-file" padding="12px 16px"
-          text "파일에서 고르기" class=b1
-      input type="file" id="attach-input" change=picked display="none" aria-label="첨부할 파일" testId="attach-input"
       column id="chat-opener" change=postingOpened display="none"
       dialog id="chat-alert" role="alertdialog" aria-label=alertTitle
         text alertTitle role="heading" aria-level=2 class=h3 testId="chat-alert-title"

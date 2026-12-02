@@ -151,6 +151,19 @@ shape QuickView
   items: QsItem[]
   docs: QsDoc[]
 
+// The 자료 고르기 sheet's lists (domain/quick-start/picker.ts).
+shape PickRow
+  id: string
+  title: string
+  meta: string
+
+shape PickSection
+  title: string
+  rows: PickRow[]
+
+shape PickView
+  sections: PickSection[]
+
 // The address the clipboard held when the link sheet opened, and how the chip shows it.
 shape CopiedLink
   url: string
