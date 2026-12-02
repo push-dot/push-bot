@@ -10,6 +10,8 @@ component BotProfile
     back: action
     open: action
   state toast = ""
+  // Counts every toast shown so the same words again restart the 2.5 s timer, as fo-mobile's toast-host does with a new id.
+  state toastSeq = 0
   state webUrl = ""
   resource p = botProfile(id) as shape ProfileData else empty()
   // The switch and the color show the write at once (the data module's overlay); a failure shows the server's Bot and says why.
@@ -32,11 +34,12 @@ component BotProfile
       case some(r)
         if not r.ok
           toast = r.title
+          toastSeq = toastSeq + 1
       case none
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toast
+  task dismiss when toast != "" key=toastSeq
     after(2500, hideToast)
   action askDelete
     showModal("profile-delete")
@@ -49,6 +52,7 @@ component BotProfile
           back()
         else
           toast = r.title
+          toastSeq = toastSeq + 1
       case none
         toast = toast
   view

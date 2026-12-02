@@ -56,6 +56,8 @@ component BotsHome
   state q = ""
   state aimed = ""
   state toast = ""
+  // Counts every toast shown so the same words again restart the 2.5 s timer, as fo-mobile's toast-host does with a new id.
+  state toastSeq = 0
   resource data = bots() as shape BotsData else empty()
   resource media = exactViewport() as shape Media else empty()
   resource notes = botNotifications() as shape NotificationsData else empty()
@@ -84,6 +86,7 @@ component BotsHome
       case some(r)
         if not r.ok
           toast = r.title
+          toastSeq = toastSeq + 1
       case none
         toast = toast
   action afterRemoved
@@ -91,11 +94,12 @@ component BotsHome
       case some(r)
         if not r.ok
           toast = r.title
+          toastSeq = toastSeq + 1
       case none
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toast
+  task dismiss when toast != "" key=toastSeq
     after(2500, hideToast)
   action commit
     q = text.trim()
