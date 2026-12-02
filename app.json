@@ -45,5 +45,10 @@
   },
   "env": [
     "PUSH_BOT_API_ORIGIN"
-  ]
+  ],
+  "deploy": {
+    "store": {
+      "ios": "0"
+    }
+  }
 }

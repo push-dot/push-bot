@@ -243,8 +243,22 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 | A2UI 레벨·픽스처 테스트 생성 파일이 최신인지 | 로컬, CI | `bun test` (`bun scripts/a2ui-gen.ts --write` 로 다시 만들어요) |
 
 CI에 넣지 않은 것과 이유:
-- iOS 빌드는 macOS 러너와 iOS 27.1 SDK(Xcode 27.1 이상)가 필요해요. 지금 GitHub macOS 러너와 이 맥(Xcode 26.6)에는 그 SDK가 없어요. Xcode 27.x가 생기면 `bun exact.mjs verify ios` 로 확인해요.
-- Contract 컴파일과 web 화면 테스트는 Exact 체크아웃과 Rust 툴체인 빌드가 필요해서 처음 한 번에 수 분(이 맥에서 setup 약 6분, 컴파일러 빌드 약 2분)이 걸려요. Exact가 미리 빌드한 도구를 배포하기 시작하면 CI에 넣어요. 그전에는 PR마다 로컬에서 `bun run test:web` 결과를 PR 본문에 붙여요.
+- iOS 빌드는 macOS 러너와 iOS 27.1 SDK(Xcode 27.1 이상)가 필요해요. 지금 GitHub macOS 러너에는 그 SDK가 없어요. 이 맥에는 Xcode 27.2가 있지만 라이선스 동의 전이라 `xcodebuild`·`xcrun` 이 거부돼요. 동의 후 `bun exact.mjs verify ios` 로 확인해요.
+
+### iPhone 빌드 (Exact Build + AppDrop)
+
+로컬 Xcode 없이 iPhone용 IPA를 받는 길은 Exact Build(실험 기능)예요. 앱 소스를 `https://exact.appdrop.app` 에 올려 서명 없는 IPA로 빌드하고, AppDrop 링크로 올려요. 링크를 연 사람의 Apple ID로 서명돼서 설치돼요.
+
+```sh
+EXACT_EXPERIMENTAL=1 EXACT_BUILD=1 bun exact.mjs share --json
+# 처음이면 Expo 로그인 주소를 알려 줘요. 열어서 승인한 뒤, 화면에 보이는 숫자로:
+EXACT_EXPERIMENTAL=1 EXACT_BUILD=1 bun exact.mjs share --login <숫자> --json
+```
+
+- 이 맥에는 `/Applications/Xcode.app` 이 있어서 `EXACT_BUILD=1` 이 없으면 로컬 빌드를 시도해요.
+- 토큰은 `~/.exact-build-token` 에 저장돼요. 커밋하지 마세요.
+- 올리는 파일은 `.gitignore` 와 상관없이 앱 폴더 전체예요(`node_modules`, `.exact`, `.git`, `target`, `dist` 만 빼요). `.env.local` 같은 파일에 시크릿이 있으면 공유 전에 치워요.
+- `app.json` 의 `deploy.store.ios` 가 `"0"` 이라 OTA 업데이트를 받지 않는 빌드예요. OTA를 쓰려면 `deploy.signing.keys` 에 검증 키를 적어요.- Contract 컴파일과 web 화면 테스트는 Exact 체크아웃과 Rust 툴체인 빌드가 필요해서 처음 한 번에 수 분(이 맥에서 setup 약 6분, 컴파일러 빌드 약 2분)이 걸려요. Exact가 미리 빌드한 도구를 배포하기 시작하면 CI에 넣어요. 그전에는 PR마다 로컬에서 `bun run test:web` 결과를 PR 본문에 붙여요.
 
 ### 로컬 스모크 (실제 push-be 대상 계약 확인)
 
