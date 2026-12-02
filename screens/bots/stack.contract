@@ -1,16 +1,37 @@
-use ScreenTitle from "../../components/screen-title.contract"
 use BotsHome from "./home.contract"
+use BotProfile, BotCompanies from "./profile.contract"
+use BotColorSheet, BotAllowedSheet, BotSchedulesSheet from "./sheets.contract"
+use NewBot from "./new-bot.contract"
+use BotNotifications from "./notifications.contract"
 
-fn ownsBots(route: string): bool = ["bots", "newBot", "botProfile", "companies", "notifications"].includes(route)
+fn ownsBots(route: string): bool = ["bots", "newBot", "botProfile", "botColor", "botAllowed", "botSchedules", "companies", "notifications"].includes(route)
+fn isBotsSheet(route: string): bool = ["newBot", "botColor", "botAllowed", "botSchedules"].includes(route)
 
 component BotsScreens
   props
     route: string
     sessionChanged: action
     botId: string
+    active: bool
+    back: action
+    open: action
+    openBot: action
+    toPlan: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
-        BotsHome()
-      else
-        ScreenTitle(title="준비 중", testId=`todo-${route}`)
+        BotsHome(active=active, open=open)
+      else if route == "botProfile"
+        BotProfile(id=botId, back=back, open=open)
+      else if route == "botColor"
+        BotColorSheet(id=botId, back=back)
+      else if route == "botAllowed"
+        BotAllowedSheet(id=botId, back=back)
+      else if route == "botSchedules"
+        BotSchedulesSheet(id=botId, back=back)
+      else if route == "companies"
+        BotCompanies()
+      else if route == "newBot"
+        NewBot(back=back, openBot=openBot, upgrade=toPlan)
+      else if route == "notifications"
+        BotNotifications(open=open)

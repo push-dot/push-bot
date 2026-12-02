@@ -1,11 +1,11 @@
 test "a signed-out person sees the login gate and no tabs"
   expect tree has "title-signed-out"
-  expect tree missing "title-bots"
+  expect tree missing "bots-list"
 
 test "a person on the waiting list sees the waiting screen"
   answer source access with {"kind": "waiting"}
   expect tree has "title-waiting"
-  expect tree missing "title-bots"
+  expect tree missing "bots-list"
 
 test "an admitted person moves between the four tabs"
   answer source access with {"kind": "admitted"}
@@ -32,4 +32,4 @@ test "a session that ends unmounts the tabs and resets navigation"
 test "the session watch re-reads access while signed in"
   answer source access with {"kind": "admitted"}
   clock +5000
-  expect tree has "title-bots"
+  expect tree has "bots-list"

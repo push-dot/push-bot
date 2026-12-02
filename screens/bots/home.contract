@@ -122,7 +122,7 @@ component BotsHome
           image "symbol:notifications"
           if notes.unread > 0
             column position="absolute" top=10 right=11 width=8 height=8 border-radius=4 background-color="push.ac" testId="bell-dot"
-        link appearance="none" color="push.t1" text-align="left" href=path("new") aria-label="새 회사 Bot 만들기" testId="new-bot" padding=10 border-radius=999 display="flex" align-items="center" justify-content="center" background-color="push.fill"
+        link appearance="none" color="push.t1" text-align="left" href=path("newBot") aria-label="새 회사 Bot 만들기" testId="new-bot" padding=10 border-radius=999 display="flex" align-items="center" justify-content="center" background-color="push.fill"
           image "symbol:add"
       if searching
         scroll flex=1 min-height=0 testId="search-results"
@@ -177,7 +177,7 @@ component BotsHome
             text "검색" color="push.t3" class=b1
       column id="menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="row-menu"
         if not rowPush
-          button press=open(path("profile", aimed)) popovertarget="menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"
+          button press=open(path("botProfile", aimed)) popovertarget="menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"
             text "Bot 프로필 보기" class=b1
         button press=open(path("chat", aimed)) popovertarget="menu" popovertargetaction="hide" testId="menu-find" padding="12px 16px"
           text "채팅에서 찾기" class=b1
