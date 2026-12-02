@@ -30,6 +30,8 @@ const emptyRow: BotRow = {
   push: false,
   mascot: 'idle',
   unreadDot: false,
+  readMascot: 'idle',
+  readA11y: '',
   line: '',
   time: '',
   a11y: '',
@@ -48,6 +50,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
   const api = services.bots
   // A write sends the newest revision this app has seen for the Bot, like fo-mobile's latestRevision: queued writes do not conflict with each other.
   const revisions = new Map<string, number>()
+  services.sessions.onSignInOrOut(() => revisions.clear())
 
   const bots = async () => {
     try {
@@ -361,15 +364,10 @@ export const botsOverlay: Overlay = (source, args, answer, writes) => {
   const edits = live.flatMap((w) => editOf(w) ?? [])
   if (source === 'bots') return editHome(answer as Result<'bots'>, edits) as never
   if (source === 'botProfile') {
-    const [id] = args as [string]
-    const revoked = live.flatMap((w) => (w.source === 'revokeSite' && w.args[0] === id ? [w.args[1]] : []))
-    return revoked.reduce(
-      (p, host) => withoutSite(p, host),
-      editProfile(
-        answer as Result<'botProfile'>,
-        edits.filter((e) => e.id === id),
-      ),
-    ) as never
+    // The address may be the alias `push`; writes carry the Bot's own id, which the answer holds.
+    const shown = answer as Result<'botProfile'>
+    const revoked = live.flatMap((w) => (w.source === 'revokeSite' && w.args[0] === shown.id ? [w.args[1]] : []))
+    return revoked.reduce((p, host) => withoutSite(p, host), editProfile(shown, edits)) as never
   }
   if (source === 'botSchedules') {
     const [id] = args as [string]

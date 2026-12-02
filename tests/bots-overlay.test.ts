@@ -8,6 +8,8 @@ const row = (id: string, over: Record<string, unknown> = {}) => ({
   push: id === 'p',
   mascot: 'idle',
   unreadDot: false,
+  readMascot: 'idle',
+  readA11y: '',
   line: '',
   time: '방금',
   a11y: `Bot ${id}, 대기`,
@@ -23,8 +25,11 @@ const home = (): Result<'bots'> =>
     loaded: true,
     failed: false,
     hasPush: true,
-    push: row('p', { unreadDot: true, mascot: 'done', a11y: 'Push Bot, 완료 안 읽음' }),
-    companies: [row('b1', { unreadDot: true, mascot: 'done', a11y: 'Bot b1, 완료, 안 읽음, 방금' }), row('b2')],
+    push: row('p', { unreadDot: true, mascot: 'done', a11y: 'Push Bot, 완료 안 읽음', readA11y: 'Push Bot, 대기' }),
+    companies: [
+      row('b1', { unreadDot: true, mascot: 'done', a11y: 'Bot b1, 완료, 안 읽음, 방금', readMascot: 'work', readA11y: 'Bot b1, 작업 중, 방금' }),
+      row('b2'),
+    ],
     companyNames: ['Bot b1', 'Bot b2'],
     existing: [
       { postingId: 'p1', botId: 'b1' },
@@ -72,7 +77,7 @@ describe('botsOverlay: a write in flight shows on the home like fo-mobile writeB
   })
   test('mark read clears the dot and the spoken state', () => {
     const out = shown('bots', [], home(), write('markBotRead', ['b1']), write('markBotRead', ['p']))
-    expect(out.companies[0]).toMatchObject({ unreadDot: false, mascot: 'idle', a11y: 'Bot b1, 대기, 방금' })
+    expect(out.companies[0]).toMatchObject({ unreadDot: false, mascot: 'work', a11y: 'Bot b1, 작업 중, 방금' })
     expect(out.push).toMatchObject({ unreadDot: false, mascot: 'idle', a11y: 'Push Bot, 대기' })
   })
   test('a refused reply stops showing, so the server Bot is back at once', () => {
@@ -94,6 +99,13 @@ describe('botsOverlay: the profile and the schedules', () => {
       muted: true,
       colorName: 'teal',
       body: '#2BB5A0',
+    })
+  })
+  test('the alias push reaches the Push Bot own writes', () => {
+    const push = { ...profile(), id: 'real', push: true }
+    expect(shown('botProfile', ['push'], push, write('patchBot', ['real', 1, 'true', '']), write('revokeSite', ['real', 'a.com']))).toMatchObject({
+      muted: true,
+      sites: [{ host: 'toss.im' }],
     })
   })
   test('a revoked host leaves the sites, a refused revoke does not', () => {

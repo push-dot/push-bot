@@ -13,5 +13,5 @@ component Toast
     message: string
   resource media = exactViewport() as shape Media else empty()
   view
-    row position="absolute" top=2 left="push.sp2" right="push.sp2" min-height=64 padding="10px 16px 10px 20px" align-items="center" border-radius=26 background-color="push.iosMaterial" color="push.t1" box-shadow="push.shadow.cssBanner" animation=(media.prefersReducedMotion ? "none" : "toastIn 350ms ease-out") aria-live="polite" role="status" testId="toast"
+    row position="absolute" top="calc(var(--exact-safe-area-inset-top) + 2px)" left="push.sp2" right="push.sp2" min-height=64 padding="10px 16px 10px 20px" align-items="center" border-radius=26 background-color="push.iosMaterial" color="push.t1" box-shadow="push.shadow.cssBanner" animation=(media.prefersReducedMotion ? "none" : "toastIn 350ms ease-out") aria-live="polite" role="status" testId="toast"
       text message class=b2 font-weight=600 line-height="20px" flex=1

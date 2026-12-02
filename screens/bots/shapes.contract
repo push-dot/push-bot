@@ -4,6 +4,8 @@ shape BotRowView
   push: bool
   mascot: string
   unreadDot: bool
+  readMascot: string
+  readA11y: string
   line: string
   time: string
   a11y: string

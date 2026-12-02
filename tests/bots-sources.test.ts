@@ -28,7 +28,7 @@ const setup = (route: Route) => {
   const server = fakeServer(route)
   const store = memoryStore({ [SESSION_SECRET]: JSON.stringify({ accessToken: 't', refreshToken: 'r', accessExpiresAt: 9_000_000 }) })
   const services = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => 1 })
-  return { ...server, sources: createBotSources(services, () => NOW) }
+  return { ...server, services, sources: createBotSources(services, () => NOW) }
 }
 const sent = (calls: { method: string; url: string }[]) => calls.map((c) => `${c.method} ${c.url.replace(BASE, '')}`)
 
@@ -48,6 +48,13 @@ describe('bot sources', () => {
     await sources.patchBot('b1', 3, '', 'sky')
     await sources.patchBot('b2', 3, 'true', '')
     expect(calls.map((c) => (c.body as { expectedRevision: number }).expectedRevision)).toEqual([3, 4, 3])
+  })
+  test('a sign-out forgets the revisions', async () => {
+    const { sources, calls, services } = setup(() => json(200, { data: bot({ revision: 9 }) }))
+    await sources.patchBot('b1', 3, 'true', '')
+    services.sessions.clear()
+    await sources.patchBot('b1', 3, 'true', '')
+    expect(calls.map((c) => (c.body as { expectedRevision: number }).expectedRevision)).toEqual([3, 3])
   })
   test('delete, read, revoke and notification read hit their routes', async () => {
     const { sources, calls } = setup(() => json(200, { data: {} }))

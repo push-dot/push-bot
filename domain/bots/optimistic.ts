@@ -1,6 +1,5 @@
 import type { BotColor } from '../../data/api/contract/bot-contract'
 import type { BotRow } from './bot'
-import { MASCOT_LABEL, MASCOT_SPOKEN } from './copy'
 import { type Palette, paletteOf } from './palette'
 
 // What a Bot write shows before its reply, the same edits as fo-mobile src/features/bots/api/hooks.ts (writeBot, revoke, schedule edits).
@@ -10,7 +9,7 @@ export type BotEdit =
   | { kind: 'read'; id: string }
   | { kind: 'delete'; id: string }
 
-type Row = Omit<BotRow, 'mascot'> & { mascot: string }
+type Row = Omit<BotRow, 'mascot' | 'readMascot'> & { mascot: string; readMascot: string }
 
 export type HomeShown = {
   push: Row
@@ -30,10 +29,7 @@ export type ProfileShown = Palette & {
 const editRow = (row: Row, edit: BotEdit): Row => {
   if (row.id !== edit.id) return row
   if (edit.kind === 'patch') return { ...row, muted: edit.muted ?? row.muted, ...(edit.color && !row.push ? paletteOf(edit.color) : {}) }
-  if (edit.kind === 'read' && row.unreadDot) {
-    const [from, to] = row.push ? [MASCOT_LABEL.done, MASCOT_LABEL.idle] : [MASCOT_SPOKEN.done, MASCOT_SPOKEN.idle]
-    return { ...row, unreadDot: false, mascot: 'idle', a11y: row.a11y.replace(from, to) }
-  }
+  if (edit.kind === 'read' && row.unreadDot) return { ...row, unreadDot: false, mascot: row.readMascot, a11y: row.readA11y }
   return row
 }
 

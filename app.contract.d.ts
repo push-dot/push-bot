@@ -74,7 +74,7 @@
 //   TermsRow = { id: number; cells: string[] }
 //   TermsBlock = { id: number; text: string; isTable: boolean; header: string[]; rows: TermsRow[] }
 //   TermsText = { title: string; effective: string; blocks: TermsBlock[] }
-//   BotRowView = { id: string; name: string; push: boolean; mascot: string; unreadDot: boolean; line: string; time: string; a11y: string; muted: boolean; revision: number; body: string; foldDark: string; foldLight: string }
+//   BotRowView = { id: string; name: string; push: boolean; mascot: string; unreadDot: boolean; readMascot: string; readA11y: string; line: string; time: string; a11y: string; muted: boolean; revision: number; body: string; foldDark: string; foldLight: string }
 //   SearchBotView = { row: BotRowView; line: string }
 //   SearchMessageView = { botId: string; messageId: string; name: string; snippet: string; time: string; done: boolean; body: string; foldDark: string; foldLight: string; a11y: string }
 //   SearchData = { loaded: boolean; failed: boolean; botTitle: string; messageTitle: string; bots: SearchBotView[]; messages: SearchMessageView[]; empty: boolean }
@@ -392,7 +392,7 @@ type T10 = T9[];
 type T11 = { "id": T4; "text": T0; "isTable": T2; "header": T8; "rows": T10; };
 type T12 = T11[];
 type T13 = { "title": T0; "effective": T0; "blocks": T12; };
-type T14 = { "id": T0; "name": T0; "push": T2; "mascot": T0; "unreadDot": T2; "line": T0; "time": T0; "a11y": T0; "muted": T2; "revision": T4; "body": T0; "foldDark": T0; "foldLight": T0; };
+type T14 = { "id": T0; "name": T0; "push": T2; "mascot": T0; "unreadDot": T2; "readMascot": T0; "readA11y": T0; "line": T0; "time": T0; "a11y": T0; "muted": T2; "revision": T4; "body": T0; "foldDark": T0; "foldLight": T0; };
 type T15 = { "row": T14; "line": T0; };
 type T16 = { "botId": T0; "messageId": T0; "name": T0; "snippet": T0; "time": T0; "done": T2; "body": T0; "foldDark": T0; "foldLight": T0; "a11y": T0; };
 type T17 = T15[];
