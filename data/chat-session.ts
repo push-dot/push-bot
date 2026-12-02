@@ -175,6 +175,8 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
   }
 
   const launch = (s: Session, body: SendBody) => {
+    // fo-mobile send: a typed message is the free answer to the waiting card, so the card closes with no pick.
+    if (s.state.run.phase === 'awaiting' && s.state.run.surfaceId) dispatch(s, { type: 'answer', surfaceId: s.state.run.surfaceId, picked: [], at: now() })
     s.sent += 1
     dispatch(s, { type: 'send', id: `local-${s.sent}`, text: body.text, at: now() })
     s.pending = body
@@ -195,12 +197,17 @@ export const createChatSessions = ({ api, stage, fetch, now }: ChatSessionDeps) 
   // fo-mobile resolveEvents: 202 follows the resumed run, 200 ends it, a refusal reopens the card with its error.
   const postAnswer = async (botId: string, s: Session, a: NonNullable<Session['answer']>) => {
     s.answer = null
+    const mine = s.stream
+    // A stop (it moves s.stream) or a clear (a new session) while the POST was out lets its reply go, as fo-mobile's abort does.
+    const stale = () => mine !== s.stream || sessions.get(botId) !== s
     try {
       const { resumed } = await answerCard(api, approvalPath(botId, a.surfaceId), answerBody(a.optionId, a.optionIds))
+      if (stale()) return view(of(botId))
       // Unknown position (a chat reopened on a waiting card) follows the run from its start.
       if (resumed) return follow(botId, s, null, s.seen > 0 ? s.seen : null, false)
       dispatch(s, { type: 'answerDone' })
     } catch (e) {
+      if (stale()) return view(of(botId))
       const error = e instanceof DomainError ? { code: e.failure.code, message: e.failure.message } : { code: STREAM_ERROR.lost, message: String(e) }
       dispatch(s, { type: 'reopen', surfaceId: a.surfaceId, error })
     }

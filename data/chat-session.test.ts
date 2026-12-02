@@ -339,7 +339,12 @@ describe('chat sessions', () => {
 describe('answering a card (fo-mobile answerSurface)', () => {
   const card = rawFixture('choice-single', 'v0.9.1')
   const waitingOn = async (route: Parameters<typeof fakeServer>[0]) => {
-    const env = setup((call) => (call.url.includes('/approvals/') ? route(call) : page([])))
+    const env = setup((call) => {
+      if (call.url.includes('/approvals/')) return route(call)
+      if (call.url.endsWith('/stream/cancel')) return json(409, { error: { code: 'CONFLICT', message: 'nothing runs' } })
+      if (call.method === 'DELETE') return new Response(null, { status: 204 })
+      return page([])
+    })
     await env.chats.thread('b1', 0)
     env.chats.send('b1', '분석해 줘')
     void env.chats.thread('b1', 1)
@@ -406,5 +411,55 @@ describe('answering a card (fo-mobile answerSurface)', () => {
       ['ready', false],
       ['cancel', true],
     ])
+  })
+
+  test('a message sent while the card waits closes it with no pick, as fo-mobile send does', async () => {
+    const { chats, streams } = await waitingOn(() => json(202, { data: {} }))
+    const v = chats.send('b1', '다른 회사로 해 줘')
+    expect(choiceOf(v)).toMatchObject({ open: false, live: false })
+    expect(choiceOf(v)?.questions[0]?.options.map((o) => [o.on, o.dim])).toEqual([
+      [false, true],
+      [false, true],
+    ])
+    expect([v.answerable, v.running, v.rows.at(-1)?.text]).toEqual(['', true, '다른 회사로 해 줘'])
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(streams.at(-1)).toMatchObject({ method: 'POST', body: { text: '다른 회사로 해 줘' } })
+  })
+
+  const held = () => {
+    let reply: (r: Response) => void = () => {}
+    const response = new Promise<Response>((resolve) => {
+      reply = resolve
+    })
+    return { route: () => response, reply }
+  }
+
+  test('a stop while the answer is out lets a late 202 go: nothing follows and the run stays stopped', async () => {
+    const answerReply = held()
+    const { chats, streams } = await waitingOn(answerReply.route)
+    chats.answer('b1', card.surfaceId, 'ready', [])
+    const posted = chats.thread('b1', 2) as Promise<ChatView>
+    await Bun.sleep(0)
+    const stopped = await chats.stop('b1')
+    expect(stopped.running).toBe(false)
+    const before = streams.length
+    answerReply.reply(json(202, { data: {} }))
+    const v = await posted
+    expect([streams.length, v.running]).toEqual([before, false])
+  })
+
+  test('a clear while the answer is out keeps the cleared chat: the late reply changes nothing', async () => {
+    const answerReply = held()
+    const { chats, streams } = await waitingOn(answerReply.route)
+    chats.answer('b1', card.surfaceId, 'ready', [])
+    const posted = chats.thread('b1', 2) as Promise<ChatView>
+    await Bun.sleep(0)
+    const cleared = await chats.clear('b1')
+    const before = streams.length
+    answerReply.reply(json(410, { error: { code: 'APPROVAL_EXPIRED', message: 'no' } }))
+    const v = await posted
+    expect([streams.length, v.rows, v.version >= cleared.version]).toEqual([before, [], true])
+    expect((await chats.thread('b1', 3)) as ChatView).toMatchObject({ rows: [], running: false })
   })
 })

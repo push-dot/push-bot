@@ -24,6 +24,8 @@ for c in row.card key=row.id
 1. 누르는 즉시 표면 메시지에 `/open` false, `/picked` 를 덧붙여 카드를 닫고 실행 중으로 바꿔요.
 2. 다음 단계에서 `POST bots/{botId}/approvals/{surfaceId}`. 202 면 마지막 프레임 뒤(`stream?after=`)부터 따라가요. 200 이면 실행을 끝내요.
 3. 거절이나 연결 실패면 `/open` true, `/picked` `[]` 로 다시 열고, 그 카드를 다시 기다리고, 오류 항목에 `errorText(code)`(fo-mobile `ERROR_TEXT`)를 보여 줘요. 같은 답을 스스로 다시 보내지 않아요(`VALIDATION_ERROR`, `NOT_FOUND` 도 같아요). 카드 안에는 오류 문구나 재시도 버튼이 없어요.
+4. POST 가 나가 있는 동안 중지하거나 대화를 지우면 늦게 온 답은 버려요. 202 여도 따라가지 않고, 지운 대화를 되살리지 않아요(fo-mobile 은 중지할 때 그 실행을 abort 해요).
+5. 카드가 기다리는 중에 메시지를 보내면 그 메시지가 자유 답이에요. fo-mobile `send` 처럼 카드를 `/picked` `[]` 로 닫고 보내요.
 
 답을 받는 카드는 실행이 기다리는 카드 하나예요(`ThreadView.answerable`). 다른 카드는 `/open` 이 true 여도 눌러도 아무 일이 없어요.
 
@@ -76,5 +78,6 @@ Contract 는 컴포넌트가 자기 자신을 쓰는 것을 거절해요(`syntax
 
 ## 테스트
 
-- `fixtures.test.contract`(생성): `domain/a2ui/fixtures` 23개 × 두 버전(46개)을 `A2uiTestHarness` 로 그리고, 노드마다 testId 와 글자를 확인해요. 열린 카드 5종(× 두 버전)은 누른 뒤 보낸 id 가 `-answered` 픽스처의 `/picked` 와 같은지, 카드가 그 값으로 닫히는지 확인해요. 로컬 액션, 누르는 즉시 닫힘, 거절 뒤 다시 열림, 질문 단계도 있어요.
+- `fixtures.test.contract`(생성): `domain/a2ui/fixtures` 23개 × 두 버전(46개)을 `A2uiTestHarness` 로 그리고, 노드마다 testId 와 글자를 확인해요. 열린 카드 5종(× 두 버전)은 누른 뒤 보낸 id 가 `-answered` 픽스처의 `/picked` 와 같은지, 카드가 그 값으로 닫히는지 확인해요. 로컬 액션, 질문 단계, 제출 문구도 있어요.
+- 답 흐름은 채팅 쪽에서 확인해요. `screens/chat/chat.test.contract` 가 누르는 즉시 닫힘 → 202 따라가기, 거절 → 다시 열림 + 오류 문구를, `data/chat-session.test.ts` 가 200, 거절 코드별 문구, 기다리는 중에 보낸 메시지, POST 중 중지·지우기를 확인해요.
 - `bun exact.mjs test web components/a2ui/fixtures.test.contract`
