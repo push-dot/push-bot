@@ -1,6 +1,7 @@
 export * from './answer'
 export * from './constants'
 export * from './data-model'
+export * from './local-action'
 export * from './parse'
 export * from './registry'
 export * from './types'

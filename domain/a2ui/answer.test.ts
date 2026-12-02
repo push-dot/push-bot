@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
+import { fixture } from '../../tests/a2ui-fixtures'
 import { answeredByTextModel, answeredModel, answerRequest, type ChoiceInput, canSubmit, choiceState, findChoice, respond, submitLabel } from './answer'
 import { A2UI_VERSIONS } from './constants'
-import { fixture } from './fixtures'
 import type { A2uiSurface, DataModel, PushChoiceNode } from './types'
 
 const choiceOf = (surface: A2uiSurface) => {
@@ -104,10 +104,10 @@ test('a typed reply closes the surface with no picks', () => {
 })
 
 test('only approval and choice surfaces build an approvals request', () => {
-  expect(answerRequest(fixture('approval-tool'), { optionId: 'approve' })).toEqual({
+  expect(answerRequest('bot 1', fixture('approval-tool'), { optionId: 'approve' })).toEqual({
     method: 'POST',
-    path: 'approvals/00000000-0000-4000-8000-00000000c0de',
+    path: 'bots/bot%201/approvals/00000000-0000-4000-8000-00000000c0de',
     body: { optionId: 'approve' },
   })
-  expect(answerRequest(fixture('result'), { optionId: 'x' })).toBeUndefined()
+  expect(answerRequest('b1', fixture('result'), { optionId: 'x' })).toBeUndefined()
 })

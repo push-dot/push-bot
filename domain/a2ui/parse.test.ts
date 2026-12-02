@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
+import { FIXTURE_NAMES, fixture, rawFixture } from '../../tests/a2ui-fixtures'
 import { A2UI_VERSIONS } from './constants'
 import { resolveString, resolveTodoItems } from './data-model'
-import { FIXTURE_NAMES, fixture, rawFixture } from './fixtures'
 import { parseFrame, walk } from './parse'
 import { CATALOG_TYPES } from './registry'
 import type { A2uiNode, NodeOf } from './types'

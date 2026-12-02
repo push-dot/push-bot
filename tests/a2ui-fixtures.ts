@@ -1,10 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { A2uiFrame, A2uiVersion } from '../../data/api/contract/a2ui'
-import { parseFrame } from './parse'
-import type { A2uiSurface } from './types'
+import type { A2uiFrame, A2uiVersion } from '../data/api/contract/a2ui'
+import { parseFrame } from '../domain/a2ui/parse'
+import type { A2uiSurface } from '../domain/a2ui/types'
 
-const DIRS: Record<A2uiVersion, string> = { 'v0.9.1': join(import.meta.dir, 'fixtures'), '1.0': join(import.meta.dir, 'fixtures', 'v1.0') }
+const DIRS: Record<A2uiVersion, string> = {
+  'v0.9.1': join(import.meta.dir, '../domain/a2ui/fixtures'),
+  '1.0': join(import.meta.dir, '../domain/a2ui/fixtures/v1.0'),
+}
 
 export const FIXTURE_NAMES = readdirSync(DIRS['v0.9.1'])
   .filter((name) => name.endsWith('.json'))

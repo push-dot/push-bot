@@ -1,5 +1,5 @@
-import { type A2uiAnswerContext, answerBody } from '../../data/api/contract/a2ui'
-import { A2UI_ANSWERABLE_KINDS, A2UI_APPROVALS_ROUTE, A2UI_MODEL_PATH } from './constants'
+import type { A2uiAnswerContext } from '../../data/api/contract/a2ui'
+import { A2UI_ANSWERABLE_KINDS, A2UI_MODEL_PATH, A2UI_SUBMIT_OPTION_ID } from './constants'
 import { isBinding, isSelection, pathOf, readPointer, resolveBoolean, resolveStrings, writePointer } from './data-model'
 import { walk } from './parse'
 import type { A2uiSurface, ChoiceQuestion, DataModel, PushChoiceNode, Selection } from './types'
@@ -31,7 +31,13 @@ export const choiceState = (choice: PushChoiceNode, model: DataModel): ChoiceSta
   }
 }
 
-const pickBody = (ids: string[]) => (ids.length > 0 ? answerBody('pick', ids) : undefined)
+const pickBody = (ids: string[]): A2uiAnswerContext | undefined => {
+  const [first] = ids
+  if (first === undefined) return undefined
+  return ids.length > 1 ? { optionId: first, optionIds: ids } : { optionId: first }
+}
+
+const submitBody = (ids: string[]): A2uiAnswerContext => ({ optionId: A2UI_SUBMIT_OPTION_ID, optionIds: [A2UI_SUBMIT_OPTION_ID, ...ids] })
 
 const inChoiceOrder = (question: ChoiceQuestion, ids: readonly string[]) => question.choices.map((c) => c.id).filter((id) => ids.includes(id))
 
@@ -74,7 +80,7 @@ export const respond = (choice: PushChoiceNode, model: DataModel, interactive: b
       return tap(choice, state, model, input.questionId, input.optionId)
     case 'submit': {
       const ids = answerIds(choice, state.selected)
-      return answer(choice.answer === 'submit' ? answerBody('submit', ids) : pickBody(ids))
+      return answer(choice.answer === 'submit' ? submitBody(ids) : pickBody(ids))
     }
     case 'secondary':
       return answer(choice.secondary && pickBody([choice.secondary.id]))
@@ -90,5 +96,5 @@ export const answeredByTextModel = (choice: PushChoiceNode, model: DataModel) =>
 
 export const takesAnswer = (surface: A2uiSurface) => (A2UI_ANSWERABLE_KINDS as readonly string[]).includes(surface.kind)
 
-export const answerRequest = (surface: A2uiSurface, body: A2uiAnswerContext): AnswerRequest | undefined =>
-  takesAnswer(surface) ? { method: 'POST', path: `${A2UI_APPROVALS_ROUTE}/${encodeURIComponent(surface.surfaceId)}`, body } : undefined
+export const answerRequest = (botId: string, surface: A2uiSurface, body: A2uiAnswerContext): AnswerRequest | undefined =>
+  takesAnswer(surface) ? { method: 'POST', path: `bots/${encodeURIComponent(botId)}/approvals/${encodeURIComponent(surface.surfaceId)}`, body } : undefined

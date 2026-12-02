@@ -14,6 +14,14 @@ export const A2UI_MODEL_PATH = { open: '/open', picked: '/picked', selected: '/s
 
 export const A2UI_RESULT_ACTION_IDS = ['apply', 'convert', 'view', 'retry_save'] as const satisfies readonly A2uiResultActionId[]
 
-export const A2UI_APPROVALS_ROUTE = 'approvals'
+export const A2UI_SUBMIT_OPTION_ID = 'submit'
+
+export const A2UI_HEADING_VARIANT = /^h[1-5]$/
+
+export const A2UI_APPLY_SUFFIX = '에 바로 지원하기'
+
+export const A2UI_APPLY_TEXT = { to: '에 바로 지원해 줘', plain: '바로 지원해 줘' } as const
+
+export const A2UI_SAVE_RETRY_TEXT = '내 서류에 저장해 줘'
 
 export const A2UI_HEADING_TEXT_ID = 'title'

@@ -1,4 +1,4 @@
-import { A2UI_HEADING_TEXT_ID, A2UI_RESULT_ACTION_IDS } from './constants'
+import { A2UI_HEADING_TEXT_ID, A2UI_HEADING_VARIANT, A2UI_RESULT_ACTION_IDS } from './constants'
 import { boolean, list, number, oneOf, optional, type Raw, type Read, raw, record, string, unknownValue, withDefault } from './read'
 import type { A2uiNode, Align, CatalogType, DocumentAction, Dyn, Justify, NodeOf } from './types'
 
@@ -21,7 +21,7 @@ const flag = withDefault(boolean, false)
 
 const textStyle = (variant: string | undefined, id: string) => {
   if (variant === 'caption') return 'caption'
-  if (variant?.startsWith('h') || id === A2UI_HEADING_TEXT_ID) return 'heading'
+  if ((variant !== undefined && A2UI_HEADING_VARIANT.test(variant)) || id === A2UI_HEADING_TEXT_ID) return 'heading'
   return 'body'
 }
 
