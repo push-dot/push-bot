@@ -3,6 +3,7 @@
 // Exits 1 when any step failed. The chat stream runs through Exact's `fetch` mapper in the app; here the same request
 // (sendRequest/followRequest) goes through plain fetch and its frames through domain/chat parseData.
 
+import { readFileSync } from 'node:fs'
 import { createAuthApi } from '../../data/api/auth'
 import { cancelRun, clearChat, fetchTranscript, findInChat, followRequest, sendRequest } from '../../data/api/chat'
 import type { ExactInit } from '../../data/api/client'
@@ -47,6 +48,15 @@ let passed = 0
 
 const check = (ok: boolean, why: string) => {
   if (!ok) throw new Error(why)
+}
+
+// Where a step's request is built in push-bot, as file:line: the first line holding `needle`, so it follows the code.
+const at = (file: string, needle: string) => {
+  const line = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')
+    .split('\n')
+    .findIndex((text) => text.includes(needle))
+  if (line < 0) throw new Error(`${needle} is not in ${file}`)
+  return `${file}:${line + 1}`
 }
 
 // `where` is the push-bot function that built the request, as file:line.
@@ -113,147 +123,151 @@ const readStream = async (url: string, init: RequestInit) => {
 console.log(`smoke: ${ORIGIN}, phone ${PHONE}\n`)
 
 // 로그인
-await step('access before sign-in is the phone step', 'data/entry.ts:84', async () => {
+await step('access before sign-in is the phone step', at('data/entry.ts', 'const access = async'), async () => {
   const access = await entry.access()
   check(access.kind === 'signedOut' && access.step === 'phone', `got ${JSON.stringify(access)}`)
 })
-await step('POST auth/phone/send', 'data/entry.ts:96', async () => {
+await step('POST auth/phone/send', at('data/api/auth.ts', 'sendPhoneCode:'), async () => {
   const reply = await entry.sendCode(PHONE)
   check(reply.ok, `${reply.kind}: ${reply.message}`)
 })
-await step('POST auth/phone/verify', 'data/entry.ts:104', async () => {
+await step('POST auth/phone/verify', at('data/api/auth.ts', 'verifyPhoneCode:'), async () => {
   const reply = await entry.verifyCode(PHONE, await smsCode())
   check(reply.ok, `${reply.kind}: ${reply.message}`)
   check(services.sessions.load() !== null, 'no session saved')
 })
 
 // 약관
-await step('GET me/consents asks for terms', 'data/entry.ts:88', async () => {
+await step('GET me/consents asks for terms', at('data/api/auth.ts', 'consents:'), async () => {
   const access = await entry.access()
   check(access.kind === 'signedOut' && access.step === 'terms', `got ${JSON.stringify(access)}`)
 })
-await step('PUT me/consents/terms', 'data/api/auth.ts:20', async () => {
+await step('PUT me/consents/terms', at('data/api/auth.ts', 'agreeTerms:'), async () => {
   const reply = await entry.agreeTerms(false)
   check(reply.ok, reply.message)
 })
-await step('PUT me/consents + PATCH me/settings (reference data)', 'data/api/auth.ts:15', () => createAuthApi(api).grantReference())
+await step('PUT me/consents + PATCH me/settings (reference data)', at('data/api/auth.ts', 'grantReference:'), () => createAuthApi(api).grantReference())
 
 // 입장
-await step('GET/POST me/bot-access admits', 'data/entry.ts:70', async () => {
+await step('GET/POST me/bot-access admits', at('data/api/auth.ts', 'applyBotAccess:'), async () => {
   const access = await entry.access()
   check(access.kind === 'admitted', `got ${JSON.stringify(access)}`)
 })
 
 // Bot
-await step('GET bots', 'data/api/bots.ts:7', async () => check(Array.isArray((await bots.list()).data), 'data is not a list'))
-await step('GET postings?q=', 'data/api/bots.ts:21', async () => check(Array.isArray((await bots.searchPostings('스모크', 10)).data), 'data is not a list'))
-const bot = await step('POST bots', 'data/api/bots.ts:11', async () => {
+await step('GET bots', at('data/api/bots.ts', 'list:'), async () => check(Array.isArray((await bots.list()).data), 'data is not a list'))
+await step('GET postings?q=', at('data/api/bots.ts', 'searchPostings:'), async () =>
+  check(Array.isArray((await bots.searchPostings('스모크', 10)).data), 'data is not a list'),
+)
+const bot = await step('POST bots', at('data/api/bots.ts', 'create:'), async () => {
   const made = await bots.create({ postingId: SEED_POSTING })
   check(typeof made.id === 'string', `no id in ${JSON.stringify(made)}`)
   return made
 })
 const botId = bot?.id ?? ''
 if (bot) {
-  const detail = await step('GET bots/:id', 'data/api/bots.ts:9', () => bots.get(botId))
-  await step('PATCH bots/:id', 'data/api/bots.ts:12', () => bots.update(botId, { expectedRevision: detail?.revision ?? 0, displayName: '스모크 봇' }))
-  await step('POST bots/:id/read', 'data/api/bots.ts:14', () => bots.markRead(botId))
-  await step('GET bots/:id/schedules', 'data/api/bots.ts:17', () => bots.schedules(botId))
-  const schedule = await step('POST bots/:id/schedules', 'data/api/bots.ts:18', () =>
+  const detail = await step('GET bots/:id', at('data/api/bots.ts', 'get:'), () => bots.get(botId))
+  await step('PATCH bots/:id', at('data/api/bots.ts', 'update:'), () =>
+    bots.update(botId, { expectedRevision: detail?.revision ?? 0, displayName: '스모크 봇' }),
+  )
+  await step('POST bots/:id/read', at('data/api/bots.ts', 'markRead:'), () => bots.markRead(botId))
+  await step('GET bots/:id/schedules', at('data/api/bots.ts', 'schedules:'), () => bots.schedules(botId))
+  const schedule = await step('POST bots/:id/schedules', at('data/api/bots.ts', 'createSchedule:'), () =>
     bots.createSchedule(botId, { prompt: '새 공고 알려줘', cadence: 'DAILY', hour: 9 }),
   )
   if (schedule) {
-    await step('PATCH bots/:id/schedules/:id', 'data/api/bots.ts:19', () => bots.updateSchedule(botId, schedule.id, { enabled: false }))
-    await step('DELETE bots/:id/schedules/:id', 'data/api/bots.ts:20', () => bots.removeSchedule(botId, schedule.id))
+    await step('PATCH bots/:id/schedules/:id', at('data/api/bots.ts', 'updateSchedule:'), () => bots.updateSchedule(botId, schedule.id, { enabled: false }))
+    await step('DELETE bots/:id/schedules/:id', at('data/api/bots.ts', 'removeSchedule:'), () => bots.removeSchedule(botId, schedule.id))
   }
-  await step('GET bots/search', 'data/api/bots.ts:8', () => bots.search('스모크'))
-  await step('GET me/notifications?source=bot', 'data/api/bots.ts:23', () => bots.notifications(20))
-  await step('POST me/notifications/read', 'data/api/bots.ts:24', () => bots.readNotifications([]))
+  await step('GET bots/search', at('data/api/bots.ts', 'search:'), () => bots.search('스모크'))
+  await step('GET me/notifications?source=bot', at('data/api/bots.ts', 'notifications:'), () => bots.notifications(20))
+  await step('POST me/notifications/read', at('data/api/bots.ts', 'readNotifications:'), () => bots.readNotifications([]))
 
   // 대화
-  await step('GET bots/:id/transcript', 'data/api/chat.ts:13', async () => {
+  await step('GET bots/:id/transcript', at('data/api/chat.ts', 'export const fetchTranscript'), async () => {
     const page = await fetchTranscript(api, botId, null)
     check(Array.isArray(page.data) && typeof page.page === 'object', `shape ${JSON.stringify(page).slice(0, 200)}`)
   })
-  await step('POST bots/:id/messages/stream (SSE)', 'data/api/chat.ts:31', async () => {
+  await step('POST bots/:id/messages/stream (SSE)', at('data/api/chat.ts', 'export const sendRequest'), async () => {
     const req = sendRequest(api, botId, { text: '안녕하세요' }, await api.freshToken())
     const { frames, refused, raw } = await readStream(req.url, req.init)
     console.log(`      frames: ${frames.map((f) => f.type).join(', ') || `(none) raw: ${JSON.stringify(raw.slice(0, 300))}`}`)
     check(refused.length === 0, `parseData refused ${refused.length} frame(s): ${refused[0]}`)
     check(frames.length > 0, 'no frames before the wait ran out')
   })
-  await step('GET bots/:id/stream?after= (follow)', 'data/api/chat.ts:36', async () => {
+  await step('GET bots/:id/stream?after= (follow)', at('data/api/chat.ts', 'export const followRequest'), async () => {
     const req = followRequest(api, botId, 0, await api.freshToken())
     const { status, refused } = await readStream(req.url, req.init)
     check(refused.length === 0, `parseData refused ${refused.length} frame(s): ${refused[0]}`)
     console.log(`      status ${status}`)
   })
-  await step('GET bots/:id/transcript after the run', 'domain/chat/transcript.ts:30', async () => {
+  await step('GET bots/:id/transcript after the run', at('domain/chat/transcript.ts', 'export const restoreTurns'), async () => {
     const page = await fetchTranscript(api, botId, null)
     const state = restoreTurns(page.data, page.live)
     check(page.data.length > 0 && state.items.length > 0, `turns ${page.data.length}, items ${state.items.length}`)
   })
-  // Nothing runs by now: push-bot reads the 409 as stopped (data/chat-session.ts:353).
-  await step('POST bots/:id/stream/cancel', 'data/api/chat.ts:21', async () => {
+  // Nothing runs by now: push-bot reads the 409 as stopped (data/chat-session.ts `stop`).
+  await step('POST bots/:id/stream/cancel', at('data/api/chat.ts', 'export const cancelRun'), async () => {
     try {
       await cancelRun(api, botId)
     } catch (error) {
       if (!(error instanceof DomainError && error.failure.kind === 'conflict')) throw error
     }
   })
-  await step('GET bots/:id/transcript/matches', 'data/api/chat.ts:17', () => findInChat(api, botId, '안녕'))
-  await step('DELETE bots/:id/transcript', 'data/api/chat.ts:19', () => clearChat(api, botId))
+  await step('GET bots/:id/transcript/matches', at('data/api/chat.ts', 'export const findInChat'), () => findInChat(api, botId, '안녕'))
+  await step('DELETE bots/:id/transcript', at('data/api/chat.ts', 'export const clearChat'), () => clearChat(api, botId))
 }
 
 // 자료함
-await step('GET materials', 'data/api/materials.ts:14', () => materials.list({ tab: 'all' }))
-await step('POST me/links', 'data/api/materials.ts:20', () => materials.addLink({ url: 'https://example.com/portfolio' }))
-await step('GET materials?tab=link (feed view)', 'data/materials-feed.ts:23', async () => {
+await step('GET materials', at('data/api/materials.ts', 'const list ='), () => materials.list({ tab: 'all' }))
+await step('POST me/links', at('data/api/materials.ts', 'addLink:'), () => materials.addLink({ url: 'https://example.com/portfolio' }))
+await step('GET materials?tab=link (feed view)', at('data/materials-feed.ts', 'const load ='), async () => {
   const view = await createMaterialsFeed(materials, () => new Date()).load('link', '', 1)
   check(JSON.stringify(view).includes('example.com'), `the saved link is not in ${JSON.stringify(view).slice(0, 300)}`)
 })
-await step('DELETE + POST materials/link/:id/restore', 'data/api/materials.ts:17', async () => {
+await step('DELETE + POST materials/link/:id/restore', at('data/api/materials.ts', 'restore:'), async () => {
   const link = (await materials.list({ tab: 'link' })).sections[0]?.items[0]
   check(link !== undefined, 'no saved link to delete')
   if (!link) return
   await materials.remove('link', link.id)
   await materials.restore('link', link.id)
 })
-await step('@ mention groups (bookmarks, sources, links)', 'data/quick-start.ts:146', async () => {
+await step('@ mention groups (bookmarks, sources, links)', at('data/quick-start.ts', 'export const loadMentionGroups'), async () => {
   const groups = await loadMentionGroups(quick, Date.now())
   check(JSON.stringify(groups).includes('example.com'), `the saved link is not in ${JSON.stringify(groups).slice(0, 300)}`)
 })
-await step('GET sources?kind=UPLOAD', 'data/api/quick-start.ts:27', () => quick.documents())
-await step('GET me/links', 'data/api/quick-start.ts:28', () => quick.links())
-await step('GET me/bookmarks', 'data/api/quick-start.ts:18', () => quick.bookmarks())
-await step('GET documents?kind=HUB_PROFILE', 'data/api/quick-start.ts:29', () => quick.hubDocumentId())
-await step('GET me/profile (docs)', 'data/api/docs.ts:34', () => docs.me())
+await step('GET sources?kind=UPLOAD', at('data/api/quick-start.ts', 'documents:'), () => quick.documents())
+await step('GET me/links', at('data/api/quick-start.ts', 'links:'), () => quick.links())
+await step('GET me/bookmarks', at('data/api/quick-start.ts', 'bookmarks:'), () => quick.bookmarks())
+await step('GET documents?kind=HUB_PROFILE', at('data/api/quick-start.ts', 'hubDocumentId:'), () => quick.hubDocumentId())
+await step('GET me/profile (docs)', at('data/api/docs.ts', 'me: () =>'), () => docs.me())
 
 // 지원함
-await step('GET applications?applied=true (feed view)', 'data/applications-feed.ts:37', () => createApplicationsFeed(api).load(1))
-await step('GET me/offers', 'data/api/quick-start.ts:20', () => quick.offers())
+await step('GET applications?applied=true (feed view)', at('data/applications-feed.ts', 'const load ='), () => createApplicationsFeed(api).load(1))
+await step('GET me/offers', at('data/api/quick-start.ts', 'offers:'), () => quick.offers())
 
 // 나
-await step('GET me/profile', 'data/api/me.ts:62', () => me.profile())
-await step('PATCH me/profile', 'data/api/me.ts:63', () => me.updateProfile({ headline: '스모크 테스트' }))
-await step('GET me/settings', 'data/api/me.ts:65', () => me.settings())
-await step('PATCH me/settings', 'data/api/me.ts:66', () => me.updateSettings({ notifyAiDone: false }))
-await step('GET me/consents', 'data/api/me.ts:67', () => me.consents())
-await step('PUT me/consents/terms (marketing)', 'data/api/me.ts:69', () => me.updateMarketing(true))
-await step('GET me/memories', 'data/api/me.ts:70', async () => check(Array.isArray(await me.memories()), 'not a list'))
-await step('DELETE me/memories', 'data/api/me.ts:73', () => me.clearMemories())
-await step('GET billing', 'data/api/me.ts:61', () => me.billing())
-await step('GET me/contact', 'data/api/me.ts:52', async () => check((await me.phone()) !== '', 'no phone'))
-await step('GET me/bot-access/invites', 'data/api/me.ts:75', () => me.invites())
-await step('POST me/bot-access/invites', 'data/api/me.ts:76', async () => {
+await step('GET me/profile', at('data/api/me.ts', 'profile:'), () => me.profile())
+await step('PATCH me/profile', at('data/api/me.ts', 'updateProfile:'), () => me.updateProfile({ headline: '스모크 테스트' }))
+await step('GET me/settings', at('data/api/me.ts', 'settings:'), () => me.settings())
+await step('PATCH me/settings', at('data/api/me.ts', 'updateSettings:'), () => me.updateSettings({ notifyAiDone: false }))
+await step('GET me/consents', at('data/api/me.ts', 'consents:'), () => me.consents())
+await step('PUT me/consents/terms (marketing)', at('data/api/me.ts', 'updateMarketing:'), () => me.updateMarketing(true))
+await step('GET me/memories', at('data/api/me.ts', 'memories:'), async () => check(Array.isArray(await me.memories()), 'not a list'))
+await step('DELETE me/memories', at('data/api/me.ts', 'clearMemories:'), () => me.clearMemories())
+await step('GET billing', at('data/api/me.ts', 'billing:'), () => me.billing())
+await step('GET me/contact', at('data/api/me.ts', 'const phone ='), async () => check((await me.phone()) !== '', 'no phone'))
+await step('GET me/bot-access/invites', at('data/api/me.ts', 'invites:'), () => me.invites())
+await step('POST me/bot-access/invites', at('data/api/me.ts', 'createInvite:'), async () => {
   const invite = await me.createInvite()
   check(/^pushbot:\/\/invite\//.test(invite.url), `url ${invite.url}`)
 })
 
-if (bot) await step('DELETE bots/:id', 'data/api/bots.ts:13', () => bots.remove(botId))
+if (bot) await step('DELETE bots/:id', at('data/api/bots.ts', 'remove:'), () => bots.remove(botId))
 
 // 로그아웃
-await step('POST auth/logout', 'data/api/me.ts:89', () => me.logout())
-await step('access after logout is the phone step', 'data/entry.ts:84', async () => {
+await step('POST auth/logout', at('data/api/me.ts', 'logout:'), () => me.logout())
+await step('access after logout is the phone step', at('data/entry.ts', 'const access = async'), async () => {
   const access = await entry.access()
   check(access.kind === 'signedOut' && access.step === 'phone', `got ${JSON.stringify(access)}`)
 })
