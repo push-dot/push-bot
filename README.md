@@ -257,6 +257,7 @@ EXACT_EXPERIMENTAL=1 EXACT_BUILD=1 bun exact.mjs share --login <숫자> --json
 
 - 이 맥에는 `/Applications/Xcode.app` 이 있어서 `EXACT_BUILD=1` 이 없으면 로컬 빌드를 시도해요.
 - 토큰은 `~/.exact-build-token` 에 저장돼요. 커밋하지 마세요.
+- 올리는 파일은 `.gitignore` 와 상관없이 앱 폴더 전체예요(`node_modules`, `.exact`, `.git`, `target`, `dist` 만 빼요). `.env.local` 같은 파일에 시크릿이 있으면 공유 전에 치워요.
 - `app.json` 의 `deploy.store.ios` 가 `"0"` 이라 OTA 업데이트를 받지 않는 빌드예요. OTA를 쓰려면 `deploy.signing.keys` 에 검증 키를 적어요.- Contract 컴파일과 web 화면 테스트는 Exact 체크아웃과 Rust 툴체인 빌드가 필요해서 처음 한 번에 수 분(이 맥에서 setup 약 6분, 컴파일러 빌드 약 2분)이 걸려요. Exact가 미리 빌드한 도구를 배포하기 시작하면 CI에 넣어요. 그전에는 PR마다 로컬에서 `bun run test:web` 결과를 PR 본문에 붙여요.
 
 ### 로컬 스모크 (실제 push-be 대상 계약 확인)
