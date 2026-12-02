@@ -1,5 +1,5 @@
 use SignedOutScreen, WaitingScreen from "./screens/auth/gate.contract"
-use BotsScreens, ownsBots from "./screens/bots/stack.contract"
+use BotsScreens, isBotsSheet, ownsBots from "./screens/bots/stack.contract"
 use ChatScreens, ownsChat from "./screens/chat/stack.contract"
 use MaterialsScreens, ownsMaterials from "./screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./screens/applications/stack.contract"
@@ -24,6 +24,9 @@ shape Access
 routes nav
   tab bots "/"
     newBot "/new-bot"
+    botColor "/bots/:botId/color"
+    botAllowed "/bots/:botId/allowed"
+    botSchedules "/bots/:botId/schedules"
     botProfile "/bots/:botId/profile"
     companies "/companies"
     notifications "/notifications"
@@ -52,18 +55,26 @@ component PushBot
     nav = go(nav, "/")
   action pick(name: string)
     nav = select(nav, name)
+  action follow(url: string)
+    nav = go(nav, url)
+  action back
+    nav = back(nav)
+  action openBot(id: string)
+    nav = replace(nav, path("chat", id))
+  action toPlan
+    nav = select(nav, "me")
   view
-    main navigationKey=`${top(nav).id}` testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column"
+    main navigationKey=`${top(nav).id}` navigate=follow navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column"
       if access.kind == "admitted"
         column flex=1 min-height=0 position="relative"
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) ? "modal" : "push") position="absolute" inset=0 display="flex" flex-direction="column"
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged)
                   else if ownsBots(e.name)
-                    BotsScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged)
+                    BotsScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, toPlan=toPlan)
                   else if ownsMaterials(e.name)
                     MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, sessionChanged=sessionChanged)
                   else if ownsApplications(e.name)
