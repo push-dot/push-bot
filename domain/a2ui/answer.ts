@@ -19,7 +19,7 @@ export const findChoice = (surface: A2uiSurface): PushChoiceNode | undefined => 
   return undefined
 }
 
-const selectionPath = (choice: PushChoiceNode) => pathOf(choice.selected, A2UI_MODEL_PATH.selected)
+export const selectionPath = (choice: PushChoiceNode) => pathOf(choice.selected, A2UI_MODEL_PATH.selected)
 
 export const choiceState = (choice: PushChoiceNode, model: DataModel): ChoiceState => {
   const stored = readPointer(model, selectionPath(choice))

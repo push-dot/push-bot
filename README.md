@@ -48,6 +48,7 @@ screens/<기능>/
   <기능>.test.contract  이 기능의 화면 테스트
   *.contract            화면들
 components/             여러 화면이 쓰는 뷰 (screen-title.contract)
+  a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅이 부를 A2uiSurface 와 미리보기 라우트 /a2ui-preview/:id (components/a2ui/README.md)
 theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
 domain/                 순수 TS + *.test.ts
 data/
@@ -226,7 +227,8 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 | 시크릿 검사 (gitleaks) | CI | `.github/workflows/ci.yml` |
 | 브랜치·PR 제목 형식 | CI | `.github/workflows/ci.yml` |
 | Contract 컴파일, `app.ts` 타입 검사 | 로컬 | `bun exact.mjs contract build app.contract --json --errors-only` |
-| 화면 테스트 (`*.test.contract`) | 로컬 | `bun run test:web` |
+| 화면 테스트 (`*.test.contract`, `components/*/*.test.contract` 포함) | 로컬 | `bun run test:web` |
+| A2UI 레벨·픽스처 테스트 생성 파일이 최신인지 | 로컬, CI | `bun test` (`bun scripts/a2ui-gen.ts --write` 로 다시 만들어요) |
 
 CI에 넣지 않은 것과 이유:
 - iOS 빌드는 macOS 러너와 iOS 27.1 SDK(Xcode 27.1 이상)가 필요해요. 지금 GitHub macOS 러너와 이 맥(Xcode 26.6)에는 그 SDK가 없어요. Xcode 27.x가 생기면 `bun exact.mjs verify ios` 로 확인해요.

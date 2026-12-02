@@ -1,0 +1,24 @@
+use A2uiJob from "./shapes.contract"
+use radiusMd from "../../theme/tokens.contract"
+
+// PushJobCard as PushJobCardView draws it: a 169px card, the posting photo (or the brand
+// placeholder with the initial) with a bookmark chip, company, title, meta. A tap opens the posting.
+component A2uiPushJobCard
+  props
+    id: string
+    job: A2uiJob
+    press: action
+  view
+    button press=press(job.press) width=169 padding=0 display="flex" flex-direction="column" align-items="flex-start" gap=2 aria-label=`${job.company} ${job.title}` testId=`a2ui-${id}`
+      column width=169 height=115 position="relative" overflow="hidden" margin-bottom=6 class=radiusMd
+        if job.imageUrl != ""
+          image job.imageUrl width=169 height=115 object-fit="cover" aria-hidden=true
+        else
+          column width=169 height=115 align-items="center" justify-content="center" background-color="push.ac"
+            text job.initial font-size=44 font-weight=800 color="push.onFill" opacity=0.92
+        column position="absolute" right=8 bottom=8 width=30 height=30 border-radius=15 align-items="center" justify-content="center" background-color="push.bookmarkGlass"
+          image (job.bookmarked ? "symbol:bookmark-fill" : "symbol:bookmark") font-size=14 font-weight=600 color=(job.bookmarked ? "push.acText" : "push.t1") aria-hidden=true
+      text job.company font-size=13 line-height="18px" font-weight=600 color="push.t3"
+      text job.title font-size=16 line-height="24px" font-weight=700 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" max-width="100%"
+      if job.meta != ""
+        text job.meta font-size=12 line-height="16px" color="push.t3"

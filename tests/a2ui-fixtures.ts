@@ -21,3 +21,12 @@ export const fixture = (name: string, version: A2uiVersion = 'v0.9.1'): A2uiSurf
   if (!result.ok) throw new Error(`${version}/${name}: ${result.reason}`)
   return result.surface
 }
+
+/** A frame as the chat keeps it: surface id, card kind and its messages as JSON. */
+export const cardOfFrame = (frame: { surfaceId: string; kind: string; messages: unknown }) => ({
+  surfaceId: frame.surfaceId,
+  kind: frame.kind,
+  messages: JSON.stringify(frame.messages),
+})
+
+export const card = (name: string, version: A2uiVersion = 'v0.9.1') => cardOfFrame(rawFixture(name, version))

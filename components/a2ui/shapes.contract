@@ -1,0 +1,251 @@
+// The view model domain/a2ui/view.ts builds (surfaceView). Field for field the same as its TypeScript types.
+
+shape A2uiEdit
+  path: string
+  kind: string
+  value: string
+
+shape A2uiDiffLine
+  sign: string
+  text: string
+
+shape A2uiEffect
+  type: string
+  documentId: string
+  postingId: string
+  text: string
+  name: string
+  lines: A2uiDiffLine[]
+
+shape A2uiPress
+  kind: string
+  optionId: string
+  optionIds: string[]
+  edits: A2uiEdit[]
+  effect: A2uiEffect
+
+shape A2uiLayout
+  direction: string
+  justify: string
+  align: string
+  gap: number
+  scroll: bool
+
+shape A2uiBoxView
+  direction: string
+  justify: string
+  align: string
+  gap: number
+  padX: number
+  padY: number
+  fill: string
+  border: number
+  radius: number
+  ink: string
+  scroll: bool
+  button: bool
+  press: A2uiPress
+
+shape A2uiTextView
+  text: string
+  style: string
+
+shape A2uiMedia
+  url: string
+  description: string
+  fit: string
+  variant: string
+  poster: string
+  symbol: string
+
+shape A2uiButtonView
+  variant: string
+  press: A2uiPress
+
+shape A2uiField
+  label: string
+  value: string
+  placeholder: string
+  type: string
+  multiline: bool
+  min: string
+  max: string
+  path: string
+
+shape A2uiCheck
+  label: string
+  value: bool
+  path: string
+
+shape A2uiPickerOption
+  label: string
+  value: string
+  on: bool
+  press: A2uiPress
+
+shape A2uiPicker
+  label: string
+  multiple: bool
+  chips: bool
+  options: A2uiPickerOption[]
+
+shape A2uiSlider
+  label: string
+  min: number
+  max: number
+  value: number
+  step: number
+  path: string
+
+shape A2uiOption
+  id: string
+  label: string
+  desc: string
+  recommended: bool
+  change: bool
+  on: bool
+  dim: bool
+  primary: bool
+  press: A2uiPress
+  changePress: A2uiPress
+
+shape A2uiQuestion
+  id: string
+  title: string
+  detail: string
+  options: A2uiOption[]
+
+shape A2uiFooterButton
+  label: string
+  enabled: bool
+  press: A2uiPress
+
+shape A2uiChoice
+  form: string
+  open: bool
+  live: bool
+  questions: A2uiQuestion[]
+  buttons: A2uiOption[]
+  secondary: A2uiFooterButton[]
+  submit: A2uiFooterButton[]
+
+shape A2uiTodoItem
+  text: string
+  state: string
+  n: number
+
+shape A2uiDiffLineView
+  sign: string
+  mark: string
+  text: string
+
+shape A2uiDiff
+  caption: string
+  title: string
+  lines: A2uiDiffLineView[]
+  review: A2uiPress[]
+
+shape A2uiPlanRow
+  tag: string
+  tone: string
+  label: string
+  note: string
+
+shape A2uiPlan
+  caption: string
+  title: string
+  rows: A2uiPlanRow[]
+  keywords: string[]
+
+shape A2uiBar
+  label: string
+  percent: number
+  number: string
+
+shape A2uiFit
+  score: string
+  sentence: string
+  summary: string
+  locked: bool
+  bars: A2uiBar[]
+  rounds: string[]
+  missing: string
+  upgrade: A2uiPress
+
+shape A2uiDocumentAction
+  label: string
+  primary: bool
+  press: A2uiPress
+
+shape A2uiDocument
+  status: string
+  title: string
+  lines: string[]
+  name: string
+  meta: string
+  open: A2uiPress[]
+  share: A2uiPress[]
+  actions: A2uiDocumentAction[]
+
+shape A2uiJob
+  company: string
+  title: string
+  meta: string
+  imageUrl: string
+  initial: string
+  bookmarked: bool
+  press: A2uiPress
+
+shape A2uiUnsupported
+  component: string
+  reason: string
+
+shape A2uiNode
+  id: string
+  type: string
+  children: string[]
+  grow: bool
+  layout: A2uiLayout[]
+  box: A2uiBoxView[]
+  text: A2uiTextView[]
+  media: A2uiMedia[]
+  tabs: string[]
+  button: A2uiButtonView[]
+  field: A2uiField[]
+  check: A2uiCheck[]
+  picker: A2uiPicker[]
+  slider: A2uiSlider[]
+  choice: A2uiChoice[]
+  todo: A2uiTodoItem[]
+  diff: A2uiDiff[]
+  plan: A2uiPlan[]
+  fit: A2uiFit[]
+  document: A2uiDocument[]
+  job: A2uiJob[]
+  unsupported: A2uiUnsupported[]
+
+shape A2uiView
+  ok: bool
+  reason: string
+  surfaceId: string
+  kind: string
+  root: string
+  nodes: A2uiNode[]
+
+shape A2uiReply
+  ok: bool
+  resumed: bool
+  code: string
+  message: string
+  retry: string
+
+shape A2uiFrame
+  surfaceId: string
+  kind: string
+  messages: string
+  newestResult: string
+
+fn a2uiIsContainer(type: string): bool = ["Row", "Column", "List", "Card", "Button", "Tabs", "Modal"].includes(type)
+
+// Which children a container shows: Tabs its picked tab, Modal its trigger and, once opened, its content.
+fn a2uiShows(type: string, i: number, tab: number, open: bool): bool = type == "Tabs" ? i == tab : type == "Modal" ? i == 0 or open : true

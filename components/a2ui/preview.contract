@@ -1,0 +1,27 @@
+use A2uiFrame, A2uiEffect from "./shapes.contract"
+use A2uiSurface from "./surface.contract"
+use c1 from "../../theme/tokens.contract"
+
+// A harness route (/a2ui-preview/:id) for the render tests and screenshots: it draws the frame the
+// a2uiPreviewFrame source answers (nothing in the app; a test answers it) and shows what the renderer
+// handed back. The chat draws A2uiSurface itself.
+component A2uiPreviewScreen
+  props
+    id: string
+  resource fixture = a2uiPreviewFrame(id) as shape A2uiFrame
+  state picked = ""
+  state resumed = ""
+  state effect = ""
+  action onAnswered(surfaceId: string, ids: string[], didResume: bool)
+    picked = `[${ids.join(",")}]`
+    resumed = didResume ? "resumed" : "idle"
+  action onLocal(e: A2uiEffect)
+    effect = `${e.type}|${e.documentId}${e.postingId}|${e.text}|${e.name}|${e.lines.length}`
+  view
+    scroll flex=1 min-height=0 background-color="push.bg" testId="a2ui-preview"
+      column padding=16 gap=12
+        if fixture.messages != ""
+          A2uiSurface(botId="preview", surfaceId=fixture.surfaceId, kind=fixture.kind, messages=fixture.messages, interactive=true, busy=false, newestResult=fixture.newestResult, answered=onAnswered, local=onLocal)
+        text picked class=c1 color="push.t3" testId="a2ui-preview-picked"
+        text resumed class=c1 color="push.t3" testId="a2ui-preview-resumed"
+        text effect class=c1 color="push.t3" testId="a2ui-preview-effect"

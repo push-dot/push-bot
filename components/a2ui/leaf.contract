@@ -1,0 +1,69 @@
+use A2uiNode from "./shapes.contract"
+use A2uiText, A2uiImage, A2uiIcon, A2uiVideo, A2uiAudio, A2uiDivider, A2uiTextField, A2uiCheckBox, A2uiChoicePicker, A2uiSliderView, A2uiUnsupportedView from "./basic.contract"
+use A2uiPushChoice from "./push-choice.contract"
+use A2uiPushTodo from "./push-todo.contract"
+use A2uiPushDiff from "./push-diff.contract"
+use A2uiPushPlan from "./push-plan.contract"
+use A2uiPushFit from "./push-fit.contract"
+use A2uiPushDocument from "./push-document.contract"
+use A2uiPushJobCard from "./push-job-card.contract"
+
+// One node that has no children, drawn by the component of its type.
+component A2uiLeaf
+  props
+    node: A2uiNode
+    press: action
+    edit: action
+  view
+    if node.type == "Text"
+      for t in node.text key=node.id
+        A2uiText(id=node.id, text=t)
+    else if node.type == "Image"
+      for m in node.media key=node.id
+        A2uiImage(id=node.id, media=m)
+    else if node.type == "Icon"
+      for m in node.media key=node.id
+        A2uiIcon(id=node.id, media=m)
+    else if node.type == "Video"
+      for m in node.media key=node.id
+        A2uiVideo(id=node.id, media=m)
+    else if node.type == "AudioPlayer"
+      for m in node.media key=node.id
+        A2uiAudio(id=node.id, media=m)
+    else if node.type == "Divider"
+      for l in node.layout key=node.id
+        A2uiDivider(id=node.id, vertical=(l.direction == "column"))
+    else if node.type == "TextField" or node.type == "DateTimeInput"
+      for f in node.field key=node.id
+        A2uiTextField(id=node.id, field=f, edit=edit)
+    else if node.type == "CheckBox"
+      for c in node.check key=node.id
+        A2uiCheckBox(id=node.id, check=c, edit=edit)
+    else if node.type == "ChoicePicker"
+      for p in node.picker key=node.id
+        A2uiChoicePicker(id=node.id, picker=p, press=press)
+    else if node.type == "Slider"
+      for s in node.slider key=node.id
+        A2uiSliderView(id=node.id, slider=s, edit=edit)
+    else if node.type == "PushChoice"
+      for c in node.choice key=node.id
+        A2uiPushChoice(id=node.id, choice=c, press=press)
+    else if node.type == "PushTodo"
+      A2uiPushTodo(id=node.id, items=node.todo)
+    else if node.type == "PushDiff"
+      for d in node.diff key=node.id
+        A2uiPushDiff(id=node.id, diff=d, press=press)
+    else if node.type == "PushPlan"
+      for p in node.plan key=node.id
+        A2uiPushPlan(id=node.id, plan=p)
+    else if node.type == "PushFit"
+      for f in node.fit key=node.id
+        A2uiPushFit(id=node.id, fit=f, press=press)
+    else if node.type == "PushDocument"
+      for d in node.document key=node.id
+        A2uiPushDocument(id=node.id, doc=d, press=press)
+    else if node.type == "PushJobCard"
+      for j in node.job key=node.id
+        A2uiPushJobCard(id=node.id, job=j, press=press)
+    else
+      A2uiUnsupportedView(id=node.id)

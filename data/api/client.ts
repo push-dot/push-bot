@@ -89,6 +89,12 @@ export const createApiClient = (deps: ClientDeps) => {
     return reply.body === undefined ? (undefined as T) : unwrap<T>(reply.body, reply.status)
   }
 
+  /** The unwrapped data with the status, for routes whose 2xx codes differ in meaning (202 Accepted vs 200). */
+  const withStatus = async <T>(method: string, path: string, options: RequestOptions = {}): Promise<{ status: number; data: T | undefined }> => {
+    const reply = await body(method, path, options)
+    return { status: reply.status, data: reply.body === undefined ? undefined : unwrap<T>(reply.body, reply.status) }
+  }
+
   const envelope = async <E>(method: string, path: string, options: RequestOptions = {}): Promise<E> => {
     const reply = await body(method, path, options)
     if (reply.body === undefined) throw new DomainError(malformedFailure(reply.status))
@@ -112,6 +118,7 @@ export const createApiClient = (deps: ClientDeps) => {
 
   return {
     envelope,
+    withStatus,
     urlOf,
     freshToken,
     renewToken,

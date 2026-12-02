@@ -1,0 +1,28 @@
+use A2uiNode from "./shapes.contract"
+use A2uiPushLink from "./parts.contract"
+use c1 from "../../theme/tokens.contract"
+
+// The basic catalog's containers around the children the level draws, framed as domain/a2ui says
+// (node.box): Row, Column and List lay them out, Card frames them, Button presses its action, Tabs
+// shows one of them under its titles, Modal shows its content under its trigger once opened.
+// `children` stands in one place only: components inline, so each placement copies every deeper level.
+component A2uiBox
+  props
+    node: A2uiNode
+    tab: number
+    pickTab: action
+    modalOpen: bool
+    toggleModal: action
+    press: action
+  slot
+  view
+    for b in node.box key=node.id
+      column display="flex" flex-direction=b.direction justify-content=b.justify align-items=b.align gap=b.gap width="100%" box-sizing="border-box" padding-left=b.padX padding-right=b.padX padding-top=b.padY padding-bottom=b.padY min-height=(b.button ? 44 : 0) background-color=b.fill border-width=b.border border-style="solid" border-color="push.line" border-radius=b.radius color=b.ink overflow-x=(b.scroll and b.direction == "row" ? "auto" : "visible") role=(b.button ? "button" : "group") press=press(b.press) testId=`a2ui-${node.id}`
+        if node.type == "Tabs"
+          row gap=8 role="tablist"
+            for t, i in node.tabs key=t
+              button role="tab" aria-selected=(i == tab) press=pickTab(i) padding="8px 14px" background-color=(i == tab ? "push.acSoft" : "push.fill2") border-radius=999 testId=`a2ui-${node.id}-tab-${i}`
+                text t class=c1 font-weight=(i == tab ? 600 : 400) color=(i == tab ? "push.acText" : "push.t1")
+        children
+        if node.type == "Modal" and modalOpen
+          A2uiPushLink(label="닫기", press=toggleModal, testId=`a2ui-${node.id}-close`)
