@@ -8,7 +8,7 @@ test "the home lists the Push Bot hero and company rows, and a row opens its cha
   expect tree has "bot-b2"
   tap "bot-b1"
   clock settle
-  expect tree has "todo-chat"
+  expect tree has "chat"
 
 test "a failed list shows the error and a retry"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -107,7 +107,7 @@ test "the bell opens Bot notifications and a row opens its chat"
   expect tree has "notification-n2"
   tap "notification-n1"
   clock settle
-  expect tree has "todo-chat"
+  expect tree has "chat"
 
 test "an empty and a failed notification list"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

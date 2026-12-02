@@ -1,4 +1,4 @@
-use ScreenTitle from "../../components/screen-title.contract"
+use ChatScreen from "./chat.contract"
 
 fn ownsChat(route: string): bool = ["chat"].includes(route)
 
@@ -7,6 +7,10 @@ component ChatScreens
     route: string
     sessionChanged: action
     botId: string
+    at: string
+    back: action
+    open: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
-      ScreenTitle(title="준비 중", testId=`todo-${route}`)
+      if route == "chat"
+        ChatScreen(botId=botId, at=at, back=back, open=open)

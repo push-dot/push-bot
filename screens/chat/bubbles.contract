@@ -1,0 +1,135 @@
+// Port of fo-mobile features/chat/components/entries (9d2047a4): user and bot bubbles, blocks, the table view,
+// sources, notices, file cards and the A2UI slot. Sizes are fo-mobile's constants (BUBBLE_LAYOUT, CELL, BULLET).
+use h3, b1, b2, c1 from "../../theme/tokens.contract"
+use Line, Block, ChatRow from "./shapes.contract"
+
+// One rich line: plain runs, bold runs and app links (fo-mobile Rich). A run with an empty href is no link.
+component RichText
+  props
+    line: Line
+    size: string
+    weight: number
+    color: string
+  view
+    text font-size=(size == "b2" ? 15 : size == "h3" ? 17 : size == "cell" ? 14 : 16) line-height=(size == "b2" ? "22px" : size == "h3" ? "24px" : size == "cell" ? "20px" : "24px") letter-spacing=(size == "h3" ? -0.34 : -0.32) font-weight=weight color=color white-space="pre-wrap" overflow-wrap="break-word"
+      // exact-accept lower-key-position
+      for p, i in line.parts key=i
+        if p.route != ""
+          text p.text href=p.route color="push.ac" font-weight=600
+        else if p.bold
+          text p.text font-weight=700
+        else
+          text p.text
+
+// fo-mobile MdTable: header cells c1 600 t3, body 14/20, 6px rows over a hairline, 14px between columns.
+component MdTable
+  props
+    block: Block
+  view
+    scroll overflow-x="auto" overflow-y="hidden" margin="2px 0" testId="md-table"
+      table border-spacing=0
+        thead
+          tr
+            // exact-accept lower-key-position
+            for h, i in block.head key=i
+              th scope="col" text-align="left" padding="6px 14px 6px 0" border-bottom="1px solid push.line" font-weight=600 color="push.t3" class=c1
+                text h
+        tbody
+          // exact-accept lower-key-position
+          for r, ri in block.rows key=ri
+            tr
+              // exact-accept lower-key-position
+              for c, ci in r.cells key=ci
+                td padding="6px 14px 6px 0" border-bottom=(ri == block.rows.length - 1 ? "0px solid push.line" : "1px solid push.line")
+                  RichText(line=c, size="cell", weight=400, color="push.t1")
+
+component BotBlockView
+  props
+    block: Block
+  view
+    if block.kind == "heading"
+      column margin-top=(block.level == 1 ? 0 : 4)
+        // exact-accept lower-key-position
+        for l, i in block.lines key=i
+          RichText(line=l, size=(block.level == 1 ? "h3" : "b2"), weight=(block.level == 1 ? 700 : 600), color="push.t1")
+    else if block.kind == "table"
+      MdTable(block=block)
+    else if block.kind == "sub"
+      // exact-accept lower-key-position
+      for l, i in block.lines key=i
+        link appearance="none" href=block.route color="push.t3"
+          RichText(line=l, size="cell", weight=400, color="push.t3")
+    else if block.kind == "link"
+      text font-size=14 line-height="20px" color="push.t3"
+        // exact-accept lower-key-position
+        for l, li in block.lines key=li
+          // exact-accept lower-key-position
+          for p, i in l.parts key=i
+            text p.text href=(li == 0 ? block.route : "") text-decoration-line=(li == 0 ? "underline" : "none")
+    else if block.kind == "paragraph"
+      // exact-accept lower-key-position
+      for l, i in block.lines key=i
+        RichText(line=l, size="b1", weight=400, color="push.t1")
+    else
+      column gap=2
+        // exact-accept lower-key-position
+        for l, i in block.lines key=i
+          row gap=(block.kind == "ordered" ? 6 : 13) padding-left=1 align-items="flex-start"
+            if block.kind == "ordered"
+              text `${i + 1}.` class=b1 font-weight=600 color="push.t1" min-width=18
+            else
+              column width=6 height=6 border-radius=3 margin-top=10 flex-shrink=0 background-color="push.t1"
+            column flex=1 min-width=0
+              RichText(line=l, size="b1", weight=400, color="push.t1")
+
+component UserBubble
+  props
+    row: ChatRow
+    current: bool
+  view
+    row justify-content="flex-end" testId=`row-${row.id}`
+      text row.text max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" box-shadow=(current ? "0 0 0 2px push.ac" : "none") testId=`user-${row.id}`
+
+component BotBubble
+  props
+    row: ChatRow
+    current: bool
+  view
+    row justify-content="flex-start" testId=`row-${row.id}`
+      column max-width="88%" gap=6 padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") aria-label=row.text testId=`bot-${row.id}`
+        // exact-accept lower-key-position
+        for b, i in row.blocks key=i
+          BotBlockView(block=b)
+        if row.sources.length > 0
+          row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
+            text "출처:" font-size=14 line-height="20px" color="push.t2"
+            for s in row.sources key=s.key
+              link appearance="none" href=s.path font-size=14 line-height="20px" color="push.t1" text-decoration-line="underline" testId=`source-${s.key}`
+                text s.title
+
+component NoticeBubble
+  props
+    row: ChatRow
+  view
+    row justify-content="flex-start" testId=`row-${row.id}`
+      text row.text max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" testId=`notice-${row.id}`
+
+component FileCard
+  props
+    row: ChatRow
+  view
+    row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" max-width="88%" testId=`file-${row.id}`
+      text row.text class=b2 font-weight=700 flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+      link href=row.url aria-label=`${row.text} 열기` testId=`file-open-${row.id}`
+        image "symbol:share"
+
+// The A2UI card slot. components/a2ui draws the card from `row.surfaceKind` and `row.text` (the surface's
+// messages as JSON) once it lands; until then every card shows the fallback fo-mobile shows for an unknown card.
+component SurfaceRow
+  props
+    row: ChatRow
+  view
+    row justify-content="flex-start" testId=`row-${row.id}`
+      column max-width="88%" gap=4 padding="14px 16px" border-radius=20 border="1px solid push.line" background-color="push.card" testId=`surface-${row.id}`
+        text "Unsupported" class=c1 font-weight=700 color="push.t3"
+        text "이 카드는 Push 앱에서 볼 수 있어요." class=b2 color="push.t2"
