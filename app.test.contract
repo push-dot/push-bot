@@ -18,3 +18,18 @@ test "an admitted person moves between the four tabs"
   expect state nav.tab == "me"
   tap "tab-bots"
   expect state nav.tab == "bots"
+
+test "a session that ends unmounts the tabs and resets navigation"
+  answer source access with {"kind": "admitted"}
+  tap "tab-me"
+  expect state nav.tab == "me"
+  answer source access with {"kind": "signedOut"}
+  clock +1
+  expect tree has "title-signed-out"
+  expect tree missing "title-me"
+  expect state nav.tab == "bots"
+
+test "the session watch re-reads access while signed in"
+  answer source access with {"kind": "admitted"}
+  clock +5000
+  expect tree has "title-bots"

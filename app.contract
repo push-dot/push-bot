@@ -40,6 +40,16 @@ routes nav
 
 component PushBot
   resource access = access() as shape Access
+  // The one path for a session change: screens call sessionChanged after sign-in or sign-out;
+  // the watch also catches a refresh the server refused. Leaving "admitted" unmounts every tab.
+  task sessionWatch when access.kind != "signedOut"
+    every(5000, sessionChanged)
+  task resetOnLeave when access.kind != "admitted"
+    after(1, resetNavigation)
+  action sessionChanged
+    refresh access
+  action resetNavigation
+    nav = go(nav, "/")
   action pick(name: string)
     nav = select(nav, name)
   view
@@ -51,29 +61,29 @@ component PushBot
               for e in t.stack key=e.id
                 column navigationKey=`${e.id}` position="absolute" inset=0 display="flex" flex-direction="column"
                   if ownsChat(e.name)
-                    ChatScreens(route=e.name, botId=e.params.botId)
+                    ChatScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged)
                   else if ownsBots(e.name)
-                    BotsScreens(route=e.name, botId=e.params.botId)
+                    BotsScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged)
                   else if ownsMaterials(e.name)
-                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id)
+                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, sessionChanged=sessionChanged)
                   else if ownsApplications(e.name)
-                    ApplicationsScreens(route=e.name)
+                    ApplicationsScreens(route=e.name, sessionChanged=sessionChanged)
                   else if ownsMe(e.name)
-                    MeScreens(route=e.name, section=e.params.section)
+                    MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged)
       else if access.kind == "waiting"
-        WaitingScreen()
+        WaitingScreen(sessionChanged=sessionChanged)
       else
-        SignedOutScreen()
+        SignedOutScreen(sessionChanged=sessionChanged)
       row role="tablist" testId="tabs" display=(access.kind == "admitted" ? "flex" : "none")
-        button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1
+        button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 color=(nav.tab == "bots" ? "push.acText" : "push.t1")
           image "symbol:messages"
           text "Bot"
-        button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1
+        button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 color=(nav.tab == "materials" ? "push.acText" : "push.t1")
           image "symbol:document"
           text "자료함"
-        button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1
+        button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 color=(nav.tab == "applications" ? "push.acText" : "push.t1")
           image "symbol:article"
           text "지원함"
-        button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1
+        button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 color=(nav.tab == "me" ? "push.acText" : "push.t1")
           image "symbol:person"
           text "나"

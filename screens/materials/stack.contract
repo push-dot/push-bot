@@ -6,6 +6,7 @@ fn ownsMaterials(route: string): bool = ["materials", "material"].includes(route
 component MaterialsScreens
   props
     route: string
+    sessionChanged: action
     kind: string
     id: string
   view

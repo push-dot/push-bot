@@ -5,6 +5,7 @@ fn ownsChat(route: string): bool = ["chat"].includes(route)
 component ChatScreens
   props
     route: string
+    sessionChanged: action
     botId: string
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
