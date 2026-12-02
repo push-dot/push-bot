@@ -1,3 +1,20 @@
-import type { Sources } from '../../app.contract.d.ts'
+import type { Result, Sources } from '../../app.contract.d.ts'
+import { createApplicationsFeed } from '../../data/applications-feed'
+import { servicesFor } from '../../data/runtime'
 
-export const applicationsSources = {} satisfies Partial<Sources>
+let feed: ReturnType<typeof createApplicationsFeed> | null = null
+
+const feedOf = (store: Parameters<typeof servicesFor>[0]) => {
+  if (feed === null) {
+    const { api, sessions } = servicesFor(store)
+    const created = createApplicationsFeed(api)
+    sessions.onSignInOrOut(created.clear)
+    feed = created
+  }
+  return feed
+}
+
+export const applicationsSources = {
+  applications: ([epoch], store): Promise<Result<'applications'>> => feedOf(store).load(epoch),
+  moreApplications: ([epoch], store): Promise<Result<'moreApplications'>> => feedOf(store).more(epoch),
+} satisfies Partial<Sources>
