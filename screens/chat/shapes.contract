@@ -102,6 +102,7 @@ shape CreditBanner
   spent: bool
   text: string
   label: string
+  cleared: bool
 
 shape MarkedView
   rows: ChatRow[]
@@ -198,10 +199,15 @@ shape MentionView
   open: bool
   empty: string
   groups: MentionGroup[]
-  first: MentionItem
+  firstId: string
 
 shape Mentioned
   draft: string
+
+// The application profile a card's 지원용 프로필로 made (fo-mobile useConvertDocument).
+shape Converted
+  ok: bool
+  documentId: string
 
 // Where a posting opens: the Push app, else its web page (data/links.ts).
 shape PostingLink

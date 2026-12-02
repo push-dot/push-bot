@@ -24,6 +24,7 @@ const BYTES_PER_KB = 1000
 
 const bareUrl = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '')
 
+// fo-mobile docSub keeps the aiMade branch; push-be's Source has no origin yet, so it waits for one.
 const docSub = (d: MentionDoc, now: number) =>
   d.origin === 'AI' ? `${DOC_AI_MADE} · ${agoText(d.createdAt, now)}` : `${agoText(d.createdAt, now)} · ${Math.round(d.size / BYTES_PER_KB)}KB`
 
@@ -61,7 +62,7 @@ export const insertMention = (text: string, title: string) => text.replace(/@([^
 export const filterMentions = (groups: MentionGroup[], query: string): MentionGroup[] =>
   groups.map((g) => ({ title: g.title, items: searchHangul(g.items, query, (i) => [i.title, i.sub]) })).filter((g) => g.items.length > 0)
 
-/** fo-mobile MentionPopover: once something is typed, the first row is lit and Enter picks it. */
+/** fo-mobile MentionPopover: once something is typed, the first row is lit. */
 export const firstMention = (groups: MentionGroup[], query: string): MentionItem | null => (query ? (groups[0]?.items[0] ?? null) : null)
 
 export const mentionEmpty = (query: string) => `“${query}”에 맞는 항목이 없어요`

@@ -222,3 +222,21 @@ test "the + sheet lists files and bookmarks; picks join the draft as n개 추가
   clock data
   clock settle
   expect text "composer" == "이걸로 이력서, 토스 · 서버 개발자 https://toss.im/jobs/9"
+
+test "a result card's 지원용 프로필로 makes the profile at once and opens it; a failure alerts"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "result", "surfaceId": "00000000-0000-4000-8000-0000000051d0", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "components": [{"id": "root", "component": "Column", "children": ["document"]}, {"id": "document", "component": "PushDocument", "status": "done", "title": "이력서를 저장했어요", "name": "이력서_모아페이.pdf", "meta": "A4 2쪽", "documentId": "d2", "share": true, "actions": [{"id": "convert", "label": "지원용 프로필로"}]}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "path": "/", "value": {}}}], "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d2/profile" method POST with 500 {"error": {"code": "INTERNAL", "message": "down"}}
+  at "/bots/b1"
+  clock data
+  tap "a2ui-document-action-0"
+  clock data
+  expect text "chat-alert-title" == "지원용 프로필을 만들지 못했어요"
+  expect text "chat-alert-body" == "잠시 뒤에 다시 해 주세요."
+  tap "chat-alert-ok"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d2/profile" method POST with 201 {"data": {"documentId": "d9", "jobId": "j9"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d9" with 200 {"data": {"kind": "document", "id": "d9", "title": "지원용 프로필", "sub": "", "updatedAt": "2026-12-03T00:00:00Z"}}
+  tap "a2ui-document-action-0"
+  clock data
+  clock settle
+  expect sent chatConvert.0 == "d2"
+  expect tree has "material-sheet"

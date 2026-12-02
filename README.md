@@ -13,8 +13,8 @@ iPhone 전용 앱이에요. web 호스트는 개발과 화면 테스트에만 �
 ```sh
 curl -fsSL https://bun.sh/install | BUN_INSTALL=~/.bun-1.4.2 bash -s bun-v1.4.2
 export PATH=~/.bun-1.4.2/bin:$PATH
-bun install
 bun scripts/exact-checkout.ts install   # ~/.cache/push-bot/exact/<커밋> 에 고정 커밋을 받고 web setup, .exact/checkout 링크
+bun install                             # @exact/clipboard 를 .exact/checkout 에서 링크하므로 checkout 다음에
 bun run test:web                        # app.test.contract 와 screens/*/*.test.contract 를 web 호스트에서 실행
 bun exact.mjs web                       # 개발 서버 http://127.0.0.1:8765/
 bun run check                           # app.contract.d.ts 만들기, 타입 검사, 린트, 단위 테스트

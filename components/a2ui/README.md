@@ -41,7 +41,7 @@ for c in row.card key=row.id
 | `openPlan` | | 플랜 화면(`/me/plan`) |
 | `openPosting` | `postingId` | 공고 열기: Push 앱(`push://postings/:id`), 안 열리면 웹 페이지(`data/links.ts` `postingLinks`) |
 | `change` | `text` (바꿀 자료 이름) | `어떤 자료로 바꿀까요?` 시트(`/bots/:botId/change/menu`): 내 서류·북마크한 공고(최근 3개, 전체 보기는 자료 고르기), 파일, 링크 |
-| `convert` | `documentId` | `지원용 프로필로 만들까요?` 시트(`/docs/:id/to-profile`, 자료함의 `docToProfile`) |
+| `convert` | `documentId` | `POST documents/{documentId}/profile` 뒤 만든 서류 열기(fo-mobile `useConvertDocument`) |
 | `send` | `text` | 이 문장을 채팅 메시지로 보내기(`apply`, `retry_save`) |
 
 채팅(`screens/chat/chat.contract` `onCardEffect`)이 여덟 가지를 모두 처리해요.

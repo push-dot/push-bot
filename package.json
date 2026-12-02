@@ -19,9 +19,7 @@
     "typescript": "7.0.2"
   },
   "dependencies": {
+    "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
     "es-hangul": "2.4.0"
-  },
-  "optionalDependencies": {
-    "@exact/clipboard": "file:.exact/checkout/packages/clipboard"
   }
 }

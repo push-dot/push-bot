@@ -2,12 +2,13 @@
 // run works, and the glass composer. The stream lives in `chat`; every action that changes the run bumps `step`.
 use h2, h3, b1, b2, c1, c2, radiusSm from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
-use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, ReviewLine, ChangeView from "./shapes.contract"
+use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView from "./shapes.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../components/files/shapes.contract"
 use Reply from "../bots/shapes.contract"
 use A2uiEffect, A2uiEdit from "../../components/a2ui/shapes.contract"
+// Unused in the view: the `use` links @exact/clipboard, whose readText the 복사한 링크 chip calls (screens/chat/sources.ts).
 use ClipboardItem from "@exact/clipboard"
 
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
@@ -72,6 +73,7 @@ component ChatRowView
     changeState: string
     undoBusy: bool
     undo: action
+    attach: action
     open: action
   view
     if r.kind == "user"
@@ -85,7 +87,7 @@ component ChatRowView
     else if r.kind == "queued"
       QueuedBubble(row=r)
     else if r.kind == "readOff"
-      ReadOffBubble(row=r, open=open)
+      ReadOffBubble(row=r, attach=attach, open=open)
     else
       NoticeBubble(row=r)
 
@@ -132,6 +134,7 @@ component ChatScreen
   mutation reviewOpened as shape Done then afterReview
   mutation postingLinked as shape PostingLink then afterPostingLink
   mutation changeOpened as shape Done then afterChangeOpen
+  mutation converted as shape Converted then afterConvert
   state postingWeb = ""
   state alertTitle = ""
   state alertBody = ""
@@ -147,7 +150,8 @@ component ChatScreen
   derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
   // fo-mobile useChatLimit: spent credits, or a send refused for them, show the banner and lock the composer.
-  derive limitOut = view.creditsOut or credits.spent
+  // fo-mobile useChatLimit: spent credits, or a refused send until the plan read after it shows more room.
+  derive limitOut = credits.spent or (view.creditsOut and not credits.cleared)
   derive light = lightOf(limitOut, view.failed, unseen)
   derive canSend = draft.trim() != "" and not pending(sent) and not limitOut
   derive stopping = pending(stopped)
@@ -231,8 +235,18 @@ component ChatScreen
     else if e.type == "change"
       send changeOpened = chatChangeOpen(botId, e.text)
     else if e.type == "convert"
-      // 지원용 프로필로 만들까요? (fo-mobile docs/[id]/to-profile): the materials tab's docToProfile sheet, shared with the doc viewer.
-      open(`/docs/${e.documentId}/to-profile`)
+      // fo-mobile useSurfaceActions convert: no sheet, the profile is made at once and opened; a second press waits for the first.
+      if not pending(converted)
+        send converted = chatConvert(e.documentId)
+  action afterConvert
+    match converted
+      case some(c)
+        if c.ok
+          open(path("material", "document", c.documentId))
+        else
+          alert("지원용 프로필을 만들지 못했어요", "잠시 뒤에 다시 해 주세요.")
+      case none
+        alertTitle = alertTitle
   action afterChangeOpen
     sheetOpened = true
     open(path("chatChange", botId, "menu"))
@@ -350,11 +364,6 @@ component ChatScreen
     focus("composer")
   action pickMention(kind: string, id: string, title: string)
     send mentioned = chatMention(botId, kind, id, title, draft)
-  // fo-mobile lights the first row once something follows the @; Enter (the keyboard's Return) picks it.
-  action composerKey(k: string, e: KeyboardEvent)
-    if k == "Enter" and not e.shiftKey and not e.isComposing and mention.open and mention.first.id != ""
-      pickMention(mention.first.kind, mention.first.id, mention.first.title)
-      preventDefault()
   action afterMention
     match mentioned
       case some(m)
@@ -450,7 +459,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding="16px 20px 0" testId="transcript"
             for r in rows key=r.id
               column margin-bottom=18
-                ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, open=open)
+                ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open)
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4
               button press=toEnd pointer-events="auto" display="flex" flex-direction="row" align-items="center" gap=6 height=40 padding="0 16px" border-radius=999 border="1px solid push.line" backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="chat-new-pill"
@@ -467,7 +476,7 @@ component ChatScreen
       if limitOut and credits.text != ""
         CreditBannerView(banner=credits, go=open(path("plan")))
       else if limitOut
-        CreditBannerView(banner=CreditBanner(spent=true, text="사용량을 모두 썼어요", label=""), go=open(path("plan")))
+        CreditBannerView(banner=CreditBanner(spent=true, text="사용량을 모두 썼어요", label="", cleared=false), go=open(path("plan")))
       if actionError != ""
         text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       column gap=8 padding="0 12px 6px"
@@ -488,13 +497,13 @@ component ChatScreen
               for g in mention.groups key=g.title
                 text g.title class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
                 for m in g.items key=m.id
-                  button press=pickMention(m.kind, m.id, m.title) aria-label=`${g.title}, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left" background-color=(m.id == mention.first.id ? "push.fill" : "transparent")
+                  button press=pickMention(m.kind, m.id, m.title) aria-label=`${g.title}, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left" background-color=(m.id == mention.firstId ? "push.fill" : "transparent")
                     if m.kind == "posting"
                       column width=36 height=36 flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
                         text m.mark class=b2 font-weight=800 color="push.onFill"
                     column flex=1 min-width=0
                       text m.title class=b2 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                      text m.sub class=c2 font-weight=(m.id == mention.first.id ? 700 : 400) color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                      text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
         row align-items="flex-end" padding=4 border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
           button press=attach aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"

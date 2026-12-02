@@ -141,10 +141,11 @@ export const createQuickStarts = (api: QuickStartApi, now: () => Date) => {
   }
 }
 
-const settled = async <T>(read: Promise<T[]>): Promise<T[]> => read.catch(() => [])
-
 // fo-mobile useMentionGroups reads the three lists apart: one that fails leaves its group out, the others still list.
+// All three failing rejects, so the caller closes the list and reads again instead of keeping empty groups.
 export const loadMentionGroups = async (api: QuickStartApi, now: number): Promise<MentionGroup[]> => {
-  const [postings, docs, links] = await Promise.all([settled(api.bookmarks(MENTION_BOOKMARK_LIMIT)), settled(api.documents()), settled(api.links())])
-  return mentionGroups({ postings, docs, links }, now)
+  const [postings, docs, links] = await Promise.allSettled([api.bookmarks(MENTION_BOOKMARK_LIMIT), api.documents(), api.links()])
+  if (postings.status === 'rejected' && docs.status === 'rejected' && links.status === 'rejected') throw postings.reason
+  const ok = <T>(r: PromiseSettledResult<T[]>): T[] => (r.status === 'fulfilled' ? r.value : [])
+  return mentionGroups({ postings: ok(postings), docs: ok(docs), links: ok(links) }, now)
 }
