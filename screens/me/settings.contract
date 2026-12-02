@@ -1,0 +1,79 @@
+use b1 from "../../theme/tokens.contract"
+use b2 from "../../theme/tokens.contract"
+use c1 from "../../theme/tokens.contract"
+use c2 from "../../theme/tokens.contract"
+use radiusCard from "../../theme/tokens.contract"
+use MePage, MeGroup, MeTitle, MeNote, MeButton from "./parts.contract"
+use Reply from "./shapes.contract"
+
+shape MeNotify
+  key: string
+  label: string
+  sub: string
+  on: bool
+
+shape MeSettings
+  loaded: bool
+  notifications: MeNotify[]
+
+// Settings: notification switches, terms, log out and delete the account (fo-mobile SettingsScreen, Bot's share of it).
+component MeSettingsScreen
+  props
+    sessionChanged: action
+  resource settings = meSettings() as shape MeSettings else empty()
+  mutation changed as shape Reply refreshes settings
+  mutation leaving as shape Reply then afterLogout
+  derive writeError = match changed { case some(r) => r.error, case none => "" }
+  action reload
+    refresh settings
+  action toggle(key: string, on: bool)
+    send changed = meSetNotify(key, on)
+  action askLogout
+    showModal("logout")
+  action logout
+    send leaving = meLogout()
+  action afterLogout
+    sessionChanged()
+  view
+    MePage(title="설정", testId="title-me-settings")
+      if failed(settings)
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="settings-failed"
+          button press=reload testId="settings-retry"
+            text "다시 시도"
+      else
+        MeTitle(label="알림")
+        MeGroup()
+          for n, i in settings.notifications key=n.key
+            column display="flex" flex-direction="column"
+              if i > 0
+                column height=1 background-color="push.line"
+              row display="flex" align-items="center" gap=12 min-height=56
+                column flex=1 gap=2 display="flex" flex-direction="column" padding="8px 0"
+                  text n.label class=b1
+                  if n.sub != ""
+                    text n.sub color="push.t3" class=c1
+                input type="checkbox" switch checked=n.on change=toggle(n.key) aria-label=n.label testId=`notify-${n.key}`
+        if writeError != ""
+          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="settings-error"
+        MeTitle(label="기타")
+        MeGroup()
+          link href=path("terms", "termsOfService") display="flex" align-items="center" gap=12 min-height=56 testId="settings-terms"
+            text "서비스 이용약관" flex=1 class=b1
+            image "symbol:forward-chevron" color="push.t3"
+          column height=1 background-color="push.line"
+          link href=path("terms", "privacyPolicy") display="flex" align-items="center" gap=12 min-height=56 testId="settings-privacy"
+            text "개인정보 처리방침" flex=1 class=b1
+            image "symbol:forward-chevron" color="push.t3"
+          column height=1 background-color="push.line"
+          button press=askLogout display="flex" align-items="center" gap=12 min-height=56 testId="settings-logout"
+            text "로그아웃" flex=1 class=b1 color="push.red" text-align="left"
+          column height=1 background-color="push.line"
+          link href=path("deleteAccount") display="flex" align-items="center" gap=12 min-height=56 testId="settings-delete"
+            text "회원 탈퇴" flex=1 class=b1 color="push.red"
+            image "symbol:forward-chevron" color="push.t3"
+      dialog id="logout" role="alertdialog" aria-label="로그아웃할까요?"
+        button press=logout destructive=true commandfor="logout" command="close" testId="logout-confirm"
+          text "로그아웃"
+        button commandfor="logout" command="close" testId="logout-cancel"
+          text "취소"

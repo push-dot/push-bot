@@ -1,0 +1,7 @@
+shape MeOption
+  key: string
+  label: string
+
+shape Reply
+  ok: bool
+  error: string

@@ -1,16 +1,40 @@
-use ScreenTitle from "../../components/screen-title.contract"
 use MeHome from "./home.contract"
+use MeUsage, MePlan from "./billing.contract"
+use MeMemoriesScreen from "./memories.contract"
+use MeProfileScreen, MeProfileEdit from "./profile.contract"
+use MeInviteScreen from "./invite.contract"
+use MeSettingsScreen from "./settings.contract"
+use MeDeleteScreen from "./delete.contract"
+use TermsDocument from "../../components/terms/terms.contract"
 
-fn ownsMe(route: string): bool = ["me", "profileSection", "plan", "usage", "memory", "settings"].includes(route)
+fn ownsMe(route: string): bool = ["me", "profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
 
+// What the 나 tab's stack shows for each of its routes; `section` is the profile section ("view" shows the profile) or the legal document.
 component MeScreens
   props
     route: string
     sessionChanged: action
+    back: action
     section: string
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
-      if route == "me"
-        MeHome()
+      if route == "plan"
+        MePlan()
+      else if route == "usage"
+        MeUsage()
+      else if route == "memory"
+        MeMemoriesScreen()
+      else if route == "profileSection" and section == "view"
+        MeProfileScreen()
+      else if route == "profileSection"
+        MeProfileEdit(section=section)
+      else if route == "inviteSend"
+        MeInviteScreen()
+      else if route == "settings"
+        MeSettingsScreen(sessionChanged=sessionChanged)
+      else if route == "deleteAccount"
+        MeDeleteScreen(sessionChanged=sessionChanged)
+      else if route == "terms"
+        TermsDocument(kind=section, close=back)
       else
-        ScreenTitle(title="준비 중", testId=`todo-${route}`)
+        MeHome()

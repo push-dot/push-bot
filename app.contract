@@ -45,6 +45,9 @@ routes nav
     usage "/me/usage"
     memory "/me/memory"
     settings "/me/settings"
+    inviteSend "/me/invite"
+    deleteAccount "/me/delete"
+    terms "/me/terms/:section"
   invite "/invite/:code"
 
 component PushBot
@@ -98,7 +101,7 @@ component PushBot
                   else if ownsApplications(e.name)
                     ApplicationsScreens(route=e.name, sessionChanged=sessionChanged)
                   else if ownsMe(e.name)
-                    MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged)
+                    MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged, back=back)
       else if failed(access) and access.kind != "admitted"
         AccessErrorScreen(retry=sessionChanged)
       else if access.kind == "waiting"

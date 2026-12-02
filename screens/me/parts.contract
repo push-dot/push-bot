@@ -1,0 +1,92 @@
+use h1 from "../../theme/tokens.contract"
+use h2 from "../../theme/tokens.contract"
+use h3 from "../../theme/tokens.contract"
+use b1 from "../../theme/tokens.contract"
+use b2 from "../../theme/tokens.contract"
+use c1 from "../../theme/tokens.contract"
+use c2 from "../../theme/tokens.contract"
+use radiusCard from "../../theme/tokens.contract"
+use button from "../../theme/tokens.contract"
+
+// The page frame of a pushed route: its bar (an inline title) over a scroll of 20px-gutter content.
+component MePage
+  props
+    title: string
+    testId: string
+  slot
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      header display="flex" align-items="center" padding="8px 16px"
+        text title role="heading" aria-level=2 flex=1 testId=testId class=h3
+      scroll flex=1 min-height=0
+        column padding="0 0 24px 0" display="flex" flex-direction="column"
+          children
+
+// A rounded group of rows (fo-mobile SettingsGroup): bg2 card, 16px side padding.
+component MeGroup
+  slot
+  view
+    column margin="0 20px" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
+      children
+
+// The caption over a group (fo-mobile GroupTitle).
+component MeTitle
+  props
+    label: string
+  view
+    text label color="push.t3" font-weight=700 padding="16px 24px 8px 24px" class=c1
+
+// The note under a group (fo-mobile Note).
+component MeNote
+  props
+    text: string
+    testId: string
+  view
+    text text color="push.t3" padding="8px 24px 0 24px" class=c2 testId=testId
+
+// One tappable row of a group: label, value and a chevron, 56px high, divided from the row above.
+component MeRow
+  props
+    label: string
+    value: string
+    href: string
+    first: bool
+    bold: bool
+    testId: string
+  view
+    column display="flex" flex-direction="column"
+      if not first
+        column height=1 background-color="push.line"
+      link href=href testId=testId display="flex" flex-direction="row" align-items="center" gap=12 min-height=56
+        text label flex=1 class=b1 font-weight=(bold ? 700 : 400) color="push.t1"
+        if value != ""
+          text value color="push.t2" class=b2
+        image "symbol:forward-chevron" color="push.t3"
+
+// A row that only shows a value.
+component MeInfoRow
+  props
+    label: string
+    value: string
+    first: bool
+    testId: string
+  view
+    column display="flex" flex-direction="column"
+      if not first
+        column height=1 background-color="push.line"
+      row display="flex" align-items="center" gap=12 min-height=56
+        text label flex=1 class=b1 color="push.t1" testId=testId
+        if value != ""
+          text value color="push.t2" class=b2
+
+// The filled and the quiet button of fo-mobile's Button.
+component MeButton
+  props
+    label: string
+    kind: string
+    disabled: bool
+    press: action
+    testId: string
+  view
+    button press=press disabled=disabled testId=testId display="flex" align-items="center" justify-content="center" min-height=52 padding="0 16px" class=radiusCard background-color=(kind == "primary" ? "push.ac" : kind == "danger" ? "push.redSoft" : "push.fill") opacity=(disabled ? 0.4 : 1)
+      text label class=button color=(kind == "primary" ? "push.onFill" : kind == "danger" ? "push.red" : "push.t1")
