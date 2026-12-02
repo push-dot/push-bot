@@ -160,7 +160,7 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme
 
 - `GET me/consents` 로 약관을, `GET me/bot-access` 로 입장을 봐요. 상태가 `NONE` 이면 `POST me/bot-access` 로 신청해요(push-be #490). 입장한 사람은 세션이 바뀔 때까지 다시 묻지 않아서, 5초 감시가 네트워크를 쓰지 않아요.
 - 모든 요청에 `X-Client-App: push-bot` 헤더가 붙어요.
-- `.../stream` 이 아닌 모든 POST 에는 `data/api/client.ts` 가 새 UUID 를 `Idempotency-Key` 로 붙여요. 없으면 push-be 가 400 으로 거절해요. 401 뒤 토큰을 갱신하고 다시 보낼 때는 같은 키를 써요. 메시지 보내기(`POST bots/:id/messages/stream`)도 보낼 때마다 새 키를 붙여서, 같은 요청이 다시 가도 실행이 두 번 생기지 않아요.
+- `.../stream` 이 아닌 모든 POST 에는 `data/api/client.ts` 가 새 UUID 를 `Idempotency-Key` 로 붙여요. 없으면 push-be 가 400 으로 거절해요. 401 뒤 토큰을 갱신하고 다시 보낼 때는 같은 키를 써요. 메시지 보내기(`POST bots/:id/messages/stream`)에도 보낼 때마다 새 키를 붙여요. 서버는 키 하나에 작업 하나만 넣어서, 전송 계층이 같은 요청을 그대로 다시 보낸 경우만 막아요. 앱은 같은 키로 다시 보내지 않아서, 사람이 다시 보내면 새 실행이 생겨요.
 - Bot 카드가 오는 요청(대화 기록, 두 스트림)에는 `A2UI-Version: 1.0` 을 붙여요. fo-mobile iOS 와 같아요. 헤더가 없으면 서버는 v0.9.1 로 보내요.
 - `pushbot://invite/<code>` 로 열면 코드를 `secret.keep invite` 에 저장하고, 다음 `access` 읽기에서 신청보다 먼저 `POST me/bot-access/redeem` 을 해요. 쓸 수 없는 코드는 버리고 대기 화면에 알려요.
 - 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun scripts/sync-legal.ts --write`). 어느 화면에서든 `TermsDocument(kind=…, close=…)` 로 열어요. 마스코트는 `components/mascot.contract` 예요.

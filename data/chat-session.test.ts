@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { A2UI_VERSIONS } from '../domain/a2ui/constants'
 import { rawFixture } from '../tests/a2ui-fixtures'
 import { fakeServer, json, memoryStore } from '../tests/fakes'
 import { createAttachmentStage } from './attachments'
@@ -434,8 +435,8 @@ describe('chat sessions', () => {
   })
 })
 
-describe('answering a card (fo-mobile answerSurface)', () => {
-  const card = rawFixture('choice-single', 'v0.9.1')
+describe.each(A2UI_VERSIONS)('answering a %s card (fo-mobile answerSurface)', (version) => {
+  const card = rawFixture('choice-single', version)
   const waitingOn = async (route: Parameters<typeof fakeServer>[0]) => {
     const env = setup((call) => {
       if (call.url.includes('/approvals/')) return route(call)

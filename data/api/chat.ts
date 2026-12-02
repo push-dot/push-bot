@@ -26,7 +26,8 @@ const streamHeaders = (token: string | null, key: string | null): Record<string,
   Accept: 'text/event-stream',
   'X-Client-App': CLIENT_APP,
   ...FRAMES,
-  // The server does not require a key on `.../stream`, but enqueues one job per key: a resent send starts no second run.
+  // The server does not require a key on `.../stream`, but enqueues one job per key: only a transport resend of this very
+  // request is deduplicated. The app makes a new key per send, so sending again starts a new run.
   ...(key ? { 'Content-Type': 'application/json', [IDEMPOTENCY_KEY]: key } : {}),
   ...(token ? { Authorization: `Bearer ${token}` } : {}),
 })

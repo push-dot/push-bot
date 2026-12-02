@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test'
+import type { A2uiVersion } from '../../data/api/contract/a2ui'
 import { card, cardOfFrame, FIXTURE_NAMES, rawFixture } from '../../tests/a2ui-fixtures'
 import { withModel } from './answer'
 import { A2UI_VERSIONS } from './constants'
 import { applyEdits, IGNORE_PRESS, type ModelEdit, type NodeView, type PressView, surfaceView, type ViewInput } from './view'
 
-const input = (name: string, rest: Partial<ViewInput> = {}): ViewInput => ({
-  ...card(name),
+const input = (name: string, rest: Partial<ViewInput> = {}, version: A2uiVersion = 'v0.9.1'): ViewInput => ({
+  ...card(name, version),
   edits: [],
   interactive: true,
   busy: false,
@@ -77,18 +78,19 @@ test('nothing answers on a surface the chat has not made interactive', () => {
 
 const effectOf = (press: PressView | undefined) => press?.effect
 
-test('local presses carry the effect the chat acts on', () => {
-  const diff = node(surfaceView(input('approval-edit')).nodes, 'PushDiff').diff[0]
+test.each(A2UI_VERSIONS)('local presses carry the effect the chat acts on (%s)', (version) => {
+  const diff = node(surfaceView(input('approval-edit', {}, version)).nodes, 'PushDiff').diff[0]
   expect(effectOf(diff?.review[0])).toMatchObject({ type: 'openReview' })
   expect(effectOf(diff?.review[0])?.lines).toHaveLength(4)
-  const doc = node(surfaceView(input('result')).nodes, 'PushDocument').document[0]
+  const doc = node(surfaceView(input('result', {}, version)).nodes, 'PushDocument').document[0]
   expect(effectOf(doc?.share[0])).toMatchObject({ type: 'share', documentId: '00000000-0000-4000-8000-00000000d0c1' })
-  expect(node(surfaceView(input('paper')).nodes, 'PushDocument').document[0]?.actions).toEqual([])
-  const fit = node(surfaceView(input('fit-locked')).nodes, 'PushFit').fit[0]
+  expect(node(surfaceView(input('paper', {}, version)).nodes, 'PushDocument').document[0]?.actions).toEqual([])
+  const fit = node(surfaceView(input('fit-locked', {}, version)).nodes, 'PushFit').fit[0]
   expect(fit?.upgrade.effect.type).toBe('openPlan')
   expect(fit?.bars.map((b) => b.number)).toEqual(['', '', ''])
-  const failed = rawFixture('result-save-failed', 'v0.9.1')
-  const retry = (newestResult: string) => node(surfaceView(input('result-save-failed', { newestResult })).nodes, 'PushDocument').document[0]?.actions[0]?.press
+  const failed = rawFixture('result-save-failed', version)
+  const retry = (newestResult: string) =>
+    node(surfaceView(input('result-save-failed', { newestResult }, version)).nodes, 'PushDocument').document[0]?.actions[0]?.press
   expect(retry(failed.surfaceId)?.effect).toMatchObject({ type: 'send', text: '내 서류에 저장해 줘' })
   expect(retry('newer')?.kind).toBe('ignore')
 })
