@@ -35,4 +35,17 @@ describe('bots api', () => {
       'POST /bots/link-preview',
     ])
   })
+  test('a bot or schedule id cannot reach another path', async () => {
+    const { bots, calls } = setup(() => json(200, { data: {} }))
+    await bots.get('../me')
+    await bots.markRead('b1?x=1')
+    await bots.updateSchedule('b/1', 's#1', { enabled: false } as never)
+    await bots.removeSchedule('b1', '../s')
+    expect(calls.map((c) => `${c.method} ${c.url.replace(BASE, '')}`)).toEqual([
+      'GET /bots/..%2Fme',
+      'POST /bots/b1%3Fx%3D1/read',
+      'PATCH /bots/b%2F1/schedules/s%231',
+      'DELETE /bots/b1/schedules/..%2Fs',
+    ])
+  })
 })

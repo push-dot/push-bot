@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { fakeServer, json, memoryStore, type Route } from '../tests/fakes'
+import { fakeServer, json, memoryFs, memoryStore, type Route } from '../tests/fakes'
 import { INVITE_SECRET } from './auth/invite-store'
 import { SESSION_SECRET } from './auth/session-store'
 import { PUSH_TOKEN_SECRET } from './push-devices'
@@ -111,7 +111,7 @@ describe('entry cache', () => {
     await entry.access()
     await entry.access()
     expect(paths()).toEqual(['GET /me/consents', 'GET /me/bot-access'])
-    await entry.signOut()
+    await entry.signOut(memoryFs())
     expect((await entry.access()).kind).toBe('signedOut')
   })
 })
@@ -138,23 +138,49 @@ describe('entry invite and waiting', () => {
         [PUSH_TOKEN_SECRET]: 'tok-1',
       },
     )
-    await entry.signOut()
+    await entry.signOut(memoryFs())
     expect(paths()).toEqual(['DELETE /me/devices/tok-1', 'POST /auth/logout'])
-    expect(calls.at(-1)?.body).toEqual({ refreshToken: 'r', pushToken: 'tok-1' })
+    expect(calls.at(-1)?.body).toEqual({ refreshToken: 'r', app: 'push-bot', pushToken: 'tok-1' })
     expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
   })
 
   test('a refused device delete still logs out with the push token, so push-be removes the row there', async () => {
     const { entry, store, calls, paths } = setup(router({ 'POST /auth/logout': () => json(204, undefined) }), { ...signedIn, [PUSH_TOKEN_SECRET]: 'tok-1' })
-    await entry.signOut()
+    await entry.signOut(memoryFs())
     expect(paths()).toEqual(['DELETE /me/devices/tok-1', 'POST /auth/logout'])
-    expect(calls.at(-1)?.body).toEqual({ refreshToken: 'r', pushToken: 'tok-1' })
+    expect(calls.at(-1)?.body).toEqual({ refreshToken: 'r', app: 'push-bot', pushToken: 'tok-1' })
     expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
+  })
+
+  test('signing out without a push token still names push-bot, so push-be leaves the Push app’s devices alone', async () => {
+    const { entry, calls } = setup(router({ 'POST /auth/logout': () => json(204, undefined) }))
+    await entry.signOut(memoryFs())
+    expect(calls.map((c) => [c.method, c.url.replace(BASE, ''), c.body])).toEqual([['POST', '/auth/logout', { refreshToken: 'r', app: 'push-bot' }]])
+  })
+
+  test('signing out removes the files shared from this account, from this launch or an earlier one', async () => {
+    const { entry } = setup(router({ 'POST /auth/logout': () => json(204, undefined) }))
+    const fs = memoryFs({
+      'app:/cache/share/a1/이력서.pdf': new Uint8Array(1),
+      'app:/cache/share/b2/r.pdf': new Uint8Array(1),
+      'app:/tmp/upload/x': new Uint8Array(1),
+    })
+    await entry.signOut(fs)
+    expect([...fs.files.keys()]).toEqual(['app:/tmp/upload/x'])
+  })
+
+  test('a deleted account leaves no session, invite, push token or shared file, and asks nothing more', async () => {
+    const { entry, store, calls } = setup(() => error(500, 'X'), { ...signedIn, [INVITE_SECRET]: 'ABCD1234', [PUSH_TOKEN_SECRET]: 'tok-1' })
+    const fs = memoryFs({ 'app:/cache/share/a1/r.pdf': new Uint8Array(1) })
+    await entry.accountDeleted(fs)
+    expect([store.get(SESSION_SECRET), store.get(INVITE_SECRET), store.get(PUSH_TOKEN_SECRET)]).toEqual([null, null, null])
+    expect(fs.files.size).toBe(0)
+    expect(calls).toHaveLength(0)
   })
 
   test('signing out forgets a saved invite', async () => {
     const { entry, store } = setup(router({ 'POST /auth/logout': () => json(204, undefined) }), { ...signedIn, [INVITE_SECRET]: 'ABCD1234' })
-    await entry.signOut()
+    await entry.signOut(memoryFs())
     expect(store.get(INVITE_SECRET)).toBeNull()
   })
 
@@ -193,6 +219,9 @@ describe('entry phone login', () => {
     )
     expect((await good.entry.verifyCode('+821012345678', '123456')).ok).toBe(true)
     expect(good.store.get(SESSION_SECRET)).toContain('"accessToken":"A"')
+    const empty = setup(router({ 'POST /auth/phone/verify': () => json(200, { data: { created: true } }) }), {})
+    expect((await empty.entry.verifyCode('+821012345678', '123456')).ok).toBe(false)
+    expect(empty.store.get(SESSION_SECRET)).toBeNull()
     const wrong = setup(router({ 'POST /auth/phone/verify': () => error(400, 'PHONE_CODE_INVALID') }), {})
     expect(await wrong.entry.verifyCode('+821012345678', '000000')).toMatchObject({
       ok: false,
@@ -224,7 +253,7 @@ describe('entry terms and sign out', () => {
 
   test('sign out forgets the session even when the server cannot be reached', async () => {
     const { entry, store } = setup(router({ 'POST /auth/logout': () => error(503, 'DOWN') }))
-    await entry.signOut()
+    await entry.signOut(memoryFs())
     expect(store.get(SESSION_SECRET)).toBeNull()
   })
 

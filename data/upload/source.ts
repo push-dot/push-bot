@@ -27,6 +27,7 @@ const ignore = () => undefined
 export const uploadSource = async ({ api, fs, boundary, nextId }: UploadDeps, picked: Picked): Promise<UploadedSource> => {
   const frame = multipartFrame(boundary(), { kind: SOURCE_UPLOAD_KIND }, { field: 'file', name: picked.name.normalize('NFC'), type: mimeOf(picked) })
   const headers = { 'Content-Type': frame.contentType }
+  // The file is read whole, at most MAX_UPLOAD_BYTES (domain/files.ts says why); only the framed body goes from a file.
   const file = new Uint8Array(await fs.readFile(picked.path))
   if (frame.head.length + file.length + frame.tail.length <= INLINE_BODY_LIMIT) {
     return api.post<UploadedSource>('sources', { headers, bytes: joinBytes(frame.head, file, frame.tail) })

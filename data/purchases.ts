@@ -72,9 +72,15 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>, ap
       if (again !== 'restore') again = restore ? 'restore' : 'queue'
       return running
     }
-    running = run(store, restore).finally(() => {
-      running = null
-    })
+    running = run(store, restore)
+      .catch((error: unknown) => {
+        // The waiters got this error as their answer; what they asked for must not run again inside the next settle.
+        again = null
+        throw error
+      })
+      .finally(() => {
+        running = null
+      })
     return running
   }
 }

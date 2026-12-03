@@ -27,8 +27,16 @@ export const createServices = ({ store, baseUrl, fetch: fetchFn, now, uuid, exch
   const refresh = createRefresher({ sessions, exchange: createExchange(baseUrl, fetchFn), now })
   const api = createApiClient({ baseUrl, fetch: fetchFn, sessions, refresh, now, uuid })
   const push = createPushDevices({ api, store, exchange: exchangePush })
-  const entry = createEntry({ api, auth: createAuthApi(api), sessions, invites: createInviteStore(store), now, releasePush: push.release })
-  const me = createMeApi({ api, sessions, now, releasePush: push.release })
+  const entry = createEntry({
+    api,
+    auth: createAuthApi(api),
+    sessions,
+    invites: createInviteStore(store),
+    now,
+    releasePush: push.release,
+    forgetPush: push.forget,
+  })
+  const me = createMeApi({ api, sessions, now })
   return { sessions, api, entry, bots: createBotsApi(api), me, push }
 }
 

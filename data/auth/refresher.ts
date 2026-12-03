@@ -19,11 +19,15 @@ export const createRefresher = ({ sessions, exchange, now }: RefresherDeps): Ref
     const current = sessions.load()
     if (current === null) return false
     if (current.accessToken !== sentToken) return true
+    // A sign-out or another sign-in while the exchange was out wins: its answer must not bring the old session back.
+    const stillCurrent = () => sessions.load()?.refreshToken === current.refreshToken
     try {
-      sessions.save(sessionFromGrant(await exchange(current.refreshToken), now()))
+      const grant = await exchange(current.refreshToken)
+      if (!stillCurrent()) return sessions.load() !== null
+      sessions.save(sessionFromGrant(grant, now()))
       return true
     } catch (error) {
-      if (isSessionRefusal(error)) sessions.clear()
+      if (isSessionRefusal(error) && stillCurrent()) sessions.clear()
       return false
     }
   }

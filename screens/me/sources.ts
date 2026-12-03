@@ -241,7 +241,7 @@ export const meSources = {
     }
   },
   meSetNotify: ([key, on], store) => write(() => meOf(store).updateSettings({ [key]: on })),
-  meLogout: (_args, store) => write(() => meOf(store).logout()),
+  meLogout: (_args, store, storage) => write(() => servicesFor(store).entry.signOut(storage.fs)),
 
   meSendCode: async (_args, store) => {
     try {
@@ -251,7 +251,7 @@ export const meSources = {
       return replyFor(error)
     }
   },
-  meDeleteAccount: async ([code], store) => {
+  meDeleteAccount: async ([code], store, storage) => {
     const api = meOf(store)
     try {
       await api.reauthenticate(code)
@@ -260,9 +260,10 @@ export const meSources = {
     }
     try {
       await api.deleteAccount()
-      return OK
     } catch (error) {
       return replyFor(error, REPLY_COPY.deleteFailed)
     }
+    await servicesFor(store).entry.accountDeleted(storage.fs)
+    return OK
   },
 } satisfies Partial<Sources>

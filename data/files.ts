@@ -10,7 +10,7 @@ export type ShareTarget =
 
 export type SavedFile = { path: string; name: string }
 
-export type FilesFs = { mkdir(path: string): Promise<void>; rm(path: string): Promise<void> }
+export type FilesFs = { mkdir(path: string): Promise<void>; rm(path: string): Promise<void>; readdir(path: string): Promise<string[]> }
 
 export type FilesDeps = { api: ApiClient; apiBase: string; nextId: () => string }
 
@@ -34,6 +34,15 @@ export const apiPathOf = (downloadUrl: string, apiBase: string) => {
 }
 
 const ignore = () => undefined
+
+/** Sign-out and account deletion: what this account handed the share sheet, from this launch or an earlier one. */
+export const clearShared = async (fs: FilesFs) => {
+  for (const folder of await fs.readdir(SHARE_DIR).catch((): string[] => [])) {
+    const dir = `${SHARE_DIR}/${folder}`
+    for (const name of await fs.readdir(dir).catch((): string[] => [])) await fs.rm(`${dir}/${name}`).catch(ignore)
+    await fs.rm(dir).catch(ignore)
+  }
+}
 
 // Each save gets its own folder, so the share sheet shows the file under the person's own name.
 export const createFiles = ({ api, apiBase, nextId }: FilesDeps) => {

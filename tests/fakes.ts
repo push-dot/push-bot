@@ -53,5 +53,8 @@ export const memoryFs = (initial: Record<string, Uint8Array> = {}) => {
     },
     mkdir: async (_path: string) => undefined,
     rm: async (path: string) => void files.delete(path),
+    readdir: async (path: string) => [
+      ...new Set([...files.keys()].filter((f) => f.startsWith(`${path}/`)).map((f) => f.slice(path.length + 1).split('/')[0] ?? '')),
+    ],
   }
 }
