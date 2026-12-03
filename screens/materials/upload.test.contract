@@ -35,7 +35,7 @@ test "a file picked while another uploads waits with the others picked after it 
   tap "materials-empty-action"
   clock +300
   tap "import-file"
-  pick "material-input" "../chat/fixtures/resume.pdf"
+  pick "material-input" "../chat/fixtures/photo.png"
   expect text "toast" == "올리는 중"
   tap "materials-empty-action"
   clock +300
@@ -51,6 +51,7 @@ test "a file picked while another uploads waits with the others picked after it 
   clock data
   clock settle
   expect sent uploadFile times == 3
+  expect sent uploadFile.1 == "app:/tmp/picked/1-3.pdf"
 
 test "서류 올리기 refuses a file that is not PDF or Word, and a refused upload says why"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}

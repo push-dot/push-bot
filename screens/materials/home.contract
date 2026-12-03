@@ -90,7 +90,8 @@ component MaterialsHome
   action pickedDoc(files: Picked[])
     match files.at(0)
       case some(f)
-        if pending(uploaded)
+        // Behind anything already waiting too: a file picked between one upload's answer and the next one's start must not pass the queue.
+        if pending(uploaded) or waiting.length > 0
           waiting = waiting.concat([f])
           toast = "올리는 중"
         else
