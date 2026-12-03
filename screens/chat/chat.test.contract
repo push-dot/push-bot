@@ -892,3 +892,15 @@ test "서류 첨부 in the read-off bubble opens 자료 고르기 for this chat"
   clock settle
   expect state nav.tab == "bots"
   expect tree has "pick-sheet"
+
+test "the header name opens the Bot profile, and going back finds the chat again"
+  at "/bots/b1"
+  clock data
+  tap "chat-name"
+  clock data
+  clock settle
+  expect tree has "profile-name"
+  back
+  clock settle
+  expect tree has "chat"
+  expect text "chat-title" == "Push Bot"

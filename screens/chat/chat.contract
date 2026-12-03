@@ -454,7 +454,8 @@ component ChatScreen
           button press=back aria-label="뒤로" testId="chat-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" display="flex" align-items="center" justify-content="center"
             image "symbol:back" font-size=20 font-weight=600
           row flex=1 min-width=0 justify-content="center"
-            link appearance="none" href=path("botProfile", botId) aria-label=`${head.name} 프로필 보기` testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" color="push.t1"
+            // A press pushes onto this tab (open, as the menu does); a link goes through the root openLink, whose open() drops the chat from the stack.
+            button appearance="none" press=open(path("botProfile", botId)) aria-label=`${head.name} 프로필 보기` testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" color="push.t1"
               column position="relative" width=32 height=32 flex-shrink=0
                 Mascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=false, delay=0)
                 HeaderLamp(light=light)

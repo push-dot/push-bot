@@ -286,6 +286,8 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       if (s.pending) {
         const { file, ...sent } = s.pending
         s.pending = null
+        // A stop moves s.stream: a send made right after it reopens the link, so the phase alone cannot tell this message was stopped.
+        const mine = s.stream
         let body: SendBody = sent
         if (file) {
           try {
@@ -302,6 +304,8 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
         } catch (e) {
           return failWith(s, errorOf(e))
         }
+        // A stop, a clear or a sign-out while the file went up or the token renewed lets the message go, as postAnswer's stale() does.
+        if (s.stream !== mine || s.state.link.phase !== 'open' || sessions.get(botId) !== s) return view(of(botId))
         s.inflight = body
         s.inflightKey = api.newKey()
         // The stream's fetch must run in this answer's own turn (after an await), not in a callback.
