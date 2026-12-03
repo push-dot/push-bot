@@ -36,6 +36,7 @@ test "the row menu: a company bot gets five actions and the Push Bot two"
   expect text "preview-name" == "당근"
   expect text "preview-time" == "30분 전"
   expect text "preview-line" == "공고 읽는 중"
+  clock settle
   tap "menu-read"
   clock data
   clock settle
@@ -53,6 +54,7 @@ test "the menu opens a profile, and delete asks first"
   answer source botProfile with {"loaded": true, "failed": false, "id": "b1", "name": "토스", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 3, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "posting", "rows": [{"id": "posting", "label": "공고", "value": "12월 25일 마감"}]}, {"key": "schedules", "rows": [{"id": "schedules", "label": "예약한 일", "value": "1개"}, {"id": "color", "label": "색", "value": ""}, {"id": "notify", "label": "알림", "value": ""}]}, {"key": "delete", "rows": [{"id": "delete", "label": "Bot 삭제", "value": ""}]}], "sites": [], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": []}
   clock data
   tap "bot-b1" contextmenu
+  clock settle
   tap "menu-profile"
   clock settle
   expect text "profile-name" == "토스"
@@ -108,6 +110,7 @@ test "search shows bots and message hits, and an empty result says so"
   clock data
   tap "search-open"
   expect tree has "search-hint"
+  clock settle
   type "search-input" "토스"
   clock +300
   clock data

@@ -63,6 +63,7 @@ test "a picked file the chat cannot take is refused with fo-mobile's words, and 
   expect text "pick-alert-title" == "올릴 수 없는 파일이에요"
   expect text "pick-alert-body" == "PDF, Word, 텍스트 파일만 올릴 수 있어요."
   tap "pick-alert-ok"
+  clock settle
   tap "sheet-close"
   clock data
   expect tree missing "chat-staged"
@@ -236,6 +237,7 @@ test "a result card's 지원용 프로필로 makes the profile at once and opens
   tap "chat-alert-ok"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d2/profile" method POST with 201 {"data": {"documentId": "d9", "jobId": "j9"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d9" with 200 {"data": {"kind": "document", "id": "d9", "title": "지원용 프로필", "sub": "", "updatedAt": "2026-12-03T00:00:00Z"}}
+  clock settle
   tap "a2ui-document-action-0"
   clock data
   clock settle

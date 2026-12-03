@@ -117,6 +117,7 @@ test "the schedules sheet adds a weekly schedule and shows the server's refusal"
   expect tree has "schedule-sc1"
   tap "schedule-add"
   expect disabled "schedule-save"
+  clock settle
   tap "preset-새 공고 3개 찾아 줘"
   tap "cadence-WEEKLY"
   tap "weekday-3"
@@ -125,9 +126,11 @@ test "the schedules sheet adds a weekly schedule and shows the server's refusal"
   clock data
   expect text "schedule-error" == "예약은 5개까지 만들 수 있어요"
   answer source createSchedule with {"ok": true, "code": "", "title": "", "body": ""}
+  clock settle
   tap "schedule-save"
   clock data
   expect tree missing "schedule-save"
+  clock settle
   tap "schedules-close"
   clock settle
   expect text "profile-name" == "토스"

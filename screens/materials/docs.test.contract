@@ -99,6 +99,7 @@ test "renaming a file keeps its extension and goes back to the viewer"
   clock data
   clock settle
   tap "doc-more"
+  clock settle
   tap "doc-rename"
   clock settle
   expect text "doc-rename-count" == "6/40"
@@ -130,6 +131,7 @@ test "a name over 40 characters cannot be saved, and a failed rename says so"
   clock data
   clock settle
   tap "doc-more"
+  clock settle
   tap "doc-rename"
   clock settle
   type "doc-rename-input" "가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나다라마바사아자차카타파하"
@@ -162,6 +164,7 @@ test "deleting asks first, deletes the doc, and undo restores it"
   clock data
   clock settle
   tap "doc-more"
+  clock settle
   tap "doc-remove"
   clock settle
   expect text "remove-body" == "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요."
@@ -195,6 +198,7 @@ test "a doc a record still cites says why it cannot be deleted"
   clock data
   clock settle
   tap "doc-more"
+  clock settle
   tap "doc-remove"
   clock settle
   tap "remove-confirm"
@@ -283,6 +287,7 @@ test "a Push document opens in the viewer with rename, duplicate and delete in i
   tap "doc-more"
   expect text "doc-rename" == "이름 바꾸기"
   expect text "doc-remove" == "삭제하기"
+  clock settle
   tap "doc-duplicate"
   clock data
   clock settle
@@ -394,6 +399,7 @@ test "a restore that fails says so and the doc stays deleted"
   clock data
   clock settle
   tap "doc-more"
+  clock settle
   tap "doc-remove"
   clock settle
   tap "remove-confirm"
@@ -430,6 +436,7 @@ test "a Push document of a posting offers edit, export, section edits and its po
   expect tree has "doc-edit-기술 스택"
   tap "doc-more"
   expect text "doc-posting" == "공고 보기"
+  clock settle
   tap "doc-posting"
   tap "doc-edit-basic"
   clock settle
@@ -535,6 +542,7 @@ test "the rename counter counts an emoji once"
   clock data
   clock settle
   tap "doc-more"
+  clock settle
   tap "doc-rename"
   clock settle
   type "doc-rename-input" "😀😀"

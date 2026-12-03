@@ -35,6 +35,7 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   expect text "upload-alert-title" == "올릴 수 없는 파일이에요"
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."
   tap "upload-alert-ok"
+  clock settle
   tap "materials-empty-action"
   clock settle
   tap "import-file"
@@ -70,6 +71,7 @@ test "the + menu offers 서류 올리기 on a list that has materials; a type pu
   clock data
   clock settle
   tap "add-material"
+  clock settle
   tap "add-upload"
   clock settle
   expect tree has "import-bot"
