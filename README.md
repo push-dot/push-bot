@@ -51,6 +51,7 @@ screens/<기능>/
   *.contract            화면들
 components/             여러 화면이 쓰는 뷰 (screen-title.contract)
   files/                파일 받기·올리기 소스 saveFile, uploadFile. chat·materials·me가 쓰고 screens/materials/sources.ts 가 펼쳐요
+  push/                 푸시 기기 등록(PushDevice)과 pushRegister 소스, 화면 테스트
   a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (components/a2ui/README.md)
 theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
 domain/                 순수 TS + *.test.ts
@@ -65,6 +66,7 @@ data/
   upload/               고른 파일을 POST sources 로: multipart 직접 조립, 4 MiB 넘으면 exactBodyFrom (채팅 첨부, 자료함 서류 올리기)
   purchases.ts          앱 내 구매: 스토어 거래를 billing/iap/verify 로 검증하고 끝내기, web 용 가짜 스토어
   exact-store.ts        @exact/purchases 를 purchases.ts 의 StorePort 로
+  push-devices.ts       푸시 기기 등록·해제(POST·DELETE me/devices), Expo 토큰 교환은 runtime.ts 가 넘겨요
   files.ts              파일을 exactBodyTo 로 app:/cache/share 에 받기: 아티팩트, 올린 파일, 프로필 PDF, 문서 PDF
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
@@ -179,6 +181,23 @@ fo-mobile `features/billing` 과 같은 흐름이에요. 상품은 push-bot 전�
 
 web 호스트에는 스토어가 없어서(`purchasesStatus().store` 가 `none`) `createFakeStore` 가 대신해요. 가짜 스토어는 데이터 코드가 읽은 상태가 `none` 일 때만 써요. 상태를 읽지 못하면 결제 실패예요. 사면 바로 `fake.<itemId>.<n>` 서명의 거래를 큐에 넣고, 나머지 흐름(`meSettle`, verify, 화면 갱신)은 iOS 와 같아요. 화면 테스트는 `screens/me/purchase.test.contract` 이고 push-be 응답은 `answer fetch` 로 줘요. 가짜 서명은 실제 push-be 가 400 으로 거절해요.
 
+### 푸시 알림 (`components/push`, `data/push-devices.ts`)
+
+fo-mobile `features/notifications` 와 같은 흐름이에요. iOS 에서만 동작하고, web 호스트에서는 `@exact/push` 가 아무것도 주지 않아요.
+
+| 언제 | 하는 일 |
+|---|---|
+| 입장한 동안 | 루트의 `PushDevice` 가 `pushSubscription()` 을 읽어요. APNs 토큰이 있으면 `pushRegister` 가 `@exact/push/expo` 로 Expo 토큰으로 바꾸고 `POST me/devices {token, platform, app: "push-bot"}` 를 보내요(push-be #488). 토큰은 `secret.keep push-token` 에 두고, 토큰이 바뀌면 옛 행을 지우고 다시 등록해요 |
+| 첫 Bot 메시지를 보냈을 때, 설정에서 알림 스위치를 켰을 때 | 권한이 아직 정해지지 않았으면(`prompt`) `subscribePush()` 로 시스템 권한 창을 띄워요. fo-mobile 의 `onBotSend` 와 같은 시점이에요. 권한 창 문구는 iOS 가 정해요. 답하면 권한을 다시 읽어서, 거절하면 설정의 "알림 설정" 줄이 바로 보이고 다시 묻지 않아요 |
+| 설정에서 권한이 꺼져 있을 때 | 알림 묶음 끝에 "알림 설정" 줄이 생기고, 누르면 `app-settings:` 를 열어요 |
+| 로그아웃(설정, 약관 화면 뒤로) | 진행 중인 등록이 있으면 끝나길 기다리고, `DELETE me/devices/:token` 을 먼저 보내고, `POST auth/logout` 에 `pushToken` 을 같이 보내요. `DELETE` 가 실패해도 `auth/logout` 이 그 토큰 행을 지워요. Push 앱 기기는 그대로 남아요 |
+| 알림을 눌렀을 때 | push-be 가 `data.navigate` 에 `/notification/<kind>/<id>` 를 넣어요. 앱이 떠 있으면 루트 `navigate` 이벤트로, 꺼져 있으면 `notificationOpen` 라우트로 시작해서 `openLink` 를 거쳐요. 갈 곳은 `domain/routing.ts` 표가 정해요: `bot` 은 그 채팅, `conversation` 은 Bot 홈, `posting` 은 알림 목록(앱에 공고 화면이 없어요), 나머지(`offer`·`post`·`calendar`·`activity`, Push 앱 전용 화면)는 Bot 홈. 로그인 전에 눌렀으면 입장한 뒤에 열어요 |
+
+빌드 환경 변수(시크릿 아니에요):
+
+- `PUSH_BOT_EAS_PROJECT_ID`: Expo 가 이 앱의 푸시를 보낼 EAS 프로젝트 id. 그 프로젝트에 `app.push.bot` 의 APNs 키를 `eas credentials` 로 넣어 둬야 해요. 비어 있으면 토큰 교환이 실패해서 기기를 등록하지 않아요.
+- `APNS_SANDBOX=1`: 시뮬레이터나 development 프로필로 서명한 빌드. TestFlight·App Store 빌드는 비워 둬요. 틀리면 APNs 가 `BadDeviceToken` 으로 거절해요.
+
 ### SSE
 
 SSE 프레임 해석과 이어받기 정책의 정본은 `domain/chat` 이에요. `sse.ts` 의 `parseData` 가 프레임 하나를 검증하고, `reducer.ts` 의 `reduce(state, action)` 가 상태를 바꾸고, `resume.ts` 가 끊겼을 때 할 일을 정해요. 데이터 계층에는 해석도 정책도 두지 않아요.
@@ -276,7 +295,7 @@ EXACT_EXPERIMENTAL=1 EXACT_BUILD=1 bun exact.mjs share --login <숫자> --json
 
 ### 로컬 스모크 (실제 push-be 대상 계약 확인)
 
-단위 테스트는 가짜 fetch로 돌아서, push-be가 실제로 받는 요청과 다른 요청을 보내도 통과해요. `scripts/smoke/smoke-local.ts` 는 push-bot의 실제 데이터 계층 함수(`createServices`, `data/api/*`, 피드)를 진짜 fetch로 불러요. 로그인 → 약관 → 입장 → Bot 목록·만들기·수정·예약·삭제 → 대화 기록 → 메시지 송신 SSE → 자료함 → 지원함 → 나(프로필, 기억, 설정, 결제, 초대) → 로그아웃 순서예요. 결제는 샌드박스 거래가 없어서 `GET billing` 의 `sourceBundleId`·`paymentsEnabled` 와 `POST billing/iap/verify` 의 거절(서명 없는 거래, 모르는 상품) 계약까지 확인해요. `push-be-local.ts` 가 wrangler 의 상품·번들 값과 `PAYMENTS_ENABLED=1` 을 넣어요. 실패한 단계마다 엔드포인트, 보낸 것, 받은 것, 요청을 만든 push-bot `파일:줄` 을 적고, 하나라도 실패하면 종료 코드 1이에요.
+단위 테스트는 가짜 fetch로 돌아서, push-be가 실제로 받는 요청과 다른 요청을 보내도 통과해요. `scripts/smoke/smoke-local.ts` 는 push-bot의 실제 데이터 계층 함수(`createServices`, `data/api/*`, 피드)를 진짜 fetch로 불러요. 로그인 → 약관 → 입장 → Bot 목록·만들기·수정·예약·삭제 → 대화 기록 → 메시지 송신 SSE → 자료함 → 지원함 → 나(프로필, 기억, 설정, 결제, 초대) → 푸시 기기 등록·해제 → 로그아웃(기기 해제와 `pushToken`) 순서예요. Expo 토큰 교환만 가짜 값으로 바꿔요. 결제는 샌드박스 거래가 없어서 `GET billing` 의 `sourceBundleId`·`paymentsEnabled` 와 `POST billing/iap/verify` 의 거절(서명 없는 거래, 모르는 상품) 계약까지 확인해요. `push-be-local.ts` 가 wrangler 의 상품·번들 값과 `PAYMENTS_ENABLED=1` 을 넣어요. 실패한 단계마다 엔드포인트, 보낸 것, 받은 것, 요청을 만든 push-bot `파일:줄` 을 적고, 하나라도 실패하면 종료 코드 1이에요.
 
 채팅 스트림은 앱에서 Exact `fetch` 매퍼로 읽어요. 스모크는 같은 요청(`sendRequest`, `followRequest`)을 일반 fetch로 보내고, 프레임은 `domain/chat` 의 `parseData` 로 읽어요. LLM 키가 없으면 실행이 대기 상태로 남을 수 있어서, 프레임을 하나 이상 받으면 통과로 봐요(`SMOKE_STREAM_MS`, 기본 15초).
 

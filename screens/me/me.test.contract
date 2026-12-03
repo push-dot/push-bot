@@ -370,3 +370,35 @@ test "settings: picking a language writes it and the row shows the saved one"
   expect sent meSetTalk.0 == "locale"
   expect sent meSetTalk.1 == "en"
   expect text "settings-locale" == "English"
+
+test "settings: a notification switch turned on asks for notifications while undecided, and only then"
+  answer source pushPermissionState with {"available": true, "state": "prompt"}
+  answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "notify-notifyAiDone" "false"
+  clock data
+  expect sent subscribePush times == 0
+  type "notify-notifyOffer" "true"
+  clock data
+  expect sent subscribePush times == 1
+  expect sent meSetNotify.0 == "notifyOffer"
+  expect tree missing "settings-push-denied"
+
+test "settings: notifications turned off in the system settings show 알림 설정, and turning a switch on asks nothing"
+  answer source pushPermissionState with {"available": true, "state": "granted"}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  expect tree missing "settings-push-denied"
+  answer source pushPermissionState with {"available": true, "state": "denied"}
+  clock data
+  expect tree has "settings-push-denied"
+  type "notify-notifyOffer" "true"
+  clock data
+  expect sent subscribePush times == 0

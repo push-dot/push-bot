@@ -40,9 +40,13 @@ const realFetch = async (url: string, init: ExactInit) => {
   return res
 }
 
+// A device token needs a phone; the Expo exchange is the one step faked, so the device rows are push-be's real ones.
+const PUSH_TOKEN = `ExponentPushToken[smoke-${Date.now()}]`
+const SUBSCRIPTION = { apple: { deviceToken: 'smoke', appId: 'app.push.bot', installationId: 'smoke' }, android: null }
+
 const store = memoryStore()
-const services = createServices({ store, baseUrl: `${ORIGIN}/api/v1`, fetch: realFetch, now: () => Date.now() })
-const { api, entry, bots, me } = services
+const services = createServices({ store, baseUrl: `${ORIGIN}/api/v1`, fetch: realFetch, now: () => Date.now(), exchangePush: async () => PUSH_TOKEN })
+const { api, entry, bots, me, push } = services
 const materials = createMaterialsApi(api)
 const docs = createDocsApi(api)
 const quick = createQuickStartApi(api)
@@ -297,8 +301,26 @@ await step('POST me/bot-access/invites', at('data/api/me.ts', 'createInvite:'), 
 
 if (bot) await step('DELETE bots/:id', at('data/api/bots.ts', 'remove:'), () => bots.remove(botId))
 
+// 푸시 디바이스
+const lastExchange = (method: string, url: string) => [...exchanges].reverse().find((e) => e.method === method && e.url === url)
+await step('POST me/devices (app push-bot)', at('data/push-devices.ts', "api.post<unknown>('me/devices'"), async () => {
+  check((await push.register(SUBSCRIPTION)).token === PUSH_TOKEN, 'no token registered')
+  const device = JSON.parse(lastExchange('POST', 'me/devices')?.received ?? '{}')?.data
+  check(device?.app === 'push-bot' && device?.platform === 'ios', `push-be kept ${JSON.stringify(device)}`)
+})
+await step('DELETE me/devices/:token', at('data/push-devices.ts', 'const release'), async () => {
+  check((await push.release()) === PUSH_TOKEN, 'no token released')
+  check(lastExchange('DELETE', `me/devices/${encodeURIComponent(PUSH_TOKEN)}`)?.status === 204, 'not removed')
+})
+await step('POST me/devices again before logout', at('data/push-devices.ts', "api.post<unknown>('me/devices'"), () => push.register(SUBSCRIPTION))
+
 // 로그아웃
-await step('POST auth/logout', at('data/api/me.ts', 'logout:'), () => me.logout())
+await step('POST auth/logout (refresh and push token)', at('data/api/me.ts', 'logout:'), async () => {
+  await me.logout()
+  check(lastExchange('DELETE', `me/devices/${encodeURIComponent(PUSH_TOKEN)}`)?.status === 204, 'device not removed at logout')
+  const sent = lastExchange('POST', 'auth/logout')?.sent as { pushToken?: string } | undefined
+  check(sent?.pushToken === PUSH_TOKEN, `logout sent ${JSON.stringify(sent)}`)
+})
 await step('access after logout is the phone step', at('data/entry.ts', 'const access = async'), async () => {
   const access = await entry.access()
   check(access.kind === 'signedOut' && access.step === 'phone', `got ${JSON.stringify(access)}`)

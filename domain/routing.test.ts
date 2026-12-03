@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { linkDestination, pathOf, targetDestination } from './routing'
+import { linkDestination, linkPath, pathOf, targetDestination } from './routing'
 
 describe('notification targets', () => {
   test('bot opens its chat, conversation opens Bot home, posting leaves the app', () => {
@@ -30,5 +30,18 @@ describe('links', () => {
     expect(linkDestination('pushbot://')).toEqual({ kind: 'home' })
     expect(linkDestination('/')).toEqual({ kind: 'home' })
     for (const link of ['', 'https://example.com/bots/b1', 'pushbot://bots/', 'pushbot://elsewhere/1']) expect(linkDestination(link)).toEqual({ kind: 'none' })
+  })
+})
+
+describe('push taps', () => {
+  const open = (link: string) => linkPath(linkDestination(link), link)
+  test('a tap opens its target through the table: bot to its chat, conversation to Bot home, posting to the bell list', () => {
+    expect(open('/notification/bot/b1')).toBe('/bots/b1')
+    expect(open('pushbot://notification/bot/b1')).toBe('/bots/b1')
+    expect(open('/notification/conversation/c1')).toBe('/')
+    expect(open('/notification/posting/p1')).toBe('/notifications')
+  })
+  test('a target the app has no screen for lands on Bot home', () => {
+    for (const link of ['/notification/offer/o1', '/notification/bot/', '/notification/x/1']) expect(open(link)).toBe('/')
   })
 })

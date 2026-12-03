@@ -1,0 +1,89 @@
+// Push on the web host: @exact/push answers nothing here, so its sources are the fake adapter (answer source),
+// and pushRegister stands in for data/push-devices (its unit tests cover the requests). A tap is the navigate event.
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source pushRegister with {"token": "ExponentPushToken[aa]"}
+answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+
+test "an admitted device registers its push token, and again when the token rotates"
+  expect sent pushRegister times == 0
+  answer source pushSubscription with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  clock settle
+  expect sent pushRegister times == 1
+  expect sent pushRegister.0.apple.deviceToken == "aa"
+  answer source pushSubscription with {"apple": {"deviceToken": "bb", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  clock settle
+  expect sent pushRegister times == 2
+  expect sent pushRegister.0.apple.deviceToken == "bb"
+
+test "a signed-out device registers nothing"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source pushSubscription with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  clock settle
+  expect tree has "title-signed-out"
+  expect sent pushRegister times == 0
+
+test "the first Bot send asks for notifications, and a decided permission is not asked again"
+  answer source pushPermissionState with {"available": true, "state": "prompt"}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "공고 봐 줘"
+  tap "composer-send"
+  clock settle
+  expect sent subscribePush times == 1
+  answer source pushPermissionState with {"available": true, "state": "granted"}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:04Z", "turn": "j2"}
+  type "composer" "하나 더"
+  tap "composer-send"
+  clock settle
+  expect sent subscribePush times == 1
+
+test "a tap while the app runs opens the target's chat, from any tab"
+  tap "tab-me"
+  type "root" "/notification/bot/b1"
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "chat"
+
+test "a tap on a posting notification opens the bell list, and one with no screen here opens Bot home"
+  type "root" "/notification/posting/p1"
+  clock settle
+  expect tree has "notifications-title"
+  tap "tab-me"
+  type "root" "/notification/offer/o1"
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "bots-list"
+
+test "a tap that starts the app opens the target's chat"
+  at "/notification/bot/b1"
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "chat"
+
+test "a tap that starts a signed-out app opens the chat after sign-in"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  at "/notification/bot/b1"
+  clock settle
+  expect tree has "title-signed-out"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "chat"
+
+test "a denied ask leaves the chat usable"
+  answer source pushPermissionState with {"available": true, "state": "prompt"}
+  fail source subscribePush "NotAllowedError"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "공고 봐 줘"
+  tap "composer-send"
+  clock settle
+  expect sent subscribePush times == 1
+  expect tree has "composer-send"

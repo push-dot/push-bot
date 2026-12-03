@@ -2,19 +2,23 @@ import { describe, expect, test } from 'bun:test'
 import { DomainError } from '../../domain/errors'
 import { type Call, fakeServer, json, memoryStore, type Route } from '../../tests/fakes'
 import { SESSION_SECRET } from '../auth/session-store'
+import { PUSH_TOKEN_SECRET } from '../push-devices'
 import { createServices } from '../services'
-import { createMeApi, isReauthRequired } from './me'
+import { isReauthRequired } from './me'
 
 const BASE = 'https://api.test/api/v1'
 const NOW = 1_000_000
-const signedIn = () => memoryStore({ [SESSION_SECRET]: JSON.stringify({ accessToken: 'a1', refreshToken: 'r1', accessExpiresAt: NOW + 600_000 }) })
+const signedIn = (pushToken: string | null) =>
+  memoryStore({
+    [SESSION_SECRET]: JSON.stringify({ accessToken: 'a1', refreshToken: 'r1', accessExpiresAt: NOW + 600_000 }),
+    ...(pushToken ? { [PUSH_TOKEN_SECRET]: pushToken } : {}),
+  })
 
 const setup = (route: Route, pushToken: string | null = null) => {
   const server = fakeServer(route)
-  const store = signedIn()
+  const store = signedIn(pushToken)
   const services = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => NOW })
-  const me = createMeApi({ api: services.api, sessions: services.sessions, now: () => NOW, pushToken: () => pushToken })
-  return { ...server, ...services, me, store }
+  return { ...server, ...services, store }
 }
 
 const at = (calls: Call[], method: string, path: string) => calls.find((c) => c.method === method && c.url === `${BASE}/${path}`)
@@ -71,11 +75,23 @@ describe('me api', () => {
     expect(at(calls, 'POST', 'me/bot-access/invites')).toBeDefined()
   })
 
-  test('logout sends the refresh token and this app’s push token, then clears the session', async () => {
-    const { me, calls, sessions } = setup(() => json(204, undefined), 'push-token-1')
+  test('logout removes this app’s push device, sends the refresh and push tokens, then clears the session', async () => {
+    const { me, calls, sessions, store } = setup(() => json(204, undefined), 'ExponentPushToken[a]')
     await me.logout()
-    expect(at(calls, 'POST', 'auth/logout')?.body).toEqual({ refreshToken: 'r1', pushToken: 'push-token-1' })
+    expect(calls.map((c) => `${c.method} ${c.url.slice(BASE.length)}`)).toEqual(['DELETE /me/devices/ExponentPushToken%5Ba%5D', 'POST /auth/logout'])
+    expect(at(calls, 'POST', 'auth/logout')?.body).toEqual({ refreshToken: 'r1', pushToken: 'ExponentPushToken[a]' })
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
     expect(sessions.load()).toBeNull()
+  })
+
+  test('logout sends the push token even when the device delete fails', async () => {
+    const { me, calls, store } = setup(
+      ({ method }) => (method === 'DELETE' ? json(500, { error: { code: 'X', message: 'boom' } }) : json(204, undefined)),
+      'tok',
+    )
+    await me.logout()
+    expect(at(calls, 'POST', 'auth/logout')?.body).toEqual({ refreshToken: 'r1', pushToken: 'tok' })
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
   })
 
   test('logout clears the session even when the server fails', async () => {

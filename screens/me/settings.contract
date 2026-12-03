@@ -37,6 +37,9 @@ component MeSettingsScreen
     sessionChanged: action
     theme: string
     pickTheme: action
+    // Notifications' permission from the root (@exact/push): "prompt" asks at a switch turned on, "denied" points to the system's settings.
+    pushState: string
+    askPush: action
   state toast = ""
   resource settings = meSettings() as shape MeSettings else empty()
   mutation changed as shape Reply refreshes settings
@@ -48,6 +51,10 @@ component MeSettingsScreen
     refresh settings
   action toggle(key: string, on: bool)
     send changed = meSetNotify(key, on)
+    if on
+      askPush()
+  action openPushSettings
+    openURL("app-settings:")
   action pickLocale(v: string)
     send changed = meSetTalk("locale", v)
   action pickTone(v: string)
@@ -110,6 +117,12 @@ component MeSettingsScreen
               text "혜택·이벤트 알림" class=b1
               text "할인, 이벤트, 새 기능 소식을 보내 드려요" color="push.t3" class=c1
             input type="checkbox" switch checked=settings.marketing change=toggleMarketing aria-label="혜택·이벤트 알림" testId="notify-marketing"
+          if pushState == "denied"
+            column height=1 background-color="push.line"
+            button press=openPushSettings display="flex" align-items="center" gap=12 min-height=56 testId="settings-push-denied"
+              column flex=1 gap=2 display="flex" flex-direction="column" padding="8px 0"
+                text "알림 설정" class=b1 text-align="left"
+                text "기기 설정에서 알림이 꺼져 있어요" color="push.t3" class=c1 text-align="left"
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="settings-error"
         MeTitle(label="Bot")
