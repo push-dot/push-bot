@@ -448,8 +448,8 @@ component ChatScreen
       else
         // fo-mobile HeaderPill on iOS: the native bar's 44 glass circles at 16 from the edges (XL_CHROME button), chevron.left and ellipsis.
         row align-items="center" gap=8 padding="0 16px" min-height=44 testId="chat-header"
-          button press=back aria-label="뒤로" testId="chat-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-            image "symbol:back"
+          button press=back aria-label="뒤로" testId="chat-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" display="flex" align-items="center" justify-content="center"
+            image "symbol:back" font-size=20 font-weight=600
           row flex=1 min-width=0 justify-content="center"
             link appearance="none" href=path("botProfile", botId) aria-label=`${head.name} 프로필 보기` testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" color="push.t1"
               column position="relative" width=32 height=32 flex-shrink=0
@@ -457,7 +457,7 @@ component ChatScreen
                 HeaderLamp(light=light)
               text head.name class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="chat-title"
           button popovertarget="chat-menu" aria-label="더 보기" testId="chat-more" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-            image "symbol:ellipsis"
+            image "symbol:ellipsis" font-size=22 font-weight=600
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
