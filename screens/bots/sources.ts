@@ -222,6 +222,22 @@ export const createBotSources = (services: Services, now: () => Date) => {
     }
   }
 
+  // fo-mobile BotLimitRow reads each Bot's profile for its posting title; one that fails keeps just the time.
+  const botLimitTitles = async (ids: string) => ({
+    rows: await Promise.all(
+      ids
+        .split(',')
+        .filter((id) => id !== '')
+        .map(async (id) => ({
+          id,
+          title: await api.get(id).then(
+            (d) => toProfile(d)?.posting?.title ?? '',
+            () => '',
+          ),
+        })),
+    ),
+  })
+
   const botSchedules = async (id: string) => {
     if (id === '') return { loaded: false, failed: false, rows: [] as ReturnType<typeof scheduleRow>[] }
     try {
@@ -306,6 +322,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
     botSearch,
     botProfile,
     botSchedules,
+    botLimitTitles,
     newSearch,
     botNotifications,
     patchBot,
@@ -346,6 +363,7 @@ export const botsSources = {
   deleteBot: ([id], store) => botSources(store).deleteBot(id),
   botProfile: ([id], store) => botSources(store).botProfile(id),
   botSchedules: ([id], store) => botSources(store).botSchedules(id),
+  botLimitTitles: ([ids], store) => botSources(store).botLimitTitles(ids),
   newSearch: ([q], store) => botSources(store).newSearch(q),
   createBot: ([postingId, color], store) => botSources(store).createBot(postingId, color),
   revokeSite: ([id, host], store) => botSources(store).revokeSite(id, host),

@@ -1,6 +1,9 @@
 use h2, h3, b1, b2, c1, c2, button, radiusButtonIos from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
-use BotsData, CreateReply, NewSearchData, Reply from "./shapes.contract"
+use BotsData, CreateReply, LimitTitle, LimitTitles, NewSearchData, Reply from "./shapes.contract"
+
+// fo-mobile limitRowMeta: the Bot's posting title, then its last activity time.
+fn limitMeta(found: LimitTitle[], time: string): string = match first(found) { case some(t) => t.title != "" ? `${t.title} · ${time}` : time, case none => time }
 
 component NewBot
   props
@@ -18,6 +21,7 @@ component NewBot
   state limited = false
   state failedCreate = false
   resource data = bots() as shape BotsData else empty()
+  resource titles = botLimitTitles(organizing ? data.companies.map(r => r.id).join(",") : "") as shape LimitTitles else empty()
   resource found = newSearch(q) as shape NewSearchData else empty()
   mutation created as shape CreateReply then afterCreate
   mutation removed as shape Reply refreshes data then afterRemove
@@ -110,7 +114,7 @@ component NewBot
                 Mascot(size=44, state="idle", body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=false, move=false, delay=0)
                 column flex=1 min-width=0
                   text r.name class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
-                  text r.time class=c1 color="push.t3" white-space="nowrap" text-overflow="ellipsis"
+                  text limitMeta(titles.rows.filter(t => t.id == r.id), r.time) class=c1 color="push.t3" white-space="nowrap" text-overflow="ellipsis" testId=`limit-meta-${r.id}`
                 button appearance="none" color="push.t1" text-align="left" press=removeBot(r.id) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` height=36 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
                   text "삭제" class=b2 font-weight=600 color="push.red"
       // fo-mobile LimitView: LimitBody scrolls (head 28 36 apart, the plan card 20 below it) above the two buttons.

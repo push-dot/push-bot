@@ -68,6 +68,7 @@ test "hitting the Bot limit shows the plans, then deleting a Bot makes room"
   answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p1", "company": "토스", "title": "서버", "meta": "상시 채용", "line": "토스 · 서버", "host": ""}], "empty": false}
   answer source createBot with {"ok": false, "code": "BOT_LIMIT", "title": "Bot을 더 만들 수 없어요", "body": "", "botId": ""}
   answer source deleteBot with {"ok": true, "code": "", "title": "", "body": ""}
+  answer source botLimitTitles with {"rows": [{"id": "b1", "title": "백엔드 엔지니어"}, {"id": "b2", "title": ""}]}
   clock data
   tap "new-bot"
   clock settle
@@ -81,6 +82,9 @@ test "hitting the Bot limit shows the plans, then deleting a Bot makes room"
   expect text "limit-title" == "Bot을 3개까지 만들 수 있어요"
   clock settle
   tap "limit-organize"
+  clock data
+  expect text "limit-meta-b1" == "백엔드 엔지니어 · 30분 전"
+  expect text "limit-meta-b2" == "30분 전"
   expect tree has "limit-delete-b1"
   tap "limit-delete-b1"
   clock data
