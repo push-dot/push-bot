@@ -98,6 +98,7 @@ component ChatScreen
     back: action
     open: action
     active: bool
+    botSent: action
   state step = 0
   state epoch = 0
   state pages = 0
@@ -264,6 +265,7 @@ component ChatScreen
   action afterSend
     if view.sending
       step = step + 1
+      botSent()
   action flushNext
     send flushed = chatFlush(botId)
   action reloadStaged

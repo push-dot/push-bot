@@ -20,6 +20,8 @@ component MeScreens
     theme: string
     pickTheme: action
     active: bool
+    pushState: string
+    askPush: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "plan"
@@ -35,7 +37,7 @@ component MeScreens
       else if route == "inviteSend"
         MeInviteScreen()
       else if route == "settings"
-        MeSettingsScreen(sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme)
+        MeSettingsScreen(sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme, pushState=pushState, askPush=askPush)
       else if route == "deleteAccount"
         MeDeleteScreen(sessionChanged=sessionChanged)
       else if route == "terms" and (section == "termsOfService" or section == "privacyPolicy")
