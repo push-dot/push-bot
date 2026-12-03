@@ -173,7 +173,8 @@ component QuickStartSheet
       case none
         failedStart = false
   view
-    column flex=1 min-height=0 padding="24px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId=(all ? "quick-all" : "quick-sheet")
+    // The one-key sheet fits its content (stack.contract chatDetent), so only 전체 보기's full page grows.
+    column flex-grow=(all ? 1 : 0) flex-shrink=1 min-height=0 padding="24px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId=(all ? "quick-all" : "quick-sheet")
       row justify-content="flex-end"
         button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
           image "symbol:close"
@@ -183,7 +184,7 @@ component QuickStartSheet
           button press=retry testId="qs-retry" align-self="center" height=44 padding="0 20px" class=radiusPill background-color="push.fill"
             text "다시 시도" class=b2 font-weight=700
       else
-        scroll flex=1 min-height=0 testId="qs-body"
+        scroll flex-grow=(all ? 1 : 0) max-height=(all ? "none" : "60vh") min-height=0 testId="qs-body"
           column gap=12 padding="0 0 16px"
             column gap=4
               text q.title role="heading" aria-level=2 class=h2 testId="qs-title"

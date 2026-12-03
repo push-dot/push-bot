@@ -19,12 +19,13 @@ test "파일에서 고르기 keeps the picked file as the draft's one file, and 
   pick "attach-input" "fixtures/resume.pdf"
   clock data
   clock settle
-  expect text "staged-picked-file" == "resume.pdf"
+  expect text "staged-picked-file" == "resume"
   type "composer" "이 이력서 봐 줘"
   tap "composer-send"
   clock data
   clock settle
-  expect text "user-local-1" == "이 이력서 봐 줘"
+  expect text "user-text-local-1" == "이 이력서 봐 줘"
+  expect text "user-chip-local-1" == "resume"
   expect text "bot-j1:1" == "읽었어요"
   expect tree missing "chat-staged"
 
@@ -48,6 +49,7 @@ test "a picked file taken off before sending never goes up"
   clock data
   clock settle
   expect text "user-local-1" == "그냥 보내요"
+  expect tree missing "user-chip-local-1"
   expect tree missing "notice-err-1"
 
 test "a picked file the chat cannot take is refused with fo-mobile's words, and nothing goes up"
@@ -101,7 +103,7 @@ test "a result file shows its name with 미리보기 and share; one that will no
   answer source saveFile with {"ok": false, "path": "", "name": "이력서_토스.pdf", "errorTitle": "파일을 열지 못했어요", "errorBody": "잠시 뒤에 다시 해 주세요."}
   at "/bots/b1"
   clock data
-  expect text "file-name-file-f7" == "이력서_토스.pdf"
+  expect text "file-name-file-f7" == "이력서_토스"
   expect tree has "file-preview-file-f7"
   tap "file-share-file-f7"
   clock data

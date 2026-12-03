@@ -91,7 +91,8 @@ component MaterialPickSheet
       case none
         text = text
   view
-    column flex=1 min-height=0 padding="16px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="pick-sheet"
+    // A sheet fitted to its content (stack.contract chatDetent): nothing grows, the list shrinks and scrolls once the sheet is full.
+    column flex-shrink=1 min-height=0 padding="16px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="pick-sheet"
       row align-items="center" min-height=44
         column width=44
         text "자료 고르기" role="heading" aria-level=2 class=h3 font-weight=600 flex=1 text-align="center"
@@ -101,7 +102,7 @@ component MaterialPickSheet
         column padding="0 4px"
           input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label="링크" inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" padding="14px 16px" border-radius=16 background-color="push.bg2"
       else
-        scroll flex=1 min-height=0 margin="0 -16px" testId="pick-body"
+        scroll max-height="60vh" min-height=0 margin="0 -16px" testId="pick-body"
           column padding="0 0 8px"
             for s in lists.sections key=s.title
               if s.rows.length > 0

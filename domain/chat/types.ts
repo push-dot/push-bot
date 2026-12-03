@@ -43,7 +43,8 @@ export type StreamEventType = StreamEvent['type']
 export type RunNotice = { kind: 'stopped'; resumable: boolean } | { kind: 'failed'; text: string }
 
 export type ChatItem =
-  | { type: 'user'; id: string; text: string }
+  /** chips: the names of what went with the message, shown as fo-mobile UserBubbleView's chip (local sends only). */
+  | { type: 'user'; id: string; text: string; chips?: string[] }
   | { type: 'agentText'; id: string; text: string; sources?: Attachment[]; undo?: string }
   | {
       type: 'tool'
@@ -84,7 +85,7 @@ export type ChatState = { items: ChatItem[]; run: Run; link: Link }
 export type CloseReason = { kind: 'ended' } | { kind: 'idle' } | { kind: 'unauthorized' } | { kind: 'rejected'; error: ServerError }
 
 export type ChatAction =
-  | { type: 'send'; id: string; text: string; at: number }
+  | { type: 'send'; id: string; text: string; at: number; chips?: string[] }
   // send: the follow opens for a message posted again (a consent's release), so a 401 before any frame resends it once.
   | { type: 'follow'; turn: string | null; after: number | null; at: number; send?: boolean }
   | { type: 'frame'; event: StreamEvent }

@@ -70,8 +70,22 @@ describe('transcript restore', () => {
       'notice:읽지 못했어요',
       'bot:정리했어요',
     ])
-    expect(rows.at(-1)?.sources).toEqual([{ key: 'file-f1', title: '이력서.pdf', path: '/materials/file/f1' }])
+    expect(rows.at(-1)?.sources).toEqual([{ key: 'file-f1', title: '이력서', path: '/materials/file/f1' }])
     expect(s.run.phase).toBe('idle')
+  })
+
+  test('names show as fo-mobile displayName: a file card without its extension, a sent message with its chips', () => {
+    const sent = reduce(emptyChat, { type: 'send', id: 'u1', text: '봐 줘', at: 0, chips: ['resume.pdf', '토스 공고'] })
+    const done = reduce(sent, {
+      type: 'frame',
+      event: { type: 'file', name: '이력서_토스.pdf', mime: 'application/pdf', fileId: 'f7', documentId: null, downloadUrl: '/a', seq: 1, at: AT, turn: 'j1' },
+    })
+    const rows = threadOf(done, 0).rows
+    expect(rows.map((r) => [r.kind, r.text, r.label])).toEqual([
+      ['user', '봐 줘', 'resume, 토스 공고'],
+      ['file', '이력서_토스.pdf', '이력서_토스'],
+    ])
+    expect(threadOf(reduce(emptyChat, { type: 'send', id: 'u1', text: '봐 줘', at: 0 }), 0).rows[0]?.label).toBe('')
   })
 
   test('a reply with no stored tokens still shows its text', () => {

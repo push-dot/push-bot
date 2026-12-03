@@ -13,6 +13,7 @@ import { createQuickStarts, loadMentionGroups } from '../../data/quick-start'
 import { servicesFor } from '../../data/runtime'
 import type { ModelEdit } from '../../domain/a2ui'
 import { creditBanner, headerOf, REVIEW_COPY, type ReviewLine, refusalCleared, reviewView } from '../../domain/chat'
+import { displayName } from '../../domain/docs'
 import { TRY_LATER } from '../../domain/files'
 import type { BillingLike } from '../../domain/me'
 import {
@@ -121,7 +122,7 @@ export const chatSources = {
   chatConsent: async ([_botId, _step], store): Promise<Result<'chatConsent'>> => ({ off: await chatsOf(store).consentOff() }),
   chatMatches: ([botId, q], store): Promise<Result<'chatMatches'>> => findInChat(servicesFor(store).api, botId, q),
   chatStaged: ([botId, _step]): Promise<Result<'chatStaged'>> =>
-    Promise.resolve({ items: attachmentStage.peek(botId).map((a) => ({ key: `${a.kind}-${a.id}`, title: a.title })) }),
+    Promise.resolve({ items: attachmentStage.peek(botId).map((a) => ({ key: `${a.kind}-${a.id}`, title: displayName(a.title) })) }),
   chatUnstage: ([botId, key]): Promise<Result<'chatUnstage'>> => {
     const kept = attachmentStage.take(botId).filter((a) => `${a.kind}-${a.id}` !== key)
     for (const a of kept) attachmentStage.stage(botId, a)

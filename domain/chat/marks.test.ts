@@ -36,6 +36,7 @@ describe('find marks', () => {
       live: false,
       card: [],
       undo: '',
+      label: '',
     }
     const marked = markRow(row, '토스', 2)
     const texts = marked.blocks

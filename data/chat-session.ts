@@ -54,8 +54,9 @@ export type Upload = (fs: UploadFs, file: Picked) => Promise<string>
 
 export type ChatSessionDeps = { api: ApiClient; stage: AttachmentStage; fetch: StreamFetch; now: () => number; upload?: Upload }
 
-/** A message on its way: the body, and a picked file that goes up just before it (fo-mobile withUpload). */
-type Outgoing = SendBody & { file?: Picked }
+/** A message on its way: the body, a picked file that goes up just before it (fo-mobile withUpload), and the names
+ * of what goes with it for the bubble's chip (fo-mobile nameOf). */
+type Outgoing = SendBody & { file?: Picked; chips?: string[] }
 
 type Session = {
   state: ChatState
@@ -148,6 +149,7 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       live: true,
       card: [],
       undo: '',
+      label: '',
     }))
 
   const idle = (s: Session) => s.state.run.phase === 'idle'
@@ -191,7 +193,7 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     // fo-mobile send: a typed message is the free answer to the waiting card, so the card closes with no pick.
     if (s.state.run.phase === 'awaiting' && s.state.run.surfaceId) dispatch(s, { type: 'answer', surfaceId: s.state.run.surfaceId, picked: [], at: now() })
     s.sent += 1
-    dispatch(s, { type: 'send', id: `local-${s.sent}`, text: body.text, at: now() })
+    dispatch(s, { type: 'send', id: `local-${s.sent}`, text: body.text, at: now(), ...(body.chips ? { chips: body.chips } : {}) })
     s.pending = body
   }
 
@@ -284,7 +286,7 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       if (s.answer) return postAnswer(botId, s, s.answer)
       if (s.state.link.phase === 'resend' && s.inflight) return resend(botId, s, s.inflight)
       if (s.pending) {
-        const { file, ...sent } = s.pending
+        const { file, chips, ...sent } = s.pending
         s.pending = null
         // A stop moves s.stream: a send made right after it reopens the link, so the phase alone cannot tell this message was stopped.
         const mine = s.stream
@@ -327,7 +329,13 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       const staged = stage.take(botId)
       const file = staged.find((a) => a.file)?.file
       const attachments = [...staged.flatMap(refOf), ...(quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : [])]
-      const body: Outgoing = { text, ...(quick ? { intent: quick.intent } : {}), ...(attachments.length ? { attachments } : {}), ...(file ? { file } : {}) }
+      const body: Outgoing = {
+        text,
+        ...(quick ? { intent: quick.intent } : {}),
+        ...(attachments.length ? { attachments } : {}),
+        ...(file ? { file } : {}),
+        ...(staged.length ? { chips: staged.map((a) => a.title) } : {}),
+      }
       if (s.pending === null && s.state.run.phase !== 'running' && s.held.length === 0 && s.consent === null) launch(s, body)
       else {
         s.held.push(body)

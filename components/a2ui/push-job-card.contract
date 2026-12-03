@@ -15,7 +15,9 @@ component A2uiPushJobCard
         if job.imageUrl != ""
           image job.imageUrl width=169 height=115 object-fit="cover" aria-hidden=true
         else
-          column width=169 height=115 align-items="center" justify-content="center" background-color="push.ac"
+          // fo-mobile's placeholder: ac fading to 55% from top left to bottom right, the initial over it.
+          column width=169 height=115 position="relative" align-items="center" justify-content="center"
+            column position="absolute" inset=0 background-color="push.ac" mask-image="linear-gradient(to bottom right, #000, rgba(0,0,0,0.55))" aria-hidden=true
             text job.initial font-size=44 font-weight=800 color="push.onFill" opacity=0.92
         column position="absolute" right=8 bottom=8 width=30 height=30 border-radius=15 align-items="center" justify-content="center" background-color="push.bookmarkGlass" color-scheme="light"
           image (job.bookmarked ? "symbol:bookmark-fill" : "symbol:bookmark") font-size=14 font-weight=600 color=(job.bookmarked ? "push.acText" : "push.t1") aria-hidden=true

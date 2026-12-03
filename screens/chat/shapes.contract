@@ -38,6 +38,7 @@ shape ChatRow
   live: bool
   card: A2uiView[]
   undo: string
+  label: string
 
 shape ChatView
   rows: ChatRow[]
