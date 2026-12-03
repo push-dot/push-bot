@@ -34,6 +34,8 @@ component StatusTail
 
 // fo-mobile headerLightOf: spent credits first, then a failed turn or a run waiting on the person, then unseen bot messages.
 fn lightOf(limit: bool, failed: bool, unseen: number): string = limit ? "limit" : failed ? "error" : unseen > 0 ? "new" : "none"
+// The lamp is drawn only: the header pill's name says what it shows, for VoiceOver.
+fn lampSaid(light: string): string = light == "limit" ? ", 사용량을 모두 썼어요" : light == "error" ? ", 확인할 일이 있어요" : light == "new" ? ", 새 메시지가 있어요" : ""
 
 // fo-mobile HeaderLamp: a lamp on the header mascot's top right, green for new messages, red otherwise, in a bg ring.
 component HeaderLamp
@@ -193,14 +195,24 @@ component ChatScreen
     after(1, flushNext)
   task restaged when active key=active
     after(1, reloadStaged)
-  task resumeNow when view.link == "resume" and view.delayMs < 1000 key=view.version
+  // A timer takes a literal interval, so the wait the session asks for (domain/chat/constants RESUME_DELAYS_MS) is
+  // checked every 100 ms against the time since this resume began: any delay works, and ticks a backgrounded app
+  // missed do not add to it (they fire once on return, when the time has already passed).
+  state waitedFor = -1
+  state waitStart = 0
+  state firedFor = -1
+  task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
     after(1, resume)
-  task resumeAfter1 when view.link == "resume" and view.delayMs == 1000 key=view.version
-    after(1000, resume)
-  task resumeAfter2 when view.link == "resume" and view.delayMs == 2000 key=view.version
-    after(2000, resume)
-  task resumeAfter4 when view.link == "resume" and view.delayMs == 4000 key=view.version
-    after(4000, resume)
+  task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
+    every(100, waitTick)
+  action waitTick
+    // The first tick comes 100 ms after this resume began; once the delay has passed it steps, then never again for it.
+    let start = waitedFor == view.version ? waitStart : performanceNow() - 100
+    if firedFor != view.version and performanceNow() - start >= view.delayMs
+      step = step + 1
+      firedFor = view.version
+    waitStart = start
+    waitedFor = view.version
   task reload when view.link == "reload" key=view.version
     after(1, resume)
   // A send refused with 401 before any frame: the next step renews the token and sends it again (chat-session resend).
@@ -454,7 +466,7 @@ component ChatScreen
             image "symbol:back" font-size=20 font-weight=600
           row flex=1 min-width=0 justify-content="center"
             // A press pushes onto this tab (open, as the menu does); a link goes through the root openLink, whose open() drops the chat from the stack.
-            button appearance="none" press=open(path("botProfile", botId)) aria-label=head.profileLabel testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" box-sizing="border-box" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" color="push.t1"
+            button appearance="none" press=open(path("botProfile", botId)) aria-label=`${head.profileLabel}${lampSaid(light)}` testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" box-sizing="border-box" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" color="push.t1"
               column position="relative" width=32 height=32 flex-shrink=0
                 Mascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=false, delay=0)
                 HeaderLamp(light=light)
