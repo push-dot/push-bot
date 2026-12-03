@@ -103,11 +103,11 @@ describe('me api', () => {
     expect(stale.sessions.load()).not.toBeNull()
   })
 
-  test('delete account removes this app’s device row before it deletes the account', async () => {
+  test('delete account sends only DELETE /me: push-be removes the device rows with it', async () => {
     const { me, calls, store } = setup(() => json(204, undefined))
     store.set(PUSH_TOKEN_SECRET, 'tok-1')
     await me.deleteAccount()
-    expect(calls.map((c) => `${c.method} ${c.url.replace(BASE, '')}`)).toEqual(['DELETE /me/devices/tok-1', 'DELETE /me'])
+    expect(calls.map((c) => `${c.method} ${c.url.replace(BASE, '')}`)).toEqual(['DELETE /me'])
   })
 
   test('send code refuses without a phone on the account and sends nothing', async () => {

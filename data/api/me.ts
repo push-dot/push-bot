@@ -46,11 +46,9 @@ export type MeApiDeps = {
   api: ApiClient
   sessions: SessionStore
   now: () => number
-  /** Removes this app's push device row (data/push-devices release); a failure is ignored. */
-  releaseDevice: () => Promise<unknown>
 }
 
-export const createMeApi = ({ api, sessions, now, releaseDevice }: MeApiDeps) => {
+export const createMeApi = ({ api, sessions, now }: MeApiDeps) => {
   const phone = async () => {
     const contact = await api.get<Contact>('me/contact')
     return contact.phone ?? ''
@@ -92,11 +90,8 @@ export const createMeApi = ({ api, sessions, now, releaseDevice }: MeApiDeps) =>
       sessions.save(session)
       return session
     },
-    /** The device row goes first: a recovered account must not push to this phone. The phone's own copy goes with entry.accountDeleted. */
-    deleteAccount: async () => {
-      await releaseDevice().catch(() => null)
-      await api.delete('me')
-    },
+    /** push-be deletes the account's device rows with it (push-be #496); the phone's own push token goes with entry.accountDeleted. */
+    deleteAccount: () => api.delete('me'),
   }
 }
 
