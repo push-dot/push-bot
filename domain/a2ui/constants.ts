@@ -1,4 +1,5 @@
 import type { A2uiKind, A2uiResultActionId, A2uiVersion } from '../../data/api/contract/a2ui'
+import { PUSH_BE_ORIGINS } from '../constants'
 
 export const A2UI_VERSIONS = ['1.0', 'v0.9.1'] as const satisfies readonly A2uiVersion[]
 
@@ -104,6 +105,6 @@ export const A2UI_ICON_SYMBOLS: Readonly<Record<string, string>> = {
   warning: 'exclamationmark.triangle',
 }
 
-// Where a card's Image, Video and AudioPlayer may load from: push-be's own hosts (data/runtime API_ORIGIN, README).
-// push-be draws none of them today; a URL elsewhere (a tracking pixel, an address logger) or not https draws nothing.
-export const A2UI_MEDIA_ORIGINS: readonly string[] = ['https://push-be.youngjoon568.workers.dev', 'https://push-be-staging.youngjoon568.workers.dev']
+// Where a card's Image, Video and AudioPlayer may load from: push-be's hosts. A local push-be is left out on purpose: a
+// card must not reach the phone's own network. push-be draws none today; any other URL (a tracking pixel) draws nothing.
+export const A2UI_MEDIA_ORIGINS: readonly string[] = Object.values(PUSH_BE_ORIGINS)

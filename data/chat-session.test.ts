@@ -176,11 +176,12 @@ describe('chat sessions', () => {
     const { chats, streams, stage } = setup(() => page([]))
     await chats.thread('b1', 0)
     for (let i = 1; i <= 12; i++) stage.stage('b1', { kind: 'posting', id: `p${i}`, title: `공고 ${i}` })
-    chats.send('b1', '점수를 올려 주세요', { intent: 'boost', documentId: 'd1' })
+    const sent = chats.send('b1', '점수를 올려 주세요', { intent: 'boost', documentId: 'd1' })
     void chats.thread('b1', 1)
     await Bun.sleep(0)
     const body = streams[0]?.body as { attachments: { id: string }[] } | undefined
     expect(body?.attachments.map((a) => a.id)).toEqual(['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'd1'])
+    expect(sent.rows.find((r) => r.kind === 'user')?.label).toBe(['3', '4', '5', '6', '7', '8', '9', '10', '11'].map((n) => `공고 ${n}`).join(', '))
   })
 
   test('a quick start with no document sends the intent alone, and a plain send carries neither', async () => {
@@ -487,28 +488,17 @@ describe('chat sessions', () => {
     expect(reread.rows.at(-1)?.kind).toBe('notice')
   })
 
-  test('a run whose done frame has no sources reads them from the stored turn on the next step', async () => {
-    let stored: unknown[] = []
-    const { chats, streams, calls } = setup(() => page(stored))
+  test("a done frame's sources go on its answer at once, with no transcript read (push-be #495)", async () => {
+    const { chats, streams, calls } = setup(() => page([]))
     await chats.thread('b1', 0)
     chats.send('b1', '비교해 줘')
     void chats.thread('b1', 1)
     await Bun.sleep(0)
     streams[0]?.push(frame({ type: 'token', text: '비교했어요' }, 1))
-    const done = streams[0]?.push(frame({ type: 'done', operation: null }, 2)) as ChatView
-    expect(done.reread).toBe(true)
-    stored = [
-      {
-        ...turn('job-1', '비교해 줘', '비교했어요'),
-        assistant: { messageId: 'a1', text: '비교했어요', sources: [{ kind: 'posting', id: 'p1', title: '토스' }] },
-      },
-    ]
-    const v = (await chats.thread('b1', 2)) as ChatView
-    expect(v.reread).toBe(false)
+    const v = streams[0]?.push(frame({ type: 'done', operation: null, sources: [{ kind: 'posting', id: 'p1', title: '토스' }] }, 2)) as ChatView
     expect(v.rows.at(-1)?.sources.map((x) => x.path)).toEqual(['/materials/posting/p1'])
-    expect(calls.filter((c) => c.url.endsWith('/bots/b1/transcript?limit=30'))).toHaveLength(2)
-    const carried = streams[0]?.push(frame({ type: 'done', operation: null, sources: [] }, 3)) as ChatView
-    expect(carried.reread).toBe(false)
+    expect(v).toMatchObject({ running: false, link: 'closed' })
+    expect(calls.filter((c) => c.url.includes('/transcript'))).toHaveLength(1)
   })
 
   test('stop cancels the run and says so in the thread', async () => {
@@ -550,6 +540,16 @@ describe('chat sessions', () => {
     const older = await chats.older('b1', 1, '')
     expect([...older.rows, ...reread.rows].map((r) => r.text)).toEqual(['셋', '답3', '넷', '답4'])
     expect(older.hasMore).toBe(true)
+  })
+
+  test('find marks keep the older pages after a reread empties them', async () => {
+    const { chats } = setup(({ url }) => (url.includes('cursor=c1') ? page([turn('t1', '예전 토스', '답')]) : page([turn('t2', '최근', '새 답')], 'c1')))
+    await chats.thread('b1', 0)
+    await chats.older('b1', 1, '')
+    await chats.thread('b1', 0)
+    const marked = await chats.marked('b1', '토스', 'm-t1', 0, 1)
+    expect(marked.rows.map((r) => r.id)).toEqual(['m-t1', 't1:1', 'm-t2', 't2:1'])
+    expect(marked.rows[0]?.marked.parts.some((p) => p.mark === 2)).toBe(true)
   })
 
   test('two older reads at once add each page once', async () => {
@@ -723,7 +723,7 @@ describe('chat sessions', () => {
   test('find marks every hit word by word and stresses the current one in its message', async () => {
     const { chats } = setup(() => page([turn('t1', '토스 공고', '토스는 토스트가 아니에요')]))
     await chats.thread('b1', 0)
-    const marked = await chats.marked('b1', '토스', 'a-t1', 1)
+    const marked = await chats.marked('b1', '토스', 'a-t1', 1, 0)
     // The hits are found through the word joiners, and the drawn line keeps its words whole across the hit edges.
     expect(marked.rows[0]?.marked.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스 공고'))
     expect(marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스는 토스트가 아니에요'))

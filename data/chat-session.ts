@@ -37,8 +37,6 @@ export type ChatView = ThreadView & {
   stopError: string
   /** The server wants the reference-data consent before it takes the held message (fo-mobile ConsentPromptListener). */
   consent: boolean
-  /** A run ended with no sources in its done frame: the next step reads them from the transcript. */
-  reread: boolean
 }
 
 const CONSENT_REQUIRED = 'CONSENT_REQUIRED'
@@ -88,8 +86,6 @@ type Session = {
   answer: { surfaceId: string; optionId: string; optionIds: string[] } | null
   seen: number
   cards: Map<string, ModelEdit[]>
-  /** The turn whose sources the next step reads (see ChatView.reread). */
-  reread: string | null
 }
 
 const fresh = (): Session => ({
@@ -112,7 +108,6 @@ const fresh = (): Session => ({
   answer: null,
   seen: 0,
   cards: new Map(),
-  reread: null,
 })
 
 const MATERIAL_KINDS: readonly string[] = ['file', 'document', 'posting', 'link'] satisfies MaterialKind[]
@@ -160,7 +155,6 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       flushable: s.held.length > 0 && s.pending === null && s.consent === null && s.state.run.phase === 'idle' && !s.state.run.interrupted,
       stopError,
       consent: s.consent !== null,
-      reread: s.reread !== null,
     }
   }
 
@@ -179,9 +173,6 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
             s.inflight = null
             dispatch(s, { type: 'paused' })
           } else dispatch(s, action)
-          // push-be's live done frame carries no sources (gateway frameOf); the stored turn has them.
-          if (action.type === 'frame' && action.event.type === 'done' && action.event.sources === undefined && !action.event.awaiting && action.event.turn)
-            s.reread = action.event.turn
         }
         return view(s)
       },
@@ -267,19 +258,6 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     }
   }
 
-  const rereadSources = async (botId: string, s: Session, turn: string) => {
-    s.reread = null
-    try {
-      const page = await fetchTranscript(api, botId, null)
-      const sources = page.data.find((t) => t.id === turn)?.assistant?.sources ?? []
-      if (sessions.get(botId) === s) dispatch(s, { type: 'sources', turn, sources })
-    } catch {
-      // The sources show on the next open; the answer itself is already drawn.
-    }
-    s.version += 1
-    return view(s)
-  }
-
   const turnsShown = (s: Session) => {
     const newest = new Set(s.newest.map((t) => t.id))
     return s.older.filter((t) => !newest.has(t.id))
@@ -290,6 +268,22 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     if (rows.some((r) => r.id === want)) return want
     const turn = [...s.newest, ...s.older].find((t) => messageIdsOf(t).includes(want))
     return turn ? (rows.find((r) => r.id.startsWith(`${turn.id}:`))?.id ?? '') : ''
+  }
+
+  /** Pages older than the first, as many as `pages` asks, and more until `want` (a message id) is among them. */
+  const pageBack = async (botId: string, s: Session, pages: number, want: string) => {
+    await s.opened
+    const found = () => focusOf(s, [...rowsOf(restoreTurns(turnsShown(s)).items), ...rowsOf(s.state.items)], want) !== ''
+    // A message the chat does not hold (a deleted one in `?at=`) stops the search after WANT_PAGES pages past `pages`.
+    while (s.cursor !== null && (s.olderPages < pages || (want !== '' && s.olderPages < pages + WANT_PAGES && !found()))) {
+      const cursor = s.cursor
+      const page = await fetchTranscript(api, botId, cursor)
+      // Another read (a second older, a reopen) moved the cursor while this page loaded: that page is already in, or stale.
+      if (s.cursor !== cursor) continue
+      s.older = [...s.older, ...page.data]
+      s.cursor = page.page.hasMore ? page.page.nextCursor : null
+      s.olderPages += 1
+    }
   }
 
   return {
@@ -336,18 +330,17 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
           return view(s)
         })
       }
-      if (s.reread) return rereadSources(botId, s, s.reread)
       return view(s)
     },
 
     /** fo-mobile `send`: while a run works (or others wait), the message is held and shown as queued. */
     send: (botId: string, text: string, quick?: { intent: Intent; documentId: string }): ChatView => {
       const s = of(botId)
-      const staged = stage.take(botId)
-      const file = staged.find((a) => a.file)?.file
       // A quick start's document always goes: the cap drops a staged material, never the document it asks about.
       const asked = quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : []
-      const attachments = [...staged.flatMap(refOf).slice(0, MAX_ATTACHMENTS - asked.length), ...asked]
+      const staged = stage.take(botId).slice(0, MAX_ATTACHMENTS - asked.length)
+      const file = staged.find((a) => a.file)?.file
+      const attachments = [...staged.flatMap(refOf), ...asked]
       const body: Outgoing = {
         text,
         ...(quick ? { intent: quick.intent } : {}),
@@ -437,29 +430,19 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     /** Whether the account still has to agree to the reference-data consent (fo-mobile ConsentSheet). */
     consentOff: async (): Promise<boolean> => (await auth.consents()).referenceData === false,
 
-    /** Pages older than the first, as many as `pages` asks, and more until `want` (a message id) is among them. */
+    /** The older pages (see pageBack), and the row `want` focuses. */
     older: async (botId: string, pages: number, want: string): Promise<OlderView> => {
       const s = of(botId)
-      await s.opened
-      const found = () => focusOf(s, [...rowsOf(restoreTurns(turnsShown(s)).items), ...rowsOf(s.state.items)], want) !== ''
-      // A message the chat does not hold (a deleted one in `?at=`) stops the search after WANT_PAGES pages past `pages`.
-      while (s.cursor !== null && (s.olderPages < pages || (want !== '' && s.olderPages < pages + WANT_PAGES && !found()))) {
-        const cursor = s.cursor
-        const page = await fetchTranscript(api, botId, cursor)
-        // Another read (a second older, a reopen) moved the cursor while this page loaded: that page is already in, or stale.
-        if (s.cursor !== cursor) continue
-        s.older = [...s.older, ...page.data]
-        s.cursor = page.page.hasMore ? page.page.nextCursor : null
-        s.olderPages += 1
-      }
+      await pageBack(botId, s, pages, want)
       const rows = rowsOf(restoreTurns(turnsShown(s)).items)
       return { rows, hasMore: s.cursor !== null, focusId: focusOf(s, [...rows, ...rowsOf(s.state.items)], want) }
     },
 
-    /** Every row with the find hits marked word by word; the `ordinal`th hit of the `want` message is the current one. */
-    marked: async (botId: string, query: string, want: string, ordinal: number): Promise<MarkedView> => {
+    /** Every row with the find hits marked word by word; the `ordinal`th hit of the `want` message is the current one.
+     * It pages back as `older` does: a reread empties the older pages, and this answer is not asked again when they return. */
+    marked: async (botId: string, query: string, want: string, ordinal: number, pages: number): Promise<MarkedView> => {
       const s = of(botId)
-      await s.opened
+      await pageBack(botId, s, pages, want)
       const olderRows = rowsOf(restoreTurns(turnsShown(s)).items)
       const newest = threadOf(s.state, now(), s.cards).rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true }))
       const focus = focusOf(s, [...olderRows, ...newest], want)

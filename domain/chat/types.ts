@@ -97,5 +97,3 @@ export type ChatAction =
   | { type: 'answer'; surfaceId: string; picked: string[]; at: number }
   | { type: 'answerDone' }
   | { type: 'reopen'; surfaceId: string; error: ServerError }
-  // A turn's sources read after its run: push-be's live done frame leaves them out (gateway conversations.ts frameOf).
-  | { type: 'sources'; turn: string; sources: Attachment[] }

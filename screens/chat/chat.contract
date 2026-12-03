@@ -204,9 +204,6 @@ component ChatScreen
     after(4000, resume)
   task reload when view.link == "reload" key=view.version
     after(1, resume)
-  // A run's done frame came without its sources: the next step reads them from the transcript (chat-session reread).
-  task rereadSources when view.reread key=view.version
-    after(1, resume)
   // A send refused with 401 before any frame: the next step renews the token and sends it again (chat-session resend).
   task resend when view.link == "resend" key=view.version
     after(1, resume)

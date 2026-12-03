@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { A2uiVersion } from '../../data/api/contract/a2ui'
 import { card, cardOfFrame, FIXTURE_NAMES, rawFixture } from '../../tests/a2ui-fixtures'
+import { PUSH_BE_ORIGINS } from '../constants'
 import { keepHangulWords, WORD_JOINER } from '../text'
 import { withModel } from './answer'
 import { A2UI_VERSIONS } from './constants'
@@ -138,6 +141,8 @@ test('an image, video or audio draws only from push-be over https; any other sou
   }
   expect(mediaOf(PUSH, PUSH).map((m) => m.map((x) => [x.url, x.poster]))).toEqual([[[PUSH, '']], [[PUSH, PUSH]], [[PUSH, '']]])
   expect(mediaOf(PUSH, 'https://tracker.example/p.gif')[1]?.[0]?.poster).toBe('')
+  expect(mediaOf('http://127.0.0.1:8787/api/v1/files/f1')[0]).toEqual([])
+  expect(readFileSync(join(import.meta.dir, '../../data/runtime.ts'), 'utf8')).toContain(`?? '${PUSH_BE_ORIGINS.staging}'`)
   for (const url of [
     'https://tracker.example/p.gif',
     'http://push-be.youngjoon568.workers.dev/f',

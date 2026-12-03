@@ -285,15 +285,13 @@ const str = (value: Dyn<string> | undefined, model: DataModel) => resolveString(
 
 const media = (fields: Partial<MediaView>): MediaView => ({ url: '', description: '', fit: '', variant: '', poster: '', symbol: '', ...fields })
 
-const originOf = (url: string) => {
+const trusted = (url: string) => {
   try {
-    return new URL(url).origin
+    return A2UI_MEDIA_ORIGINS.includes(new URL(url).origin)
   } catch {
-    return ''
+    return false
   }
 }
-
-const trusted = (url: string) => A2UI_MEDIA_ORIGINS.includes(originOf(url))
 
 /** A remote media node draws only from A2UI_MEDIA_ORIGINS; any other source leaves the node empty. */
 const remote = (fields: Partial<MediaView> & { url: string }): MediaView[] =>

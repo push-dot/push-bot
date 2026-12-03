@@ -107,7 +107,8 @@ export const chatSources = {
   chatFlush: ([botId], store): Promise<Result<'chatFlush'>> => Promise.resolve(chatsOf(store).flush(botId)),
   chatStop: ([botId], store): Promise<Result<'chatStop'>> => chatsOf(store).stop(botId),
   chatClear: ([botId], store): Promise<Result<'chatClear'>> => chatsOf(store).clear(botId),
-  chatMarked: ([botId, query, want, ordinal], store): Promise<Result<'chatMarked'>> => chatsOf(store).marked(botId, query, want, ordinal),
+  chatMarked: ([botId, query, want, ordinal, _version, pages], store): Promise<Result<'chatMarked'>> =>
+    chatsOf(store).marked(botId, query, want, ordinal, pages),
   chatGrant: async ([botId], store): Promise<Result<'chatGrant'>> => ({ ok: await chatsOf(store).grant(botId) }),
   // fo-mobile useChatLimit: the plan and its credits, read again when the chat shows or a send is refused for credits.
   // A failed read fails the resource, which keeps its last banner. A refusal keeps the composer locked until the plan
