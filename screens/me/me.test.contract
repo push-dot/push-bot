@@ -227,13 +227,14 @@ test "settings: 약관 및 정책 is one screen with a tab for each document"
   clock data
   expect text "title-me-legal" == "약관 및 정책"
   expect text "terms-effective" == "시행일 2026년 11월 9일 · 버전 1.0"
-  expect text "terms-block-0" == "## 제1조 (목적)"
+  expect tree missing "terms-agree"
+  expect text "terms-article-0" == "제1조 (목적)"
   tap "legal-tab-privacyPolicy"
   clock data
   expect text "terms-block-0" == "Push 서비스의 운영자(이하 \"운영자\")는 「개인정보 보호법」 제30조에 따라, 이용자의 개인정보를 어떻게 처리하고 보호하는지와 이용자가 권리를 어떻게 행사하는지 알리려고 이 처리방침을 공개합니다. 이 처리방침에서 쓰는 \"이용자\", \"서비스\", \"Bot\" 같은 말의 뜻은 서비스 이용약관과 같습니다."
   tap "legal-tab-termsOfService"
   clock data
-  expect text "terms-block-0" == "## 제1조 (목적)"
+  expect text "terms-article-0" == "제1조 (목적)"
 
 test "home: a failed read says so and retries"
   fail source meHome

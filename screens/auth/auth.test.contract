@@ -177,12 +177,40 @@ test "the terms detail opens inside the app, scrolls a long document and closes 
   tap "open-policy"
   clock data
   expect text "terms-title" == "개인정보 처리방침"
+  expect tree missing "terms-agree"
+
+test "동의하기 in a document checks its row and goes back to the form"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  tap "open-service"
+  clock data
+  tap "terms-agree"
+  expect tree has "title-terms"
+  expect disabled "terms-start"
+  tap "open-privacy"
+  clock data
+  tap "terms-agree"
+  tap "term-age14"
+  expect enabled "terms-start"
+
+// "전체 동의" turns everything off only when all four rows are checked, so it shows whether 마케팅 was checked by its document.
+test "동의하기 in the marketing document checks the optional row"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  tap "term-age14"
+  tap "term-service"
+  tap "term-privacy"
+  tap "open-marketing"
+  clock data
+  expect tree has "terms-agree"
+  tap "terms-agree"
+  tap "terms-all"
+  expect disabled "terms-start"
 
 test "a table in the legal text is drawn as a table"
   answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
   tap "open-service"
   clock data
   expect tree has "terms-table-9"
+  expect text "terms-row-9-0" == "상호"
 
 // The tabs open on access alone: the session's purchase recovery (screens/me PurchaseRecovery) verifies what the
 // store left in its own send. Here a purchase left unverified by one session is verified by the next one's recovery

@@ -1,7 +1,7 @@
 import type { Result, Sources } from '../../app.contract.d.ts'
 import { legalSubtitle } from '../../domain/settings-copy'
+import { structure } from './blocks'
 import documents from './documents.json'
-import { tableOf } from './table'
 
 type Key = keyof typeof documents.documents
 
@@ -12,10 +12,7 @@ export const termsSources = {
     return {
       title: doc.title,
       effective: legalSubtitle(kind, doc.effective),
-      blocks: doc.blocks.map((text, id) => {
-        const table = tableOf(text)
-        return { id, text: table ? '' : text, isTable: table !== null, header: table?.header ?? [], rows: table?.rows ?? [] }
-      }),
+      ...structure(doc.blocks),
     }
   },
 } satisfies Partial<Sources>
