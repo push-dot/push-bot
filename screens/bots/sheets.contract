@@ -1,9 +1,47 @@
-use h3, b1, b2, c1, button, radiusButtonIos from "../../theme/tokens.contract"
+use h3, b1, b2, c1, segLabel, button, radiusButtonIos from "../../theme/tokens.contract"
 use Toast from "../../components/toast.contract"
 use ProfileData, Reply, SchedulesData, SwatchView from "./shapes.contract"
+use keepWords from "../../components/text.contract"
 
-fn weekdayName(d: number): string = d == 0 ? "일" : d == 1 ? "월" : d == 2 ? "화" : d == 3 ? "수" : d == 4 ? "목" : d == 5 ? "금" : "토"
-fn cadenceName(c: string): string = c == "DAILY" ? "매일" : c == "WEEKDAYS" ? "평일" : "매주"
+fn hourName(h: number): string = h < 12 ? `오전 ${h == 0 ? 12 : h}시` : `오후 ${h == 12 ? 12 : h - 12}시`
+
+// fo-mobile SegmentedControl on iOS (regular): a 44 glass track, its segments 4 in, the picked one under a fill thumb
+// with the segment shadow that slides to it, segLabel words in t1 when picked and t3 otherwise.
+component Segmented
+  props
+    keys: string[]
+    labels: string[]
+    value: string
+    pick: action
+    label: string
+    testPrefix: string
+  view
+    row role="radiogroup" appearance="none" aria-label=label position="relative" height=44 box-sizing="border-box" padding=4 border-radius=22 backgroundMaterial="glass"
+      // shortcut: an ease-out slide stands in for fo's SEGMENT_SPRING (speed 18, bounciness 2); match the spring if iOS shows the bounce.
+      column position="absolute" top=4 bottom=4 left=`calc(4px + ${keys.indexOf(value)} * (100% - 8px) / ${keys.length})` width=`calc((100% - 8px) / ${keys.length})` border-radius=18 background-color="push.fill" box-shadow="0 2px 8px rgba(0,0,0,.08)" -exact-layout-transition="250ms ease-out" aria-hidden=true
+      for k, i in keys key=k
+        button appearance="none" role="radio" aria-checked=(k == value) press=pick(k) flex=1 height=36 border-radius=18 position="relative" display="flex" align-items="center" justify-content="center" testId=`${testPrefix}-${k}`
+          text (match labels.at(i) { case some(l) => l, case none => k }) class=segLabel color=(k == value ? "push.t1" : "push.t3") white-space="nowrap"
+
+// fo-mobile WheelPicker (short, 120 high): rows 38 high (WHEEL_ROW) snap to the middle, where a fill band marks the
+// pick as iOS's wheel does; the row that rests there or is tapped becomes the hour.
+component HourWheel
+  props
+    hour: number
+    pick: action
+  state top = 0
+  action moved(x: number, y: number)
+    top = y
+  action settle
+    pick(min(23, max(0, round(top / 38))))
+  view
+    column position="relative" height=120
+      column position="absolute" left=0 right=0 top=41 height=38 border-radius=8 background-color="push.fill" aria-hidden=true
+      scroll height=120 scroll-snap-type="y mandatory" scrollTop=(hour * 38) scroll=moved scrollend=settle testId="schedule-hour"
+        column role="radiogroup" appearance="none" aria-label="시간" padding="41px 0"
+          for h in range(24) key=h
+            button appearance="none" role="radio" aria-checked=(h == hour) press=pick(h) height=38 width="100%" scroll-snap-align="center" display="flex" align-items="center" justify-content="center" testId=`hour-${h}`
+              text hourName(h) class=b1 font-weight=(h == hour ? 600 : 400) color=(h == hour ? "push.t1" : "push.t3")
 
 component BotColorSheet
   props
@@ -95,7 +133,7 @@ component BotAllowedSheet
     // closes it): 12 + the 5-point grabber + the 8 gap above a left title, the list capped near 60% of the screen.
     column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" gap=8 testId="allowed-sheet"
       text `허용한 사이트 ${p.sites.length}` role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
-      text "Bot이 묻지 않고 읽는 사이트예요." class=b2 color="push.t2"
+      text keepWords("Bot이 묻지 않고 읽는 사이트예요.") class=b2 color="push.t2"
       scroll margin-top=8 max-height="60vh"
         for s in p.sites key=s.id
           row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
@@ -135,10 +173,10 @@ component BotSchedulesSheet
     prompt = v
   action setCadence(v: string)
     cadence = v
-  action setWeekday(v: number)
-    weekday = v
-  action setHour(v: string)
-    hour = match parseNumber(v) { case some(n) => n, case none => 9 }
+  action setWeekdayKey(v: string)
+    weekday = match parseNumber(v) { case some(n) => n, case none => 1 }
+  action setHour(v: number)
+    hour = v
   action save
     if canSave
       formError = ""
@@ -185,7 +223,7 @@ component BotSchedulesSheet
     column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" gap=8 testId="schedules-sheet"
       if adding
         text "새로 예약하기" role="heading" aria-level=2 class=h3 padding-top=4 testId="schedules-title"
-        text "무언가를 바꾸기 전에는 꼭 먼저 물어봐요." class=b2 color="push.t2"
+        text keepWords("무언가를 바꾸기 전에는 꼭 먼저 물어봐요.") class=b2 color="push.t2"
         scroll margin-top=8 max-height="60vh"
           column gap=8 padding-bottom=16
             text "할 일" class=c1 font-weight=700 color="push.t3"
@@ -197,20 +235,12 @@ component BotSchedulesSheet
             input value=prompt input=setPrompt placeholder="예: 새 공고 3개 찾아 줘" aria-label="할 일" maxlength=500 testId="schedule-prompt" padding="12px" border-radius=12 background-color="push.fill"
           column gap=8 padding-bottom=16
             text "언제" class=c1 font-weight=700 color="push.t3"
-            row role="radiogroup" aria-label="언제"
-              for c in ["DAILY", "WEEKDAYS", "WEEKLY"] key=c
-                button role="radio" aria-checked=(cadence == c) press=setCadence(c) flex=1 testId=`cadence-${c}`
-                  text cadenceName(c)
+            Segmented(keys=["DAILY", "WEEKDAYS", "WEEKLY"], labels=["매일", "평일", "매주"], value=cadence, pick=setCadence, label="언제", testPrefix="cadence")
             if cadence == "WEEKLY"
-              row role="radiogroup" aria-label="요일"
-                for d in [1, 2, 3, 4, 5, 6, 0] key=d
-                  button role="radio" aria-checked=(weekday == d) press=setWeekday(d) flex=1 testId=`weekday-${d}`
-                    text weekdayName(d)
+              Segmented(keys=["1", "2", "3", "4", "5", "6", "0"], labels=["월", "화", "수", "목", "금", "토", "일"], value=`${weekday}`, pick=setWeekdayKey, label="요일", testPrefix="weekday")
           column gap=8 padding-bottom=16
             text "시간" class=c1 font-weight=700 color="push.t3"
-            select value=`${hour}` change=setHour aria-label="시간" testId="schedule-hour"
-              for h in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23] key=h
-                option (h < 12 ? `오전 ${h == 0 ? 12 : h}시` : `오후 ${h == 12 ? 12 : h - 12}시`) value=`${h}`
+            HourWheel(hour=hour, pick=setHour)
         if formError != ""
           text formError class=c1 color="push.red" role="alert" testId="schedule-error"
         row gap=8
@@ -222,7 +252,7 @@ component BotSchedulesSheet
         text (sched.rows.length == 0 ? "예약한 일" : `예약한 일 ${sched.rows.length}`) role="heading" aria-level=2 class=h3 padding-top=4 testId="schedules-title"
         if sched.failed
           column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="schedules-error"
-            text "예약한 일을 불러오지 못했어요." class=b2 color="push.t2"
+            text keepWords("예약한 일을 불러오지 못했어요.") class=b2 color="push.t2"
             button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="schedules-retry"
               text "다시 시도" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
         else if not sched.loaded
@@ -235,7 +265,7 @@ component BotSchedulesSheet
         else if sched.rows.length == 0
           column align-items="flex-start" gap=8 padding="12px 0" testId="schedules-empty"
             text "아직 예약한 일이 없어요" class=b1 font-weight=600
-            text "정한 시간마다 Bot이 알아서 일하고 끝나면 알려 드려요." class=b2 color="push.t2"
+            text keepWords("정한 시간마다 Bot이 알아서 일하고 끝나면 알려 드려요.") class=b2 color="push.t2"
         else
           scroll margin-top=8 max-height="60vh"
             for s in sched.rows key=s.id
