@@ -183,3 +183,56 @@ test "a table in the legal text is drawn as a table"
   tap "open-service"
   clock data
   expect tree has "terms-table-9"
+
+// The tabs open on access alone: the session's purchase recovery (screens/me PurchaseRecovery) verifies what the
+// store left in its own send. Here a purchase left unverified by one session is verified by the next one's recovery
+// against a push-be that answers after 30 s, and the tabs are there at once.
+test "signing in opens the tabs while the purchase recovery's verify is still out"
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
+  answer source meSettings with {"loaded": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 500 {"error": {"code": "INTERNAL", "message": "try again"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/logout" method POST with 204
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  tap "tab-me"
+  clock data
+  tap "me-plan"
+  clock settle
+  clock data
+  tap "plan-upgrade"
+  clock data
+  clock settle
+  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
+  tap "plan-upgrade-alert-close"
+  clock settle
+  back
+  clock settle
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "settings-logout"
+  tap "logout-confirm"
+  clock data
+  clock settle
+  expect tree has "title-signed-out"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": "2027-01-03T00:00:00Z"}} after 30000
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  expect tree has "new-bot"
+  expect tree missing "title-otp"

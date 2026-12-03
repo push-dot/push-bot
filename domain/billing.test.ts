@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { BILLING_COPY, deferredNotice, MANAGE_SUBSCRIPTIONS_URL, PRODUCTS, planOrigin, planView, verifyFailureText } from './billing'
+import { BILLING_COPY, BOT_BUNDLE_ID, deferredNotice, MANAGE_SUBSCRIPTIONS_URL, PRODUCTS, planOrigin, planView, reflects, verifyFailureText } from './billing'
 import { DomainError } from './errors'
 
 const billing = { plan: 'PRO' as const, monthlyMicroCredits: 0, spentMicroCredits: 0 }
@@ -76,4 +76,19 @@ test('a downgrade to PRO from ULTRA starts at the next renewal', () => {
   expect(deferredNotice(PRODUCTS.PRO, 'ULTRA')).toBe(BILLING_COPY.deferredPro)
   expect(deferredNotice(PRODUCTS.PRO, 'FREE')).toBe('')
   expect(deferredNotice(PRODUCTS.ULTRA, 'PRO')).toBe('')
+})
+
+describe('reflects', () => {
+  const held = { plan: 'ULTRA' as const, monthlyMicroCredits: 0, spentMicroCredits: 0, source: 'APP_STORE' as const, sourceBundleId: BOT_BUNDLE_ID }
+  test('the same plan from push-bot App Store subscription is applied', () => {
+    expect(reflects(held, PRODUCTS.ULTRA)).toBe(true)
+  })
+  test.each([
+    ['another plan', { ...held, plan: 'PRO' as const }, PRODUCTS.ULTRA],
+    ['the Push app subscription', { ...held, sourceBundleId: 'app.push.mobile' }, PRODUCTS.ULTRA],
+    ['a Stripe subscription', { ...held, source: 'STRIPE' as const }, PRODUCTS.ULTRA],
+    ['a top-up', held, PRODUCTS.TOPUP],
+  ])('%s is not', (_, b, itemId) => {
+    expect(reflects(b, itemId)).toBe(false)
+  })
 })

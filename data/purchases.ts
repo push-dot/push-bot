@@ -1,4 +1,4 @@
-import { BILLING_COPY, isConsumable, type StoreItem, type VerifyBody, verifyBody, verifyFailureText } from '../domain/billing'
+import { BILLING_COPY, isConsumable, refusalOf, type StoreItem, type VerifyBody, verifyBody, verifyFailureText } from '../domain/billing'
 
 /** The store as the settle loop reads it: @exact/purchases on iOS (data/exact-store.ts), the fake one on the web host. */
 export type StorePort = {
@@ -16,12 +16,15 @@ const byToken = (items: StoreItem[]) => [...new Map(items.map((i) => [i.purchase
 
 /**
  * fo-mobile settlePurchase/settleRestored: each delivered transaction goes to POST billing/iap/verify, then is finished.
- * A refused one stays unfinished, so Apple delivers it again at the next launch and the next settle tries again.
+ * A refusal that may pass later stays unfinished, so Apple delivers it again at the next launch and the next settle
+ * tries again; one refused for good (refusalOf `final`) is finished too, so it stops coming back. A 409
+ * ALREADY_SUBSCRIBED is finished quietly only when billing already holds that plan from this app (`applied`); otherwise
+ * it stays unfinished with the plain failure, so a wrong guess never keeps a payment without its plan.
  * One settle runs at a time. One asked for meanwhile gets the running one's answer, and the running one reads the
  * store again before it answers, so a purchase made meanwhile is verified first. The later caller only awaits: Exact
  * refuses a native call continued from another answer's promise.
  */
-export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) => {
+export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>, applied: (itemId: string) => Promise<boolean>) => {
   let running: Promise<Settled> | null = null
   let again: 'queue' | 'restore' | null = null
 
@@ -29,11 +32,12 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) =>
 
   const run = async (store: StorePort, restore: boolean): Promise<Settled> => {
     const settled: string[] = []
+    const dropped: string[] = []
     let error = ''
     let items = await read(store, restore)
     for (;;) {
       for (const item of items) {
-        if (!item.purchased || settled.includes(item.purchaseToken)) continue
+        if (!item.purchased || settled.includes(item.purchaseToken) || dropped.includes(item.purchaseToken)) continue
         const { jws } = item
         if (!jws) {
           error ||= BILLING_COPY.failed
@@ -44,7 +48,16 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) =>
           await store.finish(item)
           settled.push(item.purchaseToken)
         } catch (e) {
+          const refusal = refusalOf(e, item.itemId)
+          if (refusal === 'subscribed' && (await applied(item.itemId).catch(() => false))) {
+            await store.finish(item)
+            settled.push(item.purchaseToken)
+            continue
+          }
           error ||= verifyFailureText(e)
+          if (refusal !== 'final') continue
+          dropped.push(item.purchaseToken)
+          await store.finish(item).catch(() => undefined)
         }
       }
       if (!again) return { ok: error === '', error, settled }

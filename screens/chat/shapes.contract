@@ -242,3 +242,7 @@ shape ChangeView
   id: string
   state: string
   error: string
+
+// The person's Reduce Motion setting (exactViewport): rows arrive without the appear motion, as fo-mobile playAppear.
+shape ChatMotion
+  prefersReducedMotion: bool

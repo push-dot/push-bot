@@ -114,6 +114,34 @@ const VERIFY_ERROR_TEXT: Readonly<Record<string, string>> = {
 export const verifyFailureText = (error: unknown) =>
   error instanceof DomainError ? (VERIFY_ERROR_TEXT[error.failure.code] ?? BILLING_COPY.failed) : BILLING_COPY.failed
 
+/** push-be verifyIap's refusal of a purchase that is itself void: expired, REPLACED, or a sandbox one it does not take. */
+const INVALID_PURCHASE = 'purchase is not valid'
+
+/**
+ * What a refused verify means for the transaction (push-be develop verifyIap). `final`: no later verify changes it, so
+ * it is finished and stops coming back. `subscribed`: 409 ALREADY_SUBSCRIBED, which push-be also answers to a renewal it
+ * already applied, so the settle reads billing before it decides. `retry`: everything else stays unfinished, so a
+ * server-side fault (a request field, a signature or root certificate, a product or bundle setting) never costs a paid
+ * purchase. A top-up is never final on `purchase is not valid`: push-be answers that to a missing bundle setting too, and
+ * consuming one cannot be undone, while a finished plan stays in the store for a restore.
+ */
+export type Refusal = 'final' | 'subscribed' | 'retry'
+
+export const refusalOf = (error: unknown, itemId: string): Refusal => {
+  if (!(error instanceof DomainError)) return 'retry'
+  const { code, details, message } = error.failure
+  if (code === 'CONFLICT') return 'final'
+  if (code === 'ALREADY_SUBSCRIBED') return 'subscribed'
+  const invalid = code === 'VALIDATION_ERROR' && details === null && message === INVALID_PURCHASE
+  return invalid && !isConsumable(itemId) ? 'final' : 'retry'
+}
+
+const PLAN_OF_PRODUCT: Readonly<Record<string, PlanKey>> = { [PRODUCTS.PRO]: 'PRO', [PRODUCTS.ULTRA]: 'ULTRA' }
+
+/** Billing already holds this plan from push-bot's own App Store subscription: the purchase is applied. */
+export const reflects = (b: BillingSource, itemId: string) =>
+  b.source === 'APP_STORE' && b.sourceBundleId === BOT_BUNDLE_ID && PLAN_OF_PRODUCT[itemId] !== undefined && b.plan === PLAN_OF_PRODUCT[itemId]
+
 /** A downgrade to PRO in the same App Store group starts at the next renewal. */
 export const deferredNotice = (itemId: string, plan: string) => (itemId === PRODUCTS.PRO && plan === 'ULTRA' ? BILLING_COPY.deferredPro : '')
 

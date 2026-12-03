@@ -28,6 +28,8 @@ fo-mobile은 web 호스트가 없고 이 맥은 iOS 빌드를 못 해서 같은 
 | 오류 알림 | `Alert.alert(message, undefined, [닫기])` | `dialog role="alertdialog"` 와 `닫기` 하나 |
 | 오류 문구 | `IAP_FAILED_MESSAGE`, `PAYMENTS_CLOSED_MESSAGE`, `IAP_OTHER_ACCOUNT_MESSAGE`, `IAP_DEFERRED_PRO_MESSAGE` (`IAP_ALREADY_OWNED_MESSAGE` 는 Play의 `already owned` 오류에만 나와요) | `BILLING_COPY` (`domain/billing.ts`) 같은 4개. StoreKit 은 이미 가진 구독을 다시 사도 오류를 내지 않아서 `alreadyOwned` 는 두지 않았어요 |
 | 검증 오류 | `VERIFY_ERROR_MESSAGES`: `PAYMENTS_DISABLED`, `CONFLICT` | `verifyFailureText` |
+| 영구 거절 | 거절된 거래는 끝내지 않아요(`settlePurchase` 는 verify 성공 뒤에만 `finishTransaction`). `ALREADY_SUBSCRIBED` 는 `IAP_FAILED_MESSAGE` | `refusalOf` 가 `final` 인 거절(`CONFLICT`, 구독의 `purchase is not valid`)은 끝내요. `ALREADY_SUBSCRIBED` 는 `GET billing` 이 같은 플랜·`app.push.bot` App Store 구독이면 조용히 끝내고, 아니면 남기고 `IAP_FAILED_MESSAGE` 와 같은 문구. 문구는 fo-mobile과 같아요 |
+| 세션 시작 회수 | `useRecoverPurchases`: 화면이 뜬 뒤 effect 로, 조용히 | `PurchaseRecovery`: 탭이 뜬 뒤 자기 `meRecover` 로, 조용히 |
 | 사용량 크레딧 구매 | `UsagePage`: `Button variant="secondary"`, `paddingHorizontal spacing[5]`, `paddingTop spacing[4]` | `push.fill` 52px 버튼, `padding="16px 20px 0 20px"` |
 | 구매 복원 | 설정 `기타` 묶음, `약관 및 정책` 다음, 오른쪽 비움 | 같은 자리, 화살표 없음 |
 | 채팅 크레딧 배너 | `onUsage`: `plan` 은 플랜 화면, `credits` 는 바로 구매 | 둘 다 플랜 화면(과제 범위대로), 거기서 크레딧 구매 |

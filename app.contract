@@ -4,6 +4,7 @@ use ChatScreens, isChatSheet, ownsChat from "./screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./screens/applications/stack.contract"
 use MeScreens, ownsMe from "./screens/me/stack.contract"
+use PurchaseRecovery from "./screens/me/billing.contract"
 use A2uiTestHarness from "./components/a2ui/preview.contract"
 use PushDevice from "./components/push/push-device.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
@@ -140,6 +141,7 @@ component PushBot
     main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column"
       if access.kind == "admitted"
         PushDevice()
+        PurchaseRecovery()
         column flex=1 min-height=0 position="relative"
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
