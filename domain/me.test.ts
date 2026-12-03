@@ -5,7 +5,6 @@ import {
   careerPeriod,
   careersFromDrafts,
   currentRole,
-  memoryDraft,
   monthDayText,
   parseTenure,
   parseYm,
@@ -17,7 +16,6 @@ import {
   toCareer,
   toCareerDraft,
   toE164,
-  toneLabel,
   usageByBot,
   usagePercent,
 } from './me'
@@ -61,10 +59,6 @@ describe('copy', () => {
     expect(agoText('2026-12-03T09:00:00Z', now)).toBe('3시간 전')
     expect(agoText('2026-12-02T10:00:00Z', now)).toBe('어제')
   })
-  test('tone label', () => {
-    expect(toneLabel('as_is')).toBe('그대로')
-    expect(toneLabel('friendly')).toBe('친근한 말투')
-  })
 })
 
 describe('profile', () => {
@@ -74,15 +68,6 @@ describe('profile', () => {
   })
   test('skills are trimmed and unique', () => {
     expect(skillsFromText('React, Go,\nreact, , Go')).toEqual(['React', 'Go', 'react'])
-  })
-})
-
-describe('memory draft', () => {
-  test('empty, unchanged and too long drafts are not saved', () => {
-    expect(memoryDraft('  ', 'a')).toBe('')
-    expect(memoryDraft('a', 'a')).toBe('')
-    expect(memoryDraft('x'.repeat(301), 'a')).toBe('')
-    expect(memoryDraft(' b ', 'a')).toBe('b')
   })
 })
 
@@ -134,12 +119,30 @@ describe('careers', () => {
 })
 
 describe('careers without a start', () => {
-  // push-be stores startedOn: null (a document applied to the profile), so the profile must still read.
-  test('a null start reads as empty and the draft asks for it', () => {
-    const c = { company: 'A', role: 'dev', startedOn: null, endedOn: null, description: '' }
+  // push-be stores startedOn: null (a document applied to the profile), so the profile must still read and save.
+  const c = { company: 'A', role: 'dev', startedOn: null, endedOn: null, description: '' }
+  test('a null start reads as empty, a new row still asks for it', () => {
     expect(careerPeriod(c)).toBe('현재')
+    expect(careerPeriod({ ...c, endedOn: '2024-02-10' })).toBe('– 2024.02')
     expect(toCareerDraft(c, 0).start).toBe('')
-    expect(toCareer(toCareerDraft(c, 0))).toBeNull()
+    expect(toCareer({ ...toCareerDraft(c, 0), key: 'new-0' })).toBeNull()
+  })
+  test('a saved row with no start saves without one', () => {
+    expect(toCareer(toCareerDraft(c, 0), c)).toEqual(c)
+    expect(careersFromDrafts([toCareerDraft(c, 0)], [c])).toEqual([c])
+    expect(toCareer({ ...toCareerDraft(c, 0), start: '2020.03' }, c)?.startedOn).toBe('2020-03-01')
+  })
+})
+
+describe('careers keep the saved day', () => {
+  const saved = { company: 'A', role: 'dev', startedOn: '2023-03-15', endedOn: '2024-02-10', description: '' }
+  test('a row left alone saves the dates it had', () => {
+    expect(careersFromDrafts([toCareerDraft(saved, 0)], [saved])).toEqual([saved])
+  })
+  test('a month changed gets the first or last day, a moved row keeps its own saved day', () => {
+    const other = { ...saved, company: 'B', startedOn: '2019-05-20', endedOn: null }
+    const drafts = [toCareerDraft(other, 1), { ...toCareerDraft(saved, 0), end: '2024.03' }]
+    expect(careersFromDrafts(drafts, [saved, other])).toEqual([other, { ...saved, endedOn: '2024-03-31' }])
   })
 })
 

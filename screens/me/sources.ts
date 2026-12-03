@@ -181,7 +181,7 @@ export const meSources = {
 
   meSaveCareers: ([drafts], store) =>
     write(async () => {
-      const careers = careersFromDrafts(drafts)
+      const careers = careersFromDrafts(drafts, (await meOf(store).profile()).careers)
       if (!careers) throw new DomainError({ kind: 'invalid', status: 422, code: 'CAREER_INVALID', message: 'invalid career', details: null })
       await meOf(store).updateProfile({ careers })
     }),

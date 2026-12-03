@@ -3,7 +3,6 @@ export type PlanKey = 'FREE' | 'PRO' | 'ULTRA'
 
 export const MICRO_CREDITS_PER_CREDIT = 6000
 export const PERCENT_MAX = 100
-export const MEMORY_MAX = 300
 // fo-mobile's profile form limits (features/my/constants.ts); push-be accepts more, the Push app and this one stop at the same place.
 export const TENURE_MAX = 20
 export const SKILLS_MAX = 50
@@ -84,16 +83,6 @@ type CareerLike = { role: string; endedOn?: string | null }
 
 export const currentRole = (p: { headline: string; careers: CareerLike[] }) => p.careers.find((c) => !c.endedOn)?.role ?? p.headline
 
-export const toneLabel = (key: string) => {
-  const tone = TONES.find((t) => t.key === key)
-  return tone && tone.key !== TONE_AS_IS ? `${tone.label} 말투` : '그대로'
-}
-
-export const memoryDraft = (text: string, original: string) => {
-  const next = text.trim()
-  return next && next.length <= MEMORY_MAX && next !== original ? next : ''
-}
-
 export const skillsFromText = (text: string) => [
   ...new Set(
     text
@@ -166,8 +155,10 @@ export const ymText = (date: string | null | undefined) => (date ?? '').slice(0,
 const startOfMonth = (ym: string) => `${ym}-01`
 const endOfMonth = (ym: string) => `${ym}-${new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate()}`
 
-export const careerPeriod = (c: Pick<Career, 'startedOn' | 'endedOn'>) =>
-  [ymText(c.startedOn), c.endedOn ? ymText(c.endedOn) : '현재'].filter(Boolean).join(' – ')
+export const careerPeriod = (c: Pick<Career, 'startedOn' | 'endedOn'>) => {
+  const end = c.endedOn ? ymText(c.endedOn) : '현재'
+  return c.startedOn ? `${ymText(c.startedOn)} – ${end}` : c.endedOn ? `– ${end}` : end
+}
 
 export type CareerDraft = { key: string; company: string; role: string; start: string; end: string; current: boolean; description: string }
 
@@ -181,19 +172,25 @@ export const toCareerDraft = (c: Career, index: number): CareerDraft => ({
   description: c.description,
 })
 
-/** Null when the company, role or period is missing or the months are not `YYYY.MM`; the dates are `YYYY-MM-DD` for push-be. */
-export const toCareer = (d: CareerDraft): Career | null => {
-  const start = parseYm(d.start)
+/** The saved date when the typed month is the saved one, so a row left alone keeps its day; else the month's first or last day. */
+const dateOf = (typed: string, saved: string | null | undefined, pick: (ym: string) => string) =>
+  saved && ymText(saved) === ymText(typed) ? saved : pick(typed)
+
+/** Null when the company, role or period is missing or the months are not `YYYY.MM`; the dates are `YYYY-MM-DD` for push-be. A saved row with no start may stay without one. */
+export const toCareer = (d: CareerDraft, saved?: Career): Career | null => {
+  const noStart = d.start.trim() === '' && saved?.startedOn === null
+  const start = noStart ? '' : parseYm(d.start)
   const end = d.current ? null : parseYm(d.end)
-  if (!d.company.trim() || !d.role.trim() || !start || (!d.current && !end)) return null
-  if (end && end < start) return null
-  const startedOn = startOfMonth(start)
-  const endedOn = end ? endOfMonth(end) : null
+  if (!d.company.trim() || !d.role.trim() || (!start && !noStart) || (!d.current && !end)) return null
+  if (start && end && end < start) return null
+  const startedOn = start ? dateOf(start, saved?.startedOn, startOfMonth) : null
+  const endedOn = end ? dateOf(end, saved?.endedOn, endOfMonth) : null
   return { company: d.company.trim(), role: d.role.trim(), startedOn, endedOn, description: d.description.trim() }
 }
 
-export const careersFromDrafts = (drafts: CareerDraft[]) => {
-  const careers = drafts.map(toCareer)
+/** `saved` is the profile the drafts came from: a draft keyed `saved-N` is row N of it. */
+export const careersFromDrafts = (drafts: CareerDraft[], saved: Career[] = []) => {
+  const careers = drafts.map((d) => toCareer(d, saved[Number(/^saved-(\d+)$/.exec(d.key)?.[1] ?? -1)]))
   return careers.every((c): c is Career => c !== null) ? careers : null
 }
 

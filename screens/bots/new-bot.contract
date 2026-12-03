@@ -20,7 +20,7 @@ component NewBot
   state title = ""
   state organizing = false
   state limited = false
-  state failedCreate = false
+  state createError = ""
   state failedRemove = ""
   resource data = bots() as shape BotsData else empty()
   resource titles = botLimitTitles(organizing ? data.companies.map(r => r.id).join(",") : "") as shape LimitTitles else empty()
@@ -60,15 +60,15 @@ component NewBot
         searching = false
         text = ""
         q = ""
-        failedCreate = false
+        createError = ""
   action clearPosting
     postingId = ""
     company = ""
     title = ""
-    failedCreate = false
+    createError = ""
   action create
     if picked and not creating
-      failedCreate = false
+      createError = ""
       send created = createBot(postingId, color)
   action afterCreate
     match created
@@ -78,13 +78,15 @@ component NewBot
         else if r.code == "BOT_LIMIT"
           limited = true
         else
-          failedCreate = true
+          createError = `${r.title}. ${r.body}`
       case none
-        failedCreate = failedCreate
+        createError = createError
   action organize
     organizing = true
+    failedRemove = ""
   action unorganize
     organizing = false
+    failedRemove = ""
   // One delete at a time: a second press on the same row would send it again.
   action removeBot(id: string)
     if not pending(removed)
@@ -199,8 +201,8 @@ component NewBot
                 button appearance="none" role="radio" aria-checked=(color == s.name) aria-label=s.a11y press=pickColor(s.name) testId=`swatch-${s.name}` width=46 height=46 display="flex" align-items="center" justify-content="center"
                   column width=44 height=44 box-sizing="border-box" border-radius=22 border-width=2 border-style="solid" border-color=(color == s.name ? "push.t1" : "transparent") display="flex" align-items="center" justify-content="center"
                     column width=34 height=34 border-radius=17 background-color=s.body
-        if failedCreate
-          text "Bot을 만들지 못했어요. 잠시 후 다시 시도해 주세요." class=c1 color="push.red" text-align="center" role="alert" testId="create-error"
+        if createError != ""
+          text createError class=c1 color="push.red" text-align="center" role="alert" testId="create-error"
         column padding="28px 16px 12px"
           if picked
             row align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="posting-field"

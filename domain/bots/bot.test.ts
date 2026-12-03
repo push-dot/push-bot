@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type * as C from '../../data/api/contract/bot-contract'
 import { keepHangulWords } from '../text'
-import { botRow, homeView, mascotOf, menuOf, pollMsOf, rowTime, toBot, toBots } from './bot'
+import { botRow, homeView, mascotOf, pollMsOf, rowTime, toBot, toBots } from './bot'
 
 const NOW = new Date('2026-12-03T12:00:00')
 const dto = (over: Partial<C.Bot> = {}): C.Bot => ({
@@ -93,17 +93,5 @@ describe('list', () => {
     expect(pollMsOf(toBots([dto()]))).toBeNull()
     expect(pollMsOf(toBots([dto({ activity: { phase: 'thinking', since, label: null } })]))).toBe(3000)
     expect(pollMsOf(toBots([dto({ activity: { phase: 'waiting', since, for: 'answer', cardId: 'c', cardTitle: 't', expiresAt: null } })]))).toBeNull()
-  })
-})
-
-describe('menu', () => {
-  test('a company bot has five items, mute flips its label, delete is destructive', () => {
-    const items = menuOf('company', true)
-    expect(items.map((i) => i.key)).toEqual(['profile', 'find', 'read', 'mute', 'delete'])
-    expect(items.find((i) => i.key === 'mute')?.label).toBe('알림 켜기')
-    expect(items.find((i) => i.key === 'delete')?.destructive).toBe(true)
-  })
-  test('the Push Bot can only find and mark read', () => {
-    expect(menuOf('push', false).map((i) => i.key)).toEqual(['find', 'read'])
   })
 })

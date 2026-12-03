@@ -40,6 +40,8 @@ component SignedOutScreen
   state endsAt = 0
   state now = 0
   state blocked = false
+  // A resend the server held back (cooldown): the blocked screen counts down to when it may go out.
+  state held = false
   state otpError = ""
   state notice = ""
   state age14 = false
@@ -91,6 +93,7 @@ component SignedOutScreen
         now = performanceNow()
         if r.ok
           endsAt = performanceNow() + r.retryAfterSec * 1000
+          held = false
           code = ""
           otpError = ""
           blocked = false
@@ -98,6 +101,7 @@ component SignedOutScreen
         else if r.kind == "cooldown"
           // The last code is still good and no new one went out: keep the screen as it was.
           endsAt = performanceNow() + r.retryAfterSec * 1000
+          held = true
           page = "otp"
         else
           notice = r.message
@@ -109,6 +113,7 @@ component SignedOutScreen
     code = ""
     otpError = ""
     blocked = false
+    held = false
   action editCode(v: string)
     let next = digitsOf(v).slice(0, 6)
     otpError = next.length == 6 and next != code ? "" : otpError
@@ -291,6 +296,11 @@ component SignedOutScreen
             row gap=8 margin-top=28 opacity=0.5
               for i in range(6) key=i
                 row flex=1 height=60 border-radius=20 background-color="push.bg2" border="2px solid transparent"
+            // fo-mobile lets a blocked code ask at once; when the server holds that ask back, say how long.
+            if held and remaining > 0
+              text `${countdownOf(remaining)} 후에 다시 받을 수 있어요` class=c1 font-weight=600 color="push.t2" font-variant-numeric="tabular-nums" margin-top=16 testId="otp-countdown"
+            else if notice != ""
+              text notice class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
           else
             text "인증번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-otp"
             text class=b2 color="push.t2" margin-top=8

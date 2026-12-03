@@ -128,7 +128,8 @@ component MeProfileForm
   resource profile = meProfile() as shape MeProfile else empty()
   mutation saved as shape Reply refreshes profile
   derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 20, case none => false }
-  derive canSave = (section == "basic" ? nameDraft.trim() != "" and nameDraft.trim().length <= 20 and headlineDraft.length <= 40 and yearsOk : section == "intro" ? introDraft.length <= 500 : true) and not pending(saved)
+  // A headline the Bot wrote past 40 (push-be takes 120) stays savable as it is, so 연차 can still be changed; typing more is capped by the input.
+  derive canSave = (section == "basic" ? nameDraft.trim() != "" and (nameDraft.trim().length <= 20 or nameDraft == name) and (headlineDraft.length <= 40 or headlineDraft == headline) and yearsOk : section == "intro" ? (introDraft.length <= 500 or introDraft == intro) : true) and not pending(saved)
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action editName(v: string)
     nameDraft = v
@@ -178,7 +179,7 @@ component MeCareerForm
   state added = 0
   resource profile = meProfile() as shape MeProfile else empty()
   mutation saved as shape Reply refreshes profile
-  derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or it.start.trim() == "" or (not it.current and it.end.trim() == "")).length == 0
+  derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or (it.start.trim() == "" and it.key.startsWith("new-")) or (not it.current and it.end.trim() == "")).length == 0
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action editCompany(i: number, v: string)
     items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=v, role=it.role, start=it.start, end=it.end, current=it.current, description=it.description) : it)

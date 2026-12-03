@@ -329,4 +329,14 @@ test "a blocked code can ask for a new one at once (fo-mobile), and a resend the
   clock data
   expect tree has "title-blocked"
   expect tree missing "title-otp"
+  expect tree has "otp-countdown"
   expect sent sendCode times == 2
+
+test "a send past the daily limit says so on the number screen and stays there"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "daily", "details": {"retryAfterSec": 80000}}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  expect tree has "phone-error"
+  expect tree missing "title-otp"

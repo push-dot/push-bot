@@ -239,6 +239,16 @@ describe('entry phone login', () => {
     expect(await entry.sendCode('+821012345678')).toMatchObject({ ok: false, kind: 'cooldown', retryAfterSec: 30 })
   })
 
+  test('a send past the daily limit is a refusal with words, not a cooldown', async () => {
+    const { entry } = setup(router({ 'POST /auth/phone/send': () => error(429, 'RATE_LIMITED', 'daily', { retryAfterSec: 80000 }) }), {})
+    expect(await entry.sendCode('+821012345678')).toMatchObject({
+      ok: false,
+      kind: 'send-limit',
+      message: '인증번호를 너무 많이 받았어요. 잠시 뒤에 다시 시도해 주세요.',
+      retryAfterSec: 0,
+    })
+  })
+
   test('a right code saves the session; a wrong or expired one says so in the fo-mobile words', async () => {
     const good = setup(
       router({

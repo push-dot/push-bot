@@ -2,7 +2,8 @@ import type { BillingSource, VerifyBody } from '../../domain/billing'
 import type { BotAccess } from '../../domain/bot-access'
 import type { Consent } from '../../domain/consent'
 import { DomainError } from '../../domain/errors'
-import { type PlanKey, toE164 } from '../../domain/me'
+import type { Career, PlanKey } from '../../domain/me'
+import { toE164 } from '../../domain/me'
 import { type Session, sessionOf } from '../../domain/session'
 import type { SessionStore } from '../auth/session-store'
 import type { ApiClient } from './client'
@@ -10,7 +11,6 @@ import type { ApiClient } from './client'
 export type Tone = 'as_is' | 'professional' | 'confident' | 'concise' | 'technical' | 'friendly'
 export type AccessModeKey = 'ALWAYS_ASK' | 'AUTO' | 'BYPASS'
 
-export type Career = { company: string; role: string; startedOn: string | null; endedOn: string | null; description: string }
 export type Profile = {
   userId: string
   displayName: string
@@ -96,5 +96,3 @@ export const createMeApi = ({ api, sessions, now }: MeApiDeps) => {
 }
 
 export type MeApi = ReturnType<typeof createMeApi>
-
-export const isReauthRequired = (error: unknown) => error instanceof DomainError && error.failure.code === 'REAUTH_REQUIRED'
