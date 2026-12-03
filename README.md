@@ -23,6 +23,7 @@ bun run check                           # app.contract.d.ts 만들기, 타입 �
 - Exact는 커밋마다 따로 받아요(`~/.cache/push-bot/exact/<커밋>`). 같은 커밋을 쓰는 worktree는 한 디렉터리를 같이 쓰고, 다른 커밋은 다른 디렉터리를 써요. 받는 동안에는 `~/.cache/push-bot/exact/.lock` 잠금을 걸어서 여러 worktree가 동시에 `install` 해도 한 번만 받아요. 한 worktree가 `bump` 해도 다른 worktree의 링크는 그대로예요.
 - `EXACT_HOME` 으로 받을 위치를, `EXACT_REPO` 로 받아 올 저장소(로컬 미러 등)를 바꿀 수 있어요. 고정 커밋이 바뀐 브랜치로 옮겼으면 `install` 을 다시 실행하세요.
 - macOS에서 `contract` 명령이 처음 컴파일러를 빌드할 때 Xcode 라이선스 동의가 없으면 링크 단계에서 멈춰요. `sudo xcodebuild -license accept` 를 한 번 실행하세요.
+- iOS 시뮬레이터: `bun .exact/checkout/scripts/exact.mjs setup` 이 iOS 타깃과 Hermes 번들을 받아요(`setup --platform ios` 는 확인만 해요). `setup --check --platform ios` 가 모두 `ok` 면 `bun exact.mjs ios --run` 으로 빌드하고 띄워요. Homebrew `cargo` 가 rustup 보다 PATH 앞에 있으면 Rust가 `MISSING` 으로 나오니 `export PATH=~/.cargo/bin:$PATH` 를 먼저 해요. 첫 빌드는 5분쯤, 그 뒤 Contract·TS만 바뀌면 몇 초예요.
 - 서버는 `PUSH_BOT_API_ORIGIN` 으로 골라요. 값이 없으면 staging(`https://push-be-staging.youngjoon568.workers.dev`)이고, production 빌드는 `PUSH_BOT_API_ORIGIN=https://push-be.youngjoon568.workers.dev` 를 환경이나 `.env.local` 에 적어요. 이 값 하나가 API 주소(`<origin>/api/v1`)와 `net.fetch` grant 를 함께 정해서, staging 빌드는 production에 닿지 않아요. 빌드할 때 값이 앱에 들어가므로 시크릿은 넣지 마세요.
 
 ## 구조
