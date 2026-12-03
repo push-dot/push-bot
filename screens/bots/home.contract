@@ -2,6 +2,7 @@ use h3, b1, b2, c1, c2 from "../../theme/tokens.contract"
 use Toast from "../../components/toast.contract"
 use Mascot from "../../components/mascot.contract"
 use BotRowView, BotsData, NotificationsData, Reply from "./shapes.contract"
+use keepWords from "../../components/text.contract"
 
 shape SearchBotView
   row: BotRowView
@@ -46,7 +47,7 @@ component BotRow
           text row.name flex=1 min-width=0 color="push.t1" font-weight=700 font-size="1rem" line-height="1.375rem" letter-spacing=-0.32 white-space="nowrap" text-overflow="ellipsis"
           text row.time color="push.t3" class=c2
         if row.line != ""
-          text row.line color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.28 line-clamp=2
+          text row.line color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 line-clamp=2
 
 component BotsHome
   props
@@ -136,27 +137,29 @@ component BotsHome
       if searching
         scroll flex=1 min-height=0 testId="search-results"
           if found.botTitle != ""
-            text found.botTitle color="push.t3" font-weight=700 font-size="0.8125rem" line-height="1.125rem" padding="6px 20px 4px"
+            text found.botTitle color="push.t3" font-weight=700 font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 padding="6px 20px 4px"
           for s in found.bots key=s.row.id
             BotRow(row=s.row, aim=aim, index=99, still=true)
           if found.messageTitle != ""
-            text found.messageTitle color="push.t3" font-weight=700 font-size="0.8125rem" line-height="1.125rem" padding="14px 20px 4px"
+            text found.messageTitle color="push.t3" font-weight=700 font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 padding="14px 20px 4px"
           for m in found.messages key=m.messageId
             link appearance="none" color="push.t1" text-align="left" href=path("chat", m.botId) aria-label=m.a11y testId=`message-${m.messageId}` display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=56
-              Mascot(size=52, state="idle", body=m.body, foldDark=m.foldDark, foldLight=m.foldLight, unread=false, move=false, delay=0)
+              Mascot(size=52, state=(m.done ? "done" : "idle"), body=m.body, foldDark=m.foldDark, foldLight=m.foldLight, unread=false, move=m.done, delay=0)
               column flex=1 min-width=0 gap=3
-                text m.name color="push.t1" font-weight=700 font-size="1rem" line-height="1.375rem"
-                text m.snippet color="push.t3" font-size="0.875rem" line-height="1.25rem" line-clamp=2
+                row align-items="center" gap=7
+                  text m.name flex=1 min-width=0 color="push.t1" font-weight=700 font-size="1rem" line-height="1.375rem" letter-spacing=-0.32 white-space="nowrap" text-overflow="ellipsis"
+                  text m.time color="push.t3" class=c2
+                text m.snippet color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 line-clamp=2
           if found.empty and q != ""
-            text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 32px" testId="search-empty"
+            text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-empty"
           if q == ""
-            text "Bot 이름이나 대화 내용으로 찾아보세요" color="push.t3" class=b2 text-align="center" padding="40px 32px" testId="search-hint"
+            text keepWords("Bot 이름이나 대화 내용으로 찾아보세요") color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-hint"
       else
         scroll refresh=reload refreshing=(pending(data) and data.pollMs == 0) flex=1 min-height=0 testId="bots-list"
           if data.failed
             column align-items="center" gap=8 padding="48px 36px" role="alert" testId="home-error"
               text "Bot 목록을 불러오지 못했어요" class=h3 text-align="center"
-              text "인터넷 연결을 확인하고 다시 시도해 주세요." color="push.t3" class=b2 text-align="center"
+              text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") color="push.t3" class=b2 text-align="center"
               button press=reload testId="retry"
                 text "다시 시도"
           else if not data.loaded

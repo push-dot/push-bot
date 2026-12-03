@@ -61,7 +61,8 @@ test "a memory is opened, fixed and saved; clearing all asks first"
   tap "me-memories"
   clock settle
   clock data
-  expect text "memory-0" == "서울 근무를 원해요방금"
+  // The line holds U+2060 word joiners between Korean letters (keepHangulWords / keepWords).
+  expect text "memory-0" == "서⁠울 근⁠무⁠를 원⁠해⁠요방금"
   tap "memory-0"
   expect tree has "memory-input"
   expect disabled "memory-save"
@@ -237,7 +238,8 @@ test "settings: 약관 및 정책 is one screen with a tab for each document"
   expect text "terms-article-0" == "제1조 (목적)"
   tap "legal-tab-privacyPolicy"
   clock data
-  expect text "terms-block-0" == "Push 서비스의 운영자(이하 \"운영자\")는 「개인정보 보호법」 제30조에 따라, 이용자의 개인정보를 어떻게 처리하고 보호하는지와 이용자가 권리를 어떻게 행사하는지 알리려고 이 처리방침을 공개합니다. 이 처리방침에서 쓰는 \"이용자\", \"서비스\", \"Bot\" 같은 말의 뜻은 서비스 이용약관과 같습니다."
+  // The text holds U+2060 word joiners between Korean letters (domain/text.ts keepHangulWords).
+  expect text "terms-block-0" == "Push 서⁠비⁠스⁠의 운⁠영⁠자⁠(⁠이⁠하 \"⁠운⁠영⁠자⁠\")⁠는 「⁠개⁠인⁠정⁠보 보⁠호⁠법⁠」 제⁠30⁠조⁠에 따⁠라⁠, 이⁠용⁠자⁠의 개⁠인⁠정⁠보⁠를 어⁠떻⁠게 처⁠리⁠하⁠고 보⁠호⁠하⁠는⁠지⁠와 이⁠용⁠자⁠가 권⁠리⁠를 어⁠떻⁠게 행⁠사⁠하⁠는⁠지 알⁠리⁠려⁠고 이 처⁠리⁠방⁠침⁠을 공⁠개⁠합⁠니⁠다⁠. 이 처⁠리⁠방⁠침⁠에⁠서 쓰⁠는 \"⁠이⁠용⁠자⁠\", \"⁠서⁠비⁠스⁠\", \"Bot\" 같⁠은 말⁠의 뜻⁠은 서⁠비⁠스 이⁠용⁠약⁠관⁠과 같⁠습⁠니⁠다⁠."
   tap "legal-tab-termsOfService"
   clock data
   expect text "terms-article-0" == "제1조 (목적)"

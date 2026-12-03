@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { SESSION_SECRET } from '../data/auth/session-store'
 import { createServices } from '../data/services'
+import { keepHangulWords } from '../domain/text'
 import { createBotSources } from '../screens/bots/sources'
 import { fakeServer, json, memoryStore, type Route } from './fakes'
 
@@ -129,6 +130,7 @@ describe('bot sources', () => {
         })
       }
       if (url.includes('/bots/link-preview')) return json(200, { data: { status: 'not_a_posting' } })
+      if (url.endsWith('/bots')) return json(200, { data: [bot()] })
       return json(200, {
         data: [{ id: 'p1', company: '토스', title: '서버', deadline: null, careerMin: 0, careerMax: null }],
         page: { nextCursor: null, hasMore: false },
@@ -136,9 +138,38 @@ describe('bot sources', () => {
     })
     const found = await sources.botSearch('토스')
     expect(found).toMatchObject({ botTitle: 'Bot 1', messageTitle: '대화 1', empty: false })
-    expect(found.messages[0]).toMatchObject({ botId: 'b1', messageId: 'm1', snippet: '면접' })
+    expect(found.messages[0]).toMatchObject({ botId: 'b1', messageId: 'm1', snippet: keepHangulWords('면접') })
     expect(await sources.newSearch('https://x.com/a')).toMatchObject({ isLink: true, linkStatus: 'notAPosting' })
     expect(await sources.newSearch('토스')).toMatchObject({ isLink: false, rows: [{ postingId: 'p1' }] })
-    expect(sent(calls).map((c) => c.split('?')[0])).toEqual(['GET /bots/search', 'POST /bots/link-preview', 'GET /postings'])
+    expect(sent(calls).map((c) => c.split('?')[0])).toEqual(['GET /bots/search', 'GET /bots', 'POST /bots/link-preview', 'GET /postings'])
+  })
+
+  test('a message hit is done while its Bot is unread, and not once it is read, without the home list read first', async () => {
+    let unread = true
+    const working = { phase: 'working', since: '2026-12-03T11:59:00', label: '찾는 중' }
+    const { sources } = setup(({ url }) => {
+      if (url.includes('/bots/search')) {
+        return json(200, {
+          data: {
+            bots: [],
+            botTotal: 0,
+            messages: [
+              {
+                bot: { id: 'b1', kind: 'company', displayName: '토스', color: 'violet' },
+                messageId: 'm1',
+                at: '2026-12-03T11:30:00',
+                role: 'ASSISTANT',
+                snippet: '마감',
+              },
+            ],
+            messageTotal: 1,
+          },
+        })
+      }
+      return json(200, { data: [bot({ unread, activity: working })] })
+    })
+    expect((await sources.botSearch('마감')).messages).toMatchObject([{ done: true, time: '30분 전', a11y: '토스 Bot, 마감, 30분 전' }])
+    unread = false
+    expect((await sources.botSearch('마감')).messages).toMatchObject([{ done: false }])
   })
 })

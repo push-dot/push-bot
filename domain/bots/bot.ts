@@ -1,4 +1,5 @@
 import type * as C from '../../data/api/contract/bot-contract'
+import { keepHangulWords } from '../text'
 import {
   FAILED_LINE,
   HOME_MENU,
@@ -153,7 +154,7 @@ export const botRow = (bot: Bot, now: Date): BotRow => {
     unreadDot: mascot === 'done',
     readMascot,
     readA11y: a11yOf(bot, readMascot, line, time),
-    line,
+    line: keepHangulWords(line),
     time,
     a11y: a11yOf(bot, mascot, line, time),
     muted: bot.muted,

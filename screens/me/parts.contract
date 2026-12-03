@@ -9,6 +9,7 @@ use c2 from "../../theme/tokens.contract"
 use radiusCard from "../../theme/tokens.contract"
 use button from "../../theme/tokens.contract"
 use Toast from "../../components/toast.contract"
+use Chevron from "../../components/chevron.contract"
 
 // The page frame of a pushed route (fo-mobile PageModal): a glass back button, the title centred between it and a spacer of its
 // width, over a scroll of 20px-gutter content. The route has no native bar (`navigationBar="none"` in app.contract).
@@ -31,16 +32,6 @@ component MePage
       scroll flex=1 min-height=0
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           children
-
-// The row-end arrow (fo-mobile Icon "chev": a 16 or 18 box, 2.2 stroke on a 24 grid, so 2.2/24 = 0.092 em, computed from fo's
-// SVG). `font-weight=300` is an estimate: the SF Symbol's regular weight was not measured, and the thin side is only the
-// direction fo's line points to. Confirm the weight on iOS.
-component MeChevron
-  props
-    size: number
-    color: string
-  view
-    image "symbol:forward-chevron" font-size=size font-weight=300 color=color aria-hidden=true
 
 // A rounded group of rows (fo-mobile SettingsGroup): bg2 card, 16px side padding.
 component MeGroup
@@ -81,7 +72,7 @@ component MeRow
         text label flex=1 class=b1 font-weight=(bold ? 700 : 400) color="push.t1"
         if value != ""
           text value color="push.t2" class=b2
-        MeChevron(size=16, color="push.t3")
+        Chevron(size=16, color="push.t3")
 
 // A row that only shows a value.
 component MeInfoRow
@@ -137,7 +128,7 @@ component MePick
         if shown != ""
           text shown color="push.t2" class=b2
         if chevron
-          MeChevron(size=16, color="push.t3")
+          Chevron(size=16, color="push.t3")
         else
           image "symbol:chooser" color="push.t3" font-size=14 aria-hidden=true
       column id=menuId popover="auto" role="menu" aria-label=title

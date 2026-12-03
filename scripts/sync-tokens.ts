@@ -165,8 +165,11 @@ export const formaBody = (tokens: DesignTokens, mobileSource: string) => {
 
 const round = (value: number) => Math.round(value * 100) / 100
 
+// fo-mobile Text tightens iOS text under 16px by 0.0015em per px below 16 (src/shared/components/text-words.ts boardTracking).
+export const tracking = (fontSize: number, em: number) => round(fontSize * em - (fontSize < 16 ? 0.0015 * (16 - fontSize) * fontSize : 0))
+
 const typeStyle = (name: string, fontSize: number, lineHeight: number, t: Type) =>
-  `style ${name}\n  font-size=${fontSize} line-height="${lineHeight}px" font-weight=${t.fontWeight} letter-spacing=${round(fontSize * t.letterSpacing)}\n`
+  `style ${name}\n  font-size=${fontSize} line-height="${lineHeight}px" font-weight=${t.fontWeight} letter-spacing=${tracking(fontSize, t.letterSpacing)}\n`
 
 export const stylesBody = (tokens: DesignTokens) => {
   const type = Object.entries(tokens.typography).map(([name, t]) => typeStyle(name, t.fontSize, t.lineHeight, t))

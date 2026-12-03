@@ -1,5 +1,6 @@
 import type * as C from '../../data/api/contract/bot-contract'
 import type { PostingWire } from '../../data/api/wire'
+import { keepHangulWords } from '../text'
 import { dayOf } from './bot'
 import { EN_DASH, PLAN_ORDER, T } from './copy'
 
@@ -40,7 +41,7 @@ export const postingRow = (p: Pick<PostingWire, 'id' | 'company' | 'title' | 'de
   company: p.company,
   title: p.title,
   meta: postingMeta({ deadline: dayOf(p.deadline), careerMin: p.careerMin, careerMax: p.careerMax }),
-  line: lineOf(p.company, p.title),
+  line: keepHangulWords(lineOf(p.company, p.title)),
   host: '',
 })
 
@@ -55,7 +56,7 @@ export const linkResult = (dto: C.LinkPreview): LinkResult =>
           company: dto.company,
           title: dto.title,
           meta: postingMeta({ deadline: dayOf(dto.deadline), careerMin: dto.careerMin, careerMax: dto.careerMax, location: dto.location }, true),
-          line: lineOf(dto.company, dto.title),
+          line: keepHangulWords(lineOf(dto.company, dto.title)),
           host: dto.host,
         },
       }
@@ -67,8 +68,8 @@ export type LimitCopy = { title: string; body: string; rows: LimitRow[] }
 const countLabel = (max: number | null) => (max === null ? T.unlimited : `${max}${T.count}`)
 
 export const limitCopy = (limit: C.BotLimit): LimitCopy => ({
-  title: limit.max === null ? T.limitUnlimitedTitle : `${T.limitTitleHead}${limit.max}${T.limitTitleTail}`,
-  body: limit.max === null ? T.limitUnlimitedBody : `${T.limitBodyHead}${limit.max}${T.limitBodyTail}`,
+  title: keepHangulWords(limit.max === null ? T.limitUnlimitedTitle : `${T.limitTitleHead}${limit.max}${T.limitTitleTail}`),
+  body: keepHangulWords(limit.max === null ? T.limitUnlimitedBody : `${T.limitBodyHead}${limit.max}${T.limitBodyTail}`),
   rows: PLAN_ORDER.map((plan) => ({ plan, value: countLabel(limit.table[plan]), current: plan === limit.plan })),
 })
 

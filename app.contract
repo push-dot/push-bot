@@ -140,7 +140,8 @@ component PushBot
   action openInTab(url: string)
     nav = open(back(nav), url)
   view
-    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column"
+    // The page colour under a transparent system bar too: without it dark Bot home shows a black band above its header.
+    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
       if access.kind == "admitted"
         PushDevice()
         PurchaseRecovery()

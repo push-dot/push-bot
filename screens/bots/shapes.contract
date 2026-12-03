@@ -15,6 +15,13 @@ shape BotRowView
   foldDark: string
   foldLight: string
 
+shape LimitTitle
+  id: string
+  title: string
+
+shape LimitTitles
+  rows: LimitTitle[]
+
 shape LimitRowView
   plan: string
   value: string

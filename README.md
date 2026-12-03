@@ -51,7 +51,7 @@ screens/<기능>/
   sources.ts            이 기능의 Contract 소스
   <기능>.test.contract  이 기능의 화면 테스트
   *.contract            화면들
-components/             여러 화면이 쓰는 뷰 (screen-title.contract)
+components/             여러 화면이 쓰는 뷰 (screen-title.contract, chevron.contract 줄 끝 화살표, text.contract keepWords)
   files/                파일 받기·올리기 소스 saveFile, uploadFile. chat·materials·me가 쓰고 screens/materials/sources.ts 가 펼쳐요
   push/                 푸시 기기 등록(PushDevice)과 pushRegister 소스, 화면 테스트
   terms/                약관 본문(documents.json), 조·문단·목록·표로 나누는 blocks.ts·table.ts, TermsDocument·TermsBody 뷰와 termsDocument 소스
@@ -171,7 +171,7 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme
 - `.../stream` 이 아닌 모든 POST 에는 `data/api/client.ts` 가 새 UUID 를 `Idempotency-Key` 로 붙여요. 없으면 push-be 가 400 으로 거절해요. 401 뒤 토큰을 갱신하고 다시 보낼 때는 같은 키를 써요. 메시지 보내기(`POST bots/:id/messages/stream`)에도 보낼 때마다 새 키를 붙여요. 서버는 키 하나에 작업 하나만 넣어서, 전송 계층이 같은 요청을 그대로 다시 보낸 경우만 막아요. 앱은 같은 키로 다시 보내지 않아서, 사람이 다시 보내면 새 실행이 생겨요.
 - Bot 카드가 오는 요청(대화 기록, 두 스트림)에는 `A2UI-Version: 1.0` 을 붙여요. fo-mobile iOS 와 같아요. 헤더가 없으면 서버는 v0.9.1 로 보내요.
 - `pushbot://invite/<code>` 로 열면 코드를 `secret.keep invite` 에 저장하고, 다음 `access` 읽기에서 신청보다 먼저 `POST me/bot-access/redeem` 을 해요. 쓸 수 없는 코드는 버리고 대기 화면에 알려요.
-- 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun scripts/sync-legal.ts --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 아래에 `동의하기` 고정 버튼이 있고 `agree` 를 불러요. 본문은 `components/terms/blocks.ts` 가 조·문단·목록·표로 나눠요) 로 열어요. 마스코트는 `components/mascot.contract` 예요.
+- 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun scripts/sync-legal.ts --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 본문 위에 떠서 위로 흐려지는 `동의하기` 막대가 있고 `agree` 를 불러요. 본문은 `components/terms/blocks.ts` 가 조·문단·목록·표로 나누고, 한글 단어 가운데서 줄이 바뀌지 않게 `domain/text.ts` 가 글자 사이에 U+2060 을 넣어요. 화면에 적은 긴 문장은 `components/text.contract` 의 `keepWords` 로 같은 일을 해요) 로 열어요. 마스코트는 `components/mascot.contract` 예요.
 
 ### 앱 내 구매 (`screens/me/billing.contract`)
 

@@ -3,7 +3,7 @@ import type { BotColor, BotSearch } from '../../data/api/contract/bot-contract'
 import { postingLinks } from '../../data/links'
 import { servicesFor } from '../../data/runtime'
 import type { Services } from '../../data/services'
-import { type BotRow, botRow, dateOf, homeView, pollMsOf, toBot, toBots } from '../../domain/bots/bot'
+import { type BotRow, botRow, dateOf, homeView, pollMsOf, rowTime, toBot, toBots } from '../../domain/bots/bot'
 import { POSTING_SEARCH_LIMIT, T } from '../../domain/bots/copy'
 import { asLink, colorA11y, limitCopy, linkResult, type PostingRow, postingRow } from '../../domain/bots/create'
 import { okReply, type Reply, replyOf } from '../../domain/bots/errors'
@@ -13,6 +13,7 @@ import { BOT_COLORS, paletteOf } from '../../domain/bots/palette'
 import { type AllowedSite, companyNames, type ProfileRow, profileGroups, toProfile } from '../../domain/bots/profile'
 import { type ScheduleDraft, scheduleBody, scheduleRow, scheduleSaveError } from '../../domain/bots/schedules'
 import { DomainError } from '../../domain/errors'
+import { keepHangulWords } from '../../domain/text'
 
 type NotificationRowWithLinks = ReturnType<typeof notificationRows>[number] & { appUrl: string; webUrl: string }
 const NOTIFICATION_LIMIT = 50
@@ -94,27 +95,30 @@ export const createBotSources = (services: Services, now: () => Date) => {
     }
   }
 
-  const searchRows = (data: BotSearch) => ({
+  // `home` is the Bot list read with the search: fo-mobile shows a message hit's mascot as done when its Bot's home row
+  // does (botShowsDone), from the live list, so a Bot read since is not done.
+  const searchRows = (data: BotSearch, home: ReturnType<typeof toBots>) => ({
     bots: data.bots.flatMap((row) => {
       const bot = toBot(row)
-      return bot ? [{ row: botRow(bot, now()), line: row.line }] : []
+      return bot ? [{ row: botRow(bot, now()), line: keepHangulWords(row.line) }] : []
     }),
     messages: data.messages.flatMap((m) => {
       const at = dateOf(m.at)
-      return at
-        ? [
-            {
-              botId: m.bot.id,
-              messageId: m.messageId,
-              name: m.bot.displayName,
-              snippet: m.snippet,
-              time: '',
-              done: false,
-              ...paletteOf(m.bot.kind === 'push' ? 'push' : (m.bot.color ?? 'gray')),
-              a11y: `${m.bot.displayName}${T.botSuffix}, ${m.snippet}`,
-            },
-          ]
-        : []
+      if (!at) return []
+      const time = rowTime(at, now())
+      const bot = home.find((b) => b.id === m.bot.id)
+      return [
+        {
+          botId: m.bot.id,
+          messageId: m.messageId,
+          name: m.bot.displayName,
+          snippet: keepHangulWords(m.snippet),
+          time,
+          done: bot ? botRow(bot, now()).mascot === 'done' : false,
+          ...paletteOf(m.bot.kind === 'push' ? 'push' : (m.bot.color ?? 'gray')),
+          a11y: `${m.bot.displayName}${T.botSuffix}, ${m.snippet}, ${time}`,
+        },
+      ]
     }),
   })
 
@@ -123,8 +127,15 @@ export const createBotSources = (services: Services, now: () => Date) => {
     if (query === '')
       return { loaded: true, failed: false, botTitle: '', messageTitle: '', bots: [], messages: [] as ReturnType<typeof searchRows>['messages'], empty: false }
     try {
-      const data = await api.search(query)
-      const rows = searchRows(data)
+      // The list only colours the mascots: a list that fails leaves every hit not done instead of failing the search.
+      const [data, home] = await Promise.all([
+        api.search(query),
+        api.list().then(
+          (l) => toBots(l.data),
+          () => [],
+        ),
+      ])
+      const rows = searchRows(data, home)
       return {
         loaded: true,
         failed: false,
@@ -195,7 +206,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
         loaded: true,
         failed: false,
         id: bot.id,
-        name: bot.name,
+        name: keepHangulWords(bot.name),
         sub: posting?.title ?? '',
         push: bot.kind === 'push',
         hasPosting: posting !== null,
@@ -214,6 +225,22 @@ export const createBotSources = (services: Services, now: () => Date) => {
       return { ...noProfile, failed: failed(error) }
     }
   }
+
+  // fo-mobile BotLimitRow reads each Bot's profile for its posting title; one that fails keeps just the time.
+  const botLimitTitles = async (ids: string) => ({
+    rows: await Promise.all(
+      ids
+        .split(',')
+        .filter((id) => id !== '')
+        .map(async (id) => ({
+          id,
+          title: await api.get(id).then(
+            (d) => toProfile(d)?.posting?.title ?? '',
+            () => '',
+          ),
+        })),
+    ),
+  })
 
   const botSchedules = async (id: string) => {
     if (id === '') return { loaded: false, failed: false, rows: [] as ReturnType<typeof scheduleRow>[] }
@@ -299,6 +326,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
     botSearch,
     botProfile,
     botSchedules,
+    botLimitTitles,
     newSearch,
     botNotifications,
     patchBot,
@@ -339,6 +367,7 @@ export const botsSources = {
   deleteBot: ([id], store) => botSources(store).deleteBot(id),
   botProfile: ([id], store) => botSources(store).botProfile(id),
   botSchedules: ([id], store) => botSources(store).botSchedules(id),
+  botLimitTitles: ([ids], store) => botSources(store).botLimitTitles(ids),
   newSearch: ([q], store) => botSources(store).newSearch(q),
   createBot: ([postingId, color], store) => botSources(store).createBot(postingId, color),
   revokeSite: ([id, host], store) => botSources(store).revokeSite(id, host),

@@ -4,6 +4,7 @@ use c2 from "../../theme/tokens.contract"
 use radiusCard from "../../theme/tokens.contract"
 use MePage, MeGroup, MeNote, MeButton from "./parts.contract"
 use Reply from "./shapes.contract"
+use keepWords from "../../components/text.contract"
 
 shape MeMemory
   id: string
@@ -80,7 +81,7 @@ component MeMemoriesScreen
                         text "저장" color="push.acText" font-weight=700
                 else
                   button press=edit(m.id, m.text) testId=`memory-${i}` display="flex" flex-direction="column" align-items="flex-start" gap=4 min-height=56 padding="12px 0" justify-content="center"
-                    text m.text class=b1 color="push.t1" text-align="left"
+                    text keepWords(m.text) class=b1 color="push.t1" text-align="left"
                     text m.ago color="push.t3" class=c1
           MeNote(text="눌러서 고치거나 지울 수 있어요.", testId="memories-hint")
         if writeError != ""

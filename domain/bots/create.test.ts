@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { keepHangulWords } from '../text'
 import { asLink, limitCopy, linkResult, postingMeta, postingRow } from './create'
 
 describe('create', () => {
@@ -28,19 +29,21 @@ describe('create', () => {
     })
     expect(found).toEqual({
       status: 'found',
-      row: { postingId: 'p', company: '토스', title: '서버', meta: '상시 채용 · 신입 가능 · 서울', line: '토스 · 서버', host: 'toss.im' },
+      row: { postingId: 'p', company: '토스', title: '서버', meta: '상시 채용 · 신입 가능 · 서울', line: keepHangulWords('토스 · 서버'), host: 'toss.im' },
     })
     expect(linkResult({ status: 'not_a_posting' })).toEqual({ status: 'notAPosting' })
     expect(postingRow({ id: 'p', company: '토스', title: '서버', deadline: '2026-12-25', careerMin: 1, careerMax: 3 }).meta).toBe('마감 12월 25일 · 경력 1–3년')
   })
   test('the limit view marks the current plan and says unlimited', () => {
     const copy = limitCopy({ plan: 'PRO', max: 10, used: 10, table: { FREE: 3, PRO: 10, ULTRA: null } })
-    expect(copy.title).toBe('Bot을 10개까지 만들 수 있어요')
+    expect(copy.title).toBe(keepHangulWords('Bot을 10개까지 만들 수 있어요'))
     expect(copy.rows).toEqual([
       { plan: 'FREE', value: '3개', current: false },
       { plan: 'PRO', value: '10개', current: true },
       { plan: 'ULTRA', value: '무제한', current: false },
     ])
-    expect(limitCopy({ plan: 'ULTRA', max: null, used: 1, table: { FREE: 3, PRO: 10, ULTRA: null } }).title).toBe('Bot을 무제한으로 만들 수 있어요')
+    expect(limitCopy({ plan: 'ULTRA', max: null, used: 1, table: { FREE: 3, PRO: 10, ULTRA: null } }).title).toBe(
+      keepHangulWords('Bot을 무제한으로 만들 수 있어요'),
+    )
   })
 })

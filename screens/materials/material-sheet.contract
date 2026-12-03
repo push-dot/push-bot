@@ -1,4 +1,5 @@
 use h3, b2, c1, radiusPill, radiusCard from "../../theme/tokens.contract"
+use keepWords from "../../components/text.contract"
 
 shape Fact
   label: string
@@ -51,7 +52,7 @@ component MaterialSheet
           for f in detail.facts key=f.label
             row gap=12
               text f.label class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 color="push.t3" width=72
-              text f.value class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 flex=1 min-width=0
+              text keepWords(f.value) class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 flex=1 min-width=0
         row gap=8
           if kind == "file" or kind == "document"
             // The doc opens in the viewer in place of this sheet (fo-mobile OPEN_LABEL, 서류로 들어가기).
