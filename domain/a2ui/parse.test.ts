@@ -3,7 +3,7 @@ import { FIXTURE_NAMES, fixture, rawFixture } from '../../tests/a2ui-fixtures'
 import { A2UI_VERSIONS } from './constants'
 import { resolveString, resolveTodoItems } from './data-model'
 import { parseFrame, walk } from './parse'
-import { CATALOG_TYPES } from './registry'
+import { COMPONENT_REGISTRY } from './registry'
 import type { A2uiNode, NodeOf } from './types'
 
 const nodes = (name: string, version: (typeof A2UI_VERSIONS)[number] = 'v0.9.1') => [...walk(fixture(name, version).root)]
@@ -33,8 +33,9 @@ const rootOf = (components: unknown[]) => {
 }
 
 test('the catalog registry covers the 25 catalog components, plus Unsupported as the 26th node type', () => {
-  expect(CATALOG_TYPES).toHaveLength(25)
-  expect(new Set(CATALOG_TYPES).has('Unsupported' as never)).toBe(false)
+  const types = Object.keys(COMPONENT_REGISTRY)
+  expect(types).toHaveLength(25)
+  expect(types).not.toContain('Unsupported')
 })
 
 test('every fixture of both versions parses into a tree with no fallback node, keeping the frame kind and version', () => {

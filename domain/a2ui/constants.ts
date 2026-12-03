@@ -5,8 +5,6 @@ export const A2UI_VERSIONS = ['1.0', 'v0.9.1'] as const satisfies readonly A2uiV
 
 export const A2UI_CARD_KINDS = ['approval', 'choice', 'plan', 'paper', 'todo', 'diff', 'fit', 'result'] as const satisfies readonly A2uiKind[]
 
-export const A2UI_ANSWERABLE_KINDS = ['approval', 'choice'] as const satisfies readonly A2uiKind[]
-
 export const A2UI_BINDING_KEY = { '1.0': '@path', 'v0.9.1': 'path' } as const
 
 export const A2UI_ROOT_ID = 'root'
@@ -103,6 +101,63 @@ export const A2UI_ICON_SYMBOLS: Readonly<Record<string, string>> = {
   visibility: 'eye',
   visibilityOff: 'eye.slash',
   warning: 'exclamationmark.triangle',
+}
+
+/** What VoiceOver says for each icon: an icon-only Button is named by it, never by its English key. */
+export const A2UI_ICON_NAMES: Readonly<Record<string, string>> = {
+  accountCircle: '계정',
+  add: '추가',
+  arrowBack: '뒤로',
+  arrowForward: '앞으로',
+  arrowUpward: '위로',
+  arrowDownward: '아래로',
+  attachFile: '파일 첨부',
+  calendarToday: '달력',
+  call: '전화',
+  camera: '카메라',
+  check: '확인',
+  close: '닫기',
+  delete: '삭제',
+  download: '내려받기',
+  edit: '편집',
+  event: '일정',
+  error: '오류',
+  favorite: '좋아요',
+  favoriteOff: '좋아요 취소',
+  folder: '폴더',
+  help: '도움말',
+  home: '홈',
+  info: '정보',
+  locationOn: '위치',
+  lock: '잠금',
+  lockOpen: '잠금 해제',
+  mail: '메일',
+  menu: '메뉴',
+  moreVert: '더 보기',
+  moreHoriz: '더 보기',
+  notifications: '알림',
+  notificationsOff: '알림 끄기',
+  pause: '일시 정지',
+  payment: '결제',
+  person: '사람',
+  phone: '전화',
+  photo: '사진',
+  play: '재생',
+  print: '인쇄',
+  priorityHigh: '중요',
+  refresh: '새로 고침',
+  search: '검색',
+  send: '보내기',
+  settings: '설정',
+  share: '공유',
+  shoppingCart: '장바구니',
+  star: '별표',
+  starOff: '별표 해제',
+  stop: '정지',
+  upload: '올리기',
+  visibility: '보기',
+  visibilityOff: '숨기기',
+  warning: '경고',
 }
 
 // Where a card's Image, Video and AudioPlayer may load from: push-be's hosts. A local push-be is left out on purpose: a

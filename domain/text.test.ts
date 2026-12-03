@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { keepHangulWords, keepPartsWhole, WORD_JOINER, withoutJoiners } from './text'
+import { keepHangulWords, keepPartsWhole, WORD_JOINER } from './text'
 
 test('a Korean word breaks only at its spaces', () => {
   expect(keepHangulWords('이용 절차를 정합니다.')).toBe(['이', '용 절', '차', '를 정', '합', '니', '다', '.'].join(WORD_JOINER))
@@ -20,5 +20,11 @@ test('runs side by side are joined across their edges, and dropping the joiners 
   const parts = keepPartsWhole(['토스', '가 ', '맞', '아요'])
   expect(parts).toEqual([`토${J}스`, `${J}가 `, '맞', `${J}아${J}요`])
   expect(parts.join('')).toBe(keepHangulWords('토스가 맞아요'))
-  expect(withoutJoiners(parts.join(''))).toBe('토스가 맞아요')
+  expect(parts.join('').replaceAll(WORD_JOINER, '')).toBe('토스가 맞아요')
+})
+
+// components/text.contract keepWords copies this rule for words a view writes; screens/chat/attach.test.contract
+// expects this same output from it, so the two cannot drift apart unnoticed.
+test('a decomposed Hangul name (as iOS Files gives it) is joined letter to letter too', () => {
+  expect(keepHangulWords('이력서 ㅋ v2'.normalize('NFD'))).toBe('ᄋ⁠ᅵ⁠ᄅ⁠ᅧ⁠ᆨ⁠ᄉ⁠ᅥ ㅋ v2')
 })

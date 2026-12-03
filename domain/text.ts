@@ -29,6 +29,3 @@ export const keepPartsWhole = (parts: readonly string[]) => {
     return out
   })
 }
-
-/** The text a joined string stands for, for anything read rather than drawn (a copy, a comparison). */
-export const withoutJoiners = (text: string) => text.replaceAll(WORD_JOINER, '')

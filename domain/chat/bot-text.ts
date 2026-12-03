@@ -108,15 +108,11 @@ export const splitBotText = (text: string): Block[] => {
   return blocks
 }
 
-/** Every visible character of a reply, without Markdown marks: what find and a screen reader read. */
-export const plainOf = (text: string) =>
-  splitBotText(text)
-    .flatMap((b) => [
-      ...b.head,
-      ...b.lines.flatMap((l) => l.parts.map((p) => p.text)),
-      ...b.rows.flatMap((r) => r.cells.flatMap((c) => c.parts.map((p) => p.text))),
-    ])
-    .join(' ')
+const lineText = (line: Line) => line.parts.map((p) => p.text).join('')
+
+/** A reply's words without Markdown marks, line by line and cell by cell: what a screen reader reads for the bubble. */
+export const plainOf = (blocks: readonly Block[]) =>
+  blocks.flatMap((b) => [...b.head, ...b.lines.map(lineText), ...b.rows.flatMap((r) => r.cells.map(lineText))]).join(' ')
 
 /** A line as it is drawn: Korean words kept whole across its runs (domain/text.ts), after the markdown is read. */
 export const keepLineWords = (line: Line): Line => {

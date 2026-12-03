@@ -1,6 +1,8 @@
 // domain/text.ts keepHangulWords for words written in a view: fo-mobile breaks Korean only between words
 // (lineBreakStrategyIOS="hangul-word") and Exact text has no such setting, so letters next to Hangul are joined by
 // U+2060 WORD JOINER, which forbids a break and draws nothing.
-fn isHangul(c: string): bool = (c >= "가" and c <= "힣") or (c >= "ㄱ" and c <= "ㅣ")
-fn joins(a: string, b: string): bool = a.trim() != "" and b.trim() != "" and (isHangul(a) or isHangul(b))
+// The same letters and rule as domain/text.ts (Hangul syllables, both jamo blocks so a decomposed file name too, and no
+// second joiner beside one already there); domain/text.test.ts and screens/chat/attach.test.contract pin one output for both.
+fn isHangul(c: string): bool = (c >= "가" and c <= "힣") or (c >= "ᄀ" and c <= "ᇿ") or (c >= "㄰" and c <= "㆏")
+fn joins(a: string, b: string): bool = a.trim() != "" and b.trim() != "" and a != "⁠" and b != "⁠" and (isHangul(a) or isHangul(b))
 fn keepWords(s: string): string = range(s.length).map(i => i > 0 and joins(s.slice(i - 1, i), s.slice(i, i + 1)) ? `⁠${s.slice(i, i + 1)}` : s.slice(i, i + 1)).join("")
