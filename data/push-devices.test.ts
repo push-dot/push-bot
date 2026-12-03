@@ -14,7 +14,7 @@ const answer =
   ({ method }) =>
     json(method === 'DELETE' ? 204 : status, method === 'DELETE' ? undefined : { data: {} })
 
-const setup = (secrets: Record<string, string> = {}, status = 201, route: Route = answer(status)) => {
+const setup = (secrets: Record<string, string> = {}, status = 201, route: Route = answer(status), exchanging: Promise<void> = Promise.resolve()) => {
   const store = memoryStore({ [SESSION_SECRET]: SESSION, ...secrets })
   const server = fakeServer(route)
   const exchanged: string[] = []
@@ -24,6 +24,7 @@ const setup = (secrets: Record<string, string> = {}, status = 201, route: Route 
     fetch: server.fetch,
     now: () => NOW,
     exchangePush: async (s) => {
+      await exchanging
       exchanged.push(s.apple?.deviceToken ?? '')
       return `ExponentPushToken[${s.apple?.deviceToken}]`
     },
@@ -113,5 +114,53 @@ describe('push devices', () => {
     const released = push.release()
     await expect(registered).rejects.toThrow()
     expect(await released).toBe('tok')
+  })
+
+  test('a logout does not wait past its timeout for an Expo exchange that hangs, and that registration posts nothing after it', async () => {
+    let answer = () => {}
+    const exchanging = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    const { push, store, paths } = setup({}, 201, undefined, exchanging)
+    const registered = push.register(apple('aa'))
+    expect(await push.release(10)).toBeNull()
+    answer()
+    expect(await registered).toEqual({ token: '' })
+    expect(paths()).toEqual([])
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
+  })
+
+  test('an account delete during a registration leaves no token behind for the next account', async () => {
+    let land = () => {}
+    const posted = new Promise<void>((resolve) => {
+      land = resolve
+    })
+    const { push, store } = setup({}, 201, async (call) => {
+      await posted
+      return answer(201)(call)
+    })
+    const registered = push.register(apple('aa'))
+    await Promise.resolve()
+    push.forget()
+    land()
+    await registered
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
+  })
+
+  test('a registration whose post outlasts the logout wait removes the row it posted', async () => {
+    let land = () => {}
+    const posted = new Promise<void>((resolve) => {
+      land = resolve
+    })
+    const { push, store, paths } = setup({}, 201, async (call) => {
+      if (call.method === 'POST') await posted
+      return answer(201)(call)
+    })
+    const registered = push.register(apple('aa'))
+    expect(await push.release(10)).toBeNull()
+    land()
+    expect(await registered).toEqual({ token: '' })
+    expect(paths()).toEqual(['POST /me/devices', 'DELETE /me/devices/ExponentPushToken%5Baa%5D'])
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
   })
 })

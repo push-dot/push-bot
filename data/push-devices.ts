@@ -1,5 +1,6 @@
 import type { ExpoPushSubscription } from '@exact/push/expo'
 import type { ApiClient } from './api/client'
+import { SETTLE_TIMEOUT_MS } from './auth/refresher'
 import type { SecretStore } from './auth/session-store'
 
 /** The key this app's registered Expo push token is kept under, so a logout after a relaunch still removes it. */
@@ -22,28 +23,43 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
   // Registrations run one at a time, so a second reads the token the first kept and a rotated row is removed;
   // a logout waits for them, so the row posted is the one release deletes and auth/logout names.
   let registering: Promise<unknown> = Promise.resolve()
+  // A sign-out or an account delete ends the sign-in; a registration it overtook posts no row and keeps no token after it.
+  let signIn = 0
 
-  const send = async (subscription: ExpoPushSubscription | null): Promise<{ token: string }> => {
+  const send = async (subscription: ExpoPushSubscription | null, own: number): Promise<{ token: string }> => {
     const platform = platformOf(subscription)
     if (!subscription || !platform) return { token: '' }
     const token = await exchange(subscription)
+    if (own !== signIn) return { token: '' }
     const old = saved()
     if (old && old !== token) await api.delete(deviceOf(old)).catch(() => undefined)
     await api.post<unknown>('me/devices', { body: { token, platform, app: PUSH_APP } })
+    // A logout that stopped waiting has gone on without this token; its row goes while the session may still hold.
+    if (own !== signIn) {
+      await api.delete(deviceOf(token)).catch(() => undefined)
+      return { token: '' }
+    }
     store.set(PUSH_TOKEN_SECRET, token)
     return { token }
   }
 
   /** Registers the live subscription (fo-mobile usePushRegistration). A rotated token replaces the old row. */
   const register = (subscription: ExpoPushSubscription | null) => {
-    const job = registering.then(() => send(subscription))
+    const own = signIn
+    const job = registering.then(() => send(subscription, own))
     registering = job.catch(() => undefined)
     return job
   }
 
-  /** Sign-out: removes this device's row while the session still holds, and hands the token to auth/logout. */
-  const release = async (): Promise<string | null> => {
-    await registering
+  /**
+   * Sign-out: removes this device's row while the session still holds, and hands the token to auth/logout. It waits for
+   * a registration in flight at most `timeoutMs`: the Expo exchange has no timeout of its own, and a logout must not hang on it.
+   */
+  const release = async (timeoutMs = SETTLE_TIMEOUT_MS): Promise<string | null> => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([registering, new Promise((resolve) => (timer = setTimeout(resolve, timeoutMs)))])
+    clearTimeout(timer)
+    signIn += 1
     const token = saved()
     if (!token) return null
     await api.delete(deviceOf(token)).catch(() => undefined)
@@ -51,7 +67,10 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
     return token
   }
 
-  const forget = () => store.forget(PUSH_TOKEN_SECRET)
+  const forget = () => {
+    signIn += 1
+    store.forget(PUSH_TOKEN_SECRET)
+  }
 
   return { register, release, forget }
 }
