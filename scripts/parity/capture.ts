@@ -8,7 +8,8 @@ import { join } from 'node:path'
 
 export type Frame = { x: number; y: number; width: number; height: number }
 // `layer`: which child of the window the node sits under; a sheet or modal is a later child than the screen behind it.
-export type Node = { label: string; type: string; frame: Frame; leaf: boolean; layer: number }
+// `inBar`: the node is part of the tab bar (a descendant of the group labeled 탭 막대).
+export type Node = { label: string; type: string; frame: Frame; leaf: boolean; layer: number; inBar: boolean }
 type Raw = { AXLabel?: string | null; AXValue?: string | null; title?: string | null; type?: string; frame?: Frame; children?: Raw[] }
 
 export const findAxe = () => {
@@ -35,16 +36,19 @@ const run = (cmd: string, args: string[]) => {
   throw new Error(error)
 }
 
+const TAB_BAR = '탭 막대'
+
 export const flatten = (roots: Raw[]): Node[] => {
   const out: Node[] = []
-  const walk = (n: Raw, path: number[]): boolean => {
-    let labeledBelow = false
-    for (const [i, c] of (n.children ?? []).entries()) labeledBelow = walk(c, [...path, i]) || labeledBelow
+  const walk = (n: Raw, path: number[], inBar: boolean): boolean => {
     const label = (n.AXLabel || n.title || n.AXValue || '').trim()
-    if (label && n.frame) out.push({ label, type: n.type ?? '', frame: n.frame, leaf: !labeledBelow, layer: path[2] ?? 0 })
+    const bar = inBar || label === TAB_BAR
+    let labeledBelow = false
+    for (const [i, c] of (n.children ?? []).entries()) labeledBelow = walk(c, [...path, i], bar) || labeledBelow
+    if (label && n.frame) out.push({ label, type: n.type ?? '', frame: n.frame, leaf: !labeledBelow, layer: path[2] ?? 0, inBar: bar })
     return labeledBelow || label !== ''
   }
-  for (const [i, r] of roots.entries()) walk(r, [i])
+  for (const [i, r] of roots.entries()) walk(r, [i], false)
   return out
 }
 
@@ -76,8 +80,8 @@ export const check = (all: Node[], expect: string[], screen: Frame): Finding[] =
   // the tab bar) cover rows by design and scroll away.
   const isText = (n: Node) => n.type === 'StaticText' || n.type === 'Heading'
   // Rows scroll under the floating tab bar by design: only what sits wholly inside or wholly clear of it counts.
-  const bar = nodes.find((n) => n.label === '탭 막대')?.frame
-  const clearOfBar = (n: Node) => !bar || contains(bar, n.frame) || intersect(bar, n.frame) === 0
+  const bar = nodes.find((n) => n.label === TAB_BAR)?.frame
+  const clearOfBar = (n: Node) => !bar || n.inBar || intersect(bar, n.frame) === 0
   const leaves = nodes.filter(
     (n) => n.leaf && area(n.frame) > 0 && contains(screen, n.frame) && n.type !== 'Slider' && !n.label.startsWith('!, Open debugger') && clearOfBar(n),
   )
@@ -161,7 +165,7 @@ export const runCapture = (screens: CaptureScreen[], apps: App[], out: string, m
       shots: apps.flatMap((app) =>
         modes.map((mode): Shot => {
           const sim = createSim(app.udid)
-          try {
+          const once = (): Shot => {
             sim.relaunch(app.bundle, mode)
             for (const step of screen[app.name] ?? []) sim.tap(step)
             sim.pause(1500)
@@ -169,8 +173,16 @@ export const runCapture = (screens: CaptureScreen[], apps: App[], out: string, m
             const image = join(out, `${screen.key}-${app.name}-${mode}.png`)
             sim.shot(image)
             return { app: app.name, mode, findings: check(nodes, screen.expect ?? [], frame), image }
-          } catch (error) {
-            return { app: app.name, mode, findings: [], error: String(error) }
+          }
+          // A busy machine drops a tap or a tree read now and then: one more try from a fresh launch.
+          try {
+            return once()
+          } catch {
+            try {
+              return once()
+            } catch (error) {
+              return { app: app.name, mode, findings: [], error: String(error) }
+            }
           }
         }),
       ),
