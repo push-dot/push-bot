@@ -93,6 +93,31 @@ describe('compare', () => {
   })
 })
 
+describe('content-box sizes', () => {
+  test('adds padding and border to a number so it meets the border-box fo-mobile value', () => {
+    const c = canonPb({ width: 232, padding: '10px 14px', border: '1px solid', height: 40, 'max-width': 300, 'padding-bottom': 6 })
+    expect(c).toMatchObject({ width: 232 + 28 + 2, height: 40 + 16 + 2, maxWidth: 300 + 28 + 2 })
+  })
+  test('leaves a size alone with no padding or border, and a zero minimum', () => {
+    expect(canonPb({ width: 100, 'min-height': 0, padding: '8px' })).toMatchObject({ width: 116, minHeight: 0 })
+    expect(canonPb({ width: 100, height: 20 })).toEqual({ width: 100, height: 20 })
+  })
+  test('takes a border-box element as it is', () => {
+    expect(canonPb({ width: 38, padding: '3px', 'box-sizing': 'border-box' }).width).toBe(38)
+  })
+  test('keeps a percent or calc with padding unjudged, and a conditional border too', () => {
+    const c = canonPb({ width: '80%', 'max-width': 'calc(100% - 40px)', padding: '0 12px' })
+    expect(c.width).toBeInstanceOf(Raw)
+    expect(c.maxWidth).toBeInstanceOf(Raw)
+    expect(canonPb({ height: 40, border: new Raw('(on ? "2px solid" : "0px solid")') }).height).toBeInstanceOf(Raw)
+    expect(canonPb({ width: '80%' }).width).toBe('80%')
+  })
+  test('a 76 row of 56 content plus 10 padding each side no longer differs from fo-mobile 76', () => {
+    const rows = diff(canonFo({ minHeight: 76, paddingVertical: 10 }), canonPb({ 'min-height': 56, padding: '10px 0' }))
+    expect(rows.find((r) => r.key === 'minHeight')?.verdict).toBe('same')
+  })
+})
+
 describe('capture check', () => {
   const node = (label: string, x: number, y: number, children: object[] = []) => ({
     AXLabel: label,
