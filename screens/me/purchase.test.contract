@@ -85,6 +85,16 @@ test "ALREADY_SUBSCRIBED for the plan billing already holds from push-bot is fin
   expect text "plan-PRO-alert-text" == ""
   expect text "plan-badge-PRO" == "지금 쓰는 중"
 
+test "a 502 while push-be asks Stripe keeps the purchase and says it failed (push-be #492)"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 502 {"error": {"code": "PROVIDER_ERROR", "message": "stripe subscription lookup failed"}}
+  at "/me/plan"
+  clock data
+  tap "plan-upgrade"
+  clock data
+  clock settle
+  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
+
 test "a purchase recovery that fails leaves the tabs working"
   fail source meRecover
   clock data

@@ -77,6 +77,9 @@ describe('createSettler', () => {
     ],
     ['a top-up refused as not valid (a bundle setting answers the same)', refusal(400, 'VALIDATION_ERROR', null, 'purchase is not valid'), PRODUCTS.TOPUP],
     ['a store outage', refusal(502, 'PROVIDER_ERROR'), PRODUCTS.PRO],
+    ['a Stripe lookup that failed (push-be #492)', refusal(502, 'PROVIDER_ERROR', null, 'stripe subscription lookup failed'), PRODUCTS.ULTRA],
+    ['a server error', refusal(500, 'INTERNAL'), PRODUCTS.PRO],
+    ['a gateway timeout', refusal(504, 'HTTP_ERROR'), PRODUCTS.TOPUP],
     ['a missing configuration', refusal(503, 'NOT_CONFIGURED'), PRODUCTS.TOPUP],
   ])('a server-side refusal (%s) stays unfinished for the next settle', async (_, error, itemId) => {
     const { port, finished } = storeOf([item(itemId, 't1')])
