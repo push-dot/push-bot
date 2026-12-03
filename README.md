@@ -23,7 +23,7 @@ bun run check                           # app.contract.d.ts 만들기, 타입 �
 - Exact는 커밋마다 따로 받아요(`~/.cache/push-bot/exact/<커밋>`). 같은 커밋을 쓰는 worktree는 한 디렉터리를 같이 쓰고, 다른 커밋은 다른 디렉터리를 써요. 받는 동안에는 `~/.cache/push-bot/exact/.lock` 잠금을 걸어서 여러 worktree가 동시에 `install` 해도 한 번만 받아요. 한 worktree가 `bump` 해도 다른 worktree의 링크는 그대로예요.
 - `EXACT_HOME` 으로 받을 위치를, `EXACT_REPO` 로 받아 올 저장소(로컬 미러 등)를 바꿀 수 있어요. 고정 커밋이 바뀐 브랜치로 옮겼으면 `install` 을 다시 실행하세요.
 - macOS에서 `contract` 명령이 처음 컴파일러를 빌드할 때 Xcode 라이선스 동의가 없으면 링크 단계에서 멈춰요. `sudo xcodebuild -license accept` 를 한 번 실행하세요.
-- iOS 시뮬레이터: `bun .exact/checkout/scripts/exact.mjs setup` 이 iOS 타깃과 Hermes 번들을 받아요(`setup --platform ios` 는 확인만 해요). `setup --check --platform ios` 가 모두 `ok` 면 `bun exact.mjs ios --run` 으로 빌드하고 띄워요. Homebrew `cargo` 가 rustup 보다 PATH 앞에 있으면 Rust가 `MISSING` 으로 나오니 `export PATH=~/.cargo/bin:$PATH` 를 먼저 해요. 첫 빌드는 5분쯤, 그 뒤 Contract·TS만 바뀌면 몇 초예요.
+- iOS 시뮬레이터: `bun .exact/checkout/scripts/exact.mjs setup` 이 iOS 타깃과 Hermes 번들을 받아요(`setup --platform ios` 는 확인만 해요). `setup --check --platform ios` 가 모두 `ok` 면 `bun exact.mjs ios --run` 으로 빌드하고 띄워요. `bun run setup`, `bun run test:web`, `bun run types` 는 `scripts/exact.ts`(`scripts/lib/rustup.ts`)를 거쳐 rustup의 `cargo` 를 PATH 맨 앞에 두고 실행해서, Homebrew `cargo` 가 앞에 있어도 `rust-toolchain.toml` 의 툴체인으로 빌드해요. rustup이 없으면 설치 안내와 함께 멈춰요. `bun exact.mjs ...` 를 직접 부르는 명령(`ios`, `share` 등)은 이 보호를 거치지 않으니 `bun scripts/exact.ts ios --run` 처럼 부르거나 `export PATH=~/.cargo/bin:$PATH` 를 먼저 해요. 첫 빌드는 5분쯤, 그 뒤 Contract·TS만 바뀌면 몇 초예요.
 - 서버는 `PUSH_BOT_API_ORIGIN` 으로 골라요. 값이 없으면 staging(`https://push-be-staging.youngjoon568.workers.dev`)이고, production 빌드는 `PUSH_BOT_API_ORIGIN=https://push-be.youngjoon568.workers.dev` 를 환경이나 `.env.local` 에 적어요. 이 값 하나가 API 주소(`<origin>/api/v1`)와 `net.fetch` grant 를 함께 정해서, staging 빌드는 production에 닿지 않아요. 빌드할 때 값이 앱에 들어가므로 시크릿은 넣지 마세요.
 
 ## 구조
@@ -94,7 +94,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 2. `screens/<기능>/stack.contract` 의 `<기능>Screens` 에서 `if route == "<라우트>"` 로 그 화면을 그려요. 새 라우트면 같은 파일의 `owns<기능>` 목록에도 넣어요.
 3. 라우트가 아직 없으면 `app.contract` 의 `routes nav` 에서 자기 기능 탭 아래에 한 줄 더해요. 라우트(`chat`, `botProfile`, `newBot`, `companies`, `notifications`, `material`, `profileSection`, `plan`, `usage`, `memory`, `settings`)는 이미 있어요. 매개변수 이름은 `botId`, `kind`, `id`, `section` 만 루트가 넘겨요. 다른 매개변수가 필요하면 루트를 고치기 전에 먼저 알려 주세요.
 4. 서버 데이터가 필요하면 `data/api/<기능>.ts` 에 요청 함수를, 순수 로직은 `domain/<기능>.ts` (파일이 여럿이면 `domain/<기능>/` 폴더와 `index.ts`)에 두고 같은 이름의 `*.test.ts` 로 테스트해요. Contract가 부를 소스는 `screens/<기능>/sources.ts` 의 객체에 더해요. 소스는 `servicesFor(store)` 로 데이터 함수를 부르기만 해요. `app.ts` 는 고치지 않아요. 단, 쓰기를 답보다 먼저 보여 주려면 `screens/<기능>/sources.ts` 가 `<기능>Overlay` 를 내보내고 `app.ts` 의 `overlay` 가 그것을 이어요(Exact 는 `app.ts` 의 `overlay` 만 읽어요). 기능이 둘 이상 overlay 를 가지면 `app.ts` 에서 source 별로 나눠 불러요.
-5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun exact.mjs test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요.
+5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun scripts/exact.ts test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요.
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
 로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}` 로 입장 상태를 정해요(세 필드가 모두 필요해요).
