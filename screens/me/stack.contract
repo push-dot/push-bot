@@ -43,6 +43,6 @@ component MeScreens
       else if route == "terms" and (section == "termsOfService" or section == "privacyPolicy")
         MeLegalScreen(section=section, back=back)
       else if route == "terms"
-        TermsDocument(kind=section, close=back)
+        TermsDocument(kind=section, canAgree=false, close=back, agree=back)
       else
         MeHome(active=active)

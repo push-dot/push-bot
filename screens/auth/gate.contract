@@ -157,16 +157,25 @@ component SignedOutScreen
     viewing = kind
   action closeDoc
     viewing = ""
+  // fo-mobile useAgreeTerm: 동의하기 on a document checks its row and goes back to the form.
+  action agreeDoc
+    if viewing == "termsOfService"
+      service = true
+    else if viewing == "privacyConsent"
+      privacy = true
+    else if viewing == "marketingConsent"
+      marketing = true
+    viewing = ""
   action openPolicy
     viewing = "privacyPolicy"
 
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-signed-out"
       if step == "terms" and viewing != ""
-        TermsDocument(kind=viewing, close=closeDoc)
+        TermsDocument(kind=viewing, canAgree=(viewing != "privacyPolicy"), close=closeDoc, agree=agreeDoc)
       else if step == "terms"
-        header display="flex" align-items="center" padding="8px 16px"
-          button press=leave appearance="none" aria-label="뒤로" testId="terms-back"
+        header display="flex" align-items="center" padding="8px 16px" min-height=60
+          button press=leave appearance="none" aria-label="뒤로" testId="terms-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:back"
         column flex=1 min-height=0 padding="12px 24px 0"
           text "서비스 이용에 동의해 주세요" role="heading" aria-level=1 class=h1 font-size=24 line-height="32px" testId="title-terms"
@@ -177,7 +186,7 @@ component SignedOutScreen
                 image "symbol:checkmark" color="push.onFill" font-size=14
             text "전체 동의" class=b1 font-weight=700
           column padding="8px 16px 0"
-            button press=toggleAge role="checkbox" aria-checked=age14 testId="term-age14" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=24
+            button press=toggleAge role="checkbox" aria-checked=age14 testId="term-age14" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 flex=1
               column width=24 height=24 border-radius=8 align-items="center" justify-content="center" background-color=(age14 ? "push.ac" : "push.bg") border=(age14 ? "0px solid push.ac" : "2px solid push.t3")
                 if age14
                   image "symbol:checkmark" color="push.onFill" font-size=14
@@ -185,36 +194,36 @@ component SignedOutScreen
                 text "필수" class=c1 font-weight=700 color="push.t1"
                 text "만 14세 이상이에요" class=b1 flex=1 text-align="left"
             row align-items="center"
-              button press=toggleService role="checkbox" aria-checked=service testId="term-service" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=24
+              button press=toggleService role="checkbox" aria-checked=service testId="term-service" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 flex=1
                 column width=24 height=24 border-radius=8 align-items="center" justify-content="center" background-color=(service ? "push.ac" : "push.bg") border=(service ? "0px solid push.ac" : "2px solid push.t3")
                   if service
                     image "symbol:checkmark" color="push.onFill" font-size=14
                 row flex=1 min-height=24 align-items="center" gap=8
                   text "필수" class=c1 font-weight=700 color="push.t1"
                   text "서비스 이용약관" class=b1 flex=1 text-align="left"
-              button press=openDoc("termsOfService") appearance="none" aria-label="서비스 이용약관 자세히 보기" testId="open-service" padding=12
-                image "symbol:forward-chevron" color="push.t3"
+              button press=openDoc("termsOfService") appearance="none" aria-label="서비스 이용약관 자세히 보기" testId="open-service" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
+                image "symbol:forward-chevron" color="push.t3" font-size=18
             row align-items="center"
-              button press=togglePrivacy role="checkbox" aria-checked=privacy testId="term-privacy" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=24
+              button press=togglePrivacy role="checkbox" aria-checked=privacy testId="term-privacy" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 flex=1
                 column width=24 height=24 border-radius=8 align-items="center" justify-content="center" background-color=(privacy ? "push.ac" : "push.bg") border=(privacy ? "0px solid push.ac" : "2px solid push.t3")
                   if privacy
                     image "symbol:checkmark" color="push.onFill" font-size=14
                 row flex=1 min-height=24 align-items="center" gap=8
                   text "필수" class=c1 font-weight=700 color="push.t1"
                   text "개인정보 수집·이용" class=b1 flex=1 text-align="left"
-              button press=openDoc("privacyConsent") appearance="none" aria-label="개인정보 수집·이용 자세히 보기" testId="open-privacy" padding=12
-                image "symbol:forward-chevron" color="push.t3"
+              button press=openDoc("privacyConsent") appearance="none" aria-label="개인정보 수집·이용 자세히 보기" testId="open-privacy" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
+                image "symbol:forward-chevron" color="push.t3" font-size=18
             row align-items="center"
-              button press=toggleMarketing role="checkbox" aria-checked=marketing testId="term-marketing" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=24
+              button press=toggleMarketing role="checkbox" aria-checked=marketing testId="term-marketing" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 flex=1
                 column width=24 height=24 border-radius=8 align-items="center" justify-content="center" background-color=(marketing ? "push.ac" : "push.bg") border=(marketing ? "0px solid push.ac" : "2px solid push.t3")
                   if marketing
                     image "symbol:checkmark" color="push.onFill" font-size=14
                 row flex=1 min-height=24 align-items="center" gap=8
                   text "선택" class=c1 font-weight=700 color="push.t3"
                   text "혜택·이벤트 알림 받기" class=b1 flex=1 text-align="left"
-              button press=openDoc("marketingConsent") appearance="none" aria-label="혜택·이벤트 알림 자세히 보기" testId="open-marketing" padding=12
-                image "symbol:forward-chevron" color="push.t3"
-          button press=openPolicy appearance="none" align-self="flex-start" min-height=20 padding="12px 0" testId="open-policy"
+              button press=openDoc("marketingConsent") appearance="none" aria-label="혜택·이벤트 알림 자세히 보기" testId="open-marketing" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
+                image "symbol:forward-chevron" color="push.t3" font-size=18
+          button press=openPolicy appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" testId="open-policy"
             text "개인정보 처리방침 보기" class=c2 color="push.t2" text-decoration="underline"
           if termsError != ""
             text termsError class=c1 color="push.red" role="alert" testId="terms-error"
@@ -223,15 +232,15 @@ component SignedOutScreen
             text "동의하고 시작하기" class=button color="push.onFill"
       else if page == "start"
         column flex=1 min-height=0 display="flex" flex-direction="column" align-items="center" padding="132px 28px 0" gap=20
-          column role="img" aria-label="Push 로고" testId="mascot-logo"
+          column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
             Mascot(size=148, state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=false, delay=0)
           text "AI와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size=24 line-height="33px" text-align="center" white-space="pre-line" testId="title-signed-out"
         column padding="14px 20px 24px"
           button press=startPhone appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="start-phone"
             text "휴대폰 번호로 시작하기" class=button color="push.onFill"
       else if page == "phone"
-        header display="flex" align-items="center" padding="8px 16px"
-          button press=backToStart appearance="none" aria-label="뒤로" testId="phone-back"
+        header display="flex" align-items="center" padding="8px 16px" min-height=60
+          button press=backToStart appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:back"
         column flex=1 min-height=0 padding="12px 24px 0"
           text "휴대폰 번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size=24 line-height="32px" testId="title-phone"
@@ -249,8 +258,8 @@ component SignedOutScreen
           button press=sendCode disabled=(not ready or pending(sent)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(ready ? 1 : 0.45) testId="send-code"
             text "인증번호 받기" class=button color="push.onFill"
       else
-        header display="flex" align-items="center" padding="8px 16px"
-          button press=changeNumber appearance="none" aria-label="뒤로" testId="otp-back"
+        header display="flex" align-items="center" padding="8px 16px" min-height=60
+          button press=changeNumber appearance="none" aria-label="뒤로" testId="otp-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:back"
         column flex=1 min-height=0 padding="12px 24px 0"
           if blocked
