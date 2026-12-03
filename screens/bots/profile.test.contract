@@ -11,6 +11,9 @@ test "the profile shows its rows, mutes optimistically and says why when refused
   clock settle
   expect text "profile-name" == "토스"
   expect text "profile-sub" == "서버 개발자"
+  expect tree missing "profile-title"
+  expect text "row-posting" == "공고12월 25일 마감"
+  expect tree has "row-fit"
   expect tree has "row-allowed"
   expect tree has "row-color"
   answer source patchBot with {"ok": true, "code": "", "title": "", "body": ""}
@@ -41,6 +44,7 @@ test "the color sheet picks and applies a color"
   clock data
   clock settle
   expect tree missing "color-title"
+  expect text "profile-name" == "토스"
 
 test "the allowed sites sheet lists hosts and revokes one"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

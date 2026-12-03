@@ -51,6 +51,7 @@ component BotsHome
   props
     active: bool
     open: action
+    toMaterials: action
   state searching = false
   state text = ""
   state q = ""
@@ -171,7 +172,14 @@ component BotsHome
             for r, i in data.companies key=r.id
               BotRow(row=r, aim=aim, index=i, still=media.prefersReducedMotion)
           column height=150
-      row position="absolute" left=16 right=16 bottom=8 align-items="center" glassGroup=10 testId="search-bar"
+      // Above the tab bar: the route's safe area holds it, as fo-mobile's bar sits above the home indicator.
+      row position="absolute" left=16 right=16 bottom="calc(var(--exact-safe-area-inset-bottom) + 8px)" align-items="center" glassGroup=10 testId="search-bar"
+        // fo-mobile BotHomeBar: the folder opens the materials (here the 자료함 tab) and folds away while searching.
+        row width=(searching ? 0 : 44) margin-right=(searching ? 0 : 10) opacity=(searching ? 0 : 1) transition=(media.prefersReducedMotion ? "none" : "opacity 350ms ease-out") overflow="hidden" inert=searching -exact-layout-transition=(media.prefersReducedMotion ? "none" : "350ms ease-out")
+          button appearance="none" color="push.t1" press=toMaterials aria-label="자료" testId="materials-open" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
+            // fo-mobile's folder line icon (@push/design-system LINE_ICONS.folder), 22 as BOT_HOME_BAR_LAYOUT.folderIconSize.
+            svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
+              path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="push.t1" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
         row flex=1 align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="search-pill"
           image "symbol:search"
           if searching

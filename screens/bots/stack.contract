@@ -6,6 +6,9 @@ use BotNotifications from "./notifications.contract"
 
 fn ownsBots(route: string): bool = ["bots", "newBot", "botProfile", "botColor", "botAllowed", "botSchedules", "companies", "notifications"].includes(route)
 fn isBotsSheet(route: string): bool = ["newBot", "botColor", "botAllowed", "botSchedules"].includes(route)
+// fo-mobile opens the color sheet with sheetOptions: fitToContents and a grabber. Every other sheet keeps the large one.
+fn botsDetent(route: string): string = route == "botColor" ? "fit-content" : "large"
+fn botsGrabber(route: string): string = route == "botColor" ? "visible" : "hidden"
 
 component BotsScreens
   props
@@ -17,10 +20,11 @@ component BotsScreens
     open: action
     openBot: action
     toPlan: action
+    toMaterials: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
-        BotsHome(active=active, open=open)
+        BotsHome(active=active, open=open, toMaterials=toMaterials)
       else if route == "botProfile"
         BotProfile(id=botId, active=active, back=back, open=open)
       else if route == "botColor"

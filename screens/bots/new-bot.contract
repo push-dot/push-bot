@@ -1,4 +1,4 @@
-use h2, h3, b1, b2, c1 from "../../theme/tokens.contract"
+use h2, h3, b1, b2, c1, button, radiusButtonIos from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
 use BotsData, CreateReply, NewSearchData, Reply from "./shapes.contract"
 
@@ -162,19 +162,24 @@ component NewBot
           button appearance="none" color="push.t1" text-align="left" press=closeSearch aria-label="검색 닫기" testId="posting-close" padding=10 border-radius=999 backgroundMaterial="glass"
             image "symbol:close"
       else
+        // fo-mobile BotNewForm: the preview and the swatches sit in the middle of the room above the field
+        // (BotPreview margin-top auto, the swatches margin-bottom auto, 28 apart).
         scroll flex=1 min-height=0
-          column align-items="center" gap=8 padding="48px 24px 0"
-            Mascot(size=120, state=(creating ? "work" : "idle"), body=body, foldDark=foldDark, foldLight=foldLight, unread=false, move=creating, delay=0)
-            text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) color=(picked ? "push.t1" : "push.t3") text-align="center" testId="preview-name"
-            if picked
-              text title color="push.t3" font-size="0.875rem" line-height="1.25rem" text-align="center" testId="preview-sub"
-          row justify-content="center" gap=0 flex-wrap="wrap" margin-top=28 padding="0 16px" role="radiogroup" aria-label="Bot 색" testId="swatches"
-            for s in data.swatches key=s.name
-              button role="radio" aria-checked=(color == s.name) aria-label=s.a11y press=pickColor(s.name) testId=`swatch-${s.name}` width=46 height=46 display="flex" align-items="center" justify-content="center"
-                column width=34 height=34 border-radius=17 background-color=s.body border=(color == s.name ? "2px solid" : "0px solid") border-color="push.t1"
+          column min-height="100%" display="flex" flex-direction="column" gap=28 padding-top=4
+            column margin-top="auto" align-items="center" gap=8 padding="2px 24px 0"
+              Mascot(size=120, state=(creating ? "work" : "idle"), body=body, foldDark=foldDark, foldLight=foldLight, unread=false, move=creating, delay=0)
+              text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) color=(picked ? "push.t1" : "push.t3") text-align="center" testId="preview-name"
+              if picked
+                text title color="push.t3" font-size="0.875rem" line-height="1.25rem" text-align="center" testId="preview-sub"
+            // ColorSwatches: 46 hits wrapping 8 apart across the width less 16 each side (7 and 4 on a 402-point phone).
+            row justify-content="center" column-gap=8 row-gap=4 flex-wrap="wrap" margin-bottom="auto" padding="0 16px" role="radiogroup" aria-label="Bot 색" testId="swatches"
+              for s in data.swatches key=s.name
+                button appearance="none" role="radio" aria-checked=(color == s.name) aria-label=s.a11y press=pickColor(s.name) testId=`swatch-${s.name}` width=46 height=46 display="flex" align-items="center" justify-content="center"
+                  column width=44 height=44 box-sizing="border-box" border-radius=22 border-width=2 border-style="solid" border-color=(color == s.name ? "push.t1" : "transparent") display="flex" align-items="center" justify-content="center"
+                    column width=34 height=34 border-radius=17 background-color=s.body
         if failedCreate
           text "Bot을 만들지 못했어요. 잠시 후 다시 시도해 주세요." class=c1 color="push.red" text-align="center" role="alert" testId="create-error"
-        column padding="28px 16px 8px"
+        column padding="28px 16px 12px"
           if picked
             row align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="posting-field"
               image "symbol:search"
@@ -185,6 +190,7 @@ component NewBot
             button appearance="none" color="push.t1" text-align="left" press=openSearch testId="posting-field" height=44 border-radius=22 backgroundMaterial="glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 16px"
               image "symbol:search"
               text "회사, 공고, 링크로 찾아보세요" color="push.t3" class=b1
-        column padding="4px 16px 16px"
-          button press=create disabled=(not picked or creating) buttonStyle="filled" testId="new-create"
-            text (creating ? "만드는 중" : "만들기")
+        // BotNewCta: 56 high, the accent when it can make and fill2 with t3 words when it cannot.
+        column padding="4px 16px 8px"
+          button press=create disabled=(not picked or creating) min-height=56 background-color=(picked ? "push.ac" : "push.fill2") opacity=(creating ? 0.75 : 1) class=radiusButtonIos testId="new-create"
+            text (creating ? "만드는 중" : "만들기") class=button color=(picked ? "push.onFill" : "push.t3") text-align="center"
