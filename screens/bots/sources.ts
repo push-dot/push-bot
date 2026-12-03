@@ -1,4 +1,5 @@
 import type { Overlay, Result, Sources, Write } from '../../app.contract.d.ts'
+import { createAuthApi } from '../../data/api/auth'
 import type { BotColor, BotSearch } from '../../data/api/contract/bot-contract'
 import { postingLinks } from '../../data/links'
 import { servicesFor } from '../../data/runtime'
@@ -307,6 +308,16 @@ export const createBotSources = (services: Services, now: () => Date) => {
     }
   }
 
+  /** The consent sheet's agree: save the reference-data consent (fo-mobile grantReferenceAccess), then create the Bot again. */
+  const createBotConsented = async (postingId: string, color: string) => {
+    try {
+      await createAuthApi(services.api).grantReference()
+    } catch {
+      return { ok: false, code: 'CONSENT_SAVE_FAILED', title: '', body: '', botId: '' }
+    }
+    return createBot(postingId, color)
+  }
+
   const createSchedule = async (id: string, prompt: string, cadence: string, hour: number, weekday: number) => {
     const body = scheduleBody({ prompt, cadence: cadence as ScheduleDraft['cadence'], hour, weekday })
     if (!body) return { ok: false, code: 'SCHEDULE', title: '', body: scheduleSaveError(null) }
@@ -329,6 +340,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
     botNotifications,
     patchBot,
     createBot,
+    createBotConsented,
     createSchedule,
     deleteBot: (id: string) => write(() => api.remove(id)),
     markBotRead: (id: string) => write(() => api.markRead(id)),
@@ -368,6 +380,7 @@ export const botsSources = {
   botLimitTitles: ([ids], store) => botSources(store).botLimitTitles(ids),
   newSearch: ([q], store) => botSources(store).newSearch(q),
   createBot: ([postingId, color], store) => botSources(store).createBot(postingId, color),
+  createBotConsented: ([postingId, color], store) => botSources(store).createBotConsented(postingId, color),
   revokeSite: ([id, host], store) => botSources(store).revokeSite(id, host),
   createSchedule: ([id, prompt, cadence, hour, weekday], store) => botSources(store).createSchedule(id, prompt, cadence, hour, weekday),
   setScheduleEnabled: ([id, scheduleId, enabled], store) => botSources(store).setScheduleEnabled(id, scheduleId, enabled),

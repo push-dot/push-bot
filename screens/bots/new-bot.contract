@@ -11,6 +11,7 @@ component NewBot
     back: action
     openBot: action
     upgrade: action
+    open: action
   state searching = false
   state text = ""
   state q = ""
@@ -77,6 +78,9 @@ component NewBot
           openBot(r.botId)
         else if r.code == "BOT_LIMIT"
           limited = true
+        else if r.code == "CONSENT_REQUIRED"
+          // fo-mobile asks for the consent in its sheet; agreeing there creates the Bot again.
+          open(path("newBotConsent", postingId, color))
         else
           createError = `${r.title}. ${r.body}`
       case none

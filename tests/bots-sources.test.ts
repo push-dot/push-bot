@@ -80,6 +80,14 @@ describe('bot sources', () => {
     })
     expect(await offline.sources.deleteBot('b1')).toMatchObject({ ok: false, code: 'NETWORK_ERROR', title: '처리하지 못했어요' })
   })
+  test('createBotConsented saves the consent, then creates; a consent that fails creates nothing', async () => {
+    const ok = setup(() => json(200, { data: bot({ id: 'new1' }) }))
+    expect(await ok.sources.createBotConsented('p1', 'sky')).toMatchObject({ ok: true, botId: 'new1' })
+    expect(sent(ok.calls)).toEqual(['PUT /me/consents', 'PATCH /me/settings', 'POST /bots'])
+    const refused = setup(() => json(500, { error: { code: 'INTERNAL', message: 'x' } }))
+    expect(await refused.sources.createBotConsented('p1', 'sky')).toMatchObject({ ok: false, code: 'CONSENT_SAVE_FAILED', botId: '' })
+    expect(sent(refused.calls)).toEqual(['PUT /me/consents'])
+  })
   test('createBot answers the new id, and a limit as a reply', async () => {
     const created = setup(() => json(201, { data: bot({ id: 'new1' }) }))
     expect(await created.sources.createBot('p1', 'sky')).toMatchObject({ ok: true, botId: 'new1' })

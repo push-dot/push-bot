@@ -1,0 +1,31 @@
+use Reply, CreateReply from "./shapes.contract"
+use ConsentView from "../chat/consent-sheet.contract"
+
+// fo-mobile askConsentThen: a create the server refused for consent opens the consent sheet; agreeing saves it and
+// creates the Bot again. Closing the sheet leaves the form as it was.
+component NewBotConsent
+  props
+    postingId: string
+    color: string
+    back: action
+    openBot: action
+    open: action
+  state failed = false
+  mutation created as shape CreateReply then afterCreate
+  action agree
+    failed = false
+    send created = createBotConsented(postingId, color)
+  action afterCreate
+    match created
+      case some(r)
+        if r.ok
+          back()
+          openBot(r.botId)
+        else
+          failed = true
+      case none
+        failed = false
+  action readMore
+    open(path("terms", "privacyConsent"))
+  view
+    ConsentView(failed=failed, busy=pending(created), agree=agree, readMore=readMore)
