@@ -47,8 +47,8 @@ test('picking types keeps their doc comments, their continuation lines and the i
 test('design tokens become forma colors, lengths, shadows and Contract styles', () => {
   const tokens = {
     colors: {
-      light: { ac: '#5B4CF0', bg: '#FFFFFF', red: '#C9302C', toastShadow: '0 12px 30px rgba(0,0,0,.2)' },
-      dark: { ac: '#6B5BFA', bg: '#0F1012', red: '#C9302C', toastShadow: '0 12px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08)' },
+      light: { ac: '#5B4CF0', bg: '#FFFFFF', red: '#C9302C', line: '#EBEDF0', toastShadow: '0 12px 30px rgba(0,0,0,.2)' },
+      dark: { ac: '#6B5BFA', bg: '#0F1012', red: '#C9302C', line: '#2A2D33', toastShadow: '0 12px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08)' },
     },
     typography: { h1: { fontSize: 26, lineHeight: 36, fontWeight: 800, letterSpacing: -0.03 } },
     largeText: { h1: { fontSize: 34, lineHeight: 44 } },
@@ -61,7 +61,8 @@ test('design tokens become forma colors, lengths, shadows and Contract styles', 
     "export const scrimPill = 'rgba(28,28,30,.72)'",
     "export const paperShadow = { ring: 'rgba(0,0,0,0.06) 0px 0px 0px 1px' } as const",
   ].join('\n')
-  expect(formaBody(tokens, mobile).split('\n')).toEqual([
+  const chat = 'export const COMPOSER_ATTACHMENT_SHADOW = (line: string) => `0 0 0 1px ${line}, 0 4px 14px rgba(0,0,0,.06)`'
+  expect(formaBody(tokens, mobile, chat).split('\n')).toEqual([
     'forma push',
     '',
     'theme',
@@ -69,6 +70,7 @@ test('design tokens become forma colors, lengths, shadows and Contract styles', 
     '  push.ac = light-dark(#5B4CF0, #6B5BFA)',
     '  push.bg = light-dark(#FFFFFF, #0F1012)',
     '  push.red = #C9302C  scheme=fixed',
+    '  push.line = light-dark(#EBEDF0, #2A2D33)',
     '  push.bubbleFill = light-dark(#E1E4E8, #0F1012)',
     '  push.scrimPill = rgba(28,28,30,.72)  scheme=fixed',
     '  push.sp1: length = 4px',
@@ -78,6 +80,8 @@ test('design tokens become forma colors, lengths, shadows and Contract styles', 
     '  push.shadow.toast.c1 = light-dark(transparent, rgba(255,255,255,.08))',
     '  push.shadow.toast: box-shadow = 0 12px 30px push.shadow.toast.c0, 0 0 0 1px push.shadow.toast.c1',
     '  push.shadow.paperRing: box-shadow = 0px 0px 0px 1px rgba(0,0,0,0.06)',
+    '  push.shadow.composerAttachment.c0 = light-dark(#EBEDF0, #2A2D33)',
+    '  push.shadow.composerAttachment: box-shadow = 0 0 0 1px push.shadow.composerAttachment.c0, 0 4px 14px rgba(0,0,0,.06)',
     '',
   ])
   expect(stylesBody(tokens)).toBe(

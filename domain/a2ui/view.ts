@@ -1,4 +1,5 @@
 import type { A2uiAnswerContext } from '../../data/api/contract/a2ui'
+import { keepHangulWords } from '../text'
 import { canSubmit, choiceState, respond, selectionPath, submitLabel } from './answer'
 import {
   A2UI_CONTAINER_TYPES,
@@ -574,6 +575,51 @@ export const surfaceOf = ({ surfaceId, kind, messages }: CardInput) => {
   return parseFrame({ type: 'a2ui', kind, surfaceId, messages: parsed } as Parameters<typeof parseFrame>[0])
 }
 
+const k = keepHangulWords
+const keepOption = (o: OptionView): OptionView => ({ ...o, label: k(o.label), desc: k(o.desc) })
+const keepLabel = <T extends { label: string }>(x: T): T => ({ ...x, label: k(x.label) })
+
+/**
+ * The words a card draws, with Korean words kept whole (domain/text.ts), as fo-mobile's iOS text breaks them. Only what
+ * is drawn changes: values typed or picked, paths, ids and what a press sends stay as the server wrote them.
+ */
+export const keepNodeWords = (n: NodeView): NodeView => ({
+  ...n,
+  text: n.text.map((t) => ({ ...t, text: k(t.text) })),
+  tabs: n.tabs.map(k),
+  button: n.button.map(keepLabel),
+  field: n.field.map((f) => ({ ...f, label: k(f.label), placeholder: k(f.placeholder) })),
+  check: n.check.map(keepLabel),
+  picker: n.picker.map((p) => ({ ...p, label: k(p.label), options: p.options.map(keepLabel) })),
+  slider: n.slider.map(keepLabel),
+  choice: n.choice.map((c) => ({
+    ...c,
+    questions: c.questions.map((q) => ({ ...q, title: k(q.title), detail: k(q.detail), options: q.options.map(keepOption) })),
+    buttons: c.buttons.map(keepOption),
+    secondary: c.secondary.map(keepLabel),
+    submit: c.submit.map(keepLabel),
+  })),
+  todo: n.todo.map((t) => ({ ...t, text: k(t.text) })),
+  diff: n.diff.map((d) => ({ ...d, caption: k(d.caption), title: k(d.title), lines: d.lines.map((l) => ({ ...l, text: k(l.text) })) })),
+  plan: n.plan.map((p) => ({
+    ...p,
+    caption: k(p.caption),
+    title: k(p.title),
+    rows: p.rows.map((r) => ({ ...r, tag: k(r.tag), label: k(r.label), note: k(r.note) })),
+    keywords: p.keywords.map(k),
+  })),
+  fit: n.fit.map((f) => ({
+    ...f,
+    sentence: k(f.sentence),
+    summary: k(f.summary),
+    bars: f.bars.map(keepLabel),
+    rounds: f.rounds.map(k),
+    missing: k(f.missing),
+  })),
+  document: n.document.map((d) => ({ ...d, title: k(d.title), lines: d.lines.map(k), name: k(d.name), meta: k(d.meta), actions: d.actions.map(keepLabel) })),
+  job: n.job.map((j) => ({ ...j, company: k(j.company), title: k(j.title), meta: k(j.meta) })),
+})
+
 /** The surface the chat holds, with the view's own writes on top, as the Contract renderer draws it. */
 export const surfaceView = (input: ViewInput): SurfaceView => {
   const parsed = surfaceOf(input)
@@ -585,5 +631,5 @@ export const surfaceView = (input: ViewInput): SurfaceView => {
     interactive: input.interactive,
     local: { busy: input.busy, newestResultSurfaceId: input.newestResult || null },
   }
-  return { ok: true, reason: '', surfaceId: surface.surfaceId, kind: surface.kind, root: surface.root.id, nodes: flatten(ctx) }
+  return { ok: true, reason: '', surfaceId: surface.surfaceId, kind: surface.kind, root: surface.root.id, nodes: flatten(ctx).map(keepNodeWords) }
 }

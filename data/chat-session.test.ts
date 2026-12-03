@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { A2UI_VERSIONS } from '../domain/a2ui/constants'
+import { keepHangulWords, withoutJoiners } from '../domain/text'
 import { rawFixture } from '../tests/a2ui-fixtures'
 import { fakeServer, json, memoryStore } from '../tests/fakes'
 import { createAttachmentStage } from './attachments'
@@ -524,7 +525,7 @@ describe('chat sessions', () => {
     expect(held.rows.at(-1)).toMatchObject({ kind: 'queued', text: '이것도 봐 줘', label: '' })
     streams[0]?.push(frame({ type: 'done', operation: null }, 1))
     const next = chats.flush('b1')
-    expect(next.rows.at(-1)).toMatchObject({ kind: 'user', text: '이것도 봐 줘', label: '이력서' })
+    expect(next.rows.at(-1)).toMatchObject({ kind: 'user', text: '이것도 봐 줘', label: keepHangulWords('이력서') })
     void chats.thread('b1', 2)
     await Bun.sleep(0)
     expect(streams[1]?.body).toMatchObject({ text: '이것도 봐 줘', attachments: [{ kind: 'document', id: 'd1' }] })
@@ -539,13 +540,13 @@ describe('chat sessions', () => {
     void chats.thread('b1', 1)
     await Bun.sleep(0)
     const held = streams[0]?.push(refusal('CONSENT_REQUIRED'))
-    expect(held?.rows).toMatchObject([{ kind: 'user', text: '서류 봐 줘', label: '이력서' }])
+    expect(held?.rows).toMatchObject([{ kind: 'user', text: '서류 봐 줘', label: keepHangulWords('이력서') }])
     expect(await chats.grant('b1')).toBe(true)
     void chats.thread('b1', 2)
     await Bun.sleep(0)
     expect(streams[1]?.body).toMatchObject({ text: '서류 봐 줘', attachments: [{ kind: 'document', id: 'd1' }] })
     expect(streams[1]?.body).not.toHaveProperty('chips')
-    expect(streams[1]?.push(frame({ type: 'token', text: '봤어요' }, 1)).rows[0]).toMatchObject({ label: '이력서' })
+    expect(streams[1]?.push(frame({ type: 'token', text: '봤어요' }, 1)).rows[0]).toMatchObject({ label: keepHangulWords('이력서') })
   })
 
   test('a send refused for the consent is held, and posts again once the person agrees', async () => {
@@ -651,11 +652,14 @@ describe('chat sessions', () => {
     const { chats } = setup(() => page([turn('t1', '토스 공고', '토스는 토스트가 아니에요')]))
     await chats.thread('b1', 0)
     const marked = await chats.marked('b1', '토스', 'a-t1', 1)
-    expect(marked.rows[0]?.marked.parts.map((p) => [p.text, p.mark])).toEqual([
+    // The hits are found through the word joiners, and the drawn line keeps its words whole across the hit edges.
+    expect(marked.rows[0]?.marked.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스 공고'))
+    expect(marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스는 토스트가 아니에요'))
+    expect(marked.rows[0]?.marked.parts.map((p) => [withoutJoiners(p.text), p.mark])).toEqual([
       ['토스', 1],
       [' 공고', 0],
     ])
-    const parts = marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => [p.text, p.mark])
+    const parts = marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => [withoutJoiners(p.text), p.mark])
     expect(parts).toEqual([
       ['토스', 1],
       ['는 ', 0],

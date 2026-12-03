@@ -1,5 +1,6 @@
 import type { BotDetail } from '../../data/api/contract/bot-contract'
 import { colorOf, type Palette, paletteOf } from '../bots/palette'
+import { keepHangulWords } from '../text'
 
 // fo-mobile features/chat utils/bot-copy.ts and bot-color.ts (9d2047a4): the header pill's name and mascot, the composer's placeholder.
 export type ChatHeader = Palette & { name: string; kind: string; placeholder: string; clearTitle: string; deleteTitle: string; greeting: string }
@@ -23,5 +24,6 @@ export const headerOf = (bot: BotDetail): ChatHeader => ({
   placeholder: `${spokenName(bot.displayName)}에게 물어보기`,
   clearTitle: `${spokenName(bot.displayName)}과 나눈 대화를 지울까요?`,
   deleteTitle: `${spokenName(bot.displayName)}을 삭제할까요?`,
-  greeting: greetingOf(bot),
+  // Drawn as the first bubble, so its Korean words are kept whole like a Bot answer's.
+  greeting: keepHangulWords(greetingOf(bot)),
 })

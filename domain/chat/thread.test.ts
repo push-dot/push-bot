@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Turn } from '../../data/api/contract/bot-contract'
+import { keepHangulWords } from '../text'
 import { plainOf, splitBotText } from './bot-text'
 import { emptyChat, reduce } from './reducer'
 import { elapsedText, errorText, READ_OFF_TEXT, threadOf, turnFailed } from './thread'
@@ -70,7 +71,7 @@ describe('transcript restore', () => {
       'notice:읽지 못했어요',
       'bot:정리했어요',
     ])
-    expect(rows.at(-1)?.sources).toEqual([{ key: 'file-f1', title: '이력서', path: '/materials/file/f1' }])
+    expect(rows.at(-1)?.sources).toEqual([{ key: 'file-f1', title: keepHangulWords('이력서'), path: '/materials/file/f1' }])
     expect(s.run.phase).toBe('idle')
   })
 
@@ -82,8 +83,8 @@ describe('transcript restore', () => {
     })
     const rows = threadOf(done, 0).rows
     expect(rows.map((r) => [r.kind, r.text, r.label])).toEqual([
-      ['user', '봐 줘', 'resume, 토스 공고'],
-      ['file', '이력서_토스.pdf', '이력서_토스'],
+      ['user', '봐 줘', keepHangulWords('resume, 토스 공고')],
+      ['file', '이력서_토스.pdf', keepHangulWords('이력서_토스')],
     ])
     expect(threadOf(reduce(emptyChat, { type: 'send', id: 'u1', text: '봐 줘', at: 0 }), 0).rows[0]?.label).toBe('')
   })
