@@ -64,6 +64,38 @@ describe('applications feed', () => {
     expect(calls).toHaveLength(2)
   })
 
+  test('a next page that fails answers not ok, keeps the list, and the next more reads that page again', async () => {
+    let fail = true
+    const { feed, calls } = setup((call) => (fail && call.url.includes('cursor=c1') ? json(500, { error: { code: 'X', message: 'down' } }) : pages(call)))
+    await feed.load(0)
+    expect(await feed.more(0)).toEqual({ ok: false })
+    expect((await feed.load(0)).rows.map((r) => r.id)).toEqual(['1'])
+    fail = false
+    expect(await feed.more(0)).toEqual({ ok: true })
+    expect((await feed.load(0)).rows.map((r) => r.id)).toEqual(['1', '3'])
+    expect(calls).toHaveLength(3)
+  })
+
+  test('a row opens the posting by its postingId, and the jobs row id only when the server sends none', async () => {
+    const { feed } = setup(() =>
+      json(200, {
+        data: [{ ...app('1', 'APPLIED'), postingId: 'post-1' }, app('2', 'APPLIED')],
+        page: { nextCursor: null, hasMore: false, total: 2 },
+      }),
+    )
+    const rows = (await feed.load(0)).rows
+    expect(rows.map((r) => [r.postingId, r.appUrl, r.webUrl.split('/postings/')[1]])).toEqual([
+      ['post-1', 'push://postings/post-1', 'post-1'],
+      ['job-2', 'push://postings/job-2', 'job-2'],
+    ])
+  })
+
+  test('an application with a null postingId has no posting link: the jobs row id opens none', async () => {
+    const { feed } = setup(() => json(200, { data: [{ ...app('1', 'APPLIED'), postingId: null }], page: { nextCursor: null, hasMore: false, total: 1 } }))
+    const [row] = (await feed.load(0)).rows
+    expect(row).toMatchObject({ postingId: '', jobId: 'job-1', appUrl: '', webUrl: '' })
+  })
+
   test('reading the same epoch again makes no request, a new epoch starts over', async () => {
     const { feed, calls } = setup(pages)
     await feed.load(0)

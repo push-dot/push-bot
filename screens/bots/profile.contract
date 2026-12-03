@@ -45,13 +45,16 @@ component BotProfile
     after(2500, hideToast)
   action askDelete
     showModal("profile-delete")
+  // The dialog closes on the press, so a second delete can be asked and confirmed before the first answers.
   action confirmDelete
-    send removed = deleteBot(p.id)
+    if not pending(removed)
+      send removed = deleteBot(p.id)
   action afterRemove
     match removed
       case some(r)
         if r.ok
-          back()
+          // Back would land on the chat of the Bot just deleted when the profile was opened from it; the Bot list is where a deleted Bot leaves to.
+          open(path("bots"))
         else
           toast = r.title
           toastSeq = toastSeq + 1

@@ -8,6 +8,9 @@ describe('names', () => {
     expect(displayName('notes.v2')).toBe('notes.v2')
     expect(renamedFileName('새 이름', '서준_이력서.PDF')).toBe('새 이름.PDF')
     expect(renamedFileName('새 이름', 'plain')).toBe('새 이름')
+    expect(renamedFileName('x.pdf', 'a.pdf')).toBe('x.pdf')
+    expect(renamedFileName('x.PDF', 'a.pdf')).toBe('x.PDF')
+    expect(renamedFileName('x.pdf', 'a.docx')).toBe('x.pdf.docx')
   })
 
   test('the delete body picks the object particle from the name', () => {

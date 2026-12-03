@@ -23,6 +23,8 @@ component BotPickList
     pick: action
     back: action
   resource bots = botChoices() as shape BotChoice[] else empty()
+  action reload
+    refresh bots
   view
     column flex=1 min-height=0 padding="16px 16px 0" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
       row justify-content="flex-end"
@@ -35,6 +37,15 @@ component BotPickList
               text title role="heading" aria-level=2 class=h2 testId="bot-pick-title"
               if subtitle != ""
                 text subtitle class=b2 color="push.t3" line-clamp=1
+          if failed(bots)
+            column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
+              text "Bot 목록을 불러오지 못했어요" class=h2 text-align="center"
+              text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
+              button press=reload testId="bot-pick-retry"
+                text "다시 시도" class=c1 font-weight=700
+          else if pending(bots) and bots.length == 0
+            column align-items="center" padding="32px 24px" testId="bot-pick-loading"
+              progress aria-label="Bot 목록을 불러오는 중이에요"
           for b in bots key=b.id
             row testId=`bot-${b.id}`
               button press=pick(b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
@@ -52,9 +63,11 @@ component SendBotSheet
   resource head = materialDetail(kind, id) as shape MaterialDetailView
   state botId = ""
   mutation staged as shape StageReply then afterStage
+  // A material is sent under the title it was read with; until it is read (or when it cannot be) there is none to send.
   action pick(chosen: string)
-    botId = chosen
-    send staged = stageAttachment(chosen, kind, id, head.title)
+    if head.title != "" and not pending(staged)
+      botId = chosen
+      send staged = stageAttachment(chosen, kind, id, head.title)
   action afterStage
     open(`/bots/${botId}`)
   view

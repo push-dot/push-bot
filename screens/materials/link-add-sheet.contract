@@ -24,7 +24,7 @@ component LinkAddSheet
   action pick(k: string)
     picked = (picked == k ? "" : k)
   action submit
-    if draft.valid and not pending(added)
+    if current(draft) and draft.valid and not pending(added)
       send added = addLink(draft.full, draft.kind)
   action afterAdd
     if error == ""
@@ -43,5 +43,5 @@ component LinkAddSheet
             text (k == "job" ? "공고" : k == "github" ? "GitHub" : k == "portfolio" ? "포트폴리오" : k == "blog" ? "블로그" : "기타") class=c1 font-weight=700
       if error != ""
         text error class=c1 color="push.red" testId="link-error"
-      button press=submit disabled=(not draft.valid or pending(added)) padding="14px 0" background-color="push.ac" class=radiusPill testId="link-submit"
+      button press=submit disabled=(not current(draft) or not draft.valid or pending(added)) padding="14px 0" background-color="push.ac" class=radiusPill testId="link-submit"
         text "추가하기" class=h3 color="push.onFill" text-align="center"

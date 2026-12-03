@@ -45,7 +45,11 @@ const COPY_DEFAULT_LANGUAGE = 'ko'
 const FILE_EXTENSION = /(?<=.)\.(pdf|docx?|hwpx?|pptx?|xlsx?|txt|md|png|jpe?g)$/i
 export const displayName = (name: string) => name.replace(FILE_EXTENSION, '')
 export const extensionOf = (name: string) => name.slice(displayName(name).length)
-export const renamedFileName = (next: string, fileName: string) => `${next}${extensionOf(fileName)}`
+// A name that already ends in the file's own extension keeps it once: `x.pdf` for a pdf is `x.pdf`, not `x.pdf.pdf`.
+export const renamedFileName = (next: string, fileName: string) => {
+  const extension = extensionOf(fileName)
+  return extension !== '' && next.toLowerCase().endsWith(extension.toLowerCase()) ? next : `${next}${extension}`
+}
 
 // A title counts what a person sees: one code point each.
 const clipTitle = (title: string, max = DOC_TITLE_MAX) => Array.from(title).slice(0, max).join('')
@@ -143,8 +147,11 @@ const SECTION_ALIASES = {
 } as const
 type Section = keyof typeof SECTION_ALIASES | 'skip'
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-const SETTLED_JOB = ['DONE', 'FAILED', 'DEAD', 'CANCELLED']
+const STOPPED_JOB = ['FAILED', 'DEAD', 'CANCELLED']
+const SETTLED_JOB = ['DONE', ...STOPPED_JOB]
 export const jobSettled = (status: string) => SETTLED_JOB.includes(status)
+// A job that ended without a profile: the document stays empty and says so, as against one that is still being made.
+export const jobStopped = (status: string) => STOPPED_JOB.includes(status)
 
 export type ProfileCareer = { company: string; role: string; period: string; description: string; ended: boolean }
 export type DocBody = { headline: string; intro: string; careers: ProfileCareer[]; skills: string[] }
@@ -269,6 +276,8 @@ export type DocView = {
   postingApp: string
   postingWeb: string
   making: boolean
+  // The job that makes it ended without a body (failed, dead or cancelled): the empty page says so instead of looking like an empty profile.
+  makeFailed: boolean
   name: string
   // The person's picture (empty: their first letter shows) and the job and years badge.
   avatar: string
@@ -284,6 +293,7 @@ const noBody = {
   postingApp: '',
   postingWeb: '',
   making: false,
+  makeFailed: false,
   name: '',
   avatar: '',
   jobLine: '',
@@ -319,6 +329,7 @@ export const documentView = (
   hasPosting: boolean,
   posting: { app: string; web: string } | null,
   making: boolean,
+  makeFailed: boolean,
   who: DocWho,
   body: DocBody,
 ): DocView => ({
@@ -332,6 +343,7 @@ export const documentView = (
   postingApp: posting?.app ?? '',
   postingWeb: posting?.web ?? '',
   making,
+  makeFailed,
   name: who.name,
   avatar: who.avatar,
   jobLine: who.jobLine,

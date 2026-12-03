@@ -125,7 +125,7 @@ const HANGUL = { base: 0xac00, last: 11171, finals: 28 }
 const PROFILE_HOSTS = new Set(['github.com'])
 const LINKEDIN_HOST = /(^|\.)linkedin\.com$/
 const FILE_EXTENSION = /(?<=.)\.(pdf|docx?|hwpx?|pptx?|xlsx?|txt|md|png|jpe?g)$/i
-const WEB_URL = /^https?:\/\/[^\s@/]+\.[^\s@]+$/
+const WEB_URL = /^https?:\/\/[^\s@/]+\.[^\s@]+$/i
 const GITHUB_OWNER_REPO = /^[\w-]+\/[\w.-]+$/
 const JOINER = ' · '
 
@@ -382,7 +382,8 @@ export const linkKindFromUrl = (url: string): LinkKind =>
 export const fullLinkUrl = (typed: string, picked: LinkKind | null) => {
   const url = typed.trim()
   if (picked === 'github' && GITHUB_OWNER_REPO.test(url)) return `https://github.com/${url}`
-  return /^https?:\/\//.test(url) ? url : `https://${url}`
+  // A scheme typed in capitals (a phone's keyboard capitalises the first letter) is the same scheme; send it lower case.
+  return /^https?:\/\//i.test(url) ? url.replace(/^https?/i, (scheme) => scheme.toLowerCase()) : `https://${url}`
 }
 
 export type LinkDraft = { full: string; kind: string; valid: boolean }

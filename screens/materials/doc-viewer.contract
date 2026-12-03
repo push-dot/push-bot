@@ -67,6 +67,7 @@ shape DocView
   postingApp: string
   postingWeb: string
   making: bool
+  makeFailed: bool
   name: string
   avatar: string
   jobLine: string
@@ -196,7 +197,10 @@ component DocViewer
   // A posting opens in the Push app and falls back to its web page.
   action openPosting
     webUrl = doc.postingWeb
-    openURL(doc.postingApp, "opener")
+    if doc.postingApp == ""
+      openURL(doc.postingWeb)
+    else
+      openURL(doc.postingApp, "opener")
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
@@ -213,7 +217,8 @@ component DocViewer
   action askRemove
     showModal("remove-doc")
   action confirmRemove
-    send removed = removeMaterial(kind, id, doc.title)
+    if not pending(removed)
+      send removed = removeMaterial(kind, id, doc.title)
   action afterRemove
     if removeError == ""
       gone = true
@@ -221,7 +226,8 @@ component DocViewer
     else
       toast = removeError
   action undo
-    send restored = restoreMaterial(kind, id)
+    if not pending(restored)
+      send restored = restoreMaterial(kind, id)
   // A restore that failed leaves the doc deleted and says so.
   action afterRestore
     match restored
@@ -266,6 +272,13 @@ component DocViewer
               button popovertarget="doc-menu" disabled=gone aria-label="더 보기" testId="doc-more" width=44 height=44 color="push.t1" display="flex" align-items="center" justify-content="center"
                 image "symbol:more"
       if doc.found
+        // 공유 and 내보내기 are on the page whether or not it has a menu and a bar, so their failure is told here, not in the bar.
+        match saved
+          case some(f)
+            if not f.ok
+              text f.errorBody class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
+          case none
+            column display="none"
         scroll flex=1 min-height=0
           column padding="0 0 120px 0" display="flex" flex-direction="column"
             if file
@@ -304,6 +317,8 @@ component DocViewer
                 row align-items="center" justify-content="center" gap=8 padding-top=20 testId="doc-making"
                   progress aria-label="만드는 중" width=16 height=16
                   text "만드는 중" class=b2 color="push.t3"
+              else if doc.makeFailed and doc.intro == "" and doc.careers.length == 0 and doc.skills.length == 0
+                text "지원용 프로필을 만들지 못했어요" class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
               else if doc.intro == "" and doc.careers.length == 0 and doc.skills.length == 0
                 text "아직 보여 줄 내용이 없어요" class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
               column gap=24 padding-top=24 display="flex" flex-direction="column"
@@ -334,12 +349,6 @@ component DocViewer
             text `1 / ${pv.pageCount}` class=c1 font-weight=600 color="push.onFill" background-color="push.scrimPill" height=28 line-height="28px" padding="0 12px" border-radius=14 testId="doc-pages"
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
-            match saved
-              case some(f)
-                if not f.ok
-                  text f.errorBody class=c1 color="push.red" role="alert" text-align="center" testId="doc-share-error"
-              case none
-                column display="none"
             row gap=8
               button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.fill" class=radiusButtonIos testId="doc-send"
                 text "Bot한테 보내기" class=h3
@@ -351,6 +360,9 @@ component DocViewer
       else
         column align-items="center" gap=12 margin-top=80 role="alert" testId="doc-error"
           text "서류를 불러오지 못했어요" class=b2 color="push.t3"
+          if failed(doc)
+            button press=reload testId="doc-retry"
+              text "다시 시도" class=c1 font-weight=700
           button press=back
             text "닫기" class=c1 font-weight=700
       column id="doc-menu" popover="auto" role="menu"
@@ -362,7 +374,7 @@ component DocViewer
             image "symbol:delete"
             text "서류 삭제하기"
         else
-          if doc.postingApp != ""
+          if doc.postingApp != "" or doc.postingWeb != ""
             button role="menuitem" press=openPosting popovertarget="doc-menu" popovertargetaction="hide" testId="doc-posting"
               image "symbol:link"
               text "공고 보기"

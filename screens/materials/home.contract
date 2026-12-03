@@ -17,6 +17,8 @@ component MaterialsHome
     open: action
   state tab = "all"
   state q = ""
+  // What the field shows; the list reads it 300 ms after the last key, as the Bot search does, not once per key.
+  state text = ""
   state epoch = 1
   state webUrl = ""
   state moreKey = ""
@@ -50,9 +52,14 @@ component MaterialsHome
 
   action pickTab(next: string)
     tab = next
+  task debounce key=text
+    after(300, commitSearch)
+  action commitSearch
+    q = text
   action search(v: string)
-    q = v
+    text = v
   action clearSearch
+    text = ""
     q = ""
   action loadMore
     if fresh and lib.hasMore and not pending(more)
@@ -81,7 +88,9 @@ component MaterialsHome
   action pickedDoc(files: Picked[])
     match files.at(0)
       case some(f)
-        if not pending(uploaded)
+        if pending(uploaded)
+          toast = "올리는 중"
+        else
           uploading = f.name
           send uploaded = uploadFile("material", f.path, f.name, f.type, f.size)
       case none
@@ -109,7 +118,8 @@ component MaterialsHome
     aimedDone = done
     showModal("remove")
   action confirmRemove
-    send removed = removeMaterial(aimedKind, aimedId, aimedTitle)
+    if not pending(removed)
+      send removed = removeMaterial(aimedKind, aimedId, aimedTitle)
   action afterRemove
     if removeError == ""
       undoKind = aimedKind
@@ -153,8 +163,8 @@ component MaterialsHome
       // exact-accept lower-list-beside-fixed
       row align-items="center" gap=8 margin="8px 16px 12px" padding="0 6px 0 16px" height=44 backgroundMaterial="thin" border-radius=22 box-shadow="push.shadow.glass"
         image "symbol:search"
-        input type="search" value=q input=search placeholder="자료 이름, 회사, 주소로 검색" aria-label="자료 검색" testId="materials-search" flex=1 class=b1 border="none" background-color="transparent"
-        if q != ""
+        input type="search" value=text input=search placeholder="자료 이름, 회사, 주소로 검색" aria-label="자료 검색" testId="materials-search" flex=1 class=b1 border="none" background-color="transparent"
+        if text != ""
           button press=clearSearch aria-label="검색어 지우기" testId="materials-search-clear" width=32 height=32
             image "symbol:close"
       if toast != ""
@@ -164,7 +174,7 @@ component MaterialsHome
             button press=undo testId="toast-undo"
               text "되돌리기" class=c1 font-weight=700 color="push.acText"
       if uploading != ""
-        row position="absolute" left=16 right=16 bottom=72 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" aria-busy=true testId="upload-toast"
+        row position="absolute" left=16 right=16 bottom=(toast != "" ? 132 : 72) padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" aria-busy=true testId="upload-toast"
           progress aria-label="올리는 중" width=16 height=16
           text `${uploading} 올리는 중` class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
       column id="opener" change=opened display="none"
