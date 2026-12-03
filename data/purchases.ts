@@ -17,44 +17,71 @@ const byToken = (items: StoreItem[]) => [...new Map(items.map((i) => [i.purchase
 /**
  * fo-mobile settlePurchase/settleRestored: each delivered transaction goes to POST billing/iap/verify, then is finished.
  * A refused one stays unfinished, so Apple delivers it again at the next launch and the next settle tries again.
- * One settle runs at a time: one asked for meanwhile has the running one read the queue again and answers at once.
+ * One settle runs at a time. One asked for meanwhile gets the running one's answer, and the running one reads the
+ * store again before it answers, so a purchase made meanwhile is verified first. The later caller only awaits: Exact
+ * refuses a native call continued from another answer's promise.
  */
 export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) => {
-  let running = false
-  let askedAgain = false
-  return async (store: StorePort, restore: boolean): Promise<Settled> => {
-    if (running) {
-      askedAgain = true
-      return { ok: true, error: '', settled: [] }
-    }
-    running = true
+  let running: Promise<Settled> | null = null
+  let again: 'queue' | 'restore' | null = null
+
+  const read = async (store: StorePort, restore: boolean) => byToken([...(restore ? await store.owned() : []), ...(await store.unfinished())])
+
+  const run = async (store: StorePort, restore: boolean): Promise<Settled> => {
     const settled: string[] = []
     let error = ''
-    try {
-      let items = byToken([...(restore ? await store.owned() : []), ...(await store.unfinished())])
-      do {
-        askedAgain = false
-        for (const item of items) {
-          if (!item.purchased || settled.includes(item.purchaseToken)) continue
-          const { jws } = item
-          if (!jws) {
-            error ||= BILLING_COPY.failed
-            continue
-          }
-          try {
-            await verify(verifyBody({ ...item, jws }))
-            await store.finish(item)
-            settled.push(item.purchaseToken)
-          } catch (e) {
-            error ||= verifyFailureText(e)
-          }
+    let items = await read(store, restore)
+    for (;;) {
+      for (const item of items) {
+        if (!item.purchased || settled.includes(item.purchaseToken)) continue
+        const { jws } = item
+        if (!jws) {
+          error ||= BILLING_COPY.failed
+          continue
         }
-        if (askedAgain) items = await store.unfinished()
-      } while (askedAgain)
-      return { ok: error === '', error, settled }
-    } finally {
-      running = false
+        try {
+          await verify(verifyBody({ ...item, jws }))
+          await store.finish(item)
+          settled.push(item.purchaseToken)
+        } catch (e) {
+          error ||= verifyFailureText(e)
+        }
+      }
+      if (!again) return { ok: error === '', error, settled }
+      const more = again === 'restore'
+      again = null
+      items = await read(store, more)
     }
+  }
+
+  return (store: StorePort, restore: boolean): Promise<Settled> => {
+    if (running) {
+      if (again !== 'restore') again = restore ? 'restore' : 'queue'
+      return running
+    }
+    running = run(store, restore).finally(() => {
+      running = null
+    })
+    return running
+  }
+}
+
+/**
+ * fo-mobile useRecoverPurchases: once per session, the transactions left unverified (the app quit before verify, a
+ * verify that failed, an approved Ask to Buy) are settled quietly. A settle that throws (no store status) tries again
+ * at the next call; signing in or out starts a new session.
+ */
+export const createRecovery = (settle: () => Promise<unknown>, onSignInOrOut: (listener: () => void) => unknown) => {
+  let done = false
+  onSignInOrOut(() => {
+    done = false
+  })
+  return async () => {
+    if (done) return
+    done = true
+    await settle().catch(() => {
+      done = false
+    })
   }
 }
 

@@ -14,6 +14,12 @@ describe('planOrigin', () => {
     expect(planOrigin({ ...billing, source: 'GOOGLE_PLAY', sourceBundleId: 'app.push.mobile' })).toBe('elsewhere')
     expect(planOrigin({ ...billing, source: 'STRIPE', sourceBundleId: null })).toBe('elsewhere')
   })
+
+  test("a FREE plan with a store row left ACTIVE is not another app's subscription", () => {
+    expect(planOrigin({ ...billing, plan: 'FREE', source: 'APP_STORE', sourceBundleId: 'app.push.mobile' })).toBe('none')
+    expect(planOrigin({ ...billing, plan: null, source: 'APP_STORE', sourceBundleId: 'app.push.mobile' })).toBe('none')
+    expect(planView({ ...billing, plan: null, source: 'APP_STORE', sourceBundleId: 'app.push.mobile' }).footer).toBe('upgrade')
+  })
 })
 
 describe('planView', () => {

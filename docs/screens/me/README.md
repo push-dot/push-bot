@@ -23,10 +23,10 @@ fo-mobile은 web 호스트가 없고 이 맥은 iOS 빌드를 못 해서 같은 
 | 배지 | `planBadge`: 현재 `지금 쓰는 중`, 아니면 ULTRA `추천` | `planBadge` (`domain/billing.ts`) |
 | 카드 누름 | `planCardDisabled`: 진행 중, FREE, 현재 플랜이면 못 누름 | `buyable` + `MeCheckout` 진행 중이면 못 누름 |
 | 크레딧 구매 | `LinkRow`: `minHeight 56`, `marginTop spacing[3]`, `marginHorizontal spacing[5]`, `paddingHorizontal spacing[4]`, `radius.card`, `bg2`, `b2` 700, `chev 18 t3` | 같은 값 (`margin="12px 20px 0 20px"`, `min-height=56`, `padding="0 16px"`) |
-| 바닥 버튼 | `PageModal footer`: ULTRA면 `지금 ULTRA를 쓰고 있어요` 비활성, 아니면 `ULTRA로 업그레이드` | 스크롤 끝의 `push.ac` 버튼(`MeButton` 과 같은 52px), ULTRA면 0.4 불투명도 |
+| 바닥 버튼 | `PageModal footer`: 스크롤 밖 고정, 위 14·옆 16·아래 6(iOS). ULTRA면 `지금 ULTRA를 쓰고 있어요` 비활성, 아니면 `ULTRA로 업그레이드` | 스크롤 밖 고정 칸 `padding="14px 16px 6px 16px"`, `push.ac` 52px 버튼, ULTRA면 0.4 불투명도 |
 | 결제 닫힘 | `usePaidAction`: `paymentGate` 가 `closed` 면 `Alert.alert(PAYMENTS_CLOSED_MESSAGE)` | `MeCheckout.press`: `open` 이 false면 같은 문구의 알림 |
 | 오류 알림 | `Alert.alert(message, undefined, [닫기])` | `dialog role="alertdialog"` 와 `닫기` 하나 |
-| 오류 문구 5종 | `IAP_FAILED_MESSAGE`, `IAP_ALREADY_OWNED_MESSAGE`, `PAYMENTS_CLOSED_MESSAGE`, `IAP_OTHER_ACCOUNT_MESSAGE`, `IAP_DEFERRED_PRO_MESSAGE` | `BILLING_COPY` (`domain/billing.ts`) 같은 문구 |
+| 오류 문구 | `IAP_FAILED_MESSAGE`, `PAYMENTS_CLOSED_MESSAGE`, `IAP_OTHER_ACCOUNT_MESSAGE`, `IAP_DEFERRED_PRO_MESSAGE` (`IAP_ALREADY_OWNED_MESSAGE` 는 Play의 `already owned` 오류에만 나와요) | `BILLING_COPY` (`domain/billing.ts`) 같은 4개. StoreKit 은 이미 가진 구독을 다시 사도 오류를 내지 않아서 `alreadyOwned` 는 두지 않았어요 |
 | 검증 오류 | `VERIFY_ERROR_MESSAGES`: `PAYMENTS_DISABLED`, `CONFLICT` | `verifyFailureText` |
 | 사용량 크레딧 구매 | `UsagePage`: `Button variant="secondary"`, `paddingHorizontal spacing[5]`, `paddingTop spacing[4]` | `push.fill` 52px 버튼, `padding="16px 20px 0 20px"` |
 | 구매 복원 | 설정 `기타` 묶음, `약관 및 정책` 다음, 오른쪽 비움 | 같은 자리, 화살표 없음 |
@@ -34,7 +34,7 @@ fo-mobile은 web 호스트가 없고 이 맥은 iOS 빌드를 못 해서 같은 
 
 ## 다르게 그린 곳
 
-- 바닥 버튼이 화면 아래 고정이 아니라 스크롤 끝에 있어요. `MePage` 에 고정 바닥 칸이 없어서예요.
+- 바닥 버튼 위의 흐림(`PageModalFade`)은 없고 `push.bg` 바탕이에요.
 - 알림은 제목 없이 본문만 있어요. Exact의 한 버튼 알림은 설명 `text` 가 있어야 해서, 제목과 본문에 같은 문구가 두 번 나오지 않게 본문만 썼어요. fo-mobile은 제목만 있어요.
 - 다른 앱 구독 안내(`Push 앱에서 구독 중이에요`)는 fo-mobile에 없는 push-bot 화면이에요.
 - 오른쪽 화살표(`symbol:forward-chevron`)는 web 호스트에서 그려지지 않아요(설정의 `회원 탈퇴` 도 같아요). iOS에서는 SF Symbol이에요.

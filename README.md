@@ -173,11 +173,11 @@ fo-mobile `features/billing` 과 같은 흐름이에요. 상품은 push-bot 전�
 
 1. 버튼마다 `MeCheckout` 이 감싸요(플랜 카드, ULTRA로 업그레이드, 크레딧 구매, 사용량의 크레딧 구매, 설정의 구매 복원). `paymentsEnabled: false` 면 누를 때 결제 시트 대신 "지금은 결제할 수 없어요."를 띄워요.
 2. iOS 는 `@exact/purchases` 의 `purchase(itemId)`(복원은 `restorePurchases()`)로 App Store 시트를 열어요. 취소(`AbortError`)와 승인 대기(`pending`)는 아무것도 띄우지 않아요.
-3. 그다음 `meSettle` 이 `data/purchases.ts` 의 `createSettler` 로 스토어가 넘긴 거래(`unfinishedPurchases`, 복원은 `listPurchases` 도)를 하나씩 `POST billing/iap/verify` 에 `{platform: "APP_STORE", productId, signedTransaction}` 로 보내고, 성공한 것만 `acknowledge`(구독)·`consume`(충전)으로 끝내요. 거절된 거래는 끝내지 않아서 다음 실행 때 Apple 이 다시 넘기고, 플랜 화면을 열 때(`mePlans`) 다시 검증해요.
-4. 거절 문구는 fo-mobile 과 같아요: `PAYMENTS_DISABLED` 는 결제 닫힘, `CONFLICT` 는 다른 계정, 나머지는 "결제하지 못했어요.". ULTRA 에서 PRO 를 사면 "다음 결제일부터 PRO로 바뀌어요."예요.
+3. 그다음 `meSettle` 이 `data/purchases.ts` 의 `createSettler` 로 스토어가 넘긴 거래(`unfinishedPurchases`, 복원은 `listPurchases` 도)를 하나씩 `POST billing/iap/verify` 에 `{platform: "APP_STORE", productId, signedTransaction}` 로 보내고, 성공한 것만 `acknowledge`(구독)·`consume`(충전)으로 끝내요. 거절된 거래는 끝내지 않아서 다음 실행 때 Apple 이 다시 넘겨요. 세션마다 한 번 탭에 들어갈 때(`access` 가 `admitted`, fo-mobile `useRecoverPurchases`)와 플랜·사용량 화면을 열 때 다시 검증해요. 정산은 한 번에 하나만 돌고, 도는 중에 들어온 정산은 그 정산이 스토어를 다시 읽은 결과를 같이 받아요.
+4. 거절 문구는 fo-mobile 과 같아요: `PAYMENTS_DISABLED` 는 결제 닫힘, `CONFLICT` 는 다른 계정, 나머지는 "결제하지 못했어요.". 다른 앱 안내는 플랜이 FREE 가 아닐 때만 보여요(만료됐는데 ACTIVE 로 남은 행). ULTRA 에서 PRO 를 사면 "다음 결제일부터 PRO로 바뀌어요."예요.
 5. `GET billing` 의 `source`·`sourceBundleId` 가 다른 앱(`app.push.mobile`) 의 App Store 구독이면 플랜 구매 버튼 대신 "Push 앱에서 구독 중이에요"와 구독 관리 열기를 보여 줘요. 웹·Google Play 구독이면 링크 없이 안내만 해요. 크레딧 구매는 그대로 둬요.
 
-web 호스트에는 스토어가 없어서(`purchasesStatus().available` 이 false) `createFakeStore` 가 대신해요. 사면 바로 `fake.<itemId>.<n>` 서명의 거래를 큐에 넣고, 나머지 흐름(`meSettle`, verify, 화면 갱신)은 iOS 와 같아요. 화면 테스트는 `screens/me/purchase.test.contract` 이고 push-be 응답은 `answer fetch` 로 줘요. 가짜 서명은 실제 push-be 가 400 으로 거절해요.
+web 호스트에는 스토어가 없어서(`purchasesStatus().store` 가 `none`) `createFakeStore` 가 대신해요. 가짜 스토어는 데이터 코드가 읽은 상태가 `none` 일 때만 써요. 상태를 읽지 못하면 결제 실패예요. 사면 바로 `fake.<itemId>.<n>` 서명의 거래를 큐에 넣고, 나머지 흐름(`meSettle`, verify, 화면 갱신)은 iOS 와 같아요. 화면 테스트는 `screens/me/purchase.test.contract` 이고 push-be 응답은 `answer fetch` 로 줘요. 가짜 서명은 실제 push-be 가 400 으로 거절해요.
 
 ### SSE
 

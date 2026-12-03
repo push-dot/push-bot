@@ -70,8 +70,10 @@ component MeCheckout
   mutation restored as shape PurchaseDetails[] then afterRestore
   mutation faked as shape Reply then afterFake
   mutation settled as shape MeSettle then afterSettle
-  // Until the store status answers, a press could take the fake store on iOS.
+  // Until the store status answers there is no store to buy from; a status that fails is a failed purchase, never the
+  // web host's fake store (`store == "none"`).
   derive busy = pending(store) or pending(bought) or pending(restored) or pending(faked) or pending(settled)
+  derive web = store.store == "none"
   derive storeError = match failure(bought) { case some(f) => storeFailText(f.code), case none => "" }
   action tell(message: string)
     alert = message
@@ -80,24 +82,33 @@ component MeCheckout
     if not busy and not disabled
       if not open and itemId != ""
         tell("지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.")
+      else if failed(store)
+        tell("결제하지 못했어요. 잠시 후 다시 시도해 주세요.")
       else
         tries = tries + 1
-        if itemId == "" and store.available
-          send restored = restorePurchases()
+        if itemId == "" and web
+          send settled = meSettle(true, "", plan)
         else if itemId == ""
-          send settled = meSettle(false, true, "", plan)
-        else if store.available
-          send bought = purchase(itemId=itemId)
-        else
+          send restored = restorePurchases()
+        else if web
           send faked = meFakeBuy(itemId)
-  // A pending purchase (Ask to Buy) arrives later through the queue, which the plan page settles when it opens.
+        else
+          send bought = purchase(itemId=itemId)
+  // A pending purchase (Ask to Buy) arrives later through the queue, settled at the next session start or plan page.
   action afterBuy
     if match bought { case some(p) => p.purchaseState == "purchased", case none => false }
-      send settled = meSettle(true, false, itemId, plan)
+      send settled = meSettle(false, itemId, plan)
   action afterRestore
-    send settled = meSettle(true, true, "", plan)
+    send settled = meSettle(true, "", plan)
   action afterFake
-    send settled = meSettle(false, false, itemId, plan)
+    match faked
+      case some(r)
+        if r.ok
+          send settled = meSettle(false, itemId, plan)
+        else
+          tell(r.error)
+      case none
+        alert = alert
   action afterSettle
     done()
     match settled
@@ -179,43 +190,48 @@ component MePlanCardView
 // fo-mobile PlanPage: the plans with the current one ringed, 크레딧 구매, and ULTRA로 업그레이드 (지금 ULTRA를 쓰고 있어요 on ULTRA)
 // at the foot. A plan bought in another app or elsewhere shows where to change it instead of the buy buttons.
 component MePlan
-  resource status = purchasesStatus() as shape PurchasesStatus else empty()
-  resource plans = mePlans(status.available) as shape MePlans else empty()
+  resource plans = mePlans() as shape MePlans else empty()
   action reload
     refresh plans
   view
-    MePage(title="플랜", testId="title-me-plan", toast="")
-      if failed(plans)
-        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text "불러오지 못했어요" color="push.t2" class=b1 testId="plan-failed"
-          button press=reload testId="plan-retry"
-            text "다시 시도"
-      else if plans.plan != ""
-        text plans.header class=h2 padding="10px 24px 16px 24px" testId="plan-header"
-        column padding="0 20px" gap=8 display="flex" flex-direction="column"
-          MeCheckout(itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload)
-            MePlanCardView(p=cardAt(plans, 0))
-          MeCheckout(itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload)
-            MePlanCardView(p=cardAt(plans, 1))
-          MeCheckout(itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload)
-            MePlanCardView(p=cardAt(plans, 2))
-        column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-          MeCheckout(itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=false, label="크레딧 구매", testId="plan-credits", done=reload)
-            row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
-              text "크레딧 구매" flex=1 class=b2 font-weight=700 color="push.t1"
-              image "symbol:forward-chevron" color="push.t3" font-size=18 aria-hidden=true
-        if plans.noticeTitle != ""
-          column margin="24px 20px 0 20px" gap=4 display="flex" flex-direction="column" testId="plan-notice"
-            text plans.noticeTitle class=b1 font-weight=700 testId="plan-notice-title"
-            text plans.noticeBody color="push.t2" class=b2 testId="plan-notice-body"
-            if plans.manageUrl != ""
-              link href=plans.manageUrl testId="plan-manage"
-                text "구독 관리 열기" color="push.acText" class=b2 font-weight=700
-        column padding="24px 20px 0 20px" display="flex" flex-direction="column"
-          if plans.footer == "upgrade"
-            MeCheckout(itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=false, label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload)
-              row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
-                text "ULTRA로 업그레이드" class=button color="push.onFill"
-          else if plans.footer == "ultraActive"
-            row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=0.4 aria-disabled=true testId="plan-ultra-active"
-              text "지금 ULTRA를 쓰고 있어요" class=button color="push.onFill"
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      header display="flex" align-items="center" padding="8px 16px"
+        text "플랜" role="heading" aria-level=2 flex=1 testId="title-me-plan" class=h3
+      scroll flex=1 min-height=0
+        column padding="0 0 24px 0" display="flex" flex-direction="column"
+          if failed(plans)
+            column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+              text "불러오지 못했어요" color="push.t2" class=b1 testId="plan-failed"
+              button press=reload testId="plan-retry"
+                text "다시 시도"
+          else if plans.plan != ""
+            text plans.header class=h2 padding="10px 24px 16px 24px" testId="plan-header"
+            column padding="0 20px" gap=8 display="flex" flex-direction="column"
+              MeCheckout(itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload)
+                MePlanCardView(p=cardAt(plans, 0))
+              MeCheckout(itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload)
+                MePlanCardView(p=cardAt(plans, 1))
+              MeCheckout(itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload)
+                MePlanCardView(p=cardAt(plans, 2))
+            column margin="12px 20px 0 20px" display="flex" flex-direction="column"
+              MeCheckout(itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=false, label="크레딧 구매", testId="plan-credits", done=reload)
+                row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
+                  text "크레딧 구매" flex=1 class=b2 font-weight=700 color="push.t1"
+                  image "symbol:forward-chevron" color="push.t3" font-size=18 aria-hidden=true
+            if plans.noticeTitle != ""
+              column margin="24px 20px 0 20px" gap=4 display="flex" flex-direction="column" testId="plan-notice"
+                text plans.noticeTitle class=b1 font-weight=700 testId="plan-notice-title"
+                text plans.noticeBody color="push.t2" class=b2 testId="plan-notice-body"
+                if plans.manageUrl != ""
+                  link href=plans.manageUrl testId="plan-manage"
+                    text "구독 관리 열기" color="push.acText" class=b2 font-weight=700
+      // fo-mobile PageModal footer: fixed under the scroll, 14px over it, 16px sides, 6px under it (iOS).
+      if plans.footer == "upgrade"
+        column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
+          MeCheckout(itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=false, label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload)
+            row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
+              text "ULTRA로 업그레이드" class=button color="push.onFill"
+      else if plans.footer == "ultraActive"
+        column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
+          row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex" opacity=0.4 aria-disabled=true testId="plan-ultra-active"
+            text "지금 ULTRA를 쓰고 있어요" class=button color="push.onFill"

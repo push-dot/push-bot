@@ -6,6 +6,8 @@ declare module '@exact/purchases' {
     purchaseState: 'purchased' | 'pending'
     apple: { jwsRepresentation: string | null } | null
   }
+  export type PurchasesStatus = { available: boolean; store: 'app-store' | 'google-play' | 'none' }
+  export const purchasesStatus: () => Promise<PurchasesStatus>
   /** What the person holds now. */
   export const listPurchases: () => Promise<PurchaseDetails[]>
   /** What the store delivered and the app has not finished. */

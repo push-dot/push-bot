@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { BILLING_COPY, PRODUCTS, type StoreItem, type VerifyBody } from '../domain/billing'
 import { DomainError } from '../domain/errors'
-import { createFakeStore, createSettler, type StorePort } from './purchases'
+import { createFakeStore, createRecovery, createSettler, type StorePort } from './purchases'
 
 const item = (itemId: string, token: string, extra: Partial<StoreItem> = {}): StoreItem => ({
   itemId,
@@ -61,9 +61,9 @@ describe('createSettler', () => {
     expect(sent).toEqual(['jws-t1', 'jws-t2'])
   })
 
-  test('a settle asked for while one runs makes the running one read the queue again', async () => {
+  test('a settle asked for while one runs waits for it, and the running one verifies what was bought meanwhile', async () => {
     const queue = [item(PRODUCTS.PRO, 't1')]
-    const { port } = storeOf(queue)
+    const { port, finished } = storeOf(queue)
     let release = () => {}
     const sent: string[] = []
     const settle = createSettler(async (b) => {
@@ -73,10 +73,87 @@ describe('createSettler', () => {
     const first = settle(port, false)
     await Bun.sleep(0)
     queue.push(item(PRODUCTS.TOPUP, 't2'))
-    expect(await settle(port, false)).toEqual({ ok: true, error: '', settled: [] })
+    let answered = false
+    const second = settle(port, false).then((r) => {
+      answered = true
+      return r
+    })
+    await Bun.sleep(0)
+    expect(answered).toBe(false)
     release()
-    expect((await first).settled).toEqual(['t1', 't2'])
+    expect(await second).toEqual({ ok: true, error: '', settled: ['t1', 't2'] })
+    expect(await first).toEqual(await second)
     expect(sent).toEqual(['jws-t1', 'jws-t2'])
+    expect(finished).toEqual(['t1', 't2'])
+  })
+
+  test('a purchase refused while another settle runs reaches its caller as the error', async () => {
+    const queue = [item(PRODUCTS.PRO, 't1')]
+    const { port, finished } = storeOf(queue)
+    let release = () => {}
+    let calls = 0
+    const settle = createSettler(async () => {
+      calls += 1
+      if (calls === 1) await new Promise<void>((r) => (release = r))
+      else throw new DomainError({ kind: 'server', status: 503, code: 'PAYMENTS_DISABLED', message: 'x', details: null })
+    })
+    const first = settle(port, false)
+    await Bun.sleep(0)
+    queue.push(item(PRODUCTS.TOPUP, 't2'))
+    const second = settle(port, false)
+    release()
+    expect(await second).toEqual({ ok: false, error: BILLING_COPY.closed, settled: ['t1'] })
+    expect(await first).toEqual(await second)
+    expect(finished).toEqual(['t1'])
+  })
+
+  test('a restore asked for while a queue settle runs also reads what the person holds', async () => {
+    const held = item(PRODUCTS.ULTRA, 'h1')
+    const { port } = storeOf([item(PRODUCTS.PRO, 't1')], [held])
+    let release = () => {}
+    const sent: string[] = []
+    const settle = createSettler(async (b) => {
+      sent.push(b.signedTransaction)
+      if (sent.length === 1) await new Promise<void>((r) => (release = r))
+    })
+    void settle(port, false)
+    await Bun.sleep(0)
+    const restored = settle(port, true)
+    release()
+    expect((await restored).settled).toEqual(['t1', 'h1'])
+    expect(sent).toEqual(['jws-t1', 'jws-h1'])
+  })
+
+  test('the next settle after one answered runs anew', async () => {
+    const { port } = storeOf([item(PRODUCTS.PRO, 't1')])
+    const settle = createSettler(async () => {
+      throw new Error('offline')
+    })
+    expect((await settle(port, false)).ok).toBe(false)
+    expect((await settle(port, false)).error).toBe(BILLING_COPY.failed)
+  })
+})
+
+describe('createRecovery', () => {
+  test('settles once per session, again after signing in or out, and again after a settle that threw', async () => {
+    let runs = 0
+    let fail = true
+    let changed = () => {}
+    const recover = createRecovery(
+      async () => {
+        runs += 1
+        if (fail) throw new Error('no store status')
+      },
+      (listener) => (changed = listener),
+    )
+    await recover()
+    fail = false
+    await recover()
+    await recover()
+    expect(runs).toBe(2)
+    changed()
+    await recover()
+    expect(runs).toBe(3)
   })
 })
 

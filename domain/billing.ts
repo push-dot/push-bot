@@ -18,7 +18,6 @@ export const isConsumable = (itemId: string) => itemId === PRODUCTS.TOPUP
 
 export const BILLING_COPY = {
   failed: '결제하지 못했어요. 잠시 후 다시 시도해 주세요.',
-  alreadyOwned: '이미 이 플랜을 쓰고 있어요.',
   closed: '지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.',
   otherAccount: '다른 계정에 연결된 구독이에요. 그 계정으로 로그인해 주세요.',
   deferredPro: '다음 결제일부터 PRO로 바뀌어요.',
@@ -49,8 +48,9 @@ export type BillingSource = BillingLike & { source?: StoreSource | null; sourceB
 /** Where the plan's subscription was bought: here, another app's App Store subscription (managed in iOS), or elsewhere. */
 export type PlanOrigin = 'none' | 'here' | 'otherAppStore' | 'elsewhere'
 
+/** A FREE plan is never another app's: push-be may keep an expired store row ACTIVE when its EXPIRED notice was missed. */
 export const planOrigin = (b: BillingSource): PlanOrigin => {
-  if (!b.source) return 'none'
+  if (!b.source || (b.plan ?? 'FREE') === 'FREE') return 'none'
   if (b.source === 'APP_STORE') return b.sourceBundleId === BOT_BUNDLE_ID ? 'here' : 'otherAppStore'
   return 'elsewhere'
 }

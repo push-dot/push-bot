@@ -1,9 +1,8 @@
 import type { Result, Sources } from '../../app.contract.d.ts'
 import type { NotifyKey } from '../../data/api/me'
-import { exactStore } from '../../data/exact-store'
-import { createFakeStore, createSettler } from '../../data/purchases'
+import { fakeBuy, settle, settleQuietly } from '../../data/purchases-runtime'
 import { servicesFor } from '../../data/runtime'
-import { deferredNotice, paymentsOpen, planView } from '../../domain/billing'
+import { BILLING_COPY, deferredNotice, paymentsOpen, planView } from '../../domain/billing'
 import { DomainError } from '../../domain/errors'
 import {
   ACCESS_MODES,
@@ -62,15 +61,6 @@ const attempt = async <T>(work: () => Promise<T>) => {
   }
 }
 
-// The web host has no store: the fake one stands in so the plan flow runs there (data/purchases.ts).
-const fake = createFakeStore()
-let settler: ReturnType<typeof createSettler> | null = null
-const settle = (store: Parameters<typeof servicesFor>[0], real: boolean, restore: boolean) => {
-  const me = servicesFor(store).me
-  settler ??= createSettler(me.verifyPurchase)
-  return settler(real ? exactStore : fake.store, restore)
-}
-
 // Each source answers one screen; a write answers {ok, error} instead of throwing.
 const meOf = (store: Parameters<typeof servicesFor>[0]) => servicesFor(store).me
 
@@ -107,6 +97,7 @@ export const meSources = {
   meSetTalk: ([key, value], store) => write(() => meOf(store).updateSettings({ [key]: value })),
 
   meBilling: async (_args, store): Promise<Result<'meBilling'>> => {
+    await settleQuietly(store)
     const b = await meOf(store).billing()
     const percent = usagePercent(b.spentMicroCredits, b.monthlyMicroCredits)
     return {
@@ -120,18 +111,25 @@ export const meSources = {
       bots: usageByBot(b).map((u) => ({ name: u.name, percent: percentText(u.percent) })),
     }
   },
-  // fo-mobile useRecoverPurchases: a transaction left unverified (the app quit, verify failed) is settled before the plan shows.
-  mePlans: async ([real], store): Promise<Result<'mePlans'>> => {
-    await attempt(() => settle(store, real, false))
+  mePlans: async (_args, store): Promise<Result<'mePlans'>> => {
+    await settleQuietly(store)
     return planView(await meOf(store).billing())
   },
   meFakeBuy: async ([itemId]) => {
-    fake.buy(itemId)
-    return OK
+    try {
+      await fakeBuy(itemId)
+      return OK
+    } catch {
+      return { ok: false, error: BILLING_COPY.failed }
+    }
   },
-  meSettle: async ([real, restore, itemId, plan], store) => {
-    const r = await settle(store, real, restore)
-    return { ok: r.ok, error: r.error, notice: r.ok ? deferredNotice(itemId, plan) : '' }
+  meSettle: async ([restore, itemId, plan], store) => {
+    try {
+      const r = await settle(store, restore)
+      return { ok: r.ok, error: r.error, notice: r.ok ? deferredNotice(itemId, plan) : '' }
+    } catch {
+      return { ok: false, error: BILLING_COPY.failed, notice: '' }
+    }
   },
 
   meMemories: async (_args, store): Promise<Result<'meMemories'>> => {
