@@ -9,12 +9,15 @@ component A2uiText
     id: string
     text: A2uiTextView
   view
+    // fo-mobile PlainText adds lineSpacing 3, 2 and 4 to the face's own line (Noto Sans KR ascent + descent, 1.448 em).
+    // SwiftUI puts it only between lines and CSS line-height splits it over each line's top and bottom, so a margin of
+    // minus half of it above and below takes back the outer half lines: n lines are n × face + (n - 1) × spacing.
     if text.style == "heading"
-      text text.text class=h3 color="push.t1" width="100%" testId=`a2ui-${id}`
+      text text.text class=h3 line-height="27.6px" margin="-1.5px 0" color="push.t1" width="100%" testId=`a2ui-${id}`
     else if text.style == "caption"
-      text text.text class=c1 color="push.t2" width="100%" testId=`a2ui-${id}`
+      text text.text class=c1 line-height="20.8px" margin="-1px 0" color="push.t2" width="100%" testId=`a2ui-${id}`
     else
-      text text.text class=b2 color="push.t2" width="100%" testId=`a2ui-${id}`
+      text text.text class=b2 line-height="25.7px" margin="-2px 0" color="push.t2" width="100%" testId=`a2ui-${id}`
 
 component A2uiImage
   props

@@ -52,13 +52,14 @@ component ChangeSheet
       case none
         text = text
   view
-    column flex=1 min-height=0 padding="16px 16px 16px" gap=4 background-color="push.bg" color="push.t1" testId="change-sheet"
+    // A sheet fitted to its content (stack.contract chatDetent): nothing grows, the rows shrink and scroll once the sheet is full.
+    column flex-shrink=1 min-height=0 padding="16px 16px 16px" gap=4 background-color="push.bg" color="push.t1" testId="change-sheet"
       row align-items="center" min-height=52
         column width=44
         text c.title role="heading" aria-level=2 class=h3 font-weight=600 flex=1 text-align="center" testId="change-title"
         button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
           image "symbol:close"
-      scroll flex=1 min-height=0
+      scroll max-height="60vh" min-height=0
         column gap=6
           if c.message != ""
             text c.message class=(c.rows.length > 0 ? b2 : b1) color="push.t2" padding="0 4px" margin-bottom=(c.rows.length > 0 ? 2 : 0) testId="change-message"

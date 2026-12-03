@@ -19,7 +19,7 @@ test "a stored transcript draws bubbles, a table, links, sources and a card fall
   expect text "user-m1" == "토스 공고 비교해 줘"
   expect tree has "md-table"
   expect tree has "surface-s1"
-  expect text "source-file-f1" == "이력서.pdf"
+  expect text "source-file-f1" == "이력서"
   expect tree missing "chat-status"
 
 test "a sent message streams tokens into one bubble and the status line goes when it is done"

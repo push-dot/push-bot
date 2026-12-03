@@ -199,7 +199,7 @@ export const SCREENS: Screen[] = [
       {
         name: '내 말풍선',
         fo: { file: `${CHAT}/bubbles.tsx`, style: 'bubble' },
-        pb: { file: 'screens/chat/bubbles.contract', find: 'text row.text max-width="82%"' },
+        pb: { file: 'screens/chat/bubbles.contract', find: 'column max-width="calc(82% + 30px)"' },
       },
       {
         name: 'Bot 말풍선',

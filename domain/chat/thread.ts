@@ -1,4 +1,5 @@
 import { type ModelEdit, type SurfaceView, surfaceView } from '../a2ui/view'
+import { displayName } from '../docs'
 import { UPLOAD_COPY } from '../files'
 import { type Block, type Line, splitBotText } from './bot-text'
 import { STREAM_ERROR, UPLOAD_ERROR } from './constants'
@@ -26,6 +27,8 @@ export type ChatRow = {
   card: SurfaceView[]
   /** A profile change this bot line can put back (`PROFILE_UPDATE_TOOL`). */
   undo: string
+  /** A name as fo-mobile shows it, without its extension (displayName): a file card's file, a user message's attachment chip. */
+  label: string
 }
 
 /** What a card's view depends on beyond its messages: the run, and what the person picked or typed in it. */
@@ -164,18 +167,19 @@ const row = (id: string, kind: RowKind, fields: Partial<ChatRow> = {}): ChatRow 
   live: false,
   card: [],
   undo: '',
+  label: '',
   ...fields,
 })
 
 const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
   switch (item.type) {
     case 'user':
-      return row(item.id, 'user', { text: item.text })
+      return row(item.id, 'user', { text: item.text, label: (item.chips ?? []).map(displayName).join(', ') })
     case 'agentText':
       return row(item.id, 'bot', {
         text: item.text,
         blocks: splitBotText(item.text),
-        sources: (item.sources ?? []).map((s) => ({ key: `${s.kind}-${s.id}`, title: s.title, path: sourcePath(s) })),
+        sources: (item.sources ?? []).map((s) => ({ key: `${s.kind}-${s.id}`, title: displayName(s.title), path: sourcePath(s) })),
         undo: item.undo ?? '',
       })
     case 'notice':
@@ -191,7 +195,7 @@ const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
       return row(item.id, 'surface', { surfaceKind: item.kind, text: messages, card: [cardOf(item.id, item.kind, messages, ctx)] })
     }
     case 'file':
-      return row(item.id, 'file', { text: item.name, url: item.url })
+      return row(item.id, 'file', { text: item.name, url: item.url, label: displayName(item.name) })
     case 'think':
     case 'worked':
       return null

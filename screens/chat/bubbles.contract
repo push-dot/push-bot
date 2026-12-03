@@ -28,7 +28,7 @@ component RichText
     weight: number
     color: string
   view
-    text font-size=(size == "b2" ? 15 : size == "h3" ? 17 : size == "cell" ? 14 : 16) line-height=(size == "b2" ? "22px" : size == "h3" ? "24px" : size == "cell" ? "20px" : "24px") letter-spacing=(size == "h3" ? -0.34 : -0.32) font-weight=weight color=color white-space="pre-wrap" overflow-wrap="break-word"
+    text font-size=(size == "b2" ? 15 : size == "h3" ? 17 : size == "cell" ? 14 : 16) line-height=(size == "b2" ? "22px" : size == "h3" ? "24px" : size == "cell" ? "20px" : size == "user" ? "23px" : "24px") letter-spacing=(size == "h3" ? -0.34 : -0.32) font-weight=weight color=color white-space="pre-wrap" overflow-wrap="break-word"
       // exact-accept lower-key-position
       for p, i in line.parts key=i
         if p.route != ""
@@ -40,7 +40,7 @@ component RichText
 
 fn widthAt(widths: string[], i: number): string = match widths.at(i) { case some(w) => w, case none => "auto" }
 
-// fo-mobile MdTable: header cells c1 600 t3, body 14/20, 6px rows over a hairline, 14px between columns (none after
+// fo-mobile MdTable: header cells c1 600 t3 on a 20 line (CELL.line), body 14/20, 6px rows over a hairline, 14px between columns (none after
 // the last). Column widths are fo-mobile tableColumns' split as percentages (domain/chat/table-columns.ts).
 component MdTable
   props
@@ -52,7 +52,7 @@ component MdTable
           tr
             // exact-accept lower-key-position
             for h, i in block.head key=i
-              th scope="col" width=widthAt(block.widths, i) text-align="left" padding=(i == block.head.length - 1 ? "6px 0" : "6px 14px 6px 0") border-bottom="1px solid push.line" font-weight=600 color="push.t3" class=c1
+              th scope="col" width=widthAt(block.widths, i) text-align="left" padding=(i == block.head.length - 1 ? "6px 0" : "6px 14px 6px 0") border-bottom="1px solid push.line" font-weight=600 color="push.t3" class=c1 line-height="20px"
                 text h
         tbody
           // exact-accept lower-key-position
@@ -90,15 +90,28 @@ component BotBlockView
       // exact-accept lower-key-position
       for l, i in block.lines key=i
         RichText(line=l, size="b1", weight=400, color="push.t1")
+    else if block.kind == "list"
+      // fo-mobile BotPlainList: the lines with no mark, 4 apart and 4 below the block above.
+      column gap=4 margin-top=4
+        // exact-accept lower-key-position
+        for l, i in block.lines key=i
+          RichText(line=l, size="b1", weight=400, color="push.t1")
+    else if block.kind == "ordered"
+      // fo-mobile NumberedList: NumberMark's 24 column (b1 t1 `n.`) then the line, rows 2 apart, 2 below the block above.
+      column gap=2 margin-top=2
+        // exact-accept lower-key-position
+        for l, i in block.lines key=i
+          row align-items="flex-start"
+            text `${i + 1}.` class=b1 color="push.t1" width=24 flex-shrink=0
+            column flex=1 min-width=0
+              RichText(line=l, size="b1", weight=400, color="push.t1")
     else
+      // fo-mobile BulletList (BULLET): a 6 dot 10 down, 1 in, 13 before the line.
       column gap=2
         // exact-accept lower-key-position
         for l, i in block.lines key=i
-          row gap=(block.kind == "ordered" ? 6 : 13) padding-left=1 align-items="flex-start"
-            if block.kind == "ordered"
-              text `${i + 1}.` class=b1 font-weight=600 color="push.t1" min-width=18
-            else
-              column width=6 height=6 border-radius=3 margin-top=10 flex-shrink=0 background-color="push.t1"
+          row gap=13 padding-left=1 align-items="flex-start"
+            column width=6 height=6 border-radius=3 margin-top=10 flex-shrink=0 background-color="push.t1"
             column flex=1 min-width=0
               RichText(line=l, size="b1", weight=400, color="push.t1")
 
@@ -108,12 +121,21 @@ component UserBubble
     live: bool
     current: bool
   view
+    // fo-mobile userBubbleMax: 82% of the lane plus the bubble's 30 of padding (BUBBLE_RATIO.user, BUBBLE_CHROME.user).
+    // RN boxes are border-box, so the bubbles here are too: the max is the outer width, padding inside (393pt: 319.5).
     row justify-content="flex-end" testId=`row-${row.id}`
-      if row.marked.parts.length > 0
-        column max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`user-${row.id}`
-          RichText(line=row.marked, size="b1", weight=400, color="push.t1")
-      else
-        text row.text max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" testId=`user-${row.id}`
+      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
+        // Unpainted, made with the bubble: on iOS a two-radius fill covers children added after it (see BotBubble).
+        column
+          if row.marked.parts.length > 0
+            RichText(line=row.marked, size="user", weight=400, color="push.t1")
+          else
+            text row.text color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" testId=`user-text-${row.id}`
+          // fo-mobile UserBubbleView chip (BUBBLES_LAYOUT): pdf 16 t2, c1 600 on a 23 line, 8 above, 8 by 10 in, radius 12.
+          if row.label != ""
+            row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
+              image "symbol:document" color="push.t2" width=16 height=16 aria-hidden=true
+              text row.label class=c1 font-weight=600 line-height="23px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0
 
 component BotBubble
   props
@@ -125,7 +147,7 @@ component BotBubble
     undo: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
         // What a stream adds goes in this unpainted column, made with the bubble. On iOS a box with two corner radii
         // paints its fill as a layer of its own, and Exact (db0da02) places a child added after it under that layer,
         // so a streamed answer showed blank (docs/exact-issues/fill-covers-late-children.md).
@@ -149,7 +171,7 @@ component NoticeBubble
     live: bool
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      text row.text max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
+      text row.text max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
 
 // fo-mobile ReadOff (FILES_READ_OFF): the Bot bubble's line over 서류 첨부 and 설정 열기, small secondary buttons on bg.
 // 서류 첨부 opens the materials tab, as the composer's 자료함에서 첨부 does; 설정 열기 opens settings, where 내 자료 읽기 is.
@@ -161,7 +183,7 @@ component ReadOffBubble
     open: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
         text row.text class=b1 white-space="pre-wrap" testId=`read-off-text-${row.id}`
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
@@ -169,14 +191,15 @@ component ReadOffBubble
           button press=open(path("settings")) min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-settings-${row.id}`
             text "설정 열기" class=c1 font-size=14 font-weight=700 color="push.t1"
 
-// fo-mobile Queued: a message held while a run works, sent when it ends (QUEUED_LAYOUT).
+// fo-mobile Queued: a message held while a run works, sent when it ends (QUEUED_LAYOUT, userBubbleMax with
+// BUBBLE_CHROME.queued 27).
 component QueuedBubble
   props
     row: ChatRow
     live: bool
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      row align-items="center" gap=6 max-width="82%" padding="8px 12px" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
+      row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" box-sizing="border-box" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
         image "symbol:history" color="push.t2" aria-hidden=true width=16 height=16
         text row.text font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
 
@@ -196,7 +219,8 @@ component ProfileUndo
         button press=undo(changeId) disabled=busy aria-label="되돌리기" testId=`undo-${changeId}` padding="10px 10px 10px 0" margin="-10px 0"
           text "되돌리기" class=b2 font-weight=600 color="push.acText"
 
-// fo-mobile FileCard (FILE_CARD_LAYOUT): the file a run made, its 미리보기 and share buttons. Both download it with
+// fo-mobile FileCard (FILE_CARD_LAYOUT): the file a run made, across the lane, its name without the extension,
+// its 미리보기 and share buttons. Both download it with
 // `saveFile` and hand it to the share sheet, as fo-mobile's both open it.
 component FileCard
   props
@@ -205,9 +229,9 @@ component FileCard
     save: action
     busy: bool
   view
-    row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" max-width="88%" animation=rowMotion(live) testId=`file-${row.id}`
+    row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" animation=rowMotion(live) testId=`file-${row.id}`
       column flex=1 min-width=0 gap=4
-        text row.text class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
+        text row.label class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
       button press=save(row.url, row.text) disabled=busy min-height=40 padding="0 14px" background-color="push.fill" class=radiusButtonSmIos testId=`file-preview-${row.id}`
         text "미리보기" class=c1 font-size=14 font-weight=700 color="push.t1"
       button press=save(row.url, row.text) disabled=busy aria-label="공유" width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`file-share-${row.id}`

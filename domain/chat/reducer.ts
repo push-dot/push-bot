@@ -172,7 +172,7 @@ export const reduce = (s: ChatState, action: ChatAction): ChatState => {
   switch (action.type) {
     case 'send':
       return {
-        items: [...s.items, { type: 'user', id: action.id, text: action.text }],
+        items: [...s.items, { type: 'user', id: action.id, text: action.text, ...(action.chips?.length ? { chips: action.chips } : {}) }],
         run: { phase: 'running', startedAt: action.at, status: null, waitingOn: null, after: action.id },
         link: openLink(null, null, 0, true),
       }
