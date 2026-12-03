@@ -100,3 +100,13 @@ test "a row with a posting opens it; a row made from a pasted job looks up its o
   tap "application-a2"
   clock data
   expect sent jobLink.0 == "j-a2"
+
+test "a row whose job has no original link stops taking presses once that is known"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a2", "postingId": "", "jobId": "j-a2", "initial": "푸", "brand": "#1F3A8A", "title": "공고 a2", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 공고 a2 지원함", "appUrl": "", "webUrl": ""}]}
+  answer source jobLink with {"url": ""}
+  tap "tab-applications"
+  clock data
+  tap "application-a2"
+  clock data
+  expect disabled "application-a2"

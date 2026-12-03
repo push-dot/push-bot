@@ -118,7 +118,8 @@ component MaterialsHome
     aimedDone = done
     showModal("remove")
   action confirmRemove
-    send removed = removeMaterial(aimedKind, aimedId, aimedTitle)
+    if not pending(removed)
+      send removed = removeMaterial(aimedKind, aimedId, aimedTitle)
   action afterRemove
     if removeError == ""
       undoKind = aimedKind
