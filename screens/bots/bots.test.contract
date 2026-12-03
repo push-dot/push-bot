@@ -226,6 +226,7 @@ test "the folder beside the search pill opens 자료함, and folds away while se
   expect tree has "search-pill"
   expect text "search-open" == "검색"
   tap "search-open"
+  clock +400
   expect tree has "search-input"
   tap "search-close"
   clock +400
