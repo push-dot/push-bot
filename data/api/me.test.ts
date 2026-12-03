@@ -84,6 +84,16 @@ describe('me api', () => {
     expect(sessions.load()).toBeNull()
   })
 
+  test('logout sends the push token even when the device delete fails', async () => {
+    const { me, calls, store } = setup(
+      ({ method }) => (method === 'DELETE' ? json(500, { error: { code: 'X', message: 'boom' } }) : json(204, undefined)),
+      'tok',
+    )
+    await me.logout()
+    expect(at(calls, 'POST', 'auth/logout')?.body).toEqual({ refreshToken: 'r1', pushToken: 'tok' })
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
+  })
+
   test('logout clears the session even when the server fails', async () => {
     const { me, sessions } = setup(() => json(500, { error: { code: 'X', message: 'boom' } }))
     await expect(me.logout()).rejects.toBeInstanceOf(DomainError)

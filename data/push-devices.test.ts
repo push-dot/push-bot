@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { fakeServer, json, memoryStore } from '../tests/fakes'
+import { fakeServer, json, memoryStore, type Route } from '../tests/fakes'
 import { SESSION_SECRET } from './auth/session-store'
 import { PUSH_TOKEN_SECRET } from './push-devices'
 import { createServices } from './services'
@@ -9,9 +9,14 @@ const NOW = 1_000_000
 const SESSION = JSON.stringify({ accessToken: 'a', refreshToken: 'r', accessExpiresAt: NOW + 600_000 })
 const apple = (deviceToken: string) => ({ apple: { deviceToken, appId: 'app.push.bot', installationId: 'i1' }, android: null })
 
-const setup = (secrets: Record<string, string> = {}, status = 201) => {
+const answer =
+  (status: number): Route =>
+  ({ method }) =>
+    json(method === 'DELETE' ? 204 : status, method === 'DELETE' ? undefined : { data: {} })
+
+const setup = (secrets: Record<string, string> = {}, status = 201, route: Route = answer(status)) => {
   const store = memoryStore({ [SESSION_SECRET]: SESSION, ...secrets })
-  const server = fakeServer(({ method }) => json(method === 'DELETE' ? 204 : status, method === 'DELETE' ? undefined : { data: {} }))
+  const server = fakeServer(route)
   const exchanged: string[] = []
   const { push } = createServices({
     store,
@@ -70,5 +75,31 @@ describe('push devices', () => {
     expect(await push.release()).toBe('tok')
     expect(await push.release()).toBeNull()
     expect(paths()).toEqual(['DELETE /me/devices/tok'])
+  })
+
+  test('a logout during a registration waits for it, then removes the row it posted and names its token', async () => {
+    let land = () => {}
+    const posted = new Promise<void>((resolve) => {
+      land = resolve
+    })
+    const { push, store, paths } = setup({}, 201, async (call) => {
+      if (call.method === 'POST') await posted
+      return answer(201)(call)
+    })
+    const registered = push.register(apple('aa'))
+    const released = push.release()
+    land()
+    expect(await registered).toEqual({ token: 'ExponentPushToken[aa]' })
+    expect(await released).toBe('ExponentPushToken[aa]')
+    expect(paths()).toEqual(['POST /me/devices', 'DELETE /me/devices/ExponentPushToken%5Baa%5D'])
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
+  })
+
+  test('a failed registration does not hold up the logout after it', async () => {
+    const { push } = setup({ [PUSH_TOKEN_SECRET]: 'tok' }, 422)
+    const registered = push.register(apple('aa'))
+    const released = push.release()
+    await expect(registered).rejects.toThrow()
+    expect(await released).toBe('tok')
   })
 })

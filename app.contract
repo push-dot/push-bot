@@ -89,7 +89,13 @@ component PushBot
     refresh access
   // Notifications' permission (fo-mobile usePushRegistration): asked once, at the person's first Bot send or a settings switch.
   resource pushPermission = pushPermissionState() as shape PushPermissionStatus
-  mutation pushAsked as shape PushSubscription
+  // The answer changes the permission: re-read it so Settings shows 알림 설정 at once after a denial. A denial fails the
+  // send, and Exact runs `refreshes` only after a reply lands, so the failure re-reads it too.
+  mutation pushAsked as shape PushSubscription refreshes pushPermission
+  task recheckPush when failed(pushAsked)
+    after(1, readPushPermission)
+  action readPushPermission
+    refresh pushPermission
   action askPush
     if pushPermission.state == "prompt" and not pending(pushAsked)
       send pushAsked = subscribePush()

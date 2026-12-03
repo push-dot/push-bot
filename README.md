@@ -188,10 +188,10 @@ fo-mobile `features/notifications` 와 같은 흐름이에요. iOS 에서만 동
 | 언제 | 하는 일 |
 |---|---|
 | 입장한 동안 | 루트의 `PushDevice` 가 `pushSubscription()` 을 읽어요. APNs 토큰이 있으면 `pushRegister` 가 `@exact/push/expo` 로 Expo 토큰으로 바꾸고 `POST me/devices {token, platform, app: "push-bot"}` 를 보내요(push-be #488). 토큰은 `secret.keep push-token` 에 두고, 토큰이 바뀌면 옛 행을 지우고 다시 등록해요 |
-| 첫 Bot 메시지를 보냈을 때, 설정에서 알림 스위치를 켰을 때 | 권한이 아직 정해지지 않았으면(`prompt`) `subscribePush()` 로 시스템 권한 창을 띄워요. fo-mobile 의 `onBotSend` 와 같은 시점이에요. 권한 창 문구는 iOS 가 정해요 |
+| 첫 Bot 메시지를 보냈을 때, 설정에서 알림 스위치를 켰을 때 | 권한이 아직 정해지지 않았으면(`prompt`) `subscribePush()` 로 시스템 권한 창을 띄워요. fo-mobile 의 `onBotSend` 와 같은 시점이에요. 권한 창 문구는 iOS 가 정해요. 답하면 권한을 다시 읽어서, 거절하면 설정의 "알림 설정" 줄이 바로 보이고 다시 묻지 않아요 |
 | 설정에서 권한이 꺼져 있을 때 | 알림 묶음 끝에 "알림 설정" 줄이 생기고, 누르면 `app-settings:` 를 열어요 |
-| 로그아웃(설정, 약관 화면 뒤로) | `DELETE me/devices/:token` 을 먼저 보내고, `POST auth/logout` 에 `pushToken` 을 같이 보내요. Push 앱 기기는 그대로 남아요 |
-| 알림을 눌렀을 때 | push-be 가 `data.navigate` 에 `/notification/<kind>/<id>` 를 넣어요. 앱이 떠 있으면 루트 `navigate` 이벤트로, 꺼져 있으면 `notificationOpen` 라우트로 시작해서 `openLink` 를 거쳐요. 갈 곳은 `domain/routing.ts` 표가 정해요: `bot` 은 그 채팅, `conversation` 은 Bot 홈, `posting` 은 알림 목록(앱에 공고 화면이 없어요), 나머지는 Bot 홈. 로그인 전에 눌렀으면 입장한 뒤에 열어요 |
+| 로그아웃(설정, 약관 화면 뒤로) | 진행 중인 등록이 있으면 끝나길 기다리고, `DELETE me/devices/:token` 을 먼저 보내고, `POST auth/logout` 에 `pushToken` 을 같이 보내요. `DELETE` 가 실패해도 `auth/logout` 이 그 토큰 행을 지워요. Push 앱 기기는 그대로 남아요 |
+| 알림을 눌렀을 때 | push-be 가 `data.navigate` 에 `/notification/<kind>/<id>` 를 넣어요. 앱이 떠 있으면 루트 `navigate` 이벤트로, 꺼져 있으면 `notificationOpen` 라우트로 시작해서 `openLink` 를 거쳐요. 갈 곳은 `domain/routing.ts` 표가 정해요: `bot` 은 그 채팅, `conversation` 은 Bot 홈, `posting` 은 알림 목록(앱에 공고 화면이 없어요), 나머지(`offer`·`post`·`calendar`·`activity`, Push 앱 전용 화면)는 Bot 홈. 로그인 전에 눌렀으면 입장한 뒤에 열어요 |
 
 빌드 환경 변수(시크릿 아니에요):
 

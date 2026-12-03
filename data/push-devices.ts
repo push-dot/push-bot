@@ -19,9 +19,10 @@ const deviceOf = (token: string) => `me/devices/${encodeURIComponent(token)}`
 
 export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => {
   const saved = () => store.get(PUSH_TOKEN_SECRET)
+  // A logout waits for a registration in flight, so the row it posts is the one release deletes and auth/logout names.
+  let registering: Promise<unknown> = Promise.resolve()
 
-  /** Registers the live subscription (fo-mobile usePushRegistration). A rotated token replaces the old row. */
-  const register = async (subscription: ExpoPushSubscription | null): Promise<{ token: string }> => {
+  const send = async (subscription: ExpoPushSubscription | null): Promise<{ token: string }> => {
     const platform = platformOf(subscription)
     if (!subscription || !platform) return { token: '' }
     const token = await exchange(subscription)
@@ -32,8 +33,16 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
     return { token }
   }
 
+  /** Registers the live subscription (fo-mobile usePushRegistration). A rotated token replaces the old row. */
+  const register = (subscription: ExpoPushSubscription | null) => {
+    const job = send(subscription)
+    registering = job.catch(() => undefined)
+    return job
+  }
+
   /** Sign-out: removes this device's row while the session still holds, and hands the token to auth/logout. */
   const release = async (): Promise<string | null> => {
+    await registering
     const token = saved()
     if (!token) return null
     await api.delete(deviceOf(token)).catch(() => undefined)

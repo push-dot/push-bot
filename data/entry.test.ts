@@ -144,6 +144,14 @@ describe('entry invite and waiting', () => {
     expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
   })
 
+  test('a refused device delete still logs out with the push token, so push-be removes the row there', async () => {
+    const { entry, store, calls, paths } = setup(router({ 'POST /auth/logout': () => json(204, undefined) }), { ...signedIn, [PUSH_TOKEN_SECRET]: 'tok-1' })
+    await entry.signOut()
+    expect(paths()).toEqual(['DELETE /me/devices/tok-1', 'POST /auth/logout'])
+    expect(calls.at(-1)?.body).toEqual({ refreshToken: 'r', pushToken: 'tok-1' })
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
+  })
+
   test('signing out forgets a saved invite', async () => {
     const { entry, store } = setup(router({ 'POST /auth/logout': () => json(204, undefined) }), { ...signedIn, [INVITE_SECRET]: 'ABCD1234' })
     await entry.signOut()
