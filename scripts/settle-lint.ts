@@ -10,7 +10,7 @@ export const SETTLE_MS = 300
 // Targets whose tap opens a sheet, a menu, an alert or a route (testIds this app uses for them).
 // A long press ("contextmenu") and `back` open or close one too.
 const OPENERS =
-  /(more|open|submit|logout|delete|remove|clear|export|action|alert-ok|confirm|save|create|agree|start|close|go|apply)$|^(menu|open|plan|add)-|^(qs-doc|schedule-add)$|^bot-/
+  /(bell|chat-name|settings|more|open|submit|logout|delete|remove|clear|export|action|alert-ok|confirm|save|create|agree|start|close|go|apply)$|^(menu|open|plan|add)-|^(qs-doc|schedule-add)$|^bot-/
 
 export type Finding = { line: number; opened: string; step: string }
 

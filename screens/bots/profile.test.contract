@@ -130,6 +130,7 @@ test "the schedules sheet adds a weekly schedule and shows the server's refusal"
   tap "schedule-save"
   clock data
   expect tree missing "schedule-save"
+  clock settle
   tap "schedules-close"
   clock settle
   expect text "profile-name" == "토스"
