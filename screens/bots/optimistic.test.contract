@@ -197,6 +197,8 @@ test "a deleted schedule goes at once and a refusal puts it back and says why"
   tap "row-schedules"
   clock settle
   expect tree has "schedule-sc2"
+  // The sheet slides in over 400 ms; the delete button is off screen until it lands.
+  clock +400
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules/sc2" with 200 {"data": {}}
   tap "schedule-delete-sc2"
   clock settle

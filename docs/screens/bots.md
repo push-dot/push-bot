@@ -23,7 +23,7 @@ fo-mobile은 네이티브 모듈(unistyles, expo-glass-effect)이 필요한 dev 
 
 | 항목 | fo-mobile (`features/bots/components/home`) | push-bot |
 |---|---|---|
-| 머리 높이, 둥근 버튼 | `HOME_CHROME.regular.header` 60, `control` 44 | 머리 `min-height=60`, 버튼 `padding=10` + 24 아이콘 = 44 |
+| 머리 높이, 둥근 버튼 | `HOME_CHROME.regular.header` 60, `control` 44, `bot-home-header.tsx:54-62` 가로 16만 | 머리 `min-height=60 box-sizing="border-box"` 가로 16, 버튼 `width=44 height=44` |
 | 히어로 | 마스코트 96, 이름 17/24 `700`, 읽지 않음 점 8 | 같음 (`h3` 17/24, 점 8) |
 | 행 | 마스코트 52, `rowGap` 14, 가로 20, 세로 10, 최소 높이 76 | 같음 (콘텐츠 56 + 세로 패딩 20 = 76) |
 | 이름, 시간 | 16/22 `700`, 12/16 `t3` | 같음 (`1rem`/`1.375rem`, `c2`) |
@@ -32,13 +32,13 @@ fo-mobile은 네이티브 모듈(unistyles, expo-glass-effect)이 필요한 dev 
 | 마스코트 상태 | help > done > work > think > idle | 같은 순서 (`domain/bots/bot.ts`, 테스트로 고정) |
 | 폴링 | 실행 중인 Bot이 있으면 3초 | 같음 (`task poll when active and data.pollMs > 0`) |
 | 행 메뉴 | 프로필 · 찾기 · 읽음 · 알림 · 삭제, Push Bot은 찾기·읽음 | 같음, 문구 그대로 |
+| 아래 막대 | `BotHomeBar`: 폴더 44 글라스 원(아이콘 22) + 10 + 검색 알약 44, 검색 중에는 폴더가 접히고 닫기 원이 펴져요(350ms) | 같음. 폴더는 `자료함` 탭을 열어요(fo 는 `자료` 모달). 막대는 탭 바 위에 늘 보여요 |
 
 ### 다르게 그린 곳과 Exact로 못 하는 것
 
 | 곳 | 이유 |
 |---|---|
 | 머리 왼쪽이 아바타 대신 알림 종 | 계획서 M3. 계정은 하단 `나` 탭이 맡아요. |
-| 폴더(자료) 버튼과 그 접힘 애니메이션 없음 | `자료함` 이 하단 탭이에요. |
 | 글라스는 `backgroundMaterial="glass"` | iOS 26에서는 UIGlassEffect, web에서는 틴트와 블러 근사예요. 그림의 흰 알약이 web 근사예요. fo-mobile 의 `GlassContainer` 병합은 `glassGroup` 으로 같게 했어요. |
 | 마스코트 움직임은 CSS 키프레임 | 몸 흔들기·숨 쉬기·눌림, 눈 깜빡임, 점 깜빡임(200ms 간격), 반짝임을 같은 길이와 곡선으로 옮겼어요. 처음 8행만 움직이고 행마다 160ms 어긋나요. 줄이기 모션 설정이면 멈춰요. |
 | 생각 중 눈이 위를 보는 300ms 전환 없음 | 처음부터 위를 본 모양으로 그려요. |

@@ -1,6 +1,6 @@
-use h3, b1, b2, c1 from "../../theme/tokens.contract"
+use h3, b1, b2, c1, button, radiusButtonIos from "../../theme/tokens.contract"
 use Toast from "../../components/toast.contract"
-use ProfileData, Reply, SchedulesData from "./shapes.contract"
+use ProfileData, Reply, SchedulesData, SwatchView from "./shapes.contract"
 
 fn weekdayName(d: number): string = d == 0 ? "일" : d == 1 ? "월" : d == 2 ? "화" : d == 3 ? "수" : d == 4 ? "목" : d == 5 ? "금" : "토"
 fn cadenceName(c: string): string = c == "DAILY" ? "매일" : c == "WEEKDAYS" ? "평일" : "매주"
@@ -36,20 +36,34 @@ component BotColorSheet
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=16
-      header display="flex" align-items="center" justify-content="space-between"
-        button id="close" press=back aria-label="닫기" testId="color-close"
-          image "symbol:close"
-        text "Bot 색" role="heading" aria-level=2 class=h3 testId="color-title"
-        column width=44
-      row role="radiogroup" aria-label="Bot 색" justify-content="center" gap=6 flex-wrap="wrap" testId="color-swatches"
-        for s in p.swatches key=s.name
-          button role="radio" aria-checked=(shown == s.name) aria-label=s.a11y press=pick(s.name) testId=`swatch-${s.name}` width=44 height=44 display="flex" align-items="center" justify-content="center"
-            column width=34 height=34 border-radius=17 background-color=s.body border=(shown == s.name ? "2px solid" : "0px solid") border-color="push.t1"
-      button press=apply disabled=pending(patched) buttonStyle="filled" testId="color-apply"
-        text "적용"
+    // fo-mobile BotColorSheet in its iOS Sheet: no ground of its own (UIKit's glass below the large detent), the grabber
+    // above, a centred title, two rows of 6 and 5 ringed dots (ColorRow) and 적용 (Button lg). SheetBody's top is
+    // 12 + the 5-point grabber + the 16 gap. At its foot fo pads 0 and its floating sheet's margin (sheet-scale.ts:7,
+    // 20 - homeInset) cancels the home band UIKit adds, leaving 20 under 적용; the margin below does the same here.
+    column display="flex" flex-direction="column" color="push.t1" padding="33px 16px 0" gap=16 testId="color-sheet"
+      text "Bot 색" role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
+      column role="radiogroup" aria-label="Bot 색" gap=2 testId="color-swatches"
+        row justify-content="center" gap=6
+          for s in p.swatches.slice(0, 6) key=s.name
+            ColorDot(swatch=s, on=(shown == s.name), pick=pick)
+        row justify-content="center" gap=6
+          for s in p.swatches.slice(6) key=s.name
+            ColorDot(swatch=s, on=(shown == s.name), pick=pick)
+      button press=apply disabled=pending(patched) min-height=56 margin-top=4 margin-bottom="calc(20px - var(--exact-safe-area-inset-bottom))" background-color="push.ac" class=radiusButtonIos testId="color-apply"
+        text "적용" class=button color="push.onFill" text-align="center"
       if toast != ""
         Toast(message=toast)
+
+// fo-mobile ColorRow (color-row.tsx:33-34): a 28 dot in a 44 hit; the picked one is ringed 2 in t1, 3 off the dot, on bg.
+component ColorDot
+  props
+    swatch: SwatchView
+    on: bool
+    pick: action
+  view
+    button appearance="none" role="radio" aria-checked=on aria-label=swatch.a11y press=pick(swatch.name) testId=`swatch-${swatch.name}` width=44 height=44 display="flex" align-items="center" justify-content="center"
+      column width=38 height=38 box-sizing="border-box" border-radius=19 border-width=2 border-style="solid" border-color=(on ? "push.t1" : "transparent") background-color=(on ? "push.bg" : "transparent") display="flex" align-items="center" justify-content="center"
+        column width=28 height=28 border-radius=14 background-color=swatch.body
 
 component BotAllowedSheet
   props
