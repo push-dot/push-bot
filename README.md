@@ -270,12 +270,12 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 | 도메인·데이터·스크립트 단위 테스트 | 로컬, CI | `bun test` |
 | 타입 검사 (`app.ts`, `screens/*/sources.ts`, `domain`, `data`, `scripts`, `tests`). `app.contract.d.ts` 가 없으면 만드는 법을 알리고 멈춰요 | 로컬, CI | `bun run typecheck` |
 | `app.contract.d.ts` 만들기. `check` 와 CI 가 tsc 앞에서 먼저 실행해요 | 로컬, CI | `bun run types` |
-| 만든 `app.contract.d.ts` 가 Contract 와 맞는지 | 로컬 | `bun run types:check` |
+| 만든 `app.contract.d.ts` 가 Contract 와 맞는지 | 로컬, CI(`web` job) | `bun run types:check` |
 | 린트·포맷 (Biome) | 로컬, CI | `bun run lint` |
 | 시크릿 검사 (gitleaks) | CI | `.github/workflows/ci.yml` |
 | 브랜치·PR 제목 형식 | CI | `.github/workflows/ci.yml` |
 | Contract 컴파일, `app.ts` 타입 검사 | 로컬 | `bun exact.mjs contract build app.contract --json --errors-only` |
-| 화면 테스트 (`*.test.contract`, `components/*/*.test.contract` 포함) | 로컬 | `bun run test:web` |
+| 화면 테스트 (`*.test.contract`, `components/*/*.test.contract` 포함) | 로컬, CI(`web` job) | `bun run test:web` |
 | A2UI 레벨·픽스처 테스트 생성 파일이 최신인지 | 로컬, CI | `bun test` (`bun scripts/a2ui-gen.ts --write` 로 다시 만들어요) |
 
 CI에 넣지 않은 것과 이유:
@@ -294,7 +294,8 @@ EXACT_EXPERIMENTAL=1 EXACT_BUILD=1 bun exact.mjs share --login <숫자> --json
 - 이 맥에는 `/Applications/Xcode.app` 이 있어서 `EXACT_BUILD=1` 이 없으면 로컬 빌드를 시도해요.
 - 토큰은 `~/.exact-build-token` 에 저장돼요. 커밋하지 마세요.
 - 올리는 파일은 `.gitignore` 와 상관없이 앱 폴더 전체예요(`node_modules`, `.exact`, `.git`, `target`, `dist` 만 빼요). `.env.local` 같은 파일에 시크릿이 있으면 공유 전에 치워요.
-- `app.json` 의 `deploy.store.ios` 가 `"0"` 이라 OTA 업데이트를 받지 않는 빌드예요. OTA를 쓰려면 `deploy.signing.keys` 에 검증 키를 적어요.- Contract 컴파일과 web 화면 테스트는 Exact 체크아웃과 Rust 툴체인 빌드가 필요해서 처음 한 번에 수 분(이 맥에서 setup 약 6분, 컴파일러 빌드 약 2분)이 걸려요. Exact가 미리 빌드한 도구를 배포하기 시작하면 CI에 넣어요. 그전에는 PR마다 로컬에서 `bun run test:web` 결과를 PR 본문에 붙여요.
+- `app.json` 의 `deploy.store.ios` 가 `"0"` 이라 OTA 업데이트를 받지 않는 빌드예요. OTA를 쓰려면 `deploy.signing.keys` 에 검증 키를 적어요.
+- 화면 테스트와 `types:check` 는 `web` job(ubuntu-latest)이 돌려요. Exact 체크아웃·cargo target·Playwright Chromium은 `exact.mjs` 해시가 키인 캐시에 저장해서, 캐시가 있으면 약 9분, 없으면 약 15분 걸려요. 실패하면 `web-logs` artifact에 `types-check.log`·`test-web.log` 가 올라가요. 로컬에서는 맥이 달아오르니 바꾼 화면 파일만 `bun scripts/exact.ts test web <파일>` 로 돌려도 돼요.
 
 ### 로컬 스모크 (실제 push-be 대상 계약 확인)
 
