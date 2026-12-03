@@ -45,7 +45,73 @@ describe('createSettler', () => {
     expect(finished).toEqual(['b1'])
   })
 
-  test('the account is read only for a transaction that names one', async () => {
+  // The session a verify goes out with is whoever is signed in when it is sent.
+  const switching = () => {
+    let session = ME
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const sent: string[] = []
+    const verify = async (b: VerifyBody) => {
+      sent.push(`${b.signedTransaction}@${session}`)
+      if (sent.length === 1) await held
+    }
+    return {
+      sent,
+      verify,
+      release,
+      signIn: (id: string) => {
+        session = id
+      },
+      account: async () => session,
+    }
+  }
+
+  test("a settle joined after another account signed in verifies none of the first account's transactions", async () => {
+    const s = switching()
+    const unfinished = [item(PRODUCTS.TOPUP, 'j1', { account: ME })]
+    const { port, finished } = storeOf(unfinished)
+    const settle = settlerFor(s.verify, never, s.account)
+    const first = settle(port, false)
+    await Bun.sleep(0)
+    s.signIn(OTHER)
+    unfinished.push(item(PRODUCTS.TOPUP, 'j2', { account: ME }))
+    const joined = settle(port, false)
+    s.release()
+    expect(await joined).toEqual(await first)
+    expect(s.sent).toEqual([`jws-j1@${ME}`])
+    expect(finished).toEqual(['j1'])
+  })
+
+  test("a session that changes in the middle of a pass verifies none of the first account's transactions after it", async () => {
+    const s = switching()
+    const { port, finished } = storeOf([item(PRODUCTS.TOPUP, 'j1', { account: ME }), item(PRODUCTS.TOPUP, 'j2', { account: ME })])
+    const first = settlerFor(s.verify, never, s.account)(port, false)
+    await Bun.sleep(0)
+    s.signIn(OTHER)
+    s.release()
+    expect((await first).settled).toEqual(['j1'])
+    expect(s.sent).toEqual([`jws-j1@${ME}`])
+    expect(finished).toEqual(['j1'])
+  })
+
+  test('an account that cannot be read holds back only the transactions that name one', async () => {
+    const sent: string[] = []
+    const { port, finished } = storeOf([item(PRODUCTS.TOPUP, 't1'), item(PRODUCTS.TOPUP, 't2', { account: ME })])
+    const r = await settlerFor(
+      async (b) => void sent.push(b.signedTransaction),
+      never,
+      async () => {
+        throw new Error('offline')
+      },
+    )(port, false)
+    expect(r).toEqual({ ok: false, error: BILLING_COPY.failed, settled: ['t1'] })
+    expect(sent).toEqual(['jws-t1'])
+    expect(finished).toEqual(['t1'])
+  })
+
+  test('the account is read for each transaction that names one, and only for those', async () => {
     let reads = 0
     const { port } = storeOf([item(PRODUCTS.TOPUP, 't1'), item(PRODUCTS.TOPUP, 't2', { account: ME }), item(PRODUCTS.TOPUP, 't3', { account: ME })])
     const r = await settlerFor(
@@ -57,7 +123,7 @@ describe('createSettler', () => {
       },
     )(port, false)
     expect(r.settled).toEqual(['t1', 't2', 't3'])
-    expect(reads).toBe(1)
+    expect(reads).toBe(2)
   })
 
   test('verifies each delivered transaction with its signedTransaction, then finishes it', async () => {

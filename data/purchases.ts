@@ -39,17 +39,21 @@ export const createSettler = (
     const dropped: string[] = []
     let error = ''
     let restoring = restore
-    let mine: string | null = null
     let items = await read(store, restore)
     for (;;) {
       for (const item of items) {
         if (!item.purchased || settled.includes(item.purchaseToken) || dropped.includes(item.purchaseToken)) continue
         // Bought for another account (one signed in before on this phone): push-be gives a transaction to whoever
         // verifies it first, so it waits, unfinished, for that account. A restore says why it did not come back.
-        if (item.account) mine ??= (await account()).toLowerCase()
-        if (item.account && item.account !== mine) {
-          if (restoring) error ||= BILLING_COPY.otherAccount
-          continue
+        // The account is read again for each such transaction: the session can change while a settle runs.
+        if (item.account) {
+          const mine = await account().then(
+            (id) => id.toLowerCase(),
+            () => null,
+          )
+          if (mine === null) error ||= BILLING_COPY.failed
+          else if (item.account !== mine && restoring) error ||= BILLING_COPY.otherAccount
+          if (item.account !== mine) continue
         }
         const { jws } = item
         if (!jws) {
