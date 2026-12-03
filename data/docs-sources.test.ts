@@ -93,15 +93,13 @@ describe('docView', () => {
   })
 
   test("an application with no posting opens its job's original link in the browser, and has no 공고 보기 without one", async () => {
-    const run = (job: unknown) =>
+    const run = (application: unknown) =>
       setup((_m, path) =>
         path === '/documents/d1'
           ? json(200, { data: { ...head, applicationId: 'a1' } })
           : path === '/applications/a1'
-            ? json(200, { data: { id: 'a1', jobId: 'jobs-row', postingId: null } })
-            : path === '/jobs/jobs-row'
-              ? json(200, { data: job })
-              : json(404, { error: { code: 'NOT_FOUND', message: 'x' } }),
+            ? json(200, { data: { id: 'a1', jobId: 'jobs-row', postingId: null, ...(application as object) } })
+            : json(404, { error: { code: 'NOT_FOUND', message: 'x' } }),
       ).docs
     expect(await sources.docView(run({ sourceUrl: 'https://careers.example.com/1' }), 'document', 'd1', '')).toMatchObject({
       hasPosting: true,
