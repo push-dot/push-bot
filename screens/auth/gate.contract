@@ -174,9 +174,9 @@ component SignedOutScreen
       if step == "terms" and viewing != ""
         TermsDocument(kind=viewing, canAgree=(viewing != "privacyPolicy"), close=closeDoc, agree=agreeDoc)
       else if step == "terms"
-        header display="flex" align-items="center" padding="8px 16px" min-height=60
-          button press=leave appearance="none" aria-label="뒤로" testId="terms-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-            image "symbol:back"
+        header display="flex" align-items="center" padding="0 16px 11px" min-height=44
+          button press=leave appearance="none" aria-label="뒤로" testId="terms-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
+            image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
           text "서비스 이용에 동의해 주세요" role="heading" aria-level=1 class=h1 font-size=24 line-height="32px" testId="title-terms"
           text "필수 항목에 동의하면 시작할 수 있어요." class=b2 color="push.t2" margin-top=8
@@ -239,9 +239,9 @@ component SignedOutScreen
           button press=startPhone appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="start-phone"
             text "휴대폰 번호로 시작하기" class=button color="push.onFill"
       else if page == "phone"
-        header display="flex" align-items="center" padding="8px 16px" min-height=60
-          button press=backToStart appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-            image "symbol:back"
+        header display="flex" align-items="center" padding="0 16px 11px" min-height=44
+          button press=backToStart appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
+            image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
           text "휴대폰 번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size=24 line-height="32px" testId="title-phone"
           text "지원 결과와 면접 일정을 알려 드릴 번호예요.\n다른 사람에게는 보이지 않아요." class=b2 color="push.t2" white-space="pre-line" margin-top=8
@@ -258,9 +258,9 @@ component SignedOutScreen
           button press=sendCode disabled=(not ready or pending(sent)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(ready ? 1 : 0.45) testId="send-code"
             text "인증번호 받기" class=button color="push.onFill"
       else
-        header display="flex" align-items="center" padding="8px 16px" min-height=60
-          button press=changeNumber appearance="none" aria-label="뒤로" testId="otp-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-            image "symbol:back"
+        header display="flex" align-items="center" padding="0 16px 11px" min-height=44
+          button press=changeNumber appearance="none" aria-label="뒤로" testId="otp-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
+            image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
           if blocked
             text "인증번호를 5번 잘못 입력했어요" role="heading" aria-level=1 class=h1 font-size=24 line-height="32px" testId="title-blocked"

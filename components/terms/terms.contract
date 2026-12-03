@@ -39,9 +39,9 @@ component TermsDocument
     agree: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="terms-document"
-      header display="flex" align-items="center" padding="8px 16px" min-height=60
-        button press=close appearance="none" aria-label="닫기" testId="terms-close" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-          image "symbol:back"
+      header display="flex" align-items="center" padding="0 16px 11px" min-height=44
+        button press=close appearance="none" aria-label="닫기" testId="terms-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
+          image "symbol:back" font-size=22
       scroll flex=1 min-height=0
         TermsBody(kind=kind, bottom=(canAgree ? 120 : 24))
       if canAgree
@@ -78,7 +78,7 @@ component TermsBlockView
         column border-radius=16 background-color="push.bg2" padding="4px 16px" testId=`terms-table-${block.id}`
           for r in block.rows key=r.id
             column gap=4 padding="14px 0" border-top=(r.id == 0 ? "0px solid push.line" : "0.5px solid push.line")
-              text r.name class=b2 font-weight=600
+              text r.name class=b2 font-weight=600 testId=`terms-row-${block.id}-${r.id}`
               for d, i in r.details key=i
                 text d class=c1 color="push.t2" line-height="21px"
       else if block.kind == "list"
