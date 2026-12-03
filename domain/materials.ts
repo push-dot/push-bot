@@ -107,7 +107,8 @@ const HANGUL = { base: 0xac00, last: 11171, finals: 28 }
 const PROFILE_HOSTS = new Set(['github.com'])
 const LINKEDIN_HOST = /(^|\.)linkedin\.com$/
 const FILE_EXTENSION = /(?<=.)\.(pdf|docx?|hwpx?|pptx?|xlsx?|txt|md|png|jpe?g)$/i
-const WEB_URL = /^https?:\/\/[^\s@/]+\.[^\s@]+$/i
+// A host has no `@` (user@host), a path may (velog.io/@id, medium.com/@a/b).
+const WEB_URL = /^https?:\/\/[^\s@/?#]+\.[^\s@/?#]+(?:[/?#]\S*)?$/i
 const GITHUB_OWNER_REPO = /^[\w-]+\/[\w.-]+$/
 const JOINER = ' · '
 

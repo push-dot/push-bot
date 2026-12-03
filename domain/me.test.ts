@@ -5,7 +5,6 @@ import {
   careerPeriod,
   careersFromDrafts,
   currentRole,
-  memoryDraft,
   monthDayText,
   parseTenure,
   parseYm,
@@ -74,15 +73,6 @@ describe('profile', () => {
   })
   test('skills are trimmed and unique', () => {
     expect(skillsFromText('React, Go,\nreact, , Go')).toEqual(['React', 'Go', 'react'])
-  })
-})
-
-describe('memory draft', () => {
-  test('empty, unchanged and too long drafts are not saved', () => {
-    expect(memoryDraft('  ', 'a')).toBe('')
-    expect(memoryDraft('a', 'a')).toBe('')
-    expect(memoryDraft('x'.repeat(301), 'a')).toBe('')
-    expect(memoryDraft(' b ', 'a')).toBe('b')
   })
 })
 

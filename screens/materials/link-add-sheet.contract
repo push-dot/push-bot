@@ -35,7 +35,7 @@ component LinkAddSheet
         button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
           image "symbol:close"
       text "링크 추가" role="heading" aria-level=2 class=h3 text-align="center"
-      input value=url input=edit placeholder="https://" aria-label="링크 주소" autofocus=true inputmode="url" testId="link-url"
+      input value=url input=edit placeholder="https://" aria-label="링크 주소" maxlength=2000 autofocus=true inputmode="url" testId="link-url"
       row flex-wrap="wrap" gap=6
         for k in ["job", "github", "portfolio", "blog", "other"] key=k
           button press=pick(k) aria-pressed=(draft.kind == k) testId=`link-kind-${k}` padding="8px 12px" class=radiusPill

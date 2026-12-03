@@ -84,16 +84,16 @@ describe('applications feed', () => {
       }),
     )
     const rows = (await feed.load(0)).rows
-    expect(rows.map((r) => [r.postingId, r.appUrl, r.webUrl.split('/postings/')[1]])).toEqual([
-      ['post-1', 'push://postings/post-1', 'post-1'],
-      ['job-2', 'push://postings/job-2', 'job-2'],
+    expect(rows.map((r) => [r.appUrl, r.webUrl.split('/postings/')[1]])).toEqual([
+      ['push://postings/post-1', 'post-1'],
+      ['push://postings/job-2', 'job-2'],
     ])
   })
 
   test('an application with a null postingId has no posting link: the jobs row id opens none', async () => {
     const { feed } = setup(() => json(200, { data: [{ ...app('1', 'APPLIED'), postingId: null }], page: { nextCursor: null, hasMore: false, total: 1 } }))
     const [row] = (await feed.load(0)).rows
-    expect(row).toMatchObject({ postingId: '', sourceUrl: '', appUrl: '', webUrl: '' })
+    expect(row).toMatchObject({ sourceUrl: '', appUrl: '', webUrl: '' })
   })
 
   test('a row answers the original link the list gave, http(s) only, and never asks for the job', async () => {
@@ -103,24 +103,58 @@ describe('applications feed', () => {
           { ...app('1', 'APPLIED'), postingId: null, sourceUrl: 'https://careers.example.com/1' },
           { ...app('2', 'APPLIED'), postingId: null, sourceUrl: 'javascript:alert(1)' },
           { ...app('3', 'APPLIED'), postingId: null, sourceUrl: null },
+          { ...app('4', 'APPLIED'), postingId: null, sourceUrl: 'https://velog.io/@seojun/post' },
         ],
-        page: { nextCursor: null, hasMore: false, total: 3 },
+        page: { nextCursor: null, hasMore: false, total: 4 },
       }),
     )
     const rows = (await feed.load(0)).rows
-    expect(rows.map((r) => r.sourceUrl)).toEqual(['https://careers.example.com/1', '', ''])
+    expect(rows.map((r) => r.sourceUrl)).toEqual(['https://careers.example.com/1', '', '', 'https://velog.io/@seojun/post'])
     expect(calls.map((c) => new URL(c.url).pathname)).toEqual(['/api/v1/applications'])
   })
 
-  test('reading the same epoch again makes no request, a new epoch starts over', async () => {
+  test('reading the same epoch again makes no request, a new epoch reads the list again', async () => {
+    const { feed, calls } = setup(pages)
+    await feed.load(0)
+    await feed.load(0)
+    expect(calls).toHaveLength(1)
+    const view = await feed.load(1)
+    expect(view.rows.map((r) => r.id)).toEqual(['1'])
+    expect(calls).toHaveLength(2)
+  })
+
+  test('a new epoch reads as many pages as had been scrolled, so coming back does not cut the list to its first page', async () => {
     const { feed, calls } = setup(pages)
     await feed.load(0)
     await feed.more(0)
-    await feed.load(0)
-    expect(calls).toHaveLength(2)
     const view = await feed.load(1)
+    expect(view.rows.map((r) => r.id)).toEqual(['1', '3'])
+    expect(view.hasMore).toBe(false)
+    expect(calls).toHaveLength(4)
+  })
+
+  test('a next page read before the list was read again is not added to the new list', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let held = false
+    const { feed } = setup(async (call) => {
+      if (call.url.includes('cursor=c1') && !held) {
+        held = true
+        await gate
+      }
+      return pages(call)
+    })
+    await feed.load(0)
+    const more = feed.more(0)
+    const view = await feed.load(1)
+    release()
+    await more
     expect(view.rows.map((r) => r.id)).toEqual(['1'])
-    expect(calls).toHaveLength(3)
+    const after = await feed.load(1)
+    expect(after.rows.map((r) => r.id)).toEqual(['1'])
+    expect(after.hasMore).toBe(true)
   })
 
   test('a failed first read keeps the old list and the next read retries', async () => {

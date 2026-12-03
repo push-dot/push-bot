@@ -13,15 +13,17 @@ const itemOf = (a: Application): ApplicationItem => {
   return { ...rowOf(a), appUrl: links.app, webUrl: links.web }
 }
 
-// Pages of one list, kept between view reads. A new epoch (pull to refresh) starts over from the first page.
+// Pages of one list, kept between view reads. A new epoch (pull to refresh, coming back to the tab) reads the list again
+// from the first page, as far as the person had scrolled, so a refresh does not cut a long list down to its first page.
 export const createApplicationsFeed = (api: ApiClient) => {
   let epoch: number | null = null
   let items: Application[] = []
   let cursor: string | null = null
   let total: number | null = null
   let generation = 0 // bumped by clear(); a reply that started before it belongs to the previous person
+  let list = 0 // bumped each time the list is replaced; a next page that started before it belongs to the list it replaced
 
-  const take = (page: ApplicationsPage) => {
+  const append = (page: ApplicationsPage) => {
     const seen = new Set(items.map((a) => a.id))
     items = items.concat(page.items.filter((a) => !seen.has(a.id)))
     cursor = page.nextCursor
@@ -40,10 +42,21 @@ export const createApplicationsFeed = (api: ApiClient) => {
   const load = async (current: number): Promise<ApplicationsView> => {
     if (epoch !== current) {
       const started = generation
-      const page = await fetchApplicationsPage(api, null)
+      const wanted = items.length
+      const first = await fetchApplicationsPage(api, null)
+      const pages = [first]
+      let next = first.nextCursor
+      let count = first.items.length
+      while (next !== null && count < wanted) {
+        const page = await fetchApplicationsPage(api, next)
+        pages.push(page)
+        next = page.nextCursor
+        count += page.items.length
+      }
       if (started !== generation) return load(current)
       items = []
-      take(page)
+      for (const page of pages) append(page)
+      list += 1
       epoch = current
     }
     return view(current)
@@ -57,14 +70,15 @@ export const createApplicationsFeed = (api: ApiClient) => {
       items = []
       cursor = null
       total = null
+      list += 1
     },
     load,
     more: async (current: number) => {
       if (epoch === current && cursor !== null) {
-        const started = generation
+        const started = list
         try {
           const page = await fetchApplicationsPage(api, cursor)
-          if (started === generation) take(page)
+          if (started === list) append(page)
         } catch {
           return { ok: false }
         }

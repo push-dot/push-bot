@@ -3,7 +3,6 @@ export type PlanKey = 'FREE' | 'PRO' | 'ULTRA'
 
 export const MICRO_CREDITS_PER_CREDIT = 6000
 export const PERCENT_MAX = 100
-export const MEMORY_MAX = 300
 // fo-mobile's profile form limits (features/my/constants.ts); push-be accepts more, the Push app and this one stop at the same place.
 export const TENURE_MAX = 20
 export const SKILLS_MAX = 50
@@ -87,11 +86,6 @@ export const currentRole = (p: { headline: string; careers: CareerLike[] }) => p
 export const toneLabel = (key: string) => {
   const tone = TONES.find((t) => t.key === key)
   return tone && tone.key !== TONE_AS_IS ? `${tone.label} 말투` : '그대로'
-}
-
-export const memoryDraft = (text: string, original: string) => {
-  const next = text.trim()
-  return next && next.length <= MEMORY_MAX && next !== original ? next : ''
 }
 
 export const skillsFromText = (text: string) => [

@@ -3,9 +3,9 @@ import {
   bodyOf,
   copyBody,
   copyVersionBody,
-  DOC_COPY_COPY,
-  DOC_RENAME_COPY,
-  DOC_TO_PROFILE_COPY,
+  DOC_COPY_FAILED,
+  DOC_RENAME_FAILED,
+  DOC_TO_PROFILE_FAILED,
   type DocPreview,
   type DocView,
   documentView,
@@ -15,15 +15,16 @@ import {
   jobStopped,
   jobTenureLine,
   missingDoc,
-  PUSH_DOC_ACTIONS,
   paperContact,
   previewReply,
   renamedFileName,
+  SET_BASE_FAILED,
 } from '../domain/docs'
 import { DomainError } from '../domain/errors'
 import type { DocsApi } from './api/docs'
 import { postingLinks } from './links'
 
+export type DocName = { found: boolean; title: string }
 export type DocReply = { ok: boolean; error: string; id: string; jobId: string }
 
 const done = (id = '', jobId = ''): DocReply => ({ ok: true, error: '', id, jobId })
@@ -76,6 +77,18 @@ export const createDocsSources = () => ({
     }
   },
 
+  // The name the rename sheet starts from: only the head is read, so a body or a job that fails to arrive cannot fail it.
+  async docName(api: DocsApi, kind: string, id: string): Promise<DocName> {
+    try {
+      if (kind === 'file') return { found: true, title: fileView(id, (await api.source(id)).fileName).title }
+      const doc = await api.document(id)
+      return archived(doc.status) ? { found: false, title: '' } : { found: true, title: doc.title }
+    } catch (error) {
+      if (isMissing(error)) return { found: false, title: '' }
+      throw error
+    }
+  },
+
   // The paper of a file. A draft the server refuses (400, 422) is a file it cannot read; anything else can be tried again.
   async docPreview(api: DocsApi, kind: string, id: string): Promise<DocPreview> {
     if (kind !== 'file') return previewReply('none')
@@ -100,7 +113,7 @@ export const createDocsSources = () => ({
       onBased()
       return done()
     } catch {
-      return failed(PUSH_DOC_ACTIONS.setBaseFailed)
+      return failed(SET_BASE_FAILED)
     }
   },
 
@@ -110,7 +123,7 @@ export const createDocsSources = () => ({
       else await api.renameDocument(id, next)
       return done()
     } catch {
-      return failed(DOC_RENAME_COPY.failed)
+      return failed(DOC_RENAME_FAILED)
     }
   },
 
@@ -130,16 +143,16 @@ export const createDocsSources = () => ({
       }
       return done(made.id)
     } catch {
-      return failed(DOC_COPY_COPY.failed)
+      return failed(DOC_COPY_FAILED)
     }
   },
 
   async convertDoc(api: DocsApi, id: string): Promise<DocReply> {
     try {
       const made = await api.convert(id)
-      return made.documentId ? done(made.documentId, made.jobId) : failed(DOC_TO_PROFILE_COPY.failed)
+      return made.documentId ? done(made.documentId, made.jobId) : failed(DOC_TO_PROFILE_FAILED)
     } catch {
-      return failed(DOC_TO_PROFILE_COPY.failed)
+      return failed(DOC_TO_PROFILE_FAILED)
     }
   },
 })

@@ -19,7 +19,6 @@ export type Application = {
 
 export type ApplicationRow = {
   id: string
-  postingId: string
   // The original link of an application that has no posting, '' when it has none: the row opens it in the browser.
   sourceUrl: string
   initial: string
@@ -95,7 +94,6 @@ export const rowOf = (a: Application): ApplicationRow => {
   const badge = stageBadge(a.stage)
   return {
     id: a.id,
-    postingId: postingIdOf(a),
     sourceUrl: sourceUrlOf(a),
     initial: [...a.company][0] ?? '',
     brand: brandColor(a.company),

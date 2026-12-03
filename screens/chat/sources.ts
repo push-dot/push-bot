@@ -2,7 +2,8 @@ import { readText } from '@exact/clipboard'
 import type { Result, Sources } from '../../app.contract.d.ts'
 import { a2uiSources } from '../../components/a2ui/sources'
 import { refusalReply, uploadSourceId } from '../../components/files/sources'
-import { convertToProfile, fetchBot, findInChat } from '../../data/api/chat'
+import { fetchBot, findInChat } from '../../data/api/chat'
+import { createDocsApi } from '../../data/api/docs'
 import { changeState, undoChange } from '../../data/api/profile-changes'
 import { createQuickStartApi } from '../../data/api/quick-start'
 import { attachmentStage, draftInbox } from '../../data/attachments'
@@ -185,8 +186,8 @@ export const chatSources = {
   },
   chatConvert: async ([documentId], store): Promise<Result<'chatConvert'>> => {
     try {
-      const made = await convertToProfile(servicesFor(store).api, documentId)
-      return { ok: made.documentId !== '', documentId: made.documentId }
+      const made = await createDocsApi(servicesFor(store).api).convert(documentId)
+      return { ok: !!made.documentId, documentId: made.documentId ?? '' }
     } catch {
       return { ok: false, documentId: '' }
     }

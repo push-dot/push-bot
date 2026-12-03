@@ -20,6 +20,31 @@ test "서류 올리기 on an empty list uploads the picked file and the list rea
   expect tree has "open-file-s9"
   expect tree missing "upload-toast"
 
+test "a file picked while another uploads waits and is uploaded after it, not dropped"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "status": "STORED", "jobId": "j9"}} after 60000
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  expect tree has "upload-toast"
+  tap "materials-empty-action"
+  clock +300
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
+  expect text "toast" == "올리는 중"
+  clock +60000
+  clock data
+  clock settle
+  clock +60000
+  clock data
+  clock settle
+  expect sent uploadFile times == 2
+
 test "서류 올리기 refuses a file that is not PDF or Word, and a refused upload says why"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 413 {"error": {"code": "PAYLOAD_TOO_LARGE", "message": "request body too large"}}

@@ -5,8 +5,6 @@ export const A2UI_VERSIONS = ['1.0', 'v0.9.1'] as const satisfies readonly A2uiV
 
 export const A2UI_CARD_KINDS = ['approval', 'choice', 'plan', 'paper', 'todo', 'diff', 'fit', 'result'] as const satisfies readonly A2uiKind[]
 
-export const A2UI_ANSWERABLE_KINDS = ['approval', 'choice'] as const satisfies readonly A2uiKind[]
-
 export const A2UI_BINDING_KEY = { '1.0': '@path', 'v0.9.1': 'path' } as const
 
 export const A2UI_ROOT_ID = 'root'

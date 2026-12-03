@@ -3,7 +3,7 @@ import type { Turn } from '../../data/api/contract/bot-contract'
 import { cardOfFrame, rawFixture } from '../../tests/a2ui-fixtures'
 import { surfaceView } from '../a2ui/view'
 import { keepHangulWords } from '../text'
-import { plainOf, splitBotText } from './bot-text'
+import { splitBotText } from './bot-text'
 import { emptyChat, reduce } from './reducer'
 import { elapsedText, errorText, keptAnswers, READ_OFF_TEXT, threadOf, turnFailed } from './thread'
 import { restoreTurns } from './transcript'
@@ -32,7 +32,6 @@ describe('bot text', () => {
     ])
     expect(blocks[2]?.lines[1]?.parts.at(-1)).toEqual({ text: '공고', bold: false, route: '/postings/p1', mark: 0 })
     expect(blocks[3]).toMatchObject({ head: ['항목', '내 이력'], rows: [{ cells: [{ parts: [{ text: '경력' }] }, { parts: [{ text: '5년', bold: true }] }] }] })
-    expect(plainOf('**굵게** 그리고 [링크](/x)')).toBe('굵게  그리고  링크')
   })
 
   test('a lone app link line keeps its tail', () => {
