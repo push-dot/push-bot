@@ -52,26 +52,8 @@ export type MaterialDetailView = {
 
 export type BotChoice = { id: string; name: string; kind: string; color: string; body: string; foldDark: string; foldLight: string }
 
-export const MATERIALS_TITLE = '자료'
-export const SEARCH_PLACEHOLDER = '자료 이름, 회사, 주소로 검색'
-export const SEND_LABEL = '보내기'
-export const CANCEL_LABEL = '취소'
-export const DELETE_CONFIRM = '삭제'
-export const UNDO_LABEL = '되돌리기'
 export const CITED = '경력 기록에서 쓰고 있어 지울 수 없어요'
 export const RESTORE_FAILED = '되돌리지 못했어요'
-export const SEND_PICK_HINT = '어느 Bot한테 보낼까요?'
-export const CREATE_PICK_HINT = '어느 Bot에서 만들까요?'
-export const LINK_ADD = { title: '링크 추가', submit: '추가하기' }
-export const LINK_URL_LABEL = '링크 주소'
-export const LINK_URL_PLACEHOLDER = 'https://'
-
-export const TABS: { key: MaterialTab; label: string }[] = [
-  { key: 'all', label: '전체' },
-  { key: 'doc', label: '서류' },
-  { key: 'bookmark', label: '북마크' },
-  { key: 'link', label: '링크' },
-]
 
 export const SECTION_LABEL: Record<MaterialSection, string> = { doc: '서류', bookmark: '북마크', link: '링크' }
 export const ADD_LABEL: Record<AddAction, string> = { link: '링크 추가', upload: '서류 올리기', browse: '공고 둘러보기' }

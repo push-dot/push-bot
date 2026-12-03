@@ -1,4 +1,5 @@
 import type { BillingSource, VerifyBody } from '../../domain/billing'
+import type { BotAccess } from '../../domain/bot-access'
 import type { Consent } from '../../domain/consent'
 import { DomainError } from '../../domain/errors'
 import { type PlanKey, toE164 } from '../../domain/me'
@@ -36,7 +37,6 @@ export type Settings = {
 export type NotifyKey = 'notifyDeadline' | 'notifyOffer' | 'notifyComment' | 'notifyAiDone' | 'notifyApplicationStage'
 
 export type Memory = { id: string; text: string; createdAt: string; updatedAt: string }
-export type BotAccess = { status: 'NONE' | 'WAITLISTED' | 'ADMITTED'; invitesLeft: number }
 export type Invite = { code: string; url: string; createdAt: string; usedAt: string | null }
 export type Contact = { phone: string | null }
 export type BillingStatus = BillingSource & { plan: PlanKey | null }

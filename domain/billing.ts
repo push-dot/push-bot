@@ -12,8 +12,6 @@ export const PRODUCTS = {
   TOPUP: 'push.bot.credits.topup',
 } as const
 
-export type ProductId = (typeof PRODUCTS)[keyof typeof PRODUCTS]
-
 export const isConsumable = (itemId: string) => itemId === PRODUCTS.TOPUP
 
 export const BILLING_COPY = {

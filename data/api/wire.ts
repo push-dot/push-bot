@@ -1,6 +1,5 @@
 // Wire types of the endpoints the bot screens read beyond bot-contract.ts. Trimmed from push-fe packages/api-client/src/types.ts.
 export type PageInfo = { nextCursor: string | null; hasMore: boolean; total?: number }
-export type DataEnvelope<T> = { data: T }
 export type ListEnvelope<T> = { data: T[]; page: PageInfo }
 
 export type PostingWire = {

@@ -1,5 +1,5 @@
 import type { Application } from '../../domain/applications'
-import type { DocWire, MentionDoc, MentionLink, OfferWire, PersonWire, PostingWire, QsSources } from '../../domain/quick-start'
+import type { DocWire, MentionDoc, MentionLink, OfferWire, PersonWire, PostingWire } from '../../domain/quick-start'
 import type { ApiClient } from './client'
 import type { ListEnvelope } from './wire'
 
@@ -29,5 +29,3 @@ export const createQuickStartApi = (api: ApiClient) => ({
 })
 
 export type QuickStartApi = ReturnType<typeof createQuickStartApi>
-
-export type SourceKey = keyof QsSources

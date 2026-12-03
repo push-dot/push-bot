@@ -3,15 +3,8 @@ import { hasBatchim } from './materials'
 // The doc viewer, its rename sheet and the 지원용 프로필 sheet. Words and rules are fo-mobile features/my.
 
 export const DOC_VIEWER_COPY = {
-  title: '서류 보기',
-  share: '공유',
-  more: '더 보기',
-  empty: '미리보기는 곧 볼 수 있어요',
-  sendToBot: 'Bot한테 보내기',
-  toProfile: '지원용 프로필로 전환',
   present: '현재',
   previewSuffix: ' 서류 미리보기',
-  loadFailed: '서류를 불러오지 못했어요',
 } as const
 
 export const DOC_RENAME_COPY = {
@@ -32,7 +25,6 @@ export const DOC_TO_PROFILE_COPY = {
 } as const
 
 export const DOC_COPY_COPY = { done: '서류를 복제했어요', failed: '서류를 복제하지 못했어요' } as const
-export const DOC_MENU_COPY = { rename: '이름 변경', renameDocument: '이름 바꾸기', duplicate: '복제하기', remove: '서류 삭제하기' } as const
 export const PREVIEW_HEADINGS = ['경력', '프로젝트', '기술 스택'] as const
 
 export const DOC_TITLE_MAX = 40

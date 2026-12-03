@@ -1,10 +1,10 @@
 import { type Application, appliedOnly } from '../../domain/applications'
 import type { ApiClient } from './client'
+import type { ListEnvelope } from './wire'
 
 export const APPLICATIONS_PAGE_SIZE = 50
 
-type PageInfo = { nextCursor: string | null; hasMore: boolean; total?: number }
-type ApplicationsReply = { data: Application[]; page: PageInfo }
+type ApplicationsReply = ListEnvelope<Application>
 
 export type ApplicationsPage = { items: Application[]; nextCursor: string | null; total: number | null }
 

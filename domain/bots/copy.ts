@@ -38,15 +38,11 @@ export const T = {
   scheduleLimitTail: '개까지 만들 수 있어요',
   consentRequired: 'Bot을 쓰려면 동의가 필요해요',
   scheduleFailed: '예약하지 못했어요. 잠시 뒤에 다시 해 주세요.',
-  deleteConfirm: ' Bot을 삭제할까요?',
   color: '색 ',
 } as const
 
 export const FAILED_LINE = '작업을 끝내지 못했어요. 다시 시도해 주세요.'
 export const EN_DASH = '–'
-export const SEARCH_EMPTY = '검색 결과가 없어요'
-export const LINK_BAD = '공고를 찾지 못한 링크예요.\n채용 공고 링크를 붙여 넣어 주세요.'
-export const CREATE_ERROR_BODY = '잠시 후 다시 시도해 주세요.'
 export const ALWAYS_LABEL = '상시 채용'
 export const COMPANIES_ROW = '회사'
 export const ALLOWED_ROW = '허용한 사이트'
@@ -58,7 +54,6 @@ export const NOTIFY_LABEL = '알림'
 export const COLOR_ROW = '색'
 export const DELETE_ROW = 'Bot 삭제'
 export const UNMUTE_LABEL = '알림 켜기'
-export const REVOKE_LABEL = '허용 해제'
 export const SITE_KIND = { posting: '채용 공고', company: '회사 소개' } as const
 export const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'] as const
 export const SCHEDULE_PROMPT_MAX = 500
@@ -91,5 +86,4 @@ export const ROW_TIME_MINUTE_MS = 60_000
 export const ROW_TIME_HOUR_MS = 60 * ROW_TIME_MINUTE_MS
 export const ROW_TIME_DAY_MS = 24 * ROW_TIME_HOUR_MS
 export const LIVE_POLL_MS = 3000
-export const SEARCH_DEBOUNCE_MS = 300
 export const POSTING_SEARCH_LIMIT = 20

@@ -149,9 +149,7 @@ export type TranscriptMatches = { total: number; items: TranscriptMatch[] }
 
 export type CancelResult = { status: 'CANCELLED'; resumable: boolean }
 
-export type CardAnswerBody = { optionId: string; optionIds?: string[] } | { optionId?: string; optionIds: string[] }
 export type CardAnswer = { id: string; status: 'APPROVED' | 'REJECTED'; optionId: string }
-export type CardRetry = { id: string; status: 'PENDING'; openedAt: string; expiresAt: string }
 
 export type Material =
   | {

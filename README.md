@@ -51,7 +51,7 @@ screens/<기능>/
   sources.ts            이 기능의 Contract 소스
   <기능>.test.contract  이 기능의 화면 테스트
   *.contract            화면들
-components/             여러 화면이 쓰는 뷰 (screen-title.contract, chevron.contract 줄 끝 화살표, text.contract keepWords)
+components/             여러 화면이 쓰는 뷰 (chevron.contract 줄 끝 화살표, text.contract keepWords)
   files/                파일 받기·올리기 소스 saveFile, uploadFile. chat·materials·me가 쓰고 screens/materials/sources.ts 가 펼쳐요
   push/                 푸시 기기 등록(PushDevice)과 pushRegister 소스, 화면 테스트
   terms/                약관 본문(documents.json), 조·문단·목록·표로 나누는 blocks.ts·table.ts, TermsDocument·TermsBody 뷰와 termsDocument 소스
