@@ -1,5 +1,4 @@
 use h3, b2, c1, radiusPill, radiusCard from "../../theme/tokens.contract"
-use SavedFile from "../../components/files/shapes.contract"
 
 shape Fact
   label: string
@@ -16,7 +15,8 @@ shape MaterialDetailView
   openAppUrl: string
   facts: Fact[]
 
-// A material's detail sheet: its facts, a way into it (a link's address, a posting's page), and a button to send it to a Bot.
+// A material's detail sheet (fo-mobile MaterialDetailPage): a half-height sheet of its title, its facts,
+// a way into it (the doc viewer, a posting's page, a link's address) and a button to send it to a Bot. A swipe down closes it.
 component MaterialSheet
   props
     kind: string
@@ -26,18 +26,6 @@ component MaterialSheet
     openInTab: action
   resource detail = materialDetail(kind, id) as shape MaterialDetailView
   state webUrl = ""
-  mutation saved as shape SavedFile then afterSave
-  // An uploaded file shares as it is; a Push document as its PDF (fo-mobile doc-viewer and push-doc share).
-  action shareIt
-    if not pending(saved)
-      send saved = saveFile(kind == "file" ? "source" : "document", id, detail.shareName, false)
-  action afterSave
-    match saved
-      case some(f)
-        if f.ok
-          share(title=f.name, files=[f.path])
-      case none
-        webUrl = webUrl
   // A posting opens in the Push app and falls back to the web page; a link is only an address.
   action openIt
     webUrl = detail.openUrl
@@ -49,34 +37,26 @@ component MaterialSheet
     if result == "failed"
       openURL(webUrl)
   view
-    column flex=1 min-height=0 padding="16px 16px 16px" gap=16 background-color="push.bg" color="push.t1" testId="material-sheet"
+    column padding="8px 16px 16px" gap=12 color="push.t1" testId="material-sheet"
       column id="opener" change=opened display="none"
-      row justify-content="flex-end" gap=8
-        if detail.found and (kind == "file" or kind == "document")
-          button press=shareIt disabled=pending(saved) aria-label="공유" testId="material-share" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-            image "symbol:share"
-        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-          image "symbol:close"
+      // fo-mobile's sheet has no close button: the swipe down and Back press this one (the root's navigationBack).
+      button id="close" press=back aria-label="닫기" display="none"
+        text "닫기"
       if detail.found
-        text detail.title role="heading" aria-level=2 class=h3 text-align="center" testId="material-title"
+        row min-height=52 align-items="center" justify-content="center" padding="4px 0 8px"
+          text detail.title role="heading" aria-level=2 class=h3 font-weight=600 text-align="center" testId="material-title"
         column gap=8 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
           for f in detail.facts key=f.label
             row gap=12
               text f.label class=c1 color="push.t3" width=72
               text f.value class=c1 flex=1 min-width=0
-        match saved
-          case some(f)
-            if not f.ok
-              text f.errorBody class=c1 color="push.red" role="alert" text-align="center" testId="material-share-error"
-          case none
-            column display="none"
         row gap=8
           if kind == "file" or kind == "document"
             // The doc opens in the viewer in place of this sheet (fo-mobile OPEN_LABEL, 서류로 들어가기).
-            button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.fill" class=radiusPill testId="material-open"
+            button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.iosSheetButtonFill" class=radiusPill testId="material-open"
               text detail.openLabel class=h3 text-align="center"
           else if detail.openUrl != ""
-            button press=openIt flex=1 padding="14px 0" background-color="push.fill" class=radiusPill testId="material-open"
+            button press=openIt flex=1 padding="14px 0" background-color="push.iosSheetButtonFill" class=radiusPill testId="material-open"
               text detail.openLabel class=h3 text-align="center"
           button press=open(`/materials/send/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.ac" class=radiusPill testId="material-send"
             text "보내기" class=h3 color="push.onFill" text-align="center"

@@ -146,7 +146,7 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(e.name == "chat" or hasOwnHeader(e.name) ? "none" : "auto") position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(e.name == "chat" or e.name == "docView" or hasOwnHeader(e.name) ? "none" : "auto") navigationDetent=(e.name == "material" ? "fit-content" : "large") navigationGrabber=(e.name == "material" ? "visible" : "auto") position="absolute" inset=0 display="flex" flex-direction="column"
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush)
                   else if ownsBots(e.name)
