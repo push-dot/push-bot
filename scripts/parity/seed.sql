@@ -22,7 +22,7 @@ INSERT INTO user_memories (id,user_id,text,created_at,updated_at) VALUES
  (gen_random_uuid(),:u,'TypeScript와 React Native를 주로 써요.','2026-11-21','2026-11-21'),
  (gen_random_uuid(),:u,'50명 이하 스타트업을 선호해요.','2026-11-12','2026-11-12');
 INSERT INTO user_links (id,user_id,kind,url,title) VALUES
- (gen_random_uuid(),:u,'github','https://github.com/cyjoon68','github.com/cyjoon68'),
+ (gen_random_uuid(),:u,'github','https://github.com/octocat','github.com/octocat'),
  (gen_random_uuid(),:u,'portfolio','https://seojun.dev','seojun.dev'),
  (gen_random_uuid(),:u,'other','https://linkedin.com/in/seojun','linkedin.com');
 INSERT INTO documents (id,user_id,title,kind,template,created_by_bot_id,created_at,updated_at) VALUES
