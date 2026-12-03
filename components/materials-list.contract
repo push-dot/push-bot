@@ -80,12 +80,14 @@ component MaterialsList
                   text "다시 시도" class=c1 font-weight=700 color="push.acText"
           section
             for r in view.rows key=r.key
+              // fo-mobile GroupTitle and MaterialItem: the count beside its label, rows of 68 at 20/16 with no separators.
               if r.type == "section"
-                row testId=`section-${r.section}`
-                  text r.title class=c1 font-weight=700 color="push.t3"
-                  text `${r.count}` class=c1 font-weight=700 color="push.t3"
+                row padding="18px 20px 6px" border-bottom="none" testId=`section-${r.section}`
+                  row gap=6
+                    text r.title class=c1 font-weight=700 color="push.t3"
+                    text `${r.count}` class=c1 font-weight=700 color="push.t3"
               else
-                row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) testId=`material-${r.kind}-${r.id}`
+                row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) min-height=68 align-items="center" gap=12 padding="10px 16px 10px 20px" border-bottom="none" testId=`material-${r.kind}-${r.id}`
                   button press=open(`/materials/${r.kind}/${r.id}`) flex=1 min-width=0 text-align="left" testId=`open-${r.kind}-${r.id}`
                     column gap=2 min-width=0 align-items="flex-start"
                       text r.title class=b1 font-weight=600 line-clamp=1 text-align="left"

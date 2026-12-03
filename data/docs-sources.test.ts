@@ -106,10 +106,39 @@ describe('docPreview', () => {
   const draft = { displayName: '김서준', headline: '', tenureYears: 3, intro: '소개', careers: [], skills: ['Go'] }
 
   test('a readable draft is the paper', async () => {
-    expect(await sources.docPreview(setup(() => json(200, { data: draft })).docs, 'file', 'f1')).toMatchObject({
+    const paper = setup((_m, path) =>
+      path.startsWith('/sources/f1/profile-draft') ? json(200, { data: draft }) : json(404, { error: { code: 'NOT_FOUND', message: 'x' } }),
+    )
+    expect(await sources.docPreview(paper.docs, 'file', 'f1')).toMatchObject({
       state: 'ready',
       preview: { has: true, name: '김서준', skills: 'Go' },
     })
+  })
+
+  test("the paper carries the file's page count and the profile's contact line; extras that fail are left out", async () => {
+    const full = setup((_m, path) =>
+      path.startsWith('/sources/f1/profile-draft')
+        ? json(200, { data: draft })
+        : path.startsWith('/materials/file/f1')
+          ? json(200, { data: { pageCount: 2 } })
+          : path.startsWith('/me/profile')
+            ? json(200, { data: { displayName: '김서준', headline: '', contact: 'seojun@example.com' } })
+            : json(200, {
+                data: [
+                  { kind: 'github', url: 'https://github.com/seojun' },
+                  { kind: 'job', url: 'https://careers.example.com/1' },
+                ],
+              }),
+    )
+    expect(await sources.docPreview(full.docs, 'file', 'f1')).toMatchObject({
+      state: 'ready',
+      pageCount: 2,
+      preview: { contact: 'seojun@example.com · github.com/seojun' },
+    })
+    const bare = setup((_m, path) =>
+      path.startsWith('/sources/f1/profile-draft') ? json(200, { data: draft }) : json(500, { error: { code: 'X', message: 'x' } }),
+    )
+    expect(await sources.docPreview(bare.docs, 'file', 'f1')).toMatchObject({ state: 'ready', pageCount: 0, preview: { contact: '' } })
   })
 
   test('a file the server will not read is none; a failed read is failed and can be tried again', async () => {

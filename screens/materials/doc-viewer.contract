@@ -52,6 +52,7 @@ shape ProfileCareer
 
 shape DocPreview
   state: string
+  pageCount: number
   preview: Preview
 
 shape DocView
@@ -250,16 +251,19 @@ component DocViewer
         toast = ""
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color=(file ? "push.bg2" : "push.bg") color="push.t1" position="relative" testId="doc-viewer"
-      header display="flex" align-items="center" gap=8 padding="8px 16px"
-        button press=back appearance="none" aria-label="뒤로" testId="doc-back"
+      // fo-mobile NativeTopBar over the doc: a back circle, the name in the middle, 공유 and 더 보기 in one glass pill.
+      // The route has no system bar (app.contract), so this is the only one; `close` is the root's navigationBack.
+      header appearance="none" display="flex" align-items="center" gap=8 padding="8px 16px" min-height=60
+        button id="close" press=back aria-label="뒤로" testId="doc-back" width=44 height=44 color="push.t1" border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
           image "symbol:back"
-        text (not doc.found ? "서류 보기" : file or doc.hasPosting ? doc.title : "지원용 프로필") role="heading" aria-level=2 class=h3 flex=1 min-width=0 line-clamp=1 testId="doc-title"
-        if doc.found
-          button press=shareIt disabled=(pending(saved) or gone) aria-label="공유" testId="doc-share" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-            image "symbol:share"
-          if menu
-            button popovertarget="doc-menu" disabled=gone aria-label="더 보기" testId="doc-more" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-              image "symbol:more"
+        text (not doc.found ? "서류 보기" : file or doc.hasPosting ? doc.title : "지원용 프로필") role="heading" aria-level=2 class=h3 font-weight=600 flex=1 min-width=0 text-align="center" line-clamp=1 testId="doc-title"
+        row width=(menu ? 88 : 44) height=44 border-radius=22 backgroundMaterial=(doc.found ? "thin" : "none") display="flex" align-items="center"
+          if doc.found
+            button press=shareIt disabled=(pending(saved) or gone) aria-label="공유" testId="doc-share" width=44 height=44 color="push.t1" display="flex" align-items="center" justify-content="center"
+              image "symbol:share"
+            if menu
+              button popovertarget="doc-menu" disabled=gone aria-label="더 보기" testId="doc-more" width=44 height=44 color="push.t1" display="flex" align-items="center" justify-content="center"
+                image "symbol:more"
       if doc.found
         scroll flex=1 min-height=0
           column padding="0 0 120px 0" display="flex" flex-direction="column"
@@ -323,6 +327,10 @@ component DocViewer
                     row flex-wrap="wrap" gap=8
                       for k in doc.skills key=k
                         text k class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
+        // fo-mobile pageCounter: `1 / n` over the bar while the paper shows a file of known length.
+        if file and pv.state == "ready" and pv.pageCount > 0
+          row position="absolute" left=0 right=0 bottom=92 justify-content="center" pointer-events="none"
+            text `1 / ${pv.pageCount}` class=c1 font-weight=600 color="push.onFill" background-color="push.scrimPill" height=28 line-height="28px" padding="0 12px" border-radius=14 testId="doc-pages"
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
             match saved

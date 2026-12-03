@@ -111,12 +111,13 @@ export const previewBullets = (description: string) =>
     .join('\n')
 export const previewContact = (email: string | null, links: string[]) => [email, ...links].filter(Boolean).join(' · ')
 
-// fo-mobile toResumeDraft: the draft has no page count, e-mail, projects or career text, so the paper shows its placeholder bars for them.
-export const previewOf = (d: ProfileDraftWire): PreviewView => ({
+// fo-mobile toResumeDraft: the draft has no projects or career text, so the paper shows its placeholder bars for them.
+// The contact line is the profile's contact and saved profile links, as fo-mobile ResumePaper's e-mail and links.
+export const previewOf = (d: ProfileDraftWire, contact = ''): PreviewView => ({
   has: true,
   label: `${d.displayName}${DOC_VIEWER_COPY.previewSuffix}`,
   name: d.displayName,
-  contact: previewContact(null, []),
+  contact,
   intro: d.intro,
   careers: d.careers.map((c) => ({ company: c.company, role: c.title, period: previewPeriod(c.start, c.end || null), bullets: '' })),
   projects: [],
@@ -351,11 +352,25 @@ export const DELETE_DOC_COPY = {
 
 // The paper of a file: read on its own so the name and the buttons show while it loads.
 // 'none' is a file the server cannot read a draft from (fo-mobile's 미리보기는 곧 볼 수 있어요); 'failed' is a read that went wrong and can be tried again.
-export type DocPreview = { state: 'ready' | 'none' | 'failed'; preview: PreviewView }
-export const previewReply = (state: DocPreview['state'], draft: ProfileDraftWire | null = null): DocPreview => ({
+// `pageCount` is the file's (fo-mobile pageCounter `1 / n`); 0 when it is not known, and the counter stays hidden.
+export type DocPreview = { state: 'ready' | 'none' | 'failed'; pageCount: number; preview: PreviewView }
+export const previewReply = (state: DocPreview['state'], draft: ProfileDraftWire | null = null, pageCount = 0, contact = ''): DocPreview => ({
   state,
-  preview: draft ? previewOf(draft) : emptyPreview,
+  pageCount: state === 'ready' ? pageCount : 0,
+  preview: draft ? previewOf(draft, contact) : emptyPreview,
 })
+
+const CONTACT_LINK_KINDS = ['github', 'portfolio', 'blog']
+const bareUrl = (url: string) =>
+  url
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/+$/, '')
+// The paper's contact line: the profile's contact, then one profile link, GitHub first (fo-mobile ResumePaper email · link).
+export const paperContact = (contact: string | null | undefined, links: { kind: string; url: string }[]) => {
+  const link = CONTACT_LINK_KINDS.map((kind) => links.find((l) => l.kind === kind)).find(Boolean)
+  return previewContact(contact?.trim() || null, link ? [bareUrl(link.url)] : [])
+}
 
 export const PUSH_DOC_ACTIONS = {
   editBasic: '기본 정보 편집',
