@@ -446,7 +446,8 @@ component ChatScreen
           button press=closeFind aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:close"
       else
-        row align-items="center" gap=8 padding="8px 16px" min-height=60 testId="chat-header"
+        // fo-mobile HeaderPill on iOS: the native bar's 44 glass circles at 16 from the edges (XL_CHROME button), chevron.left and ellipsis.
+        row align-items="center" gap=8 padding="0 16px" min-height=44 testId="chat-header"
           button press=back aria-label="뒤로" testId="chat-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:back"
           row flex=1 min-width=0 justify-content="center"
@@ -456,7 +457,7 @@ component ChatScreen
                 HeaderLamp(light=light)
               text head.name class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="chat-title"
           button popovertarget="chat-menu" aria-label="더 보기" testId="chat-more" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-            image "symbol:more"
+            image "symbol:ellipsis"
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"

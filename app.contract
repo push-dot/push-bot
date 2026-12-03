@@ -165,7 +165,8 @@ component PushBot
         WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
       else
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
-      row role="tablist" testId="tabs" display=(access.kind == "admitted" ? "flex" : "none")
+      // A chat hides the tab bar so its composer sits at the bottom, as fo-mobile's Bot chat (no tab bar) does.
+      row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 color=(nav.tab == "bots" ? "push.acText" : "push.t1")
           image "symbol:messages"
           text "Bot"
