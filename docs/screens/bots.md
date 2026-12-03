@@ -23,7 +23,7 @@ fo-mobile은 네이티브 모듈(unistyles, expo-glass-effect)이 필요한 dev 
 
 | 항목 | fo-mobile (`features/bots/components/home`) | push-bot |
 |---|---|---|
-| 머리 높이, 둥근 버튼 | `HOME_CHROME.regular.header` 60, `control` 44 | 머리 `min-height=60`, 버튼 `padding=10` + 24 아이콘 = 44 |
+| 머리 높이, 둥근 버튼 | `HOME_CHROME.regular.header` 60, `control` 44, `bot-home-header.tsx:54-62` 가로 16만 | 머리 `min-height=60 box-sizing="border-box"` 가로 16, 버튼 `width=44 height=44` |
 | 히어로 | 마스코트 96, 이름 17/24 `700`, 읽지 않음 점 8 | 같음 (`h3` 17/24, 점 8) |
 | 행 | 마스코트 52, `rowGap` 14, 가로 20, 세로 10, 최소 높이 76 | 같음 (콘텐츠 56 + 세로 패딩 20 = 76) |
 | 이름, 시간 | 16/22 `700`, 12/16 `t3` | 같음 (`1rem`/`1.375rem`, `c2`) |
