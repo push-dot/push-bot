@@ -174,7 +174,7 @@ component SignedOutScreen
       if step == "terms" and viewing != ""
         TermsDocument(kind=viewing, canAgree=(viewing != "privacyPolicy"), close=closeDoc, agree=agreeDoc)
       else if step == "terms"
-        header display="flex" align-items="center" padding="0 16px 11px" min-height=44
+        header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=leave appearance="none" aria-label="뒤로" testId="terms-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
@@ -239,7 +239,7 @@ component SignedOutScreen
           button press=startPhone appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="start-phone"
             text "휴대폰 번호로 시작하기" class=button color="push.onFill"
       else if page == "phone"
-        header display="flex" align-items="center" padding="0 16px 11px" min-height=44
+        header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=backToStart appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
@@ -258,7 +258,7 @@ component SignedOutScreen
           button press=sendCode disabled=(not ready or pending(sent)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(ready ? 1 : 0.45) testId="send-code"
             text "인증번호 받기" class=button color="push.onFill"
       else
-        header display="flex" align-items="center" padding="0 16px 11px" min-height=44
+        header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=changeNumber appearance="none" aria-label="뒤로" testId="otp-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
