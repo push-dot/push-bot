@@ -48,6 +48,26 @@ shape MeSettle
   error: string
   notice: string
 
+shape MeRecovered
+  notice: string
+
+// fo-mobile useRecoverPurchases: mounted with the tabs, it settles what the store left unverified once per session in its
+// own send, so the tabs never wait on the store or push-be. A purchase push-be will never apply says so in an alert.
+component PurchaseRecovery
+  mutation recovered as shape MeRecovered then afterRecover
+  task recoverOnEntry when true
+    after(1, recover)
+  action recover
+    send recovered = meRecover()
+  action afterRecover
+    if match recovered { case some(r) => r.notice != "", case none => false }
+      showModal("purchase-recovery-alert")
+  view
+    dialog id="purchase-recovery-alert" role="alertdialog" aria-label=""
+      text (match recovered { case some(r) => r.notice, case none => "" }) testId="purchase-recovery-alert-text"
+      button commandfor="purchase-recovery-alert" command="close" testId="purchase-recovery-alert-close"
+        text "닫기"
+
 fn storeFailText(code: string): string = (code == "AbortError" or code == "") ? "" : "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
 
 // One buy, or the restore when `itemId` is "", wrapped around its button's content (fo-mobile usePersonalPurchase): the

@@ -1,6 +1,6 @@
 import type { Result, Sources } from '../../app.contract.d.ts'
 import type { NotifyKey } from '../../data/api/me'
-import { fakeBuy, settle, settleQuietly } from '../../data/purchases-runtime'
+import { fakeBuy, recoverPurchases, settle, settleQuietly } from '../../data/purchases-runtime'
 import { servicesFor } from '../../data/runtime'
 import { BILLING_COPY, deferredNotice, paymentsOpen, planView } from '../../domain/billing'
 import { DomainError } from '../../domain/errors'
@@ -123,6 +123,7 @@ export const meSources = {
       return { ok: false, error: BILLING_COPY.failed }
     }
   },
+  meRecover: async (_args, store) => ({ notice: await recoverPurchases(store) }),
   meSettle: async ([restore, itemId, plan], store) => {
     try {
       const r = await settle(store, restore)

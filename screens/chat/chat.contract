@@ -2,7 +2,7 @@
 // run works, and the glass composer. The stream lives in `chat`; every action that changes the run bumps `step`.
 use h2, h3, b1, b2, c1, c2, radiusSm from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
-use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView from "./shapes.contract"
+use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, ChatMotion from "./shapes.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../components/files/shapes.contract"
@@ -75,21 +75,26 @@ component ChatRowView
     undo: action
     attach: action
     open: action
+    // The row may play its appear motion: it came in after the chat opened and has not played in this screen.
+    live: bool
+  // fo-mobile motion.tsx: whether the row plays is read once, as it is built. ChatScreen notes the play right after, so
+  // a virtualized row retired and built again stays still; the note changes `live`, not this build's `fresh`.
+  state fresh = live
   view
     if r.kind == "user"
-      UserBubble(row=r, current=current)
+      UserBubble(row=r, live=fresh, current=current)
     else if r.kind == "bot"
-      BotBubble(row=r, current=current, changeState=changeState, undoBusy=undoBusy, undo=undo)
+      BotBubble(row=r, live=fresh, current=current, changeState=changeState, undoBusy=undoBusy, undo=undo)
     else if r.kind == "surface"
-      SurfaceRow(row=r, answered=answered, edit=edit, local=local)
+      SurfaceRow(row=r, live=fresh, answered=answered, edit=edit, local=local)
     else if r.kind == "file"
-      FileCard(row=r, save=save, busy=saving)
+      FileCard(row=r, live=fresh, save=save, busy=saving)
     else if r.kind == "queued"
-      QueuedBubble(row=r)
+      QueuedBubble(row=r, live=fresh)
     else if r.kind == "readOff"
-      ReadOffBubble(row=r, attach=attach, open=open)
+      ReadOffBubble(row=r, live=fresh, attach=attach, open=open)
     else
-      NoticeBubble(row=r)
+      NoticeBubble(row=r, live=fresh)
 
 component ChatScreen
   props
@@ -106,6 +111,9 @@ component ChatScreen
   state finding = false
   state query = ""
   state hit = 0
+  // Rows whose appear motion has played in this screen (fo-mobile motion.tsx `played`).
+  state played: string[] = []
+  resource motion = exactViewport() as shape ChatMotion else empty()
   resource head = chatBot(botId) as shape ChatHeader else empty()
   resource chat = chatThread(botId, step) as shape ChatView else empty()
   resource matches = chatMatches(botId, query.trim()) when finding and query.trim() != "" as shape Matches else empty()
@@ -144,6 +152,9 @@ component ChatScreen
   derive base = older.rows.concat(view.rows)
   derive marking = finding and query.trim() != "" and matches.total > 0 and current(marked)
   derive rows = marking ? marked.rows : base
+  derive unplayed = rows.filter(r => r.live and not played.includes(r.id)).map(r => r.id)
+  task notePlays when unplayed.length > 0 key=unplayed.join(" ")
+    after(1, notePlayed)
   derive loaded = view.version > 0
   derive undoIds = rows.filter(r => r.undo != "").map(r => r.undo)
   resource changes = profileChanges(undoIds) as shape ChangeView[] else empty()
@@ -215,6 +226,8 @@ component ChatScreen
     if canSend
       send sent = chatSend(botId, draft.trim())
       draft = ""
+  action notePlayed
+    played = played.concat(unplayed)
   action answerCard(surfaceId: string, optionId: string, optionIds: string[])
     send answeredCard = chatAnswer(botId, surfaceId, optionId, optionIds)
   action editCard(surfaceId: string, edits: A2uiEdit[])
@@ -461,7 +474,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding="16px 20px 0" testId="transcript"
             for r in rows key=r.id
               column margin-bottom=18
-                ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open)
+                ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4
               button press=toEnd pointer-events="auto" display="flex" flex-direction="row" align-items="center" gap=6 height=40 padding="0 16px" border-radius=999 border="1px solid push.line" backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="chat-new-pill"

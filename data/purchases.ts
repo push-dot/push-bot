@@ -1,4 +1,4 @@
-import { BILLING_COPY, isConsumable, type StoreItem, type VerifyBody, verifyBody, verifyFailureText } from '../domain/billing'
+import { BILLING_COPY, isConsumable, quietNotice, refusedForGood, type StoreItem, type VerifyBody, verifyBody, verifyFailureText } from '../domain/billing'
 
 /** The store as the settle loop reads it: @exact/purchases on iOS (data/exact-store.ts), the fake one on the web host. */
 export type StorePort = {
@@ -10,13 +10,15 @@ export type StorePort = {
   finish: (item: StoreItem) => Promise<void>
 }
 
-export type Settled = { ok: boolean; error: string; settled: string[] }
+/** `notice`: what to tell the person even when nobody pressed a button (a refused charge to refund). */
+export type Settled = { ok: boolean; error: string; notice: string; settled: string[] }
 
 const byToken = (items: StoreItem[]) => [...new Map(items.map((i) => [i.purchaseToken, i])).values()]
 
 /**
  * fo-mobile settlePurchase/settleRestored: each delivered transaction goes to POST billing/iap/verify, then is finished.
- * A refused one stays unfinished, so Apple delivers it again at the next launch and the next settle tries again.
+ * A refusal that may pass later stays unfinished, so Apple delivers it again at the next launch and the next settle
+ * tries again; one refused for good (refusedForGood) is finished too, so it stops coming back.
  * One settle runs at a time. One asked for meanwhile gets the running one's answer, and the running one reads the
  * store again before it answers, so a purchase made meanwhile is verified first. The later caller only awaits: Exact
  * refuses a native call continued from another answer's promise.
@@ -29,11 +31,13 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) =>
 
   const run = async (store: StorePort, restore: boolean): Promise<Settled> => {
     const settled: string[] = []
+    const dropped: string[] = []
     let error = ''
+    let notice = ''
     let items = await read(store, restore)
     for (;;) {
       for (const item of items) {
-        if (!item.purchased || settled.includes(item.purchaseToken)) continue
+        if (!item.purchased || settled.includes(item.purchaseToken) || dropped.includes(item.purchaseToken)) continue
         const { jws } = item
         if (!jws) {
           error ||= BILLING_COPY.failed
@@ -45,9 +49,13 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) =>
           settled.push(item.purchaseToken)
         } catch (e) {
           error ||= verifyFailureText(e)
+          if (!refusedForGood(e)) continue
+          notice ||= quietNotice(e)
+          dropped.push(item.purchaseToken)
+          await store.finish(item).catch(() => undefined)
         }
       }
-      if (!again) return { ok: error === '', error, settled }
+      if (!again) return { ok: error === '', error, notice, settled }
       const more = again === 'restore'
       again = null
       items = await read(store, more)
@@ -68,20 +76,24 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) =>
 
 /**
  * fo-mobile useRecoverPurchases: once per session, the transactions left unverified (the app quit before verify, a
- * verify that failed, an approved Ask to Buy) are settled quietly. A settle that throws (no store status) tries again
- * at the next call; signing in or out starts a new session.
+ * verify that failed, an approved Ask to Buy) are settled quietly; it answers only the settle's `notice`. A settle that
+ * throws (no store status) tries again at the next call; signing in or out starts a new session.
  */
-export const createRecovery = (settle: () => Promise<unknown>, onSignInOrOut: (listener: () => void) => unknown) => {
+export const createRecovery = (settle: () => Promise<Pick<Settled, 'notice'>>, onSignInOrOut: (listener: () => void) => unknown) => {
   let done = false
   onSignInOrOut(() => {
     done = false
   })
   return async () => {
-    if (done) return
+    if (done) return ''
     done = true
-    await settle().catch(() => {
-      done = false
-    })
+    return settle().then(
+      (r) => r.notice,
+      () => {
+        done = false
+        return ''
+      },
+    )
   }
 }
 

@@ -5,7 +5,8 @@ use Line, Block, ChatRow from "./shapes.contract"
 use A2uiSurface from "../../components/a2ui/surface.contract"
 
 // fo-mobile Appear (utils/appear.ts, constants APPEAR and BUBBLE): a bubble that arrives grows in from its bottom
-// right corner in 400 ms, other rows slide up 10 px in 300 ms. Only rows that came in after the chat opened play it.
+// right corner in 400 ms, other rows slide up 10 px in 300 ms. Only rows that came in after the chat opened play it,
+// once: ChatRowView keeps fo-mobile's `played` so a virtualized row built again does not replay.
 keyframes bubbleIn
   0% opacity=0 translate="0px 18px" scale=0.94
   100% opacity=1 translate="0px 0px" scale=1
@@ -104,25 +105,27 @@ component BotBlockView
 component UserBubble
   props
     row: ChatRow
+    live: bool
     current: bool
   view
     row justify-content="flex-end" testId=`row-${row.id}`
       if row.marked.parts.length > 0
-        column max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(row.live) transform-origin="right bottom" aria-label=row.text testId=`user-${row.id}`
+        column max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`user-${row.id}`
           RichText(line=row.marked, size="b1", weight=400, color="push.t1")
       else
-        text row.text max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(row.live) transform-origin="right bottom" testId=`user-${row.id}`
+        text row.text max-width="82%" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" testId=`user-${row.id}`
 
 component BotBubble
   props
     row: ChatRow
+    live: bool
     current: bool
     changeState: string
     undoBusy: bool
     undo: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" gap=6 padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(row.live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
+      column max-width="88%" gap=6 padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
         // exact-accept lower-key-position
         for b, i in row.blocks key=i
           BotBlockView(block=b)
@@ -138,20 +141,22 @@ component BotBubble
 component NoticeBubble
   props
     row: ChatRow
+    live: bool
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      text row.text max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(row.live) transform-origin="right bottom" testId=`notice-${row.id}`
+      text row.text max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
 
 // fo-mobile ReadOff (FILES_READ_OFF): the Bot bubble's line over 서류 첨부 and 설정 열기, small secondary buttons on bg.
 // 서류 첨부 opens the materials tab, as the composer's 자료함에서 첨부 does; 설정 열기 opens settings, where 내 자료 읽기 is.
 component ReadOffBubble
   props
     row: ChatRow
+    live: bool
     attach: action
     open: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(row.live) transform-origin="right bottom" testId=`read-off-${row.id}`
+      column max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
         text row.text class=b1 white-space="pre-wrap" testId=`read-off-text-${row.id}`
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
@@ -163,9 +168,10 @@ component ReadOffBubble
 component QueuedBubble
   props
     row: ChatRow
+    live: bool
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      row align-items="center" gap=6 max-width="82%" padding="8px 12px" border-radius=14 background-color="push.fill" animation=bubbleMotion(row.live) transform-origin="right bottom"
+      row align-items="center" gap=6 max-width="82%" padding="8px 12px" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
         image "symbol:history" color="push.t2" aria-hidden=true width=16 height=16
         text row.text font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
 
@@ -190,10 +196,11 @@ component ProfileUndo
 component FileCard
   props
     row: ChatRow
+    live: bool
     save: action
     busy: bool
   view
-    row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" max-width="88%" animation=rowMotion(row.live) testId=`file-${row.id}`
+    row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" max-width="88%" animation=rowMotion(live) testId=`file-${row.id}`
       column flex=1 min-width=0 gap=4
         text row.text class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
       button press=save(row.url, row.text) disabled=busy min-height=40 padding="0 14px" background-color="push.fill" class=radiusButtonSmIos testId=`file-preview-${row.id}`
@@ -206,11 +213,12 @@ component FileCard
 component SurfaceRow
   props
     row: ChatRow
+    live: bool
     answered: action
     edit: action
     local: action
   view
     row testId=`row-${row.id}`
-      column flex=1 min-width=0 animation=rowMotion(row.live) testId=`surface-${row.id}`
+      column flex=1 min-width=0 animation=rowMotion(live) testId=`surface-${row.id}`
         for c in row.card key=row.id
           A2uiSurface(view=c, answered=answered, edit=edit, local=local)

@@ -23,9 +23,9 @@ export const settle = async (store: SecretStore, restore: boolean): Promise<Sett
   return settler(await storeNow(), restore)
 }
 
-let recovery: (() => Promise<void>) | null = null
+let recovery: (() => Promise<string>) | null = null
 
-/** Settles unverified transactions once per session, as the tabs open. */
+/** Settles unverified transactions once per session, after the tabs open; answers what to tell the person, or "". */
 export const recoverPurchases = (store: SecretStore) => {
   recovery ??= createRecovery(() => settle(store, false), servicesFor(store).sessions.onSignInOrOut)
   return recovery()

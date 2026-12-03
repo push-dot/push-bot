@@ -21,6 +21,7 @@ export const BILLING_COPY = {
   closed: '지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.',
   otherAccount: '다른 계정에 연결된 구독이에요. 그 계정으로 로그인해 주세요.',
   deferredPro: '다음 결제일부터 PRO로 바뀌어요.',
+  refund: 'Push에서 이미 구독하고 있어서 이번 결제는 반영하지 않았어요. App Store에서 환불을 요청할 수 있어요.',
 } as const
 
 export const PLAN_COPY = {
@@ -108,11 +109,27 @@ export const planView = (b: BillingSource): PlanView => {
 const VERIFY_ERROR_TEXT: Readonly<Record<string, string>> = {
   PAYMENTS_DISABLED: BILLING_COPY.closed,
   CONFLICT: BILLING_COPY.otherAccount,
+  ALREADY_SUBSCRIBED: BILLING_COPY.refund,
 }
 
 /** fo-mobile verifyFailedMessage: why POST billing/iap/verify refused a purchase. */
 export const verifyFailureText = (error: unknown) =>
   error instanceof DomainError ? (VERIFY_ERROR_TEXT[error.failure.code] ?? BILLING_COPY.failed) : BILLING_COPY.failed
+
+/**
+ * push-be refusals that no later verify changes (billing.ts verifyIap): a Stripe subscriber's store plan
+ * (409 ALREADY_SUBSCRIBED), another account's purchase (409 CONFLICT), an expired, REPLACED or sandbox one (400 "purchase
+ * is not valid"). The transaction is finished so the store stops delivering it. An unknown product (400 on `productId`)
+ * is push-be's configuration, not the purchase, so it is verified again later.
+ */
+export const refusedForGood = (error: unknown) => {
+  if (!(error instanceof DomainError)) return false
+  const { code, details } = error.failure
+  return code === 'ALREADY_SUBSCRIBED' || code === 'CONFLICT' || (code === 'VALIDATION_ERROR' && details?.field !== 'productId')
+}
+
+/** What a quiet settle (the session start) says about a finished refusal: only a charge push-be did not apply. */
+export const quietNotice = (error: unknown) => (error instanceof DomainError && error.failure.code === 'ALREADY_SUBSCRIBED' ? BILLING_COPY.refund : '')
 
 /** A downgrade to PRO in the same App Store group starts at the next renewal. */
 export const deferredNotice = (itemId: string, plan: string) => (itemId === PRODUCTS.PRO && plan === 'ULTRA' ? BILLING_COPY.deferredPro : '')

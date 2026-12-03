@@ -21,6 +21,9 @@ const storeOf = (unfinished: StoreItem[], owned: StoreItem[] = []) => {
   return { port, finished }
 }
 
+const refusal = (status: number, code: string, details: Record<string, unknown> | null = null) =>
+  new DomainError({ kind: status === 409 ? 'conflict' : status === 400 ? 'invalid' : 'server', status, code, message: 'x', details })
+
 describe('createSettler', () => {
   test('verifies each delivered transaction with its signedTransaction, then finishes it', async () => {
     const sent: VerifyBody[] = []
@@ -31,17 +34,50 @@ describe('createSettler', () => {
       { platform: 'APP_STORE', productId: PRODUCTS.TOPUP, signedTransaction: 'jws-t2' },
     ])
     expect(finished).toEqual(['t1', 't2'])
-    expect(r).toEqual({ ok: true, error: '', settled: ['t1', 't2'] })
+    expect(r).toEqual({ ok: true, error: '', notice: '', settled: ['t1', 't2'] })
   })
 
-  test('a refused verify leaves the transaction unfinished and says why', async () => {
-    const { port, finished } = storeOf([item(PRODUCTS.PRO, 't1')])
-    const refuse = async () => {
-      throw new DomainError({ kind: 'conflict', status: 409, code: 'CONFLICT', message: 'x', details: null })
-    }
-    const r = await createSettler(refuse)(port, false)
+  test('a refusal that may pass later leaves the transaction unfinished and says why', async () => {
+    const { port, finished } = storeOf([item(PRODUCTS.PRO, 't1'), item(PRODUCTS.TOPUP, 't2')])
+    const refusals = [refusal(503, 'PAYMENTS_DISABLED'), refusal(400, 'VALIDATION_ERROR', { field: 'productId' })]
+    const r = await createSettler(async () => {
+      throw refusals.shift()
+    })(port, false)
     expect(finished).toEqual([])
-    expect(r).toEqual({ ok: false, error: BILLING_COPY.otherAccount, settled: [] })
+    expect(r).toEqual({ ok: false, error: BILLING_COPY.closed, notice: '', settled: [] })
+  })
+
+  test.each([
+    ['another account', refusal(409, 'CONFLICT'), BILLING_COPY.otherAccount, ''],
+    ['an expired or replaced purchase', refusal(400, 'VALIDATION_ERROR'), BILLING_COPY.failed, ''],
+    ['a Stripe subscriber', refusal(409, 'ALREADY_SUBSCRIBED'), BILLING_COPY.refund, BILLING_COPY.refund],
+  ])('a refusal for good (%s) finishes the transaction, so it stops coming back, and says why', async (_, error, text, notice) => {
+    const { port, finished } = storeOf([item(PRODUCTS.PRO, 't1')])
+    const settle = createSettler(async () => {
+      throw error
+    })
+    expect(await settle(port, false)).toEqual({ ok: false, error: text, notice, settled: [] })
+    expect(finished).toEqual(['t1'])
+    expect(await settle(port, false)).toEqual({ ok: true, error: '', notice: '', settled: [] })
+  })
+
+  test('a restore re-reading what the person holds does not verify a purchase refused for good twice', async () => {
+    const held = item(PRODUCTS.PRO, 'h1')
+    const { port } = storeOf([], [held])
+    let calls = 0
+    let release = () => {}
+    const settle = createSettler(async () => {
+      calls += 1
+      if (calls === 1) await new Promise<void>((r) => (release = r))
+      throw refusal(409, 'CONFLICT')
+    })
+    const first = settle(port, true)
+    await Bun.sleep(0)
+    const second = settle(port, true)
+    release()
+    await first
+    expect((await second).error).toBe(BILLING_COPY.otherAccount)
+    expect(calls).toBe(1)
   })
 
   test('a pending purchase waits, and one without a signedTransaction is not sent', async () => {
@@ -81,7 +117,7 @@ describe('createSettler', () => {
     await Bun.sleep(0)
     expect(answered).toBe(false)
     release()
-    expect(await second).toEqual({ ok: true, error: '', settled: ['t1', 't2'] })
+    expect(await second).toEqual({ ok: true, error: '', notice: '', settled: ['t1', 't2'] })
     expect(await first).toEqual(await second)
     expect(sent).toEqual(['jws-t1', 'jws-t2'])
     expect(finished).toEqual(['t1', 't2'])
@@ -102,7 +138,7 @@ describe('createSettler', () => {
     queue.push(item(PRODUCTS.TOPUP, 't2'))
     const second = settle(port, false)
     release()
-    expect(await second).toEqual({ ok: false, error: BILLING_COPY.closed, settled: ['t1'] })
+    expect(await second).toEqual({ ok: false, error: BILLING_COPY.closed, notice: '', settled: ['t1'] })
     expect(await first).toEqual(await second)
     expect(finished).toEqual(['t1'])
   })
@@ -143,13 +179,14 @@ describe('createRecovery', () => {
       async () => {
         runs += 1
         if (fail) throw new Error('no store status')
+        return { notice: BILLING_COPY.refund }
       },
       (listener) => (changed = listener),
     )
-    await recover()
+    expect(await recover()).toBe('')
     fail = false
-    await recover()
-    await recover()
+    expect(await recover()).toBe(BILLING_COPY.refund)
+    expect(await recover()).toBe('')
     expect(runs).toBe(2)
     changed()
     await recover()
