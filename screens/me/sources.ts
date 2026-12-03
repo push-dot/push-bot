@@ -205,11 +205,14 @@ export const meSources = {
 
   meSettings: async (_args, store): Promise<Result<'meSettings'>> => {
     const api = meOf(store)
-    const [s, consent] = await Promise.all([api.settings(), attempt(api.consents)])
+    const [s, consent, profile] = await Promise.all([api.settings(), attempt(api.consents), attempt(api.profile)])
     const tone = TONES.find((t) => t.key === s.defaultTone) ?? TONES[0]
     const locale = LANGS.find((l) => l.key === s.locale) ?? LANGS[0]
     return {
       loaded: true,
+      name: profile?.displayName ?? '',
+      initial: initialOf(profile?.displayName ?? ''),
+      profilePublic: s.profilePublic ?? false,
       notifications: NOTIFY_ROWS.map((r) => ({ ...r, on: s[r.key] ?? false })),
       marketing: consent?.terms?.marketing ?? false,
       reference: consent?.referenceData ?? false,

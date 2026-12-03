@@ -15,6 +15,9 @@ shape MeNotify
 
 shape MeSettings
   loaded: bool
+  name: string
+  initial: string
+  profilePublic: bool
   notifications: MeNotify[]
   marketing: bool
   reference: bool
@@ -34,6 +37,7 @@ fn themeLabel(key: string): string = (key == "light" ? "라이트 테마" : key 
 // Settings (fo-mobile SettingsScreen, Bot's share of it): 일반, 알림, Bot, 기타 and the business info under them.
 component MeSettingsScreen
   props
+    back: action
     sessionChanged: action
     theme: string
     pickTheme: action
@@ -53,6 +57,8 @@ component MeSettingsScreen
     send changed = meSetNotify(key, on)
     if on
       askPush()
+  action togglePublic(on: bool)
+    send changed = meSetNotify("profilePublic", on)
   action openPushSettings
     openURL("app-settings:")
   action pickLocale(v: string)
@@ -87,17 +93,26 @@ component MeSettingsScreen
   action afterLogout
     sessionChanged()
   view
-    MePage(title="설정", testId="title-me-settings", toast=toast)
+    MePage(back=back, title="설정", testId="title-me-settings", toast=toast)
       if failed(settings)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="settings-failed"
           button press=reload testId="settings-retry"
             text "다시 시도"
       else
+        MeGroup()
+          // fo-mobile SettingsProfileRow: the account, its login and a chevron, over the groups; it opens the basic profile form.
+          link href=path("profileSection", "basic") display="flex" align-items="center" gap=12 min-height=76 aria-label=`${settings.name}, 전화번호로 로그인` testId="settings-account"
+            column width=44 height=44 border-radius=22 background-color="push.t1" align-items="center" justify-content="center" display="flex"
+              text settings.initial color="push.bg" font-size=14 font-weight=700
+            column flex=1 display="flex" flex-direction="column"
+              text settings.name class=b1 font-weight=700 testId="settings-account-name"
+              text "전화번호로 로그인" color="push.t3" class=c1 testId="settings-account-login"
+            image "symbol:forward-chevron" color="push.t1"
         MeTitle(label="일반")
         MeGroup()
-          MePick(label=settings.localeLabel, shown="", title="언어", options=settings.localeOptions, value=settings.localeKey, menuId="menu-locale", first=true, testId="settings-locale", pick=pickLocale)
-          MePick(label=themeLabel(theme), shown="", title="테마", options=settings.themeOptions, value=theme, menuId="menu-theme", first=false, testId="settings-theme", pick=pickTheme)
+          MePick(label=settings.localeLabel, shown="", title="언어", options=settings.localeOptions, value=settings.localeKey, menuId="menu-locale", first=true, chevron=false, testId="settings-locale", pick=pickLocale)
+          MePick(label=themeLabel(theme), shown="", title="테마", options=settings.themeOptions, value=theme, menuId="menu-theme", first=false, chevron=false, testId="settings-theme", pick=pickTheme)
         MeNote(text="앱 화면과 Bot 답변 언어가 함께 바뀌어요.", testId="settings-general-note")
         MeTitle(label="알림")
         MeGroup()
@@ -125,9 +140,14 @@ component MeSettingsScreen
                 text "기기 설정에서 알림이 꺼져 있어요" color="push.t3" class=c1 text-align="left"
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="settings-error"
+        MeTitle(label="허브 공개")
+        MeGroup()
+          row display="flex" align-items="center" gap=12 min-height=56
+            text "프로필 공개" flex=1 class=b1
+            input type="checkbox" switch checked=settings.profilePublic change=togglePublic aria-label="프로필 공개" testId="settings-profile-public"
         MeTitle(label="Bot")
         MeGroup()
-          MePick(label=settings.toneLabel, shown="", title="Bot이 어떤 말투로 쓸까요?", options=settings.toneOptions, value=settings.toneKey, menuId="menu-tone", first=true, testId="settings-tone", pick=pickTone)
+          MePick(label=settings.toneLabel, shown="", title="Bot이 어떤 말투로 쓸까요?", options=settings.toneOptions, value=settings.toneKey, menuId="menu-tone", first=true, chevron=false, testId="settings-tone", pick=pickTone)
           column height=1 background-color="push.line"
           row display="flex" align-items="center" gap=12 min-height=56
             text "내 자료 읽기 허용" flex=1 class=b1
