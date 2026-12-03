@@ -293,7 +293,7 @@ describe('chat sessions', () => {
   })
 
   test('a clear while the token renews for a resend posts nothing into the cleared chat', async () => {
-    const { chats, streams, release } = await refusedOnce(({ url, method }) => (method === 'DELETE' ? json(204, null) : page([])))
+    const { chats, streams, release } = await refusedOnce(({ method }) => (method === 'DELETE' ? json(204, null) : page([])))
     const resent = chats.thread('b1', 2)
     const cleared = await chats.clear('b1')
     release('new')
@@ -362,6 +362,25 @@ describe('chat sessions', () => {
     const after = (await sent) as ChatView
     expect(streams).toHaveLength(0)
     expect([cleared.rows, after.rows, after.running]).toEqual([[], [], false])
+  })
+
+  test('a stop and a new send while the first send waits for its token post only the new message', async () => {
+    const { chats, streams, api } = setup(({ url }) =>
+      url.endsWith('/stream/cancel') ? json(409, { error: { code: 'CONFLICT', message: 'no run' } }) : page([]),
+    )
+    await chats.thread('b1', 0)
+    const waiting: ((token: string) => void)[] = []
+    api.freshToken = () => new Promise((r) => waiting.push(r))
+    chats.send('b1', '첫 번째')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    await chats.stop('b1')
+    chats.send('b1', '두 번째')
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    for (const release of waiting) release('new')
+    await Bun.sleep(0)
+    expect(streams.map((o) => o.body)).toEqual([{ text: '두 번째' }])
   })
 
   test('a sign-out while the token renews for a send posts nothing', async () => {

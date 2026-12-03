@@ -107,7 +107,7 @@ describe('applications feed racing a sign-out', () => {
       release = resolve
     })
     let first = true
-    const { feed, calls } = setup(async (call) => {
+    const { feed, calls } = setup(async () => {
       if (first) {
         first = false
         await gate
