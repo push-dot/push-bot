@@ -1,4 +1,3 @@
-use ScreenTitle from "../../components/screen-title.contract"
 use ApplicationsHome from "./home.contract"
 
 fn ownsApplications(route: string): bool = ["applications"].includes(route)
@@ -7,9 +6,8 @@ component ApplicationsScreens
   props
     route: string
     sessionChanged: action
+    active: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "applications"
-        ApplicationsHome()
-      else
-        ScreenTitle(title="준비 중", testId=`todo-${route}`)
+        ApplicationsHome(active=active)

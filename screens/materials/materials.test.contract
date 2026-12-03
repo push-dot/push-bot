@@ -31,6 +31,9 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree has "open-file-f2"
   expect tree missing "open-file-f1"
   type "materials-search" "토스"
+  // The list reads what was typed 300 ms after the last key, not on every key.
+  expect tree has "open-file-f2"
+  clock +300
   clock data
   clock settle
   expect tree has "open-file-f3"

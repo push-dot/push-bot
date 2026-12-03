@@ -52,6 +52,8 @@ component BotColorSheet
   resource p = botProfile(id) as shape ProfileData else empty()
   mutation patched as shape Reply queue refreshes p then afterApply
   derive shown = picked != "" ? picked : p.colorName
+  action reload
+    refresh p
   action pick(name: string)
     picked = name
   action apply
@@ -80,13 +82,22 @@ component BotColorSheet
     // 20 - homeInset) cancels the home band UIKit adds, leaving 20 under 적용; the margin below does the same here.
     column display="flex" flex-direction="column" color="push.t1" padding="33px 16px 0" gap=16 testId="color-sheet"
       text "Bot 색" role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
-      column role="radiogroup" aria-label="Bot 색" gap=2 testId="color-swatches"
-        row justify-content="center" gap=6
-          for s in p.swatches.slice(0, 6) key=s.name
-            ColorDot(swatch=s, on=(shown == s.name), pick=pick)
-        row justify-content="center" gap=6
-          for s in p.swatches.slice(6) key=s.name
-            ColorDot(swatch=s, on=(shown == s.name), pick=pick)
+      if p.failed
+        column align-items="center" gap=8 padding="24px 0" role="alert" testId="color-error"
+          text keepWords("Bot 정보를 불러오지 못했어요.") class=b2 color="push.t3" text-align="center"
+          button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="color-retry"
+            text "다시 시도" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
+      else if not p.loaded
+        column align-items="center" padding="24px 0" testId="color-loading"
+          progress aria-label="불러오는 중이에요"
+      else
+        column role="radiogroup" aria-label="Bot 색" gap=2 testId="color-swatches"
+          row justify-content="center" gap=6
+            for s in p.swatches.slice(0, 6) key=s.name
+              ColorDot(swatch=s, on=(shown == s.name), pick=pick)
+          row justify-content="center" gap=6
+            for s in p.swatches.slice(6) key=s.name
+              ColorDot(swatch=s, on=(shown == s.name), pick=pick)
       button press=apply disabled=pending(patched) min-height=56 margin-top=4 margin-bottom="calc(20px - var(--exact-safe-area-inset-bottom))" background-color="push.ac" class=radiusButtonIos testId="color-apply"
         text "적용" class=button color="push.onFill" text-align="center"
       if toast != ""
@@ -128,12 +139,22 @@ component BotAllowedSheet
     after(1, leave)
   action leave
     back()
+  action reload
+    refresh p
   view
     // fo-mobile BotAllowedSheet in its iOS Sheet (sheetOptions: fit to contents, a grabber, no close button; a swipe
     // closes it): 12 + the 5-point grabber + the 8 gap above a left title, the list capped near 60% of the screen.
     column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" gap=8 testId="allowed-sheet"
       text `허용한 사이트 ${p.sites.length}` role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
       text keepWords("Bot이 묻지 않고 읽는 사이트예요.") class=b2 color="push.t2"
+      if p.failed
+        column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
+          text keepWords("허용한 사이트를 불러오지 못했어요.") class=b2 color="push.t2"
+          button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="allowed-retry"
+            text "다시 시도" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
+      else if not p.loaded
+        column align-items="center" padding="24px 0" testId="allowed-loading"
+          progress aria-label="불러오는 중이에요"
       scroll margin-top=8 max-height="60vh"
         for s in p.sites key=s.id
           row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`

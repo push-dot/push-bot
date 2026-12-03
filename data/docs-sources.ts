@@ -1,3 +1,4 @@
+import { postingIdOf } from '../domain/applications'
 import {
   bodyOf,
   copyBody,
@@ -11,6 +12,7 @@ import {
   emptyBody,
   fileView,
   jobSettled,
+  jobStopped,
   jobTenureLine,
   missingDoc,
   PUSH_DOC_ACTIONS,
@@ -27,6 +29,15 @@ export type DocReply = { ok: boolean; error: string; id: string; jobId: string }
 const done = (id = '', jobId = ''): DocReply => ({ ok: true, error: '', id, jobId })
 const failed = (error: string): DocReply => ({ ok: false, error, id: '', jobId: '' })
 const archived = (status: string) => status === 'ARCHIVED'
+// A document the server says is gone, hidden from this person or unreadable is missing; a failure of the connection or the server is not an answer about the document.
+const isMissing = (error: unknown) =>
+  error instanceof DomainError && (error.failure.kind === 'notFound' || error.failure.kind === 'forbidden' || error.failure.kind === 'invalid')
+// A part read beside the head: one the server cannot give leaves its part out; one that failed to arrive fails the read, so a poll keeps what it has and a first read can be tried again.
+const orNull = <T>(read: Promise<T>) =>
+  read.catch((error) => {
+    if (isMissing(error)) return null
+    throw error
+  })
 
 // Sources the doc viewer, its rename sheet and the 지원용 프로필 sheet call (fo-mobile docs/[id], docs/push/[id]).
 export const createDocsSources = () => ({
@@ -42,22 +53,24 @@ export const createDocsSources = () => ({
       const [version, me, job, application] = await Promise.all([
         api.latestVersion(id).catch(() => undefined),
         api.me().catch(() => null),
-        jobId === '' ? null : api.job(jobId).catch(() => null),
+        jobId === '' ? null : orNull(api.job(jobId)),
         doc.applicationId ? api.application(doc.applicationId).catch(() => null) : null,
       ])
       // A posting that cannot be read leaves the doc with its posting's actions but without 공고 보기.
-      const jobOf = application?.jobId
-      const posting = jobOf ? postingLinks(jobOf) : null
+      const postingId = application ? postingIdOf(application) : ''
+      const posting = postingId ? postingLinks(postingId) : null
       // fo-mobile ingestState: a job that is not read yet or not settled is still being made; one that cannot be read is not waited for.
       const making = jobId !== '' && job !== null && !jobSettled(job.status)
+      const makeFailed = jobId !== '' && job !== null && jobStopped(job.status)
       const body = version ? bodyOf(version.content, version.blocks) : emptyBody
       const who = { name: me?.displayName ?? '', avatar: api.avatarOf(me?.avatarUrl), jobLine: jobTenureLine(me?.jobCategory, me?.tenureYears) }
-      return documentView(id, doc.title, !!doc.applicationId, posting, making, who, {
+      return documentView(id, doc.title, !!doc.applicationId, posting, making, makeFailed, who, {
         ...body,
         headline: body.headline || me?.headline || '',
       })
-    } catch {
-      return missingDoc(kind, id)
+    } catch (error) {
+      if (isMissing(error)) return missingDoc(kind, id)
+      throw error
     }
   },
 

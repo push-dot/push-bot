@@ -11,6 +11,8 @@ component BotNotifications
     open: action
     // Notifications' permission from the root (@exact/push), read again when the app comes back to the front.
     pushState: string
+    // Asks iOS for notifications while it has not been asked (the root's askPush); once it has said no, only the app's settings can change it.
+    askPush: action
   state webUrl = ""
   resource data = botNotifications() as shape NotificationsData else empty()
   mutation read as shape Reply refreshes data
@@ -29,7 +31,10 @@ component BotNotifications
       webUrl = web
       openURL(appUrl, "opener")
   action openSettings
-    openURL("app-settings:")
+    if pushState == "prompt"
+      askPush()
+    else
+      openURL("app-settings:")
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)

@@ -4,6 +4,8 @@ export type ApplicationStage = 'DISCOVERED' | 'PREPARING' | 'READY' | 'APPLIED' 
 export type Application = {
   id: string
   jobId: string
+  // The posting's own id (push-be appDto). `jobId` is the jobs row, which no posting link accepts; older servers send only that.
+  postingId?: string | null
   company: string
   title: string
   stage: ApplicationStage
@@ -58,6 +60,8 @@ const BOARD_PALETTE = [
   '#2F9E44',
 ]
 
+export const postingIdOf = (a: { jobId: string; postingId?: string | null }) => a.postingId || a.jobId
+
 export const stageBadge = (stage: ApplicationStage) => BADGE_BY_STAGE[stage]
 
 export const stageSolid = (stage: ApplicationStage) => stage === 'OFFER' || stage === 'ACCEPTED'
@@ -79,7 +83,7 @@ export const rowOf = (a: Application): ApplicationRow => {
   const badge = stageBadge(a.stage)
   return {
     id: a.id,
-    postingId: a.jobId,
+    postingId: postingIdOf(a),
     initial: [...a.company][0] ?? '',
     brand: brandColor(a.company),
     title: a.title,

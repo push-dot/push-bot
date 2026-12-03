@@ -150,9 +150,11 @@ component BotsHome
                   text m.name flex=1 min-width=0 color="push.t1" font-weight=700 font-size="1rem" line-height="1.375rem" letter-spacing=-0.32 white-space="nowrap" text-overflow="ellipsis"
                   text m.time color="push.t3" class=c2
                 text m.snippet color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 line-clamp=2
+          if found.failed
+            text keepWords("검색하지 못했어요. 잠시 후 다시 시도해 주세요.") color="push.t3" class=b2 text-align="center" padding="40px 24px" role="alert" testId="search-error"
           if found.empty and q != ""
             text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-empty"
-          if q == ""
+          if q == "" and not found.failed
             text keepWords("Bot 이름이나 대화 내용으로 찾아보세요") color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-hint"
       else
         scroll refresh=reload refreshing=(pending(data) and data.pollMs == 0) flex=1 min-height=0 testId="bots-list"

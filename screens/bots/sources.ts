@@ -316,7 +316,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
       await api.createSchedule(id, body)
       return okReply
     } catch (error) {
-      if (error instanceof DomainError && error.failure.kind === 'network') throw error
+      // A dropped connection answers like any refusal: the form says it was not saved and keeps what was typed.
       return { ok: false, code: 'SCHEDULE', title: '', body: scheduleSaveError(error) }
     }
   }

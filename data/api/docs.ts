@@ -48,7 +48,7 @@ export const createDocsApi = (api: ApiClient) => {
     /** An avatar address on the API origin, or ''. */
     avatarOf: (url: string | null | undefined) => avatarSrc(url, api.urlOf('')),
     /** push-be `GET applications/:id`: the posting (`jobId`) a Push document was made for. */
-    application: (id: string) => api.get<{ jobId: string }>(`applications/${encode(id)}`),
+    application: (id: string) => api.get<{ jobId: string; postingId?: string | null }>(`applications/${encode(id)}`),
     setBase: (id: string) => api.post<{ documentId: string }>(`documents/${encode(id)}/base-profile`, { body: {} }),
     document: (id: string) => api.get<DocumentWire>(`documents/${encode(id)}`),
     renameDocument: (id: string, title: string) =>

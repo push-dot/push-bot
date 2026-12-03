@@ -24,6 +24,7 @@ component BotsScreens
     toPlan: action
     toMaterials: action
     pushState: string
+    askPush: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
@@ -41,4 +42,4 @@ component BotsScreens
       else if route == "newBot"
         NewBot(back=back, openBot=openBot, upgrade=toPlan)
       else if route == "notifications"
-        BotNotifications(open=open, pushState=pushState)
+        BotNotifications(open=open, pushState=pushState, askPush=askPush)

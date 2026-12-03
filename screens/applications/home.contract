@@ -28,17 +28,28 @@ shape Done
 fn countText(n: number): string = `${n}개`
 
 component ApplicationsHome
+  props
+    active: bool
   state epoch = 1
   state webUrl = ""
+  state moreKey = 0
   resource view = applications(epoch) as shape ApplicationsView else empty()
   mutation more as shape Done refreshes view
   derive loaded = view.epoch > 0
   derive paging = pending(more)
+  derive moreFailed = moreKey == epoch and match more { case some(r) => not r.ok, case none => false }
   derive refreshing = loaded and pending(view)
   action reload
     epoch = epoch + 1
+  // Coming back from another tab reads the list again; the first showing is still loading when this runs, so it does not read twice.
+  task showRefresh when active key=active
+    after(1, comeBack)
+  action comeBack
+    if loaded
+      epoch = epoch + 1
   action loadMore
     if loaded and view.hasMore and not paging
+      moreKey = epoch
       send more = moreApplications(epoch)
   action openPosting(appUrl: string, web: string)
     webUrl = web
@@ -86,5 +97,10 @@ component ApplicationsHome
                 text r.meta line-clamp=1 text-align="left" class=c1 color="push.t3"
               row align-items="center" justify-content="center" min-height=22 padding="0 7px" background-color=(r.solid ? "push.t1" : "push.fill") class=radiusXs
                 text r.badge class=c2 font-weight=700 color=(r.solid ? "push.bg" : "push.t2") testId=`application-badge-${r.id}`
+          if moreFailed and not paging
+            column align-items="center" gap=8 padding=12 role="alert" testId="applications-more-failed"
+              text "더 불러오지 못했어요" class=c1 color="push.t3"
+              button press=loadMore testId="applications-more-retry"
+                text "다시 시도" class=c1 font-weight=700
           if paging
             text "불러오는 중" role="status" class=c1 color="push.t3" padding=12 testId="applications-paging"

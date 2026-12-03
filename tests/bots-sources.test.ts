@@ -92,7 +92,7 @@ describe('bot sources', () => {
       botId: '',
     })
   })
-  test('createSchedule sends a weekday only for weekly, keeps the server refusal and rethrows a network failure', async () => {
+  test('createSchedule sends a weekday only for weekly, keeps the server refusal and answers a network failure as not saved', async () => {
     const ok = setup(() => json(200, { data: {} }))
     await ok.sources.createSchedule('b1', '새 공고', 'WEEKLY', 15, 3)
     expect(ok.calls[0]?.body).toEqual({ prompt: '새 공고', cadence: 'WEEKLY', hour: 15, weekday: 3 })
@@ -101,7 +101,7 @@ describe('bot sources', () => {
     const offline = setup(() => {
       throw new Error('offline')
     })
-    await expect(offline.sources.createSchedule('b1', 'x', 'DAILY', 9, 1)).rejects.toThrow()
+    expect(await offline.sources.createSchedule('b1', 'x', 'DAILY', 9, 1)).toMatchObject({ ok: false, code: 'SCHEDULE', body: expect.stringContaining('예약') })
   })
   test('reads: a failed list answers failed, an unauthorized one throws', async () => {
     const down = setup(() => json(500, { error: { code: 'X', message: 'x' } }))

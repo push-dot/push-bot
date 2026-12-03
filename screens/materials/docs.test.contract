@@ -4,7 +4,7 @@ test "a file opens in the doc viewer from its detail sheet, with its paper, shar
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 2, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   tap "tab-materials"
   clock +10
@@ -34,7 +34,7 @@ test "a doc without a readable draft says the preview comes later"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "none", "pageCount": 0, "preview": {"has": false, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   tap "tab-materials"
   clock +10
@@ -56,7 +56,7 @@ test "the viewer sends the doc to a chosen Bot"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer source botChoices with [{"id": "push", "name": "Push Bot", "kind": "push", "color": "", "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, {"id": "b1", "name": "모아페이 Bot", "kind": "company", "color": "teal", "body": "#2BB5A0", "foldDark": "#1B7063", "foldLight": "#95DAD0"}]
   answer source stageAttachment with {"ok": true, "error": ""}
@@ -85,7 +85,7 @@ test "renaming a file keeps its extension and goes back to the viewer"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer source renameDoc with {"ok": true, "error": "", "id": "", "jobId": ""}
   tap "tab-materials"
@@ -117,7 +117,7 @@ test "a name over 40 characters cannot be saved, and a failed rename says so"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer source renameDoc with {"ok": false, "error": "서류 이름을 바꾸지 못했어요", "id": "", "jobId": ""}
   tap "tab-materials"
@@ -149,7 +149,7 @@ test "deleting asks first, deletes the doc, and undo restores it"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" method DELETE with 204
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1/restore" method POST with 200 {"data": {}}
@@ -184,7 +184,7 @@ test "a doc a record still cites says why it cannot be deleted"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" method DELETE with 409 {"error": {"code": "REFERENCED_BY_EVIDENCE", "message": "x"}}
   tap "tab-materials"
@@ -212,7 +212,7 @@ test "지원용 프로필로 전환 opens the sheet, and the new profile opens i
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/f1/profile" method POST with 200 {"data": {"documentId": "d9", "jobId": "j1"}}
   tap "tab-materials"
@@ -242,7 +242,7 @@ test "a failed conversion keeps the sheet open with its error"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/f1/profile" method POST with 500 {"error": {"code": "X", "message": "x"}}
   tap "tab-materials"
@@ -270,7 +270,7 @@ test "a Push document opens in the viewer with rename, duplicate and delete in i
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": true, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": true, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source duplicateDoc with {"ok": true, "error": "", "id": "d2", "jobId": ""}
   tap "tab-materials"
   clock +10
@@ -299,7 +299,7 @@ test "a Push document without a posting shows its profile, with no menu and no b
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "개발 · 3년차", "headline": "서버 개발자", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021년 3월 – 현재", "description": "결제", "ended": false}], "skills": ["Go", "SQL"], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "makeFailed": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "개발 · 3년차", "headline": "서버 개발자", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021년 3월 – 현재", "description": "결제", "ended": false}], "skills": ["Go", "SQL"], "postingApp": "", "postingWeb": ""}
   tap "tab-materials"
   clock +10
   clock data
@@ -328,7 +328,7 @@ test "a profile made from a pdf shows 만드는 중 until its body is read"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "making": true, "name": "김서준", "avatar": "", "jobLine": "", "headline": "서버 개발자", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "makeFailed": false, "making": true, "name": "김서준", "avatar": "", "jobLine": "", "headline": "서버 개발자", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/f1/profile" method POST with 202 {"data": {"documentId": "d9", "jobId": "j1"}}
   tap "tab-materials"
   clock +10
@@ -347,7 +347,7 @@ test "a profile made from a pdf shows 만드는 중 until its body is read"
   clock settle
   expect tree has "doc-making"
   expect tree missing "doc-intro"
-  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "", "headline": "서버 개발자", "intro": "백엔드 개발자예요", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "makeFailed": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "", "headline": "서버 개발자", "intro": "백엔드 개발자예요", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   clock +1600
   clock data
   clock settle
@@ -361,7 +361,7 @@ test "a profile with no body once its job ends says there is nothing to show"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "", "headline": "서버 개발자", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "makeFailed": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "", "headline": "서버 개발자", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/f1/profile" method POST with 202 {"data": {"documentId": "d9", "jobId": "j1"}}
   tap "tab-materials"
   clock +10
@@ -386,7 +386,7 @@ test "a restore that fails says so and the doc stays deleted"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" method DELETE with 204
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1/restore" method POST with 500 {"error": {"code": "X", "message": "x"}}
@@ -419,7 +419,7 @@ test "a Push document of a posting offers edit, export, section edits and its po
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": true, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "소개글", "careers": [], "skills": ["Go"], "postingApp": "push://postings/p1", "postingWeb": "https://push-fo-web.youngjoon568.workers.dev/postings/p1"}
+  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": true, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "소개글", "careers": [], "skills": ["Go"], "postingApp": "push://postings/p1", "postingWeb": "https://push-fo-web.youngjoon568.workers.dev/postings/p1"}
   answer source saveFile with {"ok": true, "path": "app:/cache/share/1/기본 이력서.pdf", "name": "기본 이력서.pdf", "errorTitle": "", "errorBody": ""}
   tap "tab-materials"
   clock +10
@@ -450,7 +450,7 @@ test "기본 프로필로 설정 asks first and goes away once it is set; a fail
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source setBaseDoc with {"ok": true, "error": "", "id": "", "jobId": ""}
   tap "tab-materials"
   clock +10
@@ -478,7 +478,7 @@ test "a failed 기본 프로필로 설정 keeps the button and says so"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source setBaseDoc with {"ok": false, "error": "기본 프로필로 바꾸지 못했어요", "id": "", "jobId": ""}
   tap "tab-materials"
   clock +10
@@ -504,7 +504,7 @@ test "a paper that fails to load says so and is read again on 다시 시도"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "failed", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   tap "tab-materials"
   clock +10
@@ -531,7 +531,7 @@ test "the rename counter counts an emoji once"
   fail source botNotifications
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
-  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   tap "tab-materials"
   clock +10
@@ -550,3 +550,109 @@ test "the rename counter counts an emoji once"
   type "doc-rename-input" "😀😀"
   clock data
   expect text "doc-rename-count" == "2/40"
+
+test "a share that fails on a profile without a menu says so on the page"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer source saveFile with {"ok": false, "path": "", "name": "", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
+  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "makeFailed": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "개발 · 3년차", "headline": "서버 개발자", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021년 3월 – 현재", "description": "결제", "ended": false}], "skills": ["Go", "SQL"], "postingApp": "", "postingWeb": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-document-d1"
+  clock data
+  clock settle
+  tap "material-open"
+  clock data
+  clock settle
+  expect tree missing "doc-bar"
+  tap "doc-share"
+  clock data
+  clock settle
+  expect text "doc-share-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+
+test "a profile whose job ended without a body says it could not be made, not that it is empty"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
+  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "makeFailed": true, "making": false, "name": "김서준", "avatar": "", "jobLine": "개발 · 3년차", "headline": "서버 개발자", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-document-d1"
+  clock data
+  clock settle
+  tap "material-open"
+  clock data
+  clock settle
+  expect text "doc-make-failed" == "프로필을 만들지 못했어요"
+  expect tree missing "doc-empty"
+  expect tree missing "doc-making"
+
+test "a document that could not be read is not called missing: it offers 다시 시도, and the retry reads it"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
+  fail source docView
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-document-d1"
+  clock data
+  clock settle
+  tap "material-open"
+  clock data
+  clock settle
+  expect tree has "doc-error"
+  expect tree has "doc-retry"
+  tap "doc-retry"
+  pass source docView
+  answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "makeFailed": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "개발 · 3년차", "headline": "서버 개발자", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021년 3월 – 현재", "description": "결제", "ended": false}], "skills": ["Go", "SQL"], "postingApp": "", "postingWeb": ""}
+  clock data
+  clock settle
+  expect tree missing "doc-error"
+  expect text "doc-profile-name" == "김서준"
+
+test "the Bot picker says when the list could not be read and reads it again on 다시 시도"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
+  fail source botChoices
+  answer source stageAttachment with {"ok": true, "error": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-file-f1"
+  clock data
+  clock settle
+  tap "material-open"
+  clock data
+  clock settle
+  tap "doc-send"
+  clock data
+  clock settle
+  expect text "bot-pick-title" == "어느 Bot한테 보낼까요?"
+  expect tree has "bot-pick-error"
+  expect tree missing "pick-b1"
+  tap "bot-pick-retry"
+  pass source botChoices
+  answer source botChoices with [{"id": "push", "name": "Push Bot", "kind": "push", "color": "", "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, {"id": "b1", "name": "모아페이 Bot", "kind": "company", "color": "teal", "body": "#2BB5A0", "foldDark": "#1B7063", "foldLight": "#95DAD0"}]
+  clock data
+  clock settle
+  expect tree missing "bot-pick-error"
+  expect tree has "pick-b1"

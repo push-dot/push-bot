@@ -101,4 +101,47 @@ describe('materials feed', () => {
     const { feed } = setup(() => ({ counts: { doc: 0, bookmark: 0, link: 0 }, sections: [] }))
     expect(await feed.load('bookmark', '', 1)).toMatchObject({ state: 'empty', actionLabel: '공고 둘러보기', appUrl: 'push://postings' })
   })
+
+  describe('racing reads', () => {
+    const gated = () => {
+      const gates: Record<string, () => void> = {}
+      const api = {
+        list: (q: MaterialsQuery) =>
+          new Promise<MaterialsPage>((resolve) => {
+            gates[`${q.tab}${q.cursor ?? ''}`] = () => resolve(q.cursor ? docs(['next'], null) : docs([`${q.tab}-1`], 'c1'))
+          }),
+      } as unknown as MaterialsApi
+      return { gates, feed: createMaterialsFeed(api, () => new Date(2026, 10, 9)) }
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+    test('a slower read of the tab left does not replace the list of the tab shown', async () => {
+      const { feed, gates } = gated()
+      const first = feed.load('doc', '', 1)
+      const second = feed.load('link', '', 1)
+      await settle()
+      gates.link?.()
+      await second
+      gates.doc?.()
+      await first
+      expect(ids(await feed.load('link', '', 1))).toEqual(['link-1'])
+    })
+
+    test('a next page that arrives after the list was replaced is dropped', async () => {
+      const { feed, gates } = gated()
+      const initial = feed.load('doc', '', 1)
+      await settle()
+      gates.doc?.()
+      await initial
+      const more = feed.more('doc', '', 1)
+      await settle()
+      const other = feed.load('link', '', 1)
+      await settle()
+      gates.link?.()
+      await other
+      gates.docc1?.()
+      await more
+      expect(ids(await feed.load('link', '', 1))).toEqual(['link-1'])
+    })
+  })
 })

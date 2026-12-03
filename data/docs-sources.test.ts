@@ -77,6 +77,17 @@ describe('docView', () => {
     })
   })
 
+  test("a Push document opens its posting by the application's postingId, not the jobs row id", async () => {
+    const { docs } = setup((_m, path) =>
+      path === '/documents/d1'
+        ? json(200, { data: { ...head, applicationId: 'a1' } })
+        : path === '/applications/a1'
+          ? json(200, { data: { id: 'a1', jobId: 'jobs-row', postingId: 'p9' } })
+          : json(500, { error: { code: 'X', message: 'x' } }),
+    )
+    expect(await sources.docView(docs, 'document', 'd1', '')).toMatchObject({ postingApp: 'push://postings/p9' })
+  })
+
   test('a posting that cannot be read leaves the document with its posting actions but no link', async () => {
     const { docs } = setup((_m, path) =>
       path === '/documents/d1' ? json(200, { data: { ...head, applicationId: 'a1' } }) : json(404, { error: { code: 'NOT_FOUND', message: 'x' } }),
@@ -84,16 +95,37 @@ describe('docView', () => {
     expect(await sources.docView(docs, 'document', 'd1', '')).toMatchObject({ hasPosting: true, postingApp: '', postingWeb: '' })
   })
 
-  test('a Push document whose version, profile or job cannot be read still opens, empty and not waiting', async () => {
-    const { docs } = setup((_m, path) => (path === '/documents/d1' ? json(200, { data: head }) : json(500, { error: { code: 'X', message: 'x' } })))
+  test('a Push document whose version, profile or job the server cannot give still opens, empty and not waiting', async () => {
+    const { docs } = setup((_m, path) => (path === '/documents/d1' ? json(200, { data: head }) : json(404, { error: { code: 'NOT_FOUND', message: 'x' } })))
     expect(await sources.docView(docs, 'document', 'd1', 'j1')).toMatchObject({
       found: true,
       hasPosting: false,
       making: false,
+      makeFailed: false,
       name: '',
       intro: '',
       careers: [],
     })
+  })
+
+  test('a job that ended without a body is not waited for and says it failed', async () => {
+    const run = (status: string) => setup((_m, path) => (path === '/documents/d1' ? json(200, { data: head }) : json(200, { data: { status } }))).docs
+    expect(await sources.docView(run('FAILED'), 'document', 'd1', 'j1')).toMatchObject({ making: false, makeFailed: true })
+    expect(await sources.docView(run('DEAD'), 'document', 'd1', 'j1')).toMatchObject({ making: false, makeFailed: true })
+    expect(await sources.docView(run('DONE'), 'document', 'd1', 'j1')).toMatchObject({ making: false, makeFailed: false })
+  })
+
+  test('a dropped connection or a server error is not "missing": the read fails so a poll keeps its page and a first read can be tried again', async () => {
+    const unreachable = () => json(0, undefined)
+    const broken = () => json(500, { error: { code: 'X', message: 'x' } })
+    await expect(sources.docView(setup(unreachable).docs, 'document', 'd1', '')).rejects.toThrow()
+    await expect(sources.docView(setup(broken).docs, 'file', 'f1', '')).rejects.toThrow()
+    // The job read that fails is the one that must not end the polling by being taken for a settled job.
+    const jobDown = setup((_m, path) => (path === '/documents/d1' ? json(200, { data: head }) : broken())).docs
+    await expect(sources.docView(jobDown, 'document', 'd1', 'j1')).rejects.toThrow()
+    // The parts beside the head that do not decide the polling still leave only themselves out.
+    const partsDown = setup((_m, path) => (path === '/documents/d1' ? json(200, { data: head }) : broken())).docs
+    expect(await sources.docView(partsDown, 'document', 'd1', '')).toMatchObject({ found: true, name: '', careers: [] })
   })
 
   test('an archived document and a failed read are not found', async () => {

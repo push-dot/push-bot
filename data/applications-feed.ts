@@ -1,4 +1,4 @@
-import { type Application, type ApplicationRow, rowOf } from '../domain/applications'
+import { type Application, type ApplicationRow, postingIdOf, rowOf } from '../domain/applications'
 import { type ApplicationsPage, fetchApplicationsPage } from './api/applications'
 import type { ApiClient } from './api/client'
 import { jobsLinks, postingLinks } from './links'
@@ -8,7 +8,7 @@ export type ApplicationItem = ApplicationRow & { appUrl: string; webUrl: string 
 export type ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean; jobsAppUrl: string; jobsWebUrl: string }
 
 const itemOf = (a: Application): ApplicationItem => {
-  const links = postingLinks(a.jobId)
+  const links = postingLinks(postingIdOf(a))
   return { ...rowOf(a), appUrl: links.app, webUrl: links.web }
 }
 
@@ -61,8 +61,12 @@ export const createApplicationsFeed = (api: ApiClient) => {
     more: async (current: number) => {
       if (epoch === current && cursor !== null) {
         const started = generation
-        const page = await fetchApplicationsPage(api, cursor)
-        if (started === generation) take(page)
+        try {
+          const page = await fetchApplicationsPage(api, cursor)
+          if (started === generation) take(page)
+        } catch {
+          return { ok: false }
+        }
       }
       return { ok: true }
     },

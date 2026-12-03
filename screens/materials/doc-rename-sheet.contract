@@ -21,7 +21,7 @@ component DocRenameSheet
   derive next = shown.trim()
   resource info = titleInfo(shown) as shape TitleInfo else empty()
   derive over = info.over
-  derive ok = doc.found and next != "" and not over
+  derive ok = doc.found and next != "" and current(info) and not over
   derive error = match renamed { case some(r) => r.error, case none => "" }
   action edit(v: string)
     typed = v

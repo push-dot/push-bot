@@ -117,6 +117,8 @@ describe('copy helpers', () => {
 
   test('link helpers', () => {
     expect(isWebUrl('https://a.dev')).toBe(true)
+    expect(isWebUrl('HTTPS://a.dev')).toBe(true)
+    expect(linkDraft('HTTPS://A.dev/x', '')).toMatchObject({ full: 'https://A.dev/x', valid: true })
     expect(isWebUrl('https://nodot')).toBe(false)
     expect(fullLinkUrl(' seojun.dev ', null)).toBe('https://seojun.dev')
     expect(fullLinkUrl('cyjoon68/push', 'github')).toBe('https://github.com/cyjoon68/push')

@@ -21,6 +21,7 @@ component NewBot
   state organizing = false
   state limited = false
   state failedCreate = false
+  state failedRemove = false
   resource data = bots() as shape BotsData else empty()
   resource titles = botLimitTitles(organizing ? data.companies.map(r => r.id).join(",") : "") as shape LimitTitles else empty()
   resource found = newSearch(q) as shape NewSearchData else empty()
@@ -84,14 +85,19 @@ component NewBot
     organizing = true
   action unorganize
     organizing = false
+  // One delete at a time: a second press on the same row would send it again.
   action removeBot(id: string)
-    send removed = deleteBot(id)
+    if not pending(removed)
+      failedRemove = false
+      send removed = deleteBot(id)
   action afterRemove
     match removed
       case some(r)
         if r.ok
           organizing = false
           limited = false
+        else
+          failedRemove = true
       case none
         limited = limited
   view
@@ -110,13 +116,15 @@ component NewBot
         scroll flex=1 min-height=0
           column gap=20 padding="8px 20px 24px"
             text keepWords("하나를 삭제하면 새로 만들 수 있어요.") class=b2 color="push.t3" padding="4px 0 8px"
+            if failedRemove
+              text "Bot을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." class=c1 color="push.red" role="alert" testId="limit-delete-error"
             for r in data.companies key=r.id
               row align-items="center" gap=14 padding="12px 0" testId=`limit-bot-${r.id}`
                 Mascot(size=44, state="idle", body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=false, move=false, delay=0)
                 column flex=1 min-width=0
                   text r.name class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
                   text limitMeta(titles.rows.filter(t => t.id == r.id), r.time) class=c1 color="push.t3" white-space="nowrap" text-overflow="ellipsis" testId=`limit-meta-${r.id}`
-                button appearance="none" color="push.t1" text-align="left" press=removeBot(r.id) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` height=36 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+                button appearance="none" color="push.t1" text-align="left" press=removeBot(r.id) disabled=pending(removed) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` height=36 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
                   text "삭제" class=b2 font-weight=600 color="push.red"
       // fo-mobile LimitView: LimitBody scrolls (head 28 36 apart, the plan card 20 below it) above the two buttons.
       else if limited
@@ -161,6 +169,8 @@ component NewBot
           else if q != "" and found.isLink and found.linkStatus == "error"
             text "잠시 후 다시 시도해 주세요." class=b2 color="push.t3" text-align="center" padding="40px 32px 28px" testId="link-retry"
           else if q != "" and not found.isLink
+            if found.failed
+              text keepWords("검색하지 못했어요. 잠시 후 다시 시도해 주세요.") class=b2 color="push.t3" text-align="center" padding="40px 32px 0" role="alert" testId="posting-error"
             for r in found.rows key=r.postingId
               button appearance="none" color="push.t1" text-align="left" press=choose(r.postingId, r.company, r.title) testId=`posting-${r.postingId}` margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2
                 text r.line font-size="1.0625rem" line-height="1.375rem" font-weight=600 letter-spacing=-0.34
