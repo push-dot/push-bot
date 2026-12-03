@@ -16,7 +16,7 @@ export PATH=~/.bun-1.4.2/bin:$PATH
 bun run setup                           # ~/.cache/push-bot/exact/<커밋> 에 고정 커밋을 받고 web setup, .exact/checkout 링크, bun install 까지 순서대로
 bun run test:web                        # app.test.contract 와 screens/*/*.test.contract 를 web 호스트에서 실행
 bun exact.mjs web                       # 개발 서버 http://127.0.0.1:8765/
-bun run check                           # app.contract.d.ts 만들기, 타입 검사, 린트, 단위 테스트
+bun run check                           # app.contract.d.ts 만들기, 타입 검사, 린트, iOS 배경 가림 검사, 단위 테스트
 ```
 
 - `bun install` 만 먼저 하면 `@exact/clipboard` 를 못 찾으니, `preinstall` 이 `bun run setup` 을 쓰라는 안내와 함께 멈춰요. CI와 `scripts/smoke` 도 같은 확인을 거쳐요. 체크아웃만 받으려면 `bun scripts/exact-checkout.ts install` 이에요.
@@ -45,6 +45,7 @@ app.contract.d.ts       Contract 가 만든 소스 타입. 생성물이라 커�
 assets/fonts/           Noto Sans KR (fo-mobile 과 같은 파일, OFL)
 assets/icon-1024*.png   앱 아이콘 (밝음, 다크, 틴트). Push 앱 아이콘과 같은 파일
 docs/release/           출시 문서: 심사 메모, 개인정보 라벨 초안, 체크리스트
+docs/exact-issues/      Exact 버그: 원인, 재현 앱, Exact 수정 패치, 이슈 초안, push-bot 우회
 screens/<기능>/
   stack.contract        owns<기능>(route) 와 <기능>Screens: 이 기능의 라우트를 화면에 연결
   sources.ts            이 기능의 Contract 소스
@@ -72,7 +73,7 @@ data/
   files.ts              파일을 exactBodyTo 로 app:/cache/share 에 받기: 아티팩트, 올린 파일, 프로필 PDF, 문서 PDF
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
-scripts/                Exact 고정·갱신, 계약·토큰 동기화
+scripts/                Exact 고정·갱신, 계약·토큰 동기화, check-late-children.ts(배경 레이어 아래로 늦게 붙는 자식 검사, docs/exact-issues)
 tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 ```
 

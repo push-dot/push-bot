@@ -125,18 +125,23 @@ component BotBubble
     undo: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" gap=6 padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
-        // exact-accept lower-key-position
-        for b, i in row.blocks key=i
-          BotBlockView(block=b)
-        if row.undo != ""
-          ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo)
-        if row.sources.length > 0
-          row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
-            text "출처:" font-size=14 line-height="20px" color="push.t2"
-            for s in row.sources key=s.key
-              link appearance="none" href=s.path font-size=14 line-height="20px" color="push.t1" text-decoration-line="underline" testId=`source-${s.key}`
-                text s.title
+      column max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
+        // What a stream adds goes in this unpainted column, made with the bubble. On iOS a box with two corner radii
+        // paints its fill as a layer of its own, and Exact (db0da02) places a child added after it under that layer,
+        // so a streamed answer showed blank (docs/exact-issues/fill-covers-late-children.md).
+        // shortcut: fold this column back into the bubble once Exact places children by their siblings.
+        column gap=6
+          // exact-accept lower-key-position
+          for b, i in row.blocks key=i
+            BotBlockView(block=b)
+          if row.undo != ""
+            ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo)
+          if row.sources.length > 0
+            row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
+              text "출처:" font-size=14 line-height="20px" color="push.t2"
+              for s in row.sources key=s.key
+                link appearance="none" href=s.path font-size=14 line-height="20px" color="push.t1" text-decoration-line="underline" testId=`source-${s.key}`
+                  text s.title
 
 component NoticeBubble
   props

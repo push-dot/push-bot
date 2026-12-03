@@ -4,6 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseData } from '../domain/chat'
+import { lateChildren } from './check-late-children'
 import { pinnedCommit, withLock } from './exact-checkout'
 import { ANSWER, turnFrames } from './gate/stream-proxy'
 import { RUSTUP_HINT, rustupEnv } from './lib/rustup'
@@ -153,4 +154,30 @@ test('without rustup the build stops with the install hint instead of a nightly 
 test("a rustup next to a different cargo (Homebrew) is not taken for rustup's proxy", () => {
   const exists = () => true
   expect(() => rustupEnv({ HOME: '/h', PATH: '/opt/homebrew/bin' }, exists, () => false)).toThrow(RUSTUP_HINT)
+})
+
+test('a painted box whose first child is a loop or a branch is flagged; an unpainted inner column is not', () => {
+  const bubble = (attrs: string, body: string) => `component B\n  view\n    column ${attrs}\n${body}`
+  const loop = '      for b in bs key=b.id\n        text b.t\n'
+  expect(lateChildren(bubble('border-radius=20 border-bottom-left-radius=6 background-color="push.fill"', loop), 'b')).toEqual([
+    'b:3: a box with two corner radii gets its first child late (for)',
+  ])
+  expect(
+    lateChildren(bubble('border-radius=20 background-color="push.card" box-shadow="push.shadow.card"', '      // why\n      if x\n        text a\n'), 'b'),
+  ).toHaveLength(1)
+  expect(lateChildren(bubble('background-image="linear-gradient(red, blue)"', loop), 'b')).toHaveLength(1)
+  // One radius, a border, no shadow, a fixed first child, or the loop moved into an unpainted column: no layer under it.
+  expect(lateChildren(bubble('border-radius=20 background-color="push.fill"', loop), 'b')).toEqual([])
+  expect(lateChildren(bubble('background-color="push.card" box-shadow="push.shadow.card" border="1px solid push.line"', loop), 'b')).toEqual([])
+  expect(lateChildren(bubble('background-color="push.card" box-shadow="none"', loop), 'b')).toEqual([])
+  expect(lateChildren(bubble('border-radius=20 border-bottom-left-radius=6 background-color="push.fill"', `      text "title"\n${loop}`), 'b')).toEqual([])
+  expect(
+    lateChildren(
+      bubble(
+        'border-radius=20 border-bottom-left-radius=6 background-color="push.fill"',
+        '      column gap=6\n        for b in bs key=b.id\n          text b.t\n',
+      ),
+      'b',
+    ),
+  ).toEqual([])
 })

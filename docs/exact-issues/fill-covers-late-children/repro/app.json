@@ -1,0 +1,28 @@
+{
+  "host": {
+    "web": {},
+    "ios": {
+      "minimumOS": "17.0",
+      "deviceFamily": [
+        "iphone",
+        "ipad"
+      ]
+    }
+  },
+  "deploy": {
+    "store": {
+      "web": "0",
+      "ios": "0"
+    }
+  },
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "Fill Repro",
+  "short_name": "Fill Repro",
+  "id": "com.example.fill-repro",
+  "start_url": "/",
+  "display": "standalone",
+  "app": {
+    "id": "com.example.fill-repro",
+    "name": "Fill Repro"
+  }
+}
