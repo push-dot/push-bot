@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { DomainError } from '../../domain/errors'
 import { type Call, fakeServer, json, memoryStore, type Route } from '../../tests/fakes'
 import { SESSION_SECRET } from '../auth/session-store'
+import { PUSH_TOKEN_SECRET } from '../push-devices'
 import { createServices } from '../services'
 import { isReauthRequired } from './me'
 
@@ -100,6 +101,13 @@ describe('me api', () => {
     const error = await stale.me.deleteAccount().catch((e: unknown) => e)
     expect(isReauthRequired(error)).toBe(true)
     expect(stale.sessions.load()).not.toBeNull()
+  })
+
+  test('delete account removes this app’s device row before it deletes the account', async () => {
+    const { me, calls, store } = setup(() => json(204, undefined))
+    store.set(PUSH_TOKEN_SECRET, 'tok-1')
+    await me.deleteAccount()
+    expect(calls.map((c) => `${c.method} ${c.url.replace(BASE, '')}`)).toEqual(['DELETE /me/devices/tok-1', 'DELETE /me'])
   })
 
   test('send code refuses without a phone on the account and sends nothing', async () => {

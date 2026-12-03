@@ -34,9 +34,10 @@ export const createServices = ({ store, baseUrl, fetch: fetchFn, now, uuid, exch
     invites: createInviteStore(store),
     now,
     releasePush: push.release,
+    refreshSettled: refresh.settled,
     forgetPush: push.forget,
   })
-  const me = createMeApi({ api, sessions, now })
+  const me = createMeApi({ api, sessions, now, releaseDevice: push.release })
   return { sessions, api, entry, bots: createBotsApi(api), me, push }
 }
 

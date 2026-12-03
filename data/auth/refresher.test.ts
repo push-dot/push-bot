@@ -32,8 +32,36 @@ test('a refresh answered after another sign-in keeps the new session', async () 
   sessions.clear()
   sessions.save(session(3))
   answer()
-  expect(await pending).toBe(true)
+  expect(await pending).toBe(false)
   expect(sessions.load()?.refreshToken).toBe('r3')
+})
+
+test('a request sent as an earlier account is not retried as the one signed in now', async () => {
+  const { sessions, refresh } = setup()
+  sessions.clear()
+  sessions.save(session(3))
+  expect(await refresh('a1')).toBe(false)
+})
+
+test('a request sent before a refresh of the same session retries with the rotated token', async () => {
+  const { sessions, refresh, answer } = setup()
+  const first = refresh('a1')
+  answer()
+  await first
+  expect(sessions.load()?.accessToken).toBe('a2')
+  expect(await refresh('a1')).toBe(true)
+})
+
+test('settled waits for the exchange in flight', async () => {
+  const { sessions, refresh, answer } = setup()
+  void refresh('a1')
+  let done = false
+  const waiting = refresh.settled().then(() => (done = true))
+  await Promise.resolve()
+  expect(done).toBe(false)
+  answer()
+  await waiting
+  expect(sessions.load()?.refreshToken).toBe('r2')
 })
 
 test('a refresh of the current session keeps the rotated tokens', async () => {
