@@ -16,3 +16,13 @@ test('a release build that names no server is refused, never sent to staging', (
     expect(() => originEnv(args, {}, ['PUSH_BOT_API_ORIGIN=\n'])).toThrow('PUSH_BOT_API_ORIGIN is not set')
   }
 })
+
+test('an empty value in .env does not borrow the next line, so the release build is refused', () => {
+  expect(() => originEnv(['deploy'], {}, ['PUSH_BOT_API_ORIGIN=\nOTHER=1\n'])).toThrow('PUSH_BOT_API_ORIGIN is not set')
+  expect(() => originEnv(['deploy'], {}, ['PUSH_BOT_API_ORIGIN= # later\n'])).toThrow('PUSH_BOT_API_ORIGIN is not set')
+})
+
+test('EXACT_UPDATE_TRUST=production makes any build a release build', () => {
+  expect(() => originEnv(['ios', '--device'], { EXACT_UPDATE_TRUST: 'production' }, [])).toThrow('PUSH_BOT_API_ORIGIN is not set')
+  expect(originEnv(['ios', '--device'], { EXACT_UPDATE_TRUST: 'development' }, []).PUSH_BOT_API_ORIGIN).toBe(STAGING_ORIGIN)
+})

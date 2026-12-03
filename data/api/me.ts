@@ -90,7 +90,7 @@ export const createMeApi = ({ api, sessions, now }: MeApiDeps) => {
       sessions.save(session)
       return session
     },
-    /** The phone's copy of the account goes with entry.accountDeleted. */
+    /** push-be deletes the account's device rows with it (push-be #496); the phone's own push token goes with entry.accountDeleted. */
     deleteAccount: () => api.delete('me'),
   }
 }
