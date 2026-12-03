@@ -25,6 +25,9 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
   let registering: Promise<unknown> = Promise.resolve()
   // A sign-out or an account delete ends the sign-in; a registration it overtook posts no row and keeps no token after it.
   let signIn = 0
+  // The token whose POST is out: a logout that stops waiting still deletes it and names it to auth/logout, which removes a
+  // row that lands before it (push-be #498 removes no row for a logout without a token); one that lands later is refused.
+  let posting: string | null = null
 
   const send = async (subscription: ExpoPushSubscription | null, own: number): Promise<{ token: string }> => {
     const platform = platformOf(subscription)
@@ -33,12 +36,13 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
     if (own !== signIn) return { token: '' }
     const old = saved()
     if (old && old !== token) await api.delete(deviceOf(old)).catch(() => undefined)
-    await api.post<unknown>('me/devices', { body: { token, platform, app: PUSH_APP } })
-    // A logout that stopped waiting has gone on without this token; its row goes while the session may still hold.
-    if (own !== signIn) {
-      await api.delete(deviceOf(token)).catch(() => undefined)
-      return { token: '' }
+    posting = token
+    try {
+      await api.post<unknown>('me/devices', { body: { token, platform, app: PUSH_APP } })
+    } finally {
+      if (own === signIn) posting = null
     }
+    if (own !== signIn) return { token: '' }
     store.set(PUSH_TOKEN_SECRET, token)
     return { token }
   }
@@ -60,7 +64,8 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
     await Promise.race([registering, new Promise((resolve) => (timer = setTimeout(resolve, timeoutMs)))])
     clearTimeout(timer)
     signIn += 1
-    const token = saved()
+    const token = posting ?? saved()
+    posting = null
     if (!token) return null
     await api.delete(deviceOf(token)).catch(() => undefined)
     store.forget(PUSH_TOKEN_SECRET)
@@ -69,6 +74,7 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
 
   const forget = () => {
     signIn += 1
+    posting = null
     store.forget(PUSH_TOKEN_SECRET)
   }
 
