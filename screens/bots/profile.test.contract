@@ -62,7 +62,7 @@ test "the allowed sites sheet lists hosts and revokes one"
   expect text "allowed-title" == "허용한 사이트 2"
   tap "revoke-s1"
   clock data
-  tap "allowed-close"
+  back
   clock settle
   expect text "profile-name" == "토스"
 
@@ -131,7 +131,7 @@ test "the schedules sheet adds a weekly schedule and shows the server's refusal"
   clock data
   expect tree missing "schedule-save"
   clock settle
-  tap "schedules-close"
+  back
   clock settle
   expect text "profile-name" == "토스"
 

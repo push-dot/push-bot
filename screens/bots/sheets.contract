@@ -85,15 +85,18 @@ component BotAllowedSheet
     toast = ""
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
+  // fo-mobile closes the sheet once its last site is revoked.
+  task closeEmpty when p.loaded and p.sites.length == 0
+    after(1, leave)
+  action leave
+    back()
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=8
-      header display="flex" align-items="center" justify-content="space-between"
-        button id="close" press=back aria-label="닫기" testId="allowed-close"
-          image "symbol:close"
-        text `허용한 사이트 ${p.sites.length}` role="heading" aria-level=2 class=h3 testId="allowed-title"
-        column width=44
-      scroll flex=1 min-height=0
-        text "Bot이 묻지 않고 읽는 사이트예요." class=b2 color="push.t2" padding-bottom=16
+    // fo-mobile BotAllowedSheet in its iOS Sheet (sheetOptions: fit to contents, a grabber, no close button; a swipe
+    // closes it): 12 + the 5-point grabber + the 8 gap above a left title, the list capped near 60% of the screen.
+    column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" gap=8 testId="allowed-sheet"
+      text `허용한 사이트 ${p.sites.length}` role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
+      text "Bot이 묻지 않고 읽는 사이트예요." class=b2 color="push.t2"
+      scroll margin-top=8 max-height="60vh"
         for s in p.sites key=s.id
           row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
             column flex=1 min-width=0 gap=2
@@ -177,23 +180,23 @@ component BotSchedulesSheet
   task dismiss when toast != "" key=toastSeq
     after(2500, hideToast)
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding="16px 16px 24px" gap=8
-      header display="flex" align-items="center" justify-content="space-between"
-        button id="close" press=back aria-label="닫기" testId="schedules-close"
-          image "symbol:close"
-        text (adding ? "새로 예약하기" : (sched.rows.length == 0 ? "예약한 일" : `예약한 일 ${sched.rows.length}`)) role="heading" aria-level=2 class=h3 testId="schedules-title"
-        column width=44
+    // fo-mobile BotSchedulesSheet and ScheduleForm in the same iOS Sheet as the allowed sites: no close button, a left
+    // title, 새로 예약하기 as the sheet's action, and in the form 닫기 and 예약하기 side by side.
+    column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" gap=8 testId="schedules-sheet"
       if adding
-        scroll flex=1 min-height=0
+        text "새로 예약하기" role="heading" aria-level=2 class=h3 padding-top=4 testId="schedules-title"
+        text "무언가를 바꾸기 전에는 꼭 먼저 물어봐요." class=b2 color="push.t2"
+        scroll margin-top=8 max-height="60vh"
           column gap=8 padding-bottom=16
-            text "무언가를 바꾸기 전에는 꼭 먼저 물어봐요." class=b2 color="push.t2"
             text "할 일" class=c1 font-weight=700 color="push.t3"
             row flex-wrap="wrap" gap=8
               for t in ["새 공고 3개 찾아 줘", "북마크한 공고 중 마감 임박한 공고 정리해 줘", "지원 현황 정리해 줘"] key=t
-                button appearance="none" color="push.t1" text-align="left" press=preset(t) aria-pressed=(prompt == t) padding="8px 12px" border-radius=999 background-color=(prompt == t ? "push.acSoft" : "push.fill") testId=`preset-${t}`
-                  text t class=c1
+                // fo-mobile Chip: 34 high, 14 from the sides, 14 600 words; t1 fill with bg words when picked.
+                button appearance="none" color=(prompt == t ? "push.bg" : "push.t1") text-align="left" press=preset(t) aria-pressed=(prompt == t) min-height=34 max-width="100%" padding="0 14px" border-radius=17 background-color=(prompt == t ? "push.t1" : "push.fill") display="flex" align-items="center" testId=`preset-${t}`
+                  text t class=c1 font-size="0.875rem" font-weight=600 letter-spacing=-0.32 white-space="nowrap" text-overflow="ellipsis"
             input value=prompt input=setPrompt placeholder="예: 새 공고 3개 찾아 줘" aria-label="할 일" maxlength=500 testId="schedule-prompt" padding="12px" border-radius=12 background-color="push.fill"
-            text "언제" class=c1 font-weight=700 color="push.t3" margin-top=8
+          column gap=8 padding-bottom=16
+            text "언제" class=c1 font-weight=700 color="push.t3"
             row role="radiogroup" aria-label="언제"
               for c in ["DAILY", "WEEKDAYS", "WEEKLY"] key=c
                 button role="radio" aria-checked=(cadence == c) press=setCadence(c) flex=1 testId=`cadence-${c}`
@@ -203,39 +206,49 @@ component BotSchedulesSheet
                 for d in [1, 2, 3, 4, 5, 6, 0] key=d
                   button role="radio" aria-checked=(weekday == d) press=setWeekday(d) flex=1 testId=`weekday-${d}`
                     text weekdayName(d)
-            text "시간" class=c1 font-weight=700 color="push.t3" margin-top=8
+          column gap=8 padding-bottom=16
+            text "시간" class=c1 font-weight=700 color="push.t3"
             select value=`${hour}` change=setHour aria-label="시간" testId="schedule-hour"
               for h in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23] key=h
                 option (h < 12 ? `오전 ${h == 0 ? 12 : h}시` : `오후 ${h == 12 ? 12 : h - 12}시`) value=`${h}`
         if formError != ""
           text formError class=c1 color="push.red" role="alert" testId="schedule-error"
         row gap=8
-          button press=cancelAdd flex=1 testId="schedule-cancel"
-            text "닫기"
-          button press=save disabled=(not canSave) buttonStyle="filled" flex=1 testId="schedule-save"
-            text "예약하기"
+          button appearance="none" press=cancelAdd flex=1 min-height=56 class=radiusButtonIos display="flex" align-items="center" justify-content="center" background-color="push.fill" testId="schedule-cancel"
+            text "닫기" class=button color="push.t1"
+          button appearance="none" press=save disabled=(not canSave) flex=1 min-height=56 class=radiusButtonIos display="flex" align-items="center" justify-content="center" background-color="push.ac" opacity=(canSave ? 1 : 0.4) testId="schedule-save"
+            text "예약하기" class=button color="push.onFill"
       else
+        text (sched.rows.length == 0 ? "예약한 일" : `예약한 일 ${sched.rows.length}`) role="heading" aria-level=2 class=h3 padding-top=4 testId="schedules-title"
         if sched.failed
           column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="schedules-error"
             text "예약한 일을 불러오지 못했어요." class=b2 color="push.t2"
             button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="schedules-retry"
               text "다시 시도" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
-        else if sched.loaded and sched.rows.length == 0
-          column gap=8 padding="12px 0" testId="schedules-empty"
+        else if not sched.loaded
+          // fo-mobile SkeletonRows: two rows of a 70% and a 35% bone, 12 apart vertically, 20 from the sides.
+          column role="progressbar" aria-label="불러오는 중" testId="schedules-loading"
+            for i in [0, 1] key=`${i}`
+              column gap=8 padding="12px 20px"
+                column width="70%" height=16 border-radius=8 background-color="push.fill2"
+                column width="35%" height=12 border-radius=8 background-color="push.fill2"
+        else if sched.rows.length == 0
+          column align-items="flex-start" gap=8 padding="12px 0" testId="schedules-empty"
             text "아직 예약한 일이 없어요" class=b1 font-weight=600
             text "정한 시간마다 Bot이 알아서 일하고 끝나면 알려 드려요." class=b2 color="push.t2"
-        scroll flex=1 min-height=0
-          for s in sched.rows key=s.id
-            row min-height=72 align-items="center" gap=12 padding="12px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`schedule-${s.id}`
-              column flex=1 min-width=0 gap=2
-                text s.prompt class=b1 font-weight=600 line-clamp=2 color=(s.enabled ? "push.t1" : "push.t3")
-                text s.timing class=c1 color="push.t3"
-                if s.error != ""
-                  text s.error class=c1 color="push.red"
-              input type="checkbox" switch checked=s.enabled change=toggle(s.id) aria-label=s.prompt testId=`schedule-toggle-${s.id}`
-              button appearance="none" color="push.t1" text-align="left" press=remove(s.id) min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId=`schedule-delete-${s.id}`
-                text "삭제" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
-        button press=startAdd buttonStyle="filled" testId="schedule-add"
-          text "새로 예약하기"
+        else
+          scroll margin-top=8 max-height="60vh"
+            for s in sched.rows key=s.id
+              row min-height=72 box-sizing="border-box" align-items="center" gap=12 padding="12px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`schedule-${s.id}`
+                column flex=1 min-width=0 gap=2
+                  text s.prompt class=b1 font-weight=600 line-clamp=2 color=(s.enabled ? "push.t1" : "push.t3")
+                  text s.timing class=c1 color="push.t3"
+                  if s.error != ""
+                    text s.error class=c1 color="push.red"
+                input type="checkbox" switch checked=s.enabled change=toggle(s.id) aria-label=s.prompt accent-color="push.ac" testId=`schedule-toggle-${s.id}`
+                button appearance="none" color="push.t1" text-align="left" press=remove(s.id) min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId=`schedule-delete-${s.id}`
+                  text "삭제" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
+        button appearance="none" press=startAdd min-height=56 class=radiusButtonIos display="flex" align-items="center" justify-content="center" background-color="push.ac" testId="schedule-add"
+          text "새로 예약하기" class=button color="push.onFill"
       if toast != ""
         Toast(message=toast)
