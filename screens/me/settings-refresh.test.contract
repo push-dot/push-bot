@@ -1,3 +1,4 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 // The settings screen reads again each time it comes back on top. These go through the real data layer: a fetch answer
 // lands at `clock data`, and a new answer is only read when the screen asks again, so the row shows the old one until then.
 

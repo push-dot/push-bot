@@ -1,3 +1,4 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 test "the start screen asks for a phone number, which must be complete before a code is sent"
   expect text "title-signed-out" == "AI와 함께 하는 커리어,\nPush에서 시작하기"
   tap "start-phone"

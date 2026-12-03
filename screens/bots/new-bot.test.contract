@@ -1,3 +1,4 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 test "a posting search picks a posting and creates a Bot that opens its chat"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}

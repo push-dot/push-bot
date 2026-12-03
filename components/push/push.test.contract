@@ -1,3 +1,4 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 // Push on the web host: @exact/push answers nothing here, so its sources are the fake adapter (answer source),
 // and pushRegister stands in for data/push-devices (its unit tests cover the requests). A tap is the navigate event.
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

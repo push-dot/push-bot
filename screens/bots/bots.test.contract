@@ -1,3 +1,4 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 test "the home lists the Push Bot hero and company rows, and a row opens its chat"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
@@ -212,6 +213,7 @@ test "the row preview opens the chat"
 
 test "a loading notification list shows skeleton rows"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}} after 5000
   before data
   at "/notifications"
   expect tree has "notifications-loading"
