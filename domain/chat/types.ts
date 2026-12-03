@@ -70,7 +70,8 @@ export type RunStatus = { text: string; ahead: number | null }
 export type Run =
   | { phase: 'idle'; interrupted: boolean }
   | { phase: 'running'; startedAt: number; status: RunStatus | null; waitingOn: string | null; after: string | null }
-  | { phase: 'awaiting'; awaiting: Awaiting; surfaceId: string | null }
+  // awaiting null: a reopened chat whose last turn waits on a card (fo-mobile restoreBotTurns `waiting` with no `awaiting`).
+  | { phase: 'awaiting'; awaiting: Awaiting | null; surfaceId: string | null }
 
 export type Link =
   | { phase: 'closed' }

@@ -5,7 +5,7 @@ import { rawFixture } from '../tests/a2ui-fixtures'
 import { fakeServer, json, memoryStore } from '../tests/fakes'
 import { createAttachmentStage } from './attachments'
 import { SESSION_SECRET } from './auth/session-store'
-import { type ChatView, createChatSessions } from './chat-session'
+import { type ChatView, createChatSessions, WANT_PAGES } from './chat-session'
 import { createServices } from './services'
 import type { ExactStreamEvent } from './stream/exact-stream'
 
@@ -77,15 +77,16 @@ describe('chat sessions', () => {
 
   test('an upload that fails ends the run with its words and sends nothing', async () => {
     const { DomainError } = await import('../domain/errors')
-    const refuse = (status: number) => async () => {
-      throw new DomainError({ kind: 'invalid', status, code: 'X', message: 'no', details: null })
+    const refuse = (status: number, reason?: string) => async () => {
+      throw new DomainError({ kind: 'invalid', status, code: 'X', message: 'no', details: reason ? { reason } : null })
     }
-    for (const [status, text] of [
+    for (const [status, text, reason] of [
       [500, '파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.'],
       [400, '올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.'],
       [413, '16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.'],
+      [413, '파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.', 'UPLOAD_QUOTA'],
     ] as const) {
-      const { chats, streams, stage } = setup(() => page([]), refuse(status))
+      const { chats, streams, stage } = setup(() => page([]), refuse(status, reason))
       await chats.thread('b1', 0)
       stage.stage('b1', { kind: 'picked', id: 'file', title: PICKED.name, file: PICKED })
       chats.send('b1', '봐 줘')
@@ -169,6 +170,18 @@ describe('chat sessions', () => {
         { kind: 'document', id: 'd1' },
       ],
     })
+  })
+
+  test("a quick start with a full stage still sends its document, within push-be's 10 attachments", async () => {
+    const { chats, streams, stage } = setup(() => page([]))
+    await chats.thread('b1', 0)
+    for (let i = 1; i <= 12; i++) stage.stage('b1', { kind: 'posting', id: `p${i}`, title: `공고 ${i}` })
+    const sent = chats.send('b1', '점수를 올려 주세요', { intent: 'boost', documentId: 'd1' })
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    const body = streams[0]?.body as { attachments: { id: string }[] } | undefined
+    expect(body?.attachments.map((a) => a.id)).toEqual(['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'd1'])
+    expect(sent.rows.find((r) => r.kind === 'user')?.label).toBe(['3', '4', '5', '6', '7', '8', '9', '10', '11'].map((n) => `공고 ${n}`).join(', '))
   })
 
   test('a quick start with no document sends the intent alone, and a plain send carries neither', async () => {
@@ -475,6 +488,19 @@ describe('chat sessions', () => {
     expect(reread.rows.at(-1)?.kind).toBe('notice')
   })
 
+  test("a done frame's sources go on its answer at once, with no transcript read (push-be #495)", async () => {
+    const { chats, streams, calls } = setup(() => page([]))
+    await chats.thread('b1', 0)
+    chats.send('b1', '비교해 줘')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    streams[0]?.push(frame({ type: 'token', text: '비교했어요' }, 1))
+    const v = streams[0]?.push(frame({ type: 'done', operation: null, sources: [{ kind: 'posting', id: 'p1', title: '토스' }] }, 2)) as ChatView
+    expect(v.rows.at(-1)?.sources.map((x) => x.path)).toEqual(['/materials/posting/p1'])
+    expect(v).toMatchObject({ running: false, link: 'closed' })
+    expect(calls.filter((c) => c.url.includes('/transcript'))).toHaveLength(1)
+  })
+
   test('stop cancels the run and says so in the thread', async () => {
     const { chats, calls } = setup(({ url }) => (url.endsWith('/stream/cancel') ? json(200, { data: { status: 'CANCELLED', resumable: true } }) : page([])))
     await chats.thread('b1', 0)
@@ -497,6 +523,52 @@ describe('chat sessions', () => {
     expect(found.rows.map((r) => r.text)).toEqual(['아주 예전', '옛 답', '예전', '답'])
     expect(found).toMatchObject({ hasMore: false, focusId: 't1:1' })
     expect((await chats.older('b1', 1, 'm-t3')).focusId).toBe('m-t3')
+  })
+
+  test('a reread after new turns pages back from its own first page, so no turn between the two first pages goes missing', async () => {
+    let first = page([turn('t3', '셋', '답3')], 'c1')
+    const { chats } = setup(({ url }) => {
+      if (url.includes('cursor=c1')) return page([turn('t2', '둘', '답2')], 'c0')
+      if (url.includes('cursor=c0')) return page([turn('t1', '하나', '답1')])
+      if (url.includes('cursor=n1')) return page([turn('t3', '셋', '답3')], 'c1')
+      return first
+    })
+    await chats.thread('b1', 0)
+    expect((await chats.older('b1', 1, '')).rows.map((r) => r.text)).toEqual(['둘', '답2'])
+    first = page([turn('t4', '넷', '답4')], 'n1')
+    const reread = (await chats.thread('b1', 0)) as ChatView
+    const older = await chats.older('b1', 1, '')
+    expect([...older.rows, ...reread.rows].map((r) => r.text)).toEqual(['셋', '답3', '넷', '답4'])
+    expect(older.hasMore).toBe(true)
+  })
+
+  test('find marks keep the older pages after a reread empties them', async () => {
+    const { chats } = setup(({ url }) => (url.includes('cursor=c1') ? page([turn('t1', '예전 토스', '답')]) : page([turn('t2', '최근', '새 답')], 'c1')))
+    await chats.thread('b1', 0)
+    await chats.older('b1', 1, '')
+    await chats.thread('b1', 0)
+    const marked = await chats.marked('b1', '토스', 'm-t1', 0, 1)
+    expect(marked.rows.map((r) => r.id)).toEqual(['m-t1', 't1:1', 'm-t2', 't2:1'])
+    expect(marked.rows[0]?.marked.parts.some((p) => p.mark === 2)).toBe(true)
+  })
+
+  test('two older reads at once add each page once', async () => {
+    const { chats } = setup(({ url }) => (url.includes('cursor=c1') ? page([turn('t1', '예전', '답')]) : page([turn('t2', '최근', '새 답')], 'c1')))
+    await chats.thread('b1', 0)
+    const [a, b] = await Promise.all([chats.older('b1', 1, ''), chats.older('b1', 1, '')])
+    expect(a.rows.map((r) => r.id)).toEqual(['m-t1', 't1:1'])
+    expect(b.rows.map((r) => r.id)).toEqual(['m-t1', 't1:1'])
+  })
+
+  test('a searched message the chat does not hold stops the paging after WANT_PAGES more pages', async () => {
+    const { chats, calls } = setup(({ url }) => {
+      const n = Number(new URL(url).searchParams.get('cursor') ?? 0)
+      return page([turn(`t${n}`, `질문 ${n}`, '답')], String(n + 1))
+    })
+    await chats.thread('b1', 0)
+    const v = await chats.older('b1', 1, 'gone')
+    expect(v).toMatchObject({ hasMore: true, focusId: '' })
+    expect(calls.filter((c) => c.url.includes('cursor='))).toHaveLength(1 + WANT_PAGES)
   })
 
   const refusal = (code: string, details: Record<string, unknown> = {}, status = 403): ExactStreamEvent => ({
@@ -651,7 +723,7 @@ describe('chat sessions', () => {
   test('find marks every hit word by word and stresses the current one in its message', async () => {
     const { chats } = setup(() => page([turn('t1', '토스 공고', '토스는 토스트가 아니에요')]))
     await chats.thread('b1', 0)
-    const marked = await chats.marked('b1', '토스', 'a-t1', 1)
+    const marked = await chats.marked('b1', '토스', 'a-t1', 1, 0)
     // The hits are found through the word joiners, and the drawn line keeps its words whole across the hit edges.
     expect(marked.rows[0]?.marked.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스 공고'))
     expect(marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스는 토스트가 아니에요'))
@@ -688,6 +760,29 @@ describe.each(A2UI_VERSIONS)('answering a %s card (fo-mobile answerSurface)', (v
     return { ...env, v }
   }
   const choiceOf = (v: ChatView) => v.rows.find((r) => r.kind === 'surface')?.card[0]?.nodes.find((n) => n.type === 'PushChoice')?.choice[0]
+
+  test('a chat reopened on a waiting card still answers it, unless that turn failed, was stopped or the card was answered', async () => {
+    const stored = (status: string, name = 'choice-single') => {
+      const c = rawFixture(name, version)
+      return {
+        ...turn('t1', '분석해 줘', ''),
+        status,
+        events: [{ type: 'a2ui', kind: c.kind, surfaceId: c.surfaceId, messages: c.messages, seq: 1, at: AT }],
+        assistant: null,
+      }
+    }
+    const reopened = async (t: unknown) => {
+      const env = setup((call) => (call.url.includes('/approvals/') ? json(200, { data: {} }) : page([t])))
+      return { ...env, v: (await env.chats.thread('b1', 0)) as ChatView }
+    }
+    const { chats, calls, v } = await reopened(stored('DONE'))
+    expect([v.answerable, v.awaiting, v.status, v.failed]).toEqual([card.surfaceId, false, '', true])
+    expect(choiceOf(v)?.live).toBe(true)
+    chats.answer('b1', card.surfaceId, 'ready', [])
+    await chats.thread('b1', 1)
+    expect(calls.at(-1)).toMatchObject({ method: 'POST', url: `${BASE}/bots/b1/approvals/${card.surfaceId}`, body: { optionId: 'ready' } })
+    for (const t of [stored('FAILED'), stored('CANCELLED'), stored('DONE', 'choice-single-answered')]) expect((await reopened(t)).v.answerable).toBe('')
+  })
 
   test('the card waiting for an answer is the one the view lets answer', async () => {
     const { v } = await waitingOn(() => json(202, { data: {} }))

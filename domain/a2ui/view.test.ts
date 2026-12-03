@@ -122,6 +122,33 @@ test('a frame that does not parse is a view with the reason, and a container bel
   expect(view.nodes.map((n) => n.type)).toEqual(['Column', 'Column', 'Column', 'Unsupported'])
 })
 
+test('an image, video or audio draws only from push-be over https; any other source leaves the node empty', () => {
+  const PUSH = 'https://push-be.youngjoon568.workers.dev/api/v1/files/f1'
+  const mediaOf = (url: string, posterUrl = '') => {
+    const components = [
+      { id: 'root', component: 'Column', children: ['i', 'v', 'a'] },
+      { id: 'i', component: 'Image', url },
+      { id: 'v', component: 'Video', url, posterUrl },
+      { id: 'a', component: 'AudioPlayer', url },
+    ]
+    const frame = { type: 'a2ui', kind: 'result', surfaceId: 's', messages: [{ version: 'v0.9.1', updateComponents: { surfaceId: 's', components } }] }
+    return surfaceView(input('todo', cardOfFrame(frame)))
+      .nodes.filter((n) => n.type !== 'Column')
+      .map((n) => n.media)
+  }
+  expect(mediaOf(PUSH, PUSH).map((m) => m.map((x) => [x.url, x.poster]))).toEqual([[[PUSH, '']], [[PUSH, PUSH]], [[PUSH, '']]])
+  expect(mediaOf(PUSH, 'https://tracker.example/p.gif')[1]?.[0]?.poster).toBe('')
+  expect(mediaOf('http://127.0.0.1:8787/api/v1/files/f1')[0]).toEqual([])
+  for (const url of [
+    'https://tracker.example/p.gif',
+    'http://push-be.youngjoon568.workers.dev/f',
+    '//push-be.youngjoon568.workers.dev/f',
+    'file:///etc/hosts',
+    '',
+  ])
+    expect(mediaOf(url)).toEqual([[], [], []])
+})
+
 test('a card draws its Korean words whole, while what it sends, types or picks keeps the server words', () => {
   for (const version of A2UI_VERSIONS)
     for (const name of FIXTURE_NAMES) {

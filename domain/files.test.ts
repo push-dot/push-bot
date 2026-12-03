@@ -41,6 +41,7 @@ test('a long name is cut under the file name limit with its extension, and contr
 
 test('a refused upload says which: too large, a type push-be refuses, or anything else', () => {
   expect(uploadFailureOf(413, 'material').title).toBe('16MB까지 올릴 수 있어요')
+  expect(uploadFailureOf(413, 'chat', 'UPLOAD_QUOTA')).toEqual({ title: '파일을 더 올릴 수 없어요', body: '올릴 수 있는 파일 수나 용량을 다 썼어요.' })
   expect(uploadFailureOf(400, 'material')).toEqual({ title: '올릴 수 없는 파일이에요', body: 'PDF, Word 파일만 올릴 수 있어요.' })
   expect(uploadFailureOf(500, 'chat').body).toBe('네트워크를 확인하고 다시 올려 주세요.')
 })

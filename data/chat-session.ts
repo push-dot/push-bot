@@ -24,7 +24,7 @@ import { createAuthApi } from './api/auth'
 import { cancelRun, clearChat, fetchTranscript, followRequest, type StreamRequest, sendRequest } from './api/chat'
 import type { ApiClient } from './api/client'
 import type { AttachmentRef, Intent, MaterialKind, SendBody, Turn } from './api/contract/bot-contract'
-import type { AttachmentStage } from './attachments'
+import { type AttachmentStage, MAX_ATTACHMENTS } from './attachments'
 import { chatActionOf } from './stream/chat-stream'
 import type { ExactStreamEvent } from './stream/exact-stream'
 import type { UploadFs } from './upload/source'
@@ -43,6 +43,9 @@ const CONSENT_REQUIRED = 'CONSENT_REQUIRED'
 
 // fo-mobile features/chat/constants.ts (9d2047a4).
 export const STOP_COPY = { forbidden: '다른 담당자가 시작한 작업이라 멈출 수 없어요', failed: '멈추지 못했어요. 한 번 더 눌러 주세요' } as const
+
+/** How many pages beyond the asked ones the search for a message reads before it gives up (fo-mobile has no `?at=`). */
+export const WANT_PAGES = 20
 
 export type OlderView = { rows: ChatRow[]; hasMore: boolean; focusId: string }
 
@@ -238,8 +241,12 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     try {
       const page = await fetchTranscript(api, botId, null)
       s.seen = page.live?.lastSeq ?? s.seen
+      // fo-mobile restore: the reread page starts paging over, as turns newer than the old first page may push some of it
+      // past this one. The older resource reads again after every chat answer and pages back as far as it was.
       s.newest = page.data
-      if (s.olderPages === 0) s.cursor = page.page.hasMore ? page.page.nextCursor : null
+      s.older = []
+      s.olderPages = 0
+      s.cursor = page.page.hasMore ? page.page.nextCursor : null
       s.state = restoreTurns(page.data, page.live)
       s.known = new Set(rowsOf(s.state.items).map((r) => r.id))
       s.loaded = true
@@ -263,6 +270,22 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     return turn ? (rows.find((r) => r.id.startsWith(`${turn.id}:`))?.id ?? '') : ''
   }
 
+  /** Pages older than the first, as many as `pages` asks, and more until `want` (a message id) is among them. */
+  const pageBack = async (botId: string, s: Session, pages: number, want: string) => {
+    await s.opened
+    const found = () => focusOf(s, [...rowsOf(restoreTurns(turnsShown(s)).items), ...rowsOf(s.state.items)], want) !== ''
+    // A message the chat does not hold (a deleted one in `?at=`) stops the search after WANT_PAGES pages past `pages`.
+    while (s.cursor !== null && (s.olderPages < pages || (want !== '' && s.olderPages < pages + WANT_PAGES && !found()))) {
+      const cursor = s.cursor
+      const page = await fetchTranscript(api, botId, cursor)
+      // Another read (a second older, a reopen) moved the cursor while this page loaded: that page is already in, or stale.
+      if (s.cursor !== cursor) continue
+      s.older = [...s.older, ...page.data]
+      s.cursor = page.page.hasMore ? page.page.nextCursor : null
+      s.olderPages += 1
+    }
+  }
+
   return {
     /** The stream resource's answer. `step` 0 opens the chat; later steps run what the last action left. */
     thread: async (botId: string, step: number, fs?: UploadFs): Promise<ChatView | unknown> => {
@@ -283,8 +306,8 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
             if (!upload || !fs) throw new Error('no upload')
             body = { ...sent, attachments: [...(sent.attachments ?? []), { kind: 'file', id: await upload(fs, file) }] }
           } catch (e) {
-            const status = e instanceof DomainError ? e.failure.status : 0
-            return failWith(s, { code: UPLOAD_ERROR[uploadFailureKind(status)], message: String(e) })
+            const failure = e instanceof DomainError ? e.failure : null
+            return failWith(s, { code: UPLOAD_ERROR[uploadFailureKind(failure?.status ?? 0, failure?.details?.reason)], message: String(e) })
           }
         }
         let token: string | null
@@ -313,9 +336,11 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     /** fo-mobile `send`: while a run works (or others wait), the message is held and shown as queued. */
     send: (botId: string, text: string, quick?: { intent: Intent; documentId: string }): ChatView => {
       const s = of(botId)
-      const staged = stage.take(botId)
+      // A quick start's document always goes: the cap drops a staged material, never the document it asks about.
+      const asked = quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : []
+      const staged = stage.take(botId).slice(0, MAX_ATTACHMENTS - asked.length)
       const file = staged.find((a) => a.file)?.file
-      const attachments = [...staged.flatMap(refOf), ...(quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : [])]
+      const attachments = [...staged.flatMap(refOf), ...asked]
       const body: Outgoing = {
         text,
         ...(quick ? { intent: quick.intent } : {}),
@@ -405,25 +430,19 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     /** Whether the account still has to agree to the reference-data consent (fo-mobile ConsentSheet). */
     consentOff: async (): Promise<boolean> => (await auth.consents()).referenceData === false,
 
-    /** Pages older than the first, as many as `pages` asks, and more until `want` (a message id) is among them. */
+    /** The older pages (see pageBack), and the row `want` focuses. */
     older: async (botId: string, pages: number, want: string): Promise<OlderView> => {
       const s = of(botId)
-      await s.opened
-      const found = () => focusOf(s, [...rowsOf(restoreTurns(turnsShown(s)).items), ...rowsOf(s.state.items)], want) !== ''
-      while (s.cursor !== null && (s.olderPages < pages || (want !== '' && !found()))) {
-        const page = await fetchTranscript(api, botId, s.cursor)
-        s.older = [...s.older, ...page.data]
-        s.cursor = page.page.hasMore ? page.page.nextCursor : null
-        s.olderPages += 1
-      }
+      await pageBack(botId, s, pages, want)
       const rows = rowsOf(restoreTurns(turnsShown(s)).items)
       return { rows, hasMore: s.cursor !== null, focusId: focusOf(s, [...rows, ...rowsOf(s.state.items)], want) }
     },
 
-    /** Every row with the find hits marked word by word; the `ordinal`th hit of the `want` message is the current one. */
-    marked: async (botId: string, query: string, want: string, ordinal: number): Promise<MarkedView> => {
+    /** Every row with the find hits marked word by word; the `ordinal`th hit of the `want` message is the current one.
+     * It pages back as `older` does: a reread empties the older pages, and this answer is not asked again when they return. */
+    marked: async (botId: string, query: string, want: string, ordinal: number, pages: number): Promise<MarkedView> => {
       const s = of(botId)
-      await s.opened
+      await pageBack(botId, s, pages, want)
       const olderRows = rowsOf(restoreTurns(turnsShown(s)).items)
       const newest = threadOf(s.state, now(), s.cards).rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true }))
       const focus = focusOf(s, [...olderRows, ...newest], want)

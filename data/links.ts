@@ -5,10 +5,11 @@ const PUSH_WEB_URL = 'https://push-fo-web.youngjoon568.workers.dev'
 
 export type PostingLinks = { app: string; web: string }
 
-export const postingLinks = (postingId: string): PostingLinks => ({
-  app: `push://postings/${postingId}`,
-  web: `${PUSH_WEB_URL}/postings/${postingId}`,
-})
+// The id comes from the server, and from a card's open_posting: it stays one path segment.
+export const postingLinks = (postingId: string): PostingLinks => {
+  const id = encodeURIComponent(postingId)
+  return { app: `push://postings/${id}`, web: `${PUSH_WEB_URL}/postings/${id}` }
+}
 
 // Push app's job list, for the empty state's 채용공고 보기.
 export const jobsLinks = (): PostingLinks => ({ app: 'push://jobs', web: `${PUSH_WEB_URL}/jobs` })

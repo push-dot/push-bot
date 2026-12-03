@@ -60,7 +60,8 @@ export const filesSources = {
     try {
       return { ...refused, id: await uploadSourceId(store, storage.fs, picked) }
     } catch (e) {
-      const copy = uploadFailureOf(e instanceof DomainError ? e.failure.status : 0, purpose as UploadPurpose)
+      const failure = e instanceof DomainError ? e.failure : null
+      const copy = uploadFailureOf(failure?.status ?? 0, purpose as UploadPurpose, failure?.details?.reason)
       return { ...refused, ok: false, errorTitle: copy.title, errorBody: copy.body }
     }
   },

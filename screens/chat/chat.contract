@@ -122,7 +122,7 @@ component ChatScreen
   derive hitOrdinal = hitIds.filter(id => id == hitId).length - 1 - hitIds.slice(0, hit).filter(id => id == hitId).length
   derive want = finding ? (match matches.items.at(hit) { case some(m) => m.messageId, case none => "" }) : at
   resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
-  resource marked = chatMarked(botId, query.trim(), want, hitOrdinal, view.version, pages) when finding and query.trim() != "" and matches.total > 0 as shape MarkedView else empty()
+  resource marked = chatMarked(botId, query.trim(), want, hitOrdinal, view.version, pages) when finding and query.trim() != "" and hitIds.length > 0 as shape MarkedView else empty()
   resource staged = chatStaged(botId, step) as shape Staged else empty()
   resource consents = chatConsent(botId, epoch) when head.kind == "push" as shape ConsentState else empty()
   resource credits = chatCredits(botId, view.creditsOut, active) as shape CreditBanner else empty()
@@ -150,7 +150,7 @@ component ChatScreen
   state shareError = ""
   derive view = newer(newer(newer(newer(newer(newer(chat, sent), answeredCard), editedCard), flushed), stopped), cleared)
   derive base = older.rows.concat(view.rows)
-  derive marking = finding and query.trim() != "" and matches.total > 0 and current(marked)
+  derive marking = finding and query.trim() != "" and hitIds.length > 0 and current(marked)
   derive rows = marking ? marked.rows : base
   derive unplayed = rows.filter(r => r.live and not played.includes(r.id)).map(r => r.id)
   task notePlays when unplayed.length > 0 key=unplayed.join(" ")
@@ -329,9 +329,9 @@ component ChatScreen
     query = v
     hit = 0
   action olderHit
-    hit = matches.total == 0 ? 0 : (hit + 1) % matches.total
+    hit = hitIds.length == 0 ? 0 : (hit + 1) % hitIds.length
   action newerHit
-    hit = matches.total == 0 ? 0 : (hit - 1 + matches.total) % matches.total
+    hit = hitIds.length == 0 ? 0 : (hit - 1 + hitIds.length) % hitIds.length
   action askClear
     showModal("chat-clear")
   action confirmClear
@@ -438,7 +438,7 @@ component ChatScreen
           row flex=1 min-width=0 height=44 align-items="center" gap=8 padding="0 14px" border-radius=999 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:search" color="push.t1" aria-hidden=true
             input id="find" type="search" value=query input=editFind placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" border="none" background-color="transparent" flex=1 min-width=0 class=b1 testId="find-input"
-            text findLabel(hit, matches.total) class=c1 font-weight=700 color="push.t3" testId="find-label"
+            text findLabel(hit, hitIds.length) class=c1 font-weight=700 color="push.t3" testId="find-label"
           row height=44 border-radius=999 backgroundMaterial="glass" box-shadow="push.shadow.glass" align-items="center"
             button press=olderHit aria-label="이전 결과" testId="find-older" width=44 height=44
               svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
