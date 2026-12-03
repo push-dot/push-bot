@@ -32,18 +32,18 @@
 
 ## 4. iOS 검증 게이트 G1~G8
 
-웹(Chromium headless) 검증 결과와 iOS 시뮬레이터·실기기 결과를 나눠 적어요. iOS 결과는 아직 없어요.
+웹(Chromium headless) 검증 결과와 iOS 시뮬레이터 결과를 나눠 적어요. iOS 근거와 스크린샷은 `docs/release/ios-gate.md` 에 있어요. 실기기 결과는 아직 없어요.
 
 | # | 확인 항목 | 웹 검증 | iOS |
 |---|---|---|---|
-| G1 | POST SSE 스트리밍 (Bearer, JSON 본문) | 됨 | 미검증 |
-| G2 | `GET stream?after=` 이어받기 | 미검증 | 미검증 |
-| G3 | `secret.keep` Keychain 왕복 | 됨 (web은 localStorage라 보안 아님) | 미검증 |
-| G4 | 푸시 토큰 (APNs를 Expo 토큰으로 바꿀 수 있는지) | 미검증 | 미검증 |
-| G5 | `@exact/purchases` 샌드박스 구매, JWS 얻기 | 미검증 | 미검증 |
-| G6 | `push://postings/<id>` 열기 성공 여부 | 미검증 | 미검증 |
-| G7 | multipart 업로드 (`exactBodyFrom`) | 미검증 | 미검증 |
-| G8 | 스트리밍 마크다운 (20회/초 갱신, 표 제외) | 됨 (표는 안 됨) | 미검증 |
+| G1 | POST SSE 스트리밍 (Bearer, JSON 본문) | 됨 | 됨 (staging 모델은 `PROVIDER_ERROR`, 토큰 스트림은 게이트 프록시) |
+| G2 | `GET stream?after=` 이어받기 | 미검증 | 됨 |
+| G3 | `secret.keep` Keychain 왕복 | 됨 (web은 localStorage라 보안 아님) | 됨 (재설치 뒤에도 남음) |
+| G4 | 푸시 토큰 (APNs를 Expo 토큰으로 바꿀 수 있는지) | 미검증 | 판정 불가 (EAS 프로젝트 ID 없음, 권한 창은 됨) |
+| G5 | `@exact/purchases` 샌드박스 구매, JWS 얻기 | 미검증 | 판정 불가 (상품·샌드박스 계정 필요) |
+| G6 | `push://postings/<id>` 열기 성공 여부 | 미검증 | 됨 (실패를 알고 웹으로) |
+| G7 | multipart 업로드 (`exactBodyFrom`) | 미검증 | 됨 (6.3 MB 원본과 같은 바이트) |
+| G8 | 스트리밍 마크다운 (20회/초 갱신, 표 제외) | 됨 (표는 안 됨) | 안 됨 (3글자씩 오면 글이 안 보임) |
 
 G1이 "안 됨"이면 채팅 송신 방식을 바꿔요.
 
