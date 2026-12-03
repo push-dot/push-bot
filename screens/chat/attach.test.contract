@@ -98,13 +98,13 @@ test "a file push-be will not take ends the send with its words: a refused type,
   clock settle
   expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
 
-// A name as iOS Files gives it, in decomposed Hangul: components/text.contract keepWords joins it as domain/text.ts
-// keepHangulWords does (domain/text.test.ts pins the same output), so it breaks only at its spaces.
-test "a decomposed Hangul file name is kept whole word by word, as domain/text does"
+// A name as iOS Files gives it, in decomposed Hangul: components/text.contract keepWords joins it syllable to syllable,
+// never inside one, as domain/text.ts keepHangulWords does (domain/text.test.ts pins the same output).
+test "a decomposed Hangul file name is joined between syllables only, as domain/text does"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "파일로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서 ㅋ v2.pdf", "mime": "application/pdf", "fileId": "f8", "documentId": null, "downloadUrl": "/api/v1/files/f8", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
-  expect text "file-name-file-f8" == "ᄋ⁠ᅵ⁠ᄅ⁠ᅧ⁠ᆨ⁠ᄉ⁠ᅥ ㅋ v2"
+  expect text "file-name-file-f8" == "이⁠력⁠서 ㅋ v2"
 
 test "a result file shows its name with 미리보기 and share; one that will not download alerts"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이력서 PDF로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서_토스.pdf", "mime": "application/pdf", "fileId": "f7", "documentId": null, "downloadUrl": "/conversations/c1/artifacts/이력서_토스.pdf", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}

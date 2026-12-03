@@ -457,6 +457,14 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock data
   clock +500
   expect text "chat-new-pill-text" == "새 메시지 1개"
+  expect tree has "chat-lamp-new"
+  tap "Push Bot 프로필 보기, 새 메시지가 있어요"
+  clock data
+  clock settle
+  expect tree has "profile-name"
+  back
+  clock settle
+  expect text "chat-new-pill-text" == "새 메시지 1개"
   tap "chat-new-pill"
   clock data
   clock +500
@@ -910,6 +918,12 @@ test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
   expect text "read-off-text-err-j1:1" == "내 자⁠료 읽⁠기⁠가 꺼⁠져 있⁠어⁠서 마⁠이 › 서⁠류⁠와 북⁠마⁠크 공⁠고⁠를 읽⁠을 수 없⁠어⁠요⁠. 서⁠류⁠를 직⁠접 첨⁠부⁠하⁠거⁠나⁠, 설⁠정⁠에⁠서 내 자⁠료 읽⁠기⁠를 켜 주⁠세⁠요⁠."
   expect text "read-off-attach-err-j1:1" == "서류 첨부"
   expect tree has "chat-lamp-error"
+  tap "Push Bot 프로필 보기, 확인할 일이 있어요"
+  clock data
+  clock settle
+  expect tree has "profile-name"
+  back
+  clock settle
   tap "read-off-settings-err-j1:1"
   clock data
   expect tree has "title-me-settings"
@@ -927,7 +941,8 @@ test "서류 첨부 in the read-off bubble opens 자료 고르기 for this chat"
 test "the header name opens the Bot profile, and going back finds the chat again"
   at "/bots/b1"
   clock data
-  tap "chat-name"
+  // No lamp: the name is the profile's alone.
+  tap "Push Bot 프로필 보기"
   clock data
   clock settle
   expect tree has "profile-name"

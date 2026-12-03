@@ -195,20 +195,23 @@ component ChatScreen
     after(1, flushNext)
   task restaged when active key=active
     after(1, reloadStaged)
-  // A timer takes a literal interval, so the wait the session asks for (domain/chat/constants RESUME_DELAYS_MS) is counted
-  // in 100 ms ticks from when this resume began: any delay works, rounded up to the next tick.
+  // A timer takes a literal interval, so the wait the session asks for (domain/chat/constants RESUME_DELAYS_MS) is
+  // checked every 100 ms against the time since this resume began: any delay works, and ticks a backgrounded app
+  // missed do not add to it (they fire once on return, when the time has already passed).
   state waitedFor = -1
-  state waited = 0
-  derive waitedNow = waitedFor == view.version ? waited : 0
+  state waitStart = 0
+  state firedFor = -1
   task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
     after(1, resume)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
     every(100, waitTick)
   action waitTick
-    // Once per resume: the tick that first reaches the delay steps; the ones after it, until the view moves on, do not.
-    if waitedNow + 100 >= view.delayMs and waitedNow < view.delayMs
+    // The first tick comes 100 ms after this resume began; once the delay has passed it steps, then never again for it.
+    let start = waitedFor == view.version ? waitStart : performanceNow() - 100
+    if firedFor != view.version and performanceNow() - start >= view.delayMs
       step = step + 1
-    waited = waitedNow + 100
+      firedFor = view.version
+    waitStart = start
     waitedFor = view.version
   task reload when view.link == "reload" key=view.version
     after(1, resume)

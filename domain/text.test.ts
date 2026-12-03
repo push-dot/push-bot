@@ -23,8 +23,21 @@ test('runs side by side are joined across their edges, and dropping the joiners 
   expect(parts.join('').replaceAll(WORD_JOINER, '')).toBe('토스가 맞아요')
 })
 
+const graphemes = (text: string) => [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(text)].map((g) => g.segment)
+
+// A joiner inside a letter splits it: a decomposed syllable (as iOS Files names a file) would draw as loose jamo.
+test('joiners go only between letters: every letter of a decomposed name, an accent or an emoji stays whole', () => {
+  for (const text of ['이력서 ㅋ v2'.normalize('NFD'), '가\u0301나', '👩\u200D💻개발']) {
+    const joined = keepHangulWords(text)
+    expect(graphemes(joined).filter((g) => g !== WORD_JOINER)).toEqual(graphemes(text))
+    expect(joined.replaceAll(WORD_JOINER, '')).toBe(text)
+  }
+})
+
 // components/text.contract keepWords copies this rule for words a view writes; screens/chat/attach.test.contract
 // expects this same output from it, so the two cannot drift apart unnoticed.
-test('a decomposed Hangul name (as iOS Files gives it) is joined letter to letter too', () => {
-  expect(keepHangulWords('이력서 ㅋ v2'.normalize('NFD'))).toBe('ᄋ⁠ᅵ⁠ᄅ⁠ᅧ⁠ᆨ⁠ᄉ⁠ᅥ ㅋ v2')
+test('a decomposed Hangul name is joined syllable to syllable, as composed text is', () => {
+  const name = '이력서 ㅋ v2'.normalize('NFD')
+  expect(keepHangulWords(name)).toBe(keepHangulWords('이력서 ㅋ v2').normalize('NFD'))
+  expect(keepHangulWords(name)).toBe('이⁠력⁠서 ㅋ v2')
 })
