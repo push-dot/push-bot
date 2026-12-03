@@ -50,7 +50,8 @@ export const createApplicationsFeed = (api: ApiClient) => {
       while (next !== null && count < wanted) {
         const page = await fetchApplicationsPage(api, next)
         pages.push(page)
-        next = page.nextCursor
+        // A page with no rows, or the cursor it was read with, would never end the loop.
+        next = page.items.length === 0 || page.nextCursor === next ? null : page.nextCursor
         count += page.items.length
       }
       if (started !== generation) return load(current)

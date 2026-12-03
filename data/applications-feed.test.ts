@@ -133,6 +133,17 @@ describe('applications feed', () => {
     expect(calls).toHaveLength(4)
   })
 
+  test('a refresh stops when the server repeats a cursor or sends an empty page', async () => {
+    let loop = false
+    const { feed } = setup((call) =>
+      loop && call.url.includes('cursor=c1') ? json(200, { data: [], page: { nextCursor: 'c1', hasMore: true, total: 9 } }) : pages(call),
+    )
+    await feed.load(0)
+    await feed.more(0)
+    loop = true
+    expect((await feed.load(1)).rows.map((r) => r.id)).toEqual(['1'])
+  })
+
   test('a next page read before the list was read again is not added to the new list', async () => {
     let release: () => void = () => {}
     const gate = new Promise<void>((resolve) => {

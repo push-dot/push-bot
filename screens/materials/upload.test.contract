@@ -20,7 +20,7 @@ test "서류 올리기 on an empty list uploads the picked file and the list rea
   expect tree has "open-file-s9"
   expect tree missing "upload-toast"
 
-test "a file picked while another uploads waits and is uploaded after it, not dropped"
+test "a file picked while another uploads waits with the others picked after it and all are uploaded in order, none dropped"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 201 {"data": {"id": "s9", "fileName": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "status": "STORED", "jobId": "j9"}} after 60000
   tap "tab-materials"
@@ -37,13 +37,20 @@ test "a file picked while another uploads waits and is uploaded after it, not dr
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
   expect text "toast" == "올리는 중"
+  tap "materials-empty-action"
+  clock +300
+  tap "import-file"
+  pick "material-input" "../chat/fixtures/resume.pdf"
   clock +60000
   clock data
   clock settle
   clock +60000
   clock data
   clock settle
-  expect sent uploadFile times == 2
+  clock +60000
+  clock data
+  clock settle
+  expect sent uploadFile times == 3
 
 test "서류 올리기 refuses a file that is not PDF or Word, and a refused upload says why"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}

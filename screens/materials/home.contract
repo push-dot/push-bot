@@ -36,11 +36,8 @@ component MaterialsHome
   mutation restored as shape Reply then afterRestore
   mutation uploaded as shape Uploaded then afterUpload
   state uploading = ""
-  // A file picked while another is uploading waits for it (fo-mobile starts every picked file; this one sends them one at a time).
-  state waitingPath = ""
-  state waitingName = ""
-  state waitingType = ""
-  state waitingSize = 0
+  // Files picked while another uploads wait in the order picked and go up one after another (fo-mobile starts every picked file; none is dropped).
+  state waiting: Picked[] = []
   state alertTitle = ""
   state alertBody = ""
   // A list is current only when it answers the tab and search on screen; a failed read keeps the last list.
@@ -94,10 +91,7 @@ component MaterialsHome
     match files.at(0)
       case some(f)
         if pending(uploaded)
-          waitingPath = f.path
-          waitingName = f.name
-          waitingType = f.type
-          waitingSize = f.size
+          waiting = waiting.concat([f])
           toast = "올리는 중"
         else
           uploading = f.name
@@ -116,14 +110,18 @@ component MaterialsHome
           showModal("upload-alert")
       case none
         epoch = epoch + 1
-  // The waiting file goes up once the one before it has answered (a mutation's own answer cannot send it again).
-  task upNext when waitingPath != "" and not pending(uploaded) key=waitingPath
+  // The next waiting file goes up once the one before it has answered (a mutation's own answer cannot send it again).
+  task upNext when waiting.length > 0 and not pending(uploaded) key=waiting.length
     after(1, startWaiting)
   action startWaiting
-    if waitingPath != "" and not pending(uploaded)
-      uploading = waitingName
-      send uploaded = uploadFile("material", waitingPath, waitingName, waitingType, waitingSize)
-      waitingPath = ""
+    match waiting.at(0)
+      case some(f)
+        if not pending(uploaded)
+          uploading = f.name
+          waiting = waiting.slice(1)
+          send uploaded = uploadFile("material", f.path, f.name, f.type, f.size)
+      case none
+        uploading = ""
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
@@ -180,7 +178,7 @@ component MaterialsHome
       // exact-accept lower-list-beside-fixed
       row align-items="center" gap=8 margin="8px 16px 12px" padding="0 6px 0 16px" height=44 backgroundMaterial="thin" border-radius=22 box-shadow="push.shadow.glass"
         image "symbol:search"
-        input type="search" value=text input=search placeholder="자료 이름, 회사, 주소로 검색" aria-label="자료 검색" maxlength=200 testId="materials-search" flex=1 class=b1 border="none" background-color="transparent"
+        input type="search" value=text input=search placeholder="자료 이름, 회사, 주소로 검색" aria-label="자료 검색" testId="materials-search" flex=1 class=b1 border="none" background-color="transparent"
         if text != ""
           button press=clearSearch aria-label="검색어 지우기" testId="materials-search-clear" width=32 height=32
             image "symbol:close"
