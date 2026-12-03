@@ -5,9 +5,10 @@ import { PUSH_BE_ORIGINS } from '../../domain/constants'
 const NAME = 'PUSH_BOT_API_ORIGIN'
 export const STAGING_ORIGIN = PUSH_BE_ORIGINS.staging
 
-// Exact's verbs and flags that build or publish with production trust (docs/reference.md, "Every production Apple build").
+// Exact's verbs and flags that build or publish with production trust (docs/reference.md, "Every production Apple build";
+// scripts/agent-build.mjs counts `--appstore` too). `share` archives a tester's build, so it keeps staging.
 const RELEASE_VERBS = ['deploy', 'push', 'release']
-const RELEASE_FLAGS = ['--release', '--archive', '--distribution', '--bundle']
+const RELEASE_FLAGS = ['--release', '--archive', '--distribution', '--bundle', '--appstore']
 
 // An unset EXACT_UPDATE_TRUST bakes development trust; `production` makes any native build a release build.
 const TRUST = 'EXACT_UPDATE_TRUST'

@@ -143,8 +143,11 @@ export const reflects = (b: BillingSource, itemId: string) =>
 /** A downgrade to PRO in the same App Store group starts at the next renewal. */
 export const deferredNotice = (itemId: string, plan: string) => (itemId === PRODUCTS.PRO && plan === 'ULTRA' ? BILLING_COPY.deferredPro : '')
 
-/** A store transaction as the settle loop needs it; `jws` is App Store's signedTransaction (null under Exact's agent store). */
-export type StoreItem = { itemId: string; purchaseToken: string; purchased: boolean; jws: string | null }
+/**
+ * A store transaction as the settle loop needs it; `jws` is App Store's signedTransaction (null under Exact's agent store),
+ * `account` the user id it was bought for (Apple's appAccountToken, lower case), absent when it was bought without one.
+ */
+export type StoreItem = { itemId: string; purchaseToken: string; purchased: boolean; jws: string | null; account?: string }
 
 export type VerifyBody = { platform: 'APP_STORE'; productId: string; signedTransaction: string }
 

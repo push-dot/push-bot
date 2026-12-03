@@ -4,7 +4,6 @@ import { type Call, fakeServer, json, memoryStore, type Route } from '../../test
 import { SESSION_SECRET } from '../auth/session-store'
 import { PUSH_TOKEN_SECRET } from '../push-devices'
 import { createServices } from '../services'
-import { isReauthRequired } from './me'
 
 const BASE = 'https://api.test/api/v1'
 const NOW = 1_000_000
@@ -92,14 +91,14 @@ describe('me api', () => {
     expect(empty.sessions.load()?.accessToken).toBe('a1')
   })
 
-  test('delete account calls DELETE /me; REAUTH_REQUIRED is recognised', async () => {
+  test('delete account calls DELETE /me; a REAUTH_REQUIRED refusal keeps the session', async () => {
     const ok = setup(() => json(204, undefined))
     await ok.me.deleteAccount()
     expect(at(ok.calls, 'DELETE', 'me')).toBeDefined()
 
     const stale = setup(() => json(403, { error: { code: 'REAUTH_REQUIRED', message: 'sign in again' } }))
     const error = await stale.me.deleteAccount().catch((e: unknown) => e)
-    expect(isReauthRequired(error)).toBe(true)
+    expect((error as DomainError).failure.code).toBe('REAUTH_REQUIRED')
     expect(stale.sessions.load()).not.toBeNull()
   })
 

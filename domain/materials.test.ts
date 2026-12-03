@@ -111,8 +111,8 @@ describe('copy helpers', () => {
   test.each([
     ['https://www.google.com/search?q=x', 'google.com'],
     ['http://user:pw@seojun.dev:8080/a#b', 'seojun.dev'],
-    ['https://github.com/cyjoon68/pay-gw?tab=readme', 'github.com/cyjoon68'],
-    ['https://gist.github.com/cyjoon68', 'gist.github.com'],
+    ['https://github.com/octocat/pay-gw?tab=readme', 'github.com/octocat'],
+    ['https://gist.github.com/octocat', 'gist.github.com'],
   ])('hostOf %s', (url, host) => expect(hostOf(url)).toBe(host))
 
   test('link helpers', () => {
@@ -121,7 +121,7 @@ describe('copy helpers', () => {
     expect(linkDraft('HTTPS://A.dev/x', '')).toMatchObject({ full: 'https://A.dev/x', valid: true })
     expect(isWebUrl('https://nodot')).toBe(false)
     expect(fullLinkUrl(' seojun.dev ', null)).toBe('https://seojun.dev')
-    expect(fullLinkUrl('cyjoon68/push', 'github')).toBe('https://github.com/cyjoon68/push')
+    expect(fullLinkUrl('octocat/push', 'github')).toBe('https://github.com/octocat/push')
     expect(linkKindFromUrl('https://velog.io/@a')).toBe('blog')
     expect(linkKindFromUrl('https://example.com')).toBe('other')
   })
@@ -184,12 +184,12 @@ describe('empty buttons', () => {
 
 describe('linkDraft', () => {
   test('guesses the kind from the address and adds https', () => {
-    expect(linkDraft('github.com/cyjoon68', '')).toEqual({ full: 'https://github.com/cyjoon68', kind: 'github', valid: true })
+    expect(linkDraft('github.com/octocat', '')).toEqual({ full: 'https://github.com/octocat', kind: 'github', valid: true })
     expect(linkDraft('httpbin.org', '')).toMatchObject({ full: 'https://httpbin.org', valid: true })
   })
 
   test('a picked kind wins and owner/repo expands for GitHub', () => {
-    expect(linkDraft('cyjoon68/push', 'github')).toEqual({ full: 'https://github.com/cyjoon68/push', kind: 'github', valid: true })
+    expect(linkDraft('octocat/push', 'github')).toEqual({ full: 'https://github.com/octocat/push', kind: 'github', valid: true })
     expect(linkDraft('seojun.dev', 'portfolio').kind).toBe('portfolio')
   })
 

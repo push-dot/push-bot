@@ -96,5 +96,3 @@ export const createMeApi = ({ api, sessions, now }: MeApiDeps) => {
 }
 
 export type MeApi = ReturnType<typeof createMeApi>
-
-export const isReauthRequired = (error: unknown) => error instanceof DomainError && error.failure.code === 'REAUTH_REQUIRED'
