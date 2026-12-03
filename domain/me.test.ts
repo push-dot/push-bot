@@ -11,6 +11,7 @@ import {
   parseYm,
   refillText,
   replyFor,
+  skillsFit,
   skillsFromText,
   tenureText,
   toCareer,
@@ -106,7 +107,7 @@ describe('reply failure', () => {
 })
 
 describe('careers', () => {
-  const draft = { company: ' A ', role: 'dev', start: '2020.3', end: '', current: true, description: ' x ' }
+  const draft = { key: 'k', company: ' A ', role: 'dev', start: '2020.3', end: '', current: true, description: ' x ' }
   test('parses year and month', () => {
     expect(parseYm('2024.02')).toBe('2024-02')
     expect(parseYm('2024-2')).toBe('2024-02')
@@ -114,16 +115,31 @@ describe('careers', () => {
     expect(parseYm('24.02')).toBe('')
   })
   test('a draft becomes a career, or null when incomplete or reversed', () => {
-    expect(toCareer(draft)).toEqual({ company: 'A', role: 'dev', startedOn: '2020-03', endedOn: null, description: 'x' })
+    expect(toCareer(draft)).toEqual({ company: 'A', role: 'dev', startedOn: '2020-03-01', endedOn: null, description: 'x' })
+    // push-be dateOf takes YYYY-MM-DD only; a bare YYYY-MM is a 400.
+    const sent = toCareer({ ...draft, current: false, end: '2024.02' })
+    expect(sent?.startedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(sent?.endedOn).toBe('2024-02-29')
     expect(toCareer({ ...draft, current: false, end: '2019.01' })).toBeNull()
     expect(toCareer({ ...draft, current: false, end: '' })).toBeNull()
     expect(toCareer({ ...draft, role: ' ' })).toBeNull()
     expect(careersFromDrafts([draft, { ...draft, company: '' }])).toBeNull()
   })
   test('round trip keeps the period text', () => {
-    const c = { company: 'A', role: 'dev', startedOn: '2020-03', endedOn: '2021-04', description: '' }
+    const c = { company: 'A', role: 'dev', startedOn: '2020-03-01', endedOn: '2021-04-30', description: '' }
     expect(careerPeriod(c)).toBe('2020.03 – 2021.04')
-    expect(toCareer(toCareerDraft(c))).toEqual(c)
+    expect(toCareerDraft(c, 0).start).toBe('2020.03')
+    expect(toCareer(toCareerDraft(c, 0))).toEqual(c)
+  })
+})
+
+describe('careers without a start', () => {
+  // push-be stores startedOn: null (a document applied to the profile), so the profile must still read.
+  test('a null start reads as empty and the draft asks for it', () => {
+    const c = { company: 'A', role: 'dev', startedOn: null, endedOn: null, description: '' }
+    expect(careerPeriod(c)).toBe('현재')
+    expect(toCareerDraft(c, 0).start).toBe('')
+    expect(toCareer(toCareerDraft(c, 0))).toBeNull()
   })
 })
 
@@ -143,4 +159,17 @@ describe('tenure and send-code copy', () => {
     expect(replyFor(new Error('x'), '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.').error).toContain('탈퇴')
     expect(replyFor(new DomainError({ kind: 'invalid', status: 422, code: 'PHONE_MISSING', message: 'x', details: null })).error).toContain('전화번호')
   })
+})
+
+describe('skills limits', () => {
+  test('fits push-be: 50 skills of 40 characters', () => {
+    expect(skillsFit(Array.from({ length: 50 }, () => 'a'.repeat(40)))).toBe(true)
+    expect(skillsFit(Array.from({ length: 51 }, (_, i) => `s${i}`))).toBe(false)
+    expect(skillsFit(['a'.repeat(41)])).toBe(false)
+  })
+})
+
+test('a skills list push-be refuses says the limits', () => {
+  const refused = new DomainError({ kind: 'invalid', status: 422, code: 'SKILLS_INVALID', message: 'x', details: null })
+  expect(replyFor(refused).error).toContain('50개')
 })

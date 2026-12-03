@@ -21,6 +21,7 @@ import {
   REPLY_COPY,
   refillText,
   replyFor,
+  skillsFit,
   skillsFromText,
   TONES,
   tenureText,
@@ -88,7 +89,7 @@ export const meSources = {
       initial: initialOf(profile?.displayName ?? ''),
       role: (profile && currentRole(profile)) || '희망 직무',
       tenure: tenureText(profile?.tenureYears),
-      plan: billing?.plan ?? 'FREE',
+      plan: billing ? (billing.plan ?? 'FREE') : '',
       usage: percent < 0 ? '' : usageLineText(percent),
       toneKey: settings?.defaultTone ?? 'as_is',
       accessKey: settings?.aiAccessMode ?? DEFAULT_ACCESS_MODE,
@@ -173,7 +174,9 @@ export const meSources = {
         return meOf(store).updateProfile({ displayName: name, headline, tenureYears })
       }
       if (section === 'intro') return meOf(store).updateProfile({ intro })
-      return meOf(store).updateProfile({ skills: skillsFromText(skills) })
+      const list = skillsFromText(skills)
+      if (!skillsFit(list)) throw new DomainError({ kind: 'invalid', status: 422, code: 'SKILLS_INVALID', message: 'invalid skills', details: null })
+      return meOf(store).updateProfile({ skills: list })
     }),
 
   meSaveCareers: ([drafts], store) =>
@@ -241,7 +244,7 @@ export const meSources = {
     }
   },
   meSetNotify: ([key, on], store) => write(() => meOf(store).updateSettings({ [key]: on })),
-  meLogout: (_args, store) => write(() => meOf(store).logout()),
+  meLogout: (_args, store, storage) => write(() => servicesFor(store).entry.signOut(storage.fs)),
 
   meSendCode: async (_args, store) => {
     try {
@@ -251,7 +254,7 @@ export const meSources = {
       return replyFor(error)
     }
   },
-  meDeleteAccount: async ([code], store) => {
+  meDeleteAccount: async ([code], store, storage) => {
     const api = meOf(store)
     try {
       await api.reauthenticate(code)
@@ -260,9 +263,10 @@ export const meSources = {
     }
     try {
       await api.deleteAccount()
-      return OK
     } catch (error) {
       return replyFor(error, REPLY_COPY.deleteFailed)
     }
+    await servicesFor(store).entry.accountDeleted(storage.fs)
+    return OK
   },
 } satisfies Partial<Sources>

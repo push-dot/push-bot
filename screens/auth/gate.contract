@@ -73,19 +73,24 @@ component SignedOutScreen
     let incoming = nationalOf(v)
     digits = incoming == digits and v.length < formatNational(digits).length ? digits.slice(0, digits.length - 1) : incoming
     notice = ""
+  // The keyboard's return key runs these too, so each guards its own pending send as its button does.
   action sendCode
-    if ready
+    if ready and not pending(sent)
       notice = ""
       send sent = sendCode(e164Of(digits))
   action afterSend
     match sent
       case some(r)
         now = performanceNow()
-        if r.ok or r.kind == "cooldown"
+        if r.ok
           endsAt = performanceNow() + r.retryAfterSec * 1000
           code = ""
           otpError = ""
           blocked = false
+          page = "otp"
+        else if r.kind == "cooldown"
+          // The last code is still good and no new one went out: keep the screen as it was.
+          endsAt = performanceNow() + r.retryAfterSec * 1000
           page = "otp"
         else
           notice = r.message
@@ -102,10 +107,11 @@ component SignedOutScreen
     otpError = next.length == 6 and next != code ? "" : otpError
     code = next
   action resend
-    notice = ""
-    send sent = sendCode(e164Of(digits))
+    if not pending(sent)
+      notice = ""
+      send sent = sendCode(e164Of(digits))
   action confirm
-    if codeFull
+    if codeFull and not pending(verified)
       notice = ""
       otpError = ""
       send verified = verifyCode(e164Of(digits), code)

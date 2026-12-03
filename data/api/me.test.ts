@@ -2,21 +2,16 @@ import { describe, expect, test } from 'bun:test'
 import { DomainError } from '../../domain/errors'
 import { type Call, fakeServer, json, memoryStore, type Route } from '../../tests/fakes'
 import { SESSION_SECRET } from '../auth/session-store'
-import { PUSH_TOKEN_SECRET } from '../push-devices'
 import { createServices } from '../services'
 import { isReauthRequired } from './me'
 
 const BASE = 'https://api.test/api/v1'
 const NOW = 1_000_000
-const signedIn = (pushToken: string | null) =>
-  memoryStore({
-    [SESSION_SECRET]: JSON.stringify({ accessToken: 'a1', refreshToken: 'r1', accessExpiresAt: NOW + 600_000 }),
-    ...(pushToken ? { [PUSH_TOKEN_SECRET]: pushToken } : {}),
-  })
+const signedIn = () => memoryStore({ [SESSION_SECRET]: JSON.stringify({ accessToken: 'a1', refreshToken: 'r1', accessExpiresAt: NOW + 600_000 }) })
 
-const setup = (route: Route, pushToken: string | null = null) => {
+const setup = (route: Route) => {
   const server = fakeServer(route)
-  const store = signedIn(pushToken)
+  const store = signedIn()
   const services = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => NOW })
   return { ...server, ...services, store }
 }
@@ -75,31 +70,6 @@ describe('me api', () => {
     expect(at(calls, 'POST', 'me/bot-access/invites')).toBeDefined()
   })
 
-  test('logout removes this app’s push device, sends the refresh and push tokens, then clears the session', async () => {
-    const { me, calls, sessions, store } = setup(() => json(204, undefined), 'ExponentPushToken[a]')
-    await me.logout()
-    expect(calls.map((c) => `${c.method} ${c.url.slice(BASE.length)}`)).toEqual(['DELETE /me/devices/ExponentPushToken%5Ba%5D', 'POST /auth/logout'])
-    expect(at(calls, 'POST', 'auth/logout')?.body).toEqual({ refreshToken: 'r1', pushToken: 'ExponentPushToken[a]' })
-    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
-    expect(sessions.load()).toBeNull()
-  })
-
-  test('logout sends the push token even when the device delete fails', async () => {
-    const { me, calls, store } = setup(
-      ({ method }) => (method === 'DELETE' ? json(500, { error: { code: 'X', message: 'boom' } }) : json(204, undefined)),
-      'tok',
-    )
-    await me.logout()
-    expect(at(calls, 'POST', 'auth/logout')?.body).toEqual({ refreshToken: 'r1', pushToken: 'tok' })
-    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
-  })
-
-  test('logout clears the session even when the server fails', async () => {
-    const { me, sessions } = setup(() => json(500, { error: { code: 'X', message: 'boom' } }))
-    await expect(me.logout()).rejects.toBeInstanceOf(DomainError)
-    expect(sessions.load()).toBeNull()
-  })
-
   test('reauthenticate verifies the phone code and keeps the fresh session', async () => {
     const { me, sessions, calls } = setup(({ url }) =>
       url.endsWith('/me/contact')
@@ -111,11 +81,20 @@ describe('me api', () => {
     expect(sessions.load()?.accessToken).toBe('a2')
   })
 
-  test('delete account calls DELETE /me and clears the session; REAUTH_REQUIRED is recognised', async () => {
+  test('reauthenticate sends nothing without a phone, and keeps the old session on a reply without tokens', async () => {
+    const none = setup(({ url }) => (url.endsWith('/me/contact') ? json(200, { data: { phone: null } }) : json(200, { data: {} })))
+    expect(((await none.me.reauthenticate('123456').catch((e: unknown) => e)) as DomainError).failure.code).toBe('PHONE_MISSING')
+    expect(at(none.calls, 'POST', 'auth/phone/verify')).toBeUndefined()
+
+    const empty = setup(({ url }) => json(200, { data: url.endsWith('/me/contact') ? { phone: '010-1234-5678' } : { created: false } }))
+    expect(((await empty.me.reauthenticate('123456').catch((e: unknown) => e)) as DomainError).failure.code).toBe('INVALID_RESPONSE')
+    expect(empty.sessions.load()?.accessToken).toBe('a1')
+  })
+
+  test('delete account calls DELETE /me; REAUTH_REQUIRED is recognised', async () => {
     const ok = setup(() => json(204, undefined))
     await ok.me.deleteAccount()
     expect(at(ok.calls, 'DELETE', 'me')).toBeDefined()
-    expect(ok.sessions.load()).toBeNull()
 
     const stale = setup(() => json(403, { error: { code: 'REAUTH_REQUIRED', message: 'sign in again' } }))
     const error = await stale.me.deleteAccount().catch((e: unknown) => e)

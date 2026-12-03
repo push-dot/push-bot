@@ -4,6 +4,10 @@ export type PlanKey = 'FREE' | 'PRO' | 'ULTRA'
 export const MICRO_CREDITS_PER_CREDIT = 6000
 export const PERCENT_MAX = 100
 export const MEMORY_MAX = 300
+// fo-mobile's profile form limits (features/my/constants.ts); push-be accepts more, the Push app and this one stop at the same place.
+export const TENURE_MAX = 20
+export const SKILLS_MAX = 50
+export const SKILL_LENGTH_MAX = 40
 export const INVITE_LIMIT = 2
 export const MINUTE_MS = 60_000
 export const MINUTES_PER = { hour: 60, day: 1440 } as const
@@ -99,6 +103,9 @@ export const skillsFromText = (text: string) => [
   ),
 ]
 
+/** Whether the list fits push-be's skills limits. */
+export const skillsFit = (skills: string[]) => skills.length <= SKILLS_MAX && skills.every((s) => s.length <= SKILL_LENGTH_MAX)
+
 export const inviteLink = (code: string) => `pushbot://invite/${code}`
 
 export const invitesLeftText = (left: number) => `남은 초대 ${left}개`
@@ -123,7 +130,8 @@ export const REPLY_COPY = {
   inviteClosed: '입장한 뒤에 초대 링크를 만들 수 있어요.',
   career: '기간은 2024.02 형식으로, 시작이 종료보다 앞서게 적어 주세요.',
   noPhone: '인증번호를 보낼 수 없어요. 계정에 등록된 전화번호를 확인해 주세요.',
-  tenure: '연차는 0~20 사이 숫자로 적어 주세요.',
+  tenure: `연차는 0~${TENURE_MAX} 사이 숫자로 적어 주세요.`,
+  skills: `기술은 ${SKILLS_MAX}개까지, 하나에 ${SKILL_LENGTH_MAX}자까지 적을 수 있어요.`,
   deleteFailed: '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.',
 } as const
 
@@ -134,6 +142,7 @@ export const replyFor = (error: unknown, other: string = REPLY_COPY.later, inval
   if (code === 'REAUTH_REQUIRED') return { ok: false, error: REPLY_COPY.reauth }
   if (code === 'TENURE_INVALID') return { ok: false, error: REPLY_COPY.tenure }
   if (code === 'PHONE_MISSING') return { ok: false, error: REPLY_COPY.noPhone }
+  if (code === 'SKILLS_INVALID') return { ok: false, error: REPLY_COPY.skills }
   if (code === 'CAREER_INVALID') return { ok: false, error: REPLY_COPY.career }
   if (code === 'INVITE_LIMIT') return { ok: false, error: REPLY_COPY.inviteLimit }
   if (code === 'BOT_ACCESS_REQUIRED') return { ok: false, error: REPLY_COPY.inviteClosed }
@@ -143,7 +152,7 @@ export const replyFor = (error: unknown, other: string = REPLY_COPY.later, inval
   return { ok: false, error: other }
 }
 
-export type Career = { company: string; role: string; startedOn: string; endedOn: string | null; description: string }
+export type Career = { company: string; role: string; startedOn: string | null; endedOn: string | null; description: string }
 
 /** `2024.02`, `2024-2` or `2024/02` to `2024-02`; empty when it is not a year and month. */
 export const parseYm = (text: string) => {
@@ -152,13 +161,20 @@ export const parseYm = (text: string) => {
   return m && month >= 1 && month <= 12 ? `${m[1]}-${String(month).padStart(2, '0')}` : ''
 }
 
-export const ymText = (ym: string) => ym.replace('-', '.')
+/** `2024-02` or the server's `2024-02-01` as `2024.02`. */
+export const ymText = (date: string | null | undefined) => (date ?? '').slice(0, 7).replace('-', '.')
 
-export const careerPeriod = (c: Pick<Career, 'startedOn' | 'endedOn'>) => `${ymText(c.startedOn)} – ${c.endedOn ? ymText(c.endedOn) : '현재'}`
+/** push-be dateOf takes `YYYY-MM-DD` only; a month is sent as its first day (a start) or its last (an end). */
+const startOfMonth = (ym: string) => `${ym}-01`
+const endOfMonth = (ym: string) => `${ym}-${new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate()}`
 
-export type CareerDraft = { company: string; role: string; start: string; end: string; current: boolean; description: string }
+export const careerPeriod = (c: Pick<Career, 'startedOn' | 'endedOn'>) =>
+  [ymText(c.startedOn), c.endedOn ? ymText(c.endedOn) : '현재'].filter(Boolean).join(' – ')
 
-export const toCareerDraft = (c: Career): CareerDraft => ({
+export type CareerDraft = { key: string; company: string; role: string; start: string; end: string; current: boolean; description: string }
+
+export const toCareerDraft = (c: Career, index: number): CareerDraft => ({
+  key: `saved-${index}`,
   company: c.company,
   role: c.role,
   start: ymText(c.startedOn),
@@ -167,12 +183,14 @@ export const toCareerDraft = (c: Career): CareerDraft => ({
   description: c.description,
 })
 
-/** Null when the company, role or period is missing or the months are not `YYYY.MM`. */
+/** Null when the company, role or period is missing or the months are not `YYYY.MM`; the dates are `YYYY-MM-DD` for push-be. */
 export const toCareer = (d: CareerDraft): Career | null => {
-  const startedOn = parseYm(d.start)
-  const endedOn = d.current ? null : parseYm(d.end)
-  if (!d.company.trim() || !d.role.trim() || !startedOn || (!d.current && !endedOn)) return null
-  if (endedOn && endedOn < startedOn) return null
+  const start = parseYm(d.start)
+  const end = d.current ? null : parseYm(d.end)
+  if (!d.company.trim() || !d.role.trim() || !start || (!d.current && !end)) return null
+  if (end && end < start) return null
+  const startedOn = startOfMonth(start)
+  const endedOn = end ? endOfMonth(end) : null
   return { company: d.company.trim(), role: d.role.trim(), startedOn, endedOn, description: d.description.trim() }
 }
 
@@ -181,9 +199,9 @@ export const careersFromDrafts = (drafts: CareerDraft[]) => {
   return careers.every((c): c is Career => c !== null) ? careers : null
 }
 
-/** Whole years 0..20, `null` for an empty field, `undefined` for anything else. */
+/** Whole years 0..TENURE_MAX, `null` for an empty field, `undefined` for anything else. */
 export const parseTenure = (text: string) => {
   if (text.trim() === '') return null
   const n = Number(text)
-  return Number.isInteger(n) && n >= 0 && n <= 20 ? n : undefined
+  return Number.isInteger(n) && n >= 0 && n <= TENURE_MAX ? n : undefined
 }

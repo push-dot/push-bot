@@ -1,4 +1,6 @@
-export const LEGAL_VERSION = '1.0'
+import { LEGAL_VERSION } from './legal-version'
+
+export { LEGAL_VERSION }
 
 export type ConsentTerms = {
   version: string | null

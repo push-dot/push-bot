@@ -218,6 +218,28 @@ describe('createSettler', () => {
     expect(sent).toEqual(['jws-t1', 'jws-h1'])
   })
 
+  test('a restore asked for during a settle that threw is answered with the error, and the next settle does not restore', async () => {
+    let reads = 0
+    let fail: () => void = () => {}
+    const port: StorePort = {
+      unfinished: async () => {
+        if (++reads === 1) await new Promise<void>((_, reject) => (fail = () => reject(new Error('no store status'))))
+        return []
+      },
+      owned: async () => [item(PRODUCTS.ULTRA, 'h1')],
+      finish: async () => {},
+    }
+    const sent: string[] = []
+    const settle = createSettler(async (b) => void sent.push(b.signedTransaction), never)
+    const first = settle(port, false)
+    const restored = settle(port, true)
+    fail()
+    await expect(first).rejects.toThrow('no store status')
+    await expect(restored).rejects.toThrow('no store status')
+    expect((await settle(port, false)).settled).toEqual([])
+    expect(sent).toEqual([])
+  })
+
   test('the next settle after one answered runs anew', async () => {
     const { port } = storeOf([item(PRODUCTS.PRO, 't1')])
     const settle = createSettler(async () => {

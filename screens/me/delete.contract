@@ -22,6 +22,7 @@ component MeDeleteScreen
   action afterSend
     if match sending { case some(r) => r.ok, case none => false }
       sent = true
+      code = ""
   action editCode(v: string)
     code = v
   action askDelete
@@ -47,6 +48,10 @@ component MeDeleteScreen
           MeButton(label="탈퇴하기", kind="danger", disabled=(not codeReady or pending(deleting)), press=askDelete, testId="delete-submit")
           if deleteError != ""
             text deleteError color="push.red" class=c1 testId="delete-error"
+          // A code that expired or a delete the server asks to sign in again for ends here without this: the page has no other way back to the send.
+          MeButton(label="인증번호 다시 받기", kind="quiet", disabled=(pending(sending) or pending(deleting)), press=sendCode, testId="delete-resend")
+          if sendError != ""
+            text sendError color="push.red" class=c1 testId="delete-send-error"
         else
           text "탈퇴하려면 먼저 본인 확인이 필요해요." color="push.t2" class=c1
           MeButton(label="인증번호 받기", kind="primary", disabled=pending(sending), press=sendCode, testId="delete-send")

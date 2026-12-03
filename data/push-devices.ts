@@ -6,7 +6,7 @@ import type { SecretStore } from './auth/session-store'
 export const PUSH_TOKEN_SECRET = 'push-token'
 
 /** push-be keeps one row per app (push-be #488): a push-bot device gets only Bot notifications. */
-const APP = 'push-bot'
+export const PUSH_APP = 'push-bot'
 
 /** Turns the platform's APNs or FCM token into the Expo token push-be sends to (data/runtime uses @exact/push/expo). */
 export type PushExchange = (subscription: ExpoPushSubscription) => Promise<string>
@@ -19,7 +19,8 @@ const deviceOf = (token: string) => `me/devices/${encodeURIComponent(token)}`
 
 export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => {
   const saved = () => store.get(PUSH_TOKEN_SECRET)
-  // A logout waits for a registration in flight, so the row it posts is the one release deletes and auth/logout names.
+  // Registrations run one at a time, so a second reads the token the first kept and a rotated row is removed;
+  // a logout waits for them, so the row posted is the one release deletes and auth/logout names.
   let registering: Promise<unknown> = Promise.resolve()
 
   const send = async (subscription: ExpoPushSubscription | null): Promise<{ token: string }> => {
@@ -28,14 +29,14 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
     const token = await exchange(subscription)
     const old = saved()
     if (old && old !== token) await api.delete(deviceOf(old)).catch(() => undefined)
-    await api.post<unknown>('me/devices', { body: { token, platform, app: APP } })
+    await api.post<unknown>('me/devices', { body: { token, platform, app: PUSH_APP } })
     store.set(PUSH_TOKEN_SECRET, token)
     return { token }
   }
 
   /** Registers the live subscription (fo-mobile usePushRegistration). A rotated token replaces the old row. */
   const register = (subscription: ExpoPushSubscription | null) => {
-    const job = send(subscription)
+    const job = registering.then(() => send(subscription))
     registering = job.catch(() => undefined)
     return job
   }
@@ -50,7 +51,9 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
     return token
   }
 
-  return { register, release }
+  const forget = () => store.forget(PUSH_TOKEN_SECRET)
+
+  return { register, release, forget }
 }
 
 export type PushDevices = ReturnType<typeof createPushDevices>

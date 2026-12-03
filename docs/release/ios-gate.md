@@ -30,9 +30,8 @@ G1이 "됨"이라 채팅 송신 방식은 바꾸지 않아도 돼요. G8은 출�
 
 ## 로그인
 
-- staging에는 심사용 고정 번호를 쓸 수 없어요. push-be `bot-access.ts` 의 `reviewLogin` 은 `APP_ENV=production` 에서만 켜지는데 staging은 `APP_ENV=development` 예요(`services/core-api/wrangler.jsonc` `env.staging`). 그래서 심사용 번호로는 **판정 불가**예요.
-- 대신 staging의 `PHONE_SMS_MODE=log` 를 썼어요. staging은 인증번호를 문자로 보내지 않고 Worker 로그에 `[sms] <번호> <코드>` 로 적어요. `wrangler tail push-be-core-staging --format json` 으로 코드를 읽어 앱에 입력했어요(Cloudflare 계정 권한이 있어야 해요). 로컬 push-be로 바꿀 필요가 없어서 모든 판정이 staging 대상이에요.
-- 시험용 번호는 `+8210555012xx` 대역이에요. staging의 선착순 자리 1개를 썼어요.
+- staging에서는 심사용 고정 번호를 쓸 수 없어서, 심사용 번호 로그인은 **판정 불가**예요.
+- 시험용 번호로 staging에 로그인해서 모든 판정을 staging 대상으로 했어요. 인증번호를 받는 방법은 공개 저장소에 적지 않아요.
 
 ## 첫 빌드
 
@@ -187,8 +186,7 @@ PUSH_BOT_API_ORIGIN=http://127.0.0.1:4799 bun exact.mjs ios --run
 export PATH=~/.cargo/bin:~/.bun-1.4.2/bin:$PATH
 bun run setup && bun .exact/checkout/scripts/exact.mjs setup
 bun .exact/checkout/scripts/exact.mjs setup --check --platform ios
-bun exact.mjs ios --run                                        # staging (G3, G5, G6, G7)
-wrangler tail push-be-core-staging --format json | grep sms    # 인증번호 (push-be services/core-api 에서)
+bun scripts/exact.ts ios --run                                 # staging (G3, G5, G6, G7)
 bun scripts/gate/stream-proxy.ts &                             # G1, G2, G8
 PUSH_BOT_API_ORIGIN=http://127.0.0.1:4799 bun exact.mjs ios --run
 ```
