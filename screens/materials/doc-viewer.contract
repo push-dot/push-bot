@@ -1,6 +1,28 @@
-use h1, h3, b1, b2, c1, radiusButtonIos, radiusPill from "../../theme/tokens.contract"
+use h1, h3, b1, b2, c1, c2, radiusButtonIos, radiusPill, radiusXs from "../../theme/tokens.contract"
 use SavedFile from "../../components/files/shapes.contract"
 use Reply from "./home.contract"
+
+// fo-mobile Avatar: the picture, or the first letter in ink on the page colour; both round.
+component DocAvatar
+  props
+    url: string
+    name: string
+    size: number
+  view
+    if url != ""
+      image url width=size height=size border-radius=size / 2 object-fit="cover" aria-hidden=true testId="doc-avatar-image"
+    else
+      column width=size height=size border-radius=size / 2 background-color="push.t1" align-items="center" justify-content="center" display="flex" aria-hidden=true testId="doc-avatar"
+        text name.slice(0, 1) font-size=size * 0.36 font-weight=700 color="push.bg" line-height=`${size}px`
+
+// fo-mobile Badge: c2 700 on the fill, 22 high.
+component DocBadge
+  props
+    label: string
+    testId: string
+  view
+    row min-height=22 padding="0 7px" align-items="center" justify-content="center" background-color="push.fill" class=radiusXs testId=testId
+      text label class=c2 font-weight=700 color="push.t2" line-clamp=1
 
 keyframes breathe
   50% opacity=0.4
@@ -44,6 +66,8 @@ shape DocView
   postingWeb: string
   making: bool
   name: string
+  avatar: string
+  jobLine: string
   headline: string
   intro: string
   careers: ProfileCareer[]
@@ -252,12 +276,16 @@ component DocViewer
               else
                 text "미리보기는 곧 볼 수 있어요" class=b2 color="push.t3" text-align="center" margin-top=80 testId="doc-empty"
             else
-              column align-items="center" gap=8 padding="4px 20px 0" display="flex" flex-direction="column" testId="doc-profile"
+              column align-items="center" gap=8 padding=(doc.hasPosting ? "0 20px 0" : "4px 20px 0") display="flex" flex-direction="column" testId="doc-profile"
+                DocAvatar(url=doc.avatar, name=doc.name, size=84)
                 text doc.name class=h1 text-align="center" margin-top=6 testId="doc-profile-name"
                 if doc.headline != ""
-                  text doc.headline class=b2 color="push.t2" text-align="center"
-                if not doc.hasPosting
-                  text "지원용 프로필" class=c1 font-weight=600 padding="4px 10px" background-color="push.fill" border-radius=999 testId="doc-profile-badge"
+                  text doc.headline class=b2 color="push.t2" text-align="center" testId="doc-profile-headline"
+                row gap=8 margin-top=4 display="flex" testId="doc-badges"
+                  if doc.jobLine != ""
+                    DocBadge(label=doc.jobLine, testId="doc-badge-job")
+                  if not doc.hasPosting
+                    DocBadge(label="지원용 프로필", testId="doc-profile-badge")
                 if doc.hasPosting
                   row gap=8 margin-top=10 display="flex"
                     button press=open("/me/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"

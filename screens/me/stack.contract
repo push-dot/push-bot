@@ -19,6 +19,7 @@ component MeScreens
     section: string
     theme: string
     pickTheme: action
+    active: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "plan"
@@ -42,4 +43,4 @@ component MeScreens
       else if route == "terms"
         TermsDocument(kind=section, close=back)
       else
-        MeHome()
+        MeHome(active=active)

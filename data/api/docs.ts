@@ -1,4 +1,4 @@
-import type { CopySource, CopyVersion, ProfileDraftWire } from '../../domain/docs'
+import { avatarSrc, type CopySource, type CopyVersion, type ProfileDraftWire } from '../../domain/docs'
 import { DomainError } from '../../domain/errors'
 import type { ApiClient } from './client'
 
@@ -33,7 +33,10 @@ export const createDocsApi = (api: ApiClient) => {
     convert: (id: string) => api.post<ProfileConversion>(`documents/${encode(id)}/profile`, { body: {} }),
     /** push-be `GET ai/jobs/:id`: only its status matters here. */
     job: (id: string) => api.get<{ status: string }>(`ai/jobs/${encode(id)}`),
-    me: () => api.get<{ displayName: string; headline: string }>('me/profile'),
+    me: () =>
+      api.get<{ displayName: string; headline: string; avatarUrl?: string | null; jobCategory?: string | null; tenureYears?: number | null }>('me/profile'),
+    /** An avatar address on the API origin, or ''. */
+    avatarOf: (url: string | null | undefined) => avatarSrc(url, api.urlOf('')),
     /** push-be `GET applications/:id`: the posting (`jobId`) a Push document was made for. */
     application: (id: string) => api.get<{ jobId: string }>(`applications/${encode(id)}`),
     setBase: (id: string) => api.post<{ documentId: string }>(`documents/${encode(id)}/base-profile`, { body: {} }),

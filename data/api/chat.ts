@@ -22,13 +22,15 @@ export const clearChat = (api: ApiClient, botId: string) => api.delete(botPath(b
 
 export const cancelRun = (api: ApiClient, botId: string) => api.post<CancelResult>(botPath(botId, 'stream/cancel'))
 
-const streamHeaders = (token: string | null, key: string | null): Record<string, string> => ({
+const streamHeaders = (token: string | null, send: { key: string | null } | null): Record<string, string> => ({
   Accept: 'text/event-stream',
   'X-Client-App': CLIENT_APP,
   ...FRAMES,
   // The server does not require a key on `.../stream`, but enqueues one job per key: only a transport resend of this very
   // request is deduplicated. The app makes a new key per send, so sending again starts a new run.
-  ...(key ? { 'Content-Type': 'application/json', [IDEMPOTENCY_KEY]: key } : {}),
+  // A body is JSON whether or not it carries a key; the key is its own header.
+  ...(send ? { 'Content-Type': 'application/json' } : {}),
+  ...(send?.key ? { [IDEMPOTENCY_KEY]: send.key } : {}),
   ...(token ? { Authorization: `Bearer ${token}` } : {}),
 })
 
@@ -36,7 +38,7 @@ const streamHeaders = (token: string | null, key: string | null): Record<string,
 // renews the token first (freshToken, or renewToken after a 401).
 export const sendRequest = (api: ApiClient, botId: string, body: SendBody, token: string | null): StreamRequest => ({
   url: api.urlOf(botPath(botId, 'messages/stream')),
-  init: { method: 'POST', headers: streamHeaders(token, api.newKey()), body: JSON.stringify(body) },
+  init: { method: 'POST', headers: streamHeaders(token, { key: api.newKey() }), body: JSON.stringify(body) },
 })
 
 export const followRequest = (api: ApiClient, botId: string, after: number | null, token: string | null): StreamRequest => {

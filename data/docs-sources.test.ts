@@ -43,7 +43,7 @@ describe('docView', () => {
           : path.startsWith('/documents/d1/versions')
             ? json(200, { data: [{ content }] })
             : path === '/me/profile'
-              ? json(200, { data: { displayName: '김서준', headline: '서버 개발자' } })
+              ? json(200, { data: { displayName: '김서준', headline: '서버 개발자', avatarUrl: '/files/me.png', jobCategory: 'dev', tenureYears: 3 } })
               : json(200, { data: { status } }),
       ).docs
     expect(await sources.docView(run('RUNNING'), 'document', 'd1', 'j1')).toMatchObject({
@@ -51,6 +51,8 @@ describe('docView', () => {
       hasPosting: true,
       making: true,
       name: '김서준',
+      avatar: 'https://api.test/files/me.png',
+      jobLine: '개발 · 3년차',
       headline: '서버 개발자',
       intro: '백엔드 개발자예요',
       careers: [{ company: '모아페이', role: '백엔드', period: '2021년 3월 – 현재', description: '결제', ended: false }],
