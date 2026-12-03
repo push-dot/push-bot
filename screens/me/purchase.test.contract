@@ -62,7 +62,7 @@ test "any other refusal is the plain failure"
   clock settle
   expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
 
-test "a Stripe subscriber's store purchase is refused for good: the alert says to ask App Store for a refund"
+test "ALREADY_SUBSCRIBED for a plan push-be did not apply keeps the purchase and says it failed"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "ALREADY_SUBSCRIBED", "message": "already subscribed"}}
   at "/me/plan"
@@ -70,29 +70,28 @@ test "a Stripe subscriber's store purchase is refused for good: the alert says t
   tap "plan-upgrade"
   clock data
   clock settle
-  expect text "plan-upgrade-alert-text" == "Push에서 이미 구독하고 있어서 이번 결제는 반영하지 않았어요. App Store에서 환불을 요청할 수 있어요."
+  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
+  expect text "plan-badge-FREE" == "지금 쓰는 중"
 
-test "the tabs open without waiting for the session's purchase recovery, and a refused charge it found is told"
-  answer source meRecover with {"notice": "Push에서 이미 구독하고 있어서 이번 결제는 반영하지 않았어요. App Store에서 환불을 요청할 수 있어요."}
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+test "ALREADY_SUBSCRIBED for the plan billing already holds from push-bot is finished quietly"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "ALREADY_SUBSCRIBED", "message": "already subscribed"}}
+  at "/me/plan"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  tap "plan-PRO"
   clock data
   clock settle
-  expect tree has "tab-me"
-  expect text "purchase-recovery-alert-text" == "Push에서 이미 구독하고 있어서 이번 결제는 반영하지 않았어요. App Store에서 환불을 요청할 수 있어요."
-  tap "purchase-recovery-alert-close"
-  clock settle
-  tap "tab-me"
-  clock data
-  expect state nav.tab == "me"
+  expect text "plan-PRO-alert-text" == ""
+  expect text "plan-badge-PRO" == "지금 쓰는 중"
 
-test "a purchase recovery that fails leaves the tabs working and says nothing"
+test "a purchase recovery that fails leaves the tabs working"
   fail source meRecover
   clock data
   clock settle
   tap "tab-me"
   clock data
   expect state nav.tab == "me"
-  expect text "purchase-recovery-alert-text" == ""
 
 test "closed payments keep the buttons, and a press says so without buying (fo-mobile usePaidAction)"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": false}}

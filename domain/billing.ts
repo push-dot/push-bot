@@ -21,7 +21,6 @@ export const BILLING_COPY = {
   closed: '지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.',
   otherAccount: '다른 계정에 연결된 구독이에요. 그 계정으로 로그인해 주세요.',
   deferredPro: '다음 결제일부터 PRO로 바뀌어요.',
-  refund: 'Push에서 이미 구독하고 있어서 이번 결제는 반영하지 않았어요. App Store에서 환불을 요청할 수 있어요.',
 } as const
 
 export const PLAN_COPY = {
@@ -109,27 +108,39 @@ export const planView = (b: BillingSource): PlanView => {
 const VERIFY_ERROR_TEXT: Readonly<Record<string, string>> = {
   PAYMENTS_DISABLED: BILLING_COPY.closed,
   CONFLICT: BILLING_COPY.otherAccount,
-  ALREADY_SUBSCRIBED: BILLING_COPY.refund,
 }
 
 /** fo-mobile verifyFailedMessage: why POST billing/iap/verify refused a purchase. */
 export const verifyFailureText = (error: unknown) =>
   error instanceof DomainError ? (VERIFY_ERROR_TEXT[error.failure.code] ?? BILLING_COPY.failed) : BILLING_COPY.failed
 
+/** push-be verifyIap's refusal of a purchase that is itself void: expired, REPLACED, or a sandbox one it does not take. */
+const INVALID_PURCHASE = 'purchase is not valid'
+
 /**
- * push-be refusals that no later verify changes (billing.ts verifyIap): a Stripe subscriber's store plan
- * (409 ALREADY_SUBSCRIBED), another account's purchase (409 CONFLICT), an expired, REPLACED or sandbox one (400 "purchase
- * is not valid"). The transaction is finished so the store stops delivering it. An unknown product (400 on `productId`)
- * is push-be's configuration, not the purchase, so it is verified again later.
+ * What a refused verify means for the transaction (push-be develop verifyIap). `final`: no later verify changes it, so
+ * it is finished and stops coming back. `subscribed`: 409 ALREADY_SUBSCRIBED, which push-be also answers to a renewal it
+ * already applied, so the settle reads billing before it decides. `retry`: everything else stays unfinished, so a
+ * server-side fault (a request field, a signature or root certificate, a product or bundle setting) never costs a paid
+ * purchase. A top-up is never final on `purchase is not valid`: push-be answers that to a missing bundle setting too, and
+ * consuming one cannot be undone, while a finished plan stays in the store for a restore.
  */
-export const refusedForGood = (error: unknown) => {
-  if (!(error instanceof DomainError)) return false
-  const { code, details } = error.failure
-  return code === 'ALREADY_SUBSCRIBED' || code === 'CONFLICT' || (code === 'VALIDATION_ERROR' && details?.field !== 'productId')
+export type Refusal = 'final' | 'subscribed' | 'retry'
+
+export const refusalOf = (error: unknown, itemId: string): Refusal => {
+  if (!(error instanceof DomainError)) return 'retry'
+  const { code, details, message } = error.failure
+  if (code === 'CONFLICT') return 'final'
+  if (code === 'ALREADY_SUBSCRIBED') return 'subscribed'
+  const invalid = code === 'VALIDATION_ERROR' && details === null && message === INVALID_PURCHASE
+  return invalid && !isConsumable(itemId) ? 'final' : 'retry'
 }
 
-/** What a quiet settle (the session start) says about a finished refusal: only a charge push-be did not apply. */
-export const quietNotice = (error: unknown) => (error instanceof DomainError && error.failure.code === 'ALREADY_SUBSCRIBED' ? BILLING_COPY.refund : '')
+const PLAN_OF_PRODUCT: Readonly<Record<string, PlanKey>> = { [PRODUCTS.PRO]: 'PRO', [PRODUCTS.ULTRA]: 'ULTRA' }
+
+/** Billing already holds this plan from push-bot's own App Store subscription: the purchase is applied. */
+export const reflects = (b: BillingSource, itemId: string) =>
+  b.source === 'APP_STORE' && b.sourceBundleId === BOT_BUNDLE_ID && PLAN_OF_PRODUCT[itemId] !== undefined && b.plan === PLAN_OF_PRODUCT[itemId]
 
 /** A downgrade to PRO in the same App Store group starts at the next renewal. */
 export const deferredNotice = (itemId: string, plan: string) => (itemId === PRODUCTS.PRO && plan === 'ULTRA' ? BILLING_COPY.deferredPro : '')

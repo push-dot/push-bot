@@ -1,4 +1,4 @@
-import { BILLING_COPY, isConsumable, quietNotice, refusedForGood, type StoreItem, type VerifyBody, verifyBody, verifyFailureText } from '../domain/billing'
+import { BILLING_COPY, isConsumable, refusalOf, type StoreItem, type VerifyBody, verifyBody, verifyFailureText } from '../domain/billing'
 
 /** The store as the settle loop reads it: @exact/purchases on iOS (data/exact-store.ts), the fake one on the web host. */
 export type StorePort = {
@@ -10,20 +10,21 @@ export type StorePort = {
   finish: (item: StoreItem) => Promise<void>
 }
 
-/** `notice`: what to tell the person even when nobody pressed a button (a refused charge to refund). */
-export type Settled = { ok: boolean; error: string; notice: string; settled: string[] }
+export type Settled = { ok: boolean; error: string; settled: string[] }
 
 const byToken = (items: StoreItem[]) => [...new Map(items.map((i) => [i.purchaseToken, i])).values()]
 
 /**
  * fo-mobile settlePurchase/settleRestored: each delivered transaction goes to POST billing/iap/verify, then is finished.
  * A refusal that may pass later stays unfinished, so Apple delivers it again at the next launch and the next settle
- * tries again; one refused for good (refusedForGood) is finished too, so it stops coming back.
+ * tries again; one refused for good (refusalOf `final`) is finished too, so it stops coming back. A 409
+ * ALREADY_SUBSCRIBED is finished quietly only when billing already holds that plan from this app (`applied`); otherwise
+ * it stays unfinished with the plain failure, so a wrong guess never keeps a payment without its plan.
  * One settle runs at a time. One asked for meanwhile gets the running one's answer, and the running one reads the
  * store again before it answers, so a purchase made meanwhile is verified first. The later caller only awaits: Exact
  * refuses a native call continued from another answer's promise.
  */
-export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) => {
+export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>, applied: (itemId: string) => Promise<boolean>) => {
   let running: Promise<Settled> | null = null
   let again: 'queue' | 'restore' | null = null
 
@@ -33,7 +34,6 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) =>
     const settled: string[] = []
     const dropped: string[] = []
     let error = ''
-    let notice = ''
     let items = await read(store, restore)
     for (;;) {
       for (const item of items) {
@@ -48,14 +48,19 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) =>
           await store.finish(item)
           settled.push(item.purchaseToken)
         } catch (e) {
+          const refusal = refusalOf(e, item.itemId)
+          if (refusal === 'subscribed' && (await applied(item.itemId).catch(() => false))) {
+            await store.finish(item)
+            settled.push(item.purchaseToken)
+            continue
+          }
           error ||= verifyFailureText(e)
-          if (!refusedForGood(e)) continue
-          notice ||= quietNotice(e)
+          if (refusal !== 'final') continue
           dropped.push(item.purchaseToken)
           await store.finish(item).catch(() => undefined)
         }
       }
-      if (!again) return { ok: error === '', error, notice, settled }
+      if (!again) return { ok: error === '', error, settled }
       const more = again === 'restore'
       again = null
       items = await read(store, more)
@@ -76,24 +81,20 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>) =>
 
 /**
  * fo-mobile useRecoverPurchases: once per session, the transactions left unverified (the app quit before verify, a
- * verify that failed, an approved Ask to Buy) are settled quietly; it answers only the settle's `notice`. A settle that
- * throws (no store status) tries again at the next call; signing in or out starts a new session.
+ * verify that failed, an approved Ask to Buy) are settled quietly. A settle that throws (no store status) tries again
+ * at the next call; signing in or out starts a new session.
  */
-export const createRecovery = (settle: () => Promise<Pick<Settled, 'notice'>>, onSignInOrOut: (listener: () => void) => unknown) => {
+export const createRecovery = (settle: () => Promise<unknown>, onSignInOrOut: (listener: () => void) => unknown) => {
   let done = false
   onSignInOrOut(() => {
     done = false
   })
   return async () => {
-    if (done) return ''
+    if (done) return
     done = true
-    return settle().then(
-      (r) => r.notice,
-      () => {
-        done = false
-        return ''
-      },
-    )
+    await settle().catch(() => {
+      done = false
+    })
   }
 }
 

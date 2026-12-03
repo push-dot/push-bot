@@ -186,8 +186,8 @@ test "a table in the legal text is drawn as a table"
 
 // The tabs open on access alone: the session's purchase recovery (screens/me PurchaseRecovery) verifies what the
 // store left in its own send. Here a purchase left unverified by one session is verified by the next one's recovery
-// against a push-be that answers after 30 s, and the tabs are there long before.
-test "signing in opens the tabs before the purchase recovery's verify answers, then tells a refused charge"
+// against a push-be that answers after 30 s, and the tabs are there at once.
+test "signing in opens the tabs while the purchase recovery's verify is still out"
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
   answer source meSettings with {"loaded": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -226,7 +226,7 @@ test "signing in opens the tabs before the purchase recovery's verify answers, t
   clock data
   clock settle
   expect tree has "title-signed-out"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "ALREADY_SUBSCRIBED", "message": "already subscribed"}} after 30000
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": "2027-01-03T00:00:00Z"}} after 30000
   tap "start-phone"
   type "phone-input" "01012345678"
   tap "send-code"
@@ -236,8 +236,3 @@ test "signing in opens the tabs before the purchase recovery's verify answers, t
   clock data
   expect tree has "new-bot"
   expect tree missing "title-otp"
-  expect text "purchase-recovery-alert-text" == ""
-  clock +30000
-  clock data
-  clock settle
-  expect text "purchase-recovery-alert-text" == "Push에서 이미 구독하고 있어서 이번 결제는 반영하지 않았어요. App Store에서 환불을 요청할 수 있어요."

@@ -21,20 +21,22 @@ const storeOf = (unfinished: StoreItem[], owned: StoreItem[] = []) => {
   return { port, finished }
 }
 
-const refusal = (status: number, code: string, details: Record<string, unknown> | null = null) =>
-  new DomainError({ kind: status === 409 ? 'conflict' : status === 400 ? 'invalid' : 'server', status, code, message: 'x', details })
+const never = async () => false
+
+const refusal = (status: number, code: string, details: Record<string, unknown> | null = null, message = 'x') =>
+  new DomainError({ kind: status === 409 ? 'conflict' : status === 400 ? 'invalid' : 'server', status, code, message, details })
 
 describe('createSettler', () => {
   test('verifies each delivered transaction with its signedTransaction, then finishes it', async () => {
     const sent: VerifyBody[] = []
     const { port, finished } = storeOf([item(PRODUCTS.ULTRA, 't1'), item(PRODUCTS.TOPUP, 't2')])
-    const r = await createSettler(async (b) => void sent.push(b))(port, false)
+    const r = await createSettler(async (b) => void sent.push(b), never)(port, false)
     expect(sent).toEqual([
       { platform: 'APP_STORE', productId: PRODUCTS.ULTRA, signedTransaction: 'jws-t1' },
       { platform: 'APP_STORE', productId: PRODUCTS.TOPUP, signedTransaction: 'jws-t2' },
     ])
     expect(finished).toEqual(['t1', 't2'])
-    expect(r).toEqual({ ok: true, error: '', notice: '', settled: ['t1', 't2'] })
+    expect(r).toEqual({ ok: true, error: '', settled: ['t1', 't2'] })
   })
 
   test('a refusal that may pass later leaves the transaction unfinished and says why', async () => {
@@ -42,23 +44,76 @@ describe('createSettler', () => {
     const refusals = [refusal(503, 'PAYMENTS_DISABLED'), refusal(400, 'VALIDATION_ERROR', { field: 'productId' })]
     const r = await createSettler(async () => {
       throw refusals.shift()
-    })(port, false)
+    }, never)(port, false)
     expect(finished).toEqual([])
-    expect(r).toEqual({ ok: false, error: BILLING_COPY.closed, notice: '', settled: [] })
+    expect(r).toEqual({ ok: false, error: BILLING_COPY.closed, settled: [] })
   })
 
   test.each([
-    ['another account', refusal(409, 'CONFLICT'), BILLING_COPY.otherAccount, ''],
-    ['an expired or replaced purchase', refusal(400, 'VALIDATION_ERROR'), BILLING_COPY.failed, ''],
-    ['a Stripe subscriber', refusal(409, 'ALREADY_SUBSCRIBED'), BILLING_COPY.refund, BILLING_COPY.refund],
-  ])('a refusal for good (%s) finishes the transaction, so it stops coming back, and says why', async (_, error, text, notice) => {
+    ['another account', refusal(409, 'CONFLICT'), BILLING_COPY.otherAccount],
+    ['an expired, replaced or sandbox plan', refusal(400, 'VALIDATION_ERROR', null, 'purchase is not valid'), BILLING_COPY.failed],
+  ])('a refusal for good (%s) finishes the transaction, so it stops coming back, and says why', async (_, error, text) => {
     const { port, finished } = storeOf([item(PRODUCTS.PRO, 't1')])
     const settle = createSettler(async () => {
       throw error
-    })
-    expect(await settle(port, false)).toEqual({ ok: false, error: text, notice, settled: [] })
+    }, never)
+    expect(await settle(port, false)).toEqual({ ok: false, error: text, settled: [] })
     expect(finished).toEqual(['t1'])
-    expect(await settle(port, false)).toEqual({ ok: true, error: '', notice: '', settled: [] })
+    expect(await settle(port, false)).toEqual({ ok: true, error: '', settled: [] })
+  })
+
+  test.each([
+    ['a request field', refusal(400, 'VALIDATION_ERROR', { field: 'signedTransaction' }), PRODUCTS.PRO],
+    ['the platform field', refusal(400, 'VALIDATION_ERROR', { field: 'platform' }), PRODUCTS.PRO],
+    [
+      'a signature or root certificate setting',
+      new DomainError({ kind: 'invalid', status: 400, code: 'VALIDATION_ERROR', message: 'invalid webhook signature', details: null }),
+      PRODUCTS.PRO,
+    ],
+    [
+      'a store payload',
+      new DomainError({ kind: 'invalid', status: 400, code: 'VALIDATION_ERROR', message: 'invalid store payload', details: null }),
+      PRODUCTS.ULTRA,
+    ],
+    ['a top-up refused as not valid (a bundle setting answers the same)', refusal(400, 'VALIDATION_ERROR', null, 'purchase is not valid'), PRODUCTS.TOPUP],
+    ['a store outage', refusal(502, 'PROVIDER_ERROR'), PRODUCTS.PRO],
+    ['a missing configuration', refusal(503, 'NOT_CONFIGURED'), PRODUCTS.TOPUP],
+  ])('a server-side refusal (%s) stays unfinished for the next settle', async (_, error, itemId) => {
+    const { port, finished } = storeOf([item(itemId, 't1')])
+    const r = await createSettler(async () => {
+      throw error
+    }, never)(port, false)
+    expect(r).toEqual({ ok: false, error: BILLING_COPY.failed, settled: [] })
+    expect(finished).toEqual([])
+  })
+
+  test('ALREADY_SUBSCRIBED for a plan billing already holds from this app is finished quietly', async () => {
+    const asked: string[] = []
+    const { port, finished } = storeOf([item(PRODUCTS.ULTRA, 't1')])
+    const r = await createSettler(
+      async () => {
+        throw refusal(409, 'ALREADY_SUBSCRIBED')
+      },
+      async (itemId) => {
+        asked.push(itemId)
+        return true
+      },
+    )(port, false)
+    expect(asked).toEqual([PRODUCTS.ULTRA])
+    expect(r).toEqual({ ok: true, error: '', settled: ['t1'] })
+    expect(finished).toEqual(['t1'])
+  })
+
+  test.each([
+    ['billing holds another plan', async () => false],
+    ['billing cannot be read', async () => Promise.reject(new Error('offline'))],
+  ])('ALREADY_SUBSCRIBED when %s stays unfinished with the plain failure', async (_, applied) => {
+    const { port, finished } = storeOf([item(PRODUCTS.ULTRA, 't1')])
+    const r = await createSettler(async () => {
+      throw refusal(409, 'ALREADY_SUBSCRIBED')
+    }, applied)(port, false)
+    expect(r).toEqual({ ok: false, error: BILLING_COPY.failed, settled: [] })
+    expect(finished).toEqual([])
   })
 
   test('a restore re-reading what the person holds does not verify a purchase refused for good twice', async () => {
@@ -70,7 +125,7 @@ describe('createSettler', () => {
       calls += 1
       if (calls === 1) await new Promise<void>((r) => (release = r))
       throw refusal(409, 'CONFLICT')
-    })
+    }, never)
     const first = settle(port, true)
     await Bun.sleep(0)
     const second = settle(port, true)
@@ -83,7 +138,7 @@ describe('createSettler', () => {
   test('a pending purchase waits, and one without a signedTransaction is not sent', async () => {
     const sent: VerifyBody[] = []
     const { port } = storeOf([item(PRODUCTS.PRO, 't1', { purchased: false }), item(PRODUCTS.PRO, 't2', { jws: null })])
-    const r = await createSettler(async (b) => void sent.push(b))(port, false)
+    const r = await createSettler(async (b) => void sent.push(b), never)(port, false)
     expect(sent).toEqual([])
     expect(r.ok).toBe(false)
     expect(r.error).toBe(BILLING_COPY.failed)
@@ -93,7 +148,7 @@ describe('createSettler', () => {
     const sent: string[] = []
     const held = item(PRODUCTS.PRO, 't1')
     const { port } = storeOf([held, item(PRODUCTS.TOPUP, 't2')], [held])
-    await createSettler(async (b) => void sent.push(b.signedTransaction))(port, true)
+    await createSettler(async (b) => void sent.push(b.signedTransaction), never)(port, true)
     expect(sent).toEqual(['jws-t1', 'jws-t2'])
   })
 
@@ -105,7 +160,7 @@ describe('createSettler', () => {
     const settle = createSettler(async (b) => {
       sent.push(b.signedTransaction)
       if (sent.length === 1) await new Promise<void>((r) => (release = r))
-    })
+    }, never)
     const first = settle(port, false)
     await Bun.sleep(0)
     queue.push(item(PRODUCTS.TOPUP, 't2'))
@@ -117,7 +172,7 @@ describe('createSettler', () => {
     await Bun.sleep(0)
     expect(answered).toBe(false)
     release()
-    expect(await second).toEqual({ ok: true, error: '', notice: '', settled: ['t1', 't2'] })
+    expect(await second).toEqual({ ok: true, error: '', settled: ['t1', 't2'] })
     expect(await first).toEqual(await second)
     expect(sent).toEqual(['jws-t1', 'jws-t2'])
     expect(finished).toEqual(['t1', 't2'])
@@ -132,13 +187,13 @@ describe('createSettler', () => {
       calls += 1
       if (calls === 1) await new Promise<void>((r) => (release = r))
       else throw new DomainError({ kind: 'server', status: 503, code: 'PAYMENTS_DISABLED', message: 'x', details: null })
-    })
+    }, never)
     const first = settle(port, false)
     await Bun.sleep(0)
     queue.push(item(PRODUCTS.TOPUP, 't2'))
     const second = settle(port, false)
     release()
-    expect(await second).toEqual({ ok: false, error: BILLING_COPY.closed, notice: '', settled: ['t1'] })
+    expect(await second).toEqual({ ok: false, error: BILLING_COPY.closed, settled: ['t1'] })
     expect(await first).toEqual(await second)
     expect(finished).toEqual(['t1'])
   })
@@ -151,7 +206,7 @@ describe('createSettler', () => {
     const settle = createSettler(async (b) => {
       sent.push(b.signedTransaction)
       if (sent.length === 1) await new Promise<void>((r) => (release = r))
-    })
+    }, never)
     void settle(port, false)
     await Bun.sleep(0)
     const restored = settle(port, true)
@@ -164,7 +219,7 @@ describe('createSettler', () => {
     const { port } = storeOf([item(PRODUCTS.PRO, 't1')])
     const settle = createSettler(async () => {
       throw new Error('offline')
-    })
+    }, never)
     expect((await settle(port, false)).ok).toBe(false)
     expect((await settle(port, false)).error).toBe(BILLING_COPY.failed)
   })
@@ -179,14 +234,13 @@ describe('createRecovery', () => {
       async () => {
         runs += 1
         if (fail) throw new Error('no store status')
-        return { notice: BILLING_COPY.refund }
       },
       (listener) => (changed = listener),
     )
-    expect(await recover()).toBe('')
+    await recover()
     fail = false
-    expect(await recover()).toBe(BILLING_COPY.refund)
-    expect(await recover()).toBe('')
+    await recover()
+    await recover()
     expect(runs).toBe(2)
     changed()
     await recover()

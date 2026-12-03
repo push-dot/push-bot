@@ -1,4 +1,5 @@
 import { purchasesStatus } from '@exact/purchases'
+import { reflects } from '../domain/billing'
 import type { SecretStore } from './auth/session-store'
 import { exactStore } from './exact-store'
 import { createFakeStore, createRecovery, createSettler, type Settled } from './purchases'
@@ -19,13 +20,13 @@ export const fakeBuy = async (itemId: string) => {
 
 export const settle = async (store: SecretStore, restore: boolean): Promise<Settled> => {
   const me = servicesFor(store).me
-  settler ??= createSettler(me.verifyPurchase)
+  settler ??= createSettler(me.verifyPurchase, async (itemId) => reflects(await me.billing(), itemId))
   return settler(await storeNow(), restore)
 }
 
-let recovery: (() => Promise<string>) | null = null
+let recovery: (() => Promise<void>) | null = null
 
-/** Settles unverified transactions once per session, after the tabs open; answers what to tell the person, or "". */
+/** Settles unverified transactions once per session, after the tabs open. */
 export const recoverPurchases = (store: SecretStore) => {
   recovery ??= createRecovery(() => settle(store, false), servicesFor(store).sessions.onSignInOrOut)
   return recovery()

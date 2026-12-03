@@ -123,7 +123,10 @@ export const meSources = {
       return { ok: false, error: BILLING_COPY.failed }
     }
   },
-  meRecover: async (_args, store) => ({ notice: await recoverPurchases(store) }),
+  meRecover: async (_args, store) => {
+    await recoverPurchases(store)
+    return OK
+  },
   meSettle: async ([restore, itemId, plan], store) => {
     try {
       const r = await settle(store, restore)
