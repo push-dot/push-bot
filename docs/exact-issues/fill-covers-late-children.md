@@ -1,6 +1,6 @@
 # Exact iOS: 나중에 붙은 자식이 박스 배경 아래로 들어가요
 
-M0 게이트 G8(iOS에서 스트리밍 답의 말풍선 글이 안 그려짐)의 원인이에요. 마크다운, 스트리밍 속도, 텍스트 래스터와는 상관없어요. **배경을 따로 그리는 박스에 자식이 나중에 붙으면, 그 자식이 배경 레이어 아래로 들어가요.**
+M0 게이트 G8(iOS에서 스트리밍 답의 말풍선 글이 안 그려짐)의 원인이에요. 마크다운, 스트리밍 속도, 텍스트 래스터와는 상관없어요. **배경을 자기 sublayer로 그리는 박스에, 그 sublayer가 생긴 뒤 자식이 앞자리(빈 박스의 첫 자식, 맨 앞 끼워 넣기)로 붙으면 그 자식이 배경 아래로 들어가요.**
 
 | 항목 | 값 |
 |---|---|
@@ -12,10 +12,13 @@ M0 게이트 G8(iOS에서 스트리밍 답의 말풍선 글이 안 그려짐)의
 
 ## 무엇이 깨지는지
 
-1. 모서리 반경이 둘 이상인 박스(`border-radius=20 border-bottom-left-radius=6`)는 배경을 자기 레이어에 칠하지 않아요. 배경만 담은 sublayer(`boxFill`, `BoxCornersIOS.swift` `applyCornerFill`)를 만들어 `insertBoxSublayer` 로 맨 아래에 넣어요.
+1. 어떤 박스는 배경을 자기 레이어에 칠하지 않고, 배경만 담은 sublayer를 만들어 맨 아래에 넣어요. 소스에서 확인한 경우예요.
+   - 모서리 반경이 둘 이상 + 배경(`border-radius=20 border-bottom-left-radius=6`): `boxFill`(`BoxCornersIOS.swift` `applyCornerFill`, `insertBoxSublayer`). 시뮬레이터로 확인했어요.
+   - 불투명 배경 + 바깥 `box-shadow` + 테두리 없음(반경 하나여도): `BoxLayerIOS.swift` 가 `cover` 를 만들고 `ShadowCaster` 가 배경을 자기 sublayer로 다시 칠해요(`BoxShadow.swift:111-118`). caster는 `insertSublayer(caster, at: 0)`(`BoxShadow.swift:344`)로 들어가요. 소스로만 확인했어요.
+   - 그라디언트·`background-image`(`boxGradient`, `boxPattern`), 이미지(`imageLayer`): 같은 `insertBoxSublayer` 경로예요. 소스로만 확인했어요.
 2. 자식 뷰는 `PresenterIOS.swift` `placeChildren` 이 `container.insertSubview(child, at: i)` 로 넣어요. `i` 는 **서브뷰** 순서예요.
-3. UIKit은 이 `i` 를 **sublayer** 순서로 써요. sublayer에는 뷰가 아닌 `boxFill` 도 있어서 순서가 하나씩 밀려요. 배경이 이미 있는 박스에 자식을 넣으면 자식은 매번 `boxFill` 바로 아래로 들어가고, 배경이 맨 위에 남아요.
-4. 배경이 불투명하면 자식이 하나도 안 보여요. 크기 계산과 접근성 트리는 정상이라 말풍선 높이는 글만큼 커지고, VoiceOver는 글을 읽어요.
+3. UIKit은 이 `i` 를 **sublayer** 순서로 써요. sublayer에는 뷰가 아닌 배경 레이어도 있어서 순서가 밀려요. 그래서 `i` 가 배경 레이어 수보다 작을 때, 곧 빈 채로 만들어진 박스에 첫 자식이 붙거나 맨 앞에 끼워질 때 그 자식이 배경 아래로 들어가요. 빈 박스로 시작하면 그 뒤 맨 뒤에 붙는 자식도 하나씩 배경 바로 아래로 들어가서, 배경이 맨 위에 남아요. 자식과 함께 만들어진 박스는 배경이 0번이라 나중에 맨 뒤에 붙는 자식(`i ≥ 1`)은 배경 위에 들어가요(보이지만 형제 레이어 순서는 바뀌어요).
+4. 배경이 불투명하면 배경 뒤에 추가된 자식이 안 보여요. 크기 계산과 접근성 트리는 정상이라 말풍선 높이는 글만큼 커지고, VoiceOver는 글을 읽어요.
 
 말풍선이 한 번에 만들어지면 자식이 먼저 들어가고 배경이 나중에 0번에 깔려서 정상으로 보여요. 스트리밍에서는 첫 토큰(`## `)이 블록을 만들지 않아 빈 말풍선이 먼저 생기고, 그 뒤 블록이 하나씩 붙어서 모두 배경 아래로 들어가요.
 
@@ -46,7 +49,7 @@ ORDER #240: #244,#247,#253,#302,#335,FILL
 1. `markup="markdown"` 텍스트 하나를 3글자씩 50ms로 늘리는 앱: 보여요. 마크다운 렌더러는 원인이 아니에요.
 2. push-bot의 `splitBotText` 와 블록 뷰를 그대로 옮긴 앱(반경 하나, 반투명 배경): 보여요.
 3. push-bot에서 재현(로컬 push-be + 게이트 프록시)하고 Exact 사본에 로그를 넣었어요. 래스터는 매번 만들어지고 마스크에 잉크가 있고 뷰·frame·tint·alpha도 정상이었어요. 그래서 레이어 순서를 봤고, 배경 레이어가 맨 위에 있었어요.
-4. 재현 앱: 반경 둘 + 불투명 배경 박스에 300ms마다 줄을 하나씩 붙여요. 반경 하나인 박스는 보이고 반경 둘인 박스만 비어요. 반투명 배경(`-exact-fill`)이면 글이 비쳐 보여서 재현되지 않아요.
+4. 재현 앱: 반경 둘 + 불투명 배경 박스에 300ms마다 줄을 하나씩 붙여요. 그림자 없는 반경 하나 박스(배경이 박스 자기 레이어)는 보이고 반경 둘인 박스만 비어요. 반투명 배경(`-exact-fill`)이면 글이 비쳐 보여서 재현되지 않아요.
 
 | 재현 앱, Exact 그대로 | 재현 앱, 패치 적용 |
 |---|---|
@@ -77,7 +80,20 @@ Exact가 고쳐질 때까지 `BotBubble` 은 블록·되돌리기·출처를 칠
 |---|---|
 | <img src="fill-covers-late-children/05-pushbot-workaround.jpg" width="200"> | <img src="fill-covers-late-children/06-pushbot-workaround-resumed.jpg" width="200"> |
 
-같은 조건(반경 둘 + 배경 + 나중에 붙는 자식)인 곳은 push-bot에서 `BotBubble` 뿐이에요. 사용자 말풍선, 안내 말풍선, 서류 받기 말풍선, 파일 카드는 자식이 말풍선과 함께 만들어지고 바뀌지 않아요.
+### 같은 조건 전수 조사
+
+기준은 배경을 sublayer로 그리는 박스(반경 둘 + 배경, 불투명 배경 + 바깥 그림자 + 테두리 없음, 그라디언트·이미지) **그리고** 만들어진 뒤 빈 상태나 맨 앞에서 자식이 붙는 경우예요. push-bot 비테스트 `.contract` 전부를 봤어요.
+
+| 뷰 | 배경 레이어 | 늦게 붙는 자식 | 판단 |
+|---|---|---|---|
+| `bubbles.contract` `BotBubble` | 반경 둘, `current` 면 그림자 | 블록·되돌리기·출처 | 이 우회로 고쳐요 |
+| `bubbles.contract` `UserBubble`(column), 서류 받기, `FileCard` | 반경 둘 | 처음부터 있고 바뀌지 않아요 | 괜찮아요 |
+| `bubbles.contract` 글 말풍선들, `chat.contract` 인사말 | 반경 둘 | `text` 자체(자식 박스 없음) | 괜찮아요 |
+| `toast.contract`, `chat.contract` 첨부 칩 | 불투명 + 그림자 | 고정 | 괜찮아요 |
+| `doc-viewer.contract` `ResumePaper` | 불투명 + 그림자 | 0번 자식이 늘 있어 `i ≥ 1` | 가려지지 않아요 |
+| 유리 버튼·컴포저·칩(`backgroundMaterial="glass"`) | 없음(`materialView`) | — | 이 버그는 아니에요 |
+
+`bun run check` 의 `scripts/check-late-children.ts` 가 같은 모양(배경 레이어를 그리는 박스의 첫 자식이 `for`·`if`·`match`)을 찾아 실패시켜요. 한 줄에 쓴 속성만 보고 `class=` 스타일은 보지 않아요(지금 테마의 반경 스타일은 모두 반경 하나예요). 웹 테스트와 `test ios` 스크린샷으로는 이 회귀를 잡을 수 없어서 둔 검사예요.
 
 ## 다시 돌리는 법
 
@@ -106,9 +122,9 @@ expo/exact에 올리지 않았어요. 올릴지는 owner가 정해요.
 >
 > Exact `db0da02` (same code on `main` `1536e3c14`), iOS 26.5 simulator, Xcode 27.2.
 >
-> A box with corners of two radii and an opaque background paints its fill as a sublayer of its own (`applyCornerFill`, inserted at the bottom by `insertBoxSublayer`). `Presenter.placeChildren` then places child views with `container.insertSubview(child, at: i)`, where `i` is a subview index. UIKit applies that index to the layer's sublayers, which also hold the fill, so each child placed after the fill exists lands just below it. The fill ends on top and the children are hidden. Layout and accessibility are unaffected, and agent/test screenshots (`Capture`) still show the text, so tests pass.
+> Some boxes paint their background as a sublayer of their own at the bottom: corners of two radii with a background (`applyCornerFill` via `insertBoxSublayer`, seen on the simulator), and, from reading the source, an opaque background under an outer `box-shadow` with no border (the `ShadowCaster` repaints the fill, `BoxShadow.swift:111-118`, inserted at 0 at `:344`) and gradients or images (`boxGradient`, `boxPattern`, `imageLayer`). `Presenter.placeChildren` then places child views with `container.insertSubview(child, at: i)`, where `i` is a subview index. UIKit applies that index to the layer's sublayers, which also hold the fill, so a child placed at an index below the number of those layers (the first child of a box made empty, or one inserted at the front) lands under them. A box made empty and filled later ends with the fill on top of every child, and an opaque fill hides them. Layout and accessibility are unaffected, and agent/test screenshots (`Capture`) still show the text, so tests pass.
 >
-> Repro (Contract only): two boxes start empty and gain a line every 300 ms. The box with `border-radius=20 border-bottom-left-radius=6` stays blank on iOS; the box with one radius shows four lines. A translucent fill (`-exact-fill`) lets the lines show through.
+> Repro (Contract only): two boxes start empty and gain a line every 300 ms. The box with `border-radius=20 border-bottom-left-radius=6` stays blank on iOS; the box with one radius and no shadow (its fill is its own layer) shows four lines. A translucent fill (`-exact-fill`) lets the lines show through.
 >
 > ```contract
 > component FillRepro

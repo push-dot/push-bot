@@ -9,7 +9,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "bun test",
-    "check": "bun run types && bun run typecheck && bun run lint && bun run test",
+    "check": "bun run types && bun run typecheck && bun run lint && bun scripts/check-late-children.ts && bun run test",
     "contract:sync": "bun scripts/sync-contract.ts",
     "tokens:sync": "bun scripts/sync-tokens.ts",
     "test:web": "bun scripts/exact.ts test web app.test.contract screens/*/*.test.contract components/*/*.test.contract",
