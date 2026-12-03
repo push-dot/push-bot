@@ -402,3 +402,88 @@ test "settings: notifications turned off in the system settings show 알림 설�
   type "notify-notifyOffer" "true"
   clock data
   expect sent subscribePush times == 0
+
+test "the 나 tab's tone row names only the tone, 실행 방식 keeps its name and value"
+  tap "tab-me"
+  clock data
+  expect text "me-tone" == "친근한 말투"
+  expect text "me-access" == "실행 방식자동"
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+  tap "tab-bots"
+  clock data
+  tap "tab-me"
+  clock data
+  expect text "me-tone" == "그대로"
+
+test "every 나 sub screen has a back button that returns to the 나 tab"
+  tap "tab-me"
+  clock data
+  tap "me-usage"
+  clock settle
+  clock data
+  expect text "title-me-usage" == "사용량"
+  tap "me-back"
+  clock settle
+  expect tree has "title-me"
+  tap "me-plan"
+  clock settle
+  clock data
+  tap "me-back"
+  clock settle
+  expect tree has "title-me"
+  tap "me-memories"
+  clock settle
+  clock data
+  tap "me-back"
+  clock settle
+  expect tree has "title-me"
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "me-back"
+  clock settle
+  expect tree has "title-me"
+
+test "the plan header is two lines"
+  tap "tab-me"
+  clock data
+  tap "me-plan"
+  clock settle
+  clock data
+  expect text "plan-header" == "플랜마다\n쓸 수 있는 양이 달라요"
+
+test "settings: the account row names the person and opens the basic profile form"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  expect text "settings-account-name" == "김푸시"
+  expect text "settings-account-login" == "전화번호로 로그인"
+  tap "settings-account"
+  clock settle
+  clock data
+  expect text "title-me-profile-edit" == "기본 정보"
+
+test "settings: without a name the account row is left out instead of showing an empty name"
+  answer source meSettings with {"loaded": true, "name": "", "initial": "", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  expect tree missing "settings-account"
+  expect tree has "settings-profile-public"
+
+test "settings: 프로필 공개 writes profilePublic and a refused write says why"
+  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "settings-profile-public" "false"
+  clock data
+  expect sent meSetNotify.0 == "profilePublic"
+  expect sent meSetNotify.1 == false
+  expect tree has "settings-error"
