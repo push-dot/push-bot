@@ -198,7 +198,7 @@ if (bot) {
     check(Array.isArray(page.data) && typeof page.page === 'object', `shape ${JSON.stringify(page).slice(0, 200)}`)
   })
   await step('POST bots/:id/messages/stream (SSE)', at('data/api/chat.ts', 'export const sendRequest'), async () => {
-    const req = sendRequest(api, botId, { text: '안녕하세요' }, await api.freshToken())
+    const req = sendRequest(api, botId, { text: '안녕하세요' }, await api.freshToken(), api.newKey())
     const { frames, refused, raw } = await readStream(req.url, req.init)
     console.log(`      frames: ${frames.map((f) => f.type).join(', ') || `(none) raw: ${JSON.stringify(raw.slice(0, 300))}`}`)
     check(refused.length === 0, `parseData refused ${refused.length} frame(s): ${refused[0]}`)

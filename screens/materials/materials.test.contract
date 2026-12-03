@@ -167,6 +167,10 @@ test "a detail sheet reads its material and sends it to a chosen Bot"
   clock data
   clock settle
   expect state nav.tab == "bots"
+  expect tree has "chat"
+  // A chat hides the tab bar (fo-mobile): back to Bot home, then the tab.
+  back
+  clock settle
   tap "tab-materials"
   clock settle
   expect tree has "title-materials"

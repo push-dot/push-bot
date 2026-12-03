@@ -11,7 +11,7 @@ const asFrame = (turn: Turn, event: Turn['events'][number]) => ({ ...event, turn
 const replay = (s: ChatState, turn: Turn, live: Live): ChatState => {
   const withUser: ChatState = turn.user?.text ? { ...s, items: [...s.items, { type: 'user', id: turn.user.messageId, text: turn.user.text }] } : s
   const events = turn.id === live?.turnId ? turn.events.filter((e) => e.seq <= live.lastSeq) : turn.events
-  const opened: ChatState = { ...withUser, link: { phase: 'open', turn: turn.id, seq: null, retries: 0 } }
+  const opened: ChatState = { ...withUser, link: { phase: 'open', turn: turn.id, seq: null, retries: 0, resend: false } }
   const streamed = events.filter((e) => e.type !== 'status').reduce((acc, e) => reduce(acc, { type: 'frame', event: asFrame(turn, e) }), opened)
   const spoke = streamed.items.slice(withUser.items.length).some((i) => i.type === 'agentText')
   const played: ChatState =

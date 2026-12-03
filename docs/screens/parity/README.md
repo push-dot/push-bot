@@ -148,9 +148,10 @@ fo-mobile 은 저장소 코드를 읽기만 했고, 캡처 중 `git status` 가 
 | Bot 홈 | 맞췄어요(#39). 행의 상태 점·경고 배지·안 읽음 점·마스코트 표정이 로컬 push-be 실제 실행 상태로 나와요. 목록 아래 폴더 + 검색 알약이 탭 바 위에 늘 보이고, 키보드가 올라오면 키보드 위 8에 붙어요(`light-bot-home-keyboard`). 폴더는 `자료함` 탭을 열어요. 머리 왼쪽 알림 종은 탭 구조 차이라 의도예요. 처음 캡처의 목록이 약 14pt 낮았던 건 머리가 `min-height=60` 에 세로 패딩 8+8 을 더해 76이었기 때문이에요. 이제 fo `bot-home-header.tsx:54-62` 처럼 60(패딩 포함)에 가로 16만이고, 목록이 62 + 60 = 122 에서 시작해요 | - |
 | Bot 홈 (빈 상태) | fo 캡처에는 빈 상태가 없어서 비교 못 했어요(push-bot만 `light-bot-home-empty`) | - |
 | 새 Bot | 맞췄어요. 마스코트 120과 `이름` 이 남은 공간 가운데, 견본 7 + 4(46 칸, 8 간격, 선택 링 44), 검색 칸과 56 높이 만들기 버튼이 아래에 붙어요 | - |
-| 채팅 머리 | fo는 왼쪽 `≡`(Bot 홈), 가운데 알약(마스코트 + 이름)을 누르면 프로필, 오른쪽 `⋯`. push-bot은 왼쪽 뒤로, 알약은 이름만, 프로필은 `⋯` 메뉴 안의 `프로필 보기` | M |
-| 채팅 아래 | fo 채팅은 탭 바가 없고 입력창이 맨 아래. push-bot은 입력창 밑에 4탭 바가 그대로 있어요 | M |
-| 채팅 빠른 시작 | push-bot 빈 대화에 `적합도 보기 · 부족한 점 찾기 · 점수 올리기` 칩이 입력창 위에 가로로 흘러요. fo 캡처는 대화가 있는 상태라 같은 조건이 아니에요 | - |
+| 채팅 머리 | 고쳤어요(`light-chat-thread`). 버튼은 fo처럼 44 글라스 원, 화면 끝에서 16, 내비 막대 높이에 놓이고 `⋯` 는 원 없는 점 세 개예요. 가운데 알약(마스코트 + 이름)을 누르면 프로필이에요. 왼쪽은 탭 구조라 fo의 `≡`(Bot 홈) 대신 뒤로(`‹`)를 두고 모양·크기만 맞췄어요 | - |
+| 채팅 아래 | 고쳤어요. 채팅과 채팅 위 시트에서는 탭 바를 숨겨 입력창이 fo와 같은 자리(맨 아래, 안전 영역 + 6)에 있어요 | - |
+| 채팅 동의 시트 | 고쳤어요(`light-chat-consent`). fo처럼 내용 높이에 맞춘 시트(`fitToContents`)에 손잡이가 있어요. 전에는 화면 전체 높이였어요 | - |
+| 채팅 빠른 시작 | 칩과 입력창 사이를 fo의 8로 맞췄어요(전에는 24). 칩 크기·간격은 아래 코드 대조표대로 같아요. fo mock 에는 빈 대화가 없어 그림 비교는 push-bot 쪽만 있어요(`light-chat-empty`) | - |
 | Bot 프로필 | 맞췄어요. 머리의 이름 중복을 뺐고, 공고(마감일)·적합도 줄은 push-be `GET bots/:id` 의 `posting`·`fit` 그대로예요(#35 때는 시험 Bot 에 공고가 없었어요). 줄 높이 56(패딩 포함), 알림 스위치는 보라색이에요 | - |
 | 색 시트 | 맞췄어요(#39). 내용 높이 시트(`navigationDetent="fit-content"`)에 손잡이, UIKit 글라스 바탕, 가운데 제목, 견본 6 + 5(28 점, `bg` 로 채운 선택 링), `적용` 아래 20(fo `sheet-scale.ts:7` 이 홈 띠를 지우고 20 을 남기는 것과 같게, 홈 띠만큼 아래 여백을 줄여요). 시트를 열 때 프로필이 스택에서 빠지던 문제도 고쳤어요 | - |
 | 자료함 | (고침) 머리는 가운데 `자료함`(owner 결정: 탭 이름과 같게, fo는 `자료`) + 오른쪽 `+`(탭 화면이라 왼쪽 `×` 자리는 비워요), 묶음 제목은 `서류 8` 처럼 이름 옆 개수, 행 사이 줄 없음, 행 왼쪽 20. 시험 데이터를 fo mock 처럼 Bot이 만든 파일 8개·북마크 6개로 넣어 부제가 `11월 2일 · 모아페이 Bot이 만듦` 으로 같아요. 남은 차이: fo는 모달, push-bot은 탭 화면(의도) | - |
@@ -187,6 +188,11 @@ fo-mobile 은 저장소 코드를 읽기만 했고, 캡처 중 `git status` 가 
 | Bot 홈 행 | 마스코트 52, 이름 16/22 `700`, 마지막 줄 14/20 | `docs/screens/bots.md` 표와 같음 | 같음 |
 | 색 견본 개수 | 11색 | 11색 | 같음 |
 | 플랜 카드 | ULTRA `추천` 배지, 현재 플랜에 `지금 쓰는 중` | 같음 | 같음 |
+| 채팅 머리 버튼 | `shared/utils/constants.ts:25` `XL_CHROME.regular.button` 44, `features/chat/constants.ts:512` `chevron.left`, `shared/components/constants.ts:106` `ellipsis` | `screens/chat/chat.contract:454-463` 44 원, `symbol:back`, `symbol:ellipsis` | 같음(아이콘 크기는 fo 코드에 값 없음) |
+| 채팅 이름 알약 | `features/chat/constants.ts:508` `HEADER_PILL` 최대 210, 마스코트 32, 왼쪽 6 오른쪽 14 | `screens/chat/chat.contract:457` 같은 값 | 같음 |
+| 채팅 탭 바 | `bot-chat-thread.tsx:76-114` 탭 바 없음 | `app.contract:167` `display="none"` (`ownsChat`) | 같음 |
+| 동의 시트 높이 | `shared/navigation/sheet-options.ts:9-12` `formSheet`, `fitToContents`, 손잡이 | `screens/chat/stack.contract:11-12` `fit-content`, `visible` | 같음 |
+| 빠른 시작 칩 | `features/chat/constants.ts:823,639,641` 52, 30, 그림자 16, 아래 -16; `quick-start-row.tsx:39-41` 12/20/8, 줄 16 | `screens/chat/quick.contract:17-21` 같은 값 | 같음 |
 
 해상도가 낮아 간격은 눈으로 맞춰 봤고, 숫자로 잰 값은 `docs/screens/bots.md` 의 줄 단위 표를 따라요.
 
