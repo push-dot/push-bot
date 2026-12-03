@@ -61,8 +61,20 @@ describe('a stream that closes', () => {
     const lost = run([send, ended])
     expect(lost.link).toEqual({ phase: 'closed' })
     expect(lost.items.at(-1)).toMatchObject({ type: 'error', code: STREAM_ERROR.lost })
-    const denied = run([send, { type: 'closed', reason: { kind: 'unauthorized' } }])
+  })
+
+  it('sends once more after a 401 before any frame, and fails on a second 401', () => {
+    const unauthorized: ChatAction = { type: 'closed', reason: { kind: 'unauthorized' } }
+    const refused = run([send, unauthorized])
+    expect(refused.link).toEqual({ phase: 'resend' })
+    expect(refused.run.phase).toBe('running')
+    expect(refused.items.some((i) => i.type === 'error')).toBe(false)
+    expect(reduce(refused, token(1, '안'))).toBe(refused)
+    const again = reduce(refused, { type: 'resent' })
+    expect(again.link).toEqual({ phase: 'open', turn: null, seq: null, retries: 0, resend: false })
+    const denied = reduce(again, unauthorized)
     expect(denied.items.at(-1)).toMatchObject({ type: 'error', code: STREAM_ERROR.unauthorized })
+    expect(denied.link).toEqual({ phase: 'closed' })
   })
 
   it('asks for the transcript to be read again when a resume finds nothing running (204)', () => {
@@ -73,13 +85,13 @@ describe('a stream that closes', () => {
     expect(reduce(s, token(2, '녕'))).toBe(s)
     expect(reduce(s, ended)).toBe(s)
     const reopened = reduce(s, { type: 'follow', turn: 'job-2', after: null, at: T0 })
-    expect(reopened.link).toEqual({ phase: 'open', turn: 'job-2', seq: null, retries: 0 })
+    expect(reopened.link).toEqual({ phase: 'open', turn: 'job-2', seq: null, retries: 0, resend: false })
   })
 
   it('keeps the reconnect count when the driver reconnects with follow, so the limit of three holds', () => {
     const reconnect: ChatAction = { type: 'follow', turn: 'job-1', after: 1, at: T0 }
     const once = run([send, token(1, '안'), ended, reconnect])
-    expect(once.link).toEqual({ phase: 'open', turn: 'job-1', seq: 1, retries: 1 })
+    expect(once.link).toEqual({ phase: 'open', turn: 'job-1', seq: 1, retries: 1, resend: false })
     const s = run([ended, reconnect, ended, reconnect, ended], once)
     expect(s.link).toEqual({ phase: 'closed' })
     expect(s.items.at(-1)).toMatchObject({ type: 'error', code: STREAM_ERROR.lost })
@@ -87,7 +99,7 @@ describe('a stream that closes', () => {
 
   it('starts the count from zero when a chat opens and follows a live run', () => {
     const s = run([{ type: 'follow', turn: 'job-1', after: 4, at: T0 }])
-    expect(s.link).toEqual({ phase: 'open', turn: 'job-1', seq: 4, retries: 0 })
+    expect(s.link).toEqual({ phase: 'open', turn: 'job-1', seq: 4, retries: 0, resend: false })
   })
 
   it('shows the server error when a reconnect is refused', () => {

@@ -74,7 +74,9 @@ export type Run =
 export type Link =
   | { phase: 'closed' }
   | { phase: 'reload' }
-  | { phase: 'open'; turn: string | null; seq: number | null; retries: number }
+  // resend: a send not yet answered, which a 401 may send once more after the token is renewed.
+  | { phase: 'open'; turn: string | null; seq: number | null; retries: number; resend: boolean }
+  | { phase: 'resend' }
   | { phase: 'resume'; turn: string | null; seq: number; retries: number; delayMs: number; refresh: boolean }
 
 export type ChatState = { items: ChatItem[]; run: Run; link: Link }
@@ -88,6 +90,7 @@ export type ChatAction =
   | { type: 'closed'; reason: CloseReason }
   | { type: 'stopped'; resumable: boolean }
   | { type: 'paused' }
+  | { type: 'resent' }
   | { type: 'answer'; surfaceId: string; picked: string[]; at: number }
   | { type: 'answerDone' }
   | { type: 'reopen'; surfaceId: string; error: ServerError }

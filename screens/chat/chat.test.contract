@@ -89,6 +89,24 @@ test "a 401 while resuming renews the session and reattaches at once"
   expect text "bot-j1:1" == "첫 줄 다시"
   expect tree missing "chat-status"
 
+test "a send refused with 401 goes once more after the session is renewed and runs"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 401 {"error": {"code": "UNAUTHORIZED", "message": "expired"}} after 10
+  type "composer" "공고 봐 줘"
+  tap "composer-send"
+  clock data
+  // The first POST holds the 401 (`after 10`); the resend, the next request to the same address, must get the 200.
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "읽었어요", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  clock +10
+  clock +1
+  clock data
+  expect text "user-local-1" == "공고 봐 줘"
+  expect text "bot-j1:1" == "읽었어요"
+  expect tree missing "chat-status"
+
 test "a resume that finds no run rereads the transcript"
   at "/bots/b1"
   clock data

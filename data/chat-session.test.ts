@@ -224,6 +224,50 @@ describe('chat sessions', () => {
     expect(texts(reread)).toEqual(['user:안녕', 'bot:끝났어요'])
   })
 
+  test('a send refused with 401 before any frame goes once more with the renewed token and the same key', async () => {
+    let refreshed = 0
+    const { chats, streams } = setup(({ url }) => {
+      if (url.endsWith('/auth/refresh')) {
+        refreshed += 1
+        return json(200, { data: { accessToken: 'new', refreshToken: 'r2', expiresIn: 900 } })
+      }
+      return page([])
+    })
+    await chats.thread('b1', 0)
+    chats.send('b1', '공고 봐 줘')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    const first = streams[0]
+    expect(first?.push({ type: 'error', kind: 'Response', status: 401, message: '' })).toMatchObject({ link: 'resend', running: true })
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    expect(refreshed).toBe(1)
+    expect(streams).toHaveLength(2)
+    expect(streams[1]?.headers.Authorization).toBe('Bearer new')
+    expect(streams[1]?.headers['Idempotency-Key']).toBe(first?.headers['Idempotency-Key'])
+    expect(streams[1]?.body).toEqual(first?.body)
+    const shown = streams[1]?.push(frame({ type: 'token', text: '읽었어요' }, 1)) as ChatView
+    expect(texts(shown)).toEqual(['user:공고 봐 줘', 'bot:읽었어요'])
+  })
+
+  test('a second 401 on the resent send ends the run with an error and sends nothing more', async () => {
+    const { chats, streams } = setup(({ url }) =>
+      url.endsWith('/auth/refresh') ? json(200, { data: { accessToken: 'new', refreshToken: 'r2', expiresIn: 900 } }) : page([]),
+    )
+    await chats.thread('b1', 0)
+    chats.send('b1', '해 줘')
+    void chats.thread('b1', 1)
+    await Bun.sleep(0)
+    streams[0]?.push({ type: 'error', kind: 'Response', status: 401, message: '' })
+    void chats.thread('b1', 2)
+    await Bun.sleep(0)
+    const ended = streams[1]?.push({ type: 'error', kind: 'Response', status: 401, message: '' }) as ChatView
+    expect(ended).toMatchObject({ link: 'closed', running: false })
+    expect(ended.rows.at(-1)).toMatchObject({ kind: 'notice', id: 'err-1' })
+    await chats.thread('b1', 3)
+    expect(streams).toHaveLength(2)
+  })
+
   test('a send while a run works is held, keeps the running stream, and goes when the run is done', async () => {
     const { chats, streams } = setup(() => page([]))
     await chats.thread('b1', 0)

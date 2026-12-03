@@ -204,6 +204,9 @@ component ChatScreen
     after(4000, resume)
   task reload when view.link == "reload" key=view.version
     after(1, resume)
+  // A send refused with 401 before any frame: the next step renews the token and sends it again (chat-session resend).
+  task resend when view.link == "resend" key=view.version
+    after(1, resume)
   task focusTask when older.focusId != "" key=older.focusId
     after(1, toFocus)
   action resume

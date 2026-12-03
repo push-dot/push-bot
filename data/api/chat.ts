@@ -36,9 +36,10 @@ const streamHeaders = (token: string | null, send: { key: string | null } | null
 
 // The stream's fetch happens in the answer with `exactStream`, where the client's retry cannot run: the caller
 // renews the token first (freshToken, or renewToken after a 401).
-export const sendRequest = (api: ApiClient, botId: string, body: SendBody, token: string | null): StreamRequest => ({
+// `key` is the send's own: a resend after a 401 passes the first try's key, so the server enqueues one job.
+export const sendRequest = (api: ApiClient, botId: string, body: SendBody, token: string | null, key: string): StreamRequest => ({
   url: api.urlOf(botPath(botId, 'messages/stream')),
-  init: { method: 'POST', headers: streamHeaders(token, { key: api.newKey() }), body: JSON.stringify(body) },
+  init: { method: 'POST', headers: streamHeaders(token, { key }), body: JSON.stringify(body) },
 })
 
 export const followRequest = (api: ApiClient, botId: string, after: number | null, token: string | null): StreamRequest => {

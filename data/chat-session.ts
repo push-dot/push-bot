@@ -72,6 +72,8 @@ type Session = {
   stream: number
   /** The message the last POST carried, kept so a consent refusal can send it again. */
   inflight: Outgoing | null
+  /** That POST's Idempotency-Key: the resend after a 401 carries it again, so the message runs once. */
+  inflightKey: string
   /** The refused message that waits for the consent; null when nothing waits. */
   consent: Outgoing | null
   /** Row ids that were there when the chat opened: only later rows play the appear animation. */
@@ -95,6 +97,7 @@ const fresh = (): Session => ({
   held: [],
   stream: 0,
   inflight: null,
+  inflightKey: '',
   consent: null,
   known: new Set(),
   answer: null,
@@ -224,6 +227,18 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     return view(s)
   }
 
+  // push-fe api-client `send`'s 401 retry, for the send stream: renew the token, then the same body and key once more.
+  const resend = async (botId: string, s: Session, body: SendBody) => {
+    let token: string | null
+    try {
+      token = await api.renewToken()
+    } catch (e) {
+      return failWith(s, errorOf(e))
+    }
+    dispatch(s, { type: 'resent' })
+    return stream(s, sendRequest(api, botId, body, token, s.inflightKey))
+  }
+
   const open = async (botId: string, s: Session) => {
     let done = () => {}
     s.opened = new Promise<void>((resolve) => {
@@ -265,6 +280,7 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       // A failed token renewal or reread must end in a state the reducer can act on, never a run stuck on 생각 중.
       if (s.state.link.phase === 'reload') return open(botId, s).catch((e) => failWith(s, errorOf(e)))
       if (s.answer) return postAnswer(botId, s, s.answer)
+      if (s.state.link.phase === 'resend' && s.inflight) return resend(botId, s, s.inflight)
       if (s.pending) {
         const { file, ...sent } = s.pending
         s.pending = null
@@ -285,8 +301,9 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
           return failWith(s, errorOf(e))
         }
         s.inflight = body
+        s.inflightKey = api.newKey()
         // The stream's fetch must run in this answer's own turn (after an await), not in a callback.
-        return stream(s, sendRequest(api, botId, body, token))
+        return stream(s, sendRequest(api, botId, body, token, s.inflightKey))
       }
       const link = s.state.link
       if (link.phase === 'resume') {

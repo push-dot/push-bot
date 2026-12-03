@@ -19,10 +19,12 @@ export const fail = (s: ChatState, error: ServerError): ChatState => ({
 
 export const closeLink = (s: ChatState, reason: CloseReason): ChatState => {
   const { link } = s
-  if (link.phase === 'closed' || link.phase === 'reload') return s
+  if (link.phase === 'closed' || link.phase === 'reload' || link.phase === 'resend') return s
   if (reason.kind === 'idle') return { ...s, run: s.run.phase === 'running' ? IDLE : s.run, link: RELOAD }
   if (reason.kind === 'rejected') return fail(s, reason.error)
   const refresh = reason.kind === 'unauthorized'
+  // A send the server refused with 401 before any frame never started a run: renew and send it again, once.
+  if (refresh && link.phase === 'open' && link.seq === null && link.resend) return { ...s, link: { phase: 'resend' } }
   if (link.seq === null) return fail(s, refresh ? UNAUTHORIZED : LOST)
   const delayMs = refresh ? REFRESH_RESUME_DELAY_MS : RESUME_DELAYS_MS[link.retries]
   if (delayMs === undefined || link.retries >= RESUME_DELAYS_MS.length) return fail(s, LOST)
