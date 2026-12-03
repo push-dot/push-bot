@@ -107,7 +107,7 @@ component SignedOutScreen
     otpError = next.length == 6 and next != code ? "" : otpError
     code = next
   action resend
-    if remaining == 0 and not pending(sent)
+    if not pending(sent)
       notice = ""
       send sent = sendCode(e164Of(digits))
   action confirm
@@ -314,8 +314,8 @@ component SignedOutScreen
                 text "번호 바꾸기" class=c1 font-weight=600 color="push.t2"
         column padding="14px 16px 6px"
           if blocked or otpError == "expired"
-            button press=resend disabled=(pending(sent) or remaining > 0) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(remaining > 0 ? 0.45 : 1) testId="otp-resend"
-              text (remaining > 0 ? `${countdownOf(remaining)} 후에 다시 받을 수 있어요` : "인증번호 다시 받기") class=button color="push.onFill"
+            button press=resend disabled=pending(sent) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="otp-resend"
+              text "인증번호 다시 받기" class=button color="push.onFill"
           else
             button press=confirm disabled=(not codeFull or pending(verified)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(codeFull ? 1 : 0.45) testId="otp-confirm"
               text "확인" class=button color="push.onFill"

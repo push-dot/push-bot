@@ -49,3 +49,14 @@ test "the profile page says it is loading, and an editor whose read failed retri
   tap "profile-edit-retry"
   clock +300
   expect tree has "edit-name"
+
+test "a career push-be stored without a start date still opens the profile"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"userId": "u1", "displayName": "김푸시", "avatarUrl": null, "headline": "백엔드 개발자", "tenureYears": 3, "intro": "", "careers": [{"company": "푸시", "role": "개발자", "startedOn": null, "endedOn": null, "description": ""}], "skills": []}}
+  tap "tab-me"
+  clock +300
+  tap "me-hub"
+  clock +300
+  expect text "profile-career-0" == "개발자푸시현재"
+  tap "profile-edit-career"
+  clock settle
+  expect disabled "career-save"

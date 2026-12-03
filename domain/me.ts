@@ -4,8 +4,8 @@ export type PlanKey = 'FREE' | 'PRO' | 'ULTRA'
 export const MICRO_CREDITS_PER_CREDIT = 6000
 export const PERCENT_MAX = 100
 export const MEMORY_MAX = 300
-// push-be PATCH me/profile limits (profiles.ts), so a value saved in the Push app can be edited here.
-export const TENURE_MAX = 80
+// fo-mobile's profile form limits (features/my/constants.ts); push-be accepts more, the Push app and this one stop at the same place.
+export const TENURE_MAX = 20
 export const SKILLS_MAX = 50
 export const SKILL_LENGTH_MAX = 40
 export const INVITE_LIMIT = 2
@@ -152,7 +152,7 @@ export const replyFor = (error: unknown, other: string = REPLY_COPY.later, inval
   return { ok: false, error: other }
 }
 
-export type Career = { company: string; role: string; startedOn: string; endedOn: string | null; description: string }
+export type Career = { company: string; role: string; startedOn: string | null; endedOn: string | null; description: string }
 
 /** `2024.02`, `2024-2` or `2024/02` to `2024-02`; empty when it is not a year and month. */
 export const parseYm = (text: string) => {
@@ -162,13 +162,14 @@ export const parseYm = (text: string) => {
 }
 
 /** `2024-02` or the server's `2024-02-01` as `2024.02`. */
-export const ymText = (date: string) => date.slice(0, 7).replace('-', '.')
+export const ymText = (date: string | null | undefined) => (date ?? '').slice(0, 7).replace('-', '.')
 
 /** push-be dateOf takes `YYYY-MM-DD` only; a month is sent as its first day (a start) or its last (an end). */
 const startOfMonth = (ym: string) => `${ym}-01`
 const endOfMonth = (ym: string) => `${ym}-${new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate()}`
 
-export const careerPeriod = (c: Pick<Career, 'startedOn' | 'endedOn'>) => `${ymText(c.startedOn)} – ${c.endedOn ? ymText(c.endedOn) : '현재'}`
+export const careerPeriod = (c: Pick<Career, 'startedOn' | 'endedOn'>) =>
+  [ymText(c.startedOn), c.endedOn ? ymText(c.endedOn) : '현재'].filter(Boolean).join(' – ')
 
 export type CareerDraft = { key: string; company: string; role: string; start: string; end: string; current: boolean; description: string }
 

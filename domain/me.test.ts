@@ -133,13 +133,23 @@ describe('careers', () => {
   })
 })
 
+describe('careers without a start', () => {
+  // push-be stores startedOn: null (a document applied to the profile), so the profile must still read.
+  test('a null start reads as empty and the draft asks for it', () => {
+    const c = { company: 'A', role: 'dev', startedOn: null, endedOn: null, description: '' }
+    expect(careerPeriod(c)).toBe('현재')
+    expect(toCareerDraft(c, 0).start).toBe('')
+    expect(toCareer(toCareerDraft(c, 0))).toBeNull()
+  })
+})
+
 describe('tenure and send-code copy', () => {
-  test('tenure is whole years 0..80, empty clears, anything else is refused', () => {
+  test('tenure is whole years 0..20, empty clears, anything else is refused', () => {
     expect(parseTenure('')).toBeNull()
     expect(parseTenure('3')).toBe(3)
-    expect(parseTenure('80')).toBe(80)
+    expect(parseTenure('20')).toBe(20)
     expect(parseTenure('3.5')).toBeUndefined()
-    expect(parseTenure('81')).toBeUndefined()
+    expect(parseTenure('21')).toBeUndefined()
     expect(parseTenure('abc')).toBeUndefined()
   })
   test('invalid means the code is wrong only where the caller says so', () => {

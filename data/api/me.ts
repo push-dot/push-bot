@@ -9,7 +9,7 @@ import type { ApiClient } from './client'
 export type Tone = 'as_is' | 'professional' | 'confident' | 'concise' | 'technical' | 'friendly'
 export type AccessModeKey = 'ALWAYS_ASK' | 'AUTO' | 'BYPASS'
 
-export type Career = { company: string; role: string; startedOn: string; endedOn: string | null; description: string }
+export type Career = { company: string; role: string; startedOn: string | null; endedOn: string | null; description: string }
 export type Profile = {
   userId: string
   displayName: string

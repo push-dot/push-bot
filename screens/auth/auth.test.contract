@@ -63,7 +63,7 @@ test "five wrong tries block the code until a new one is sent"
   tap "otp-confirm"
   clock data
   expect text "title-blocked" == "인증번호를 5번 잘못 입력했어요"
-  clock +60000
+  clock settle
   tap "otp-resend"
   clock data
   expect tree has "title-otp"
@@ -301,7 +301,7 @@ test "the keyboard's return key cannot send a second code request while the firs
   clock +500
   expect sent sendCode times == 1
 
-test "a blocked code waits out the cooldown before asking for a new one"
+test "a blocked code can ask for a new one at once (fo-mobile), and a resend the server holds back keeps the blocked screen"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many attempts"}}
   tap "start-phone"
@@ -311,27 +311,12 @@ test "a blocked code waits out the cooldown before asking for a new one"
   type "otp-input" "000000"
   tap "otp-confirm"
   clock data
-  expect tree has "title-blocked"
-  expect disabled "otp-resend"
-  expect text "otp-resend" == "1:00 후에 다시 받을 수 있어요"
-  clock +60000
   expect enabled "otp-resend"
   expect text "otp-resend" == "인증번호 다시 받기"
-
-test "a resend the server holds back for its cooldown keeps the blocked screen"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many attempts"}}
-  tap "start-phone"
-  type "phone-input" "01012345678"
-  tap "send-code"
-  clock data
-  type "otp-input" "000000"
-  tap "otp-confirm"
-  clock data
-  clock +60000
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "wait", "details": {"retryAfterSec": 30}}}
+  clock settle
   tap "otp-resend"
   clock data
   expect tree has "title-blocked"
   expect tree missing "title-otp"
-  expect disabled "otp-resend"
+  expect sent sendCode times == 2
