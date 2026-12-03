@@ -42,9 +42,11 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   clock data
   expect text "upload-alert-title" == "16MB까지 올릴 수 있어요"
 
-test "an uploaded file's sheet shares it; a share that fails says why"
+test "an uploaded file's viewer shares it; a share that fails says why"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/s9" with 200 {"data": {"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z", "usedBy": []}}
+  answer source docView with {"found": true, "kind": "file", "id": "s9", "title": "이력서", "fileName": "이력서.pdf", "deleteBody": "", "hasPosting": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docPreview with {"state": "none", "pageCount": 0, "preview": {"has": false, "label": "", "name": "", "contact": "", "intro": "", "careers": [], "projects": [], "skills": ""}}
   answer source saveFile with {"ok": false, "path": "", "name": "이력서.pdf", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."}
   tap "tab-materials"
   clock +10
@@ -53,9 +55,12 @@ test "an uploaded file's sheet shares it; a share that fails says why"
   tap "open-file-s9"
   clock data
   clock settle
-  tap "material-share"
+  tap "material-open"
   clock data
-  expect text "material-share-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+  clock settle
+  tap "doc-share"
+  clock data
+  expect text "doc-share-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
 
 test "the + menu offers 서류 올리기 on a list that has materials; a type push-be refuses says so, not the network"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}

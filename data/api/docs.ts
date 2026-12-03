@@ -34,7 +34,17 @@ export const createDocsApi = (api: ApiClient) => {
     /** push-be `GET ai/jobs/:id`: only its status matters here. */
     job: (id: string) => api.get<{ status: string }>(`ai/jobs/${encode(id)}`),
     me: () =>
-      api.get<{ displayName: string; headline: string; avatarUrl?: string | null; jobCategory?: string | null; tenureYears?: number | null }>('me/profile'),
+      api.get<{
+        displayName: string
+        headline: string
+        contact?: string | null
+        avatarUrl?: string | null
+        jobCategory?: string | null
+        tenureYears?: number | null
+      }>('me/profile'),
+    links: () => api.get<{ kind: string; url: string }[]>('me/links'),
+    /** push-be `GET materials/file/:id`: a file's page count, which `GET sources/:id` leaves out. */
+    fileFacts: (id: string) => api.get<{ pageCount: number | null }>(`materials/file/${encode(id)}`),
     /** An avatar address on the API origin, or ''. */
     avatarOf: (url: string | null | undefined) => avatarSrc(url, api.urlOf('')),
     /** push-be `GET applications/:id`: the posting (`jobId`) a Push document was made for. */

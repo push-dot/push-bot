@@ -14,6 +14,7 @@ import {
   jobTenureLine,
   missingDoc,
   PUSH_DOC_ACTIONS,
+  paperContact,
   previewReply,
   renamedFileName,
 } from '../domain/docs'
@@ -64,7 +65,14 @@ export const createDocsSources = () => ({
   async docPreview(api: DocsApi, kind: string, id: string): Promise<DocPreview> {
     if (kind !== 'file') return previewReply('none')
     try {
-      return previewReply('ready', await api.profileDraft(id))
+      // The page count and the contact line are extras: one that fails leaves its part out, not the paper.
+      const [draft, facts, me, links] = await Promise.all([
+        api.profileDraft(id),
+        api.fileFacts(id).catch(() => null),
+        api.me().catch(() => null),
+        api.links().catch(() => []),
+      ])
+      return previewReply('ready', draft, facts?.pageCount ?? 0, paperContact(me?.contact, links))
     } catch (error) {
       return previewReply(error instanceof DomainError && (error.failure.kind === 'invalid' || error.failure.kind === 'notFound') ? 'none' : 'failed')
     }
