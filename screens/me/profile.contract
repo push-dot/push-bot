@@ -16,6 +16,7 @@ shape MeCareer
   period: string
 
 shape MeCareerDraft
+  key: string
   company: string
   role: string
   start: string
@@ -63,6 +64,9 @@ component MeProfileScreen
           text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-failed"
           button press=reload testId="profile-retry"
             text "다시 시도"
+      else if not current(profile)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-loading"
+          progress aria-label="프로필을 불러오는 중이에요"
       else
         column align-items="center" gap=8 padding="8px 20px" display="flex" flex-direction="column"
           column width=76 height=76 border-radius=38 background-color="push.acSoft" align-items="center" justify-content="center" display="flex"
@@ -123,8 +127,8 @@ component MeProfileForm
   state skillsDraft = skillsText
   resource profile = meProfile() as shape MeProfile else empty()
   mutation saved as shape Reply refreshes profile
-  derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 20, case none => false }
-  derive canSave = (section == "basic" ? nameDraft.trim() != "" and nameDraft.trim().length <= 20 and headlineDraft.length <= 40 and yearsOk : section == "intro" ? introDraft.length <= 500 : true) and not pending(saved)
+  derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 80, case none => false }
+  derive canSave = (section == "basic" ? nameDraft.trim() != "" and nameDraft.trim().length <= 80 and headlineDraft.length <= 120 and yearsOk : section == "intro" ? introDraft.length <= 2000 : true) and not pending(saved)
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action editName(v: string)
     nameDraft = v
@@ -145,15 +149,15 @@ component MeProfileForm
       if section == "basic"
         column gap=8 display="flex" flex-direction="column"
           text "이름" color="push.t3" class=c1 font-weight=700
-          input value=nameDraft input=editName aria-label="이름" maxlength=20 testId="edit-name"
+          input value=nameDraft input=editName aria-label="이름" maxlength=80 testId="edit-name"
           text "헤드라인" color="push.t3" class=c1 font-weight=700
-          input value=headlineDraft input=editHeadline aria-label="헤드라인" maxlength=40 testId="edit-headline"
+          input value=headlineDraft input=editHeadline aria-label="헤드라인" maxlength=120 testId="edit-headline"
           text "연차" color="push.t3" class=c1 font-weight=700
-          input type="number" value=yearsDraft input=editYears min=0 max=20 step=1 aria-label="연차" testId="edit-years"
+          input type="number" value=yearsDraft input=editYears min=0 max=80 step=1 aria-label="연차" testId="edit-years"
       else if section == "intro"
         column gap=8 display="flex" flex-direction="column"
           text "소개" color="push.t3" class=c1 font-weight=700
-          input value=introDraft input=editIntro aria-label="소개" maxlength=500 placeholder="어떤 일을 해 왔고, 요즘 무엇에 관심 있는지 적어 보세요." testId="edit-intro"
+          input value=introDraft input=editIntro aria-label="소개" maxlength=2000 placeholder="어떤 일을 해 왔고, 요즘 무엇에 관심 있는지 적어 보세요." testId="edit-intro"
           text "허브 프로필 맨 위에 보여요. 3~4문장이면 충분해요." color="push.t3" class=c2
       else
         column gap=8 display="flex" flex-direction="column"
@@ -170,22 +174,24 @@ component MeCareerForm
   props
     initial: MeCareerDraft[]
   state items = initial
+  // A row keeps its key as the others move or go, so what is typed in it stays with it.
+  state added = 0
   resource profile = meProfile() as shape MeProfile else empty()
   mutation saved as shape Reply refreshes profile
   derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or it.start.trim() == "" or (not it.current and it.end.trim() == "")).length == 0
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action editCompany(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=v, role=it.role, start=it.start, end=it.end, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=v, role=it.role, start=it.start, end=it.end, current=it.current, description=it.description) : it)
   action editRole(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=v, start=it.start, end=it.end, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=v, start=it.start, end=it.end, current=it.current, description=it.description) : it)
   action editStart(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=it.role, start=v, end=it.end, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=v, end=it.end, current=it.current, description=it.description) : it)
   action editEnd(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=it.role, start=it.start, end=v, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=v, current=it.current, description=it.description) : it)
   action editCurrent(i: number, on: bool)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=it.role, start=it.start, end=it.end, current=on, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=it.end, current=on, description=it.description) : it)
   action editDescription(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=it.role, start=it.start, end=it.end, current=it.current, description=v) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=it.end, current=it.current, description=v) : it)
   action up(i: number)
     if i > 0
       items = sortBy(items, (it, j) => j == i ? j - 1.5 : j)
@@ -195,14 +201,15 @@ component MeCareerForm
   action remove(i: number)
     items = items.filter((it, j) => j != i)
   action add
-    items = items.concat([MeCareerDraft(company="", role="", start="", end="", current=true, description="")])
+    items = items.concat([MeCareerDraft(key=`new-${added}`, company="", role="", start="", end="", current=true, description="")])
+    added = added + 1
   action save
     if complete and not pending(saved)
       send saved = meSaveCareers(items)
   derive ok = match saved { case some(r) => r.ok, case none => false }
   view
     column padding="8px 20px 0 20px" gap=12 display="flex" flex-direction="column"
-      for it, i in items key=`${i}`
+      for it, i in items key=it.key
         column padding="16px" gap=8 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId=`career-${i}`
           input value=it.company input=editCompany(i) aria-label="회사" placeholder="회사" testId=`career-company-${i}`
           input value=it.role input=editRole(i) aria-label="직무" placeholder="직무" testId=`career-role-${i}`
@@ -235,9 +242,19 @@ component MeProfileEdit
     back: action
     section: string
   resource profile = meProfile() as shape MeProfile else empty()
+  action reload
+    refresh profile
   view
     MePage(back=back, title=(section == "basic" ? "기본 정보" : section == "intro" ? "소개" : section == "career" ? "경력" : "기술 스택"), testId="title-me-profile-edit", toast="")
-      if profile.loaded and section == "career"
+      if failed(profile)
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-edit-failed"
+          button press=reload testId="profile-edit-retry"
+            text "다시 시도"
+      else if not current(profile)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-edit-loading"
+          progress aria-label="프로필을 불러오는 중이에요"
+      else if profile.loaded and section == "career"
         MeCareerForm(initial=profile.careerDrafts)
       else if profile.loaded
         MeProfileForm(section=section, name=profile.name, headline=profile.headline, tenureYears=profile.tenureYears, intro=profile.intro, skillsText=profile.skillsText)

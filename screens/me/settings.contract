@@ -75,6 +75,9 @@ component MeSettingsScreen
     send changed = meSetNotify(key, on)
     if on
       askPush()
+  // Reading files is not a notification: only the notification switches ask for the permission.
+  action toggleReadFiles(on: bool)
+    send changed = meSetNotify("allowAiReadMyFiles", on)
   action togglePublic(on: bool)
     send changed = meSetNotify("profilePublic", on)
   action openPushSettings
@@ -173,7 +176,7 @@ component MeSettingsScreen
           column height=1 background-color="push.line"
           row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
             text "내 자료 읽기 허용" flex=1 class=b1 line-height="22px"
-            input type="checkbox" switch checked=settings.readFiles change=toggle("allowAiReadMyFiles") aria-label="내 자료 읽기 허용" testId="settings-read-files"
+            input type="checkbox" switch checked=settings.readFiles change=toggleReadFiles aria-label="내 자료 읽기 허용" testId="settings-read-files"
           column height=1 background-color="push.line"
           row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
             column flex=1 display="flex" flex-direction="column"

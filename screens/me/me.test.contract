@@ -18,7 +18,7 @@ answer source meSendCode with {"ok": true, "error": ""}
 answer source meDeleteAccount with {"ok": true, "error": ""}
 answer source meSaveCareers with {"ok": true, "error": ""}
 answer source meSaveProfile with {"ok": true, "error": ""}
-answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
 answer source meSetTalk with {"ok": true, "error": ""}
 
 test "the 나 tab shows the profile summary, plan and usage"
@@ -524,3 +524,83 @@ test "settings: a refused switch keeps its message when the next switch is accep
   type "settings-profile-public" "false"
   clock data
   expect text "settings-error" == "잠시 뒤에 다시 시도해 주세요."
+
+test "delete: a code that failed the delete can be asked for again, and the field starts empty"
+  answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "settings-delete"
+  clock settle
+  tap "delete-send"
+  clock data
+  expect sent meSendCode times == 1
+  type "delete-code" "123456"
+  tap "delete-submit"
+  clock settle
+  tap "delete-confirm"
+  clock data
+  expect tree has "delete-error"
+  clock settle
+  tap "delete-resend"
+  clock data
+  expect sent meSendCode times == 2
+  expect disabled "delete-submit"
+
+test "settings: 내 자료 읽기 허용 is not a notification and never asks for the notification permission"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "readFiles": false, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+  answer source pushPermissionState with {"available": true, "state": "prompt"}
+  answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "settings-read-files" "true"
+  clock data
+  expect sent subscribePush times == 0
+  expect sent meSetNotify.0 == "allowAiReadMyFiles"
+  expect sent meSetNotify.1 == true
+
+test "profile: limits are push-be's, so a value saved in the Push app can be edited here"
+  tap "tab-me"
+  clock data
+  tap "me-hub"
+  clock settle
+  clock data
+  tap "profile-edit-basic"
+  clock settle
+  clock data
+  type "edit-name" "가나다라마바사아자차카타파하가나다라마바사아자차카"
+  type "edit-headline" "백엔드 개발자로 일하며 대규모 트래픽을 다루는 서비스를 만들어 왔고 요즘은 AI 에이전트 제품에 관심이 많습니다"
+  type "edit-years" "80"
+  expect enabled "edit-save"
+  type "edit-years" "81"
+  expect disabled "edit-save"
+
+test "profile: a long intro saves up to 2000 characters"
+  tap "tab-me"
+  clock data
+  tap "me-hub"
+  clock settle
+  clock data
+  tap "profile-edit-intro"
+  clock settle
+  clock data
+  type "edit-intro" "안녕하세요 저는 오래 일해 온 개발자입니다. 어떤 일을 해 왔고 요즘 무엇에 관심 있는지 길게 적었습니다. 이 소개는 스무 자를 훌쩍 넘고 백 자도 넘고 오백 자도 넘도록 길어서 예전 한도로는 저장되지 않았습니다. 안녕하세요 저는 오래 일해 온 개발자입니다. 어떤 일을 해 왔고 요즘 무엇에 관심 있는지 길게 적었습니다. 이 소개는 스무 자를 훌쩍 넘고 백 자도 넘고 오백 자도 넘도록 길어서 예전 한도로는 저장되지 않았습니다. 안녕하세요 저는 오래 일해 온 개발자입니다. 어떤 일을 해 왔고 요즘 무엇에 관심 있는지 길게 적었습니다. 이 소개는 스무 자를 훌쩍 넘고 백 자도 넘고 오백 자도 넘도록 길어서 예전 한도로는 저장되지 않았습니다. 안녕하세요 저는 오래 일해 온 개발자입니다. 어떤 일을 해 왔고 요즘 무엇에 관심 있는지 길게 적었습니다. 이 소개는 스무 자를 훌쩍 넘고 백 자도 넘고 오백 자도 넘도록 길어서 예전 한도로는 저장되지 않았습니다. 안녕하세요 저는 오래 일해 온 개발자입니다. 어떤 일을 해 왔고 요즘 무엇에 관심 있는지 길게 적었습니다. 이 소개는 스무 자를 훌쩍 넘고 백 자도 넘고 오백 자도 넘도록 길어서 예전 한도로는 저장되지 않았습니다."
+  expect enabled "edit-save"
+
+test "구매 복원 that the store fails says so instead of doing nothing"
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  fail source restorePurchases "store down"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "settings-restore"
+  clock data
+  clock settle
+  expect text "settings-restore-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
