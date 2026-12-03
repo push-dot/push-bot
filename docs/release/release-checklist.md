@@ -9,7 +9,7 @@
 - [x] 앱 아이콘: Push 앱 아이콘을 그대로 씀. 출처는 push-fe 저장소 `apps/fo-mobile/assets/icons/` 이고, 파일은 `ios-light.png`(밝은 아이콘), `ios-dark.png`(다크), `ios-tinted.png`(틴트)예요. 각각 `assets/icon-1024.png`, `assets/icon-1024-dark.png`, `assets/icon-1024-tinted.png` 로 복사했어요. Bot 전용 아이콘은 Push 앱에 따로 없어요.
   - 밝은 아이콘: `icons` 의 `any maskable`.
   - 다크 아이콘: `color_scheme_dark.icons` 의 `any`.
-  - 틴트 아이콘: `icons` 의 `monochrome`. Exact 문서는 iOS 틴트를 알파가 있는 monochrome PNG 로 정해요. Push 앱 틴트 파일은 불투명한 회색조 그림이라, 첫 `ios` 빌드에서 홈 화면 틴트 모드를 눈으로 확인해야 해요(미완료).
+  - 틴트 아이콘: `icons` 의 `monochrome`. Exact iOS 빌드는 투명한 픽셀이 없는 monochrome PNG 를 거부해요. Push 앱 틴트 파일은 불투명한 회색조 그림이라, 밝기를 알파로 옮긴 흰 그림(`LA`, 배경 투명)으로 바꿔 넣었어요. iOS가 틴트할 때 쓰는 모양은 같아요. 홈 화면 틴트 모드는 실기기에서 눈으로 확인해야 해요(미완료).
 - [ ] 버전 번호와 빌드 번호 (출시 빌드 PR에서 정해요)
 
 ## 2. 권한 문구
