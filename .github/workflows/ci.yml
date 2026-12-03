@@ -64,7 +64,7 @@ jobs:
       # shell: bash turns on pipefail, so a failing command is not hidden by tee.
       - run: bun run types:check 2>&1 | tee types-check.log
         shell: bash
-      - run: bun scripts/exact.ts test web screens/bots/dbg.test.contract 2>&1 | tee dbg.log
+      - run: bun scripts/exact.ts test web screens/bots/probe.test.contract 2>&1 | tee dbg.log
         shell: bash
         continue-on-error: true
       - run: bun run test:web 2>&1 | tee test-web.log
