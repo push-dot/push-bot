@@ -139,7 +139,8 @@ component MeCheckout
   view
     button press=press disabled=(disabled or busy) aria-label=label testId=testId display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" opacity=1
       children
-    dialog id=`${testId}-alert` role="alertdialog" aria-label=""
+    // fo-mobile Alert.alert(message): the message is the alert's title.
+    dialog id=`${testId}-alert` role="alertdialog" aria-label=alert
       text alert testId=`${testId}-alert-text`
       button commandfor=`${testId}-alert` command="close" testId=`${testId}-alert-close`
         text "닫기"
@@ -192,7 +193,8 @@ component MePlanCardView
   props
     p: MePlanCard
   view
-    column padding="14px" gap=8 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" border-width=2 border-style="solid" border-color=(p.current ? "push.ac" : "transparent")
+    // fo-mobile selectedRing: a 1.5 ring with the padding 1.5 less, on acSoft.
+    column padding="14.5px" gap=8 background-color=(p.current ? "push.acSoft" : "push.bg2") class=radiusCard display="flex" flex-direction="column" border-width=1.5 border-style="solid" border-color=(p.current ? "push.ac" : "transparent") testId=`plan-card-${p.key}`
       row display="flex" align-items="center" gap=8
         text p.key class=h3 color="push.t1"
         if p.badge != ""

@@ -42,6 +42,8 @@ describe('applications', () => {
   test('a company always gets the same brand color from the board palette', () => {
     expect(brandColor('푸시')).toBe(brandColor('푸시'))
     expect(brandColor('푸시')).toMatch(/^#[0-9A-F]{6}$/)
+    // push-fe packages/shared brand-of.ts gives these; scripts/parity leans on the copy matching it.
+    expect(['모아페이', '도토리증권', '푸시'].map(brandColor)).toEqual(['#1864AB', '#343A40', '#D9480F'])
   })
 
   test('the row falls back to the creation date and reads as one label', () => {

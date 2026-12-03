@@ -256,8 +256,12 @@ const buttonPress = (ctx: ViewContext, node: ButtonNode): PressView => {
   return local ? localPress(ctx, local) : IGNORE_PRESS
 }
 
-/** A Button's accessible name: the words of its content, as SwiftUI combines them. */
-const labelOf = (node: A2uiNode, model: DataModel) => [...walk(node)].flatMap((n) => (n.type === 'Text' ? [str(n.text, model)] : [])).join(' ')
+/** A Button's accessible name: its content's words, image descriptions and icon names, as SwiftUI combines them. */
+const labelOf = (node: A2uiNode, model: DataModel) =>
+  [...walk(node)]
+    .map((n) => (n.type === 'Text' ? str(n.text, model) : n.type === 'Image' ? str(n.description, model) : n.type === 'Icon' ? str(n.name, model) : ''))
+    .filter(Boolean)
+    .join(' ')
 
 const CSS_JUSTIFY: Record<string, string> = {
   start: 'flex-start',

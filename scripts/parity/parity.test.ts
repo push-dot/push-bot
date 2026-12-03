@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { check, flatten, pick } from './capture'
-import { canonFo, canonPb, diff } from './compare'
+import { canonFo, canonPb, diff, px, splitGaps, VIEWPORT_WIDTH } from './compare'
 import { Color, createFo, foElement, Raw, themeOf } from './fo'
 import { attrsOf, createPb } from './pb'
 import { assertLocal } from './sign-in'
@@ -29,6 +29,32 @@ const styles = StyleSheet.create((theme) => ({
   busy: { opacity: 0.5 },
 }))
 `,
+  'mobile:src/features/x/ring.ts': `import { Platform } from 'react-native'
+export const RING = 1.5
+export const ring = (c: Colors) => ({ borderWidth: RING, borderColor: c.t1 })
+export const reset = Platform.OS === 'android' ? { padding: 0 } : {}
+export const lead = (line: number, os: string = Platform.OS) => {
+  if (os !== 'ios') return undefined
+  const half = Math.max(0, line - 20) / 2
+  return { marginTop: -half }
+}
+`,
+  'mobile:src/features/x/card.tsx': `import { StyleSheet } from 'react-native-unistyles'
+import { lead, reset, ring, RING } from './ring'
+const Card = ({ on, name, wide }) => {
+  const max = useWindowDimensions().width * 0.5
+  return (
+    <View style={[styles.card(max, wide), on && styles.cardOn]}>
+      <WordClampText weight={name ? '800' : '700'} style={styles.label(width || undefined)}>x</WordClampText>
+    </View>
+  )
+}
+const styles = StyleSheet.create((theme) => ({
+  card: (max: number, wide: boolean) => ({ maxWidth: max, padding: 16 - RING, borderWidth: RING, ...reset, ...lead(24), ...(wide ? { width: max } : null), variants: { size: { small: { gap: 4 }, large: { gap: 8 } } } }),
+  cardOn: ring(theme.colors),
+  label: (w?: number) => ({ width: w, fontSize: 16 }),
+}))
+`,
 }
 
 const fo = createFo((id) => files[id], theme)
@@ -51,6 +77,27 @@ describe('fo-mobile reader', () => {
   })
 })
 
+describe('fo-mobile reader: calls, conditions and what a target gives', () => {
+  test('calls arrow functions, takes Platform as iOS, spreads nothing for null, and picks a Unistyles variant', () => {
+    const card = foElement(fo, {
+      file: 'src/features/x/card.tsx',
+      style: ['card', 'cardOn'],
+      args: { useWindowDimensions: { width: 400 }, wide: false },
+      variants: { size: 'large' },
+    })
+    expect(card.values).toMatchObject({ maxWidth: 200, padding: 14.5, borderWidth: 1.5, marginTop: -2, gap: 8 })
+    expect((card.values.borderColor as Color).token).toBe('t1')
+    expect(Object.keys(card.values).some((k) => k.startsWith('...') || k === 'variants' || k === 'width')).toBe(false)
+  })
+  test('reads a ternary by what the target gives, `||` and an undefined prop, and a WordClampText as Text', () => {
+    const label = foElement(fo, { file: 'src/features/x/card.tsx', style: 'label', args: { name: '모아페이', width: 0 } })
+    expect(label.tag).toBe('WordClampText')
+    expect(label.values).toMatchObject({ fontWeight: '800', fontSize: 16 })
+    expect(label.values.width).toBeUndefined()
+    expect(foElement(fo, { file: 'src/features/x/card.tsx', style: 'label' }).values.fontWeight).toBeInstanceOf(Raw)
+  })
+})
+
 describe('push-bot reader', () => {
   test('reads a view line with a class style and app.forma colors', () => {
     const root = mkdtempSync(join(tmpdir(), 'parity-'))
@@ -63,6 +110,19 @@ describe('push-bot reader', () => {
     const c = canonPb(el.values)
     expect(c).toMatchObject({ fontSize: 12, lineHeight: 16, paddingTop: 2, paddingRight: 4, paddingLeft: 4 })
     expect((c.color as Color).light).toBe('#646B75')
+  })
+  test('takes the branch a condition is given, a data value by its text, and a border color from the shorthand', () => {
+    const root = mkdtempSync(join(tmpdir(), 'parity-'))
+    writeFileSync(join(root, 'app.forma'), 'forma push\n\ntheme\n  push.ac = light-dark(#5B4CF0, #6B5BFA)\n')
+    mkdirSync(join(root, 'theme'))
+    writeFileSync(join(root, 'theme/tokens.contract'), '')
+    writeFileSync(join(root, 'a.contract'), '    column padding=(i == 0 ? "8px 24px" : "22px 24px") background-color=s.body border="2px solid push.ac"\n')
+    const pb = createPb(root)
+    const el = pb.element({ file: 'a.contract', find: 'column', when: { 'i == 0': false }, data: { 's.body': '#2BB5A0' } })
+    expect(canonPb(el.values)).toMatchObject({ paddingTop: 22, paddingLeft: 24, borderWidth: 2 })
+    expect((el.values['background-color'] as Color).light).toBe('#2BB5A0')
+    expect((el.values['border-color'] as Color).token).toBe('push.ac')
+    expect(pb.element({ file: 'a.contract', find: 'column' }).values.padding).toBeInstanceOf(Raw)
   })
   test('keeps quoted values with spaces and call arguments whole', () => {
     expect(attrsOf('row padding="10px 20px" href=path("a", b) gap=7')).toEqual({ padding: '"10px 20px"', href: 'path("a", b)', gap: '7' })
@@ -90,6 +150,25 @@ describe('compare', () => {
   })
   test('reads rem and a unitless line height', () => {
     expect(canonPb({ 'font-size': '1.5rem', 'line-height': 1.25 })).toEqual({ fontSize: 24, lineHeight: 30 })
+  })
+  test('works out vw on the compared window and a calc of lengths; a percent stays unjudged against a number', () => {
+    expect(px('50vw')).toBeCloseTo(VIEWPORT_WIDTH / 2)
+    expect(px('calc(100vw * 1.5)')).toBeCloseTo(VIEWPORT_WIDTH * 1.5)
+    expect(px('calc((10px + 2rem) / 2)')).toBeCloseTo(21)
+    expect(px('0')).toBe(0)
+    expect(px('calc(82% + 30px)')).toBe('calc(82% + 30px)')
+    expect(diff({ maxWidth: 300 }, { maxWidth: '88%' })[0]?.verdict).toBe('unknown')
+  })
+  test('splits gap when one side sets column and row gaps apart', () => {
+    const fo = canonFo({ columnGap: 8, rowGap: 4 })
+    const pb = canonPb({ gap: 8 })
+    splitGaps(fo, pb)
+    expect(diff(fo, pb).map((r) => `${r.key}:${r.verdict}`)).toEqual(['columnGap:same', 'rowGap:diff'])
+  })
+  test('a key judged by hand counts as unjudged with its reason, unless it is the same', () => {
+    const why = { width: 'a button does not stretch' }
+    expect(diff({}, { width: '100%' }, { unjudged: why })[0]).toMatchObject({ verdict: 'unknown', why: why.width })
+    expect(diff({ width: 4 }, { width: 4 }, { unjudged: why })[0]).toMatchObject({ verdict: 'same' })
   })
 })
 

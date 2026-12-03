@@ -5,9 +5,10 @@ import type { CodeResult } from './code'
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 export const counts = (r: CodeResult) => `일치 ${r.same} · 불일치 ${r.differ} · 판정 불가 ${r.unknown}`
 export const NOTE =
-  '값 행(요소 × 속성) 수예요. 한쪽이 안 정한 값은 RN·CSS 기본값과 맞춰 셌고, 판정 불가는 조건식·함수·variants 처럼 코드로 못 읽은 값이에요. 화면이 같다는 뜻은 아니에요: 짝을 지은 요소만 셌어요.'
+  '값 행(요소 × 속성) 수예요. 한쪽이 안 정한 값은 RN·CSS 기본값과 맞춰 셌고, 판정 불가는 코드로 못 읽은 값(부모 폭의 %, 실행 중 측정)과 구조가 달라 손으로 판정한 값(screens.ts `unjudged`, 이유를 함께 적어요)이에요. 화면이 같다는 뜻은 아니에요: 짝을 지은 요소만 셌어요.'
 
 const VERDICT: Record<string, string> = { same: '같음', diff: '다름', 'fo-only': 'fo에만', 'pb-only': 'push-bot에만', unknown: '코드로 못 읽음' }
+const verdictOf = (row: { verdict: string; why?: string }) => (row.why ? `손으로 판정: ${row.why}` : (VERDICT[row.verdict] as string))
 const KIND: Record<string, string> = { missing: '없음', offscreen: '화면 밖', overlap: '겹침', blank: '거의 빈 화면' }
 
 export type Meta = { foCommit: string; pbCommit: string; when: string; device?: string }
@@ -28,7 +29,7 @@ export const html = (code: CodeResult[], capture: CaptureResult[], meta: Meta) =
         .map((p) => {
           if (p.error) return `<h4>${esc(p.name)}</h4><p class="err">${esc(p.error)}</p>`
           const rows = p.rows
-            .map((row) => `<tr class="${row.verdict}"><td>${row.key}</td><td>${esc(row.fo)}</td><td>${esc(row.pb)}</td><td>${VERDICT[row.verdict]}</td></tr>`)
+            .map((row) => `<tr class="${row.verdict}"><td>${row.key}</td><td>${esc(row.fo)}</td><td>${esc(row.pb)}</td><td>${esc(verdictOf(row))}</td></tr>`)
             .join('')
           return `<h4>${esc(p.name)}</h4><p class="src">fo-mobile <code>${esc(p.fo)}</code> · push-bot <code>${esc(p.pb)}</code></p><table><tr><th>속성</th><th>fo-mobile</th><th>push-bot</th><th>판정</th></tr>${rows}</table>`
         })
@@ -75,10 +76,15 @@ export const markdown = (code: CodeResult[], capture: CaptureResult[]) => {
     lines.push(`| ${r.title} | ${r.same} | ${r.differ} | ${r.unknown} | ${c ? found.join('<br>') || '없음' : '-'} |`)
   }
   lines.push('', NOTE, '', '| 화면 | 요소 | 속성 | fo-mobile | push-bot | 판정 |', '|---|---|---|---|---|---|')
+  const cell = (s: string) => s.replace(/\|/g, '/')
   for (const r of code)
-    for (const p of r.pairs)
-      for (const row of p.rows.filter((x) => x.verdict !== 'same' && x.verdict !== 'unknown'))
-        lines.push(`| ${r.title} | ${p.name} | ${row.key} | ${row.fo.replace(/\|/g, '/')} | ${row.pb.replace(/\|/g, '/')} | ${VERDICT[row.verdict]} |`)
+    for (const p of r.pairs) {
+      if (p.error) lines.push(`| ${r.title} | ${p.name} | - | - | - | ${cell(p.error)} |`)
+      for (const row of p.rows.filter((x) => x.verdict !== 'same'))
+        lines.push(
+          `| ${r.title} | ${p.name} | ${row.key} | ${cell(row.fo)} | ${cell(row.pb)} | ${VERDICT[row.verdict]}${row.why ? `: ${cell(row.why)}` : ''} |`,
+        )
+    }
   return `${lines.join('\n')}\n`
 }
 

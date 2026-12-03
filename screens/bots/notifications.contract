@@ -78,4 +78,4 @@ component BotNotifications
                   text n.title class=c1 font-weight=600 color="push.t3" flex=1
                   text n.time class=c2 color="push.t3"
                 text n.body class=b2 font-weight=(n.unread ? 600 : 400) color=(n.unread ? "push.t1" : "push.t2")
-              column width=8 height=8 border-radius=4 margin-top=8 background-color=(n.unread ? "push.ac" : "transparent")
+              column width=8 height=8 border-radius=6 margin-top=8 background-color=(n.unread ? "push.ac" : "transparent")

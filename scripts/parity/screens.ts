@@ -1,11 +1,15 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the finds are Contract source text, not JS templates.
 // Which fo-mobile element each push-bot element copies, screen by screen, and what each screen must show on the simulator.
 // A pair names the fo-mobile file and StyleSheet key (or JSX tag) and the push-bot Contract file and a text on its view line.
+import { paletteOf } from '../../domain/bots/palette'
+import { VIEWPORT_WIDTH } from './compare'
 import type { FoTarget } from './fo'
 import type { PbTarget } from './pb'
 
 // `light`: the push-bot element sits under color-scheme="light" (fo-mobile paints it with fixed light colors).
-export type Pair = { name: string; fo: FoTarget; pb: PbTarget; props?: string[]; light?: boolean }
+// `unjudged`: keys the reader cannot judge from code, each with why and how it was checked by hand. They count as unjudged
+// unless the reader finds them the same.
+export type Pair = { name: string; fo: FoTarget; pb: PbTarget; props?: string[]; light?: boolean; unjudged?: Record<string, string> }
 
 // How to reach a screen from a fresh launch: tap the element whose label is, starts with or contains the text, in order
 // (`@x,y` a point, `~up` a scroll). The plan row's label is its value: fo-mobile's mock is PRO, the local account FREE.
@@ -31,6 +35,10 @@ const SHARED = 'src/shared/components'
 export const CONSENT_DEVICE = 'iPhone-17-Pro'
 const FO_HOME = ['Bot', `@${process.env.FO_CONSENT_POINT ?? '201,816'}`, 'Bot 홈']
 const FO_ACCOUNT = [...FO_HOME, '계정']
+const SHELL = { file: 'src/features/my/components/settings-shell.tsx', style: 'content' }
+// The phone the pairs are read on: a hook's window size, and one Bot color for the swatches and dots.
+const WINDOW = { useWindowDimensions: { width: VIEWPORT_WIDTH } }
+const TEAL = paletteOf('teal').body
 const HOME_CHROME = { chrome: 'src/features/bots/constants.ts#HOME_CHROME.regular', c: 'src/features/bots/constants.ts#HOME_CHROME.regular' }
 
 export const SCREENS: Screen[] = [
@@ -88,14 +96,15 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '미리보기 마스코트',
-        fo: { file: `${BOTS}/new/bot-new-form.tsx`, tag: 'BotPreview' },
+        fo: { file: `${BOTS}/new/bot-preview.tsx`, tag: 'Mascot', props: ['size'] },
         pb: { file: 'screens/bots/new-bot.contract', find: 'Mascot(size=120' },
         props: ['size'],
       },
       {
         name: '미리보기 이름',
-        fo: { file: `${BOTS}/new/bot-preview.tsx`, style: 'previewName' },
-        pb: { file: 'screens/bots/new-bot.contract', find: 'testId="preview-name"' },
+        // A posting picked: the company name, 800 and t1. WordClampText's wrapper sets the width.
+        fo: { file: `${BOTS}/new/bot-preview.tsx`, style: ['previewName', 'previewNameWrap'], args: { name: '모아페이' } },
+        pb: { file: 'screens/bots/new-bot.contract', find: 'testId="preview-name"', when: { picked: true } },
       },
       {
         name: '미리보기 부제',
@@ -104,7 +113,7 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '색 견본 줄',
-        fo: { file: `${BOTS}/new/color-swatches.tsx`, style: 'swatches' },
+        fo: { file: `${BOTS}/new/color-swatches.tsx`, style: 'swatches', outer: { file: `${BOTS}/new/bot-new-form.tsx`, style: 'swatchWrap' } },
         pb: { file: 'screens/bots/new-bot.contract', find: 'testId="swatches"' },
       },
       {
@@ -114,8 +123,8 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '색 견본 점',
-        fo: { file: `${BOTS}/new/color-swatch.tsx`, style: 'dot' },
-        pb: { file: 'screens/bots/new-bot.contract', find: 'column width=34 height=34 border-radius=17' },
+        fo: { file: `${BOTS}/new/color-swatch.tsx`, style: 'dot', args: { name: 'teal' } },
+        pb: { file: 'screens/bots/new-bot.contract', find: 'column width=34 height=34 border-radius=17', data: { 's.body': TEAL } },
       },
     ],
   },
@@ -140,11 +149,15 @@ export const SCREENS: Screen[] = [
         name: '부제',
         fo: { file: `${BOTS}/profile/bot-profile-head.tsx`, style: 'sub', scope: { size: 'src/features/bots/constants.ts#PROFILE_HEAD.regular' } },
         pb: { file: 'screens/bots/profile.contract', find: 'testId="profile-sub"' },
+        unjudged: {
+          maxWidth: "fo-mobile's one-line Text (numberOfLines 1) stops at its parent's width; a nowrap CSS text needs max-width 100% to do the same",
+        },
       },
       {
         name: '묶음 카드',
-        fo: { file: `${SHARED}/settings-group.tsx`, style: 'card' },
-        pb: { file: 'screens/bots/profile.contract', find: 'column margin="0 20px 12px" background-color="push.bg2"' },
+        // The first group: BotProfileView's group wrapper holds it 20 from the sides.
+        fo: { file: `${SHARED}/settings-group.tsx`, style: 'card', outer: { file: `${BOTS}/profile/bot-profile-view.tsx`, style: 'group' } },
+        pb: { file: 'screens/bots/profile.contract', find: 'column margin=(i > 0 ? "12px 20px 0" : "0 20px")', when: { 'i > 0': false } },
       },
       {
         name: '색 줄',
@@ -153,13 +166,13 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '색 줄 이름',
-        fo: { file: `${BOTS}/profile/bot-profile-row.tsx`, style: 'colorLabel' },
-        pb: { file: 'screens/bots/profile.contract', find: 'text r.label class=b1 flex=1', nth: 2 },
+        fo: { file: `${BOTS}/profile/bot-profile-row.tsx`, style: ['colorLabel', 'colorLabelLine'] },
+        pb: { file: 'screens/bots/profile.contract', find: 'text r.label class=b1 line-height="1.375rem" flex=1', nth: 2 },
       },
       {
         name: '색 점',
-        fo: { file: `${BOTS}/profile/bot-profile-row.tsx`, style: 'colorDot' },
-        pb: { file: 'screens/bots/profile.contract', find: 'column width=22 height=22 border-radius=11' },
+        fo: { file: `${BOTS}/profile/bot-profile-row.tsx`, style: 'colorDot', args: { bot: { color: 'teal' } } },
+        pb: { file: 'screens/bots/profile.contract', find: 'column width=22 height=22 border-radius=11', data: { 'p.body': TEAL } },
       },
     ],
   },
@@ -177,15 +190,15 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '견본 점',
-        fo: { file: `${BOTS}/profile/color-row.tsx`, style: 'dot' },
-        pb: { file: 'screens/bots/sheets.contract', find: 'column width=28 height=28 border-radius=14' },
+        fo: { file: `${BOTS}/profile/color-row.tsx`, style: 'dot', args: { color: 'teal' } },
+        pb: { file: 'screens/bots/sheets.contract', find: 'column width=28 height=28 border-radius=14', data: { 'swatch.body': TEAL } },
       },
-      // fo-mobile draws a swatch as a 28 dot inside a ring sized by padding 3 + border 2 (38 across); push-bot gives the ring
-      // a fixed 38 with border-box. A pair for the ring keeps the structure in view, not only the dot.
+      // fo-mobile draws a swatch as a 28 dot inside a ring of padding 3 and border 2 when picked, padding 5 and no border
+      // when not; push-bot keeps the 2 border and paints it transparent, so both rings are 38 across.
       {
         name: '견본 고리 (고른 색)',
         fo: { file: `${BOTS}/profile/color-row.tsx`, style: ['ring', 'ringOn'] },
-        pb: { file: 'screens/bots/sheets.contract', find: 'column width=38 height=38 box-sizing="border-box"' },
+        pb: { file: 'screens/bots/sheets.contract', find: 'column padding=3 border-radius=999 border-width=2', when: { on: true } },
       },
     ],
   },
@@ -198,18 +211,42 @@ export const SCREENS: Screen[] = [
     pairs: [
       {
         name: '내 말풍선',
-        fo: { file: `${CHAT}/bubbles.tsx`, style: 'bubble' },
-        pb: { file: 'screens/chat/bubbles.contract', find: 'column max-width="calc(82% + 30px)"' },
+        // One line: no minWidth. A wrapped message gets minWidth = maxWidth in fo-mobile, which a CSS box does by itself.
+        fo: {
+          file: `${CHAT}/bubbles.tsx`,
+          style: 'bubble',
+          args: { minWidth: undefined },
+          outer: { file: `${CHAT}/entries/user.tsx`, style: 'bubble', args: WINDOW },
+        },
+        pb: { file: 'screens/chat/bubbles.contract', find: 'testId=`user-${row.id}`' },
+        unjudged: {
+          maxWidth:
+            'fo-mobile userBubbleMax: (window - 40) × 0.82 + 30; push-bot 82% of the transcript, padded 20 a side, + 30 (screens/chat/attach.test.contract checks it on a 393 screen)',
+        },
       },
       {
         name: 'Bot 말풍선',
-        fo: { file: `${CHAT}/entries/bubble.tsx`, style: 'bubble' },
-        pb: { file: 'screens/chat/bubbles.contract', find: 'column max-width="88%" padding="11px 15px"' },
+        fo: { file: `${CHAT}/entries/bubble.tsx`, style: 'bubble', args: { ...WINDOW, gap: 6 } },
+        pb: { file: 'screens/chat/bubbles.contract', find: 'testId=`bot-${row.id}`' },
+        unjudged: {
+          gap: 'fo-mobile 6 (BUBBLE_LAYOUT.defaultGap) sits on the bubble; push-bot puts gap=6 on the column inside it (Exact fill-covers-late-children)',
+          maxWidth:
+            'fo-mobile botBubbleMax: (window - 40) × 0.88; push-bot 88% of the transcript, padded 20 a side (screens/chat/attach.test.contract checks it on a 393 screen)',
+        },
       },
       {
         name: '입력창 글자',
-        fo: { file: `${CHAT}/composer/composer-field.tsx`, style: 'input' },
+        // Empty field at text size 1: ComposerBody passes type.h3.lineHeight (24).
+        fo: { file: `${CHAT}/composer/composer-field.tsx`, style: 'input', args: { fontScale: 1, lineHeight: 24, input: { value: '' } } },
         pb: { file: 'screens/chat/chat.contract', find: 'textarea id="composer"' },
+        unjudged: {
+          paddingTop:
+            'fo-mobile centers the 24 line in its 44 field row (fieldRow minHeight 44, justifyContent center): 10 above and below, as push-bot pads it',
+          paddingBottom: 'fo-mobile centers the 24 line in its 44 field row: 10 below, as push-bot pads it',
+          paddingLeft: "fo-mobile's field row pads 4 a side (fieldRowTools), push-bot pads the textarea 4",
+          paddingRight: "fo-mobile's field row pads 4 a side (fieldRowTools), push-bot pads the textarea 4",
+          height: 'push-bot sizes the textarea to its content (rows=1, field-sizing content): one 24 line when empty, as fo-mobile sets',
+        },
       },
       {
         name: '입력창 알약',
@@ -227,7 +264,7 @@ export const SCREENS: Screen[] = [
     pairs: [
       {
         name: '자료 줄',
-        fo: { file: `${MAT}/material-item.tsx`, style: 'row' },
+        fo: { file: `${MAT}/material-item.tsx`, style: 'row', variants: { large: 'false' } },
         pb: { file: 'components/materials-list.contract', find: 'row align-items="center" gap=12 min-height=68' },
       },
       {
@@ -237,7 +274,7 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '보내기 버튼',
-        fo: { file: `${MAT}/material-item.tsx`, style: 'send' },
+        fo: { file: `${MAT}/material-item.tsx`, style: 'send', variants: { large: 'false' } },
         pb: { file: 'components/materials-list.contract', find: 'testId=`send-${r.kind}-${r.id}`' },
       },
     ],
@@ -250,16 +287,17 @@ export const SCREENS: Screen[] = [
         name: '정보 카드',
         fo: { file: `${MAT}/material-facts.tsx`, style: 'card' },
         pb: { file: 'screens/materials/material-sheet.contract', find: 'testId="material-facts"' },
+        unjudged: { columnGap: "fo-mobile's 12 between a label and its value is each row's gap (styles.row); push-bot's grid puts it between its two columns" },
       },
       {
         name: '정보 이름',
-        fo: { file: `${MAT}/material-facts.tsx`, style: 'label' },
+        fo: { file: `${MAT}/material-facts.tsx`, style: 'label', args: { labelWidth: 0 } },
         pb: { file: 'screens/materials/material-sheet.contract', find: 'text f.label' },
       },
       {
         name: '정보 값',
         fo: { file: `${MAT}/material-facts.tsx`, style: 'value' },
-        pb: { file: 'screens/materials/material-sheet.contract', find: 'text f.value' },
+        pb: { file: 'screens/materials/material-sheet.contract', find: 'text keepWords(f.value)' },
       },
     ],
   },
@@ -283,8 +321,8 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '줄 이름',
-        fo: { file: `${CHAT}/account/account-row.tsx`, style: 'label' },
-        pb: { file: 'screens/me/parts.contract', find: 'text label flex=1 class=b1 font-weight=(bold' },
+        fo: { file: `${CHAT}/account/account-row.tsx`, style: 'label', args: { bold: false } },
+        pb: { file: 'screens/me/parts.contract', find: 'text label flex=1 class=b1 font-weight=(bold', when: { bold: false } },
       },
     ],
   },
@@ -298,23 +336,27 @@ export const SCREENS: Screen[] = [
     pairs: [
       {
         name: '묶음 제목',
-        fo: { file: `${SHARED}/settings-group.tsx`, style: 'title' },
+        // SettingsShell pads its groups 20 a side and sets them 22 apart; push-bot puts both on the title.
+        fo: { file: `${SHARED}/settings-group.tsx`, style: 'title', inset: { parent: SHELL, into: 'padding', gapAbove: true } },
         pb: { file: 'screens/me/parts.contract', find: 'text label color="push.t3" font-weight=700' },
       },
       {
         name: '묶음 카드',
-        fo: { file: `${SHARED}/settings-group.tsx`, style: 'card' },
+        fo: { file: `${SHARED}/settings-group.tsx`, style: 'card', inset: { parent: SHELL, into: 'margin' } },
         pb: { file: 'screens/me/parts.contract', find: 'column margin="0 20px" padding="0 16px"' },
       },
       {
         name: '묶음 설명',
-        fo: { file: `${SHARED}/settings-group.tsx`, style: 'note' },
+        fo: { file: `${SHARED}/settings-group.tsx`, style: 'note', inset: { parent: SHELL, into: 'padding' } },
         pb: { file: 'screens/me/parts.contract', find: 'text text color="push.t3"' },
       },
       {
         name: '줄',
         fo: { file: `${SHARED}/settings-row.tsx`, style: 'row' },
-        pb: { file: 'screens/me/parts.contract', find: 'row display="flex" align-items="center" gap=12 min-height=56' },
+        pb: {
+          file: 'screens/me/settings.contract',
+          find: 'row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"',
+        },
       },
       {
         name: '화면 머리 제목',
@@ -350,7 +392,12 @@ export const SCREENS: Screen[] = [
       {
         name: '플랜 카드',
         fo: { file: `${CHAT}/plan/plan-card.tsx`, style: 'card' },
-        pb: { file: 'screens/me/billing.contract', find: 'column padding="14px" gap=8 background-color="push.bg2"' },
+        pb: { file: 'screens/me/billing.contract', find: 'testId=`plan-card-${p.key}`', when: { 'p.current': false } },
+      },
+      {
+        name: '플랜 카드 (지금 플랜)',
+        fo: { file: `${CHAT}/plan/plan-card.tsx`, style: ['card', 'cardOn'] },
+        pb: { file: 'screens/me/billing.contract', find: 'testId=`plan-card-${p.key}`', when: { 'p.current': true } },
       },
       { name: '가격', fo: { file: `${CHAT}/plan/plan-card.tsx`, style: 'price' }, pb: { file: 'screens/me/billing.contract', find: 'text p.price' } },
     ],
@@ -382,8 +429,9 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '로고 위 묶음',
-        fo: { file: 'src/screens/auth/sign-in-screen.tsx', style: 'hero' },
-        pb: { file: 'screens/auth/gate.contract', find: 'padding="132px 28px 0" gap=20' },
+        // A regular phone (compact is under 700 high); push-bot's page already sits below the safe area (top 0).
+        fo: { file: 'src/screens/auth/sign-in-screen.tsx', style: 'hero', args: { insets: { top: 0 }, compact: false } },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="signed-out-hero"' },
       },
       {
         name: '로고',
@@ -398,7 +446,7 @@ export const SCREENS: Screen[] = [
       {
         name: '휴대폰 번호 설명',
         fo: { file: 'src/screens/auth/phone-screen.tsx', style: 'subtitle' },
-        pb: { file: 'screens/auth/gate.contract', find: 'text "지원 결과와 면접 일정을' },
+        pb: { file: 'screens/auth/gate.contract', find: 'text keepWords("지원 결과와 면접 일정을' },
       },
       {
         name: '휴대폰 본문',
@@ -407,7 +455,7 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '번호 입력 줄',
-        fo: { file: 'src/features/auth/components/phone-field.tsx', style: 'row' },
+        fo: { file: 'src/features/auth/components/phone-field.tsx', style: 'row', outer: { file: 'src/screens/auth/phone-screen.tsx', style: 'field' } },
         pb: { file: 'screens/auth/gate.contract', find: 'row gap=8 margin-top=28' },
       },
       {
@@ -418,7 +466,11 @@ export const SCREENS: Screen[] = [
       {
         name: '번호 칸',
         fo: { file: 'src/features/auth/components/phone-field.tsx', style: 'field' },
-        pb: { file: 'screens/auth/gate.contract', find: 'row flex=1 min-width=0 height=56 padding="0 14px"' },
+        pb: {
+          file: 'screens/auth/gate.contract',
+          find: 'row flex=1 min-width=0 height=56 box-sizing="border-box" padding="0 14px"',
+          when: { phoneFocused: false },
+        },
       },
       {
         name: '오류 문구',
@@ -433,7 +485,11 @@ export const SCREENS: Screen[] = [
     pairs: [
       {
         name: '전체 동의 줄',
-        fo: { file: 'src/features/auth/components/terms-all-row.tsx', style: 'row' },
+        fo: {
+          file: 'src/features/auth/components/terms-all-row.tsx',
+          style: 'row',
+          outer: { file: 'src/features/auth/components/terms-consent-form.tsx', style: 'all' },
+        },
         pb: { file: 'screens/auth/gate.contract', find: 'testId="terms-all"' },
       },
       {
@@ -448,13 +504,13 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '필수 배지',
-        fo: { file: 'src/features/auth/components/term-row.tsx', style: 'badge' },
+        fo: { file: 'src/features/auth/components/term-row.tsx', style: 'badge', args: { required: true } },
         pb: { file: 'screens/auth/gate.contract', find: 'text "필수" class=c1', nth: 2 },
       },
       {
         name: '항목 이름',
         fo: { file: 'src/features/auth/components/term-row.tsx', style: 'label' },
-        pb: { file: 'screens/auth/gate.contract', find: 'text "서비스 이용약관" class=b1' },
+        pb: { file: 'screens/auth/gate.contract', find: 'text "서비스 이용약관" class=b2' },
       },
       {
         name: '자세히 보기',
@@ -501,8 +557,17 @@ export const SCREENS: Screen[] = [
       {
         name: '종이',
         light: true,
-        fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'firstPage' },
+        // The pages column holds the first page 6 from the sides and 4 down.
+        fo: {
+          file: 'src/features/my/components/resume-paper.tsx',
+          style: 'firstPage',
+          args: WINDOW,
+          outer: { file: 'src/features/my/components/resume-paper.tsx', style: 'pages' },
+        },
         pb: { file: 'screens/materials/doc-viewer.contract', find: 'background-color="push.paper" border-radius=3' },
+        unjudged: {
+          width: "fo-mobile's page is 100% of the pages column that insets it 6; push-bot's page stretches inside its own 6 margins: the same width",
+        },
       },
       {
         name: '이름',
@@ -515,12 +580,13 @@ export const SCREENS: Screen[] = [
         light: true,
         fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'contact' },
         pb: { file: 'screens/materials/doc-viewer.contract', find: 'text d.contact' },
+        unjudged: { minHeight: 'an empty RN Text keeps its 19.5 line; an empty CSS text has no height, so push-bot sets the line as its minimum' },
       },
       {
         name: '소개',
         light: true,
         fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'intro' },
-        pb: { file: 'screens/materials/doc-viewer.contract', find: 'text d.intro' },
+        pb: { file: 'screens/materials/doc-viewer.contract', find: 'text keepWords(d.intro)' },
       },
       {
         name: '경력 제목',
@@ -532,7 +598,7 @@ export const SCREENS: Screen[] = [
         name: '경력 내용',
         light: true,
         fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'careerBody' },
-        pb: { file: 'screens/materials/doc-viewer.contract', find: 'text c.bullets' },
+        pb: { file: 'screens/materials/doc-viewer.contract', find: 'text keepWords(c.bullets)' },
       },
     ],
   },
@@ -546,12 +612,13 @@ export const SCREENS: Screen[] = [
       {
         name: '묶음 제목',
         fo: { file: 'src/features/notifications/components/notification-group-header.tsx', style: 'header' },
-        pb: { file: 'screens/bots/notifications.contract', find: 'text n.group' },
+        pb: { file: 'screens/bots/notifications.contract', find: 'text n.group', when: { 'i == 0': false } },
       },
       {
         name: '줄',
         fo: { file: 'src/features/notifications/components/notification-row.tsx', style: 'row' },
         pb: { file: 'screens/bots/notifications.contract', find: 'testId=`notification-${n.id}`' },
+        unjudged: { width: "a button does not stretch in CSS; fo-mobile's row stretches across the list by default (alignItems stretch)" },
       },
       {
         name: '줄 본문 묶음',
@@ -566,7 +633,7 @@ export const SCREENS: Screen[] = [
       {
         name: '안 읽음 점',
         fo: { file: 'src/features/notifications/components/notification-row.tsx', style: ['dot', 'dotUnread'] },
-        pb: { file: 'screens/bots/notifications.contract', find: 'column width=8 height=8 border-radius=4' },
+        pb: { file: 'screens/bots/notifications.contract', find: 'column width=8 height=8 border-radius=6', when: { 'n.unread': true } },
       },
     ],
   },
@@ -585,8 +652,12 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '로고',
-        fo: { file: 'src/features/my/components/logo.tsx', style: 'box' },
+        fo: { file: 'src/features/my/components/logo.tsx', style: 'box', scope: { size: 'src/features/my/constants.ts#LOGO_LAYOUT.defaultSize' } },
         pb: { file: 'screens/applications/home.contract', find: 'column width=48 height=48 align-items="center"' },
+        unjudged: {
+          backgroundColor:
+            "@push/shared brandColor(name) picks from BOARD_PALETTE by the name's char sum; push-bot's domain/applications.ts is its copy, and domain/applications.test.ts pins push-fe's colors for the mock companies",
+        },
       },
       {
         name: '공고 제목',
@@ -600,13 +671,14 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '단계 배지',
-        fo: { file: 'src/shared/components/badge.tsx', style: 'badge' },
-        pb: { file: 'screens/applications/home.contract', find: 'row align-items="center" justify-content="center" min-height=22' },
+        fo: { file: 'src/shared/components/badge.tsx', style: 'badge', args: { minWidth: undefined } },
+        pb: { file: 'screens/applications/home.contract', find: 'row align-items="center" justify-content="center" min-height=22', when: { 'r.solid': false } },
       },
       {
         name: '배지 글자',
-        fo: { file: 'src/shared/components/badge.tsx', style: 'ink' },
-        pb: { file: 'screens/applications/home.contract', find: 'testId=`application-badge-${r.id}`' },
+        // The label, not the glyph before it.
+        fo: { file: 'src/shared/components/badge.tsx', style: 'ink', near: ') : null}' },
+        pb: { file: 'screens/applications/home.contract', find: 'testId=`application-badge-${r.id}`', when: { 'r.solid': false } },
       },
     ],
   },

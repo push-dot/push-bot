@@ -92,7 +92,7 @@ component MaterialsList
                     column gap=2 min-width=0 align-items="flex-start"
                       text r.title class=b1 font-weight=600 line-height="22px" line-clamp=1 text-align="left"
                       text r.sub class=c1 color="push.t3" line-clamp=1 text-align="left"
-                  button press=open(`/materials/send/${r.kind}/${r.id}`) aria-label=`${r.title} 보내기` testId=`send-${r.kind}-${r.id}` padding="7px 13px" background-color="push.fill" class=radiusPill
+                  button press=open(`/materials/send/${r.kind}/${r.id}`) aria-label=`${r.title} 보내기` testId=`send-${r.kind}-${r.id}` min-height=34 box-sizing="border-box" padding="0 13px" display="flex" flex-direction="column" justify-content="center" background-color="push.fill" border-radius=17
                     text "보내기" class=c1 font-weight=700
           if view.hasMore
             section

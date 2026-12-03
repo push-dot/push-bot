@@ -48,11 +48,11 @@ component MaterialSheet
       if detail.found
         row min-height=52 align-items="center" justify-content="center" padding="4px 0 8px"
           text detail.title role="heading" aria-level=2 class=h3 font-weight=600 text-align="center" testId="material-title"
-        column gap=8 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
+        // fo-mobile MaterialFacts: every label as wide as the widest one (onLayout), 12 from its value, rows 8 apart.
+        column display="grid" grid-template-columns="max-content minmax(0, 1fr)" row-gap=8 column-gap=12 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
           for f in detail.facts key=f.label
-            row gap=12
-              text f.label class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 color="push.t3" width=72
-              text keepWords(f.value) class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 flex=1 min-width=0
+            text f.label class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 color="push.t3"
+            text keepWords(f.value) class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 min-width=0
         row gap=8
           if kind == "file" or kind == "document"
             // The doc opens in the viewer in place of this sheet (fo-mobile OPEN_LABEL, 서류로 들어가기).

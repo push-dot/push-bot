@@ -71,6 +71,7 @@ shape ChatHeader
   body: string
   foldDark: string
   foldLight: string
+  profileLabel: string
   placeholder: string
   clearTitle: string
   deleteTitle: string

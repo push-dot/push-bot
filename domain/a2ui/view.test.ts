@@ -166,3 +166,18 @@ test('a card draws its Korean words whole, while what it sends, types or picks k
   const save = node(surfaceView(input('result-save-failed')).nodes, 'PushDocument').document[0]
   expect(save?.title).toBe(keepHangulWords('내 서류에 저장하지 못했어요. 네트워크를 확인해 주세요.'))
 })
+
+test("a button's name is its words, image descriptions and icon names, so an icon-only button has one", () => {
+  const components = [
+    { id: 'root', component: 'Column', children: ['b1', 'b2'] },
+    { id: 'b1', component: 'Button', child: 'ic', action: { event: { name: 'share' } } },
+    { id: 'ic', component: 'Icon', name: 'share' },
+    { id: 'b2', component: 'Button', child: 'row', action: { event: { name: 'open' } } },
+    { id: 'row', component: 'Row', children: ['img', 'tx'] },
+    { id: 'img', component: 'Image', url: 'https://push-be.youngjoon568.workers.dev/api/v1/files/f1', description: '로고' },
+    { id: 'tx', component: 'Text', text: '열기' },
+  ]
+  const frame = { type: 'a2ui', kind: 'result', surfaceId: 's', messages: [{ version: 'v0.9.1', updateComponents: { surfaceId: 's', components } }] }
+  const labels = surfaceView(input('todo', cardOfFrame(frame))).nodes.flatMap((n) => n.button.map((b) => b.label))
+  expect(labels).toEqual(['share', keepHangulWords('로고 열기')])
+})
