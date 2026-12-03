@@ -24,7 +24,11 @@ const byToken = (items: StoreItem[]) => [...new Map(items.map((i) => [i.purchase
  * store again before it answers, so a purchase made meanwhile is verified first. The later caller only awaits: Exact
  * refuses a native call continued from another answer's promise.
  */
-export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>, applied: (itemId: string) => Promise<boolean>) => {
+export const createSettler = (
+  verify: (body: VerifyBody) => Promise<unknown>,
+  applied: (itemId: string) => Promise<boolean>,
+  account: () => Promise<string>,
+) => {
   let running: Promise<Settled> | null = null
   let again: 'queue' | 'restore' | null = null
 
@@ -34,10 +38,19 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>, ap
     const settled: string[] = []
     const dropped: string[] = []
     let error = ''
+    let restoring = restore
+    let mine: string | null = null
     let items = await read(store, restore)
     for (;;) {
       for (const item of items) {
         if (!item.purchased || settled.includes(item.purchaseToken) || dropped.includes(item.purchaseToken)) continue
+        // Bought for another account (one signed in before on this phone): push-be gives a transaction to whoever
+        // verifies it first, so it waits, unfinished, for that account. A restore says why it did not come back.
+        if (item.account) mine ??= (await account()).toLowerCase()
+        if (item.account && item.account !== mine) {
+          if (restoring) error ||= BILLING_COPY.otherAccount
+          continue
+        }
         const { jws } = item
         if (!jws) {
           error ||= BILLING_COPY.failed
@@ -61,9 +74,9 @@ export const createSettler = (verify: (body: VerifyBody) => Promise<unknown>, ap
         }
       }
       if (!again) return { ok: error === '', error, settled }
-      const more = again === 'restore'
+      restoring = again === 'restore'
       again = null
-      items = await read(store, more)
+      items = await read(store, restoring)
     }
   }
 

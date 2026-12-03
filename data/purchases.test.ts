@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { BILLING_COPY, PRODUCTS, type StoreItem, type VerifyBody } from '../domain/billing'
 import { DomainError } from '../domain/errors'
-import { createFakeStore, createRecovery, createSettler, type StorePort } from './purchases'
+import { createFakeStore, createRecovery, type StorePort, createSettler as settlerFor } from './purchases'
 
 const item = (itemId: string, token: string, extra: Partial<StoreItem> = {}): StoreItem => ({
   itemId,
@@ -23,10 +23,43 @@ const storeOf = (unfinished: StoreItem[], owned: StoreItem[] = []) => {
 
 const never = async () => false
 
+const ME = '6f1c2a4e-0000-4000-8000-00000000000b'
+const OTHER = '6f1c2a4e-0000-4000-8000-00000000000a'
+const createSettler = (verify: Parameters<typeof settlerFor>[0], applied: Parameters<typeof settlerFor>[1]) => settlerFor(verify, applied, async () => ME)
+
 const refusal = (status: number, code: string, details: Record<string, unknown> | null = null, message = 'x') =>
   new DomainError({ kind: status === 409 ? 'conflict' : status === 400 ? 'invalid' : 'server', status, code, message, details })
 
 describe('createSettler', () => {
+  test('a transaction bought for the account signed in before waits, unfinished, for that account; a restore says why', async () => {
+    const sent: string[] = []
+    const { port, finished } = storeOf([item(PRODUCTS.PRO, 'a1', { account: OTHER }), item(PRODUCTS.TOPUP, 'b1', { account: ME })])
+    const settle = settlerFor(
+      async (b) => void sent.push(b.signedTransaction),
+      never,
+      async () => ME.toUpperCase(),
+    )
+    expect(await settle(port, false)).toEqual({ ok: true, error: '', settled: ['b1'] })
+    expect(await settle(port, true)).toEqual({ ok: false, error: BILLING_COPY.otherAccount, settled: [] })
+    expect(sent).toEqual(['jws-b1'])
+    expect(finished).toEqual(['b1'])
+  })
+
+  test('the account is read only for a transaction that names one', async () => {
+    let reads = 0
+    const { port } = storeOf([item(PRODUCTS.TOPUP, 't1'), item(PRODUCTS.TOPUP, 't2', { account: ME }), item(PRODUCTS.TOPUP, 't3', { account: ME })])
+    const r = await settlerFor(
+      async () => undefined,
+      never,
+      async () => {
+        reads += 1
+        return ME
+      },
+    )(port, false)
+    expect(r.settled).toEqual(['t1', 't2', 't3'])
+    expect(reads).toBe(1)
+  })
+
   test('verifies each delivered transaction with its signedTransaction, then finishes it', async () => {
     const sent: VerifyBody[] = []
     const { port, finished } = storeOf([item(PRODUCTS.ULTRA, 't1'), item(PRODUCTS.TOPUP, 't2')])

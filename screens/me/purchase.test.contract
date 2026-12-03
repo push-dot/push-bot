@@ -218,3 +218,28 @@ test "a FREE plan with a stale Push app store row still offers the plans"
   expect tree missing "plan-notice"
   expect text "plan-upgrade" == "ULTRA로 업그레이드"
   expect enabled "plan-PRO"
+
+test "an App Store buy names the signed-in account, so its transaction settles for no one else"
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer source meAccount with {"id": "6f1c2a4e-0000-4000-8000-00000000000b"}
+  answer source purchase with {"itemId": "push.bot.ultra.monthly", "purchaseToken": "t1", "purchaseState": "pending", "purchaseTime": 0, "acknowledged": false, "quantity": 1, "apple": null, "android": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/me/plan"
+  clock data
+  tap "plan-upgrade"
+  clock data
+  clock settle
+  expect sent purchase.0.itemId == "push.bot.ultra.monthly"
+  expect sent purchase.0.accountToken == "6f1c2a4e-0000-4000-8000-00000000000b"
+
+test "an App Store buy whose account cannot be read opens no sheet and says it failed"
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer source meAccount with {"id": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/me/plan"
+  clock data
+  tap "plan-upgrade"
+  clock data
+  clock settle
+  expect sent purchase times == 0
+  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."

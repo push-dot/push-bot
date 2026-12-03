@@ -4,7 +4,7 @@ declare module '@exact/purchases' {
     itemId: string
     purchaseToken: string
     purchaseState: 'purchased' | 'pending'
-    apple: { jwsRepresentation: string | null } | null
+    apple: { jwsRepresentation: string | null; appAccountToken: string | null } | null
   }
   export type PurchasesStatus = { available: boolean; store: 'app-store' | 'google-play' | 'none' }
   export const purchasesStatus: () => Promise<PurchasesStatus>

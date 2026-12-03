@@ -127,6 +127,13 @@ export const meSources = {
       return { ok: false, error: BILLING_COPY.failed }
     }
   },
+  meAccount: async (_args, store) => {
+    try {
+      return { id: (await meOf(store).profile()).userId }
+    } catch {
+      return { id: '' }
+    }
+  },
   meRecover: async (_args, store) => {
     await recoverPurchases(store)
     return OK
