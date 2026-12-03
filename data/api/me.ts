@@ -45,11 +45,11 @@ export type MeApiDeps = {
   api: ApiClient
   sessions: SessionStore
   now: () => number
-  /** The push token this app registered with push-be, if any; logout sends it so only this app's device is removed. */
-  pushToken: () => string | null
+  /** Removes this app's push device and answers its token, if any; logout sends it so only this app's device is removed. */
+  releasePush: () => Promise<string | null>
 }
 
-export const createMeApi = ({ api, sessions, now, pushToken }: MeApiDeps) => {
+export const createMeApi = ({ api, sessions, now, releasePush }: MeApiDeps) => {
   const phone = async () => {
     const contact = await api.get<Contact>('me/contact')
     return contact.phone ?? ''
@@ -93,8 +93,8 @@ export const createMeApi = ({ api, sessions, now, pushToken }: MeApiDeps) => {
     },
     logout: async () => {
       const refreshToken = sessions.load()?.refreshToken
-      const token = pushToken()
       try {
+        const token = await releasePush()
         await api.post<void>('auth/logout', { body: { ...(refreshToken ? { refreshToken } : {}), ...(token ? { pushToken: token } : {}) } })
       } finally {
         sessions.clear()

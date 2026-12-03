@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { fakeServer, json, memoryStore, type Route } from '../tests/fakes'
 import { INVITE_SECRET } from './auth/invite-store'
 import { SESSION_SECRET } from './auth/session-store'
+import { PUSH_TOKEN_SECRET } from './push-devices'
 import { createServices } from './services'
 
 const BASE = 'https://api.test/api/v1'
@@ -127,6 +128,20 @@ describe('entry invite and waiting', () => {
     )
     await expect(entry.access()).rejects.toThrow()
     expect(store.get(INVITE_SECRET)).toBe('ABCD1234')
+  })
+
+  test('signing out removes this app’s push device and sends its token with the logout', async () => {
+    const { entry, store, calls, paths } = setup(
+      router({ 'DELETE /me/devices/tok-1': () => json(204, undefined), 'POST /auth/logout': () => json(204, undefined) }),
+      {
+        ...signedIn,
+        [PUSH_TOKEN_SECRET]: 'tok-1',
+      },
+    )
+    await entry.signOut()
+    expect(paths()).toEqual(['DELETE /me/devices/tok-1', 'POST /auth/logout'])
+    expect(calls.at(-1)?.body).toEqual({ refreshToken: 'r', pushToken: 'tok-1' })
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
   })
 
   test('signing out forgets a saved invite', async () => {

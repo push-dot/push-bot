@@ -1,0 +1,74 @@
+import { describe, expect, test } from 'bun:test'
+import { fakeServer, json, memoryStore } from '../tests/fakes'
+import { SESSION_SECRET } from './auth/session-store'
+import { PUSH_TOKEN_SECRET } from './push-devices'
+import { createServices } from './services'
+
+const BASE = 'https://api.test/api/v1'
+const NOW = 1_000_000
+const SESSION = JSON.stringify({ accessToken: 'a', refreshToken: 'r', accessExpiresAt: NOW + 600_000 })
+const apple = (deviceToken: string) => ({ apple: { deviceToken, appId: 'app.push.bot', installationId: 'i1' }, android: null })
+
+const setup = (secrets: Record<string, string> = {}, status = 201) => {
+  const store = memoryStore({ [SESSION_SECRET]: SESSION, ...secrets })
+  const server = fakeServer(({ method }) => json(method === 'DELETE' ? 204 : status, method === 'DELETE' ? undefined : { data: {} }))
+  const exchanged: string[] = []
+  const { push } = createServices({
+    store,
+    baseUrl: BASE,
+    fetch: server.fetch,
+    now: () => NOW,
+    exchangePush: async (s) => {
+      exchanged.push(s.apple?.deviceToken ?? '')
+      return `ExponentPushToken[${s.apple?.deviceToken}]`
+    },
+  })
+  const paths = () => server.calls.map((c) => `${c.method} ${c.url.replace(BASE, '')}`)
+  return { push, store, calls: server.calls, paths, exchanged }
+}
+
+describe('push devices', () => {
+  test('registers the Expo token of the APNs subscription as a push-bot iOS device and keeps it', async () => {
+    const { push, store, calls, exchanged } = setup()
+    expect(await push.register(apple('aa'))).toEqual({ token: 'ExponentPushToken[aa]' })
+    expect(exchanged).toEqual(['aa'])
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ['POST', `${BASE}/me/devices`, { token: 'ExponentPushToken[aa]', platform: 'ios', app: 'push-bot' }],
+    ])
+    expect(store.get(PUSH_TOKEN_SECRET)).toBe('ExponentPushToken[aa]')
+  })
+
+  test('no subscription registers nothing', async () => {
+    const { push, calls } = setup()
+    expect(await push.register(null)).toEqual({ token: '' })
+    expect(await push.register({ apple: null, android: null })).toEqual({ token: '' })
+    expect(calls).toHaveLength(0)
+  })
+
+  test('a rotated token removes the old row before registering the new one', async () => {
+    const { push, paths, store } = setup({ [PUSH_TOKEN_SECRET]: 'ExponentPushToken[old]' })
+    await push.register(apple('new'))
+    expect(paths()).toEqual(['DELETE /me/devices/ExponentPushToken%5Bold%5D', 'POST /me/devices'])
+    expect(store.get(PUSH_TOKEN_SECRET)).toBe('ExponentPushToken[new]')
+  })
+
+  test('the same token registers again without removing itself', async () => {
+    const { push, paths } = setup({ [PUSH_TOKEN_SECRET]: 'ExponentPushToken[aa]' })
+    await push.register(apple('aa'))
+    expect(paths()).toEqual(['POST /me/devices'])
+  })
+
+  test('a refused registration keeps no token, so logout sends none', async () => {
+    const { push, store } = setup({}, 422)
+    await expect(push.register(apple('aa'))).rejects.toThrow()
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
+    expect(await push.release()).toBeNull()
+  })
+
+  test('release removes the device and answers its token once', async () => {
+    const { push, paths } = setup({ [PUSH_TOKEN_SECRET]: 'tok' })
+    expect(await push.release()).toBe('tok')
+    expect(await push.release()).toBeNull()
+    expect(paths()).toEqual(['DELETE /me/devices/tok'])
+  })
+})

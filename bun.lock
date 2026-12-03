@@ -7,6 +7,7 @@
       "dependencies": {
         "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
         "@exact/purchases": "file:.exact/checkout/packages/purchases",
+        "@exact/push": "file:.exact/checkout/packages/push",
         "es-hangul": "2.4.0",
       },
       "devDependencies": {
@@ -42,6 +43,7 @@
     "@exact/clipboard": ["@exact/clipboard@file:.exact/checkout/packages/clipboard", {}],
 
     "@exact/purchases": ["@exact/purchases@file:.exact/checkout/packages/purchases", {}],
+    "@exact/push": ["@exact/push@file:.exact/checkout/packages/push", {}],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 

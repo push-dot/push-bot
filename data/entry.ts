@@ -3,7 +3,7 @@ import type { BotAccess } from '../domain/bot-access'
 import { needsTerms } from '../domain/consent'
 import { DomainError } from '../domain/errors'
 import { mapPhoneAuthError, type PhoneAuthFailure, phoneFailureLine } from '../domain/phone'
-import { linkDestination, pathOf } from '../domain/routing'
+import { linkDestination, linkPath } from '../domain/routing'
 import { sessionFromGrant } from '../domain/session'
 import type { AuthApi } from './api/auth'
 import type { ApiClient } from './api/client'
@@ -18,6 +18,8 @@ export type EntryDeps = {
   sessions: SessionStore
   invites: InviteStore
   now: () => number
+  /** Removes this app's push device and answers its token for auth/logout (data/push-devices). */
+  releasePush: () => Promise<string | null>
 }
 
 const failureOf = (error: unknown) => {
@@ -32,7 +34,7 @@ const phoneReply = (error: unknown): PhoneReply => {
 
 const OK: PhoneReply = { ok: true, kind: 'ok', message: '', retryAfterSec: 0 }
 
-export const createEntry = ({ api, auth, sessions, invites, now }: EntryDeps) => {
+export const createEntry = ({ api, auth, sessions, invites, now, releasePush }: EntryDeps) => {
   // The root re-reads access every few seconds; an admitted person is not asked again until the session changes.
   let admitted = false
   // A waiting person is re-read at most this often by the root's 5s watch; recheck() and a new invite skip the wait.
@@ -114,7 +116,8 @@ export const createEntry = ({ api, auth, sessions, invites, now }: EntryDeps) =>
 
   const signOut = async (): Promise<{ ok: boolean }> => {
     const refreshToken = sessions.load()?.refreshToken
-    if (refreshToken) await api.post('auth/logout', { body: { refreshToken } }).catch(() => undefined)
+    const pushToken = await releasePush().catch(() => null)
+    if (refreshToken) await api.post('auth/logout', { body: { refreshToken, ...(pushToken ? { pushToken } : {}) } }).catch(() => undefined)
     invites.clear()
     sessions.clear()
     return { ok: true }
@@ -127,7 +130,7 @@ export const createEntry = ({ api, auth, sessions, invites, now }: EntryDeps) =>
       invites.save(dest.code)
       waitingAt = null
     }
-    return { path: dest.kind === 'invite' ? '/' : pathOf(dest) || link }
+    return { path: dest.kind === 'invite' ? '/' : linkPath(dest, link) }
   }
 
   const recheck = (): { ok: boolean } => {
