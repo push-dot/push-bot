@@ -1,0 +1,84 @@
+# fo-mobile과 push-bot 나란히 비교 (iOS 시뮬레이터)
+
+왼쪽이 fo-mobile, 오른쪽이 push-bot이에요. 파일은 `<light|dark>-<화면>.png` 한 장에 두 앱이 같이 있어요. 고치는 일은 이 PR에 없고, 아래 차이 목록만 남겨요.
+
+## 어떻게 찍었나
+
+| 항목 | fo-mobile | push-bot |
+|---|---|---|
+| 기기 | iPhone 17 Pro 시뮬레이터, iOS 26.5 (Xcode 27.2) | 같음 |
+| 빌드 | `ios/` 를 고치지 않고 `xcodebuild -derivedDataPath /Volumes/Untitled/xcode-derived/fo-mobile-parity` (Debug), Metro는 `EXPO_PUBLIC_API_MOCK=1` | `bun exact.mjs ios --sim parity-pb`, `PUSH_BOT_API_ORIGIN=http://127.0.0.1:8787` |
+| 데이터 | fo-mobile 내장 mock(`src/mock`) | 로컬 push-be(`scripts/smoke/push-be-local.ts`, Postgres) 에 mock과 비슷하게 넣은 Bot 6개, 기억 3개, 링크 3개, 서류 4개, 지원 3건 |
+| 로그인 | mock 은 아무 번호 | 로컬 SMS 기록기(`/__smoke/sms`) 의 인증번호. staging 계정은 쓰지 않았어요(심사용 번호가 production 전용이고 staging 번호·토큰이 없어요). |
+| 해상도 | 시뮬레이터가 화면 없이(headless) 떠서 `simctl io screenshot` 이 멈춰요. XcodeBuildMCP 캡처(368×800)만 쓸 수 있어 해상도가 낮아요. 두 앱 모두 같은 방법이에요. | |
+
+fo-mobile 은 저장소 코드를 읽기만 했고, 캡처 중 `git status` 가 깨끗해요. 화면 아래 `Open debugger to view warnings` 는 개발 빌드의 LogBox 토스트라 앱 디자인이 아니에요.
+
+## 차이 목록
+
+크기: S(문구·간격·색 한두 곳), M(화면의 한 덩어리), L(기능이나 구조).
+
+| 화면 | 차이 | 크기 |
+|---|---|---|
+| 로그인 | fo는 Google·Apple·GitHub 로 시작하기 + 작은 `휴대폰 번호로 시작하기` 링크. push-bot은 휴대폰 번호 버튼 하나(보라색 큰 버튼). 네이티브 로그인은 iOS 실기기가 필요해요 | L |
+| 약관 문서 | push-bot은 본문 글자가 fo보다 눈에 띄게 커요(조 제목 약 20 대 15, 본문 약 16 대 14, 목록 들여쓰기도 깊어요). 머리는 `‹ 서비스 이용약관` 한 줄이고 fo는 뒤로 원형 버튼 + 큰 제목, 아래 `동의하기` 고정 버튼은 push-bot 에 없어요 | M |
+| 약관 동의 | 체크 상자 줄 간격과 오른쪽 `›` 위치가 조금 달라요(push-bot 은 왼쪽 정렬, 뒤로가 작은 `‹`). 동의 흐름은 같아요 | S |
+| Bot 홈 | 머리 왼쪽이 fo는 이름 원형 아바타, push-bot은 알림 종(탭 구조 차이라 의도). fo는 행에 상태 점·경고 배지·안 읽음 점·마스코트 표정(생각 중, 확인 필요, 완료)이 붙는데 push-bot 행은 마스코트가 모두 기본 표정이고 배지가 없어요. fo는 목록 아래에 폴더 버튼 + 검색 알약, push-bot은 검색이 `search-open` 으로 숨어 있어요 | M |
+| Bot 홈 (빈 상태) | fo 캡처에는 빈 상태가 없어서 비교 못 했어요(push-bot만 `light-bot-home-empty`) | - |
+| 새 Bot | fo는 큰 마스코트와 `이름` 이 화면 가운데, 색 견본이 7개 + 4개씩, 검색 칸과 만들기 버튼이 아래에 붙어요. push-bot은 마스코트가 작고 위쪽이고 견본이 8개 + 3개 | S |
+| 채팅 머리 | fo는 왼쪽 `≡`(Bot 홈), 가운데 알약(마스코트 + 이름)을 누르면 프로필, 오른쪽 `⋯`. push-bot은 왼쪽 뒤로, 알약은 이름만, 프로필은 `⋯` 메뉴 안의 `프로필 보기` | M |
+| 채팅 아래 | fo 채팅은 탭 바가 없고 입력창이 맨 아래. push-bot은 입력창 밑에 4탭 바가 그대로 있어요 | M |
+| 채팅 빠른 시작 | push-bot 빈 대화에 `적합도 보기 · 부족한 점 찾기 · 점수 올리기` 칩이 입력창 위에 가로로 흘러요. fo 캡처는 대화가 있는 상태라 같은 조건이 아니에요 | - |
+| Bot 프로필 | fo는 큰 마스코트 + 이름 + 직무 부제(`백엔드 엔지니어`), 줄이 `공고(마감일) · 적합도 · 자료 · 예약한 일 · 색 · 알림`. push-bot은 머리에 작은 이름이 한 번 더 나오고(`모아페이` 두 번), 직무 부제와 `공고`·`적합도` 줄이 없어요(공고 정보를 push-be 가 Bot 에 안 줘요). | M |
+| 색 시트 | fo는 손잡이가 있는 반 높이 글라스 시트(견본 6+5, 선택 링, 아래 `적용`). push-bot은 거의 전체 높이 시트에 `×` + 제목, 견본이 위쪽에 있고 `적용` 이 바로 아래에 있어요 | M |
+| 자료함 | fo는 Bot 홈에서 여는 모달 `자료`(X와 +, 서류 8·북마크 6·링크 10, 부제 `11월 2일 · 모아페이 Bot이 만듦`). push-bot은 탭 화면 `자료함`(큰 제목, 서류·링크만, 부제 `Push 프로필 · 12월 3일`, 검색 칸이 아래). 북마크는 push-bot 데이터에 없어요 | M |
+| 자료 상세 | fo는 반 높이 시트에 `종류 2쪽 · 312KB`, `만든 곳`, `수정`, `쓰인 대화` 네 줄. push-bot은 `종류`, `수정` 두 줄이고 거의 전체 높이 시트 | S |
+| 서류 보기 | fo는 종이 모양 미리보기(이름, 연락처, 경력, 프로젝트 줄), 공유와 `⋯`, `1 / 2` 쪽 표시, 아래 `보내기`. push-bot은 프로필 모양 화면(동그라미 `u`, `기본 프로필로 설정`). 이번 시험 데이터는 서류 본문이 없어서 `아직 보여 줄 내용이 없어요` 가 떠요. 레이아웃 차이와 데이터 차이가 섞여 있어요 | L |
+| 계정 | fo는 Bot 홈 아바타를 누르면 모달 `계정`(큰 아바타, `PRO`, `이번 달 사용량 64%`). push-bot은 `나` 탭(큰 제목 `나`, `FREE`). 구조는 의도. 줄 이름은 fo가 값(`백엔드 엔지니어`, `4년차`)을, push-bot이 빈 값 이름(`희망 직무`, `연차`)을 보여요(데이터 차이) | S |
+| 말투·실행 방식 | fo는 `그대로 ›`·`자동 ›`(이름 없이 값만), push-bot은 `말투 그대로 ⌃⌄` 처럼 이름 + 메뉴 화살표 | S |
+| 플랜 | 머리가 fo는 가운데 제목 `플랜` + 두 줄 큰 문구, push-bot은 왼쪽 작은 제목 + 한 줄 문구. 현재 플랜 표시는 데이터 차이(PRO / FREE). 카드·배지·`ULTRA로 업그레이드` 는 같아요 | S |
+| 사용량 | fo는 `Bot별`(모아페이 28% 등) 줄이 있고, push-bot은 사용량 0 이라 줄이 없어요(데이터 차이 가능성, 사용량을 넣은 뒤 다시 봐야 해요) | S |
+| 기억 | 내용·구조 같음. 제목 위치만 다름(가운데 vs 왼쪽 작게) | S |
+| 설정 | fo는 맨 위 계정 줄(`김서준 · Google 계정으로 로그인`)과 `프로필 공개` 스위치가 있고 스위치가 **보라색**(`switch.ios.tsx` `trackColor true = c.ac`). push-bot은 계정 줄이 없고 iOS 기본 **초록** 스위치, 대신 `Bot` 묶음(`내 자료 읽기 허용` 등)이 있어요 | M |
+| 화면 머리 전반 | fo는 시트 안 가운데 제목(`사용량`, `기억`, `설정`), push-bot은 뒤로 버튼 아래 왼쪽 작은 제목. 모든 `나` 탭 하위 화면이 같은 차이를 가져요 | M |
+| 지원함 | fo는 Bot 흐름에 지원 내역 화면이 없어요(Push 앱 `마이 > 내 활동`). push-bot 쪽만 캡처했어요(`light-applications`) | - |
+| 다크 | 위 차이는 모두 다크에서도 같고, 다크에서만 생기는 차이는 못 찾았어요 | - |
+
+## 데이터를 맞추지 못한 화면
+
+로컬 push-be 에는 LLM 키가 없고 대화 기록은 AI 서비스의 자체 저장소라서, 아래는 같은 상태로 만들 수 없었어요.
+
+| 화면 | 이유 |
+|---|---|
+| 채팅 스트리밍 중, 승인 카드, 첨부 결과(서류 검토·파일) | 모델 답이 없어요. fo-mobile 은 mock 이 줄 대본(`src/mock/bot-scripts`)으로 보여 줘요. push-bot 쪽은 `docs/screens/chat*`, `a2ui-*` 의 웹 캡처가 있어요. `light-chat-card`·`dark-chat-card` 는 fo-mobile 만 있어요 |
+| 채팅 대화 기록 | 넣은 `messages` 행은 Bot 홈의 마지막 줄에는 나오지만 채팅 화면 transcript 로는 읽히지 않아 대화가 비어 있어요. Bot 홈의 상태 배지는 실행 상태가 있어야 해서 못 맞췄어요 |
+| 서류 본문 | `documents` 에 버전을 넣지 않았어요 |
+| 사용량 64%, PRO 플랜 | 결제·사용량 기록을 넣지 않았어요 |
+| 예약한 일 시트, 허용 사이트 시트 | fo 라이트 캡처가 렌더 지연으로 어긋나 비교 쌍을 못 만들었고(`dark-bot-schedules` 는 fo 만 있어요), push-bot 은 찍지 못했어요 |
+| 로그인 다크(push-bot), 약관 라이트(fo-mobile) | 로그아웃 상태를 다시 만들지 못했어요 |
+
+## fo-mobile 코드·토큰 대조
+
+| 항목 | fo-mobile | push-bot | 같은가 |
+|---|---|---|---|
+| 스위치 켜짐 색 | `shared/components/switch.ios.tsx:18` `trackColor={{ true: c.ac, false: c.fill2 }}` | `settings.contract` `input switch`(iOS 기본 초록) | 다름 |
+| 화면 머리 | 시트 `헤더` 가운데 제목 | `nav` 뒤로 + 왼쪽 제목 | 다름 |
+| Bot 홈 행 | 마스코트 52, 이름 16/22 `700`, 마지막 줄 14/20 | `docs/screens/bots.md` 표와 같음 | 같음 |
+| 색 견본 개수 | 11색 | 11색 | 같음 |
+| 플랜 카드 | ULTRA `추천` 배지, 현재 플랜에 `지금 쓰는 중` | 같음 | 같음 |
+
+해상도가 낮아 간격은 눈으로 맞춰 봤고, 숫자로 잰 값은 `docs/screens/bots.md` 의 줄 단위 표를 따라요.
+
+## 다시 만들려면
+
+```sh
+# fo-mobile (읽기 전용 소스, 산출물은 저장소 밖)
+cd <push-fe>/apps/fo-mobile
+# Xcode 27.2 는 A2UISchemaGenerator 를 SwiftPM 플러그인 경로에 안 만들어서 먼저 빌드해 둬요:
+#   swift build --product A2UISchemaGenerator --scratch-path <tmp>  →  <derived>/Build/Products/Debug/ 에 복사
+xcodebuild -workspace ios/Push.xcworkspace -scheme Push -configuration Debug -sdk iphonesimulator \
+  -destination "id=<udid>" -derivedDataPath <derived> -skipPackagePluginValidation build
+EXPO_PUBLIC_API_MOCK=1 npx expo start --port 8081   # 앱이 localhost:8081 을 봐요
+# push-bot
+PATH=$HOME/.cargo/bin:$PATH PUSH_BOT_API_ORIGIN=http://127.0.0.1:8787 bun exact.mjs ios --sim <name>
+```
