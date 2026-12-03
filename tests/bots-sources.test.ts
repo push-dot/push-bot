@@ -78,7 +78,7 @@ describe('bot sources', () => {
     const offline = setup(() => {
       throw new Error('offline')
     })
-    expect(await offline.sources.deleteBot('b1')).toMatchObject({ ok: false, code: 'NETWORK_ERROR', title: '연결을 확인해 주세요' })
+    expect(await offline.sources.deleteBot('b1')).toMatchObject({ ok: false, code: 'NETWORK_ERROR', title: '처리하지 못했어요' })
   })
   test('createBot answers the new id, and a limit as a reply', async () => {
     const created = setup(() => json(201, { data: bot({ id: 'new1' }) }))

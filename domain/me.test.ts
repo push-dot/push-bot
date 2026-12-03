@@ -127,22 +127,27 @@ describe('careers without a start', () => {
     expect(toCareerDraft(c, 0).start).toBe('')
     expect(toCareer({ ...toCareerDraft(c, 0), key: 'new-0' })).toBeNull()
   })
-  test('a saved row with no start saves without one', () => {
-    expect(toCareer(toCareerDraft(c, 0), c)).toEqual(c)
-    expect(careersFromDrafts([toCareerDraft(c, 0)], [c])).toEqual([c])
-    expect(toCareer({ ...toCareerDraft(c, 0), start: '2020.03' }, c)?.startedOn).toBe('2020-03-01')
+  test('a saved row with no start saves without one, a row that had a start cannot drop it', () => {
+    expect(toCareer(toCareerDraft(c, 0))).toEqual(c)
+    expect(toCareer({ ...toCareerDraft(c, 0), start: '2020.03' })?.startedOn).toBe('2020-03-01')
+    expect(toCareer({ ...toCareerDraft({ ...c, startedOn: '2020-03-01' }, 0), start: '' })).toBeNull()
   })
 })
 
 describe('careers keep the saved day', () => {
   const saved = { company: 'A', role: 'dev', startedOn: '2023-03-15', endedOn: '2024-02-10', description: '' }
   test('a row left alone saves the dates it had', () => {
-    expect(careersFromDrafts([toCareerDraft(saved, 0)], [saved])).toEqual([saved])
+    expect(careersFromDrafts([toCareerDraft(saved, 0)])).toEqual([saved])
   })
   test('a month changed gets the first or last day, a moved row keeps its own saved day', () => {
     const other = { ...saved, company: 'B', startedOn: '2019-05-20', endedOn: null }
     const drafts = [toCareerDraft(other, 1), { ...toCareerDraft(saved, 0), end: '2024.03' }]
-    expect(careersFromDrafts(drafts, [saved, other])).toEqual([other, { ...saved, endedOn: '2024-03-31' }])
+    expect(careersFromDrafts(drafts)).toEqual([other, { ...saved, endedOn: '2024-03-31' }])
+  })
+  test('a draft judges its own row, however the profile has changed since', () => {
+    // The key holds the dates the draft was made from: another device reordering the careers moves nothing here.
+    const draft = toCareerDraft(saved, 5)
+    expect(toCareer({ ...draft, key: draft.key.replace('-5:', '-0:') })).toEqual(saved)
   })
 })
 

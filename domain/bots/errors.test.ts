@@ -22,12 +22,9 @@ describe('bot errors', () => {
       title: '다시 열어 주세요',
       body: '다른 곳에서 먼저 바뀌었어요.',
     })
-    expect(replyOf(new DomainError(networkFailure('offline')))).toEqual({
-      ok: false,
-      code: 'NETWORK_ERROR',
-      title: '연결을 확인해 주세요',
-      body: '네트워크가 끊겼어요. 연결되면 다시 해 주세요.',
-    })
-    expect(replyOf(failure(403, 'CONSENT_REQUIRED')).title).toBe('동의가 필요해요')
+    // fo-mobile bot-errors has no kind for a dropped connection or a missing consent: both read as the plain failure.
+    const plain = { ok: false, title: '처리하지 못했어요', body: '잠시 뒤에 다시 해 주세요.' }
+    expect(replyOf(new DomainError(networkFailure('offline')))).toEqual({ ...plain, code: 'NETWORK_ERROR' })
+    expect(replyOf(failure(403, 'CONSENT_REQUIRED'))).toEqual({ ...plain, code: 'CONSENT_REQUIRED' })
   })
 })

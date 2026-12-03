@@ -162,8 +162,12 @@ export const careerPeriod = (c: Pick<Career, 'startedOn' | 'endedOn'>) => {
 
 export type CareerDraft = { key: string; company: string; role: string; start: string; end: string; current: boolean; description: string }
 
+/**
+ * A saved row's key carries the dates the server holds, so a draft is judged against its own row even when the profile
+ * has changed since: `saved-N:start:end`, or `nostart-N:start:end` for a row that came without a start.
+ */
 export const toCareerDraft = (c: Career, index: number): CareerDraft => ({
-  key: `saved-${index}`,
+  key: `${c.startedOn ? 'saved' : 'nostart'}-${index}:${c.startedOn ?? ''}:${c.endedOn ?? ''}`,
   company: c.company,
   role: c.role,
   start: ymText(c.startedOn),
@@ -172,25 +176,26 @@ export const toCareerDraft = (c: Career, index: number): CareerDraft => ({
   description: c.description,
 })
 
-/** The saved date when the typed month is the saved one, so a row left alone keeps its day; else the month's first or last day. */
-const dateOf = (typed: string, saved: string | null | undefined, pick: (ym: string) => string) =>
-  saved && ymText(saved) === ymText(typed) ? saved : pick(typed)
+const SAVED_KEY = /^(saved|nostart)-\d+:([^:]*):([^:]*)$/
 
-/** Null when the company, role or period is missing or the months are not `YYYY.MM`; the dates are `YYYY-MM-DD` for push-be. A saved row with no start may stay without one. */
-export const toCareer = (d: CareerDraft, saved?: Career): Career | null => {
-  const noStart = d.start.trim() === '' && saved?.startedOn === null
+/** The saved date when the typed month is the saved one, so a row left alone keeps its day; else the month's first or last day. */
+const dateOf = (typed: string, saved: string | undefined, pick: (ym: string) => string) => (saved && ymText(saved) === ymText(typed) ? saved : pick(typed))
+
+/** Null when the company, role or period is missing or the months are not `YYYY.MM`; the dates are `YYYY-MM-DD` for push-be. A saved row that had no start may stay without one. */
+export const toCareer = (d: CareerDraft): Career | null => {
+  const saved = SAVED_KEY.exec(d.key)
+  const noStart = d.start.trim() === '' && saved?.[1] === 'nostart'
   const start = noStart ? '' : parseYm(d.start)
   const end = d.current ? null : parseYm(d.end)
   if (!d.company.trim() || !d.role.trim() || (!start && !noStart) || (!d.current && !end)) return null
   if (start && end && end < start) return null
-  const startedOn = start ? dateOf(start, saved?.startedOn, startOfMonth) : null
-  const endedOn = end ? dateOf(end, saved?.endedOn, endOfMonth) : null
+  const startedOn = start ? dateOf(start, saved?.[2], startOfMonth) : null
+  const endedOn = end ? dateOf(end, saved?.[3], endOfMonth) : null
   return { company: d.company.trim(), role: d.role.trim(), startedOn, endedOn, description: d.description.trim() }
 }
 
-/** `saved` is the profile the drafts came from: a draft keyed `saved-N` is row N of it. */
-export const careersFromDrafts = (drafts: CareerDraft[], saved: Career[] = []) => {
-  const careers = drafts.map((d) => toCareer(d, saved[Number(/^saved-(\d+)$/.exec(d.key)?.[1] ?? -1)]))
+export const careersFromDrafts = (drafts: CareerDraft[]) => {
+  const careers = drafts.map(toCareer)
   return careers.every((c): c is Career => c !== null) ? careers : null
 }
 

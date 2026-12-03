@@ -645,3 +645,16 @@ test "profile: a headline the Bot wrote past 40 still lets 연차 be changed"
   clock data
   type "edit-years" "4"
   expect enabled "edit-save"
+
+test "career: a saved row that had a start cannot be saved with the start cleared"
+  tap "tab-me"
+  clock data
+  tap "me-hub"
+  clock settle
+  clock data
+  tap "profile-edit-career"
+  clock settle
+  expect enabled "career-save"
+  type "career-start-0" ""
+  expect disabled "career-save"
+  expect tree has "career-missing"

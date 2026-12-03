@@ -60,7 +60,7 @@ test "a mute while offline goes back and says the connection is down"
   tap "menu-mute"
   clock data
   clock settle
-  expect text "toast" == "연결을 확인해 주세요"
+  expect text "toast" == "처리하지 못했어요"
   tap "bot-b1" contextmenu
   clock settle
   expect text "menu-mute" == "알림 끄기"

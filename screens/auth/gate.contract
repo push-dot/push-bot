@@ -104,6 +104,7 @@ component SignedOutScreen
           held = true
           page = "otp"
         else
+          held = false
           notice = r.message
       case none
         notice = ""

@@ -69,8 +69,6 @@ export const BOT_ERROR_COPY = {
   limitBody: '플랜에서 만들 수 있는 회사 Bot 수에 도달했어요.',
   protected: { title: '지울 수 없어요', body: 'Push Bot은 지울 수 없어요.' },
   conflict: { title: '다시 열어 주세요', body: '다른 곳에서 먼저 바뀌었어요.' },
-  consent: { title: '동의가 필요해요', body: '나 > 설정에서 참고 데이터 제공을 켜 주세요.' },
-  network: { title: '연결을 확인해 주세요', body: '네트워크가 끊겼어요. 연결되면 다시 해 주세요.' },
   fallback: { title: '처리하지 못했어요', body: '잠시 뒤에 다시 해 주세요.' },
 } as const
 
