@@ -9,7 +9,7 @@ fo-mobile은 web 호스트가 없어서 같은 화면을 띄워 찍지 못했어
 
 | 요소 | fo-mobile | push-bot |
 |---|---|---|
-| 제목 | `MATERIALS_TITLE` "자료" h3 가운데 (모달), 왼쪽 `×` 오른쪽 `+` | "자료" h3 가운데, 오른쪽 `+`, 왼쪽은 빈 44 자리 (탭 화면이라 닫기가 없어요) |
+| 제목 | `MATERIALS_TITLE` "자료" h3 가운데 (모달), 왼쪽 `×` 오른쪽 `+` | "자료함" h3 가운데(owner 결정: 탭 이름과 같게), 오른쪽 `+`, 왼쪽은 빈 44 자리 (탭 화면이라 닫기가 없어요) |
 | 종류 탭 | `SegmentedControl` 트랙 `fill`, 높이 36, 선택 thumb `bg` (다크는 `fill2`) | 같은 트랙 `push.fill` pill, 선택 `push.paper` (라이트 `#FFFFFF`, 다크 `#24272C`) |
 | 섹션 제목 | `GroupTitle` c1 700 `t3`, 이름과 개수 사이 6, 위 18 아래 6 좌우 20 | 같음 |
 | 행 | `MaterialItem` 최소 높이 68, 위아래 10, 왼쪽 20 오른쪽 16, 사이 줄 없음, b1 600 제목, c1 `t3` 부제, 오른쪽 "보내기" `fill` pill | 같음 (`border-bottom="none"` 으로 UIKit 구분선을 지워요) |
