@@ -89,7 +89,7 @@ component MaterialsHome
     match files.at(0)
       case some(f)
         if pending(uploaded)
-          toast = "서류를 올리는 중이에요. 끝나면 다시 골라 주세요."
+          toast = "올리는 중"
         else
           uploading = f.name
           send uploaded = uploadFile("material", f.path, f.name, f.type, f.size)

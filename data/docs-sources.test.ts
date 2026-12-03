@@ -68,7 +68,9 @@ describe('docView', () => {
         ? json(200, { data: { ...head, applicationId: 'a1' } })
         : path === '/applications/a1'
           ? json(200, { data: { id: 'a1', jobId: 'p1' } })
-          : json(500, { error: { code: 'X', message: 'x' } }),
+          : path.startsWith('/documents/d1/versions')
+            ? json(200, { data: [] })
+            : json(500, { error: { code: 'X', message: 'x' } }),
     )
     expect(await sources.docView(docs, 'document', 'd1', '')).toMatchObject({
       hasPosting: true,
@@ -83,9 +85,31 @@ describe('docView', () => {
         ? json(200, { data: { ...head, applicationId: 'a1' } })
         : path === '/applications/a1'
           ? json(200, { data: { id: 'a1', jobId: 'jobs-row', postingId: 'p9' } })
-          : json(500, { error: { code: 'X', message: 'x' } }),
+          : path.startsWith('/documents/d1/versions')
+            ? json(200, { data: [] })
+            : json(500, { error: { code: 'X', message: 'x' } }),
     )
     expect(await sources.docView(docs, 'document', 'd1', '')).toMatchObject({ postingApp: 'push://postings/p9' })
+  })
+
+  test("an application with no posting opens its job's original link in the browser, and has no 공고 보기 without one", async () => {
+    const run = (job: unknown) =>
+      setup((_m, path) =>
+        path === '/documents/d1'
+          ? json(200, { data: { ...head, applicationId: 'a1' } })
+          : path === '/applications/a1'
+            ? json(200, { data: { id: 'a1', jobId: 'jobs-row', postingId: null } })
+            : path === '/jobs/jobs-row'
+              ? json(200, { data: job })
+              : json(404, { error: { code: 'NOT_FOUND', message: 'x' } }),
+      ).docs
+    expect(await sources.docView(run({ sourceUrl: 'https://careers.example.com/1' }), 'document', 'd1', '')).toMatchObject({
+      hasPosting: true,
+      postingApp: '',
+      postingWeb: 'https://careers.example.com/1',
+    })
+    expect(await sources.docView(run({ sourceUrl: null }), 'document', 'd1', '')).toMatchObject({ postingApp: '', postingWeb: '' })
+    expect(await sources.docView(run({ sourceUrl: 'javascript:alert(1)' }), 'document', 'd1', '')).toMatchObject({ postingWeb: '' })
   })
 
   test('a posting that cannot be read leaves the document with its posting actions but no link', async () => {
@@ -123,8 +147,19 @@ describe('docView', () => {
     // The job read that fails is the one that must not end the polling by being taken for a settled job.
     const jobDown = setup((_m, path) => (path === '/documents/d1' ? json(200, { data: head }) : broken())).docs
     await expect(sources.docView(jobDown, 'document', 'd1', 'j1')).rejects.toThrow()
+    // A version that failed to arrive is not an empty body: a poll that read DONE must not settle on nothing.
+    const versionDown = setup((_m, path) =>
+      path === '/documents/d1'
+        ? json(200, { data: head })
+        : path.startsWith('/documents/d1/versions')
+          ? broken()
+          : json(404, { error: { code: 'NOT_FOUND', message: 'x' } }),
+    ).docs
+    await expect(sources.docView(versionDown, 'document', 'd1', '')).rejects.toThrow()
     // The parts beside the head that do not decide the polling still leave only themselves out.
-    const partsDown = setup((_m, path) => (path === '/documents/d1' ? json(200, { data: head }) : broken())).docs
+    const partsDown = setup((_m, path) =>
+      path === '/documents/d1' ? json(200, { data: head }) : path.startsWith('/documents/d1/versions') ? json(200, { data: [] }) : broken(),
+    ).docs
     expect(await sources.docView(partsDown, 'document', 'd1', '')).toMatchObject({ found: true, name: '', careers: [] })
   })
 

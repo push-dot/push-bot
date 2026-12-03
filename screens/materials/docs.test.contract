@@ -592,7 +592,7 @@ test "a profile whose job ended without a body says it could not be made, not th
   tap "material-open"
   clock data
   clock settle
-  expect text "doc-make-failed" == "프로필을 만들지 못했어요"
+  expect text "doc-make-failed" == "지원용 프로필을 만들지 못했어요"
   expect tree missing "doc-empty"
   expect tree missing "doc-making"
 
@@ -656,3 +656,29 @@ test "the Bot picker says when the list could not be read and reads it again on 
   clock settle
   expect tree missing "bot-pick-error"
   expect tree has "pick-b1"
+
+test "a Push document whose application has no posting opens its original link, or has no 공고 보기"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
+  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "기본 이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": true, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "소개글", "careers": [], "skills": ["Go"], "postingApp": "", "postingWeb": "https://careers.example.com/1"}
+  answer source saveFile with {"ok": true, "path": "app:/cache/share/1/기본 이력서.pdf", "name": "기본 이력서.pdf", "errorTitle": "", "errorBody": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-document-d1"
+  clock data
+  clock settle
+  tap "material-open"
+  clock data
+  clock settle
+  expect tree has "doc-edit-basic"
+  expect tree has "doc-export"
+  expect tree missing "doc-set-base"
+  expect tree has "doc-edit-소개"
+  expect tree has "doc-edit-기술 스택"
+  tap "doc-more"
+  expect text "doc-posting" == "공고 보기"

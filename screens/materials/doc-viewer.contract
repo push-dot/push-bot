@@ -197,7 +197,10 @@ component DocViewer
   // A posting opens in the Push app and falls back to its web page.
   action openPosting
     webUrl = doc.postingWeb
-    openURL(doc.postingApp, "opener")
+    if doc.postingApp == ""
+      openURL(doc.postingWeb)
+    else
+      openURL(doc.postingApp, "opener")
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
@@ -315,7 +318,7 @@ component DocViewer
                   progress aria-label="만드는 중" width=16 height=16
                   text "만드는 중" class=b2 color="push.t3"
               else if doc.makeFailed and doc.intro == "" and doc.careers.length == 0 and doc.skills.length == 0
-                text "프로필을 만들지 못했어요" class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
+                text "지원용 프로필을 만들지 못했어요" class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
               else if doc.intro == "" and doc.careers.length == 0 and doc.skills.length == 0
                 text "아직 보여 줄 내용이 없어요" class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
               column gap=24 padding-top=24 display="flex" flex-direction="column"
@@ -371,7 +374,7 @@ component DocViewer
             image "symbol:delete"
             text "서류 삭제하기"
         else
-          if doc.postingApp != ""
+          if doc.postingApp != "" or doc.postingWeb != ""
             button role="menuitem" press=openPosting popovertarget="doc-menu" popovertargetaction="hide" testId="doc-posting"
               image "symbol:link"
               text "공고 보기"

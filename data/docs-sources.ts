@@ -51,14 +51,16 @@ export const createDocsSources = () => ({
       if (archived(doc.status)) return missingDoc(kind, id)
       // The body, the name and the job are read beside the head; one that fails leaves its part empty rather than the whole screen.
       const [version, me, job, application] = await Promise.all([
-        api.latestVersion(id).catch(() => undefined),
+        orNull(api.latestVersion(id)),
         api.me().catch(() => null),
         jobId === '' ? null : orNull(api.job(jobId)),
         doc.applicationId ? api.application(doc.applicationId).catch(() => null) : null,
       ])
       // A posting that cannot be read leaves the doc with its posting's actions but without 공고 보기.
       const postingId = application ? postingIdOf(application) : ''
-      const posting = postingId ? postingLinks(postingId) : null
+      // An application with no posting (pasted or imported job) opens the original link in the browser, or has no 공고 보기.
+      const sourceUrl = application && postingId === '' ? await api.jobSourceUrl(application.jobId) : ''
+      const posting = postingId ? postingLinks(postingId) : sourceUrl ? { app: '', web: sourceUrl } : null
       // fo-mobile ingestState: a job that is not read yet or not settled is still being made; one that cannot be read is not waited for.
       const making = jobId !== '' && job !== null && !jobSettled(job.status)
       const makeFailed = jobId !== '' && job !== null && jobStopped(job.status)

@@ -39,7 +39,8 @@ component BotPickList
                 text subtitle class=b2 color="push.t3" line-clamp=1
           if failed(bots)
             column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
-              text "Bot 목록을 불러오지 못했어요" class=b2 color="push.t3" text-align="center"
+              text "Bot 목록을 불러오지 못했어요" class=h2 text-align="center"
+              text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
               button press=reload testId="bot-pick-retry"
                 text "다시 시도" class=c1 font-weight=700
           else if pending(bots) and bots.length == 0

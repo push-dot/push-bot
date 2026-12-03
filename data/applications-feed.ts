@@ -8,7 +8,8 @@ export type ApplicationItem = ApplicationRow & { appUrl: string; webUrl: string 
 export type ApplicationsView = { epoch: number; rows: ApplicationItem[]; total: number; hasMore: boolean; jobsAppUrl: string; jobsWebUrl: string }
 
 const itemOf = (a: Application): ApplicationItem => {
-  const links = postingLinks(postingIdOf(a))
+  const postingId = postingIdOf(a)
+  const links = postingId === '' ? { app: '', web: '' } : postingLinks(postingId)
   return { ...rowOf(a), appUrl: links.app, webUrl: links.web }
 }
 

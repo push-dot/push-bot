@@ -21,7 +21,7 @@ component NewBot
   state organizing = false
   state limited = false
   state failedCreate = false
-  state failedRemove = false
+  state failedRemove = ""
   resource data = bots() as shape BotsData else empty()
   resource titles = botLimitTitles(organizing ? data.companies.map(r => r.id).join(",") : "") as shape LimitTitles else empty()
   resource found = newSearch(q) as shape NewSearchData else empty()
@@ -88,7 +88,7 @@ component NewBot
   // One delete at a time: a second press on the same row would send it again.
   action removeBot(id: string)
     if not pending(removed)
-      failedRemove = false
+      failedRemove = ""
       send removed = deleteBot(id)
   action afterRemove
     match removed
@@ -97,7 +97,7 @@ component NewBot
           organizing = false
           limited = false
         else
-          failedRemove = true
+          failedRemove = r.title
       case none
         limited = limited
   view
@@ -116,8 +116,8 @@ component NewBot
         scroll flex=1 min-height=0
           column gap=20 padding="8px 20px 24px"
             text keepWords("하나를 삭제하면 새로 만들 수 있어요.") class=b2 color="push.t3" padding="4px 0 8px"
-            if failedRemove
-              text "Bot을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." class=c1 color="push.red" role="alert" testId="limit-delete-error"
+            if failedRemove != ""
+              text failedRemove class=c1 color="push.red" role="alert" testId="limit-delete-error"
             for r in data.companies key=r.id
               row align-items="center" gap=14 padding="12px 0" testId=`limit-bot-${r.id}`
                 Mascot(size=44, state="idle", body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=false, move=false, delay=0)

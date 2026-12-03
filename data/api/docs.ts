@@ -1,6 +1,7 @@
 import { avatarSrc, type CopySource, type CopyVersion, type ProfileDraftWire } from '../../domain/docs'
 import { DomainError } from '../../domain/errors'
 import type { ApiClient } from './client'
+import { jobSourceUrl } from './jobs'
 
 /** push-be `GET sources/:id`. */
 export type SourceWire = { id: string; fileName: string; mimeType: string; size: number; status: string }
@@ -47,6 +48,7 @@ export const createDocsApi = (api: ApiClient) => {
     fileFacts: (id: string) => api.get<{ pageCount: number | null }>(`materials/file/${encode(id)}`),
     /** An avatar address on the API origin, or ''. */
     avatarOf: (url: string | null | undefined) => avatarSrc(url, api.urlOf('')),
+    jobSourceUrl: (jobId: string) => jobSourceUrl(api, jobId),
     /** push-be `GET applications/:id`: the posting (`jobId`) a Push document was made for. */
     application: (id: string) => api.get<{ jobId: string; postingId?: string | null }>(`applications/${encode(id)}`),
     setBase: (id: string) => api.post<{ documentId: string }>(`documents/${encode(id)}/base-profile`, { body: {} }),

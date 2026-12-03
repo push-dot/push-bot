@@ -4,6 +4,7 @@ use EmptyArea from "../../components/empty-area.contract"
 shape ApplicationItem
   id: string
   postingId: string
+  jobId: string
   initial: string
   brand: string
   title: string
@@ -25,6 +26,9 @@ shape ApplicationsView
 shape Done
   ok: bool
 
+shape JobLink
+  url: string
+
 fn countText(n: number): string = `${n}개`
 
 component ApplicationsHome
@@ -35,6 +39,7 @@ component ApplicationsHome
   state moreKey = 0
   resource view = applications(epoch) as shape ApplicationsView else empty()
   mutation more as shape Done refreshes view
+  mutation looked as shape JobLink then afterLook
   derive loaded = view.epoch > 0
   derive paging = pending(more)
   derive moreFailed = moreKey == epoch and match more { case some(r) => not r.ok, case none => false }
@@ -51,9 +56,24 @@ component ApplicationsHome
     if loaded and view.hasMore and not paging
       moreKey = epoch
       send more = moreApplications(epoch)
-  action openPosting(appUrl: string, web: string)
+  // A posting opens in the Push app, then on the web. An application made from a pasted or imported job has no posting:
+  // its original link opens in the browser (fo-mobile's 원문 link), and without one the row opens nothing.
+  action openPosting(appUrl: string, web: string, jobId: string)
+    if appUrl != ""
+      webUrl = web
+      openURL(appUrl, "opener")
+    else if not pending(looked)
+      send looked = jobLink(jobId)
+  action openJobs(appUrl: string, web: string)
     webUrl = web
     openURL(appUrl, "opener")
+  action afterLook
+    match looked
+      case some(r)
+        if r.url != ""
+          openURL(r.url)
+      case none
+        webUrl = webUrl
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
@@ -80,7 +100,7 @@ component ApplicationsHome
         EmptyArea(areaId="applications-empty-area", testId="applications-empty")
           column align-items="center" gap=8 padding="0 40px"
             text "아직 지원한 공고가 없어요." class=b1 color="push.t2" text-align="center"
-            button press=openPosting(view.jobsAppUrl, view.jobsWebUrl) margin-top=12 min-height=44 padding="0 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="applications-jobs"
+            button press=openJobs(view.jobsAppUrl, view.jobsWebUrl) margin-top=12 min-height=44 padding="0 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="applications-jobs"
               text "채용공고 보기" class=c1 font-size=14 font-weight=700 letter-spacing=-0.32 color="push.t1"
       else
         list id="applications" testId="applications" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=80 refresh=reload refreshing=refreshing reachend=loadMore
@@ -88,7 +108,7 @@ component ApplicationsHome
             text "지원한 공고" role="heading" aria-level=2 class=h2
             text countText(view.total) class=c1 color="push.t3" font-weight=600 testId="applications-count"
           for r in view.rows key=r.id
-            button press=openPosting(r.appUrl, r.webUrl) aria-label=r.label testId=`application-${r.id}` display="flex" flex-direction="row" align-items="center" gap=14 padding="14px 20px"
+            button press=openPosting(r.appUrl, r.webUrl, r.jobId) aria-label=r.label testId=`application-${r.id}` display="flex" flex-direction="row" align-items="center" gap=14 padding="14px 20px"
               // fo-mobile Logo: LOGO_RADIUS[48] is 15.
               column width=48 height=48 align-items="center" justify-content="center" background-color=r.brand border-radius=15
                 text r.initial class=h3 font-weight=800 color="push.onFill"
@@ -99,7 +119,7 @@ component ApplicationsHome
                 text r.badge class=c2 font-weight=700 color=(r.solid ? "push.bg" : "push.t2") testId=`application-badge-${r.id}`
           if moreFailed and not paging
             column align-items="center" gap=8 padding=12 role="alert" testId="applications-more-failed"
-              text "더 불러오지 못했어요" class=c1 color="push.t3"
+              text "불러오지 못했어요" class=c1 color="push.t3"
               button press=loadMore testId="applications-more-retry"
                 text "다시 시도" class=c1 font-weight=700
           if paging

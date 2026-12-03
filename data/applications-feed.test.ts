@@ -90,6 +90,12 @@ describe('applications feed', () => {
     ])
   })
 
+  test('an application with a null postingId has no posting link: the jobs row id opens none', async () => {
+    const { feed } = setup(() => json(200, { data: [{ ...app('1', 'APPLIED'), postingId: null }], page: { nextCursor: null, hasMore: false, total: 1 } }))
+    const [row] = (await feed.load(0)).rows
+    expect(row).toMatchObject({ postingId: '', jobId: 'job-1', appUrl: '', webUrl: '' })
+  })
+
   test('reading the same epoch again makes no request, a new epoch starts over', async () => {
     const { feed, calls } = setup(pages)
     await feed.load(0)

@@ -16,6 +16,8 @@ export type Application = {
 export type ApplicationRow = {
   id: string
   postingId: string
+  // The jobs row, kept to look up the original link of an application that has no posting.
+  jobId: string
   initial: string
   brand: string
   title: string
@@ -60,7 +62,9 @@ const BOARD_PALETTE = [
   '#2F9E44',
 ]
 
-export const postingIdOf = (a: { jobId: string; postingId?: string | null }) => a.postingId || a.jobId
+// `null` is an application made from a pasted or imported job: it has no posting, and its jobs row id opens none.
+// Only a server that sends no `postingId` at all (before push-be #495) is read by `jobId`.
+export const postingIdOf = (a: { jobId: string; postingId?: string | null }) => (a.postingId === undefined ? a.jobId : (a.postingId ?? ''))
 
 export const stageBadge = (stage: ApplicationStage) => BADGE_BY_STAGE[stage]
 
@@ -84,6 +88,7 @@ export const rowOf = (a: Application): ApplicationRow => {
   return {
     id: a.id,
     postingId: postingIdOf(a),
+    jobId: a.jobId,
     initial: [...a.company][0] ?? '',
     brand: brandColor(a.company),
     title: a.title,

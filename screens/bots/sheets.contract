@@ -84,7 +84,8 @@ component BotColorSheet
       text "Bot 색" role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
       if p.failed
         column align-items="center" gap=8 padding="24px 0" role="alert" testId="color-error"
-          text keepWords("Bot 정보를 불러오지 못했어요.") class=b2 color="push.t3" text-align="center"
+          text "Bot 정보를 불러오지 못했어요" class=h3 text-align="center"
+          text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") class=b2 color="push.t3" text-align="center"
           button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="color-retry"
             text "다시 시도" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
       else if not p.loaded
@@ -149,7 +150,8 @@ component BotAllowedSheet
       text keepWords("Bot이 묻지 않고 읽는 사이트예요.") class=b2 color="push.t2"
       if p.failed
         column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
-          text keepWords("허용한 사이트를 불러오지 못했어요.") class=b2 color="push.t2"
+          text "Bot 정보를 불러오지 못했어요" class=h3
+          text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") class=b2 color="push.t3"
           button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="allowed-retry"
             text "다시 시도" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
       else if not p.loaded
