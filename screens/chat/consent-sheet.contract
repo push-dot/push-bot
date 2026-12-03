@@ -25,7 +25,7 @@ component ConsentSheet
   action readMore
     open(path("terms", "privacyConsent"))
   view
-    column flex=1 min-height=0 padding="32px 20px 20px" gap=12 background-color="push.bg" color="push.t1" testId="consent-sheet"
+    column padding="32px 20px 20px" gap=12 background-color="push.bg" color="push.t1" testId="consent-sheet"
       text "Bot을 쓰려면 동의가 필요해요" role="heading" aria-level=2 class=h2 testId="consent-title"
       text "내 서류를 다른 Bot이 참고 자료로 써요." class=b2 color="push.t2" testId="consent-body"
       button press=readMore aria-label="자세히 보기" testId="consent-detail" align-self="flex-start" padding="4px 0"

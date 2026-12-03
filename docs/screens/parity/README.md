@@ -28,6 +28,7 @@ fo-mobile 은 저장소 코드를 읽기만 했고, 캡처 중 `git status` 가 
 | 새 Bot | 맞췄어요. 마스코트 120과 `이름` 이 남은 공간 가운데, 견본 7 + 4(46 칸, 8 간격, 선택 링 44), 검색 칸과 56 높이 만들기 버튼이 아래에 붙어요 | - |
 | 채팅 머리 | 고쳤어요(`light-chat-thread`). 버튼은 fo처럼 44 글라스 원, 화면 끝에서 16, 내비 막대 높이에 놓이고 `⋯` 는 원 없는 점 세 개예요. 가운데 알약(마스코트 + 이름)을 누르면 프로필이에요. 왼쪽은 탭 구조라 fo의 `≡`(Bot 홈) 대신 뒤로(`‹`)를 두고 모양·크기만 맞췄어요 | - |
 | 채팅 아래 | 고쳤어요. 채팅과 채팅 위 시트에서는 탭 바를 숨겨 입력창이 fo와 같은 자리(맨 아래, 안전 영역 + 6)에 있어요 | - |
+| 채팅 동의 시트 | 고쳤어요(`light-chat-consent`). fo처럼 내용 높이에 맞춘 시트(`fitToContents`)에 손잡이가 있어요. 전에는 화면 전체 높이였어요 | - |
 | 채팅 빠른 시작 | 칩과 입력창 사이를 fo의 8로 맞췄어요(전에는 24). 칩 크기·간격은 아래 코드 대조표대로 같아요. fo mock 에는 빈 대화가 없어 그림 비교는 push-bot 쪽만 있어요(`light-chat-empty`) | - |
 | Bot 프로필 | 맞췄어요. 머리의 이름 중복을 뺐고, 공고(마감일)·적합도 줄은 push-be `GET bots/:id` 의 `posting`·`fit` 그대로예요(#35 때는 시험 Bot 에 공고가 없었어요). 줄 높이 56(패딩 포함), 알림 스위치는 보라색이에요 | - |
 | 색 시트 | 맞췄어요(#39). 내용 높이 시트(`navigationDetent="fit-content"`)에 손잡이, UIKit 글라스 바탕, 가운데 제목, 견본 6 + 5(28 점, `bg` 로 채운 선택 링), `적용` 아래 20(fo `sheet-scale.ts:7` 이 홈 띠를 지우고 20 을 남기는 것과 같게, 홈 띠만큼 아래 여백을 줄여요). 시트를 열 때 프로필이 스택에서 빠지던 문제도 고쳤어요 | - |
@@ -68,6 +69,7 @@ fo-mobile 은 저장소 코드를 읽기만 했고, 캡처 중 `git status` 가 
 | 채팅 머리 버튼 | `header-pill.tsx` iOS 내비 막대 항목, `XL_CHROME.regular.button` 44, `HEADER_PILL_ICONS` `chevron.left`, `more` = SF `ellipsis` | `chat.contract` `chat-header` 44 글라스 원, `symbol:back`, `symbol:ellipsis` 22/600 | 같음 |
 | 채팅 이름 알약 | `HEADER_PILL` 높이 44, 최대 210, 마스코트 32, 왼쪽 6 오른쪽 14, b1 700 | 같은 값 | 같음 |
 | 채팅 탭 바 | Bot 채팅에 탭 바 없음 | `app.contract` 탭 바 `display="none"` (`ownsChat`) | 같음 |
+| 동의 시트 높이 | `sheetOptions` `formSheet`, `sheetAllowedDetents: 'fitToContents'`, `sheetGrabberVisible` | `navigationDetent="fit-content"`, `navigationGrabber="visible"` (`chatDetent`, `chatGrabber`) | 같음 |
 | 빠른 시작 칩 | `QUICK_START_ROW_LAYOUT` 높이 52, 3D 아이콘 30, 왼쪽 12 오른쪽 20, 간격 8, 줄 좌우 16, `quickStartMarginBottom` -16 | `quick.contract` `QuickChips` 같은 값 | 같음 |
 
 해상도가 낮아 간격은 눈으로 맞춰 봤고, 숫자로 잰 값은 `docs/screens/bots.md` 의 줄 단위 표를 따라요.

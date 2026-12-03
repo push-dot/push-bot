@@ -7,6 +7,9 @@ use ChangeSheet from "./change.contract"
 
 fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
 fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
+// fo-mobile sheetOptions: the consent sheet is a formSheet fitted to its content, with the grabber.
+fn chatDetent(route: string): string = route == "chatConsent" ? "fit-content" : ""
+fn chatGrabber(route: string): string = route == "chatConsent" ? "visible" : "auto"
 
 component ChatScreens
   props
