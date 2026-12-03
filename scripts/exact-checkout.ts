@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { rustupEnv } from './lib/rustup'
 
 const APP = resolve(import.meta.dir, '..')
 const REPO = process.env.EXACT_REPO ?? 'https://github.com/expo/exact.git'
@@ -15,7 +16,7 @@ const STALE_LOCK_MS = 60 * 60 * 1000
 
 const run = (command: string, args: string[], cwd: string, env: Record<string, string> = {}) => {
   console.log(`$ ${command} ${args.join(' ')}`)
-  const result = spawnSync(command, args, { cwd, stdio: 'inherit', env: { ...process.env, ...env } })
+  const result = spawnSync(command, args, { cwd, stdio: 'inherit', env: { ...rustupEnv(), ...env } })
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} exited ${result.status}`)
 }
 
