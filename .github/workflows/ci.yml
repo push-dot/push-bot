@@ -28,6 +28,51 @@ jobs:
       - run: bun run setup --frozen-lockfile
       - run: bun run check
 
+  web:
+    # Screen tests and the generated-types check need the Exact build and headless Chromium, so they run apart from `check`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+      # The Exact checkout holds the compiled contract tool and its cargo target; setup also downloads Playwright's Chromium.
+      # Saved even when a test fails, so a red run still leaves the slow build for the next one.
+      - id: cache
+        uses: actions/cache/restore@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.cache/ms-playwright
+            ~/.rustup
+            ~/.cargo
+          key: exact-web-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      - run: bun run setup --frozen-lockfile
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.cache/ms-playwright
+            ~/.rustup
+            ~/.cargo
+          key: exact-web-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      - run: bun run types
+      # shell: bash turns on pipefail, so a failing command is not hidden by tee.
+      - run: bun run types:check 2>&1 | tee types-check.log
+        shell: bash
+      - run: bun run test:web 2>&1 | tee test-web.log
+        shell: bash
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-logs
+          path: "*.log"
+          if-no-files-found: ignore
+
   secrets:
     runs-on: ubuntu-latest
     steps:
