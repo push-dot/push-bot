@@ -124,15 +124,17 @@ component UserBubble
     // fo-mobile userBubbleMax: 82% of the lane plus the bubble's 30 of padding (BUBBLE_RATIO.user, BUBBLE_CHROME.user).
     row justify-content="flex-end" testId=`row-${row.id}`
       column max-width="calc(82% + 30px)" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`user-${row.id}`
-        if row.marked.parts.length > 0
-          RichText(line=row.marked, size="user", weight=400, color="push.t1")
-        else
-          text row.text color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" testId=`user-text-${row.id}`
-        // fo-mobile UserBubbleView chip (BUBBLES_LAYOUT): pdf 16 t2, c1 600 on a 23 line, 8 above, 8 by 10 in, radius 12.
-        if row.label != ""
-          row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
-            image "symbol:document" color="push.t2" width=16 height=16 aria-hidden=true
-            text row.label class=c1 font-weight=600 line-height="23px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0
+        // Unpainted, made with the bubble: on iOS a two-radius fill covers children added after it (see BotBubble).
+        column
+          if row.marked.parts.length > 0
+            RichText(line=row.marked, size="user", weight=400, color="push.t1")
+          else
+            text row.text color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" testId=`user-text-${row.id}`
+          // fo-mobile UserBubbleView chip (BUBBLES_LAYOUT): pdf 16 t2, c1 600 on a 23 line, 8 above, 8 by 10 in, radius 12.
+          if row.label != ""
+            row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
+              image "symbol:document" color="push.t2" width=16 height=16 aria-hidden=true
+              text row.label class=c1 font-weight=600 line-height="23px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0
 
 component BotBubble
   props
