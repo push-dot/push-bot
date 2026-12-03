@@ -183,7 +183,7 @@ component BotsHome
             // fo-mobile's folder line icon (@push/design-system LINE_ICONS.folder), 22 as BOT_HOME_BAR_LAYOUT.folderIconSize.
             svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
               path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="push.t1" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
-        row flex=1 align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="search-pill"
+        row flex=1 min-width=0 align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="search-pill"
           image "symbol:search"
           if searching
             input value=text input=type placeholder="검색" aria-label="검색" flex=1 min-width=0 autofocus=true testId="search-input"

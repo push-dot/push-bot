@@ -118,7 +118,6 @@ test "search shows bots and message hits, and an empty result says so"
   clock +300
   clock data
   expect tree has "search-empty"
-  clock settle
   tap "search-close"
   expect tree has "hero"
 
@@ -231,7 +230,6 @@ test "the folder beside the search pill opens 자료함, and folds away while se
   clock +400
   expect tree has "search-input"
   expect layout "materials-fold" width == 0
-  clock settle
   tap "search-close"
   clock +400
   clock settle
