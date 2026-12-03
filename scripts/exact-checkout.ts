@@ -120,7 +120,8 @@ const install = (setup: boolean) => {
 
 const CLIPBOARD = join(APP, '.exact/checkout/packages/clipboard')
 
-export const SETUP_HINT = 'The Exact checkout is missing, and package.json links @exact/clipboard from it. Run `bun run setup` (checkout, then bun install) instead of a bare `bun install`.'
+export const SETUP_HINT =
+  'The Exact checkout is missing, and package.json links @exact/clipboard from it. Run `bun run setup` (checkout, then bun install) instead of a bare `bun install`.'
 
 // package.json "preinstall" and the smoke scripts call this, so a bare `bun install` fails with the fix named.
 export const requireCheckout = () => {
@@ -155,7 +156,11 @@ if (import.meta.main) {
   const [verb, arg] = process.argv.slice(2)
   const setup = !process.argv.includes('--no-setup')
   if (verb === 'install') install(setup)
-  else if (verb === 'setup') setupAll(setup, process.argv.slice(3).filter((arg) => arg !== '--no-setup'))
+  else if (verb === 'setup')
+    setupAll(
+      setup,
+      process.argv.slice(3).filter((arg) => arg !== '--no-setup'),
+    )
   else if (verb === 'check') requireCheckout()
   else if (verb === 'bump') bump(arg && !arg.startsWith('--') ? arg : 'origin/main', setup)
   else {
