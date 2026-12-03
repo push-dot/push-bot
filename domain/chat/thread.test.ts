@@ -5,7 +5,7 @@ import { surfaceView } from '../a2ui/view'
 import { keepHangulWords } from '../text'
 import { plainOf, splitBotText } from './bot-text'
 import { emptyChat, reduce } from './reducer'
-import { elapsedText, errorText, keptAnswers, READ_OFF_TEXT, threadOf, turnFailed } from './thread'
+import { elapsedText, errorText, READ_OFF_TEXT, threadOf, turnFailed } from './thread'
 import { restoreTurns } from './transcript'
 
 const AT = '2026-11-25T21:00:00Z'
@@ -32,7 +32,7 @@ describe('bot text', () => {
     ])
     expect(blocks[2]?.lines[1]?.parts.at(-1)).toEqual({ text: '공고', bold: false, route: '/postings/p1', mark: 0 })
     expect(blocks[3]).toMatchObject({ head: ['항목', '내 이력'], rows: [{ cells: [{ parts: [{ text: '경력' }] }, { parts: [{ text: '5년', bold: true }] }] }] })
-    expect(plainOf('**굵게** 그리고 [링크](/x)')).toBe('굵게  그리고  링크')
+    expect(plainOf(splitBotText('**굵게** 그리고 [링크](/x)\n\n| 항목 | 값 |\n| --- | --- |\n| 경력 | **5년** |'))).toBe('굵게 그리고 링크 항목 값 경력 5년')
   })
 
   test('a lone app link line keeps its tail', () => {
@@ -92,18 +92,23 @@ describe('transcript restore', () => {
   })
 
   test('a streamed answer keeps one parsed entry however many frames it takes, and the last frame is drawn', () => {
+    const other = reduce(reduce(emptyChat, { type: 'send', id: 'u0', text: '짧게', at: 0 }), {
+      type: 'frame',
+      event: { type: 'token', text: '먼저 그린 답', seq: 1, at: AT, turn: 'j0' },
+    })
+    const drawnBefore = threadOf(other, 0).rows.at(-1)?.blocks
     let s = reduce(emptyChat, { type: 'send', id: 'u1', text: '길게 답해 줘', at: 0 })
-    const before = keptAnswers()
-    for (let seq = 1; seq <= 500; seq++) {
+    for (let seq = 1; seq <= 600; seq++) {
       s = reduce(s, { type: 'frame', event: { type: 'token', text: '경력 요건을 비교했어요. ', seq, at: AT, turn: 'j1' } })
       threadOf(s, 0)
     }
-    expect(keptAnswers()).toBe(before + 1)
+    // 600 frames of one answer did not push the earlier answer out of the 500 kept: it is not parsed again.
+    expect(threadOf(other, 0).rows.at(-1)?.blocks).toBe(drawnBefore as never)
     const last = threadOf(s, 0)
       .rows.at(-1)
       ?.blocks[0]?.lines[0]?.parts.map((p) => p.text)
       .join('')
-    expect(last).toBe(keepHangulWords('경력 요건을 비교했어요. '.repeat(500).trim()))
+    expect(last).toBe(keepHangulWords('경력 요건을 비교했어요. '.repeat(600).trim()))
   })
 
   test('a frame that leaves a card alone reuses its drawn view; one that changes its edits or the run draws it again', () => {
@@ -127,6 +132,29 @@ describe('transcript restore', () => {
         newestResult: '',
       }),
     )
+  })
+
+  test("a bot bubble is read without Markdown marks: its label is the answer's plain words", () => {
+    const s = reduce(reduce(emptyChat, { type: 'send', id: 'u1', text: '봐 줘', at: 0 }), {
+      type: 'frame',
+      event: { type: 'token', text: '**토스** 공고는 [여기](/postings/p1)에 있어요', seq: 1, at: AT, turn: 'j1' },
+    })
+    expect(threadOf(s, 0).rows.at(-1)).toMatchObject({ kind: 'bot', label: '토스 공고는 여기에 있어요' })
+  })
+
+  test("a card's send waits while messages are queued, as fo-mobile's runSurfaceAction does", () => {
+    const f = rawFixture('result-save-failed', 'v0.9.1')
+    const shown = reduce(reduce(emptyChat, { type: 'send', id: 'u1', text: '저장해 줘', at: 0 }), {
+      type: 'frame',
+      event: { type: 'a2ui', kind: f.kind, surfaceId: f.surfaceId, messages: f.messages as unknown[], seq: 1, at: AT, turn: 'j1' },
+    })
+    const idle = reduce(shown, { type: 'frame', event: { type: 'done', operation: null, seq: 2, at: AT, turn: 'j1' } })
+    const retryOf = (queued: boolean) =>
+      threadOf(idle, 0, new Map(), queued)
+        .rows.find((r) => r.kind === 'surface')
+        ?.card[0]?.nodes.find((n) => n.type === 'PushDocument')?.document[0]?.actions[0]?.press
+    expect(retryOf(false)?.effect).toMatchObject({ type: 'send' })
+    expect(retryOf(true)?.kind).toBe('ignore')
   })
 
   test('a reply with no stored tokens still shows its text', () => {

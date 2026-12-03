@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { fixture } from '../../tests/a2ui-fixtures'
-import { answeredByTextModel, answeredModel, answerRequest, type ChoiceInput, canSubmit, choiceState, findChoice, respond, submitLabel } from './answer'
+import { type ChoiceInput, canSubmit, choiceState, findChoice, respond, submitLabel } from './answer'
 import { A2UI_VERSIONS } from './constants'
 import type { A2uiSurface, DataModel, PushChoiceNode } from './types'
 
@@ -36,11 +36,10 @@ test('the input that answers each open fixture produces the body its answered fi
     for (const [name, inputs] of cases) {
       const open = fixture(name, version)
       const answered = fixture(`${name}-answered`, version)
-      const { outcome, model } = play(open, inputs)
+      const { outcome } = play(open, inputs)
       if (outcome.type !== 'answer') throw new Error(`${name} did not answer`)
       const recorded = choiceState(choiceOf(answered), answered.model)
       expect([name, outcome.body.optionIds ?? [outcome.body.optionId]]).toEqual([name, recorded.picked])
-      expect(choiceState(choiceOf(open), answeredModel(choiceOf(open), model, outcome.body))).toMatchObject({ open: false, picked: recorded.picked })
     }
   }
 })
@@ -95,19 +94,4 @@ test('nothing answers on an answered surface, a non-interactive one, a display r
     type: 'answer',
     body: { optionId: 'submit', optionIds: ['submit', 'm_file', 'm_github', 'preserve'] },
   })
-})
-
-test('a typed reply closes the surface with no picks', () => {
-  const surface = fixture('choice-single')
-  const choice = choiceOf(surface)
-  expect(choiceState(choice, answeredByTextModel(choice, surface.model))).toMatchObject({ open: false, picked: [] })
-})
-
-test('only approval and choice surfaces build an approvals request', () => {
-  expect(answerRequest('bot 1', fixture('approval-tool'), { optionId: 'approve' })).toEqual({
-    method: 'POST',
-    path: 'bots/bot%201/approvals/00000000-0000-4000-8000-00000000c0de',
-    body: { optionId: 'approve' },
-  })
-  expect(answerRequest('b1', fixture('result'), { optionId: 'x' })).toBeUndefined()
 })
