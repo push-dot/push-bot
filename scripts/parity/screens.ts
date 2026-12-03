@@ -178,14 +178,14 @@ export const SCREENS: Screen[] = [
       {
         name: '견본 점',
         fo: { file: `${BOTS}/profile/color-row.tsx`, style: 'dot' },
-        pb: { file: 'screens/bots/sheets.contract', find: 'column width=34 height=34 border-radius=17' },
+        pb: { file: 'screens/bots/sheets.contract', find: 'column width=28 height=28 border-radius=14' },
       },
-      // fo-mobile draws the picked swatch as a 28 dot inside a ring (padding 3 + border 2 = 38 across); push-bot draws one
-      // 34 circle with a 2 border. Pairing the ring with that circle shows the structure, not just the dot size.
+      // fo-mobile draws a swatch as a 28 dot inside a ring sized by padding 3 + border 2 (38 across); push-bot gives the ring
+      // a fixed 38 with border-box. A pair for the ring keeps the structure in view, not only the dot.
       {
-        name: '고른 견본 고리',
+        name: '견본 고리 (고른 색)',
         fo: { file: `${BOTS}/profile/color-row.tsx`, style: ['ring', 'ringOn'] },
-        pb: { file: 'screens/bots/sheets.contract', find: 'column width=34 height=34 border-radius=17' },
+        pb: { file: 'screens/bots/sheets.contract', find: 'column width=38 height=38 box-sizing="border-box"' },
       },
     ],
   },
@@ -204,7 +204,7 @@ export const SCREENS: Screen[] = [
       {
         name: 'Bot 말풍선',
         fo: { file: `${CHAT}/entries/bubble.tsx`, style: 'bubble' },
-        pb: { file: 'screens/chat/bubbles.contract', find: 'column max-width="88%" gap=6' },
+        pb: { file: 'screens/chat/bubbles.contract', find: 'column max-width="88%" padding="11px 15px"' },
       },
       {
         name: '입력창 글자',
