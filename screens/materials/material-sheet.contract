@@ -26,6 +26,8 @@ component MaterialSheet
     openInTab: action
   resource detail = materialDetail(kind, id) as shape MaterialDetailView
   state webUrl = ""
+  action retry
+    refresh detail
   // A posting opens in the Push app and falls back to the web page; a link is only an address.
   action openIt
     webUrl = detail.openUrl
@@ -63,7 +65,8 @@ component MaterialSheet
       else if pending(detail)
         progress aria-label="불러오는 중" testId="material-loading"
       else
-        column align-items="center" gap=12 role="alert" testId="material-error"
+        // fo-mobile MaterialDetailPage LOAD_ERROR: the words and 다시 시도, which reads the material again.
+        column align-items="center" gap=12 padding="16px 0" role="alert" testId="material-error"
           text "자료를 불러오지 못했어요" class=b2 color="push.t3"
-          button press=back
-            text "닫기" class=c1 font-weight=700
+          button press=retry padding="8px 16px" background-color="push.fill" class=radiusPill testId="material-retry"
+            text "다시 시도" class=c1 font-weight=700

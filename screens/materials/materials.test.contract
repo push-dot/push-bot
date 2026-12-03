@@ -157,6 +157,7 @@ test "a detail sheet reads its material and sends it to a chosen Bot"
   clock settle
   expect text "material-title" == "서준_이력서"
   expect tree has "material-facts"
+  expect tree missing "material-share"
   expect text "material-open" == "서류로 들어가기"
   tap "material-send"
   clock data
@@ -170,6 +171,31 @@ test "a detail sheet reads its material and sends it to a chosen Bot"
   clock settle
   expect tree has "title-materials"
   expect tree missing "bot-pick-sheet"
+
+test "a detail that fails to load says so, and 다시 시도 reads it again"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  clock data
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1"
+  tap "open-file-f1"
+  clock data
+  clock settle
+  expect tree has "material-error"
+  expect tree missing "material-facts"
+  pass fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  tap "material-retry"
+  clock data
+  clock settle
+  expect text "material-title" == "서준_이력서"
+  expect tree has "material-facts"
 
 test "a posting detail opens its page and a link detail its address"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
