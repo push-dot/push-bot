@@ -4,11 +4,13 @@ import { needsTerms } from '../domain/consent'
 import { DomainError } from '../domain/errors'
 import { mapPhoneAuthError, type PhoneAuthFailure, phoneFailureLine } from '../domain/phone'
 import { linkDestination, linkPath } from '../domain/routing'
-import { sessionFromGrant } from '../domain/session'
+import { sessionOf } from '../domain/session'
 import type { AuthApi } from './api/auth'
 import type { ApiClient } from './api/client'
 import type { InviteStore } from './auth/invite-store'
 import type { SessionStore } from './auth/session-store'
+import { clearShared, type FilesFs } from './files'
+import { PUSH_APP } from './push-devices'
 
 export type PhoneReply = { ok: boolean; kind: PhoneAuthFailure['kind'] | 'ok'; message: string; retryAfterSec: number }
 
@@ -20,6 +22,8 @@ export type EntryDeps = {
   now: () => number
   /** Removes this app's push device and answers its token for auth/logout (data/push-devices). */
   releasePush: () => Promise<string | null>
+  /** Drops the kept push token without a request, once the account is gone. */
+  forgetPush: () => void
 }
 
 const failureOf = (error: unknown) => {
@@ -34,7 +38,7 @@ const phoneReply = (error: unknown): PhoneReply => {
 
 const OK: PhoneReply = { ok: true, kind: 'ok', message: '', retryAfterSec: 0 }
 
-export const createEntry = ({ api, auth, sessions, invites, now, releasePush }: EntryDeps) => {
+export const createEntry = ({ api, auth, sessions, invites, now, releasePush, forgetPush }: EntryDeps) => {
   // The root re-reads access every few seconds; an admitted person is not asked again until the session changes.
   let admitted = false
   // A waiting person is re-read at most this often by the root's 5s watch; recheck() and a new invite skip the wait.
@@ -97,7 +101,7 @@ export const createEntry = ({ api, auth, sessions, invites, now, releasePush }: 
 
   const verifyCode = async (phone: string, code: string): Promise<PhoneReply> => {
     try {
-      sessions.save(sessionFromGrant(await auth.verifyPhoneCode(phone, code), now()))
+      sessions.save(sessionOf(await auth.verifyPhoneCode(phone, code), now()))
       return OK
     } catch (error) {
       return phoneReply(error)
@@ -114,14 +118,26 @@ export const createEntry = ({ api, auth, sessions, invites, now, releasePush }: 
     }
   }
 
-  const signOut = async (): Promise<{ ok: boolean }> => {
-    const refreshToken = sessions.load()?.refreshToken
-    const pushToken = await releasePush().catch(() => null)
-    if (refreshToken) await api.post('auth/logout', { body: { refreshToken, ...(pushToken ? { pushToken } : {}) } }).catch(() => undefined)
+  // What this account left on the phone: its session, a saved invite, its push token and its shared files.
+  const forget = async (fs: FilesFs) => {
+    forgetPush()
     invites.clear()
     sessions.clear()
+    await clearShared(fs)
+  }
+
+  // The one sign-out, from settings and from the gate. push-be reads a logout without `app` as the Push app's and
+  // removes its devices, so `app` always goes; the refresh token is read after the device release, which may refresh it.
+  const signOut = async (fs: FilesFs): Promise<{ ok: boolean }> => {
+    const pushToken = await releasePush().catch(() => null)
+    const refreshToken = sessions.load()?.refreshToken
+    if (refreshToken) await api.post('auth/logout', { body: { refreshToken, app: PUSH_APP, ...(pushToken ? { pushToken } : {}) } }).catch(() => undefined)
+    await forget(fs)
     return { ok: true }
   }
+
+  /** After `DELETE me`: push-be revoked every token, so only this phone's copy is left to drop. */
+  const accountDeleted = (fs: FilesFs) => forget(fs)
 
   // The one place a launch or running-app link is read: an invite link keeps its code, the rest names the path to open.
   const openLink = (link: string): { path: string } => {
@@ -138,7 +154,7 @@ export const createEntry = ({ api, auth, sessions, invites, now, releasePush }: 
     return { ok: true }
   }
 
-  return { access, recheck, sendCode, verifyCode, agreeTerms, signOut, openLink }
+  return { access, recheck, sendCode, verifyCode, agreeTerms, signOut, accountDeleted, openLink }
 }
 
 export type Entry = ReturnType<typeof createEntry>

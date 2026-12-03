@@ -11,6 +11,7 @@
   - 다크 아이콘: `color_scheme_dark.icons` 의 `any`.
   - 틴트 아이콘: `icons` 의 `monochrome`. Exact iOS 빌드는 투명한 픽셀이 없는 monochrome PNG 를 거부해요. Push 앱 틴트 파일은 불투명한 회색조 그림이라, 밝기를 알파로 옮긴 흰 그림(`LA`, 배경 투명)으로 바꿔 넣었어요. iOS가 틴트할 때 쓰는 모양은 같아요. 홈 화면 틴트 모드는 실기기에서 눈으로 확인해야 해요(미완료).
 - [ ] 버전 번호와 빌드 번호 (출시 빌드 PR에서 정해요)
+- [ ] 서버: 출시 빌드 환경에 `PUSH_BOT_API_ORIGIN=https://push-be.youngjoon568.workers.dev` 를 넣어요. 값이 없으면 빌드가 멈춰요(README의 `PUSH_BOT_API_ORIGIN` 설명)
 
 ## 2. 권한 문구
 

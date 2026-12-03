@@ -18,7 +18,7 @@ export type Block = { kind: BlockKind; level: number; route: string; lines: Line
 const LINE = {
   list: /^\s*[-*]\s+(.*\S)\s*$/,
   bullet: /^\s*•\s+(.*\S)\s*$/,
-  link: /^\[([^\]]+)\]\((\/[^)\s]*)\)(.*)$/,
+  link: /^\[([^\]]+)\]\((\/(?![/\\])[^)\s]*)\)(.*)$/,
   ordered: /^\s*\d+[.)]\s+(.*\S)\s*$/,
   heading: /^(#{1,6})\s+(.*\S)\s*$/,
   sub: /^>\s+(.*\S)\s*$/,
@@ -26,8 +26,9 @@ const LINE = {
   tableRule: /^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$/,
 } as const
 
-const RICH_PART = /(\*\*.+?\*\*|\[[^\]]+\]\(\/[^)\s]*\))/g
-const RICH_LINK = /^\[([^\]]+)\]\((\/[^)\s]*)\)$/
+// An app path only: `//host` and `/\host` are another site to a browser, so a model's answer cannot link out.
+const RICH_PART = /(\*\*.+?\*\*|\[[^\]]+\]\(\/(?![/\\])[^)\s]*\))/g
+const RICH_LINK = /^\[([^\]]+)\]\((\/(?![/\\])[^)\s]*)\)$/
 const BOLD = '**'
 const MINOR_HEADING_FROM = 3
 const TABLE_BODY_OFFSET = 2

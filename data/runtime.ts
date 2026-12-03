@@ -3,8 +3,9 @@ import type { SecretStore } from './auth/session-store'
 import type { PushExchange } from './push-devices'
 import { createServices, type Services } from './services'
 
-// staging is the default; a production build sets PUSH_BOT_API_ORIGIN=https://push-be.youngjoon568.workers.dev
-export const API_ORIGIN = import.meta.env.PUSH_BOT_API_ORIGIN ?? 'https://push-be-staging.youngjoon568.workers.dev'
+// No default: Exact refuses to build without a value, so a release never falls back to staging. scripts/exact.ts gives
+// development builds staging and refuses a release build that names no server.
+export const API_ORIGIN = import.meta.env.PUSH_BOT_API_ORIGIN
 
 export const API_BASE_URL = `${API_ORIGIN}/api/v1`
 

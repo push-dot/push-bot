@@ -315,11 +315,11 @@ await step('DELETE me/devices/:token', at('data/push-devices.ts', 'const release
 await step('POST me/devices again before logout', at('data/push-devices.ts', "api.post<unknown>('me/devices'"), () => push.register(SUBSCRIPTION))
 
 // 로그아웃
-await step('POST auth/logout (refresh and push token)', at('data/api/me.ts', 'logout:'), async () => {
-  await me.logout()
+await step('POST auth/logout (refresh and push token, app push-bot)', at('data/entry.ts', 'const signOut'), async () => {
+  await entry.signOut({ mkdir: async () => {}, rm: async () => {}, readdir: async () => [] })
   check(lastExchange('DELETE', `me/devices/${encodeURIComponent(PUSH_TOKEN)}`)?.status === 204, 'device not removed at logout')
-  const sent = lastExchange('POST', 'auth/logout')?.sent as { pushToken?: string } | undefined
-  check(sent?.pushToken === PUSH_TOKEN, `logout sent ${JSON.stringify(sent)}`)
+  const sent = lastExchange('POST', 'auth/logout')?.sent as { pushToken?: string; app?: string } | undefined
+  check(sent?.pushToken === PUSH_TOKEN && sent?.app === 'push-bot', `logout sent ${JSON.stringify(sent)}`)
 })
 await step('access after logout is the phone step', at('data/entry.ts', 'const access = async'), async () => {
   const access = await entry.access()

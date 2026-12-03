@@ -1,4 +1,5 @@
 import { REFRESH_LEEWAY_MS } from './constants'
+import { DomainError, malformedFailure } from './errors'
 
 export type Session = {
   accessToken: string
@@ -29,6 +30,13 @@ export const parseGrant = (value: unknown): SessionGrant | null => {
   const { accessToken, refreshToken, expiresIn } = value
   if (!isString(accessToken) || !isString(refreshToken) || typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) return null
   return { accessToken, refreshToken, expiresIn }
+}
+
+/** A sign-in reply as a session, or the malformed-reply error: a 200 without tokens must not read as signed in. */
+export const sessionOf = (value: unknown, now: number): Session => {
+  const grant = parseGrant(value)
+  if (grant === null) throw new DomainError(malformedFailure(200))
+  return sessionFromGrant(grant, now)
 }
 
 export const parseSession = (raw: string | null | undefined): Session | null => {

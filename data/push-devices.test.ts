@@ -95,6 +95,18 @@ describe('push devices', () => {
     expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
   })
 
+  test('two registrations at once run in turn, so a rotated token removes the row the first one posted', async () => {
+    const { push, store, paths } = setup({ [PUSH_TOKEN_SECRET]: 'ExponentPushToken[old]' })
+    await Promise.all([push.register(apple('aa')), push.register(apple('bb'))])
+    expect(paths()).toEqual([
+      'DELETE /me/devices/ExponentPushToken%5Bold%5D',
+      'POST /me/devices',
+      'DELETE /me/devices/ExponentPushToken%5Baa%5D',
+      'POST /me/devices',
+    ])
+    expect(store.get(PUSH_TOKEN_SECRET)).toBe('ExponentPushToken[bb]')
+  })
+
   test('a failed registration does not hold up the logout after it', async () => {
     const { push } = setup({ [PUSH_TOKEN_SECRET]: 'tok' }, 422)
     const registered = push.register(apple('aa'))
