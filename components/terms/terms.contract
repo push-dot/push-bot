@@ -85,7 +85,7 @@ component TermsBlockView
         column gap=10 testId=`terms-list-${block.id}`
           for item in block.items key=item.id
             row align-items="flex-start"
-              text item.marker class=b2 color="push.t2" line-height="24px" width=48 margin-left=-20 padding-right=13 text-align="right" flex-shrink=0
+              text item.marker class=b2 color="push.t2" line-height="24px" width=35 margin-left=-20 padding-right=13 text-align="right" flex-shrink=0
               text item.text class=b2 color="push.t2" line-height="24px" flex=1
       else
         text block.text class=b2 color="push.t2" line-height="24px" testId=`terms-block-${block.id}`
