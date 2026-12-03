@@ -10,7 +10,7 @@ import { ANSWER, turnFrames } from './gate/stream-proxy'
 import { RUSTUP_HINT, rustupEnv } from './lib/rustup'
 import { pickTypes } from './sync-contract'
 import { legalDocument } from './sync-legal'
-import { formaBody, shadowLines, stylesBody } from './sync-tokens'
+import { formaBody, shadowLines, stylesBody, tracking } from './sync-tokens'
 
 test('the pinned Exact commit is read from the generated launcher', () => {
   expect(pinnedCommit(`const seed = "../exact";\nconst commit = "${'a'.repeat(40)}";\n`)).toBe('a'.repeat(40))
@@ -83,6 +83,13 @@ test('design tokens become forma colors, lengths, shadows and Contract styles', 
   expect(stylesBody(tokens)).toBe(
     'style h1\n  font-size=26 line-height="36px" font-weight=800 letter-spacing=-0.78\n\nstyle h1Large\n  font-size=34 line-height="44px" font-weight=800 letter-spacing=-1.02\n\nstyle radiusCard\n  border-radius=20\n',
   )
+})
+
+test('type under 16px takes fo-mobile iOS tracking on top of its em spacing', () => {
+  expect(tracking(16, -0.02)).toBe(-0.32)
+  expect(tracking(12, -0.02)).toBe(-0.31)
+  expect(tracking(13, -0.02)).toBe(-0.32)
+  expect(tracking(26, -0.03)).toBe(-0.78)
 })
 
 test('shadows whose shape changes between light and dark split into two tokens', () => {
