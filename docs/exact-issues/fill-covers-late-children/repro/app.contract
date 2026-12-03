@@ -1,0 +1,26 @@
+// Exact iOS (db0da02): children added to a box after its fill exists are drawn under the fill.
+// Both boxes start empty and gain a line every 300 ms. The left one has corners of two
+// radii, so its fill is a sublayer of its own; the right one has one radius, so its fill
+// is the box's own layer. On the iOS simulator the left box stays blank and the right one
+// shows four lines. The fill must be opaque: a translucent one lets the lines show through.
+routes nav
+  home "/"
+
+fn lines(): string[] = ["첫째 줄", "둘째 줄", "셋째 줄", "넷째 줄"]
+
+component FillRepro
+  state shown = 0
+  task grow when shown < 4
+    every(300, tick)
+  action tick
+    shown = shown + 1
+  view
+    main testId="root" padding=24
+      text `${shown}/4` testId="count"
+      row gap=12 margin-top=12
+        column flex=1 gap=4 padding=12 border-radius=20 border-bottom-left-radius=6 background-color="light-dark(#eeeeee, #333333)" testId="two-radii"
+          for l in lines().slice(0, shown) key=l
+            text l testId=`a-${l}`
+        column flex=1 gap=4 padding=12 border-radius=20 background-color="light-dark(#eeeeee, #333333)" testId="one-radius"
+          for l in lines().slice(0, shown) key=l
+            text l testId=`b-${l}`

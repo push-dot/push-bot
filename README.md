@@ -45,6 +45,7 @@ app.contract.d.ts       Contract 가 만든 소스 타입. 생성물이라 커�
 assets/fonts/           Noto Sans KR (fo-mobile 과 같은 파일, OFL)
 assets/icon-1024*.png   앱 아이콘 (밝음, 다크, 틴트). Push 앱 아이콘과 같은 파일
 docs/release/           출시 문서: 심사 메모, 개인정보 라벨 초안, 체크리스트
+docs/exact-issues/      Exact 버그: 원인, 재현 앱, Exact 수정 패치, 이슈 초안, push-bot 우회
 screens/<기능>/
   stack.contract        owns<기능>(route) 와 <기능>Screens: 이 기능의 라우트를 화면에 연결
   sources.ts            이 기능의 Contract 소스
