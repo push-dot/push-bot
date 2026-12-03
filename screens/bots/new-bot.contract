@@ -1,4 +1,4 @@
-use h2, h3, b1, b2, c1, button, radiusButtonIos from "../../theme/tokens.contract"
+use h2, h3, b1, b2, c1, c2, button, radiusButtonIos from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
 use BotsData, CreateReply, NewSearchData, Reply from "./shapes.contract"
 
@@ -100,46 +100,53 @@ component NewBot
             image "symbol:close"
         text (organizing ? "Bot 삭제" : "Bot 만들기") role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="new-title"
         column width=44
+      // fo-mobile BotLimitDelete: rows 20 apart under the hint, 20 from the sides.
       if limited and organizing
         scroll flex=1 min-height=0
-          text "하나를 삭제하면 새로 만들 수 있어요." class=b2 color="push.t3" padding="12px 20px"
-          for r in data.companies key=r.id
-            row align-items="center" gap=14 padding="12px 20px" testId=`limit-bot-${r.id}`
-              Mascot(size=44, state="idle", body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=false, move=false, delay=0)
-              column flex=1 min-width=0
-                text r.name class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
-                text r.time class=c1 color="push.t3"
-              button appearance="none" color="push.t1" text-align="left" press=removeBot(r.id) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` padding="6px 14px" border-radius=12 background-color="push.fill"
-                text "삭제" class=b2 font-weight=600 color="push.red"
+          column gap=20 padding="8px 20px 24px"
+            text "하나를 삭제하면 새로 만들 수 있어요." class=b2 color="push.t3" padding="4px 0 8px"
+            for r in data.companies key=r.id
+              row align-items="center" gap=14 padding="12px 0" testId=`limit-bot-${r.id}`
+                Mascot(size=44, state="idle", body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=false, move=false, delay=0)
+                column flex=1 min-width=0
+                  text r.name class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
+                  text r.time class=c1 color="push.t3" white-space="nowrap" text-overflow="ellipsis"
+                button appearance="none" color="push.t1" text-align="left" press=removeBot(r.id) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` height=36 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+                  text "삭제" class=b2 font-weight=600 color="push.red"
+      // fo-mobile LimitView: LimitBody scrolls (head 28 36 apart, the plan card 20 below it) above the two buttons.
       else if limited
-        column flex=1 min-height=0 padding="28px 20px 20px" gap=10 testId="limit-view"
-          row justify-content="center" margin-bottom=6
-            Mascot(size=64, state="idle", body="#2BB5A0", foldDark="#1B7063", foldLight="#95DAD0", unread=false, move=false, delay=0)
-            column margin-left=-14
-              Mascot(size=64, state="idle", body="#E0A040", foldDark="#8B6328", foldLight="#F0D0A0", unread=false, move=false, delay=0)
-            column margin-left=-14
-              Mascot(size=64, state="idle", body="#F06595", foldDark="#953F5C", foldLight="#F8B2CA", unread=false, move=false, delay=0)
-          text data.limitTitle class=h2 text-align="center" testId="limit-title"
-          text data.limitBody class=b2 color="push.t3" text-align="center"
-          column margin-top=20 background-color="push.bg2" border-radius=20 padding="0 16px"
-            for r in data.limitRows key=r.plan
-              row min-height=56 align-items="center" gap=10 border-top-width=1 border-top-style="solid" border-top-color="push.line"
-                text r.plan class=b1 font-weight=700
-                if r.current
-                  text "지금 플랜" class=c1 font-weight=700 color="push.acText" padding="2px 8px" border-radius=999 background-color="push.acSoft"
-                text r.value class=b1 font-weight=700 color="push.t2" margin-left="auto"
-          column flex=1
-          button press=upgrade buttonStyle="filled" testId="limit-upgrade"
-            text "플랜 업그레이드"
-          button press=organize testId="limit-organize"
-            text "Bot 삭제하기"
+        scroll flex=1 min-height=0 testId="limit-view"
+          column padding="4px 16px 24px"
+            column align-items="center" gap=10 padding="28px 36px 0"
+              row margin-bottom=6
+                Mascot(size=64, state="idle", body="#2BB5A0", foldDark="#1B7063", foldLight="#95DAD0", unread=false, move=false, delay=0)
+                column margin-left=-14
+                  Mascot(size=64, state="idle", body="#E0A040", foldDark="#8B6328", foldLight="#F0D0A0", unread=false, move=false, delay=0)
+                column margin-left=-14
+                  Mascot(size=64, state="idle", body="#F06595", foldDark="#953F5C", foldLight="#F8B2CA", unread=false, move=false, delay=0)
+              text data.limitTitle role="heading" aria-level=2 class=h2 text-align="center" testId="limit-title"
+              text data.limitBody class=b2 color="push.t3" text-align="center"
+            column margin-top=20 background-color="push.bg2" border-radius=20 padding="0 16px"
+              for r, i in data.limitRows key=r.plan
+                row min-height=56 align-items="center" gap=10 border-top-width=(i > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line"
+                  text r.plan class=b1 font-weight=700
+                  if r.current
+                    // fo-mobile Badge: c2 700 in t2 on fill, 22 high, 7 from the sides, radius xs.
+                    row min-height=22 padding="0 7px" border-radius=6 background-color="push.fill" align-items="center"
+                      text "지금 플랜" class=c2 font-weight=700 color="push.t2" white-space="nowrap"
+                  text r.value class=b1 font-weight=700 color="push.t2" margin-left="auto"
+        column gap=8 padding="12px 16px 8px"
+          button press=upgrade min-height=56 background-color="push.ac" class=radiusButtonIos testId="limit-upgrade"
+            text "플랜 업그레이드" class=button color="push.onFill" text-align="center"
+          button press=organize min-height=56 background-color="push.fill" class=radiusButtonIos testId="limit-organize"
+            text "Bot 삭제하기" class=button color="push.t1" text-align="center"
       else if searching
         scroll flex=1 min-height=0 testId="posting-search-results"
           if q != "" and found.isLink and found.linkStatus == "found"
-            button appearance="none" color="push.t1" text-align="left" press=choose(found.link.postingId, found.link.company, found.link.title) testId="link-result" margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" gap=2
-              text found.link.line class=b1 font-weight=600 line-clamp=2
+            button appearance="none" color="push.t1" text-align="left" press=choose(found.link.postingId, found.link.company, found.link.title) testId="link-result" margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2
+              text found.link.line font-size="1.0625rem" line-height="1.375rem" font-weight=600 letter-spacing=-0.34 line-clamp=2
               text found.link.meta class=c1 color="push.t3"
-              text found.link.host class=c1 color="push.t3"
+              text found.link.host class=c2 color="push.t3" white-space="nowrap" text-overflow="ellipsis"
           else if waiting and looksLink
             column gap=8 padding="14px 20px 6px" testId="link-wait"
               column width="70%" height=12 border-radius=6 background-color="push.fill"
@@ -150,11 +157,11 @@ component NewBot
             text "잠시 후 다시 시도해 주세요." class=b2 color="push.t3" text-align="center" padding="40px 32px 28px" testId="link-retry"
           else if q != "" and not found.isLink
             for r in found.rows key=r.postingId
-              button appearance="none" color="push.t1" text-align="left" press=choose(r.postingId, r.company, r.title) testId=`posting-${r.postingId}` margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" gap=2
-                text r.line class=b1 font-weight=600
+              button appearance="none" color="push.t1" text-align="left" press=choose(r.postingId, r.company, r.title) testId=`posting-${r.postingId}` margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2
+                text r.line font-size="1.0625rem" line-height="1.375rem" font-weight=600 letter-spacing=-0.34
                 text r.meta class=c1 color="push.t3"
             if found.empty and not waiting
-              text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 32px" testId="posting-empty"
+              text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 32px 0" testId="posting-empty"
         row align-items="center" gap=10 padding="0 16px 10px"
           row flex=1 align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass"
             image "symbol:search"
@@ -168,9 +175,9 @@ component NewBot
           column min-height="100%" display="flex" flex-direction="column" gap=28 padding-top=4
             column margin-top="auto" align-items="center" gap=8 padding="2px 24px 0"
               Mascot(size=120, state=(creating ? "work" : "idle"), body=body, foldDark=foldDark, foldLight=foldLight, unread=false, move=creating, delay=0)
-              text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) color=(picked ? "push.t1" : "push.t3") text-align="center" testId="preview-name"
+              text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) letter-spacing=-0.48 color=(picked ? "push.t1" : "push.t3") text-align="center" max-width=320 line-clamp=2 testId="preview-name"
               if picked
-                text title color="push.t3" font-size="0.875rem" line-height="1.25rem" text-align="center" testId="preview-sub"
+                text title color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 text-align="center" testId="preview-sub"
             // ColorSwatches: 46 hits wrapping 8 apart across the width less 16 each side (7 and 4 on a 402-point phone).
             row justify-content="center" column-gap=8 row-gap=4 flex-wrap="wrap" margin-bottom="auto" padding="0 16px" role="radiogroup" aria-label="Bot 색" testId="swatches"
               for s in data.swatches key=s.name

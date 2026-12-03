@@ -3,7 +3,7 @@ import type { BotColor, BotSearch } from '../../data/api/contract/bot-contract'
 import { postingLinks } from '../../data/links'
 import { servicesFor } from '../../data/runtime'
 import type { Services } from '../../data/services'
-import { type BotRow, botRow, dateOf, homeView, pollMsOf, toBot, toBots } from '../../domain/bots/bot'
+import { type BotRow, botRow, dateOf, homeView, pollMsOf, rowTime, toBot, toBots } from '../../domain/bots/bot'
 import { POSTING_SEARCH_LIMIT, T } from '../../domain/bots/copy'
 import { asLink, colorA11y, limitCopy, linkResult, type PostingRow, postingRow } from '../../domain/bots/create'
 import { okReply, type Reply, replyOf } from '../../domain/bots/errors'
@@ -50,12 +50,18 @@ export const createBotSources = (services: Services, now: () => Date) => {
   const api = services.bots
   // A write sends the newest revision this app has seen for the Bot, like fo-mobile's latestRevision: queued writes do not conflict with each other.
   const revisions = new Map<string, number>()
-  services.sessions.onSignInOrOut(() => revisions.clear())
+  // The home list last read: fo-mobile's search shows a message hit's mascot as done when its Bot's home row does (botShowsDone).
+  let shown: ReturnType<typeof toBots> = []
+  services.sessions.onSignInOrOut(() => {
+    revisions.clear()
+    shown = []
+  })
 
   const bots = async () => {
     try {
       const list = await api.list()
       const all = toBots(list.data)
+      shown = all
       const view = homeView(all, now())
       const limit = list.limit ? limitCopy(list.limit) : null
       return {
@@ -101,20 +107,21 @@ export const createBotSources = (services: Services, now: () => Date) => {
     }),
     messages: data.messages.flatMap((m) => {
       const at = dateOf(m.at)
-      return at
-        ? [
-            {
-              botId: m.bot.id,
-              messageId: m.messageId,
-              name: m.bot.displayName,
-              snippet: m.snippet,
-              time: '',
-              done: false,
-              ...paletteOf(m.bot.kind === 'push' ? 'push' : (m.bot.color ?? 'gray')),
-              a11y: `${m.bot.displayName}${T.botSuffix}, ${m.snippet}`,
-            },
-          ]
-        : []
+      if (!at) return []
+      const time = rowTime(at, now())
+      const bot = shown.find((b) => b.id === m.bot.id)
+      return [
+        {
+          botId: m.bot.id,
+          messageId: m.messageId,
+          name: m.bot.displayName,
+          snippet: m.snippet,
+          time,
+          done: bot ? botRow(bot, now()).mascot === 'done' : false,
+          ...paletteOf(m.bot.kind === 'push' ? 'push' : (m.bot.color ?? 'gray')),
+          a11y: `${m.bot.displayName}${T.botSuffix}, ${m.snippet}, ${time}`,
+        },
+      ]
     }),
   })
 
