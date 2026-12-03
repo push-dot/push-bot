@@ -3,7 +3,9 @@ import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parseData } from '../domain/chat'
 import { pinnedCommit, withLock } from './exact-checkout'
+import { ANSWER, turnFrames } from './gate/stream-proxy'
 import { pickTypes } from './sync-contract'
 import { legalDocument } from './sync-legal'
 import { formaBody, shadowLines, stylesBody } from './sync-tokens'
@@ -114,4 +116,12 @@ test('a bare bun install without the Exact checkout stops with the setup hint', 
   const result = spawnSync(process.execPath, ['scripts/exact-checkout.ts', 'check'], { cwd: dir, encoding: 'utf8' })
   expect(result.status).toBe(1)
   expect(result.stderr).toContain('bun run setup')
+})
+
+test('the gate proxy frames a turn as push-be does: the chat parser reads every frame and the tokens join back to the answer', () => {
+  const frames = turnFrames('t1', ANSWER, 3)
+  const events = frames.map((f) => parseData(JSON.stringify(f)))
+  expect(events.map((e) => e?.type)).toEqual(['status', 'status', ...Array(Math.ceil(ANSWER.length / 3)).fill('token'), 'done'])
+  expect(events.flatMap((e) => (e?.type === 'token' ? [e.text] : [])).join('')).toBe(ANSWER)
+  expect(frames.map((f) => f.seq)).toEqual(frames.map((_, i) => 1000 + i))
 })
