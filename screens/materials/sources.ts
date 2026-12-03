@@ -43,6 +43,7 @@ export const materialsSources = {
   addLink: ([url, kind], store) => materials.addLink(apiOf(store), url, kind),
   linkDraft: ([url, picked]) => linkDraft(url, picked),
   docView: ([kind, id, jobId], store) => docs.docView(docsOf(store), kind, id, jobId),
+  docName: ([kind, id], store) => docs.docName(docsOf(store), kind, id),
   docPreview: ([kind, id], store) => docs.docPreview(docsOf(store), kind, id),
   setBaseDoc: ([id], store) => docs.setBaseDoc(docsOf(store), id, feedOf(store).clear),
   titleInfo: ([text]) => titleInfo(text),

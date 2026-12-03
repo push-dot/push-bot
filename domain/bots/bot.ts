@@ -1,18 +1,6 @@
 import type * as C from '../../data/api/contract/bot-contract'
 import { keepHangulWords } from '../text'
-import {
-  FAILED_LINE,
-  HOME_MENU,
-  LIVE_POLL_MS,
-  MASCOT_LABEL,
-  MASCOT_SPOKEN,
-  PUSH_MENU_KEYS,
-  ROW_TIME_DAY_MS,
-  ROW_TIME_HOUR_MS,
-  ROW_TIME_MINUTE_MS,
-  T,
-  UNMUTE_LABEL,
-} from './copy'
+import { FAILED_LINE, LIVE_POLL_MS, MASCOT_LABEL, MASCOT_SPOKEN, ROW_TIME_DAY_MS, ROW_TIME_HOUR_MS, ROW_TIME_MINUTE_MS, T } from './copy'
 import { colorOf, type Palette, paletteOf } from './palette'
 
 export type MascotState = 'help' | 'done' | 'work' | 'think' | 'idle'
@@ -169,13 +157,6 @@ export const homeView = (bots: readonly Bot[], now: Date): HomeView => {
   const push = bots.find((b) => b.kind === 'push')
   return { push: push ? botRow(push, now) : null, companies: bots.filter((b) => b.kind !== 'push').map((b) => botRow(b, now)) }
 }
-
-export type MenuItem = { key: (typeof HOME_MENU)[number]['key']; label: string; destructive: boolean }
-
-export const menuOf = (kind: C.BotKind, muted: boolean): MenuItem[] =>
-  HOME_MENU.filter((item) => kind === 'company' || (PUSH_MENU_KEYS as readonly string[]).includes(item.key)).map((item) =>
-    item.key === 'mute' && muted ? { ...item, label: UNMUTE_LABEL } : { ...item },
-  )
 
 const RUNNING = new Set<Activity['phase']>(['queued', 'thinking', 'working'])
 

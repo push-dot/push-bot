@@ -8,20 +8,15 @@ component DocToProfileSheet
     id: string
     back: action
     openInTab: action
-  state idle = false
   mutation made as shape DocReply then afterMake
   derive error = match made { case some(r) => r.error, case none => "" }
   action make
     if not pending(made)
       send made = convertDoc(id)
   action afterMake
-    match made
-      case some(r)
-        if r.ok
-          // The job id rides along so the new profile shows 만드는 중 until its body is read (a pdf or a docx is read in the background).
-          openInTab(r.jobId == "" ? `/materials/view/document/${r.id}` : `/materials/view/document/${r.id}?jobId=${r.jobId}`)
-      case none
-        idle = false
+    if match made { case some(r) => r.ok, case none => false }
+      // The job id rides along so the new profile shows 만드는 중 until its body is read (a pdf or a docx is read in the background).
+      openInTab(match made { case some(r) => r.jobId == "" ? `/materials/view/document/${r.id}` : `/materials/view/document/${r.id}?jobId=${r.jobId}`, case none => "" })
   view
     column flex=1 min-height=0 padding="16px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="doc-to-profile-sheet"
       row justify-content="flex-end"

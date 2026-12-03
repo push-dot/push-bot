@@ -49,7 +49,6 @@ shape BotsData
   limitTitle: string
   limitBody: string
   limitRows: LimitRowView[]
-  limitFull: bool
   companyNames: string[]
   existing: ExistingBot[]
   swatches: SwatchView[]

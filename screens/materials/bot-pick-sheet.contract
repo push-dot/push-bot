@@ -64,14 +64,33 @@ component SendBotSheet
   state botId = ""
   mutation staged as shape StageReply then afterStage
   // A material is sent under the title it was read with; until it is read (or when it cannot be) there is none to send.
+  action retry
+    refresh head
   action pick(chosen: string)
     if head.title != "" and not pending(staged)
       botId = chosen
       send staged = stageAttachment(chosen, kind, id, head.title)
   action afterStage
     open(`/bots/${botId}`)
+  // The Bots are shown once the material is read: a tap before that would have nothing to send, and a failed read says so instead of ignoring the tap.
   view
-    BotPickList(title="어느 Bot한테 보낼까요?", subtitle=head.title, pick=pick, back=back)
+    if head.found
+      BotPickList(title="어느 Bot한테 보낼까요?", subtitle=head.title, pick=pick, back=back)
+    else
+      column flex=1 min-height=0 padding="16px 16px 0" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
+        row justify-content="flex-end"
+          button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+            image "symbol:close"
+        text "어느 Bot한테 보낼까요?" role="heading" aria-level=2 class=h2 testId="bot-pick-title"
+        if pending(head)
+          column align-items="center" padding="32px 24px" testId="bot-pick-loading"
+            progress aria-label="자료를 불러오는 중이에요"
+        else
+          column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-material-error"
+            text "자료를 불러오지 못했어요" class=h2 text-align="center"
+            text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
+            button press=retry testId="bot-pick-material-retry"
+              text "다시 시도" class=c1 font-weight=700
 
 // "어느 Bot에서 만들까요?": open that Bot's chat.
 component CreateBotSheet

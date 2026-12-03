@@ -36,6 +36,8 @@ component MaterialsHome
   mutation restored as shape Reply then afterRestore
   mutation uploaded as shape Uploaded then afterUpload
   state uploading = ""
+  // Files picked while another uploads wait in the order picked and go up one after another (fo-mobile starts every picked file; none is dropped).
+  state waiting: Picked[] = []
   state alertTitle = ""
   state alertBody = ""
   // A list is current only when it answers the tab and search on screen; a failed read keeps the last list.
@@ -88,7 +90,9 @@ component MaterialsHome
   action pickedDoc(files: Picked[])
     match files.at(0)
       case some(f)
-        if pending(uploaded)
+        // Behind anything already waiting too: a file picked between one upload's answer and the next one's start must not pass the queue.
+        if pending(uploaded) or waiting.length > 0
+          waiting = waiting.concat([f])
           toast = "올리는 중"
         else
           uploading = f.name
@@ -107,6 +111,18 @@ component MaterialsHome
           showModal("upload-alert")
       case none
         epoch = epoch + 1
+  // The next waiting file goes up once the one before it has answered (a mutation's own answer cannot send it again).
+  task upNext when waiting.length > 0 and not pending(uploaded) key=waiting.length
+    after(1, startWaiting)
+  action startWaiting
+    match waiting.at(0)
+      case some(f)
+        if not pending(uploaded)
+          uploading = f.name
+          waiting = waiting.slice(1)
+          send uploaded = uploadFile("material", f.path, f.name, f.type, f.size)
+      case none
+        uploading = ""
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)

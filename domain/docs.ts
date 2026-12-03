@@ -7,25 +7,9 @@ export const DOC_VIEWER_COPY = {
   previewSuffix: ' 서류 미리보기',
 } as const
 
-export const DOC_RENAME_COPY = {
-  title: '서류 이름 바꾸기',
-  description: '서류 목록과 지원할 때 이 이름으로 보여요.',
-  field: '서류 이름',
-  placeholder: '서류 이름을 입력하세요',
-  clear: '모두 지우기',
-  save: '적용',
-  failed: '서류 이름을 바꾸지 못했어요',
-} as const
-
-export const DOC_TO_PROFILE_COPY = {
-  action: '만들기',
-  title: '지원용 프로필로 만들까요?',
-  body: '이 이력서로 지원용 프로필을 새로 만들어요. 내 프로필(기본)은 바뀌지 않아요.',
-  failed: '지원용 프로필을 만들지 못했어요',
-} as const
-
-export const DOC_COPY_COPY = { done: '서류를 복제했어요', failed: '서류를 복제하지 못했어요' } as const
-export const PREVIEW_HEADINGS = ['경력', '프로젝트', '기술 스택'] as const
+export const DOC_RENAME_FAILED = '서류 이름을 바꾸지 못했어요'
+export const DOC_TO_PROFILE_FAILED = '지원용 프로필을 만들지 못했어요'
+export const DOC_COPY_FAILED = '서류를 복제하지 못했어요'
 
 export const DOC_TITLE_MAX = 40
 export const COPY_TITLE_MAX = 300
@@ -99,12 +83,6 @@ export type ProfileDraftWire = {
 const ymDot = (ym: string) => ym.replace('-', '.')
 export const previewPeriod = (startedOn: string, endedOn: string | null | undefined) =>
   `${ymDot(startedOn)} – ${endedOn ? ymDot(endedOn) : DOC_VIEWER_COPY.present}`
-export const previewBullets = (description: string) =>
-  description
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => `· ${line}`)
-    .join('\n')
 export const previewContact = (email: string | null, links: string[]) => [email, ...links].filter(Boolean).join(' · ')
 
 // fo-mobile toResumeDraft: the draft has no projects or career text, so the paper shows its placeholder bars for them.
@@ -121,15 +99,6 @@ export const previewOf = (d: ProfileDraftWire, contact = ''): PreviewView => ({
 })
 
 // ---- a Push document's body (fo-mobile hubProfile, push-doc-screen) ----
-
-export const PUSH_DOC_COPY = {
-  hubBadge: '지원용 프로필',
-  making: '만드는 중',
-  intro: '소개',
-  career: '경력',
-  skills: '기술 스택',
-  empty: '아직 보여 줄 내용이 없어요',
-} as const
 
 const SECTION_ALIASES = {
   intro: ['소개', 'intro'],
@@ -345,15 +314,6 @@ export const documentView = (
   skills: body.skills,
 })
 
-export const DELETE_DOC_COPY = {
-  title: '이 서류를 삭제할까요?',
-  confirm: '삭제',
-  cancel: '취소',
-  toast: '서류를 삭제했어요',
-  undo: '되돌리기',
-  failed: '서류를 삭제하지 못했어요',
-} as const
-
 // The paper of a file: read on its own so the name and the buttons show while it loads.
 // 'none' is a file the server cannot read a draft from (fo-mobile's 미리보기는 곧 볼 수 있어요); 'failed' is a read that went wrong and can be tried again.
 // `pageCount` is the file's (fo-mobile pageCounter `1 / n`); 0 when it is not known, and the counter stays hidden.
@@ -376,17 +336,7 @@ export const paperContact = (contact: string | null | undefined, links: { kind: 
   return previewContact(contact?.trim() || null, link ? [bareUrl(link.url)] : [])
 }
 
-export const PUSH_DOC_ACTIONS = {
-  editBasic: '기본 정보 편집',
-  export: '내보내기',
-  posting: '공고 보기',
-  setBase: '기본 프로필로 설정',
-  setBaseBody: '허브에 보이는 내 프로필(기본)이 이 지원용 프로필의 내용으로 바뀌어요.',
-  setBaseConfirm: '적용',
-  setBaseFailed: '기본 프로필로 바꾸지 못했어요',
-  previewFailed: '미리보기를 불러오지 못했어요',
-  retry: '다시 시도',
-} as const
+export const SET_BASE_FAILED = '기본 프로필로 바꾸지 못했어요'
 
 // A title counts what a person sees: one code point each (fo-mobile titleLength).
 export const titleInfo = (text: string) => {

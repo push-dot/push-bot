@@ -79,6 +79,44 @@ test "the viewer sends the doc to a chosen Bot"
   clock settle
   expect state nav.tab == "bots"
 
+test "a Bot cannot be picked before the material is read: the picker says so and reads it again on 다시 시도"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
+  answer source botChoices with [{"id": "push", "name": "Push Bot", "kind": "push", "color": "", "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, {"id": "b1", "name": "모아페이 Bot", "kind": "company", "color": "teal", "body": "#2BB5A0", "foldDark": "#1B7063", "foldLight": "#95DAD0"}]
+  answer source stageAttachment with {"ok": true, "error": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-file-f1"
+  clock data
+  clock settle
+  tap "material-open"
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 500 {"error": {"code": "internal", "message": "boom"}}
+  tap "doc-send"
+  clock data
+  clock settle
+  expect text "bot-pick-title" == "어느 Bot한테 보낼까요?"
+  expect tree has "bot-pick-material-error"
+  expect tree missing "pick-b1"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  tap "bot-pick-material-retry"
+  clock data
+  clock settle
+  expect tree missing "bot-pick-material-error"
+  tap "pick-b1"
+  clock data
+  clock settle
+  expect state nav.tab == "bots"
+
+
 test "renaming a file keeps its extension and goes back to the viewer"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
@@ -86,6 +124,7 @@ test "renaming a file keeps its extension and goes back to the viewer"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
   answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docName with {"found": true, "title": "서준_이력서"}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer source renameDoc with {"ok": true, "error": "", "id": "", "jobId": ""}
   tap "tab-materials"
@@ -111,6 +150,41 @@ test "renaming a file keeps its extension and goes back to the viewer"
   expect tree has "doc-viewer"
   expect tree missing "doc-rename-sheet"
 
+test "a rename sheet whose name cannot be read says so and reads it again on 다시 시도"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
+  fail source docName
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-file-f1"
+  clock data
+  clock settle
+  tap "material-open"
+  clock data
+  clock settle
+  tap "doc-more"
+  clock settle
+  tap "doc-rename"
+  clock settle
+
+  expect tree has "doc-rename-load-error"
+  expect tree missing "doc-rename-input"
+  expect disabled "doc-rename-save"
+  tap "doc-rename-retry"
+  pass source docName
+  answer source docName with {"found": true, "title": "서준_이력서"}
+  clock data
+  clock settle
+  expect tree missing "doc-rename-load-error"
+  expect text "doc-rename-count" == "6/40"
+
 test "a name over 40 characters cannot be saved, and a failed rename says so"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
@@ -118,6 +192,7 @@ test "a name over 40 characters cannot be saved, and a failed rename says so"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
   answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docName with {"found": true, "title": "서준_이력서"}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   answer source renameDoc with {"ok": false, "error": "서류 이름을 바꾸지 못했어요", "id": "", "jobId": ""}
   tap "tab-materials"
@@ -532,6 +607,7 @@ test "the rename counter counts an emoji once"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
   answer source docView with {"found": true, "kind": "file", "id": "f1", "title": "서준_이력서", "fileName": "서준_이력서.pdf", "deleteBody": "서준_이력서를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": false, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  answer source docName with {"found": true, "title": "서준_이력서"}
   answer source docPreview with {"state": "ready", "pageCount": 0, "preview": {"has": true, "label": "김서준 서류 미리보기", "name": "김서준", "contact": "", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021.03 – 현재", "bullets": ""}], "projects": [], "skills": "Go · SQL"}}
   tap "tab-materials"
   clock +10

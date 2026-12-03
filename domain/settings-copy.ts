@@ -11,7 +11,6 @@ export const THEMES = [
   { key: 'system', label: '시스템' },
 ] as const
 
-export const themeRowLabel = (label: string) => `${label} 테마`
 export const toneRowLabel = (label: string) => `말투 ${label}`
 
 export const READ_FILES_COPY = { key: 'allowAiReadMyFiles', label: '내 자료 읽기 허용' } as const

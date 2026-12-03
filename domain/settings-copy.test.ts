@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { businessLines, LEGAL_OPERATOR, legalSubtitle, marketingResult, themeRowLabel, toneRowLabel } from './settings-copy'
+import { businessLines, LEGAL_OPERATOR, legalSubtitle, marketingResult, toneRowLabel } from './settings-copy'
 
 describe('settings copy', () => {
   test('marketing result names the day and the answer', () => {
@@ -9,7 +9,6 @@ describe('settings copy', () => {
     expect(marketingResult(false, null, new Date(2026, 0, 2))).toBe('2026년 1월 2일, Push 혜택·이벤트 알림을 받지 않기로 했어요')
   })
   test('row labels', () => {
-    expect(themeRowLabel('라이트')).toBe('라이트 테마')
     expect(toneRowLabel('그대로')).toBe('말투 그대로')
   })
   test('business lines list the operator; the operator name shows only for an individual', () => {
