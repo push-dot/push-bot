@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type * as C from '../../data/api/contract/bot-contract'
+import { keepHangulWords } from '../text'
 import { botRow, homeView, mascotOf, menuOf, pollMsOf, rowTime, toBot, toBots } from './bot'
 
 const NOW = new Date('2026-12-03T12:00:00')
@@ -45,13 +46,13 @@ describe('mascot state', () => {
 
 describe('row', () => {
   test('a working bot shows its label, a waiting bot its card, a failed idle bot the failure line', () => {
-    expect(botRow(must(toBot(dto({ activity: { phase: 'working', since, label: '공고 읽는 중' } }))), NOW).line).toBe('공고 읽는 중')
+    expect(botRow(must(toBot(dto({ activity: { phase: 'working', since, label: '공고 읽는 중' } }))), NOW).line).toBe(keepHangulWords('공고 읽는 중'))
     expect(
       botRow(must(toBot(dto({ activity: { phase: 'waiting', since, for: 'confirm', cardId: 'c', cardTitle: '이력서를 바꿀까요?', expiresAt: null } }))), NOW)
         .line,
-    ).toBe('이력서를 바꿀까요?')
-    expect(botRow(must(toBot(dto({ outcome: { kind: 'failed', at: since } }))), NOW).line).toBe('작업을 끝내지 못했어요. 다시 시도해 주세요.')
-    expect(botRow(must(toBot(dto())), NOW).line).toBe('서류 마감이 내일이에요')
+    ).toBe(keepHangulWords('이력서를 바꿀까요?'))
+    expect(botRow(must(toBot(dto({ outcome: { kind: 'failed', at: since } }))), NOW).line).toBe(keepHangulWords('작업을 끝내지 못했어요. 다시 시도해 주세요.'))
+    expect(botRow(must(toBot(dto())), NOW).line).toBe(keepHangulWords('서류 마감이 내일이에요'))
   })
   test('accessibility label speaks name, state, line and time', () => {
     expect(botRow(must(toBot(dto({ unread: true }))), NOW).a11y).toBe('토스 Bot, 완료, 안 읽음, 서류 마감이 내일이에요, 30분 전')

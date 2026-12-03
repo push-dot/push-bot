@@ -1,6 +1,7 @@
 use h1, h3, b1, b2, c1, c2, radiusButtonIos, radiusPill, radiusXs from "../../theme/tokens.contract"
 use SavedFile from "../../components/files/shapes.contract"
 use Reply from "./home.contract"
+use keepWords from "../../components/text.contract"
 
 // fo-mobile Avatar: the picture, or the first letter in ink on the page colour; both round.
 component DocAvatar
@@ -101,27 +102,27 @@ component ResumePaper
     column margin="4px 6px 0 6px" color-scheme="light" background-color="push.paper" border-radius=3 box-shadow="push.shadow.paperLifted" padding="30px 24px" gap=8 aspect-ratio="1 / 1.414" aria-label=d.label testId="doc-paper"
       text d.name font-size=22 line-height="33px" font-weight=800 color="push.t1" class=h3
       text d.contact class=c1 color="push.t3" line-height="19.5px" min-height=19.5
-      text d.intro class=b2 font-size=14.5 line-height="21px" color="push.t2"
+      text keepWords(d.intro) class=b2 font-size=14.5 line-height="21px" color="push.t2"
       PaperHeading(title="경력")
       for c in d.careers key=`${c.company}-${c.period}`
         column gap=8
           text `${c.company} · ${c.role} ${c.period}` class=b2 font-size=14.5 line-height="22px" font-weight=700 color="push.t1"
           if c.bullets != ""
-            text c.bullets class=b2 font-size=13.5 line-height="20px" color="push.t2"
+            text keepWords(c.bullets) class=b2 font-size=13.5 line-height="20px" color="push.t2"
           else
             PaperBar(width="92%")
             PaperBar(width="70%")
       PaperHeading(title="프로젝트")
       if d.projects.length > 0
         for p in d.projects key=p
-          text p class=c1 line-height="19.5px" color="push.t2"
+          text keepWords(p) class=c1 line-height="19.5px" color="push.t2"
       else
         PaperBar(width="88%")
         PaperBar(width="76%")
         PaperBar(width="82%")
         PaperBar(width="60%")
       PaperHeading(title="기술 스택")
-      text d.skills class=c1 line-height="19.5px" color="push.t2"
+      text keepWords(d.skills) class=c1 line-height="19.5px" color="push.t2"
 
 // A Push document's section (fo-mobile PushDocSection): a title over its content, 20px gutters.
 // `editPath` (empty for none) is the 나 tab's edit screen for it; the pencil opens it with `open`.
@@ -308,7 +309,7 @@ component DocViewer
               column gap=24 padding-top=24 display="flex" flex-direction="column"
                 if doc.intro != "" and not doc.making
                   ProfileSection(title="소개", editPath=(doc.hasPosting ? "/me/profile/intro" : ""), open=open)
-                    text doc.intro class=b2 color="push.t2" testId="doc-intro"
+                    text keepWords(doc.intro) class=b2 color="push.t2" testId="doc-intro"
                 if doc.careers.length > 0
                   ProfileSection(title="경력", editPath=(doc.hasPosting ? "/me/profile/career" : ""), open=open)
                     for c in doc.careers key=`${c.company}-${c.role}-${c.period}`
@@ -321,7 +322,7 @@ component DocViewer
                           if c.period != ""
                             text c.period class=c1 color="push.t3"
                           if c.description != ""
-                            text c.description class=b2 color="push.t2"
+                            text keepWords(c.description) class=b2 color="push.t2"
                 if doc.skills.length > 0
                   ProfileSection(title="기술 스택", editPath=(doc.hasPosting ? "/me/profile/skills" : ""), open=open)
                     row flex-wrap="wrap" gap=8

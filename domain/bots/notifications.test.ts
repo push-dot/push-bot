@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { AppNotification } from '../../data/api/wire'
+import { keepHangulWords } from '../text'
 import { bellLabel, notificationRows, timeLabel, unreadCount } from './notifications'
 
 const NOW = new Date('2026-12-03T15:00:00')
@@ -46,7 +47,7 @@ describe('bot notifications', () => {
   })
   test('a deadline notification gets the fixed title and unread ones are spoken first', () => {
     const [row] = notificationRows([n('1', '2026-12-03T14:50:00', { type: 'DEADLINE', target: { kind: 'posting', id: 'p' } })], NOW)
-    expect(row?.title).toBe('마감 임박 공고')
+    expect(row?.title).toBe(keepHangulWords('마감 임박 공고'))
     expect(row?.a11y).toBe('안 읽음, 마감 임박 공고, 작업을 마쳤어요, 10분 전')
     expect(row?.targetKind).toBe('posting')
   })

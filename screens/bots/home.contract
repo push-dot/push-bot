@@ -2,6 +2,7 @@ use h3, b1, b2, c1, c2 from "../../theme/tokens.contract"
 use Toast from "../../components/toast.contract"
 use Mascot from "../../components/mascot.contract"
 use BotRowView, BotsData, NotificationsData, Reply from "./shapes.contract"
+use keepWords from "../../components/text.contract"
 
 shape SearchBotView
   row: BotRowView
@@ -152,13 +153,13 @@ component BotsHome
           if found.empty and q != ""
             text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-empty"
           if q == ""
-            text "Bot 이름이나 대화 내용으로 찾아보세요" color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-hint"
+            text keepWords("Bot 이름이나 대화 내용으로 찾아보세요") color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-hint"
       else
         scroll refresh=reload refreshing=(pending(data) and data.pollMs == 0) flex=1 min-height=0 testId="bots-list"
           if data.failed
             column align-items="center" gap=8 padding="48px 36px" role="alert" testId="home-error"
               text "Bot 목록을 불러오지 못했어요" class=h3 text-align="center"
-              text "인터넷 연결을 확인하고 다시 시도해 주세요." color="push.t3" class=b2 text-align="center"
+              text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") color="push.t3" class=b2 text-align="center"
               button press=reload testId="retry"
                 text "다시 시도"
           else if not data.loaded

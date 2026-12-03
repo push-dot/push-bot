@@ -1,5 +1,6 @@
 import type { AppNotification } from '../../data/api/wire'
 import { notificationDestination, pathOf } from '../routing'
+import { keepHangulWords } from '../text'
 import { dateOf } from './bot'
 import { T } from './copy'
 
@@ -65,8 +66,8 @@ export const notificationRows = (items: readonly AppNotification[], now: Date): 
           id: n.id,
           group,
           groupStart: i === 0,
-          title,
-          body: n.body,
+          title: keepHangulWords(title),
+          body: keepHangulWords(n.body),
           time,
           unread: !n.readAt,
           a11y: `${n.readAt ? '' : UNREAD_PREFIX}${title}, ${n.body}, ${time}`,

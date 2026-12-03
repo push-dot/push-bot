@@ -1,5 +1,6 @@
 import type * as C from '../../data/api/contract/bot-contract'
 import { DomainError } from '../errors'
+import { keepHangulWords } from '../text'
 import { SCHEDULE_LIMIT_DEFAULT, SCHEDULE_PROMPT_MAX, T, WEEKDAY_NAMES } from './copy'
 
 const HALF_DAY = 12
@@ -19,9 +20,9 @@ export type ScheduleRow = { id: string; prompt: string; timing: string; error: s
 
 export const scheduleRow = (s: C.BotSchedule): ScheduleRow => ({
   id: s.id,
-  prompt: s.prompt,
+  prompt: keepHangulWords(s.prompt),
   timing: scheduleTiming(s),
-  error: scheduleErrorLine(s.lastError),
+  error: keepHangulWords(scheduleErrorLine(s.lastError)),
   enabled: s.enabled,
 })
 

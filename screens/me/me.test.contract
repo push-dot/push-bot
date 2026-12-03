@@ -61,7 +61,8 @@ test "a memory is opened, fixed and saved; clearing all asks first"
   tap "me-memories"
   clock settle
   clock data
-  expect text "memory-0" == "서울 근무를 원해요방금"
+  // The line holds U+2060 word joiners between Korean letters (keepHangulWords / keepWords).
+  expect text "memory-0" == "서⁠울 근⁠무⁠를 원⁠해⁠요방금"
   tap "memory-0"
   expect tree has "memory-input"
   expect disabled "memory-save"

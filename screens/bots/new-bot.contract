@@ -1,6 +1,7 @@
 use h2, h3, b1, b2, c1, c2, button, radiusButtonIos from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
 use BotsData, CreateReply, LimitTitle, LimitTitles, NewSearchData, Reply from "./shapes.contract"
+use keepWords from "../../components/text.contract"
 
 // fo-mobile limitRowMeta: the Bot's posting title, then its last activity time.
 fn limitMeta(found: LimitTitle[], time: string): string = match first(found) { case some(t) => t.title != "" ? `${t.title} · ${time}` : time, case none => time }
@@ -108,7 +109,7 @@ component NewBot
       if limited and organizing
         scroll flex=1 min-height=0
           column gap=20 padding="8px 20px 24px"
-            text "하나를 삭제하면 새로 만들 수 있어요." class=b2 color="push.t3" padding="4px 0 8px"
+            text keepWords("하나를 삭제하면 새로 만들 수 있어요.") class=b2 color="push.t3" padding="4px 0 8px"
             for r in data.companies key=r.id
               row align-items="center" gap=14 padding="12px 0" testId=`limit-bot-${r.id}`
                 Mascot(size=44, state="idle", body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=false, move=false, delay=0)
@@ -140,9 +141,9 @@ component NewBot
                       text "지금 플랜" class=c2 font-weight=700 color="push.t2" white-space="nowrap"
                   text r.value class=b1 font-weight=700 color="push.t2" margin-left="auto"
         column gap=8 padding="12px 16px 8px"
-          button press=upgrade min-height=56 background-color="push.ac" class=radiusButtonIos testId="limit-upgrade"
+          button appearance="none" press=upgrade min-height=56 background-color="push.ac" class=radiusButtonIos testId="limit-upgrade"
             text "플랜 업그레이드" class=button color="push.onFill" text-align="center"
-          button press=organize min-height=56 background-color="push.fill" class=radiusButtonIos testId="limit-organize"
+          button appearance="none" press=organize min-height=56 background-color="push.fill" class=radiusButtonIos testId="limit-organize"
             text "Bot 삭제하기" class=button color="push.t1" text-align="center"
       else if searching
         scroll flex=1 min-height=0 testId="posting-search-results"

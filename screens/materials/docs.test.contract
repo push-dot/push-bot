@@ -312,7 +312,8 @@ test "a Push document without a posting shows its profile, with no menu and no b
   clock settle
   expect text "doc-title" == "지원용 프로필"
   expect text "doc-profile-name" == "김서준"
-  expect text "doc-intro" == "백엔드 개발자예요"
+  // keepWords joins the letters of each Korean word with U+2060 so lines break only at spaces.
+  expect text "doc-intro" == "백⁠엔⁠드 개⁠발⁠자⁠예⁠요"
   expect tree has "doc-career"
   expect tree has "doc-profile-badge"
   expect tree has "doc-avatar"
@@ -351,7 +352,8 @@ test "a profile made from a pdf shows 만드는 중 until its body is read"
   clock data
   clock settle
   expect tree missing "doc-making"
-  expect text "doc-intro" == "백엔드 개발자예요"
+  // keepWords joins the letters of each Korean word with U+2060 so lines break only at spaces.
+  expect text "doc-intro" == "백⁠엔⁠드 개⁠발⁠자⁠예⁠요"
 
 test "a profile with no body once its job ends says there is nothing to show"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

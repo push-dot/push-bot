@@ -1,6 +1,7 @@
 use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
 use TermsDocument from "../../components/terms/terms.contract"
+use keepWords from "../../components/text.contract"
 
 shape PhoneReply
   ok: bool
@@ -58,8 +59,10 @@ component SignedOutScreen
 
   action tickNow
     now = performanceNow()
+  // The number field opens focused (autofocus), so its accent ring starts on; blur turns it off.
   action startPhone
     page = "phone"
+    phoneFocused = true
   action backToStart
     page = "start"
   action focusPhone
@@ -90,6 +93,7 @@ component SignedOutScreen
         notice = ""
   action changeNumber
     page = "phone"
+    phoneFocused = true
     code = ""
     otpError = ""
     blocked = false
@@ -185,7 +189,7 @@ component SignedOutScreen
             image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
           text "서비스 이용에 동의해 주세요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-terms"
-          text "필수 항목에 동의하면 시작할 수 있어요." class=b2 color="push.t2" margin-top=8
+          text keepWords("필수 항목에 동의하면 시작할 수 있어요.") class=b2 color="push.t2" margin-top=8
           button press=toggleAll role="checkbox" aria-checked=allOk testId="terms-all" appearance="none" display="flex" flex-direction="row" align-items="center" gap=12 padding=16 margin-top=24 background-color="push.bg2" border-radius=20
             column width=26 height=26 border-radius=8 align-items="center" justify-content="center" background-color=(allOk ? "push.ac" : "transparent") border=(allOk ? "0px solid push.ac" : "2px solid push.t3") testId="terms-all-box"
               if allOk
@@ -250,7 +254,7 @@ component SignedOutScreen
             image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
           text "휴대폰 번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-phone"
-          text "지원 결과와 면접 일정을 알려 드릴 번호예요.\n다른 사람에게는 보이지 않아요." class=b2 color="push.t2" white-space="pre-line" margin-top=8
+          text keepWords("지원 결과와 면접 일정을 알려 드릴 번호예요.\n다른 사람에게는 보이지 않아요.") class=b2 color="push.t2" white-space="pre-line" margin-top=8
           row gap=8 margin-top=28
             row height=56 padding="0 16px" border-radius=20 background-color="push.bg2" align-items="center" gap=4 aria-label="국가번호 +82"
               text "+82" class=b1 font-weight=700
@@ -270,7 +274,7 @@ component SignedOutScreen
         column flex=1 min-height=0 padding="12px 24px 0"
           if blocked
             text "인증번호를 5번 잘못 입력했어요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-blocked"
-            text "새 인증번호를 받아 다시 입력해 주세요." class=b2 color="push.t2" margin-top=8
+            text keepWords("새 인증번호를 받아 다시 입력해 주세요.") class=b2 color="push.t2" margin-top=8
             row gap=8 margin-top=28 opacity=0.5
               for i in range(6) key=i
                 row flex=1 height=60 border-radius=20 background-color="push.bg2" border="2px solid transparent"
@@ -326,7 +330,7 @@ component WaitingScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-waiting"
       column flex=1 min-height=0 padding="76px 24px 0"
         text "입장 대기 중이에요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-waiting"
-        text "지금은 자리가 다 찼어요. 초대 링크를 받으면 바로 들어올 수 있어요." class=b2 color="push.t2" margin-top=8
+        text keepWords("지금은 자리가 다 찼어요. 초대 링크를 받으면 바로 들어올 수 있어요.") class=b2 color="push.t2" margin-top=8
         if inviteFailed
           text "초대 링크를 쓸 수 없어요. 이미 쓴 링크이거나 없는 링크예요." class=c1 color="push.red" role="alert" margin-top=16 testId="invite-failed"
       column padding="14px 16px 6px" gap=8
@@ -342,7 +346,7 @@ component AccessErrorScreen
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-access-error"
       column flex=1 min-height=0 padding="76px 24px 0"
         text "연결에 문제가 있어요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-access-error"
-        text "잠시 후 다시 시도해 주세요." class=b2 color="push.t2" margin-top=8
+        text keepWords("잠시 후 다시 시도해 주세요.") class=b2 color="push.t2" margin-top=8
       column padding="14px 16px 6px"
         button press=retry appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="access-retry"
           text "다시 시도" class=button color="push.onFill"

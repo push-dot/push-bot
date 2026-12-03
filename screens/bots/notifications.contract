@@ -1,6 +1,7 @@
 use h3, b1, b2, c1, c2 from "../../theme/tokens.contract"
 use NotificationsData, Reply from "./shapes.contract"
 use EmptyArea from "../../components/empty-area.contract"
+use keepWords from "../../components/text.contract"
 
 keyframes breathe
   50% opacity=0.4
@@ -42,7 +43,7 @@ component BotNotifications
       column id="opener" change=opened display="none"
       scroll refresh=reload refreshing=(pending(data) and data.loaded) flex=1 min-height=0 testId="notifications-list"
         if data.failed
-          text "알림을 불러오지 못했어요. 잠시 후 다시 열어 주세요." class=b2 color="push.t3" text-align="center" margin-top=40 testId="notifications-error"
+          text keepWords("알림을 불러오지 못했어요. 잠시 후 다시 열어 주세요.") class=b2 color="push.t3" text-align="center" margin-top=40 testId="notifications-error"
         else if not data.loaded
           column role="progressbar" aria-label="불러오는 중" testId="notifications-loading"
             // fo-mobile NotificationsEmpty: a group title's bone over the rows.
@@ -58,7 +59,7 @@ component BotNotifications
           // fo-mobile NotificationsEmpty: an anchored StatusNote, with 알림 설정 while notifications are not allowed.
           EmptyArea(areaId="notifications-empty-area", testId="notifications-empty")
             column align-items="center" gap=8 padding="0 40px"
-              text "아직 받은 알림이 없어요." class=b1 color="push.t2" text-align="center"
+              text keepWords("아직 받은 알림이 없어요.") class=b1 color="push.t2" text-align="center"
               if pushState == "prompt" or pushState == "denied"
                 button press=openSettings margin-top=12 min-height=44 padding="0 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="notifications-settings"
                   text "알림 설정" class=c1 font-size=14 font-weight=700 letter-spacing=-0.32 color="push.t1"
