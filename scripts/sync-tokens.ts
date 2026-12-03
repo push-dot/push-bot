@@ -7,6 +7,7 @@ import { pushFeCommit, showPushFe, showSubmodule, submoduleCommit, writeOrCheck 
 const DESIGN_TOKENS = 'packages/design-system/src/tokens.ts'
 const FO_MOBILE = 'apps/fo-mobile'
 const MOBILE_TOKENS = 'src/theme/tokens.ts'
+const CHAT_CONSTANTS = 'src/features/chat/constants.ts'
 const ROOT = resolve(import.meta.dir, '..')
 
 type Mode = Record<string, string>
@@ -117,7 +118,22 @@ export const shadowLines = (name: string, light: string, dark: string = light) =
 
 const isColor = (value: string | undefined) => COLOR.test(value ?? '')
 
-export const formaBody = (tokens: DesignTokens, mobileSource: string) => {
+const camel = (snake: string) => snake.toLowerCase().replace(/_(\w)/g, (_, c: string) => c.toUpperCase())
+
+/**
+ * fo-mobile chat constants `X_SHADOW = (color: string) => \`…${color}…\``: a shadow drawn with one theme colour, which
+ * its parameter names (COMPOSER_ATTACHMENT_SHADOW takes `line`). Each becomes `push.shadow.x` in both schemes.
+ */
+export const chatShadows = (source: string, light: Mode, dark: Mode) =>
+  [...source.matchAll(/export const (\w+)_SHADOW = \((\w+): string\) => `([^`]*)`/g)].flatMap(([, name, param, body]) => {
+    const l = light[param as string]
+    const d = dark[param as string]
+    if (!name || !body || !isColor(l) || !isColor(d)) return []
+    const fill = (color: string) => body.replaceAll(`\${${param}}`, color)
+    return shadowLines(`${TOKEN_PREFIX}shadow.${camel(name)}`, fill(l as string), fill(d as string))
+  })
+
+export const formaBody = (tokens: DesignTokens, mobileSource: string, chatSource = '') => {
   const { light, dark } = tokens.colors
   const named = (name: string) => TOKEN_PREFIX + name
   const colors = Object.keys(light)
@@ -159,6 +175,7 @@ export const formaBody = (tokens: DesignTokens, mobileSource: string) => {
     ...shadows,
     ...colorShadows,
     ...mobileShadows,
+    ...chatShadows(chatSource, light, dark),
     '',
   ].join('\n')
 }
@@ -185,13 +202,14 @@ if (import.meta.main) {
   const commit = pushFeCommit()
   const tokens = await loadDesignTokens()
   const mobile = showSubmodule(FO_MOBILE, MOBILE_TOKENS)
+  const chat = showSubmodule(FO_MOBILE, CHAT_CONSTANTS)
   const note = (file: string) =>
     `// Generated from push-fe ${file} at ${commit} by scripts/sync-tokens.ts.\n// Do not edit. Run \`bun scripts/sync-tokens.ts --write\` to generate again.\n`
   writeOrCheck([
     {
       target: join(ROOT, 'app.forma'),
-      header: note(`${DESIGN_TOKENS} and fo-mobile ${MOBILE_TOKENS} (${submoduleCommit(FO_MOBILE)})`),
-      body: formaBody(tokens, mobile),
+      header: note(`${DESIGN_TOKENS} and fo-mobile ${MOBILE_TOKENS}, ${CHAT_CONSTANTS} (${submoduleCommit(FO_MOBILE)})`),
+      body: formaBody(tokens, mobile, chat),
     },
     { target: join(ROOT, 'theme/tokens.contract'), header: note(DESIGN_TOKENS), body: stylesBody(tokens) },
   ])

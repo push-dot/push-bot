@@ -1,5 +1,6 @@
 // Port of fo-mobile features/chat/utils/bot-text.ts and rich-text.ts (9d2047a4): a bot reply is a list of blocks
 // with inline bold and app links, drawn by the view without a Markdown engine so tables get their own layout.
+import { keepHangulWords, keepPartsWhole } from '../text'
 import { columnPercents } from './table-columns'
 
 /** `mark`: 0 plain, 1 a find hit, 2 the current find hit (domain/chat/marks.ts). */
@@ -115,3 +116,19 @@ export const plainOf = (text: string) =>
       ...b.rows.flatMap((r) => r.cells.flatMap((c) => c.parts.map((p) => p.text))),
     ])
     .join(' ')
+
+/** A line as it is drawn: Korean words kept whole across its runs (domain/text.ts), after the markdown is read. */
+export const keepLineWords = (line: Line): Line => {
+  const texts = keepPartsWhole(line.parts.map((p) => p.text))
+  return { parts: line.parts.map((p, i) => ({ ...p, text: texts[i] ?? p.text })) }
+}
+
+export const keepBlockWords = (block: Block): Block => ({
+  ...block,
+  lines: block.lines.map(keepLineWords),
+  head: block.head.map(keepHangulWords),
+  rows: block.rows.map((r) => ({ cells: r.cells.map(keepLineWords) })),
+})
+
+/** One plain run of text, as a row that is not markdown draws it. */
+export const plainLine = (text: string): Line => keepLineWords({ parts: [{ text, bold: false, route: '', mark: 0 }] })

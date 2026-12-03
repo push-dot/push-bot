@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { A2uiVersion } from '../../data/api/contract/a2ui'
 import { card, cardOfFrame, FIXTURE_NAMES, rawFixture } from '../../tests/a2ui-fixtures'
+import { keepHangulWords, WORD_JOINER } from '../text'
 import { withModel } from './answer'
 import { A2UI_VERSIONS } from './constants'
 import { applyEdits, IGNORE_PRESS, type ModelEdit, type NodeView, type PressView, surfaceView, type ViewInput } from './view'
@@ -119,4 +120,22 @@ test('a frame that does not parse is a view with the reason, and a container bel
   }
   const view = surfaceView(input('todo', cardOfFrame(deep)))
   expect(view.nodes.map((n) => n.type)).toEqual(['Column', 'Column', 'Column', 'Unsupported'])
+})
+
+test('a card draws its Korean words whole, while what it sends, types or picks keeps the server words', () => {
+  for (const version of A2UI_VERSIONS)
+    for (const name of FIXTURE_NAMES) {
+      const nodes = surfaceView(input(name, {}, version)).nodes
+      const sent = nodes.flatMap((n) => [
+        ...n.button.map((b) => b.press),
+        ...n.choice.flatMap((c) => [...c.questions.flatMap((q) => q.options.flatMap((o) => [o.press, o.changePress])), ...c.submit.map((s) => s.press)]),
+        ...n.document.flatMap((d) => [...d.open, ...d.share, ...d.actions.map((a) => a.press)]),
+        ...n.diff.flatMap((d) => d.review),
+      ])
+      const values = nodes.flatMap((n) => [...n.field.map((f) => f.value), ...n.picker.flatMap((p) => p.options.map((o) => o.value))])
+      expect(JSON.stringify([sent, values]).includes(WORD_JOINER)).toBe(false)
+      for (const n of nodes) for (const t of n.text) expect(t.text).toBe(keepHangulWords(t.text.replaceAll(WORD_JOINER, '')))
+    }
+  const save = node(surfaceView(input('result-save-failed')).nodes, 'PushDocument').document[0]
+  expect(save?.title).toBe(keepHangulWords('내 서류에 저장하지 못했어요. 네트워크를 확인해 주세요.'))
 })

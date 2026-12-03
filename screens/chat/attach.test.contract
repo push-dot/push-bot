@@ -24,9 +24,9 @@ test "파일에서 고르기 keeps the picked file as the draft's one file, and 
   tap "composer-send"
   clock data
   clock settle
-  expect text "user-text-local-1" == "이 이력서 봐 줘"
+  expect text "user-text-local-1" == "이 이⁠력⁠서 봐 줘"
   expect text "user-chip-local-1" == "resume"
-  expect text "bot-j1:1" == "읽었어요"
+  expect text "bot-j1:1" == "읽⁠었⁠어⁠요"
   expect tree missing "chat-staged"
 
 test "a picked file taken off before sending never goes up"
@@ -48,7 +48,7 @@ test "a picked file taken off before sending never goes up"
   tap "composer-send"
   clock data
   clock settle
-  expect text "user-local-1" == "그냥 보내요"
+  expect text "user-local-1" == "그⁠냥 보⁠내⁠요"
   expect tree missing "user-chip-local-1"
   expect tree missing "notice-err-1"
 
@@ -84,7 +84,7 @@ test "a file push-be will not take ends the send with its words: a refused type,
   tap "composer-send"
   clock data
   clock settle
-  expect text "notice-err-1" == "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요."
+  expect text "notice-err-1" == "올⁠릴 수 없⁠는 파⁠일⁠이⁠에⁠요⁠. PDF, Word, 텍⁠스⁠트 파⁠일⁠만 올⁠릴 수 있⁠어⁠요⁠."
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources" method POST with 500 {"error": {"code": "INTERNAL", "message": "boom"}}
   tap "composer-attach"
   clock data
@@ -96,14 +96,14 @@ test "a file push-be will not take ends the send with its words: a refused type,
   tap "composer-send"
   clock data
   clock settle
-  expect text "notice-err-3" == "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요."
+  expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
 
 test "a result file shows its name with 미리보기 and share; one that will not download alerts"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이력서 PDF로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서_토스.pdf", "mime": "application/pdf", "fileId": "f7", "documentId": null, "downloadUrl": "/conversations/c1/artifacts/이력서_토스.pdf", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer source saveFile with {"ok": false, "path": "", "name": "이력서_토스.pdf", "errorTitle": "파일을 열지 못했어요", "errorBody": "잠시 뒤에 다시 해 주세요."}
   at "/bots/b1"
   clock data
-  expect text "file-name-file-f7" == "이력서_토스"
+  expect text "file-name-file-f7" == "이⁠력⁠서⁠_⁠토⁠스"
   expect tree has "file-preview-file-f7"
   tap "file-share-file-f7"
   clock data

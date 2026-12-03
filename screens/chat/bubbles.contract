@@ -3,6 +3,8 @@
 use h3, b1, b2, c1, radiusButtonSmIos from "../../theme/tokens.contract"
 use Line, Block, ChatRow from "./shapes.contract"
 use A2uiSurface from "../../components/a2ui/surface.contract"
+// `label` is a name as written (read aloud in the bubble's label); keepWords joins its Hangul only where it is drawn.
+use keepWords from "../../components/text.contract"
 
 // fo-mobile Appear (utils/appear.ts, constants APPEAR and BUBBLE): a bubble that arrives grows in from its bottom
 // right corner in 400 ms, other rows slide up 10 px in 300 ms. Only rows that came in after the chat opened play it,
@@ -16,6 +18,9 @@ keyframes rowIn
 
 fn bubbleMotion(live: bool): string = live ? "bubbleIn 400ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both" : "none"
 fn rowMotion(live: bool): string = live ? "rowIn 300ms ease-out both" : "none"
+
+// A plain-text row as drawn (domain/chat/thread.ts textRow): its words kept whole; `text` stays as written.
+fn drawn(r: ChatRow): string = r.marked.parts.map(p => p.text).join("")
 
 // fo-mobile Marked (find): a hit is acSoft behind its word, the current hit ac with onAccent text, radius 4.
 fn markFill(mark: number): string = mark == 2 ? "push.ac" : mark == 1 ? "push.acSoft" : "transparent"
@@ -127,15 +132,14 @@ component UserBubble
       column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
         // Unpainted, made with the bubble: on iOS a two-radius fill covers children added after it (see BotBubble).
         column
-          if row.marked.parts.length > 0
+          // `marked` is the text as drawn: words kept whole, find hits marked (domain/chat/thread.ts textRow).
+          column testId=`user-text-${row.id}`
             RichText(line=row.marked, size="user", weight=400, color="push.t1")
-          else
-            text row.text color="push.t1" class=b1 line-height="23px" white-space="pre-wrap" overflow-wrap="break-word" testId=`user-text-${row.id}`
           // fo-mobile UserBubbleView chip (BUBBLES_LAYOUT): pdf 16 t2, c1 600 on a 23 line, 8 above, 8 by 10 in, radius 12.
           if row.label != ""
             row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
               image "symbol:document" color="push.t2" width=16 height=16 aria-hidden=true
-              text row.label class=c1 font-weight=600 line-height="23px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0
+              text keepWords(row.label) class=c1 font-weight=600 line-height="23px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0
 
 component BotBubble
   props
@@ -171,7 +175,7 @@ component NoticeBubble
     live: bool
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      text row.text max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
+      text drawn(row) max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
 
 // fo-mobile ReadOff (FILES_READ_OFF): the Bot bubble's line over 서류 첨부 and 설정 열기, small secondary buttons on bg.
 // 서류 첨부 opens the materials tab, as the composer's 자료함에서 첨부 does; 설정 열기 opens settings, where 내 자료 읽기 is.
@@ -184,7 +188,7 @@ component ReadOffBubble
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
-        text row.text class=b1 white-space="pre-wrap" testId=`read-off-text-${row.id}`
+        text drawn(row) class=b1 white-space="pre-wrap" testId=`read-off-text-${row.id}`
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
             text "서류 첨부" class=c1 font-size=14 font-weight=700 color="push.t1"
@@ -201,7 +205,7 @@ component QueuedBubble
     row justify-content="flex-end" testId=`row-${row.id}`
       row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" box-sizing="border-box" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
         image "symbol:history" color="push.t2" aria-hidden=true width=16 height=16
-        text row.text font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
+        text drawn(row) font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
 
 // fo-mobile ProfileUndo: 되돌리기 under the line a profile change made, 되돌렸어요 once it is put back, nothing once
 // the server forgets the change (404). While its state is read, or the read fails, the button shows. The chat owns the request and the undo.
@@ -231,7 +235,7 @@ component FileCard
   view
     row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" animation=rowMotion(live) testId=`file-${row.id}`
       column flex=1 min-width=0 gap=4
-        text row.label class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
+        text keepWords(row.label) class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
       button press=save(row.url, row.text) disabled=busy min-height=40 padding="0 14px" background-color="push.fill" class=radiusButtonSmIos testId=`file-preview-${row.id}`
         text "미리보기" class=c1 font-size=14 font-weight=700 color="push.t1"
       button press=save(row.url, row.text) disabled=busy aria-label="공유" width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`file-share-${row.id}`

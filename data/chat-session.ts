@@ -13,6 +13,7 @@ import {
   type ServerError,
   STREAM_ERROR,
   type ThreadView,
+  textRow,
   threadOf,
   UPLOAD_ERROR,
 } from '../domain/chat'
@@ -136,21 +137,7 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     s.version += 1
   }
 
-  const queuedRows = (s: Session): ChatRow[] =>
-    s.held.map((b, i) => ({
-      id: `queued-${s.sent + i}`,
-      kind: 'queued',
-      text: b.text,
-      blocks: [],
-      sources: [],
-      surfaceKind: '',
-      url: '',
-      marked: { parts: [] },
-      live: true,
-      card: [],
-      undo: '',
-      label: '',
-    }))
+  const queuedRows = (s: Session): ChatRow[] => s.held.map((b, i) => ({ ...textRow(`queued-${s.sent + i}`, 'queued', b.text), live: true }))
 
   const idle = (s: Session) => s.state.run.phase === 'idle'
 

@@ -1,7 +1,8 @@
 import { type ModelEdit, type SurfaceView, surfaceView } from '../a2ui/view'
 import { displayName } from '../docs'
 import { UPLOAD_COPY } from '../files'
-import { type Block, type Line, splitBotText } from './bot-text'
+import { keepHangulWords } from '../text'
+import { type Block, keepBlockWords, type Line, plainLine, splitBotText } from './bot-text'
 import { STREAM_ERROR, UPLOAD_ERROR } from './constants'
 import type { Attachment, Awaiting, ChatItem, ChatState, RunNotice } from './types'
 
@@ -19,7 +20,10 @@ export type ChatRow = {
   sources: SourceLink[]
   surfaceKind: string
   url: string
-  /** A user row's text cut into plain and find-hit parts; empty unless the chat is being searched (domain/chat/marks.ts). */
+  /**
+   * A plain-text row's text as drawn (user, notice, read-off, queued): Korean words kept whole, and in a search cut into
+   * plain and find-hit parts (domain/chat/marks.ts). `text` stays as written, for the accessibility label and comparisons.
+   */
   marked: Line
   /** A row that came in after the chat opened: it plays the appear animation (fo-mobile Appear). */
   live: boolean
@@ -171,25 +175,46 @@ const row = (id: string, kind: RowKind, fields: Partial<ChatRow> = {}): ChatRow 
   ...fields,
 })
 
+// Every stream frame draws the whole thread again, yet only the answer being streamed changes: an answer's blocks
+// are kept by its text, so a frame parses and joins one answer, not every one (about 2.5 ms per 100 answers on a Mac).
+// One entry per answer, holding its latest text only, so a streamed answer replaces its own entry frame by frame
+// instead of keeping every prefix; the 500 most recently drawn answers stay.
+const ANSWERS_KEPT = 500
+const BLOCKS = new Map<string, { text: string; blocks: Block[] }>()
+const drawnBlocks = (id: string, text: string) => {
+  const hit = BLOCKS.get(id)
+  BLOCKS.delete(id)
+  const entry = hit?.text === text ? hit : { text, blocks: splitBotText(text).map(keepBlockWords) }
+  BLOCKS.set(id, entry)
+  if (BLOCKS.size > ANSWERS_KEPT) BLOCKS.delete(BLOCKS.keys().next().value as string)
+  return entry.blocks
+}
+
+/** How many answers' parsed blocks are kept (for tests: it must not grow while one answer streams). */
+export const keptAnswers = () => BLOCKS.size
+
+/** A row of plain text: `text` as written (read aloud, compared), `marked` as drawn. */
+export const textRow = (id: string, kind: RowKind, text: string): ChatRow => row(id, kind, { text, marked: plainLine(text) })
+
 const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
   switch (item.type) {
     case 'user':
-      return row(item.id, 'user', { text: item.text, label: (item.chips ?? []).map(displayName).join(', ') })
+      return row(item.id, 'user', { text: item.text, marked: plainLine(item.text), label: (item.chips ?? []).map(displayName).join(', ') })
     case 'agentText':
       return row(item.id, 'bot', {
         text: item.text,
-        blocks: splitBotText(item.text),
-        sources: (item.sources ?? []).map((s) => ({ key: `${s.kind}-${s.id}`, title: displayName(s.title), path: sourcePath(s) })),
+        blocks: drawnBlocks(item.id, item.text),
+        sources: (item.sources ?? []).map((s) => ({ key: `${s.kind}-${s.id}`, title: keepHangulWords(displayName(s.title)), path: sourcePath(s) })),
         undo: item.undo ?? '',
       })
     case 'notice':
-      return row(item.id, 'notice', { text: noticeText(item.notice) })
+      return textRow(item.id, 'notice', noticeText(item.notice))
     case 'tool':
-      return item.state === 'err' && item.error ? row(item.id, 'notice', { text: item.error }) : null
+      return item.state === 'err' && item.error ? textRow(item.id, 'notice', item.error) : null
     case 'error':
       if (USAGE_EXHAUSTED.has(item.code)) return null
-      if (item.code === READ_OFF_CODE) return row(item.id, 'readOff', { text: READ_OFF_TEXT })
-      return row(item.id, 'notice', { text: errorText(item.code, item.details) })
+      if (item.code === READ_OFF_CODE) return textRow(item.id, 'readOff', READ_OFF_TEXT)
+      return textRow(item.id, 'notice', errorText(item.code, item.details))
     case 'surface': {
       const messages = JSON.stringify(item.messages)
       return row(item.id, 'surface', { surfaceKind: item.kind, text: messages, card: [cardOf(item.id, item.kind, messages, ctx)] })

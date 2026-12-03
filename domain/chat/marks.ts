@@ -1,4 +1,4 @@
-import type { Block, Line, Part } from './bot-text'
+import { type Block, keepLineWords, type Line, type Part } from './bot-text'
 import type { ChatRow } from './thread'
 
 // Port of fo-mobile features/chat/utils/find.ts splitMarks, hitOf (9d2047a4): a find hit is marked word by word,
@@ -51,7 +51,8 @@ const markBlock = (block: Block, query: string, current: number, count: Count): 
 /** Marks every hit of `query` in a user or bot row; `current` is the hit to stress (-1 for none). */
 export const markRow = (row: ChatRow, query: string, current: number): ChatRow => {
   const count: Count = { next: 0 }
-  if (row.kind === 'user') return { ...row, marked: markLine({ parts: [{ text: row.text, bold: false, route: '', mark: MARK.none }] }, query, current, count) }
+  if (row.kind === 'user')
+    return { ...row, marked: keepLineWords(markLine({ parts: [{ text: row.text, bold: false, route: '', mark: MARK.none }] }, query, current, count)) }
   if (row.kind === 'bot') return { ...row, blocks: row.blocks.map((b) => markBlock(b, query, current, count)) }
   return row
 }

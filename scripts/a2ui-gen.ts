@@ -6,6 +6,7 @@ import { choiceState, findChoice } from '../domain/a2ui/answer'
 import { A2UI_VERSIONS } from '../domain/a2ui/constants'
 import type { NodeView } from '../domain/a2ui/view'
 import { surfaceView } from '../domain/a2ui/view'
+import { keepHangulWords } from '../domain/text'
 import { card, FIXTURE_NAMES, fixture, rawFixture } from '../tests/a2ui-fixtures'
 
 const ROOT = join(import.meta.dir, '..')
@@ -265,9 +266,9 @@ const INTERACTIONS: { title: string; fixture: string; launch?: string[]; steps: 
     title: 'the submit label follows the picked template, and the secondary button answers with its own id',
     fixture: 'choice-templates',
     steps: [
-      'expect text "a2ui-root-submit" == "클래식으로 만들기"',
+      `expect text "a2ui-root-submit" == ${q(keepHangulWords('클래식으로 만들기'))}`,
       'tap "a2ui-root-MODERN"',
-      'expect text "a2ui-root-submit" == "모던으로 만들기"',
+      `expect text "a2ui-root-submit" == ${q(keepHangulWords('모던으로 만들기'))}`,
       'tap "a2ui-root-secondary"',
       'clock data',
       'expect text "a2ui-preview-picked" == "[cancel]"',

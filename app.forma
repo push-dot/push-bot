@@ -1,4 +1,4 @@
-// Generated from push-fe packages/design-system/src/tokens.ts and fo-mobile src/theme/tokens.ts (9d2047a49b309a69eb0f816dfe76f06af827996a) at 25be7cf4c02f0460e55d1a59f096ae257eed4d25 by scripts/sync-tokens.ts.
+// Generated from push-fe packages/design-system/src/tokens.ts and fo-mobile src/theme/tokens.ts, src/features/chat/constants.ts (9d2047a49b309a69eb0f816dfe76f06af827996a) at 25be7cf4c02f0460e55d1a59f096ae257eed4d25 by scripts/sync-tokens.ts.
 // Do not edit. Run `bun scripts/sync-tokens.ts --write` to generate again.
 forma push
 
@@ -102,3 +102,5 @@ theme
   push.shadow.cssToast: box-shadow = 0 8px 24px rgba(0,0,0,.16)
   push.shadow.cssBanner: box-shadow = 0 10px 30px rgba(0,0,0,.14)
   push.shadow.cssToneToast: box-shadow = 0 10px 30px rgba(0,0,0,.18)
+  push.shadow.composerAttachment.c0 = light-dark(#EBEDF0, #2A2D33)
+  push.shadow.composerAttachment: box-shadow = 0 0 0 1px push.shadow.composerAttachment.c0, 0 4px 14px rgba(0,0,0,.06)

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { A2UI_VERSIONS } from '../domain/a2ui/constants'
+import { keepHangulWords, withoutJoiners } from '../domain/text'
 import { rawFixture } from '../tests/a2ui-fixtures'
 import { fakeServer, json, memoryStore } from '../tests/fakes'
 import { createAttachmentStage } from './attachments'
@@ -651,11 +652,14 @@ describe('chat sessions', () => {
     const { chats } = setup(() => page([turn('t1', '토스 공고', '토스는 토스트가 아니에요')]))
     await chats.thread('b1', 0)
     const marked = await chats.marked('b1', '토스', 'a-t1', 1)
-    expect(marked.rows[0]?.marked.parts.map((p) => [p.text, p.mark])).toEqual([
+    // The hits are found through the word joiners, and the drawn line keeps its words whole across the hit edges.
+    expect(marked.rows[0]?.marked.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스 공고'))
+    expect(marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스는 토스트가 아니에요'))
+    expect(marked.rows[0]?.marked.parts.map((p) => [withoutJoiners(p.text), p.mark])).toEqual([
       ['토스', 1],
       [' 공고', 0],
     ])
-    const parts = marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => [p.text, p.mark])
+    const parts = marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => [withoutJoiners(p.text), p.mark])
     expect(parts).toEqual([
       ['토스', 1],
       ['는 ', 0],
