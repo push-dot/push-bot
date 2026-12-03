@@ -57,7 +57,7 @@ component MaterialsList
           row padding="18px 20px 6px"
             text "" width=40 height=12 background-color="push.fill2" class=radiusXs animation="breathe 1.6s ease-in-out infinite"
           for w in [170, 140, 190, 120, 160, 150, 180] key=`${w}`
-            row align-items="center" gap=12 min-height=68 padding="10px 16px 10px 20px"
+            row align-items="center" gap=12 min-height=68 box-sizing="border-box" padding="10px 16px 10px 20px"
               text "" width=44 height=44 background-color="push.fill2" class=radiusSm animation="breathe 1.6s ease-in-out infinite"
               column flex=1 gap=8
                 text "" width=w height=14 background-color="push.fill2" class=radiusXs animation="breathe 1.6s ease-in-out infinite"
@@ -87,7 +87,7 @@ component MaterialsList
                     text r.title class=c1 font-weight=700 color="push.t3"
                     text `${r.count}` class=c1 font-weight=700 color="push.t3"
               else
-                row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) min-height=68 align-items="center" gap=12 padding="10px 16px 10px 20px" border-bottom="none" testId=`material-${r.kind}-${r.id}`
+                row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) min-height=68 box-sizing="border-box" align-items="center" gap=12 padding="10px 16px 10px 20px" border-bottom="none" testId=`material-${r.kind}-${r.id}`
                   button press=open(`/materials/${r.kind}/${r.id}`) flex=1 min-width=0 text-align="left" testId=`open-${r.kind}-${r.id}`
                     column gap=2 min-width=0 align-items="flex-start"
                       text r.title class=b1 font-weight=600 line-height="22px" line-clamp=1 text-align="left"
