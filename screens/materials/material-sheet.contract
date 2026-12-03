@@ -50,8 +50,8 @@ component MaterialSheet
         column gap=8 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
           for f in detail.facts key=f.label
             row gap=12
-              text f.label class=c1 color="push.t3" width=72
-              text f.value class=c1 flex=1 min-width=0
+              text f.label class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 color="push.t3" width=72
+              text f.value class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 flex=1 min-width=0
         row gap=8
           if kind == "file" or kind == "document"
             // The doc opens in the viewer in place of this sheet (fo-mobile OPEN_LABEL, 서류로 들어가기).
