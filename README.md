@@ -74,6 +74,7 @@ data/
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
 scripts/                Exact 고정·갱신, 계약·토큰 동기화, check-late-children.ts(배경 레이어 아래로 늦게 붙는 자식 검사, docs/exact-issues)
+  parity/               fo-mobile 과 디자인 일치 판정: 코드 값 비교 + 시뮬레이터에서 보이는지 점검 (docs/screens/parity)
 tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 ```
 
@@ -333,6 +334,16 @@ bun scripts/smoke/smoke-local.ts
 - `local-smoke-secret`, `local-smoke-internal` 은 로컬에서만 쓰는 값이에요. 실제 시크릿을 넣지 마세요.
 - 번호는 실행마다 새로 만들어서(`SMOKE_PHONE` 으로 바꿀 수 있어요) 같은 DB에서 여러 번 돌려도 돼요. 새 번호는 선착순 자리로 입장해요.
 - 다른 서버를 보려면 `PUSH_BOT_API_ORIGIN` 을 바꿔요. 이때 인증번호를 읽을 `/__smoke/sms` 가 없으니 로컬 서버에서만 써요.
+
+### 디자인 일치 판정 (`scripts/parity`)
+
+px·색·글꼴 크기·간격은 코드로만 판정하고, 캡처는 요소가 보이는지만 봐요. `bun run parity` 가 둘을 한 번에 돌려 HTML 보고서를 만들어요. 자세한 방법과 이번 결과는 `docs/screens/parity/README.md` 에 있어요.
+
+```sh
+PUSH_FE=<push-fe 체크아웃> bun run parity                     # 코드 비교만 (시뮬레이터 없이)
+PUSH_FE=<push-fe> PB_SIM=<push-bot 시뮬레이터> PUSH_BOT_API_ORIGIN=http://127.0.0.1:8797 PG_URL=postgres://push@127.0.0.1:5491/push \
+  bun run parity --capture --sign-in --summary docs/screens/parity/summary.svg   # 캡처 점검까지
+```
 
 ## 브랜치와 커밋
 

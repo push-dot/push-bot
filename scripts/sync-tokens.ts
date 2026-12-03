@@ -29,7 +29,7 @@ export const TOKEN_PREFIX = 'push.'
 const COLOR = /^(#[0-9a-fA-F]{3,8}|rgba?\([^()]*\))$/
 const COLOR_IN = /(rgba?\([^()]*\)|#[0-9a-fA-F]{3,8})/
 
-const loadDesignTokens = async (): Promise<DesignTokens> => {
+export const loadDesignTokens = async (): Promise<DesignTokens> => {
   const dir = mkdtempSync(join(tmpdir(), 'push-tokens-'))
   try {
     const file = join(dir, 'tokens.ts')
