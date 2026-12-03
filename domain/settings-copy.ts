@@ -69,9 +69,3 @@ export const businessLines = (op: LegalOperator): string[] =>
         `이메일 ${op.contactEmail}`,
       ]
     : []
-
-export const OPERATOR_DOCUMENTS: readonly string[] = ['termsOfService', 'privacyPolicy']
-
-/** The line under a document's title: its effective date, and an individual operator's name on the two operator documents. */
-export const legalSubtitle = (kind: string, effective: string, op: LegalOperator = LEGAL_OPERATOR) =>
-  OPERATOR_DOCUMENTS.includes(kind) && op.kind === 'individual' ? `${effective} · 운영자 ${op.displayName}` : effective
