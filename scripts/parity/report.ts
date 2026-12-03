@@ -8,7 +8,8 @@ export const NOTE =
   '값 행(요소 × 속성) 수예요. 한쪽이 안 정한 값은 RN·CSS 기본값과 맞춰 셌고, 판정 불가는 코드로 못 읽은 값(부모 폭의 %, 실행 중 측정)과 구조가 달라 손으로 판정한 값(screens.ts `unjudged`, 이유를 함께 적어요)이에요. 화면이 같다는 뜻은 아니에요: 짝을 지은 요소만 셌어요.'
 
 const VERDICT: Record<string, string> = { same: '같음', diff: '다름', 'fo-only': 'fo에만', 'pb-only': 'push-bot에만', unknown: '코드로 못 읽음' }
-const verdictOf = (row: { verdict: string; why?: string }) => (row.why ? `손으로 판정: ${row.why}` : (VERDICT[row.verdict] as string))
+const verdictOf = (row: { verdict: string; why?: string }) =>
+  row.why ? `${row.verdict === 'unknown' ? '손으로 판정' : '손으로 판정한 값에서 바뀜'}: ${row.why}` : (VERDICT[row.verdict] as string)
 const KIND: Record<string, string> = { missing: '없음', offscreen: '화면 밖', overlap: '겹침', blank: '거의 빈 화면' }
 
 export type Meta = { foCommit: string; pbCommit: string; when: string; device?: string }
@@ -81,9 +82,7 @@ export const markdown = (code: CodeResult[], capture: CaptureResult[]) => {
     for (const p of r.pairs) {
       if (p.error) lines.push(`| ${r.title} | ${p.name} | - | - | - | ${cell(p.error)} |`)
       for (const row of p.rows.filter((x) => x.verdict !== 'same'))
-        lines.push(
-          `| ${r.title} | ${p.name} | ${row.key} | ${cell(row.fo)} | ${cell(row.pb)} | ${VERDICT[row.verdict]}${row.why ? `: ${cell(row.why)}` : ''} |`,
-        )
+        lines.push(`| ${r.title} | ${p.name} | ${row.key} | ${cell(row.fo)} | ${cell(row.pb)} | ${cell(verdictOf(row))} |`)
     }
   return `${lines.join('\n')}\n`
 }

@@ -79,8 +79,9 @@ export const stageSolid = (stage: ApplicationStage) => stage === 'OFFER' || stag
 
 export const appliedOnly = (list: Application[]) => list.filter((a) => a.appliedAt != null || !NOT_SENT.has(a.stage))
 
+// charCodeAt as push-fe: a character outside the BMP counts its high surrogate only.
 export const brandColor = (name: string) => {
-  const sum = [...name].reduce((total, ch) => total + (ch.codePointAt(0) ?? 0), 0)
+  const sum = [...name].reduce((total, ch) => total + ch.charCodeAt(0), 0)
   return BOARD_PALETTE[sum % BOARD_PALETTE.length] as string
 }
 

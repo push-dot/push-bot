@@ -17,7 +17,7 @@ bun run parity --capture --sign-in --summary docs/screens/parity/summary.svg   #
 - 토큰 이름이 달라도 값(라이트·다크 둘 다)으로 맞춰요. 한쪽이 안 정한 값은 RN·CSS 기본값(여백 0, 굵기 400, 자간 0)으로 보고, push-bot 글자 색은 화면이 물려주는 `push.t1` 로 봐요.
 - 짝이 fo-mobile 쪽에 줄 수 있는 것: `args`(컴포넌트 prop·지역 값·훅 결과를 이름으로, 예 `{ on: true }`, `{ useWindowDimensions: { width: 402 } }`), `variants`(Unistyles variant 선택), `outer`(그 요소만 감싼 View 의 margin·maxWidth), `inset`(push-bot 이 요소에 옮겨 적은 부모의 좌우 padding·gap), `near`(그 문구 뒤에서 찾기). push-bot 쪽에는 `when`(조건식 `(c ? a : b)` 의 갈래, 조건 문구로)과 `data`(데이터로 오는 값을 push-bot 코드가 계산한 값으로, 예 `paletteOf('teal').body`).
 - 읽는 식: 상수·theme 토큰, 삼항·`||`·`===`, 화살표 함수 호출(식 본문, `const`·`if (...) return`·`return` 블록), `Math.max/min/round`, `Platform.OS`(push-bot 은 iPhone 전용이라 `'ios'`), 펼침(`...x`, `null` 이면 없음), 값이 호출 결과인 스타일 키(`cardOn: selectedRing(theme.colors)`). push-bot 길이는 px·`rem`·`vw`(비교 창 402pt)와 그 `calc()` 를 풀어요. 부모 폭의 `%` 는 못 풀어요.
-- 판정: 같음 / 다름 / fo에만 / push-bot에만 / 판정 불가. 판정 불가는 코드로 못 읽은 값과, 구조가 달라 손으로 판정한 값(`unjudged`: 키마다 이유를 적고 보고서에 `손으로 판정: <이유>` 로 보여요)이에요. 손으로 판정한 키도 도구가 같다고 읽으면 일치로 세요.
+- 판정: 같음 / 다름 / fo에만 / push-bot에만 / 판정 불가. 판정 불가는 코드로 못 읽은 값과, 구조가 달라 손으로 판정한 값(`unjudged`: 키마다 판정할 때의 두 값과 이유를 적고 보고서에 `손으로 판정: <이유>` 로 보여요)이에요. 손으로 판정한 키도 도구가 같다고 읽으면 일치로 세고, 두 값 중 하나라도 적어 둔 값에서 바뀌면 다시 불일치(`손으로 판정한 값에서 바뀜`)로 올라와요.
 - 화면마다 비율이 아니라 세 수로 보고해요: **일치**(같음), **불일치**(다름·fo에만·push-bot에만), **판정 불가**(못 읽음·손으로 판정, 짝을 못 찾은 요소). 요소 × 속성 행 수라 속성이 많은 요소가 더 많이 세져요. 기본값과 맞춘 행은 일치에 들어가고 표에 `(기본값)` 으로 보여요. 세 수는 짝을 지은 요소만의 결과이고, 화면 전체가 같다는 뜻이 아니에요.
 - 구조가 다른 요소는 짝을 하나 더 둬요. 예: 색 시트 `견본 고리 (고른 색)`, 플랜 `플랜 카드 (지금 플랜)`. 항상 밝은 종이(`color-scheme="light"`)는 라이트 색만 비교해요(`light: true`).
 - 한계: 짝이 없는 요소는 비교하지 않아요. 짝은 사람이 정한 것이라, 화면이 바뀌면 `screens.ts` 를 고쳐야 해요(찾는 문구가 없으면 그 짝이 오류로 보고서와 `summary.md` 에 떠요).
@@ -90,7 +90,7 @@ bun run parity --capture --sign-in --summary docs/screens/parity/summary.svg   #
 - Bot 프로필 부제·알림 줄·서류 종이의 폭 3: RN 은 부모 폭을 따르고 CSS 는 `max-width`·`width="100%"` 를 줘야 같아요.
 - 서류 연락처 최소 높이 1: 빈 RN Text 는 한 줄 높이를 지켜요.
 - 자료 상세 정보 카드 가로 간격 1: fo-mobile 은 줄마다 `gap 12`, push-bot 은 grid 두 열 사이 12.
-- 지원함 로고 색 1: `@push/shared` `brandColor` 의 복사본이고, `domain/applications.test.ts` 가 push-fe 값과 맞춰요.
+- 지원함 로고 색 1: `@push/shared` `brandColor` 의 복사본(같은 `charCodeAt`)이고, `domain/applications.test.ts` 가 push-fe 함수를 돌린 값(BMP 밖 글자 포함)과 맞춰요.
 
 전체 표(같은 값 포함, 파일:줄)는 보고서 `index.html` 에, 다르거나 판정 불가인 행은 `summary.md` 에 있어요.
 

@@ -2,14 +2,14 @@
 // Which fo-mobile element each push-bot element copies, screen by screen, and what each screen must show on the simulator.
 // A pair names the fo-mobile file and StyleSheet key (or JSX tag) and the push-bot Contract file and a text on its view line.
 import { paletteOf } from '../../domain/bots/palette'
-import { VIEWPORT_WIDTH } from './compare'
+import { type Unjudged, VIEWPORT_WIDTH } from './compare'
 import type { FoTarget } from './fo'
 import type { PbTarget } from './pb'
 
 // `light`: the push-bot element sits under color-scheme="light" (fo-mobile paints it with fixed light colors).
-// `unjudged`: keys the reader cannot judge from code, each with why and how it was checked by hand. They count as unjudged
-// unless the reader finds them the same.
-export type Pair = { name: string; fo: FoTarget; pb: PbTarget; props?: string[]; light?: boolean; unjudged?: Record<string, string> }
+// `unjudged`: keys the reader cannot judge from code, each with the two values as judged and why they match. They count as
+// unjudged unless the reader finds them the same; a value that moves from the one judged is a difference again.
+export type Pair = { name: string; fo: FoTarget; pb: PbTarget; props?: string[]; light?: boolean; unjudged?: Record<string, Unjudged> }
 
 // How to reach a screen from a fresh launch: tap the element whose label is, starts with or contains the text, in order
 // (`@x,y` a point, `~up` a scroll). The plan row's label is its value: fo-mobile's mock is PRO, the local account FREE.
@@ -150,7 +150,11 @@ export const SCREENS: Screen[] = [
         fo: { file: `${BOTS}/profile/bot-profile-head.tsx`, style: 'sub', scope: { size: 'src/features/bots/constants.ts#PROFILE_HEAD.regular' } },
         pb: { file: 'screens/bots/profile.contract', find: 'testId="profile-sub"' },
         unjudged: {
-          maxWidth: "fo-mobile's one-line Text (numberOfLines 1) stops at its parent's width; a nowrap CSS text needs max-width 100% to do the same",
+          maxWidth: {
+            fo: '없음',
+            pb: '100%',
+            why: "fo-mobile's one-line Text (numberOfLines 1) stops at its parent's width; a nowrap CSS text needs max-width 100% to do the same",
+          },
         },
       },
       {
@@ -220,8 +224,11 @@ export const SCREENS: Screen[] = [
         },
         pb: { file: 'screens/chat/bubbles.contract', find: 'testId=`user-${row.id}`' },
         unjudged: {
-          maxWidth:
-            'fo-mobile userBubbleMax: (window - 40) × 0.82 + 30; push-bot 82% of the transcript, padded 20 a side, + 30 (screens/chat/attach.test.contract checks it on a 393 screen)',
+          maxWidth: {
+            fo: '326.84',
+            pb: 'calc(82% + 30px)',
+            why: 'fo-mobile userBubbleMax: (window - 40) × 0.82 + 30; push-bot 82% of the transcript, padded 20 a side, + 30 (screens/chat/attach.test.contract checks it on a 393 screen)',
+          },
         },
       },
       {
@@ -229,9 +236,16 @@ export const SCREENS: Screen[] = [
         fo: { file: `${CHAT}/entries/bubble.tsx`, style: 'bubble', args: { ...WINDOW, gap: 6 } },
         pb: { file: 'screens/chat/bubbles.contract', find: 'testId=`bot-${row.id}`' },
         unjudged: {
-          gap: 'fo-mobile 6 (BUBBLE_LAYOUT.defaultGap) sits on the bubble; push-bot puts gap=6 on the column inside it (Exact fill-covers-late-children)',
-          maxWidth:
-            'fo-mobile botBubbleMax: (window - 40) × 0.88; push-bot 88% of the transcript, padded 20 a side (screens/chat/attach.test.contract checks it on a 393 screen)',
+          gap: {
+            fo: '6',
+            pb: '0',
+            why: 'fo-mobile 6 (BUBBLE_LAYOUT.defaultGap) sits on the bubble; push-bot puts gap=6 on the column inside it (Exact fill-covers-late-children)',
+          },
+          maxWidth: {
+            fo: '318.56',
+            pb: '88%',
+            why: 'fo-mobile botBubbleMax: (window - 40) × 0.88; push-bot 88% of the transcript, padded 20 a side (screens/chat/attach.test.contract checks it on a 393 screen)',
+          },
         },
       },
       {
@@ -240,12 +254,31 @@ export const SCREENS: Screen[] = [
         fo: { file: `${CHAT}/composer/composer-field.tsx`, style: 'input', args: { fontScale: 1, lineHeight: 24, input: { value: '' } } },
         pb: { file: 'screens/chat/chat.contract', find: 'textarea id="composer"' },
         unjudged: {
-          paddingTop:
-            'fo-mobile centers the 24 line in its 44 field row (fieldRow minHeight 44, justifyContent center): 10 above and below, as push-bot pads it',
-          paddingBottom: 'fo-mobile centers the 24 line in its 44 field row: 10 below, as push-bot pads it',
-          paddingLeft: "fo-mobile's field row pads 4 a side (fieldRowTools), push-bot pads the textarea 4",
-          paddingRight: "fo-mobile's field row pads 4 a side (fieldRowTools), push-bot pads the textarea 4",
-          height: 'push-bot sizes the textarea to its content (rows=1, field-sizing content): one 24 line when empty, as fo-mobile sets',
+          paddingTop: {
+            fo: '0',
+            pb: '10',
+            why: 'one line, not the box layout: fo-mobile centers the 24 line in its 44 field row (fieldRow minHeight 44, justifyContent center), 10 above and below, as push-bot pads it',
+          },
+          paddingBottom: {
+            fo: '0',
+            pb: '10',
+            why: 'one line, not the box layout: fo-mobile centers the 24 line in its 44 field row, 10 below, as push-bot pads it',
+          },
+          paddingLeft: {
+            fo: '0',
+            pb: '4',
+            why: "with the tools shown (showTools, the default): fo-mobile's field row pads 4 a side (fieldRowTools), push-bot pads the textarea 4",
+          },
+          paddingRight: {
+            fo: '0',
+            pb: '4',
+            why: "with the tools shown (showTools, the default): fo-mobile's field row pads 4 a side (fieldRowTools), push-bot pads the textarea 4",
+          },
+          height: {
+            fo: '24',
+            pb: '없음',
+            why: 'push-bot sizes the textarea to its content (rows=1, field-sizing content): one 24 line when empty, as fo-mobile sets',
+          },
         },
       },
       {
@@ -287,7 +320,13 @@ export const SCREENS: Screen[] = [
         name: '정보 카드',
         fo: { file: `${MAT}/material-facts.tsx`, style: 'card' },
         pb: { file: 'screens/materials/material-sheet.contract', find: 'testId="material-facts"' },
-        unjudged: { columnGap: "fo-mobile's 12 between a label and its value is each row's gap (styles.row); push-bot's grid puts it between its two columns" },
+        unjudged: {
+          columnGap: {
+            fo: '8',
+            pb: '12',
+            why: "fo-mobile's 12 between a label and its value is each row's gap (styles.row); push-bot's grid puts it between its two columns",
+          },
+        },
       },
       {
         name: '정보 이름',
@@ -429,7 +468,8 @@ export const SCREENS: Screen[] = [
       },
       {
         name: '로고 위 묶음',
-        // A regular phone (compact is under 700 high); push-bot's page already sits below the safe area (top 0).
+        // A regular phone (compact is under 700 high). insets.top 0 assumes push-bot's page sits below the safe area already;
+        // screens/auth/auth.test.contract measures the hero 132 from the page's top on the web, iOS confirms the rest.
         fo: { file: 'src/screens/auth/sign-in-screen.tsx', style: 'hero', args: { insets: { top: 0 }, compact: false } },
         pb: { file: 'screens/auth/gate.contract', find: 'testId="signed-out-hero"', when: { compact: false } },
       },
@@ -572,7 +612,11 @@ export const SCREENS: Screen[] = [
         },
         pb: { file: 'screens/materials/doc-viewer.contract', find: 'background-color="push.paper" border-radius=3' },
         unjudged: {
-          width: "fo-mobile's page is 100% of the pages column that insets it 6; push-bot's page stretches inside its own 6 margins: the same width",
+          width: {
+            fo: '100%',
+            pb: '없음',
+            why: "fo-mobile's page is 100% of the pages column that insets it 6; push-bot's page stretches inside its own 6 margins: the same width",
+          },
         },
       },
       {
@@ -586,7 +630,13 @@ export const SCREENS: Screen[] = [
         light: true,
         fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'contact' },
         pb: { file: 'screens/materials/doc-viewer.contract', find: 'text d.contact' },
-        unjudged: { minHeight: 'an empty RN Text keeps its 19.5 line; an empty CSS text has no height, so push-bot sets the line as its minimum' },
+        unjudged: {
+          minHeight: {
+            fo: '0',
+            pb: '19.5',
+            why: 'an empty RN Text keeps its 19.5 line; an empty CSS text has no height, so push-bot sets the line as its minimum',
+          },
+        },
       },
       {
         name: '소개',
@@ -624,7 +674,9 @@ export const SCREENS: Screen[] = [
         name: '줄',
         fo: { file: 'src/features/notifications/components/notification-row.tsx', style: 'row' },
         pb: { file: 'screens/bots/notifications.contract', find: 'testId=`notification-${n.id}`' },
-        unjudged: { width: "a button does not stretch in CSS; fo-mobile's row stretches across the list by default (alignItems stretch)" },
+        unjudged: {
+          width: { fo: '없음', pb: '100%', why: "a button does not stretch in CSS; fo-mobile's row stretches across the list by default (alignItems stretch)" },
+        },
       },
       {
         name: '줄 본문 묶음',
@@ -661,8 +713,11 @@ export const SCREENS: Screen[] = [
         fo: { file: 'src/features/my/components/logo.tsx', style: 'box', scope: { size: 'src/features/my/constants.ts#LOGO_LAYOUT.defaultSize' } },
         pb: { file: 'screens/applications/home.contract', find: 'column width=48 height=48 align-items="center"' },
         unjudged: {
-          backgroundColor:
-            "@push/shared brandColor(name) picks from BOARD_PALETTE by the name's char sum; push-bot's domain/applications.ts is its copy, and domain/applications.test.ts pins push-fe's colors for the mock companies",
+          backgroundColor: {
+            fo: 't1 #16191D / #F3F4F6',
+            pb: '`r.brand`',
+            why: "@push/shared brandColor(name) picks from BOARD_PALETTE by the name's char sum; push-bot's domain/applications.ts is its copy, and domain/applications.test.ts pins push-fe's colors for the mock companies",
+          },
         },
       },
       {

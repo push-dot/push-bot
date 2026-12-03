@@ -165,10 +165,11 @@ describe('compare', () => {
     splitGaps(fo, pb)
     expect(diff(fo, pb).map((r) => `${r.key}:${r.verdict}`)).toEqual(['columnGap:same', 'rowGap:diff'])
   })
-  test('a key judged by hand counts as unjudged with its reason, unless it is the same', () => {
-    const why = { width: 'a button does not stretch' }
-    expect(diff({}, { width: '100%' }, { unjudged: why })[0]).toMatchObject({ verdict: 'unknown', why: why.width })
-    expect(diff({ width: 4 }, { width: 4 }, { unjudged: why })[0]).toMatchObject({ verdict: 'same' })
+  test('a key judged by hand counts as unjudged with its reason while both values hold, and differs again when one moves', () => {
+    const hand = { width: { fo: '없음', pb: '100%', why: 'a button does not stretch' } }
+    expect(diff({}, { width: '100%' }, { unjudged: hand })[0]).toMatchObject({ verdict: 'unknown', why: hand.width.why })
+    expect(diff({}, { width: '90%' }, { unjudged: hand })[0]).toMatchObject({ verdict: 'diff' })
+    expect(diff({ width: 4 }, { width: 4 }, { unjudged: hand })[0]).toMatchObject({ verdict: 'same' })
   })
 })
 

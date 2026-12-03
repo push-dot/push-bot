@@ -231,8 +231,11 @@ const fallback = (key: string) => (/^(padding|margin)/.test(key) ? 0 : DEFAULTS[
 
 export const TEXT_KEYS = ['fontSize', 'lineHeight', 'fontWeight', 'letterSpacing', 'color']
 
+// A key judged by hand: the two values as the reader shows them when it was judged, and why they match.
+export type Unjudged = { fo: string; pb: string; why: string }
+
 export type DiffOptions = {
-  unjudged?: Record<string, string> // keys judged by hand, with why (screens.ts Pair.unjudged)
+  unjudged?: Record<string, Unjudged> // keys judged by hand, with why (screens.ts Pair.unjudged)
   inherit?: Color // the color a push-bot text takes from its screen, which every screen sets to push.t1
   foOpen?: boolean // fo-mobile's style spreads something unread (`...x`): a key it leaves out may still be set
   lightOnly?: boolean // the element is always light (a paper page under `color-scheme="light"`): dark values do not apply
@@ -247,13 +250,15 @@ export const diff = (fo: Record<string, Val>, pb: Record<string, Val>, options: 
       const shown = (v: Val, own: Val) => (own === undefined && v !== undefined ? `${show(v)} (기본값)` : show(v))
       const open = options.foOpen && fo[key] === undefined
       const judged = verdict(f, p, options.lightOnly)
-      // A row judged by hand counts as unjudged, with its reason, unless the reader finds it the same.
-      const why = judged === 'same' ? undefined : options.unjudged?.[key]
+      // A row judged by hand counts as unjudged, with its reason, unless the reader finds it the same. If either value is
+      // no longer the one judged, it is a difference again.
+      const hand = judged === 'same' ? undefined : options.unjudged?.[key]
+      const held = hand && show(f) === hand.fo && show(p) === hand.pb
       return {
         key,
         fo: open ? '읽지 못한 펼침' : shown(f, fo[key]),
         pb: shown(p, pb[key]),
-        verdict: open || why ? 'unknown' : judged,
-        ...(why ? { why } : {}),
+        verdict: open || held ? 'unknown' : hand ? 'diff' : judged,
+        ...(hand ? { why: held ? hand.why : `was fo ${hand.fo}, push-bot ${hand.pb}. ${hand.why}` } : {}),
       }
     })

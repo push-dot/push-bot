@@ -50,6 +50,7 @@ shape A2uiButtonView
 
 shape A2uiField
   label: string
+  name: string
   value: string
   placeholder: string
   type: string

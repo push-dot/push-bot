@@ -80,21 +80,21 @@ component A2uiTextField
     column gap=4 width="100%"
       if field.label != ""
         text field.label class=c1 color="push.t2"
-      // No label: the placeholder names the field, as SwiftUI's TextField reads its prompt.
+      // field.name: the label, else the placeholder (domain/a2ui/view.ts fieldName).
       if field.multiline
-        textarea value=field.value input=typed placeholder=field.placeholder aria-label=(field.label != "" ? field.label : field.placeholder) rows=3 testId=`a2ui-${id}`
+        textarea value=field.value input=typed placeholder=field.placeholder aria-label=field.name rows=3 testId=`a2ui-${id}`
       else if field.type == "number"
-        input type="number" value=field.value input=typed placeholder=field.placeholder aria-label=(field.label != "" ? field.label : field.placeholder) testId=`a2ui-${id}`
+        input type="number" value=field.value input=typed placeholder=field.placeholder aria-label=field.name testId=`a2ui-${id}`
       else if field.type == "password"
-        input type="password" value=field.value input=typed placeholder=field.placeholder aria-label=(field.label != "" ? field.label : field.placeholder) testId=`a2ui-${id}`
+        input type="password" value=field.value input=typed placeholder=field.placeholder aria-label=field.name testId=`a2ui-${id}`
       else if field.type == "date"
-        input type="date" value=field.value change=typed min=field.min max=field.max aria-label=(field.label != "" ? field.label : field.placeholder) testId=`a2ui-${id}`
+        input type="date" value=field.value change=typed min=field.min max=field.max aria-label=field.name testId=`a2ui-${id}`
       else if field.type == "time"
-        input type="time" value=field.value change=typed min=field.min max=field.max aria-label=(field.label != "" ? field.label : field.placeholder) testId=`a2ui-${id}`
+        input type="time" value=field.value change=typed min=field.min max=field.max aria-label=field.name testId=`a2ui-${id}`
       else if field.type == "datetime-local"
-        input type="datetime-local" value=field.value change=typed min=field.min max=field.max aria-label=(field.label != "" ? field.label : field.placeholder) testId=`a2ui-${id}`
+        input type="datetime-local" value=field.value change=typed min=field.min max=field.max aria-label=field.name testId=`a2ui-${id}`
       else
-        input type="text" value=field.value input=typed placeholder=field.placeholder aria-label=(field.label != "" ? field.label : field.placeholder) testId=`a2ui-${id}`
+        input type="text" value=field.value input=typed placeholder=field.placeholder aria-label=field.name testId=`a2ui-${id}`
 
 component A2uiCheckBox
   props
