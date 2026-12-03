@@ -2,10 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { check, flatten } from './capture'
+import { check, flatten, pick } from './capture'
 import { canonFo, canonPb, diff } from './compare'
-import { Color, createFo, foElement, themeOf } from './fo'
+import { Color, createFo, foElement, Raw, themeOf } from './fo'
 import { attrsOf, createPb } from './pb'
+import { assertLocal } from './sign-in'
 
 const theme = themeOf({
   colors: { light: { t1: '#111111', t3: '#646B75' }, dark: { t1: '#EEEEEE', t3: '#8C939C' } },
@@ -77,6 +78,16 @@ describe('compare', () => {
     const by = Object.fromEntries(rows.map((r) => [r.key, r.verdict]))
     expect(by).toEqual({ color: 'same', fontSize: 'same', paddingTop: 'same', letterSpacing: 'diff', lineHeight: 'pb-only' })
   })
+  test('keeps unread values as unjudged, and compares a forced-light element by its light color only', () => {
+    const open = diff({ fontSize: 15 }, { fontSize: 15, paddingTop: 4 }, { foOpen: true })
+    expect(open.map((r) => r.verdict)).toEqual(['same', 'unknown'])
+    const paper = diff({ color: new Color('#FFFFFF', '#FFFFFF') }, { color: new Color('#FFFFFF', '#24272C') }, { lightOnly: true })
+    expect(paper[0]?.verdict).toBe('same')
+  })
+  test('reads a border width, and leaves a conditional border unjudged', () => {
+    expect(canonPb({ border: '2px solid' }).borderWidth).toBe(2)
+    expect(canonPb({ border: new Raw('(on ? "2px solid" : "0px solid")') }).borderWidth).toBeInstanceOf(Raw)
+  })
   test('reads rem and a unitless line height', () => {
     expect(canonPb({ 'font-size': '1.5rem', 'line-height': 1.25 })).toEqual({ fontSize: 24, lineHeight: 30 })
   })
@@ -104,5 +115,22 @@ describe('capture check', () => {
     const sheet = { children: [node('시트 제목', 10, 400), node('시트 버튼', 10, 500), node('닫기', 300, 400)] }
     const nodes = flatten([{ ...tree[0], children: [{ children: [...(tree[0]?.children[0]?.children ?? []), sheet] }] }])
     expect(check(nodes, ['시트 제목'], screen)).toEqual([])
+  })
+})
+
+describe('sign-in guard', () => {
+  test('allows only local push-be and Postgres', () => {
+    expect(() => assertLocal('http://127.0.0.1:8797', 'postgres://push@localhost:5491/push')).not.toThrow()
+    expect(() => assertLocal('https://push-be-staging.example.dev', 'postgres://push@127.0.0.1:5491/push')).toThrow()
+    expect(() => assertLocal('http://127.0.0.1:8797', 'postgres://push@db.example.com:5432/push')).toThrow()
+  })
+})
+
+describe('tap target', () => {
+  const n = (label: string) => ({ label, type: 'Button', frame: { x: 0, y: 0, width: 10, height: 10 }, leaf: true, layer: 0, inBar: false })
+  test('prefers the exact label, then one prefix, and refuses two', () => {
+    expect(pick([n('기억, 3개'), n('기억')], '기억')?.label).toBe('기억')
+    expect(pick([n('기억, 3개'), n('말투')], '기억')?.label).toBe('기억, 3개')
+    expect(() => pick([n('모아페이 Bot, 대기'), n('모아페이 Bot 프로필 보기')], '모아페이 Bot')).toThrow()
   })
 })

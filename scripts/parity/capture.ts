@@ -96,6 +96,20 @@ export const check = (all: Node[], expect: string[], screen: Frame): Finding[] =
   return findings
 }
 
+// The element labeled exactly `text`, else the one label that starts with it, else the one that contains it. Two different
+// labels at the same step are an error, not a guess: a wrong tap would judge the wrong screen.
+export const pick = (nodes: Node[], text: string) => {
+  const exact = nodes.find((n) => n.label === text)
+  if (exact) return exact
+  for (const test of [(l: string) => l.startsWith(text), (l: string) => l.includes(text)]) {
+    const hits = nodes.filter((n) => test(n.label))
+    const labels = new Set(hits.map((n) => n.label))
+    if (labels.size > 1) throw new Error(`"${text}" matches ${[...labels].map((l) => `"${l}"`).join(', ')}: name the step exactly`)
+    if (hits[0]) return hits[0]
+  }
+  return undefined
+}
+
 export const createSim = (udid: string, axe = findAxe()) => {
   const tree = (): { nodes: Node[]; screen: Frame } => {
     const roots = JSON.parse(run(axe, ['describe-ui', '--udid', udid])) as Raw[]
@@ -122,7 +136,7 @@ export const createSim = (udid: string, axe = findAxe()) => {
       const { nodes, screen } = tree()
       const front = Math.max(0, ...nodes.map((n) => n.layer))
       const shown = nodes.filter((n) => n.layer === front && contains(screen, n.frame) && n.frame.width > 0)
-      const hit = shown.find((n) => n.label === text) ?? shown.find((n) => n.label.startsWith(text)) ?? shown.find((n) => n.label.includes(text))
+      const hit = pick(shown, text)
       if (hit) {
         // A touch down and up (`axe tap` misses fo-mobile's native tab bar), in the upper third: fo-mobile's development
         // LogBox toast sits over the bottom row.

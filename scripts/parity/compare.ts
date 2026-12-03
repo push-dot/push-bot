@@ -93,6 +93,11 @@ export const canonPb = (values: Record<string, Val>, extra: string[] = []) => {
     if ((KEYS as readonly string[]).includes(key) || extra.includes(key)) out[key] = px(v)
   }
   if (out.gap === undefined && values['row-gap'] !== undefined) out.gap = px(values['row-gap'])
+  // `border="2px solid"` sets the width; a border chosen by a condition cannot be read, so its width is unjudged.
+  const border = values.border
+  if (out.borderWidth === undefined && border !== undefined)
+    out.borderWidth =
+      typeof border === 'string' && /^[\d.]+px\b/.test(border) ? Number.parseFloat(border) : new Raw(String(border instanceof Raw ? border.expr : border))
   // A bare line-height under 4 is a multiple of the font size, as in CSS.
   if (typeof out.lineHeight === 'number' && out.lineHeight < 4 && typeof out.fontSize === 'number') out.lineHeight *= out.fontSize
   return out
@@ -118,12 +123,12 @@ export const show = (v: Val): string => {
 
 export type Verdict = 'same' | 'diff' | 'fo-only' | 'pb-only' | 'unknown'
 
-export const verdict = (fo: Val, pb: Val): Verdict => {
+export const verdict = (fo: Val, pb: Val, lightOnly = false): Verdict => {
   if (fo instanceof Raw || pb instanceof Raw) return 'unknown'
   if (fo === undefined) return 'pb-only'
   if (pb === undefined) return 'fo-only'
   if (typeof fo === 'number' && typeof pb === 'number') return Math.abs(fo - pb) < 0.02 ? 'same' : 'diff'
-  if (fo instanceof Color && pb instanceof Color) return hex(fo.light) === hex(pb.light) && hex(fo.dark) === hex(pb.dark) ? 'same' : 'diff'
+  if (fo instanceof Color && pb instanceof Color) return hex(fo.light) === hex(pb.light) && (lightOnly || hex(fo.dark) === hex(pb.dark)) ? 'same' : 'diff'
   return String(fo) === String(pb) ? 'same' : 'diff'
 }
 
@@ -133,6 +138,7 @@ export type Row = { key: string; fo: string; pb: string; verdict: Verdict }
 const DEFAULTS: Record<string, Val> = {
   gap: 0,
   minWidth: 0,
+  minHeight: 0,
   fontWeight: 400,
   letterSpacing: 0,
   opacity: 1,
@@ -146,6 +152,7 @@ export const TEXT_KEYS = ['fontSize', 'lineHeight', 'fontWeight', 'letterSpacing
 export type DiffOptions = {
   inherit?: Color // the color a push-bot text takes from its screen, which every screen sets to push.t1
   foOpen?: boolean // fo-mobile's style spreads something unread (`...x`): a key it leaves out may still be set
+  lightOnly?: boolean // the element is always light (a paper page under `color-scheme="light"`): dark values do not apply
 }
 
 export const diff = (fo: Record<string, Val>, pb: Record<string, Val>, options: DiffOptions = {}): Row[] =>
@@ -156,5 +163,5 @@ export const diff = (fo: Record<string, Val>, pb: Record<string, Val>, options: 
       const p = pb[key] ?? (key === 'color' ? options.inherit : undefined) ?? fallback(key)
       const shown = (v: Val, own: Val) => (own === undefined && v !== undefined ? `${show(v)} (기본값)` : show(v))
       const open = options.foOpen && fo[key] === undefined
-      return { key, fo: open ? '읽지 못한 펼침' : shown(f, fo[key]), pb: shown(p, pb[key]), verdict: open ? 'unknown' : verdict(f, p) }
+      return { key, fo: open ? '읽지 못한 펼침' : shown(f, fo[key]), pb: shown(p, pb[key]), verdict: open ? 'unknown' : verdict(f, p, options.lightOnly) }
     })

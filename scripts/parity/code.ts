@@ -5,7 +5,8 @@ import { createPb } from './pb'
 import type { Screen } from './screens'
 
 export type PairResult = { name: string; fo: string; pb: string; rows: Row[]; unresolved: string[]; error?: string }
-export type CodeResult = { key: string; title: string; pairs: PairResult[]; compared: number; same: number }
+// Three counts of value rows, never a ratio: a share reads as coverage, and rows the reader could not resolve would vanish.
+export type CodeResult = { key: string; title: string; pairs: PairResult[]; same: number; differ: number; unknown: number }
 
 export const runCode = (fo: Fo, root: string, screens: Screen[]): CodeResult[] => {
   const pb = createPb(root)
@@ -20,13 +21,22 @@ export const runCode = (fo: Fo, root: string, screens: Screen[]): CodeResult[] =
         if (foValues.fontSize === undefined) for (const k of TEXT_KEYS) delete pbValues[k]
         // Unistyles `variants` set more keys by props the reader does not know.
         const foOpen = Object.keys(f.values).some((k) => k.startsWith('...') || k === 'variants')
-        const rows = diff(foValues, pbValues, { inherit: f.tag === 'Text' ? pb.colors['push.t1'] : undefined, foOpen })
+        const rows = diff(foValues, pbValues, { inherit: f.tag === 'Text' ? pb.colors['push.t1'] : undefined, foOpen, lightOnly: pair.light })
         return { name: pair.name, fo: `${f.file}:${f.line}`, pb: `${p.file}:${p.line}`, rows, unresolved: f.unresolved }
       } catch (error) {
         return { name: pair.name, fo: pair.fo.file, pb: pair.pb.file, rows: [], unresolved: [], error: String(error) }
       }
     })
-    const rows = pairs.flatMap((p) => p.rows).filter((r) => r.verdict !== 'unknown')
-    return { key: screen.key, title: screen.title, pairs, compared: rows.length, same: rows.filter((r) => r.verdict === 'same').length }
+    const rows = pairs.flatMap((p) => p.rows)
+    const count = (test: (v: Row['verdict']) => boolean) => rows.filter((r) => test(r.verdict)).length
+    return {
+      key: screen.key,
+      title: screen.title,
+      pairs,
+      same: count((v) => v === 'same'),
+      differ: count((v) => v !== 'same' && v !== 'unknown'),
+      // A pair whose element is not found cannot be judged either.
+      unknown: count((v) => v === 'unknown') + pairs.filter((p) => p.error).length,
+    }
   })
 }

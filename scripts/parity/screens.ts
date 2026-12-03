@@ -4,7 +4,8 @@
 import type { FoTarget } from './fo'
 import type { PbTarget } from './pb'
 
-export type Pair = { name: string; fo: FoTarget; pb: PbTarget; props?: string[] }
+// `light`: the push-bot element sits under color-scheme="light" (fo-mobile paints it with fixed light colors).
+export type Pair = { name: string; fo: FoTarget; pb: PbTarget; props?: string[]; light?: boolean }
 
 // How to reach a screen from a fresh launch: tap the element whose label is, starts with or contains the text, in order
 // (`@x,y` a point, `~up` a scroll). The plan row's label is its value: fo-mobile's mock is PRO, the local account FREE.
@@ -25,8 +26,10 @@ const CHAT = 'src/features/chat/components'
 const MAT = 'src/features/materials/components'
 const SHARED = 'src/shared/components'
 // fo-mobile's Bot tab opens the Push Bot chat, and in mock mode asks for consent on every launch in a sheet AXe cannot
-// see: tap its button by point (iPhone 17 Pro). Its Bot home is one step back. push-bot opens on its Bot home.
-const FO_HOME = ['Bot', '@201,816', 'Bot 홈']
+// see: tap its button by point. The point is iPhone 17 Pro's; run.ts refuses another device unless FO_CONSENT_POINT
+// (`x,y` in points) is set. Its Bot home is one step back. push-bot opens on its Bot home.
+export const CONSENT_DEVICE = 'iPhone-17-Pro'
+const FO_HOME = ['Bot', `@${process.env.FO_CONSENT_POINT ?? '201,816'}`, 'Bot 홈']
 const FO_ACCOUNT = [...FO_HOME, '계정']
 const HOME_CHROME = { chrome: 'src/features/bots/constants.ts#HOME_CHROME.regular', c: 'src/features/bots/constants.ts#HOME_CHROME.regular' }
 
@@ -175,6 +178,13 @@ export const SCREENS: Screen[] = [
       {
         name: '견본 점',
         fo: { file: `${BOTS}/profile/color-row.tsx`, style: 'dot' },
+        pb: { file: 'screens/bots/sheets.contract', find: 'column width=34 height=34 border-radius=17' },
+      },
+      // fo-mobile draws the picked swatch as a 28 dot inside a ring (padding 3 + border 2 = 38 across); push-bot draws one
+      // 34 circle with a 2 border. Pairing the ring with that circle shows the structure, not just the dot size.
+      {
+        name: '고른 견본 고리',
+        fo: { file: `${BOTS}/profile/color-row.tsx`, style: ['ring', 'ringOn'] },
         pb: { file: 'screens/bots/sheets.contract', find: 'column width=34 height=34 border-radius=17' },
       },
     ],
@@ -356,6 +366,247 @@ export const SCREENS: Screen[] = [
         name: '기억 줄',
         fo: { file: `${CHAT}/memories/memory-row.tsx`, style: 'row' },
         pb: { file: 'screens/me/memories.contract', find: 'testId=`memory-${i}`' },
+      },
+    ],
+  },
+  // Login, terms and the document viewer are compared in code only: capturing them needs a signed-out app (login, terms)
+  // or a document body the local push-be does not have (viewer).
+  {
+    key: 'login',
+    title: '로그인',
+    pairs: [
+      {
+        name: '제목',
+        fo: { file: 'src/screens/auth/sign-in-screen.tsx', style: 'title' },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="title-signed-out"' },
+      },
+      {
+        name: '로고 위 묶음',
+        fo: { file: 'src/screens/auth/sign-in-screen.tsx', style: 'hero' },
+        pb: { file: 'screens/auth/gate.contract', find: 'padding="132px 28px 0" gap=20' },
+      },
+      {
+        name: '로고',
+        fo: { file: 'src/screens/auth/sign-in-screen.tsx', style: 'logo' },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="mascot-logo"' },
+      },
+      {
+        name: '휴대폰 번호 제목',
+        fo: { file: 'src/screens/auth/phone-screen.tsx', style: 'title' },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="title-phone"' },
+      },
+      {
+        name: '휴대폰 번호 설명',
+        fo: { file: 'src/screens/auth/phone-screen.tsx', style: 'subtitle' },
+        pb: { file: 'screens/auth/gate.contract', find: 'text "지원 결과와 면접 일정을' },
+      },
+      {
+        name: '휴대폰 본문',
+        fo: { file: 'src/screens/auth/phone-screen.tsx', style: 'body' },
+        pb: { file: 'screens/auth/gate.contract', find: 'column flex=1 min-height=0 padding="12px 24px 0"', nth: 2 },
+      },
+      {
+        name: '번호 입력 줄',
+        fo: { file: 'src/features/auth/components/phone-field.tsx', style: 'row' },
+        pb: { file: 'screens/auth/gate.contract', find: 'row gap=8 margin-top=28' },
+      },
+      {
+        name: '국가번호 칸',
+        fo: { file: 'src/features/auth/components/phone-field.tsx', style: 'country' },
+        pb: { file: 'screens/auth/gate.contract', find: 'aria-label="국가번호 +82"' },
+      },
+      {
+        name: '번호 칸',
+        fo: { file: 'src/features/auth/components/phone-field.tsx', style: 'field' },
+        pb: { file: 'screens/auth/gate.contract', find: 'row flex=1 min-width=0 height=56 padding="0 14px"' },
+      },
+      {
+        name: '오류 문구',
+        fo: { file: 'src/screens/auth/phone-screen.tsx', style: 'error' },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="phone-error"' },
+      },
+    ],
+  },
+  {
+    key: 'terms',
+    title: '약관 동의',
+    pairs: [
+      {
+        name: '전체 동의 줄',
+        fo: { file: 'src/features/auth/components/terms-all-row.tsx', style: 'row' },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="terms-all"' },
+      },
+      {
+        name: '항목 누름 영역',
+        fo: { file: 'src/features/auth/components/term-row.tsx', style: 'check' },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="term-service"' },
+      },
+      {
+        name: '항목 글자 묶음',
+        fo: { file: 'src/features/auth/components/term-row.tsx', style: 'labels' },
+        pb: { file: 'screens/auth/gate.contract', find: 'row flex=1 min-height=24 align-items="center" gap=8', nth: 2 },
+      },
+      {
+        name: '필수 배지',
+        fo: { file: 'src/features/auth/components/term-row.tsx', style: 'badge' },
+        pb: { file: 'screens/auth/gate.contract', find: 'text "필수" class=c1', nth: 2 },
+      },
+      {
+        name: '항목 이름',
+        fo: { file: 'src/features/auth/components/term-row.tsx', style: 'label' },
+        pb: { file: 'screens/auth/gate.contract', find: 'text "서비스 이용약관" class=b1' },
+      },
+      {
+        name: '자세히 보기',
+        fo: { file: 'src/features/auth/components/term-row.tsx', style: 'chevron' },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="open-service"' },
+      },
+    ],
+  },
+  {
+    key: 'terms-doc',
+    title: '약관 문서',
+    pairs: [
+      {
+        name: '문서 제목',
+        fo: { file: 'src/features/auth/components/legal-document.tsx', style: 'title' },
+        pb: { file: 'components/terms/terms.contract', find: 'testId="terms-title"' },
+      },
+      {
+        name: '본문 줄',
+        fo: { file: 'src/features/auth/components/legal-body.tsx', style: 'line' },
+        pb: { file: 'components/terms/terms.contract', find: 'text block.text class=b2' },
+      },
+      {
+        name: '표 카드',
+        fo: { file: 'src/features/auth/components/legal-table.tsx', style: 'card' },
+        pb: { file: 'components/terms/terms.contract', find: 'testId=`terms-table-${block.id}`' },
+      },
+      {
+        name: '표 줄',
+        fo: { file: 'src/features/auth/components/legal-table.tsx', style: 'row' },
+        pb: { file: 'components/terms/terms.contract', find: 'column gap=4 padding="14px 0"' },
+      },
+      {
+        name: '표 설명',
+        fo: { file: 'src/features/auth/components/legal-table.tsx', style: 'detail' },
+        pb: { file: 'components/terms/terms.contract', find: 'text d class=c1' },
+      },
+    ],
+  },
+  {
+    key: 'doc-viewer',
+    title: '서류 보기',
+    pairs: [
+      {
+        name: '종이',
+        light: true,
+        fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'firstPage' },
+        pb: { file: 'screens/materials/doc-viewer.contract', find: 'background-color="push.paper" border-radius=3' },
+      },
+      {
+        name: '이름',
+        light: true,
+        fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'name' },
+        pb: { file: 'screens/materials/doc-viewer.contract', find: 'text d.name' },
+      },
+      {
+        name: '연락처',
+        light: true,
+        fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'contact' },
+        pb: { file: 'screens/materials/doc-viewer.contract', find: 'text d.contact' },
+      },
+      {
+        name: '소개',
+        light: true,
+        fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'intro' },
+        pb: { file: 'screens/materials/doc-viewer.contract', find: 'text d.intro' },
+      },
+      {
+        name: '경력 제목',
+        light: true,
+        fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'careerTitle' },
+        pb: { file: 'screens/materials/doc-viewer.contract', find: 'text `${c.company} · ${c.role} ${c.period}`' },
+      },
+      {
+        name: '경력 내용',
+        light: true,
+        fo: { file: 'src/features/my/components/resume-paper.tsx', style: 'careerBody' },
+        pb: { file: 'screens/materials/doc-viewer.contract', find: 'text c.bullets' },
+      },
+    ],
+  },
+  {
+    key: 'notifications',
+    title: '알림',
+    expect: ['알림', '모두 읽음'],
+    fo: ['알림'],
+    pb: ['알림'],
+    pairs: [
+      {
+        name: '묶음 제목',
+        fo: { file: 'src/features/notifications/components/notification-group-header.tsx', style: 'header' },
+        pb: { file: 'screens/bots/notifications.contract', find: 'text n.group' },
+      },
+      {
+        name: '줄',
+        fo: { file: 'src/features/notifications/components/notification-row.tsx', style: 'row' },
+        pb: { file: 'screens/bots/notifications.contract', find: 'testId=`notification-${n.id}`' },
+      },
+      {
+        name: '줄 본문 묶음',
+        fo: { file: 'src/features/notifications/components/notification-row.tsx', style: 'body' },
+        pb: { file: 'screens/bots/notifications.contract', find: 'column flex=1 min-width=0 gap=4' },
+      },
+      {
+        name: '줄 제목',
+        fo: { file: 'src/features/notifications/components/notification-row.tsx', style: 'title' },
+        pb: { file: 'screens/bots/notifications.contract', find: 'text n.title' },
+      },
+      {
+        name: '안 읽음 점',
+        fo: { file: 'src/features/notifications/components/notification-row.tsx', style: ['dot', 'dotUnread'] },
+        pb: { file: 'screens/bots/notifications.contract', find: 'column width=8 height=8 border-radius=4' },
+      },
+    ],
+  },
+  {
+    // fo-mobile has no Bot applications screen; the Push app's 홈 > 내 활동 > 지원활동 is the list push-bot copies.
+    key: 'applications',
+    title: '지원함',
+    expect: ['지원한 공고', '모아페이', '도토리증권'],
+    fo: ['내 활동'],
+    pb: ['지원함'],
+    pairs: [
+      {
+        name: '줄',
+        fo: { file: 'src/features/my/components/row.tsx', style: 'row' },
+        pb: { file: 'screens/applications/home.contract', find: 'testId=`application-${r.id}`' },
+      },
+      {
+        name: '로고',
+        fo: { file: 'src/features/my/components/logo.tsx', style: 'box' },
+        pb: { file: 'screens/applications/home.contract', find: 'column width=48 height=48 align-items="center"' },
+      },
+      {
+        name: '공고 제목',
+        fo: { file: 'src/features/my/components/activity-applications.tsx', tag: 'Text', near: 'styles.body' },
+        pb: { file: 'screens/applications/home.contract', find: 'testId=`application-title-${r.id}`' },
+      },
+      {
+        name: '회사·날짜',
+        fo: { file: 'src/features/my/components/activity-applications.tsx', tag: 'Text', near: '<Text v="c1"' },
+        pb: { file: 'screens/applications/home.contract', find: 'text r.meta' },
+      },
+      {
+        name: '단계 배지',
+        fo: { file: 'src/shared/components/badge.tsx', style: 'badge' },
+        pb: { file: 'screens/applications/home.contract', find: 'row align-items="center" justify-content="center" min-height=22' },
+      },
+      {
+        name: '배지 글자',
+        fo: { file: 'src/shared/components/badge.tsx', style: 'ink' },
+        pb: { file: 'screens/applications/home.contract', find: 'testId=`application-badge-${r.id}`' },
       },
     ],
   },

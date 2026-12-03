@@ -5,6 +5,7 @@
 // --sign-in first signs push-bot in on PB_SIM against PUSH_BOT_API_ORIGIN's local push-be and seeds PG_URL.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { showPushFe, showSubmodule, submoduleCommit } from '../lib/upstream'
 import { loadDesignTokens } from '../sync-tokens'
@@ -12,7 +13,7 @@ import { type CaptureResult, runCapture } from './capture'
 import { runCode } from './code'
 import { createFo, themeOf } from './fo'
 import { html, markdown, svg } from './report'
-import { SCREENS } from './screens'
+import { CONSENT_DEVICE, SCREENS } from './screens'
 import { signIn } from './sign-in'
 
 const ROOT = resolve(import.meta.dir, '../..')
@@ -32,18 +33,27 @@ const readUpstream = (id: string) => {
   }
 }
 
-const udidOf = (nameOrUdid: string) => {
+const simOf = (nameOrUdid: string) => {
   const list = JSON.parse(spawnSync('xcrun', ['simctl', 'list', 'devices', '-j'], { encoding: 'utf8' }).stdout) as {
-    devices: Record<string, { udid: string; name: string }[]>
+    devices: Record<string, { udid: string; name: string; deviceTypeIdentifier: string }[]>
   }
   const hit = Object.values(list.devices)
     .flat()
     .find((d) => d.udid === nameOrUdid || d.name === nameOrUdid)
   if (!hit) throw new Error(`no simulator named ${nameOrUdid}`)
-  return hit.udid
+  return hit
+}
+const udidOf = (nameOrUdid: string) => simOf(nameOrUdid).udid
+
+// The consent tap is a point on screen; on another device it would land somewhere else without failing.
+const foUdid = () => {
+  const sim = simOf(process.env.FO_SIM ?? 'parity-fo')
+  if (!sim.deviceTypeIdentifier.endsWith(CONSENT_DEVICE) && !process.env.FO_CONSENT_POINT)
+    throw new Error(`FO_SIM is ${sim.deviceTypeIdentifier}: set FO_CONSENT_POINT=x,y for fo-mobile's consent button on it`)
+  return sim.udid
 }
 
-const out = resolve(arg('--out') ?? process.env.PARITY_OUT ?? '/Volumes/Untitled/caches/parity/report')
+const out = resolve(arg('--out') ?? process.env.PARITY_OUT ?? join(tmpdir(), 'push-bot-parity'))
 mkdirSync(out, { recursive: true })
 
 const fo = createFo(readUpstream, themeOf(await loadDesignTokens()))
@@ -60,7 +70,7 @@ if (process.argv.includes('--capture')) {
   capture = runCapture(
     screens,
     [
-      { name: 'fo', udid: udidOf(process.env.FO_SIM ?? 'parity-fo'), bundle: 'app.push.mobile' },
+      { name: 'fo', udid: foUdid(), bundle: 'app.push.mobile' },
       { name: 'pb', udid: udidOf(pbSim), bundle: 'app.push.bot' },
     ],
     out,
@@ -78,5 +88,5 @@ writeFileSync(join(out, 'index.html'), html(code, capture, meta))
 writeFileSync(join(out, 'summary.md'), markdown(code, capture))
 const summary = arg('--summary')
 if (summary) writeFileSync(resolve(summary), svg(code, capture))
-for (const r of code) console.log(`${r.title.padEnd(10)} 코드 ${r.same}/${r.compared}`)
+for (const r of code) console.log(`${r.title.padEnd(10)} 일치 ${r.same} 불일치 ${r.differ} 판정 불가 ${r.unknown}`)
 console.log(`report   ${join(out, 'index.html')}`)

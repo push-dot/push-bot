@@ -30,3 +30,13 @@ INSERT INTO documents (id,user_id,title,kind,template,created_by_bot_id,created_
  (gen_random_uuid(),:u,'김서준_백엔드_이력서','resume','plain',NULL,now()-interval '2 days',now()-interval '2 days'),
  (gen_random_uuid(),:u,'경력기술서_2026','career_description','plain',NULL,now()-interval '3 days',now()-interval '3 days'),
  (gen_random_uuid(),:u,'포트폴리오_결제시스템','portfolio','plain',NULL,now()-interval '5 days',now()-interval '5 days');
+-- Applications hang off the user's own jobs (applications.job_id -> jobs.id): four, as fo-mobile's 내 활동 shows.
+INSERT INTO jobs (id,user_id,company,title,source_kind,source_text) VALUES
+ ('d0000000-0000-4000-8000-000000000001',:u,'모아페이','백엔드 엔지니어 (Kotlin·Spring)','text','x'),
+ ('d0000000-0000-4000-8000-000000000002',:u,'도토리증권','서버 개발자 (Go)','text','x'),
+ ('d0000000-0000-4000-8000-000000000003',:u,'별빛게임즈','DevOps 엔지니어','text','x'),
+ ('d0000000-0000-4000-8000-000000000004',:u,'라온헬스','백엔드 개발자 (Java)','text','x');
+INSERT INTO applications (id,user_id,job_id,company,title,stage,applied_at)
+ SELECT gen_random_uuid(),:u,id,company,title,stage,now()-interval '3 days'
+ FROM jobs JOIN (VALUES ('모아페이','INTERVIEW'),('도토리증권','APPLIED'),('별빛게임즈','APPLIED'),('라온헬스','OFFER')) AS s(c,stage) ON s.c = jobs.company
+ WHERE jobs.user_id = :u;
