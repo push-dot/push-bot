@@ -180,7 +180,11 @@ export const reduce = (s: ChatState, action: ChatAction): ChatState => {
     case 'resent':
       return { ...s, link: openLink(null, null) }
     case 'follow':
-      return { ...s, run: running(s, action.at), link: openLink(action.turn, action.after, s.link.phase === 'resume' ? s.link.retries : 0) }
+      return {
+        ...s,
+        run: running(s, action.at),
+        link: openLink(action.turn, action.after, s.link.phase === 'resume' ? s.link.retries : 0, action.send === true),
+      }
     case 'frame':
       return frame(s, action.event)
     case 'closed':

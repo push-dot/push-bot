@@ -235,6 +235,8 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     } catch (e) {
       return failWith(s, errorOf(e))
     }
+    // A stop, a clear or a sign-out while the token renewed lets the message go, as postAnswer's stale() does.
+    if (s.state.link.phase !== 'resend' || sessions.get(botId) !== s) return view(of(botId))
     dispatch(s, { type: 'resent' })
     return stream(s, sendRequest(api, botId, body, token, s.inflightKey))
   }
@@ -395,7 +397,7 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       const held = s.consent
       s.consent = null
       if (held) {
-        dispatch(s, { type: 'follow', turn: null, after: null, at: now() })
+        dispatch(s, { type: 'follow', turn: null, after: null, at: now(), send: true })
         s.pending = held
       } else s.version += 1
       return true

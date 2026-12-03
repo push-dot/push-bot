@@ -85,7 +85,8 @@ export type CloseReason = { kind: 'ended' } | { kind: 'idle' } | { kind: 'unauth
 
 export type ChatAction =
   | { type: 'send'; id: string; text: string; at: number }
-  | { type: 'follow'; turn: string | null; after: number | null; at: number }
+  // send: the follow opens for a message posted again (a consent's release), so a 401 before any frame resends it once.
+  | { type: 'follow'; turn: string | null; after: number | null; at: number; send?: boolean }
   | { type: 'frame'; event: StreamEvent }
   | { type: 'closed'; reason: CloseReason }
   | { type: 'stopped'; resumable: boolean }
