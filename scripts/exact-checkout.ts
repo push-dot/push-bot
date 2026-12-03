@@ -118,6 +118,23 @@ const install = (setup: boolean) => {
   console.log(`Exact ${commit} at ${dir}, linked as .exact/checkout`)
 }
 
+const CLIPBOARD = join(APP, '.exact/checkout/packages/clipboard')
+
+export const SETUP_HINT = 'The Exact checkout is missing, and package.json links @exact/clipboard from it. Run `bun run setup` (checkout, then bun install) instead of a bare `bun install`.'
+
+// package.json "preinstall" and the smoke scripts call this, so a bare `bun install` fails with the fix named.
+export const requireCheckout = () => {
+  if (existsSync(CLIPBOARD)) return
+  console.error(SETUP_HINT)
+  process.exit(1)
+}
+
+// One command, right order. Extra args go to bun install (CI passes --frozen-lockfile).
+const setupAll = (setup: boolean, installArgs: string[]) => {
+  install(setup)
+  run(process.execPath, ['install', ...installArgs], APP)
+}
+
 const bump = (target: string, setup: boolean) => {
   const commit = withLock(LOCK, () => {
     fetchMirror()
@@ -138,9 +155,11 @@ if (import.meta.main) {
   const [verb, arg] = process.argv.slice(2)
   const setup = !process.argv.includes('--no-setup')
   if (verb === 'install') install(setup)
+  else if (verb === 'setup') setupAll(setup, process.argv.slice(3).filter((arg) => arg !== '--no-setup'))
+  else if (verb === 'check') requireCheckout()
   else if (verb === 'bump') bump(arg && !arg.startsWith('--') ? arg : 'origin/main', setup)
   else {
-    console.log('usage: bun scripts/exact-checkout.ts install [--no-setup] | bump [<commit>|origin/main] [--no-setup]')
+    console.log('usage: bun scripts/exact-checkout.ts install [--no-setup] | setup [bun install args] | check | bump [<commit>|origin/main] [--no-setup]')
     process.exit(verb ? 1 : 0)
   }
 }

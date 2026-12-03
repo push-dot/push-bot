@@ -17,6 +17,9 @@ import { createServices } from '../../data/services'
 import { parseData, restoreTurns } from '../../domain/chat'
 import { DomainError } from '../../domain/errors'
 import { memoryStore } from '../../tests/fakes'
+import { requireCheckout } from '../exact-checkout'
+
+requireCheckout()
 
 const ORIGIN = process.env.PUSH_BOT_API_ORIGIN ?? 'http://127.0.0.1:8787'
 const PHONE = process.env.SMOKE_PHONE ?? `+8210${String(Date.now()).slice(-8)}`

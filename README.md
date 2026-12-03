@@ -13,13 +13,13 @@ iPhone 전용 앱이에요. web 호스트는 개발과 화면 테스트에만 �
 ```sh
 curl -fsSL https://bun.sh/install | BUN_INSTALL=~/.bun-1.4.2 bash -s bun-v1.4.2
 export PATH=~/.bun-1.4.2/bin:$PATH
-bun scripts/exact-checkout.ts install   # ~/.cache/push-bot/exact/<커밋> 에 고정 커밋을 받고 web setup, .exact/checkout 링크
-bun install                             # @exact/clipboard 를 .exact/checkout 에서 링크하므로 checkout 다음에
+bun run setup                           # ~/.cache/push-bot/exact/<커밋> 에 고정 커밋을 받고 web setup, .exact/checkout 링크, bun install 까지 순서대로
 bun run test:web                        # app.test.contract 와 screens/*/*.test.contract 를 web 호스트에서 실행
 bun exact.mjs web                       # 개발 서버 http://127.0.0.1:8765/
 bun run check                           # app.contract.d.ts 만들기, 타입 검사, 린트, 단위 테스트
 ```
 
+- `bun install` 만 먼저 하면 `@exact/clipboard` 를 못 찾으니, `preinstall` 이 `bun run setup` 을 쓰라는 안내와 함께 멈춰요. CI와 `scripts/smoke` 도 같은 확인을 거쳐요. 체크아웃만 받으려면 `bun scripts/exact-checkout.ts install` 이에요.
 - Exact는 커밋마다 따로 받아요(`~/.cache/push-bot/exact/<커밋>`). 같은 커밋을 쓰는 worktree는 한 디렉터리를 같이 쓰고, 다른 커밋은 다른 디렉터리를 써요. 받는 동안에는 `~/.cache/push-bot/exact/.lock` 잠금을 걸어서 여러 worktree가 동시에 `install` 해도 한 번만 받아요. 한 worktree가 `bump` 해도 다른 worktree의 링크는 그대로예요.
 - `EXACT_HOME` 으로 받을 위치를, `EXACT_REPO` 로 받아 올 저장소(로컬 미러 등)를 바꿀 수 있어요. 고정 커밋이 바뀐 브랜치로 옮겼으면 `install` 을 다시 실행하세요.
 - macOS에서 `contract` 명령이 처음 컴파일러를 빌드할 때 Xcode 라이선스 동의가 없으면 링크 단계에서 멈춰요. `sudo xcodebuild -license accept` 를 한 번 실행하세요.

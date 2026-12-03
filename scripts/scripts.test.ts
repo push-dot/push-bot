@@ -105,3 +105,12 @@ test('a legal document splits into title, effective line and whole blocks', () =
   const md = '# 약관\n\n시행일 2026년 1월 1일 · 버전 1.0\n\n## 제1조\n\n본문\n\n1. 하나\n2. 둘\n'
   expect(legalDocument(md)).toEqual({ title: '약관', effective: '시행일 2026년 1월 1일 · 버전 1.0', blocks: ['## 제1조', '본문', '1. 하나\n2. 둘'] })
 })
+
+test('a bare bun install without the Exact checkout stops with the setup hint', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'no-checkout-'))
+  mkdirSync(join(dir, 'scripts'))
+  copyFileSync(join(import.meta.dir, 'exact-checkout.ts'), join(dir, 'scripts/exact-checkout.ts'))
+  const result = spawnSync(process.execPath, ['scripts/exact-checkout.ts', 'check'], { cwd: dir, encoding: 'utf8' })
+  expect(result.status).toBe(1)
+  expect(result.stderr).toContain('bun run setup')
+})
