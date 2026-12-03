@@ -130,7 +130,7 @@ export const createEntry = ({ api, auth, sessions, invites, now, releasePush, fo
 
   // The one sign-out, from settings and from the gate. push-be reads a logout without `app` as the Push app's and
   // removes its devices, so `app` always goes. Refreshing stops first, so the refresh token read below is the last one:
-  // a logout with a spent token reads as reuse and revokes the Push app's session too.
+  // a logout with a rotated-away token would leave the rotated session orphaned, and the late exchange then fails on revokeAll.
   const signOut = async (fs: FilesFs): Promise<{ ok: boolean }> => {
     await stopRefreshing()
     const pushToken = await releasePush().catch(() => null)
