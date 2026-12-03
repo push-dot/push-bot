@@ -10,28 +10,37 @@ export type RefresherDeps = {
 
 export type Refresh = (sentToken: string | undefined) => Promise<boolean>
 
-/** `settled` resolves once the exchange in flight, if any, has saved or dropped its tokens. */
-export type Refresher = Refresh & { settled: () => Promise<unknown> }
+/** `settled` resolves once the exchange in flight, if any, has saved or dropped its tokens, or after `timeoutMs`. */
+export type Refresher = Refresh & { settled: (timeoutMs?: number) => Promise<void> }
+
+/** How long a sign-out waits for a refresh in flight before it goes on with the token it has. */
+export const SETTLE_TIMEOUT_MS = 5_000
 
 const isSessionRefusal = (error: unknown) => error instanceof DomainError && (error.failure.kind === 'unauthorized' || error.failure.kind === 'invalid')
 
-export const createRefresher = ({ sessions, exchange, now }: RefresherDeps): Refresher => {
-  let inFlight: Promise<boolean> | null = null
-  // Access tokens this refresher rotated away from: only a request sent with one of them may retry on the session it made.
-  const rotated = new Set<string>()
+/** What one sign-in owns. A sign-in or sign-out starts a new one; the old one's answers and retries are ignored. */
+type Generation = {
+  /** Access tokens this sign-in has rotated away from: a request sent with one may retry on the session it made. */
+  rotated: Set<string>
+  inFlight: Promise<boolean> | null
+}
 
-  const run = async (sentToken: string | undefined) => {
-    const current = sessions.load()
-    if (current === null) return false
-    if (current.accessToken !== sentToken) return sentToken !== undefined && rotated.has(sentToken)
-    // A sign-out or another sign-in while the exchange was out wins: its answer must not bring the old session back.
-    const stillCurrent = () => sessions.load()?.refreshToken === current.refreshToken
+const newGeneration = (): Generation => ({ rotated: new Set(), inFlight: null })
+
+export const createRefresher = ({ sessions, exchange, now }: RefresherDeps): Refresher => {
+  let generation = newGeneration()
+  sessions.onSignInOrOut(() => {
+    generation = newGeneration()
+  })
+
+  const run = async (own: Generation, refreshToken: string, accessToken: string) => {
+    // Still this sign-in, and nothing else saved a session while the exchange was out: only then may its answer land.
+    const stillCurrent = () => generation === own && sessions.load()?.refreshToken === refreshToken
     try {
-      const grant = await exchange(current.refreshToken)
-      // Another account is signed in now, or none: the request was sent as the old one and must not retry as the new.
+      const grant = await exchange(refreshToken)
       if (!stillCurrent()) return false
       sessions.save(sessionFromGrant(grant, now()))
-      rotated.add(current.accessToken)
+      own.rotated.add(accessToken)
       return true
     } catch (error) {
       if (isSessionRefusal(error) && stillCurrent()) sessions.clear()
@@ -40,10 +49,28 @@ export const createRefresher = ({ sessions, exchange, now }: RefresherDeps): Ref
   }
 
   const refresh: Refresh = (sentToken) => {
-    inFlight ??= run(sentToken).finally(() => {
-      inFlight = null
+    const own = generation
+    const current = sessions.load()
+    if (current === null || sentToken === undefined) return Promise.resolve(false)
+    // A token from another sign-in, or never issued to this one, is not this session's request: never retry it.
+    if (current.accessToken !== sentToken) return Promise.resolve(own.rotated.has(sentToken))
+    own.inFlight ??= run(own, current.refreshToken, current.accessToken).finally(() => {
+      own.inFlight = null
     })
-    return inFlight
+    return own.inFlight
   }
-  return Object.assign(refresh, { settled: () => inFlight ?? Promise.resolve() })
+
+  const settled = async (timeoutMs = SETTLE_TIMEOUT_MS) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs)
+    })
+    const drained = (async () => {
+      while (generation.inFlight) await generation.inFlight
+    })()
+    await Promise.race([drained, timeout])
+    clearTimeout(timer)
+  }
+
+  return Object.assign(refresh, { settled })
 }

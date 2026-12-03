@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import type { SessionGrant } from '../../domain/session'
 import { memoryStore } from '../../tests/fakes'
 import { createRefresher } from './refresher'
 import { createSessionStore } from './session-store'
@@ -8,10 +9,17 @@ const session = (n: number) => ({ accessToken: `a${n}`, refreshToken: `r${n}`, a
 const setup = () => {
   const sessions = createSessionStore(memoryStore())
   sessions.save(session(1))
-  let answer: (grant: { accessToken: string; refreshToken: string; expiresIn: number }) => void = () => {}
-  const exchange = () => new Promise<{ accessToken: string; refreshToken: string; expiresIn: number }>((resolve) => (answer = resolve))
+  const asked: string[] = []
+  const answers: ((grant: SessionGrant) => void)[] = []
+  const exchange = (refreshToken: string) =>
+    new Promise<SessionGrant>((resolve) => {
+      asked.push(refreshToken)
+      answers.push(resolve)
+    })
   const refresh = createRefresher({ sessions, exchange, now: () => 0 })
-  return { sessions, refresh, answer: () => answer({ accessToken: 'a2', refreshToken: 'r2', expiresIn: 900 }) }
+  // answer(i, n) answers the i-th exchange asked with the grant for session n.
+  const answer = (index: number, to: number) => answers[index]?.({ accessToken: `a${to}`, refreshToken: `r${to}`, expiresIn: 900 })
+  return { sessions, refresh, asked, answer }
 }
 
 test('a refresh answered after a sign-out does not sign the person back in', async () => {
@@ -20,20 +28,36 @@ test('a refresh answered after a sign-out does not sign the person back in', asy
   sessions.onSignInOrOut(() => changes++)
   const pending = refresh('a1')
   sessions.clear()
-  answer()
+  answer(0, 2)
   expect(await pending).toBe(false)
   expect(sessions.load()).toBeNull()
   expect(changes).toBe(1)
 })
 
-test('a refresh answered after another sign-in keeps the new session', async () => {
+test('a refresh answered after another sign-in keeps the new session and does not retry as it', async () => {
   const { sessions, refresh, answer } = setup()
   const pending = refresh('a1')
   sessions.clear()
   sessions.save(session(3))
-  answer()
+  answer(0, 2)
   expect(await pending).toBe(false)
   expect(sessions.load()?.refreshToken).toBe('r3')
+})
+
+test('a refresh of the current session keeps the rotated tokens', async () => {
+  const { sessions, refresh, answer } = setup()
+  const pending = refresh('a1')
+  answer(0, 2)
+  expect(await pending).toBe(true)
+  expect(sessions.load()?.refreshToken).toBe('r2')
+})
+
+test('a request sent before a refresh of the same sign-in retries with the rotated token', async () => {
+  const { refresh, answer } = setup()
+  const first = refresh('a1')
+  answer(0, 2)
+  await first
+  expect(await refresh('a1')).toBe(true)
 })
 
 test('a request sent as an earlier account is not retried as the one signed in now', async () => {
@@ -43,13 +67,27 @@ test('a request sent as an earlier account is not retried as the one signed in n
   expect(await refresh('a1')).toBe(false)
 })
 
-test('a request sent before a refresh of the same session retries with the rotated token', async () => {
+test('a token rotated under one sign-in does not retry under the next', async () => {
   const { sessions, refresh, answer } = setup()
   const first = refresh('a1')
-  answer()
+  answer(0, 2)
   await first
-  expect(sessions.load()?.accessToken).toBe('a2')
-  expect(await refresh('a1')).toBe(true)
+  sessions.clear()
+  sessions.save(session(3))
+  expect(await refresh('a1')).toBe(false)
+})
+
+test('a request of the new sign-in does not join the exchange of the one before', async () => {
+  const { sessions, refresh, asked, answer } = setup()
+  const x = refresh('a1')
+  sessions.clear()
+  sessions.save(session(3))
+  const y = refresh('a3')
+  expect(asked).toEqual(['r1', 'r3'])
+  answer(0, 2)
+  answer(1, 4)
+  expect([await x, await y]).toEqual([false, true])
+  expect(sessions.load()?.refreshToken).toBe('r4')
 })
 
 test('settled waits for the exchange in flight', async () => {
@@ -59,15 +97,13 @@ test('settled waits for the exchange in flight', async () => {
   const waiting = refresh.settled().then(() => (done = true))
   await Promise.resolve()
   expect(done).toBe(false)
-  answer()
+  answer(0, 2)
   await waiting
   expect(sessions.load()?.refreshToken).toBe('r2')
 })
 
-test('a refresh of the current session keeps the rotated tokens', async () => {
-  const { sessions, refresh, answer } = setup()
-  const pending = refresh('a1')
-  answer()
-  expect(await pending).toBe(true)
-  expect(sessions.load()?.refreshToken).toBe('r2')
+test('settled gives up after its timeout when the exchange hangs', async () => {
+  const { refresh } = setup()
+  void refresh('a1')
+  await refresh.settled(10)
 })

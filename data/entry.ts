@@ -24,7 +24,7 @@ export type EntryDeps = {
   releasePush: () => Promise<string | null>
   /** Drops the kept push token without a request, once the account is gone. */
   forgetPush: () => void
-  /** Resolves once a token refresh in flight has saved its rotated tokens. */
+  /** Resolves once a token refresh in flight has saved its rotated tokens, or after a short wait. */
   refreshSettled: () => Promise<unknown>
 }
 
