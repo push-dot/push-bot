@@ -132,8 +132,8 @@ component MeSettingsScreen
               MeChevron(size=18, color="push.t1")
         MeTitle(label="일반")
         MeGroup()
-          MePick(label=settings.localeLabel, shown="", title="언어", options=settings.localeOptions, value=settings.localeKey, menuId="menu-locale", first=true, chevron=false, testId="settings-locale", pick=pickLocale)
-          MePick(label=themeLabel(theme), shown="", title="테마", options=settings.themeOptions, value=theme, menuId="menu-theme", first=false, chevron=false, testId="settings-theme", pick=pickTheme)
+          MePick(label=settings.localeLabel, name=settings.localeLabel, shown="", title="언어", options=settings.localeOptions, value=settings.localeKey, menuId="menu-locale", first=true, chevron=false, testId="settings-locale", pick=pickLocale)
+          MePick(label=themeLabel(theme), name=themeLabel(theme), shown="", title="테마", options=settings.themeOptions, value=theme, menuId="menu-theme", first=false, chevron=false, testId="settings-theme", pick=pickTheme)
         MeNote(text="앱 화면과 Bot 답변 언어가 함께 바뀌어요.", testId="settings-general-note")
         MeTitle(label="알림")
         MeGroup()
@@ -141,64 +141,64 @@ component MeSettingsScreen
             column display="flex" flex-direction="column"
               if i > 0
                 column height=1 background-color="push.line"
-              row display="flex" align-items="center" gap=12 min-height=56
-                column flex=1 gap=2 display="flex" flex-direction="column" padding="8px 0"
-                  text n.label class=b1
+              row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+                column flex=1 display="flex" flex-direction="column"
+                  text n.label class=b1 line-height="22px"
                   if n.sub != ""
                     text n.sub color="push.t3" class=c1
                 input type="checkbox" switch checked=n.on change=toggle(n.key) aria-label=n.label testId=`notify-${n.key}`
           column height=1 background-color="push.line"
-          row display="flex" align-items="center" gap=12 min-height=56
-            column flex=1 gap=2 display="flex" flex-direction="column" padding="8px 0"
-              text "혜택·이벤트 알림" class=b1
+          row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+            column flex=1 display="flex" flex-direction="column"
+              text "혜택·이벤트 알림" class=b1 line-height="22px"
               text "할인, 이벤트, 새 기능 소식을 보내 드려요" color="push.t3" class=c1
             input type="checkbox" switch checked=settings.marketing change=toggleMarketing aria-label="혜택·이벤트 알림" testId="notify-marketing"
           if pushState == "denied"
             column height=1 background-color="push.line"
-            button press=openPushSettings display="flex" align-items="center" gap=12 min-height=56 testId="settings-push-denied"
-              column flex=1 gap=2 display="flex" flex-direction="column" padding="8px 0"
-                text "알림 설정" class=b1 text-align="left"
+            button press=openPushSettings display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="settings-push-denied"
+              column flex=1 display="flex" flex-direction="column"
+                text "알림 설정" class=b1 line-height="22px" text-align="left"
                 text "기기 설정에서 알림이 꺼져 있어요" color="push.t3" class=c1 text-align="left"
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="settings-error"
         MeTitle(label="허브 공개")
         MeGroup()
-          row display="flex" align-items="center" gap=12 min-height=56
-            text "프로필 공개" flex=1 class=b1
+          row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+            text "프로필 공개" flex=1 class=b1 line-height="22px"
             input type="checkbox" switch checked=settings.profilePublic change=togglePublic aria-label="프로필 공개" testId="settings-profile-public"
         MeTitle(label="Bot")
         MeGroup()
-          MePick(label=settings.toneLabel, shown="", title="Bot이 어떤 말투로 쓸까요?", options=settings.toneOptions, value=settings.toneKey, menuId="menu-tone", first=true, chevron=false, testId="settings-tone", pick=pickTone)
+          MePick(label=settings.toneLabel, name=settings.toneLabel, shown="", title="Bot이 어떤 말투로 쓸까요?", options=settings.toneOptions, value=settings.toneKey, menuId="menu-tone", first=true, chevron=false, testId="settings-tone", pick=pickTone)
           column height=1 background-color="push.line"
-          row display="flex" align-items="center" gap=12 min-height=56
-            text "내 자료 읽기 허용" flex=1 class=b1
+          row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+            text "내 자료 읽기 허용" flex=1 class=b1 line-height="22px"
             input type="checkbox" switch checked=settings.readFiles change=toggle("allowAiReadMyFiles") aria-label="내 자료 읽기 허용" testId="settings-read-files"
           column height=1 background-color="push.line"
-          row display="flex" align-items="center" gap=12 min-height=56
-            column flex=1 gap=2 display="flex" flex-direction="column" padding="8px 0"
-              text "참고 데이터 제공" class=b1
+          row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+            column flex=1 display="flex" flex-direction="column"
+              text "참고 데이터 제공" class=b1 line-height="22px"
               text "Bot을 쓰려면 켜 두어야 해요" color="push.t3" class=c1
             input type="checkbox" switch checked=settings.reference change=toggleReference aria-label="참고 데이터 제공" testId="settings-reference"
         MeNote(text="마이 › 서류와 북마크 공고를 Bot이 읽어서 이력서를 고쳐요. 끄면 매번 직접 첨부해야 해요.", testId="settings-bot-note")
         MeTitle(label="기타")
         MeGroup()
-          link href=settings.supportUrl display="flex" align-items="center" gap=12 min-height=56 testId="settings-support"
-            text "고객센터" flex=1 class=b1
+          link href=settings.supportUrl display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="settings-support"
+            text "고객센터" flex=1 class=b1 line-height="22px"
             MeChevron(size=16, color="push.t1")
           column height=1 background-color="push.line"
-          link href=path("terms", "termsOfService") display="flex" align-items="center" gap=12 min-height=56 testId="settings-legal"
-            text "약관 및 정책" flex=1 class=b1
+          link href=path("terms", "termsOfService") display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="settings-legal"
+            text "약관 및 정책" flex=1 class=b1 line-height="22px"
             MeChevron(size=16, color="push.t1")
           column height=1 background-color="push.line"
           MeCheckout(itemId="", plan="", open=true, disabled=false, label="구매 복원", testId="settings-restore", done=reload)
-            row display="flex" align-items="center" gap=12 min-height=56
-              text "구매 복원" flex=1 class=b1 color="push.t1"
+            row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+              text "구매 복원" flex=1 class=b1 line-height="22px" color="push.t1"
           column height=1 background-color="push.line"
-          button press=askLogout display="flex" align-items="center" gap=12 min-height=56 testId="settings-logout"
-            text "로그아웃" flex=1 class=b1 color="push.red" text-align="left"
+          button press=askLogout display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="settings-logout"
+            text "로그아웃" flex=1 class=b1 line-height="22px" color="push.red" text-align="left"
           column height=1 background-color="push.line"
-          link href=path("deleteAccount") display="flex" align-items="center" gap=12 min-height=56 testId="settings-delete"
-            text "회원 탈퇴" flex=1 class=b1 color="push.red"
+          link href=path("deleteAccount") display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="settings-delete"
+            text "회원 탈퇴" flex=1 class=b1 line-height="22px" color="push.red"
         if settings.business.length > 0
           column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label="사업자 정보" testId="settings-business"
             text "사업자 정보" color="push.t3" font-weight=700 class=c1
