@@ -3,7 +3,6 @@ use EmptyArea from "../../components/empty-area.contract"
 
 shape ApplicationItem
   id: string
-  postingId: string
   sourceUrl: string
   initial: string
   brand: string

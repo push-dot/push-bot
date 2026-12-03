@@ -91,14 +91,14 @@ describe('me api', () => {
     expect(empty.sessions.load()?.accessToken).toBe('a1')
   })
 
-  test('delete account calls DELETE /me; REAUTH_REQUIRED is refused', async () => {
+  test('delete account calls DELETE /me; a REAUTH_REQUIRED refusal keeps the session', async () => {
     const ok = setup(() => json(204, undefined))
     await ok.me.deleteAccount()
     expect(at(ok.calls, 'DELETE', 'me')).toBeDefined()
 
     const stale = setup(() => json(403, { error: { code: 'REAUTH_REQUIRED', message: 'sign in again' } }))
     const error = await stale.me.deleteAccount().catch((e: unknown) => e)
-    expect(error).toMatchObject({ failure: { code: 'REAUTH_REQUIRED' } })
+    expect((error as DomainError).failure.code).toBe('REAUTH_REQUIRED')
     expect(stale.sessions.load()).not.toBeNull()
   })
 

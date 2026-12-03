@@ -288,7 +288,11 @@ await step("POST billing/iap/verify refuses another app's product id", at('data/
 await step('settle: a refused purchase stays unfinished and says it failed', at('data/purchases.ts', 'export const createSettler'), async () => {
   const fake = createFakeStore()
   fake.buy(PRODUCTS.TOPUP)
-  const settled = await createSettler(me.verifyPurchase, async () => false)(fake.store, false)
+  const settled = await createSettler(
+    me.verifyPurchase,
+    async () => false,
+    async () => (await me.profile()).userId,
+  )(fake.store, false)
   check(!settled.ok && settled.error === BILLING_COPY.failed, JSON.stringify(settled))
   check((await fake.store.unfinished()).length === 1, 'the refused purchase was finished')
 })

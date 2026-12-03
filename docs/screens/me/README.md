@@ -30,6 +30,7 @@ fo-mobile은 web 호스트가 없고 이 맥은 iOS 빌드를 못 해서 같은 
 | 검증 오류 | `VERIFY_ERROR_MESSAGES`: `PAYMENTS_DISABLED`, `CONFLICT` | `verifyFailureText` |
 | 영구 거절 | 거절된 거래는 끝내지 않아요(`settlePurchase` 는 verify 성공 뒤에만 `finishTransaction`). `ALREADY_SUBSCRIBED` 는 `IAP_FAILED_MESSAGE` | `refusalOf` 가 `final` 인 거절(`CONFLICT`, 구독의 `purchase is not valid`)은 끝내요. `ALREADY_SUBSCRIBED` 는 `GET billing` 이 같은 플랜·`app.push.bot` App Store 구독이면 조용히 끝내고, 아니면 남기고 `IAP_FAILED_MESSAGE` 와 같은 문구. 문구는 fo-mobile과 같아요 |
 | 세션 시작 회수 | `useRecoverPurchases`: 화면이 뜬 뒤 effect 로, 조용히 | `PurchaseRecovery`: 탭이 뜬 뒤 자기 `meRecover` 로, 조용히 |
+| 계정 전환 뒤 회수 | `appAccountToken` 없이 사서, 다음에 로그인한 계정 세션으로 앞 계정의 미검증 거래도 verify 해요 | 살 때 `accountToken` 에 user id 를 넣고, 지금 계정이 아닌 거래는 남겨요. push-be 는 먼저 verify 한 계정에 거래를 붙여서, fo-mobile 처럼 보내면 앞 계정의 구매가 다음 계정 것이 돼요(2차 감사 P1) |
 | 사용량 크레딧 구매 | `UsagePage`: `Button variant="secondary"`, `paddingHorizontal spacing[5]`, `paddingTop spacing[4]` | `push.fill` 52px 버튼, `padding="16px 20px 0 20px"` |
 | 구매 복원 | 설정 `기타` 묶음, `약관 및 정책` 다음, 오른쪽 비움 | 같은 자리, 화살표 없음 |
 | 채팅 크레딧 배너 | `onUsage`: `plan` 은 플랜 화면, `credits` 는 바로 구매 | 둘 다 플랜 화면(과제 범위대로), 거기서 크레딧 구매 |

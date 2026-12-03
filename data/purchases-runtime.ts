@@ -20,7 +20,11 @@ export const fakeBuy = async (itemId: string) => {
 
 export const settle = async (store: SecretStore, restore: boolean): Promise<Settled> => {
   const me = servicesFor(store).me
-  settler ??= createSettler(me.verifyPurchase, async (itemId) => reflects(await me.billing(), itemId))
+  settler ??= createSettler(
+    me.verifyPurchase,
+    async (itemId) => reflects(await me.billing(), itemId),
+    async () => (await me.profile()).userId,
+  )
   return settler(await storeNow(), restore)
 }
 
