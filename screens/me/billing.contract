@@ -144,11 +144,13 @@ component MeCheckout
 
 // Usage: the month's percent, a bar, the per-Bot split and 크레딧 구매 (fo-mobile UsagePage).
 component MeUsage
+  props
+    back: action
   resource billing = meBilling() as shape MeBilling else empty()
   action reload
     refresh billing
   view
-    MePage(title="사용량", testId="title-me-usage", toast="")
+    MePage(back=back, title="사용량", testId="title-me-usage", toast="")
       if failed(billing)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="usage-failed"
@@ -201,13 +203,18 @@ component MePlanCardView
 // fo-mobile PlanPage: the plans with the current one ringed, 크레딧 구매, and ULTRA로 업그레이드 (지금 ULTRA를 쓰고 있어요 on ULTRA)
 // at the foot. A plan bought in another app or elsewhere shows where to change it instead of the buy buttons.
 component MePlan
+  props
+    back: action
   resource plans = mePlans() as shape MePlans else empty()
   action reload
     refresh plans
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      header display="flex" align-items="center" padding="8px 16px"
-        text "플랜" role="heading" aria-level=2 flex=1 testId="title-me-plan" class=h3
+      header display="flex" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="뒤로" testId="me-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
+          image "symbol:back"
+        text "플랜" role="heading" aria-level=2 flex=1 text-align="center" testId="title-me-plan" class=h3
+        column width=44
       scroll flex=1 min-height=0
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           if failed(plans)
@@ -216,7 +223,7 @@ component MePlan
               button press=reload testId="plan-retry"
                 text "다시 시도"
           else if plans.plan != ""
-            text plans.header class=h2 padding="10px 24px 16px 24px" testId="plan-header"
+            text plans.header class=h2 white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
               MeCheckout(itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload)
                 MePlanCardView(p=cardAt(plans, 0))

@@ -30,6 +30,7 @@ export type Settings = {
   defaultTone: Tone
   aiAccessMode: AccessModeKey | null
   allowAiReadMyFiles?: boolean
+  profilePublic?: boolean
   locale?: 'ko' | 'en'
 }
 export type NotifyKey = 'notifyDeadline' | 'notifyOffer' | 'notifyComment' | 'notifyAiDone' | 'notifyApplicationStage'

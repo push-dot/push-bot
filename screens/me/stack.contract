@@ -8,6 +8,9 @@ use MeDeleteScreen from "./delete.contract"
 use MeLegalScreen from "./legal.contract"
 use TermsDocument from "../../components/terms/terms.contract"
 
+// The 나 tab's home keeps its large native title; every route pushed from it draws fo-mobile's centred header itself.
+fn hasOwnHeader(route: string): bool = ["profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount"].includes(route)
+
 fn ownsMe(route: string): bool = ["me", "profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
 
 // What the 나 tab's stack shows for each of its routes; `section` is the profile section ("view" shows the profile) or the legal document.
@@ -25,21 +28,21 @@ component MeScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "plan"
-        MePlan()
+        MePlan(back=back)
       else if route == "usage"
-        MeUsage()
+        MeUsage(back=back)
       else if route == "memory"
-        MeMemoriesScreen()
+        MeMemoriesScreen(back=back)
       else if route == "profileSection" and section == "view"
-        MeProfileScreen()
+        MeProfileScreen(back=back)
       else if route == "profileSection"
-        MeProfileEdit(section=section)
+        MeProfileEdit(section=section, back=back)
       else if route == "inviteSend"
-        MeInviteScreen()
+        MeInviteScreen(back=back)
       else if route == "settings"
-        MeSettingsScreen(sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme, pushState=pushState, askPush=askPush)
+        MeSettingsScreen(back=back, sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme, pushState=pushState, askPush=askPush)
       else if route == "deleteAccount"
-        MeDeleteScreen(sessionChanged=sessionChanged)
+        MeDeleteScreen(back=back, sessionChanged=sessionChanged)
       else if route == "terms" and (section == "termsOfService" or section == "privacyPolicy")
         MeLegalScreen(section=section, back=back)
       else if route == "terms"

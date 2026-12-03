@@ -7,6 +7,7 @@ use Reply from "./shapes.contract"
 // Delete the account: a fresh phone code first (push-be allows a delete only within 10 minutes of signing in), then DELETE /me.
 component MeDeleteScreen
   props
+    back: action
     sessionChanged: action
   state sent = false
   state code = ""
@@ -32,7 +33,7 @@ component MeDeleteScreen
     if match deleting { case some(r) => r.ok, case none => false }
       sessionChanged()
   view
-    MePage(title="회원 탈퇴", testId="title-me-delete", toast="")
+    MePage(back=back, title="회원 탈퇴", testId="title-me-delete", toast="")
       column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"
         text "Push 계정도 함께 삭제됩니다." class=b1 font-weight=700 testId="delete-notice"
         text "30일 안에 다시 로그인하면 복구돼요." color="push.t2" class=b2

@@ -8,7 +8,7 @@ answer source meRemoveMemory with {"ok": true, "error": ""}
 answer source meClearMemories with {"ok": true, "error": ""}
 answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
 answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
-answer source meSettings with {"loaded": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
 answer source meSetReference with {"ok": true, "error": ""}
 answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
 answer source meSetNotify with {"ok": true, "error": ""}
@@ -363,7 +363,7 @@ test "settings: picking a language writes it and the row shows the saved one"
   tap "me-settings"
   clock settle
   clock data
-  answer source meSettings with {"loaded": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
   tap "settings-locale"
   tap "settings-locale-en"
   clock data
@@ -402,3 +402,88 @@ test "settings: notifications turned off in the system settings show 알림 설�
   type "notify-notifyOffer" "true"
   clock data
   expect sent subscribePush times == 0
+
+test "the 나 tab's tone row names only the tone, 실행 방식 keeps its name and value"
+  tap "tab-me"
+  clock data
+  expect text "me-tone" == "친근한 말투"
+  expect text "me-access" == "실행 방식자동"
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+  tap "tab-bots"
+  clock data
+  tap "tab-me"
+  clock data
+  expect text "me-tone" == "그대로"
+
+test "every 나 sub screen has a back button that returns to the 나 tab"
+  tap "tab-me"
+  clock data
+  tap "me-usage"
+  clock settle
+  clock data
+  expect text "title-me-usage" == "사용량"
+  tap "me-back"
+  clock settle
+  expect tree has "title-me"
+  tap "me-plan"
+  clock settle
+  clock data
+  tap "me-back"
+  clock settle
+  expect tree has "title-me"
+  tap "me-memories"
+  clock settle
+  clock data
+  tap "me-back"
+  clock settle
+  expect tree has "title-me"
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "me-back"
+  clock settle
+  expect tree has "title-me"
+
+test "the plan header is two lines"
+  tap "tab-me"
+  clock data
+  tap "me-plan"
+  clock settle
+  clock data
+  expect text "plan-header" == "플랜마다\n쓸 수 있는 양이 달라요"
+
+test "settings: the account row names the person and opens the basic profile form"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  expect text "settings-account-name" == "김푸시"
+  expect text "settings-account-login" == "전화번호로 로그인"
+  tap "settings-account"
+  clock settle
+  clock data
+  expect text "title-me-profile-edit" == "기본 정보"
+
+test "settings: without a name the account row is left out instead of showing an empty name"
+  answer source meSettings with {"loaded": true, "name": "", "initial": "", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  expect tree missing "settings-account"
+  expect tree has "settings-profile-public"
+
+test "settings: 프로필 공개 writes profilePublic and a refused write says why"
+  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "settings-profile-public" "false"
+  clock data
+  expect sent meSetNotify.0 == "profilePublic"
+  expect sent meSetNotify.1 == false
+  expect tree has "settings-error"

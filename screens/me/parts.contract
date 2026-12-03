@@ -10,19 +10,24 @@ use radiusCard from "../../theme/tokens.contract"
 use button from "../../theme/tokens.contract"
 use Toast from "../../components/toast.contract"
 
-// The page frame of a pushed route: its bar (an inline title) over a scroll of 20px-gutter content.
+// The page frame of a pushed route (fo-mobile PageModal): a glass back button, the title centred between it and a spacer of its
+// width, over a scroll of 20px-gutter content. The route has no native bar (`navigationBar="none"` in app.contract).
 component MePage
   props
     title: string
     testId: string
     toast: string
+    back: action
   slot
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
       if toast != ""
         Toast(message=toast)
-      header display="flex" align-items="center" padding="8px 16px"
-        text title role="heading" aria-level=2 flex=1 testId=testId class=h3
+      header display="flex" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="뒤로" testId="me-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
+          image "symbol:back"
+        text title role="heading" aria-level=2 flex=1 text-align="center" testId=testId class=h3
+        column width=44
       scroll flex=1 min-height=0
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           children
@@ -108,6 +113,8 @@ component MePick
     first: bool
     testId: string
     pick: action
+    // fo-mobile's account rows end in a chevron; the settings pickers end in the up-down mark.
+    chevron: bool
   view
     column display="flex" flex-direction="column"
       if not first
@@ -116,7 +123,10 @@ component MePick
         text label flex=1 class=b1 color="push.t1" text-align="left"
         if shown != ""
           text shown color="push.t2" class=b2
-        image "symbol:chooser" color="push.t3" font-size=14 aria-hidden=true
+        if chevron
+          image "symbol:forward-chevron" color="push.t3" aria-hidden=true
+        else
+          image "symbol:chooser" color="push.t3" font-size=14 aria-hidden=true
       column id=menuId popover="auto" role="menu" aria-label=title
         for o in options key=o.key
           button role="menuitemradio" aria-checked=(o.key == value) press=pick(o.key) popovertarget=menuId popovertargetaction="hide" testId=`${testId}-${o.key}`
