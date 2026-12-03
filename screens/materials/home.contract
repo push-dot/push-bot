@@ -137,7 +137,9 @@ component MaterialsHome
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       header display="flex" align-items="center" padding="8px 16px"
-        text "자료함" role="heading" aria-level=1 flex=1 testId="title-materials" class=h1
+        // fo-mobile MaterialsModal's head: the title centred between two 44 circles; a tab has no close, so the left one is empty.
+        column width=44 height=44 aria-hidden=true
+        text "자료" role="heading" aria-level=2 flex=1 text-align="center" testId="title-materials" class=h3
         button popovertarget="add-menu" aria-label="자료 추가" testId="add-material" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
           image "symbol:add"
       // exact-accept lower-list-beside-fixed
