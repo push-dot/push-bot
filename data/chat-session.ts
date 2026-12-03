@@ -144,11 +144,15 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
 
   const idle = (s: Session) => s.state.run.phase === 'idle'
 
+  // A row the chat did not hold when it opened came in since: it plays its appear motion.
+  const threadOfSession = (s: Session) => threadOf(s.state, now(), s.cards, s.held.length > 0)
+  const liveRows = (s: Session, rows: ChatRow[]) => rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true }))
+
   const view = (s: Session, stopError = ''): ChatView => {
-    const thread = threadOf(s.state, now(), s.cards)
+    const thread = threadOfSession(s)
     return {
       ...thread,
-      rows: [...thread.rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true })), ...queuedRows(s)],
+      rows: [...liveRows(s, thread.rows), ...queuedRows(s)],
       version: s.version,
       sending: s.pending !== null || s.answer !== null,
       // fo-mobile sends the next held message when a run ends, not after a stop (the stop releases nothing).
@@ -213,8 +217,7 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       dispatch(s, { type: 'answerDone' })
     } catch (e) {
       if (stale()) return view(of(botId))
-      const error = e instanceof DomainError ? { code: e.failure.code, message: e.failure.message } : { code: STREAM_ERROR.lost, message: String(e) }
-      dispatch(s, { type: 'reopen', surfaceId: a.surfaceId, error })
+      dispatch(s, { type: 'reopen', surfaceId: a.surfaceId, error: errorOf(e) })
     }
     return view(s)
   }
@@ -336,9 +339,9 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     /** fo-mobile `send`: while a run works (or others wait), the message is held and shown as queued. */
     send: (botId: string, text: string, quick?: { intent: Intent; documentId: string }): ChatView => {
       const s = of(botId)
-      // A quick start's document always goes: the cap drops a staged material, never the document it asks about.
+      // A quick start's document always goes: the cap drops the oldest staged material (as the stage does), never the document it asks about.
       const asked = quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : []
-      const staged = stage.take(botId).slice(0, MAX_ATTACHMENTS - asked.length)
+      const staged = stage.take(botId).slice(asked.length - MAX_ATTACHMENTS)
       const file = staged.find((a) => a.file)?.file
       const attachments = [...staged.flatMap(refOf), ...asked]
       const body: Outgoing = {
@@ -444,12 +447,15 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       const s = of(botId)
       await pageBack(botId, s, pages, want)
       const olderRows = rowsOf(restoreTurns(turnsShown(s)).items)
-      const newest = threadOf(s.state, now(), s.cards).rows.map((r) => (s.known.has(r.id) ? r : { ...r, live: true }))
+      const newest = liveRows(s, threadOfSession(s).rows)
       const focus = focusOf(s, [...olderRows, ...newest], want)
       return { rows: [...olderRows, ...newest].map((r) => markRow(r, query, r.id === focus ? ordinal : -1)).concat(queuedRows(s)) }
     },
 
-    /** A different person signed in or out: every chat starts over. */
-    clearAll: () => sessions.clear(),
+    /** A different person signed in or out: every chat starts over, and nothing staged goes with the next account's send (fo-mobile reset's resetDrafts). */
+    clearAll: () => {
+      sessions.clear()
+      stage.clear()
+    },
   }
 }

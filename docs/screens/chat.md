@@ -20,7 +20,7 @@
 |---|---|---|
 | 열 때 (`step` 0) | `GET bots/:id/transcript` 를 같은 reducer로 다시 그려요. 마지막 턴이 실패·중지되지 않았고 열린 카드가 있으면 그 카드에 답할 수 있어요(fo-mobile `restoreBotTurns`). `live` 가 있으면 `GET stream?after=lastSeq` 로 따라가요 | 화면이 열릴 때 |
 | 보낼 때 | `chatSend` 가 사용자 말풍선을 바로 넣고 자료함의 `attachmentStage.take(botId)` 를 본문에 붙여요. 다음 `step` 에서 `POST messages/stream` 을 열어요 | `chatSend` 가 끝난 뒤 |
-| 끊겼을 때 | `link.phase` 가 `resume` 이에요. `refresh` 면 `renewToken()` 뒤에, 아니면 `freshToken()` 뒤에 `GET stream?after=seq` | 1·2·4초 뒤(401은 바로). 지연은 `task` 넷이 나눠 맡아요(Contract `after` 는 숫자 상수만 받아요). `tests/chat-resume-delays.test.ts` 가 `RESUME_DELAYS_MS` 마다 task 가 있는지 확인해요 |
+| 끊겼을 때 | `link.phase` 가 `resume` 이에요. `refresh` 면 `renewToken()` 뒤에, 아니면 `freshToken()` 뒤에 `GET stream?after=seq` | 1·2·4초 뒤(401은 바로). Contract `after` 는 숫자 상수만 받아서, `resumeLater` 가 100 ms마다 세다가 `view.delayMs` 에 닿는 첫 틱에 한 번 이어요. 그래서 `RESUME_DELAYS_MS` 를 바꿔도 뷰는 그대로예요 |
 | 204를 받았을 때 | `link.phase` 가 `reload` 예요. 대화 기록 첫 페이지를 다시 읽어요 | 1ms 뒤 |
 | 중지 | `chatStop` 이 `POST stream/cancel` 뒤 `stopped` 를 넣어요 | 중지가 끝난 뒤(열린 스트림을 놓아요) |
 | 지우기 | `DELETE bots/:id/transcript` 뒤 세션을 비워요 | 지운 뒤 |

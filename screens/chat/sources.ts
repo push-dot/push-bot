@@ -186,9 +186,9 @@ export const chatSources = {
   },
   chatConvert: async ([documentId], store): Promise<Result<'chatConvert'>> => {
     try {
-      // fo-mobile convertDocumentProfile: a card's 지원용 프로필로 makes the application profile at once and answers its document.
-      const made = await createDocsApi(servicesFor(store).api).convert(documentId)
-      return { ok: Boolean(made.documentId), documentId: made.documentId ?? '' }
+      // fo-mobile convertDocumentProfile, as the materials tab sends it.
+      const made = (await createDocsApi(servicesFor(store).api).convert(documentId)).documentId ?? ''
+      return { ok: made !== '', documentId: made }
     } catch {
       return { ok: false, documentId: '' }
     }
