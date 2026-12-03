@@ -182,7 +182,7 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 | `+` 자료 고르기 | `/bots/:botId/pick` 시트. 서류(올린 파일)·북마크 두 묶음을 `선택`/`선택됨` 으로 여러 개 고르고 `n개 추가` 하면 제목들이 `, ` 로 이어져 입력창 끝에 붙어요. `다른 곳에서` 의 `파일에서 고르기` 는 초안의 파일 하나로 두고, `링크 붙여넣기` 는 주소 칸으로 바뀌어 `넣기` 로 붙여요 | `screens/chat/material-pick.contract`, `domain/quick-start/picker.ts` |
 | 카드의 `변경`(`change`) | `/bots/:botId/change/:step` 시트. `어떤 자료로 바꿀까요?` 아래 자료 이름, `내 서류에서`·`북마크한 공고에서`(최근 3개, 넘으면 `전체 보기` → 자료 고르기), `파일에서 고르기`, `링크 붙여넣기`(`링크를 붙여넣어 주세요`, `넣기`). 고른 이름이 입력창 끝에 붙어요 | `screens/chat/change.contract`, `changeView` |
 | 카드의 공고(`open_posting`) | Push 앱 `push://postings/:id`, 안 열리면 웹 페이지(`data/links.ts` `postingLinks`, 봇 프로필의 공고 행과 같아요) | `chat.contract` `afterPostingLink` |
-| 카드의 `지원용 프로필로`(`convert`) | fo-mobile처럼 시트 없이 `POST documents/:id/profile` 을 보내고, 만든 서류를 열어요. 실패하면 `지원용 프로필을 만들지 못했어요` / `잠시 뒤에 다시 해 주세요.` | `chat.contract` `afterConvert`, `data/api/chat.ts` `convertToProfile` |
+| 카드의 `지원용 프로필로`(`convert`) | fo-mobile처럼 시트 없이 `POST documents/:id/profile` 을 보내고, 만든 서류를 열어요. 실패하면 `지원용 프로필을 만들지 못했어요` / `잠시 뒤에 다시 해 주세요.` | `chat.contract` `afterConvert`, `data/api/docs.ts` `convert` |
 | 링크 시트의 `복사한 링크` | 칩을 누르는 순간 클립보드를 읽어 주소 하나면 `acSoft` 카드로 보여 주고, 누르면 칸에 넣어요. 칸이 비어 있으면 보낼 때 그 주소를 써요(fo-mobile `startLink`) | `data/clipboard.ts`, `quick.contract` |
 
 시트가 고른 글은 `draftInbox` 에 두고, 채팅이 다시 보일 때(`afterSheet`) `chatDraftTake` 가 입력창 끝에 이어 붙여요(fo-mobile `appendDraftText`, 앞 글과 공백 하나).
