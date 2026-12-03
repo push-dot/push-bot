@@ -56,7 +56,9 @@ fn path(relative: &str) -> std::path::PathBuf {
 
 fn boot() -> Runner<Probe> {
     let plan = contract::compile_path(&path("tests/fixtures/native/app.contract")).expect("the fixture compiles");
-    Runner::boot(plan, Probe::default(), Kernel::with_monospace(), Default::default(), "/").expect("the fixture boots")
+    let mut r = Runner::boot(plan, Probe::default(), Kernel::with_monospace(), Default::default(), "/").expect("the fixture boots");
+    r.set_module_target("ios");
+    r
 }
 
 fn text(r: &Runner<Probe>, id: &str) -> String {
