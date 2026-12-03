@@ -6,8 +6,6 @@ export type QsInput = { picked: QsItem[]; url: string; chips: string[]; option: 
 
 export type Sent = { title: string; message: string; intent: Intent; documentId: string }
 
-export const CALENDAR_TASKS = ['이번 주 정리하기', '마감일 넣기', '면접·커피챗 잡기', '준비 알림 만들기']
-
 const CALENDAR_ASKS: Record<string, [string, string]> = {
   '마감일 넣기': ['마감일 넣기', '북마크한 공고의 마감일을 캘린더에 넣어 주세요'],
   '면접·커피챗 잡기': ['면접·커피챗 잡기', '면접과 커피챗 일정을 캘린더에 잡아 주세요'],

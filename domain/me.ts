@@ -106,8 +106,6 @@ export const skillsFromText = (text: string) => [
 /** Whether the list fits push-be's skills limits. */
 export const skillsFit = (skills: string[]) => skills.length <= SKILLS_MAX && skills.every((s) => s.length <= SKILL_LENGTH_MAX)
 
-export const inviteLink = (code: string) => `pushbot://invite/${code}`
-
 export const invitesLeftText = (left: number) => `남은 초대 ${left}개`
 
 /** A phone as `01012345678` or `+821012345678` to the E.164 push-be expects; empty when it is no Korean mobile number. */

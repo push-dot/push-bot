@@ -3,7 +3,7 @@ import { displayName } from '../docs'
 import { UPLOAD_COPY } from '../files'
 import { keepHangulWords } from '../text'
 import { type Block, keepBlockWords, type Line, plainLine, splitBotText } from './bot-text'
-import { STREAM_ERROR, UPLOAD_ERROR } from './constants'
+import { MS_PER_SECOND, STREAM_ERROR, UPLOAD_ERROR } from './constants'
 import type { Attachment, Awaiting, ChatItem, ChatState, RunNotice } from './types'
 
 // The view's picture of a chat: one row shape for every kind, so a Contract `for` draws the thread from one list.
@@ -251,8 +251,6 @@ const statusOf = (s: ChatState): { status: string; mascot: Mascot } => {
   if (st.ahead !== null) return { status: st.ahead > 0 ? `${COPY.queue} · 앞에 작업 ${st.ahead}개` : COPY.queue, mascot: 'idle' }
   return { status: st.text.replace(/…$/, ''), mascot: 'work' }
 }
-
-const MS_PER_SECOND = 1_000
 
 // A waiting card counts from when the line shows (fo-mobile AwaitingRow `since`), so its base stays 0.
 const elapsedOf = (s: ChatState, now: number) =>

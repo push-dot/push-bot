@@ -4,8 +4,6 @@ import { keepHangulWords } from '../text'
 import { SCHEDULE_LIMIT_DEFAULT, SCHEDULE_PROMPT_MAX, T, WEEKDAY_NAMES } from './copy'
 
 const HALF_DAY = 12
-export const SCHEDULE_DEFAULT_HOUR = 9
-export const SCHEDULE_DEFAULT_WEEKDAY = 1
 
 export const hourLabel = (hour: number) => `${hour < HALF_DAY ? T.am : T.pm} ${hour % HALF_DAY === 0 ? HALF_DAY : hour % HALF_DAY}${T.hourUnit}`
 

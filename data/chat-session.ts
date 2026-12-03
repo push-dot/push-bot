@@ -453,5 +453,3 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     clearAll: () => sessions.clear(),
   }
 }
-
-export type ChatSessions = ReturnType<typeof createChatSessions>

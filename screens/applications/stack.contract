@@ -9,5 +9,4 @@ component ApplicationsScreens
     active: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
-      if route == "applications"
-        ApplicationsHome(active=active)
+      ApplicationsHome(active=active)

@@ -46,11 +46,6 @@ export const resolveBoolean = (value: Dyn<boolean> | undefined, model: DataModel
   return typeof resolved === 'boolean' ? resolved : undefined
 }
 
-export const resolveNumber = (value: Dyn<number> | undefined, model: DataModel) => {
-  const resolved = resolve(value, model)
-  return typeof resolved === 'number' && Number.isFinite(resolved) ? resolved : undefined
-}
-
 export const resolveStrings = (value: Dyn<string[]> | undefined, model: DataModel) => {
   const resolved = resolve(value, model)
   return isStrings(resolved) ? resolved : undefined

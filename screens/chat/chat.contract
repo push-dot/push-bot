@@ -161,7 +161,6 @@ component ChatScreen
   mutation undone as shape ChangeView refreshes changes then afterUndo
   derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
-  // fo-mobile useChatLimit: spent credits, or a send refused for them, show the banner and lock the composer.
   // fo-mobile useChatLimit: spent credits, or a refused send until the plan read after it shows more room.
   derive limitOut = credits.spent or (view.creditsOut and not credits.cleared)
   derive light = lightOf(limitOut, view.failed, unseen)
