@@ -19,7 +19,6 @@ component NewBotConsent
     match created
       case some(r)
         if r.ok
-          back()
           openBot(r.botId)
         else if r.code == "CONSENT_SAVE_FAILED" or r.code == "CONSENT_REQUIRED"
           failed = true

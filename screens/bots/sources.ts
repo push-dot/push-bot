@@ -310,6 +310,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
 
   /** The consent sheet's agree: save the reference-data consent (fo-mobile grantReferenceAccess), then create the Bot again. */
   const createBotConsented = async (postingId: string, color: string) => {
+    const opened = formOpens
     try {
       await createAuthApi(services.api).grantReference()
     } catch {
@@ -317,11 +318,18 @@ export const createBotSources = (services: Services, now: () => Date) => {
     }
     const reply = await createBot(postingId, color)
     // What the form behind the sheet shows, as fo-mobile's flow does: the limit screen or the retry alert.
-    if (!reply.ok && reply.code !== 'CONSENT_REQUIRED') outcome = reply
+    // Only the form that was open when the sheet asked: a later opening starts clean.
+    if (!reply.ok && reply.code !== 'CONSENT_REQUIRED' && opened === formOpens) outcome = reply
     return reply
   }
 
   let outcome: (Reply & { botId: string }) | null = null
+  let formOpens = 0
+  const newBotOpened = async () => {
+    formOpens += 1
+    outcome = null
+    return okReply
+  }
   const takeCreateOutcome = async () => {
     const taken = outcome ?? { ...okReply, botId: '' }
     outcome = null
@@ -351,6 +359,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
     patchBot,
     createBot,
     createBotConsented,
+    newBotOpened,
     takeCreateOutcome,
     createSchedule,
     deleteBot: (id: string) => write(() => api.remove(id)),
@@ -392,6 +401,7 @@ export const botsSources = {
   newSearch: ([q], store) => botSources(store).newSearch(q),
   createBot: ([postingId, color], store) => botSources(store).createBot(postingId, color),
   createBotConsented: ([postingId, color], store) => botSources(store).createBotConsented(postingId, color),
+  newBotOpened: (_args, store) => botSources(store).newBotOpened(),
   takeCreateOutcome: (_args, store) => botSources(store).takeCreateOutcome(),
   revokeSite: ([id, host], store) => botSources(store).revokeSite(id, host),
   createSchedule: ([id, prompt, cadence, hour, weekday], store) => botSources(store).createSchedule(id, prompt, cadence, hour, weekday),

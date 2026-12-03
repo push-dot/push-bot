@@ -28,6 +28,7 @@ component NewBot
   resource found = newSearch(q) as shape NewSearchData else empty()
   mutation created as shape CreateReply then afterCreate
   mutation taken as shape CreateReply then afterTake
+  mutation opened as shape Reply
   mutation removed as shape Reply refreshes data then afterRemove
   derive swatch = first(data.swatches.filter(s => s.name == color))
   derive body = match swatch { case some(s) => s.body, case none => "#2BB5A0" }
@@ -40,6 +41,11 @@ component NewBot
   task debounce key=text
     after(300, commit)
   // The consent sheet creates the Bot itself; one it could not create comes back here, as in fo-mobile's flow: the limit screen or the alert.
+  // Each opening of the form starts the sources' count again: a create that finishes after it closed is not shown to the next one.
+  task begin mount
+    after(1, markOpened)
+  action markOpened
+    send opened = newBotOpened()
   task takeOutcome when active key=active
     after(1, takeCreate)
   action takeCreate

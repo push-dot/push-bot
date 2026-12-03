@@ -94,6 +94,14 @@ describe('bot sources', () => {
     expect(await full.sources.createBotConsented('p1', 'sky')).toMatchObject({ ok: false, code: 'BOT_LIMIT' })
     expect(await full.sources.takeCreateOutcome()).toMatchObject({ ok: false, code: 'BOT_LIMIT' })
     expect(await full.sources.takeCreateOutcome()).toMatchObject({ ok: true, code: '' })
+    // A create that finishes after the form was closed and opened again is not shown to the new one.
+    const late = setup((req) =>
+      req.url.endsWith('/bots') && req.method === 'POST' ? json(403, { error: { code: 'BOT_LIMIT', message: 'x' } }) : json(200, { data: {} }),
+    )
+    const pending = late.sources.createBotConsented('p1', 'sky')
+    await late.sources.newBotOpened()
+    await pending
+    expect(await late.sources.takeCreateOutcome()).toMatchObject({ ok: true, code: '' })
   })
   test('createBot answers the new id, and a limit as a reply', async () => {
     const created = setup(() => json(201, { data: bot({ id: 'new1' }) }))

@@ -24,6 +24,7 @@ component BotsScreens
     back: action
     open: action
     openBot: action
+    openBotClosingSheet: action
     toPlan: action
     toMaterials: action
     pushState: string
@@ -45,6 +46,6 @@ component BotsScreens
       else if route == "newBot"
         NewBot(back=back, openBot=openBot, upgrade=toPlan, open=open, active=active)
       else if route == "newBotConsent"
-        NewBotConsent(postingId=postingId, color=color, back=back, openBot=openBot, open=open)
+        NewBotConsent(postingId=postingId, color=color, back=back, openBot=openBotClosingSheet, open=open)
       else if route == "notifications"
         BotNotifications(open=open, pushState=pushState, askPush=askPush)
