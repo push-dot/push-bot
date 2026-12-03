@@ -278,3 +278,45 @@ test "signing in opens the tabs while the purchase recovery's verify is still ou
   clock data
   expect tree has "new-bot"
   expect tree missing "title-otp"
+
+test "the keyboard's return key cannot send a second code check while the first is out"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}} after 500
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  type "otp-input" key "Enter"
+  type "otp-input" key "Enter"
+  clock +500
+  expect sent verifyCode times == 1
+
+test "the keyboard's return key cannot send a second code request while the first is out"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}} after 500
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  type "phone-input" key "Enter"
+  type "phone-input" key "Enter"
+  clock +500
+  expect sent sendCode times == 1
+
+test "a blocked code can ask for a new one at once (fo-mobile), and a resend the server holds back keeps the blocked screen"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many attempts"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "000000"
+  tap "otp-confirm"
+  clock data
+  expect enabled "otp-resend"
+  expect text "otp-resend" == "인증번호 다시 받기"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "wait", "details": {"retryAfterSec": 30}}}
+  clock settle
+  tap "otp-resend"
+  clock data
+  expect tree has "title-blocked"
+  expect tree missing "title-otp"
+  expect sent sendCode times == 2

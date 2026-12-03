@@ -16,6 +16,7 @@ shape MeCareer
   period: string
 
 shape MeCareerDraft
+  key: string
   company: string
   role: string
   start: string
@@ -63,6 +64,9 @@ component MeProfileScreen
           text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-failed"
           button press=reload testId="profile-retry"
             text "다시 시도"
+      else if not current(profile)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-loading"
+          progress aria-label="프로필을 불러오는 중이에요"
       else
         column align-items="center" gap=8 padding="8px 20px" display="flex" flex-direction="column"
           column width=76 height=76 border-radius=38 background-color="push.acSoft" align-items="center" justify-content="center" display="flex"
@@ -170,22 +174,24 @@ component MeCareerForm
   props
     initial: MeCareerDraft[]
   state items = initial
+  // A row keeps its key as the others move or go, so what is typed in it stays with it.
+  state added = 0
   resource profile = meProfile() as shape MeProfile else empty()
   mutation saved as shape Reply refreshes profile
   derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or it.start.trim() == "" or (not it.current and it.end.trim() == "")).length == 0
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action editCompany(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=v, role=it.role, start=it.start, end=it.end, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=v, role=it.role, start=it.start, end=it.end, current=it.current, description=it.description) : it)
   action editRole(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=v, start=it.start, end=it.end, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=v, start=it.start, end=it.end, current=it.current, description=it.description) : it)
   action editStart(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=it.role, start=v, end=it.end, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=v, end=it.end, current=it.current, description=it.description) : it)
   action editEnd(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=it.role, start=it.start, end=v, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=v, current=it.current, description=it.description) : it)
   action editCurrent(i: number, on: bool)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=it.role, start=it.start, end=it.end, current=on, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=it.end, current=on, description=it.description) : it)
   action editDescription(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(company=it.company, role=it.role, start=it.start, end=it.end, current=it.current, description=v) : it)
+    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=it.end, current=it.current, description=v) : it)
   action up(i: number)
     if i > 0
       items = sortBy(items, (it, j) => j == i ? j - 1.5 : j)
@@ -195,24 +201,26 @@ component MeCareerForm
   action remove(i: number)
     items = items.filter((it, j) => j != i)
   action add
-    items = items.concat([MeCareerDraft(company="", role="", start="", end="", current=true, description="")])
+    if items.length < 30
+      items = items.concat([MeCareerDraft(key=`new-${added}`, company="", role="", start="", end="", current=true, description="")])
+      added = added + 1
   action save
     if complete and not pending(saved)
       send saved = meSaveCareers(items)
   derive ok = match saved { case some(r) => r.ok, case none => false }
   view
     column padding="8px 20px 0 20px" gap=12 display="flex" flex-direction="column"
-      for it, i in items key=`${i}`
+      for it, i in items key=it.key
         column padding="16px" gap=8 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId=`career-${i}`
-          input value=it.company input=editCompany(i) aria-label="회사" placeholder="회사" testId=`career-company-${i}`
-          input value=it.role input=editRole(i) aria-label="직무" placeholder="직무" testId=`career-role-${i}`
+          input value=it.company input=editCompany(i) aria-label="회사" maxlength=200 placeholder="회사" testId=`career-company-${i}`
+          input value=it.role input=editRole(i) aria-label="직무" maxlength=200 placeholder="직무" testId=`career-role-${i}`
           input value=it.start input=editStart(i) aria-label="시작" placeholder="시작 (2020.03)" testId=`career-start-${i}`
           row display="flex" align-items="center" gap=12
             text "재직 중" flex=1 class=b1
             input type="checkbox" switch checked=it.current change=editCurrent(i) aria-label="재직 중" testId=`career-current-${i}`
           if not it.current
             input value=it.end input=editEnd(i) aria-label="종료" placeholder="종료 (2024.02)" testId=`career-end-${i}`
-          input value=it.description input=editDescription(i) aria-label="한 줄 설명" placeholder="한 줄 설명" testId=`career-description-${i}`
+          input value=it.description input=editDescription(i) aria-label="한 줄 설명" maxlength=500 placeholder="한 줄 설명" testId=`career-description-${i}`
           row display="flex" flex-wrap="wrap" gap=8
             button press=up(i) aria-label="위로 옮기기" disabled=(i == 0) testId=`career-up-${i}`
               text "위로"
@@ -221,7 +229,7 @@ component MeCareerForm
             column flex=1
             button press=remove(i) testId=`career-remove-${i}`
               text "이 경력 삭제하기" color="push.red"
-      MeButton(label="경력 추가", kind="quiet", disabled=false, press=add, testId="career-add")
+      MeButton(label="경력 추가", kind="quiet", disabled=(items.length >= 30), press=add, testId="career-add")
       if reason != ""
         text reason color="push.red" class=c1 testId="career-error"
       if ok
@@ -235,9 +243,19 @@ component MeProfileEdit
     back: action
     section: string
   resource profile = meProfile() as shape MeProfile else empty()
+  action reload
+    refresh profile
   view
     MePage(back=back, title=(section == "basic" ? "기본 정보" : section == "intro" ? "소개" : section == "career" ? "경력" : "기술 스택"), testId="title-me-profile-edit", toast="")
-      if profile.loaded and section == "career"
+      if failed(profile)
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-edit-failed"
+          button press=reload testId="profile-edit-retry"
+            text "다시 시도"
+      else if not current(profile)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-edit-loading"
+          progress aria-label="프로필을 불러오는 중이에요"
+      else if profile.loaded and section == "career"
         MeCareerForm(initial=profile.careerDrafts)
       else if profile.loaded
         MeProfileForm(section=section, name=profile.name, headline=profile.headline, tenureYears=profile.tenureYears, intro=profile.intro, skillsText=profile.skillsText)

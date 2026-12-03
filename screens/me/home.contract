@@ -54,16 +54,21 @@ component MeHome
               text "불러오지 못했어요" color="push.t2" class=b1 testId="home-failed"
               button press=reload testId="home-retry"
                 text "다시 시도"
+          else if not current(home)
+            column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="home-loading"
+              progress aria-label="불러오는 중이에요"
           else
             column align-items="center" gap=8 padding="8px 20px 4px 20px" display="flex" flex-direction="column"
               column width=76 height=76 border-radius=38 background-color="push.acSoft" align-items="center" justify-content="center" display="flex"
                 text home.initial color="push.acText" font-size=30 font-weight=700 testId="me-initial"
               text home.name class=h2 margin-top=6 testId="me-name"
-            column margin-top=14 display="flex" flex-direction="column"
+            column margin-top=14 display=(home.plan != "" or home.usage != "" ? "flex" : "none") flex-direction="column"
               MeGroup()
-                MeRow(label=home.plan, value="", href=path("plan"), first=true, bold=true, testId="me-plan")
+                // No plan row while the billing read failed: a guess of FREE would tell a paying person the wrong plan.
+                if home.plan != ""
+                  MeRow(label=home.plan, value="", href=path("plan"), first=true, bold=true, testId="me-plan")
                 if home.usage != ""
-                  MeRow(label=home.usage, value="", href=path("usage"), first=false, bold=false, testId="me-usage")
+                  MeRow(label=home.usage, value="", href=path("usage"), first=home.plan == "", bold=false, testId="me-usage")
             MeTitle(label="Bot이 참고하는 내 정보")
             MeGroup()
               MeRow(label=home.role, value="", href=path("profileSection", "view"), first=true, bold=false, testId="me-role")

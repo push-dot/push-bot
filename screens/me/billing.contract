@@ -86,7 +86,8 @@ component MeCheckout
   // web host's fake store (`store == "none"`).
   derive busy = pending(store) or pending(bought) or pending(restored) or pending(faked) or pending(settled)
   derive web = store.store == "none"
-  derive storeError = match failure(bought) { case some(f) => storeFailText(f.code), case none => "" }
+  // A store that throws on restore says so too: its afterRestore never runs, so nothing else would answer the press.
+  derive storeError = match failure(bought) { case some(f) => storeFailText(f.code), case none => match failure(restored) { case some(g) => storeFailText(g.code), case none => "" } }
   action tell(message: string)
     alert = message
     showModal(`${testId}-alert`)
@@ -157,6 +158,9 @@ component MeUsage
           text "불러오지 못했어요" color="push.t2" class=b1 testId="usage-failed"
           button press=reload testId="usage-retry"
             text "다시 시도"
+      else if not current(billing)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="usage-loading"
+          progress aria-label="사용량을 불러오는 중이에요"
       else if billing.hasUsage
         column margin="16px 20px 0 20px" padding="18px 16px" gap=10 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
           row display="flex" align-items="baseline" justify-content="space-between"
@@ -223,6 +227,9 @@ component MePlan
               text "불러오지 못했어요" color="push.t2" class=b1 testId="plan-failed"
               button press=reload testId="plan-retry"
                 text "다시 시도"
+          else if not current(plans)
+            column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="plan-loading"
+              progress aria-label="플랜을 불러오는 중이에요"
           else if plans.plan != ""
             text plans.header class=h2 white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
