@@ -60,3 +60,30 @@ test('a refused write goes back to the server value', () => {
 test('other sources show their answers', () => {
   expect(meOverlay('bots', [], {} as never, [])).toBeUndefined()
 })
+
+test('the last of two writes to one key is what shows', () => {
+  const result = shown(write('meSetNotify', ['notifyOffer', true]), write('meSetNotify', ['notifyOffer', false]))
+  expect(result.notifications.map((n) => n.on)).toEqual([false, true])
+})
+
+test('a refused write goes back while the next accepted one still shows', () => {
+  const result = shown(
+    write('meSetNotify', ['notifyOffer', true], { ok: false, error: 'x' }),
+    write('meSetNotify', ['profilePublic', false], { ok: true, error: '' }),
+  )
+  expect(result.notifications.map((n) => n.on)).toEqual([false, true])
+  expect(result.profilePublic).toBe(false)
+})
+
+test('a write that was answered but has no reply flag still shows once the server accepted it', () => {
+  const accepted = { ...write('meSetTalk', ['defaultTone', 'friendly'], { ok: true, error: '' }), answered: true } as Write
+  expect(shown(accepted).toneKey).toBe('friendly')
+})
+
+test('the home screen keys (access mode) leave the settings alone', () => {
+  expect(shown(write('meSetTalk', ['aiAccessMode', 'ask']))).toEqual(settings)
+})
+
+test('an unknown notification key changes no row', () => {
+  expect(shown(write('meSetNotify', ['notifyNothing', true])).notifications).toEqual(settings.notifications)
+})

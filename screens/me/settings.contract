@@ -49,11 +49,23 @@ component MeSettingsScreen
   state toast = ""
   resource settings = meSettings() as shape MeSettings else empty()
   // Each switch shows at once (screens/me/overlay.ts) and goes back to the server's value when refused, as fo-mobile's useSettingsQuery does.
-  mutation changed as shape Reply queue refreshes settings
+  mutation changed as shape Reply queue refreshes settings then afterChanged
   mutation referenced as shape Reply queue refreshes settings then afterReferenced
   mutation marketed as shape MarketingReply queue refreshes settings then afterMarketed
   mutation leaving as shape Reply then afterLogout
-  derive writeError = match changed { case some(r) => r.error, case none => "" }
+  // A refused write names itself for a few seconds; a later accepted write (the mutation queues) must not wipe it.
+  state writeError = ""
+  action afterChanged
+    match changed
+      case some(r)
+        if not r.ok
+          writeError = r.error
+      case none
+        writeError = writeError
+  action hideWriteError
+    writeError = ""
+  task dismissWriteError when writeError != "" key=writeError
+    after(4000, hideWriteError)
   task showRefresh when active key=active
     after(1, reload)
   action reload
@@ -172,9 +184,11 @@ component MeSettingsScreen
         MeGroup()
           link href=settings.supportUrl display="flex" align-items="center" gap=12 min-height=56 testId="settings-support"
             text "고객센터" flex=1 class=b1
+            MeChevron(size=16, color="push.t1")
           column height=1 background-color="push.line"
           link href=path("terms", "termsOfService") display="flex" align-items="center" gap=12 min-height=56 testId="settings-legal"
             text "약관 및 정책" flex=1 class=b1
+            MeChevron(size=16, color="push.t1")
           column height=1 background-color="push.line"
           MeCheckout(itemId="", plan="", open=true, disabled=false, label="구매 복원", testId="settings-restore", done=reload)
             row display="flex" align-items="center" gap=12 min-height=56
@@ -185,7 +199,6 @@ component MeSettingsScreen
           column height=1 background-color="push.line"
           link href=path("deleteAccount") display="flex" align-items="center" gap=12 min-height=56 testId="settings-delete"
             text "회원 탈퇴" flex=1 class=b1 color="push.red"
-            MeChevron(size=16, color="push.t3")
         if settings.business.length > 0
           column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label="사업자 정보" testId="settings-business"
             text "사업자 정보" color="push.t3" font-weight=700 class=c1

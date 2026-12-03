@@ -43,6 +43,9 @@ import {
   toneRowLabel,
 } from '../../domain/settings-copy'
 
+// What the settings writes show before their reply (screens/me/overlay.ts); `app.ts` joins it with the other features' overlays.
+export { meOverlay } from './overlay'
+
 const NOTIFY_ROWS: { key: NotifyKey; label: string; sub: string }[] = [
   { key: 'notifyDeadline', label: '마감 임박 공고', sub: '북마크한 공고 마감 3일 전' },
   { key: 'notifyOffer', label: '제안 받음', sub: '' },

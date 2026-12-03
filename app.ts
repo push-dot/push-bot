@@ -6,8 +6,7 @@ import { authSources } from './screens/auth/sources'
 import { botsOverlay, botsSources } from './screens/bots/sources'
 import { chatSources } from './screens/chat/sources'
 import { materialsSources } from './screens/materials/sources'
-import { meOverlay } from './screens/me/overlay'
-import { meSources } from './screens/me/sources'
+import { meOverlay, meSources } from './screens/me/sources'
 
 // Push: the notifications prompt, the APNs registration, and Expo's token exchange (data/push-devices).
 // Picked files are read to frame their upload (data/upload); uploads past 4 MiB and downloads for the share sheet

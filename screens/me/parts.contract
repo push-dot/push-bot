@@ -32,8 +32,9 @@ component MePage
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           children
 
-// The row-end arrow (fo-mobile Icon "chev": a 16 or 18 box, 2.2 stroke on a 24 grid, so about 0.09 em). The SF Symbol's regular
-// weight is about 0.115 em, heavier than fo's line, so it is drawn light.
+// The row-end arrow (fo-mobile Icon "chev": a 16 or 18 box, 2.2 stroke on a 24 grid, so 2.2/24 = 0.092 em, computed from fo's
+// SVG). `font-weight=300` is an estimate: the SF Symbol's regular weight was not measured, and the thin side is only the
+// direction fo's line points to. Confirm the weight on iOS.
 component MeChevron
   props
     size: number
