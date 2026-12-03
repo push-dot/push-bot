@@ -54,7 +54,7 @@ ORDER #240: #244,#247,#253,#302,#335,FILL
 
 ## Exact 수정
 
-`placeChildren` 이 인덱스 대신 이웃 서브뷰를 기준으로 넣어요(`insertSubview(_:aboveSubview:)`, `belowSubview:`, 첫 자식이면 `addSubview`). 자식끼리는 붙어 있고, 박스 레이어는 처음 넣은 자리(자식 아래)에 남아요. [`exact-fix.patch`](fill-covers-late-children/exact-fix.patch) 는 `db0da02` 에 `git apply` 로 적용돼요.
+`placeChildren` 이 인덱스 대신 이웃 서브뷰를 기준으로 넣어요(`insertSubview(_:aboveSubview:)`, `belowSubview:`, 첫 자식이면 `addSubview`). 자식끼리는 붙어 있고, 박스 레이어는 처음 넣은 자리(자식 아래)에 남아요. [`exact-fix.patch`](fill-covers-late-children/exact-fix.patch) 는 `db0da02` 에 `git apply` 로 적용돼요. 이 파일을 적용한 Exact로 재현 앱을 다시 빌드해 확인했어요. push-bot 스크린샷은 같은 로직에 로그를 더한 Exact 사본으로 찍었어요. Exact 자체 테스트(`host/apple` Swift 테스트)는 돌리지 않았어요.
 
 ```sh
 cd <exact 체크아웃>
