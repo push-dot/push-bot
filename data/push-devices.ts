@@ -36,6 +36,8 @@ export const createPushDevices = ({ api, store, exchange }: PushDevicesDeps) => 
     if (own !== signIn) return { token: '' }
     const old = saved()
     if (old && old !== token) await api.delete(deviceOf(old)).catch(() => undefined)
+    // A logout that stopped waiting on that DELETE named only the old token; the new one must not reach push-be after it.
+    if (own !== signIn) return { token: '' }
     posting = token
     try {
       await api.post<unknown>('me/devices', { body: { token, platform, app: PUSH_APP } })

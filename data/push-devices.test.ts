@@ -187,4 +187,22 @@ describe('push devices', () => {
     expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
     expect(await push.release(10)).toBeNull()
   })
+
+  test('a logout that stops waiting on the old row DELETE of a rotation posts no new row after it', async () => {
+    let land = () => {}
+    const deleted = new Promise<void>((resolve) => {
+      land = resolve
+    })
+    const { push, store, paths } = setup({ [PUSH_TOKEN_SECRET]: 'ExponentPushToken[old]' }, 201, async (call) => {
+      if (call.method === 'DELETE' && call.url.includes('old') && paths().length === 1) await deleted
+      return answer(201)(call)
+    })
+    const registered = push.register(apple('new'))
+    await Bun.sleep(0)
+    expect(await push.release(10)).toBe('ExponentPushToken[old]')
+    land()
+    expect(await registered).toEqual({ token: '' })
+    expect(paths()).toEqual(['DELETE /me/devices/ExponentPushToken%5Bold%5D', 'DELETE /me/devices/ExponentPushToken%5Bold%5D'])
+    expect(store.get(PUSH_TOKEN_SECRET)).toBeNull()
+  })
 })
