@@ -2,7 +2,7 @@ import { type ModelEdit, type SurfaceView, surfaceView } from '../a2ui/view'
 import { displayName } from '../docs'
 import { UPLOAD_COPY } from '../files'
 import { keepHangulWords } from '../text'
-import { type Block, keepBlockWords, type Line, plainLine, splitBotText } from './bot-text'
+import { type Block, keepBlockWords, type Line, plainLine, plainOf, splitBotText } from './bot-text'
 import { MS_PER_SECOND, STREAM_ERROR, UPLOAD_ERROR } from './constants'
 import type { Attachment, Awaiting, ChatItem, ChatState, RunNotice } from './types'
 
@@ -31,7 +31,10 @@ export type ChatRow = {
   card: SurfaceView[]
   /** A profile change this bot line can put back (`PROFILE_UPDATE_TOOL`). */
   undo: string
-  /** A name as fo-mobile shows it, without its extension (displayName): a file card's file, a user message's attachment chip. */
+  /**
+   * A name as fo-mobile shows it, without its extension (displayName): a file card's file, a user message's attachment
+   * chip. A bot answer's words without Markdown marks (plainOf), which VoiceOver reads for the bubble.
+   */
   label: string
 }
 
@@ -193,18 +196,19 @@ const row = (id: string, kind: RowKind, fields: Partial<ChatRow> = {}): ChatRow 
 // One entry per answer, holding its latest text only, so a streamed answer replaces its own entry frame by frame
 // instead of keeping every prefix; the 500 most recently drawn answers stay.
 const ANSWERS_KEPT = 500
-const BLOCKS = new Map<string, { text: string; blocks: Block[] }>()
-const drawnBlocks = (id: string, text: string) => {
+const BLOCKS = new Map<string, { text: string; blocks: Block[]; plain: string }>()
+const readAnswer = (text: string) => {
+  const blocks = splitBotText(text)
+  return { text, blocks: blocks.map(keepBlockWords), plain: plainOf(blocks) }
+}
+const drawnAnswer = (id: string, text: string) => {
   const hit = BLOCKS.get(id)
   BLOCKS.delete(id)
-  const entry = hit?.text === text ? hit : { text, blocks: splitBotText(text).map(keepBlockWords) }
+  const entry = hit?.text === text ? hit : readAnswer(text)
   BLOCKS.set(id, entry)
   if (BLOCKS.size > ANSWERS_KEPT) BLOCKS.delete(BLOCKS.keys().next().value as string)
-  return entry.blocks
+  return entry
 }
-
-/** How many answers' parsed blocks are kept (for tests: it must not grow while one answer streams). */
-export const keptAnswers = () => BLOCKS.size
 
 /** A row of plain text: `text` as written (read aloud, compared), `marked` as drawn. */
 export const textRow = (id: string, kind: RowKind, text: string): ChatRow => row(id, kind, { text, marked: plainLine(text) })
@@ -213,13 +217,16 @@ const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
   switch (item.type) {
     case 'user':
       return row(item.id, 'user', { text: item.text, marked: plainLine(item.text), label: (item.chips ?? []).map(displayName).join(', ') })
-    case 'agentText':
+    case 'agentText': {
+      const drawn = drawnAnswer(item.id, item.text)
       return row(item.id, 'bot', {
         text: item.text,
-        blocks: drawnBlocks(item.id, item.text),
+        blocks: drawn.blocks,
+        label: drawn.plain,
         sources: (item.sources ?? []).map((s) => ({ key: `${s.kind}-${s.id}`, title: keepHangulWords(displayName(s.title)), path: sourcePath(s) })),
         undo: item.undo ?? '',
       })
+    }
     case 'notice':
       return textRow(item.id, 'notice', noticeText(item.notice))
     case 'tool':
@@ -273,12 +280,13 @@ const creditsRefused = (items: readonly ChatItem[]) => {
   return last?.type === 'error' && USAGE_EXHAUSTED.has(last.code)
 }
 
-export const threadOf = (s: ChatState, now: number, edits: CardContext['edits'] = STILL.edits): ThreadView => {
+/** `queued`: messages wait to go after this run; a card's own send waits too (fo-mobile runSurfaceAction `busy`). */
+export const threadOf = (s: ChatState, now: number, edits: CardContext['edits'] = STILL.edits, queued = false): ThreadView => {
   const link = s.link
   const answerable = s.run.phase === 'awaiting' ? (s.run.surfaceId ?? '') : ''
   const newestResult = s.items.filter((x) => x.type === 'surface' && x.kind === 'result').at(-1)?.id ?? ''
   return {
-    rows: rowsOf(s.items, { edits, answerable, busy: s.run.phase === 'running', newestResult }),
+    rows: rowsOf(s.items, { edits, answerable, busy: s.run.phase === 'running' || queued, newestResult }),
     running: s.run.phase === 'running',
     ...statusOf(s),
     link: link.phase,

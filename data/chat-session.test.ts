@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { A2UI_VERSIONS } from '../domain/a2ui/constants'
-import { keepHangulWords, withoutJoiners } from '../domain/text'
+import { keepHangulWords, WORD_JOINER } from '../domain/text'
 import { rawFixture } from '../tests/a2ui-fixtures'
 import { fakeServer, json, memoryStore } from '../tests/fakes'
 import { createAttachmentStage } from './attachments'
@@ -180,8 +180,22 @@ describe('chat sessions', () => {
     void chats.thread('b1', 1)
     await Bun.sleep(0)
     const body = streams[0]?.body as { attachments: { id: string }[] } | undefined
-    expect(body?.attachments.map((a) => a.id)).toEqual(['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'd1'])
-    expect(sent.rows.find((r) => r.kind === 'user')?.label).toBe(['3', '4', '5', '6', '7', '8', '9', '10', '11'].map((n) => `공고 ${n}`).join(', '))
+    // The stage keeps the newest 10 (p3 to p12); the document takes one place, so the oldest staged (p3) goes, never the newest.
+    expect(body?.attachments.map((a) => a.id)).toEqual(['p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'p12', 'd1'])
+    expect(sent.rows.find((r) => r.kind === 'user')?.label).toBe(['4', '5', '6', '7', '8', '9', '10', '11', '12'].map((n) => `공고 ${n}`).join(', '))
+  })
+
+  test("a sign-in or sign-out drops what was staged, so the next account's send carries none of it (fo-mobile resetDrafts)", async () => {
+    const { chats, streams, stage } = setup(() => page([]))
+    stage.stage('b1', { kind: 'picked', id: 'file', title: PICKED.name, file: PICKED })
+    stage.stage('b2', { kind: 'document', id: 'd1', title: '이력서' })
+    chats.clearAll()
+    expect([stage.peek('b1'), stage.peek('b2')]).toEqual([[], []])
+    await chats.thread('b2', 0)
+    chats.send('b2', '봐 줘')
+    void chats.thread('b2', 1)
+    await Bun.sleep(0)
+    expect(streams[0]?.body).toEqual({ text: '봐 줘' })
   })
 
   test('a quick start with no document sends the intent alone, and a plain send carries neither', async () => {
@@ -727,11 +741,11 @@ describe('chat sessions', () => {
     // The hits are found through the word joiners, and the drawn line keeps its words whole across the hit edges.
     expect(marked.rows[0]?.marked.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스 공고'))
     expect(marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => p.text).join('')).toBe(keepHangulWords('토스는 토스트가 아니에요'))
-    expect(marked.rows[0]?.marked.parts.map((p) => [withoutJoiners(p.text), p.mark])).toEqual([
+    expect(marked.rows[0]?.marked.parts.map((p) => [p.text.replaceAll(WORD_JOINER, ''), p.mark])).toEqual([
       ['토스', 1],
       [' 공고', 0],
     ])
-    const parts = marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => [withoutJoiners(p.text), p.mark])
+    const parts = marked.rows[1]?.blocks[0]?.lines[0]?.parts.map((p) => [p.text.replaceAll(WORD_JOINER, ''), p.mark])
     expect(parts).toEqual([
       ['토스', 1],
       ['는 ', 0],
@@ -853,6 +867,16 @@ describe.each(A2UI_VERSIONS)('answering a %s card (fo-mobile answerSurface)', (v
     void chats.thread('b1', 2)
     await Bun.sleep(0)
     expect(streams.at(-1)).toMatchObject({ method: 'POST', body: { text: '다른 회사로 해 줘' } })
+  })
+
+  test("an answer lost to the network reopens the card with the lost-connection words, as fo-mobile's failRun does", async () => {
+    const { chats } = await waitingOn(() => {
+      throw new TypeError('Load failed')
+    })
+    chats.answer('b1', card.surfaceId, 'ready', [])
+    const v = (await chats.thread('b1', 2)) as ChatView
+    expect(v.answerable).toBe(card.surfaceId)
+    expect(v.rows.at(-1)).toMatchObject({ kind: 'notice', text: '작업 중 문제가 생겼어요. 연결이 끊겼어요. 다시 해 볼까요?' })
   })
 
   const held = () => {

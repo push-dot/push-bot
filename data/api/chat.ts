@@ -48,7 +48,3 @@ export const followRequest = (api: ApiClient, botId: string, after: number | nul
 }
 
 export const fetchBot = (api: ApiClient, botId: string) => api.get<BotDetail>(`bots/${encodeURIComponent(botId)}`)
-
-// fo-mobile convertDocumentProfile: a card's 지원용 프로필로 makes the application profile at once and answers its document.
-export const convertToProfile = (api: ApiClient, documentId: string) =>
-  api.post<{ documentId: string; jobId?: string }>(`documents/${encodeURIComponent(documentId)}/profile`, { body: {} })

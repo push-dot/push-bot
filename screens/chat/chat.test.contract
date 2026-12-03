@@ -186,6 +186,19 @@ test "a stop refused with 403 keeps the run and says it is someone else's"
   expect text "chat-action-error" == "다른 담당자가 시작한 작업이라 멈출 수 없어요"
   expect text "chat-status-text" == "생각 중"
 
+test "a card's 다시 저장하기 pressed twice before the first lands sends once, as fo-mobile runSurfaceAction does"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "result", "surfaceId": "00000000-0000-4000-8000-0000000051d0", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "components": [{"id": "root", "component": "Column", "children": ["document"]}, {"id": "document", "component": "PushDocument", "status": "failed", "title": "내 서류에 저장하지 못했어요. 네트워크를 확인해 주세요.", "name": "이력서_모아페이.pdf", "meta": "A4 2쪽", "actions": [{"id": "retry_save", "label": "다시 저장하기"}]}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "path": "/", "value": {}}}], "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "저장했어요", "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j2"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:03Z", "turn": "j2"} after 200
+  tap "a2ui-document-action-0"
+  tap "a2ui-document-action-0"
+  clock data
+  expect text "user-text-local-1" == "내 서⁠류⁠에 저⁠장⁠해 줘"
+  expect tree missing "queued-queued-1"
+
 test "a message sent while a run works waits in the queue, the run finishes, then it goes"
   at "/bots/b1"
   clock data
@@ -443,6 +456,14 @@ test "the new messages pill counts bot replies that came in while the reader was
   tap "composer-send"
   clock data
   clock +500
+  expect text "chat-new-pill-text" == "새 메시지 1개"
+  expect tree has "chat-lamp-new"
+  tap "Push Bot 프로필 보기, 새 메시지가 있어요"
+  clock data
+  clock settle
+  expect tree has "profile-name"
+  back
+  clock settle
   expect text "chat-new-pill-text" == "새 메시지 1개"
   tap "chat-new-pill"
   clock data
@@ -839,7 +860,13 @@ test "a send refused for spent credits shows fo-mobile's banner, lights the lamp
   expect tree has "title-me-plan"
   back
   clock data
+  clock settle
   expect disabled "composer"
+  // The lamp is drawn only: the header pill's name says it for VoiceOver.
+  tap "Push Bot 프로필 보기, 사용량을 모두 썼어요"
+  clock data
+  clock settle
+  expect tree has "profile-name"
 
 test "a plan raised after a refusal opens the composer again when the chat shows"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 599000, "creditsRefillAt": "2026-12-31T03:00:00Z", "paymentsEnabled": true}}
@@ -891,6 +918,12 @@ test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
   expect text "read-off-text-err-j1:1" == "내 자⁠료 읽⁠기⁠가 꺼⁠져 있⁠어⁠서 마⁠이 › 서⁠류⁠와 북⁠마⁠크 공⁠고⁠를 읽⁠을 수 없⁠어⁠요⁠. 서⁠류⁠를 직⁠접 첨⁠부⁠하⁠거⁠나⁠, 설⁠정⁠에⁠서 내 자⁠료 읽⁠기⁠를 켜 주⁠세⁠요⁠."
   expect text "read-off-attach-err-j1:1" == "서류 첨부"
   expect tree has "chat-lamp-error"
+  tap "Push Bot 프로필 보기, 확인할 일이 있어요"
+  clock data
+  clock settle
+  expect tree has "profile-name"
+  back
+  clock settle
   tap "read-off-settings-err-j1:1"
   clock data
   expect tree has "title-me-settings"
@@ -908,7 +941,8 @@ test "서류 첨부 in the read-off bubble opens 자료 고르기 for this chat"
 test "the header name opens the Bot profile, and going back finds the chat again"
   at "/bots/b1"
   clock data
-  tap "chat-name"
+  // No lamp: the name is the profile's alone.
+  tap "Push Bot 프로필 보기"
   clock data
   clock settle
   expect tree has "profile-name"

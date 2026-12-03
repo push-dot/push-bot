@@ -151,7 +151,7 @@ component BotBubble
     undo: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.label testId=`bot-${row.id}`
         // What a stream adds goes in this unpainted column, made with the bubble. On iOS a box with two corner radii
         // paints its fill as a layer of its own, and Exact (db0da02) places a child added after it under that layer,
         // so a streamed answer showed blank (docs/exact-issues/fill-covers-late-children.md).

@@ -216,6 +216,4 @@ export const COMPONENT_REGISTRY: { [T in CatalogType]: ComponentParser<T> } = {
   }),
 }
 
-export const CATALOG_TYPES = Object.keys(COMPONENT_REGISTRY) as CatalogType[]
-
 export const isCatalogType = (value: unknown): value is CatalogType => typeof value === 'string' && Object.hasOwn(COMPONENT_REGISTRY, value)

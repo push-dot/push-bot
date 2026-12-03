@@ -4,6 +4,7 @@ import { canSubmit, choiceState, respond, selectionPath, submitLabel } from './a
 import {
   A2UI_CONTAINER_TYPES,
   A2UI_FIT_EXAMPLES,
+  A2UI_ICON_NAMES,
   A2UI_ICON_SYMBOLS,
   A2UI_LOCAL_PATH,
   A2UI_MAX_DEPTH,
@@ -269,10 +270,14 @@ const buttonPress = (ctx: ViewContext, node: ButtonNode): PressView => {
   return local ? localPress(ctx, local) : IGNORE_PRESS
 }
 
+const iconName = (name: string) => A2UI_ICON_NAMES[name] ?? name
+
 /** A Button's accessible name: its content's words, image descriptions and icon names, as SwiftUI combines them. */
 const labelOf = (node: A2uiNode, model: DataModel) =>
   [...walk(node)]
-    .map((n) => (n.type === 'Text' ? str(n.text, model) : n.type === 'Image' ? str(n.description, model) : n.type === 'Icon' ? str(n.name, model) : ''))
+    .map((n) =>
+      n.type === 'Text' ? str(n.text, model) : n.type === 'Image' ? str(n.description, model) : n.type === 'Icon' ? iconName(str(n.name, model)) : '',
+    )
     .filter(Boolean)
     .join(' ')
 
@@ -317,6 +322,9 @@ const remote = (fields: Partial<MediaView> & { url: string }): MediaView[] =>
 const FIELD_TYPE: Record<string, string> = { longText: 'text', shortText: 'text', number: 'number', obscured: 'password' }
 
 const dateType = (date: boolean, time: boolean) => (date && time ? 'datetime-local' : time ? 'time' : 'date')
+
+// A date or time field with no label is still named for VoiceOver by what it asks for.
+const DATE_FIELD_NAMES = { date: '날짜', time: '시간', 'datetime-local': '날짜와 시간' } as const
 
 const optionView = (ctx: ViewContext, choice: PushChoiceNode, questionId: string, c: PushChoiceNode['questions'][number]['choices'][number]) => {
   const state = choiceState(choice, ctx.model)
@@ -389,7 +397,7 @@ const PAYLOADS: { [T in A2uiNodeType]: PayloadOf<T> } = {
   }),
   Icon: (n, ctx) => {
     const name = str(n.name, ctx.model)
-    return { media: [media({ description: name, symbol: `symbol:sf/${A2UI_ICON_SYMBOLS[name] ?? (name || A2UI_UNKNOWN_ICON)}` })] }
+    return { media: [media({ description: iconName(name), symbol: `symbol:sf/${A2UI_ICON_SYMBOLS[name] ?? (name || A2UI_UNKNOWN_ICON)}` })] }
   },
   Video: (n, ctx) => ({ media: remote({ url: str(n.url, ctx.model), poster: str(n.posterUrl, ctx.model) }) }),
   AudioPlayer: (n, ctx) => ({ media: remote({ url: str(n.url, ctx.model), description: str(n.description, ctx.model) }) }),
@@ -466,7 +474,7 @@ const PAYLOADS: { [T in A2uiNodeType]: PayloadOf<T> } = {
       field: [
         {
           label: str(n.label, ctx.model),
-          name: str(n.label, ctx.model),
+          name: str(n.label, ctx.model) || DATE_FIELD_NAMES[dateType(n.enableDate, n.enableTime)],
           value: typeof value === 'string' ? value : '',
           placeholder: '',
           type: dateType(n.enableDate, n.enableTime),

@@ -179,17 +179,19 @@ test("a button's name is its words, image descriptions and icon names, so an ico
   ]
   const frame = { type: 'a2ui', kind: 'result', surfaceId: 's', messages: [{ version: 'v0.9.1', updateComponents: { surfaceId: 's', components } }] }
   const labels = surfaceView(input('todo', cardOfFrame(frame))).nodes.flatMap((n) => n.button.map((b) => b.label))
-  expect(labels).toEqual(['share', keepHangulWords('로고 열기')])
+  expect(labels).toEqual(['공유', '로고 열기'].map(keepHangulWords))
 })
 
-test('a field is named by its label, else by its placeholder; a date field without a label has no name to fall back to', () => {
+test('a field is named by its label, else by its placeholder; a date or time field without a label by what it asks for', () => {
   const components = [
-    { id: 'root', component: 'Column', children: ['a', 'b', 'c'] },
+    { id: 'root', component: 'Column', children: ['a', 'b', 'c', 'd', 'e'] },
     { id: 'a', component: 'TextField', label: '회사', value: { path: '/a' } },
     { id: 'b', component: 'TextField', label: '', placeholder: '메모를 남겨 주세요', value: { path: '/b' } },
     { id: 'c', component: 'DateTimeInput', label: '', enableDate: true, value: { path: '/c' } },
+    { id: 'd', component: 'DateTimeInput', label: '', enableTime: true, value: { path: '/d' } },
+    { id: 'e', component: 'DateTimeInput', label: '면접일', enableDate: true, enableTime: true, value: { path: '/e' } },
   ]
   const frame = { type: 'a2ui', kind: 'result', surfaceId: 's', messages: [{ version: 'v0.9.1', updateComponents: { surfaceId: 's', components } }] }
   const names = surfaceView(input('todo', cardOfFrame(frame))).nodes.flatMap((n) => n.field.map((f) => f.name))
-  expect(names).toEqual(['회사', '메모를 남겨 주세요', ''].map(keepHangulWords))
+  expect(names).toEqual(['회사', '메모를 남겨 주세요', '날짜', '시간', '면접일'].map(keepHangulWords))
 })

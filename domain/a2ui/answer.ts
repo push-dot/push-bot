@@ -1,5 +1,5 @@
 import type { A2uiAnswerContext } from '../../data/api/contract/a2ui'
-import { A2UI_ANSWERABLE_KINDS, A2UI_MODEL_PATH, A2UI_SUBMIT_OPTION_ID } from './constants'
+import { A2UI_MODEL_PATH, A2UI_SUBMIT_OPTION_ID } from './constants'
 import { isBinding, isSelection, pathOf, readPointer, resolveBoolean, resolveStrings, writePointer } from './data-model'
 import { walk } from './parse'
 import type { A2uiSurface, ChoiceQuestion, DataModel, PushChoiceNode, Selection } from './types'
@@ -9,8 +9,6 @@ export type ChoiceState = { open: boolean; picked: string[]; selected: Selection
 export type ChoiceInput = { type: 'tap'; questionId: string; optionId: string } | { type: 'submit' } | { type: 'secondary' }
 
 export type ChoiceOutcome = { type: 'answer'; body: A2uiAnswerContext } | { type: 'select'; model: DataModel } | { type: 'ignore' }
-
-export type AnswerRequest = { method: 'POST'; path: string; body: A2uiAnswerContext }
 
 const IGNORE: ChoiceOutcome = { type: 'ignore' }
 
@@ -93,23 +91,11 @@ export const respond = (choice: PushChoiceNode, model: DataModel, interactive: b
   }
 }
 
-const settle = (choice: PushChoiceNode, model: DataModel, picked: readonly string[]) =>
-  writePointer(writePointer(model, pathOf(choice.open, A2UI_MODEL_PATH.open), false), pathOf(choice.picked, A2UI_MODEL_PATH.picked), [...picked])
-
-export const answeredModel = (choice: PushChoiceNode, model: DataModel, body: A2uiAnswerContext) => settle(choice, model, body.optionIds ?? [body.optionId])
-
-export const answeredByTextModel = (choice: PushChoiceNode, model: DataModel) => settle(choice, model, [])
-
-export const takesAnswer = (surface: A2uiSurface) => (A2UI_ANSWERABLE_KINDS as readonly string[]).includes(surface.kind)
-
 export const approvalPath = (botId: string, cardId: string) => `bots/${encodeURIComponent(botId)}/approvals/${encodeURIComponent(cardId)}`
 
 /** The approvals body as fo-mobile's answer builds it: the first id, and every id when there are more. */
 export const answerBody = (optionId: string, optionIds: readonly string[]): A2uiAnswerContext =>
   optionIds.length > 0 ? { optionId, optionIds: [...optionIds] } : { optionId }
-
-export const answerRequest = (botId: string, surface: A2uiSurface, body: A2uiAnswerContext): AnswerRequest | undefined =>
-  takesAnswer(surface) ? { method: 'POST', path: approvalPath(botId, surface.surfaceId), body } : undefined
 
 /** fo-mobile answeredPatch / reopenPatch: data model updates appended to a surface's messages. */
 export const withModel = (messages: readonly unknown[], surfaceId: string, values: Readonly<Record<string, unknown>>): unknown[] => {
