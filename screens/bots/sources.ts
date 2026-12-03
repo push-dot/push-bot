@@ -13,6 +13,7 @@ import { BOT_COLORS, paletteOf } from '../../domain/bots/palette'
 import { type AllowedSite, companyNames, type ProfileRow, profileGroups, toProfile } from '../../domain/bots/profile'
 import { type ScheduleDraft, scheduleBody, scheduleRow, scheduleSaveError } from '../../domain/bots/schedules'
 import { DomainError } from '../../domain/errors'
+import { keepHangulWords } from '../../domain/text'
 
 type NotificationRowWithLinks = ReturnType<typeof notificationRows>[number] & { appUrl: string; webUrl: string }
 const NOTIFICATION_LIMIT = 50
@@ -50,18 +51,12 @@ export const createBotSources = (services: Services, now: () => Date) => {
   const api = services.bots
   // A write sends the newest revision this app has seen for the Bot, like fo-mobile's latestRevision: queued writes do not conflict with each other.
   const revisions = new Map<string, number>()
-  // The home list last read: fo-mobile's search shows a message hit's mascot as done when its Bot's home row does (botShowsDone).
-  let shown: ReturnType<typeof toBots> = []
-  services.sessions.onSignInOrOut(() => {
-    revisions.clear()
-    shown = []
-  })
+  services.sessions.onSignInOrOut(() => revisions.clear())
 
   const bots = async () => {
     try {
       const list = await api.list()
       const all = toBots(list.data)
-      shown = all
       const view = homeView(all, now())
       const limit = list.limit ? limitCopy(list.limit) : null
       return {
@@ -100,22 +95,24 @@ export const createBotSources = (services: Services, now: () => Date) => {
     }
   }
 
-  const searchRows = (data: BotSearch) => ({
+  // `home` is the Bot list read with the search: fo-mobile shows a message hit's mascot as done when its Bot's home row
+  // does (botShowsDone), from the live list, so a Bot read since is not done.
+  const searchRows = (data: BotSearch, home: ReturnType<typeof toBots>) => ({
     bots: data.bots.flatMap((row) => {
       const bot = toBot(row)
-      return bot ? [{ row: botRow(bot, now()), line: row.line }] : []
+      return bot ? [{ row: botRow(bot, now()), line: keepHangulWords(row.line) }] : []
     }),
     messages: data.messages.flatMap((m) => {
       const at = dateOf(m.at)
       if (!at) return []
       const time = rowTime(at, now())
-      const bot = shown.find((b) => b.id === m.bot.id)
+      const bot = home.find((b) => b.id === m.bot.id)
       return [
         {
           botId: m.bot.id,
           messageId: m.messageId,
           name: m.bot.displayName,
-          snippet: m.snippet,
+          snippet: keepHangulWords(m.snippet),
           time,
           done: bot ? botRow(bot, now()).mascot === 'done' : false,
           ...paletteOf(m.bot.kind === 'push' ? 'push' : (m.bot.color ?? 'gray')),
@@ -130,8 +127,15 @@ export const createBotSources = (services: Services, now: () => Date) => {
     if (query === '')
       return { loaded: true, failed: false, botTitle: '', messageTitle: '', bots: [], messages: [] as ReturnType<typeof searchRows>['messages'], empty: false }
     try {
-      const data = await api.search(query)
-      const rows = searchRows(data)
+      // The list only colours the mascots: a list that fails leaves every hit not done instead of failing the search.
+      const [data, home] = await Promise.all([
+        api.search(query),
+        api.list().then(
+          (l) => toBots(l.data),
+          () => [],
+        ),
+      ])
+      const rows = searchRows(data, home)
       return {
         loaded: true,
         failed: false,
@@ -202,7 +206,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
         loaded: true,
         failed: false,
         id: bot.id,
-        name: bot.name,
+        name: keepHangulWords(bot.name),
         sub: posting?.title ?? '',
         push: bot.kind === 'push',
         hasPosting: posting !== null,
