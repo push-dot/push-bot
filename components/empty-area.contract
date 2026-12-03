@@ -1,0 +1,15 @@
+// fo-mobile EmptyArea (shared/components/empty-area.tsx): reads where it sits in the window and pads its top so what it holds
+// starts EMPTY_SCREEN_TOP (276) from the window's top (emptyAreaPadding), hidden until that first read.
+component EmptyArea
+  props
+    // The element id `frame` reads; each use needs its own, since tabs stay mounted side by side.
+    areaId: string
+    testId: string
+  slot
+  state top = -1
+  action fit(w: number, h: number)
+    let g = frame(areaId)
+    top = g.unavailable ? 0 : (276 - g.y > 0 ? 276 - g.y : 0)
+  view
+    column id=areaId resize=fit flex=1 display="flex" flex-direction="column" padding-top=(top < 0 ? 0 : top) opacity=(top < 0 ? 0 : 1) testId=testId
+      children

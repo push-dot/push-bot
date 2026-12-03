@@ -155,6 +155,32 @@ test "an empty and a failed notification list"
   clock settle
   expect tree has "notifications-empty"
 
+test "an empty notification list offers 알림 설정 while notifications are not allowed, as fo-mobile's NotificationsEmpty"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "limitFull": false, "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}]}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
+  answer source pushPermissionState with {"available": true, "state": "denied"}
+  clock data
+  tap "bell"
+  clock settle
+  expect tree has "notifications-empty"
+  expect text "notifications-settings" == "알림 설정"
+  tap "notifications-settings"
+  answer source pushPermissionState with {"available": true, "state": "granted"}
+  clock data
+  expect tree missing "notifications-settings"
+  expect tree has "notifications-empty"
+
+test "the first notification group sits 8 below the bar and the next 22 below the row above"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "limitFull": false, "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}]}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": [{"id": "n1", "group": "오늘", "groupStart": true, "title": "토스 Bot", "body": "작업을 마쳤어요", "time": "10분 전", "unread": false, "a11y": "토스 Bot", "targetKind": "route", "targetId": "", "path": "/bots/b1", "appUrl": "", "webUrl": ""}, {"id": "n2", "group": "이번 주", "groupStart": true, "title": "당근 Bot", "body": "새 공고를 찾았어요", "time": "어제", "unread": false, "a11y": "당근 Bot", "targetKind": "route", "targetId": "", "path": "/bots/b2", "appUrl": "", "webUrl": ""}]}
+  clock data
+  tap "bell"
+  clock settle
+  expect layout "notifications-group-n1" height <= 36
+  expect layout "notifications-group-n2" height >= 46
+
 test "deleting a Bot from its profile removes its home row, through the real data layer"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
