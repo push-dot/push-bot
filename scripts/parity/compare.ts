@@ -100,7 +100,30 @@ export const canonPb = (values: Record<string, Val>, extra: string[] = []) => {
       typeof border === 'string' && /^[\d.]+px\b/.test(border) ? Number.parseFloat(border) : new Raw(String(border instanceof Raw ? border.expr : border))
   // A bare line-height under 4 is a multiple of the font size, as in CSS.
   if (typeof out.lineHeight === 'number' && out.lineHeight < 4 && typeof out.fontSize === 'number') out.lineHeight *= out.fontSize
-  return out
+  // An element that sets `box-sizing="border-box"` already sizes like fo-mobile.
+  return values['box-sizing'] === 'border-box' ? out : outerSize(out)
+}
+
+// fo-mobile (React Native) sizes include padding and border; an Exact box is content-box, so its size excludes them.
+// The outer size is the push-bot value plus the element's own padding and border, which is what fo-mobile's value means.
+const WIDTHS = ['width', 'minWidth', 'maxWidth'] as const
+const HEIGHTS = ['height', 'minHeight'] as const
+
+const plus = (size: Val, extra: Val[], isMin = false): Val => {
+  if (size instanceof Raw || (isMin && size === 0)) return size // unread already; a zero minimum is no minimum in either box
+  if (extra.some((e) => e !== undefined && typeof e !== 'number')) return new Raw(`${show(size)} + (padding or border not a number)`)
+  const sum = (extra as number[]).reduce((a, b) => a + (b ?? 0), 0)
+  if (sum === 0) return size
+  if (typeof size === 'number') return size + sum
+  // shortcut: a percent or calc of the parent has no single number once padding is added, so it stays unjudged; judge it by hand.
+  return new Raw(`${show(size)} + ${sum}px`)
+}
+
+export const outerSize = (v: Record<string, Val>) => {
+  const border = v.borderWidth === undefined ? [] : [v.borderWidth, v.borderWidth]
+  for (const k of WIDTHS) if (v[k] !== undefined) v[k] = plus(v[k], [v.paddingLeft, v.paddingRight, ...border], k === 'minWidth')
+  for (const k of HEIGHTS) if (v[k] !== undefined) v[k] = plus(v[k], [v.paddingTop, v.paddingBottom, ...border], k === 'minHeight')
+  return v
 }
 
 const hex = (c: string) => {
