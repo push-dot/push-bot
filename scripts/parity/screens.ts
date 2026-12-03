@@ -431,7 +431,13 @@ export const SCREENS: Screen[] = [
         name: '로고 위 묶음',
         // A regular phone (compact is under 700 high); push-bot's page already sits below the safe area (top 0).
         fo: { file: 'src/screens/auth/sign-in-screen.tsx', style: 'hero', args: { insets: { top: 0 }, compact: false } },
-        pb: { file: 'screens/auth/gate.contract', find: 'testId="signed-out-hero"' },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="signed-out-hero"', when: { compact: false } },
+      },
+      {
+        name: '로고 위 묶음 (작은 폰)',
+        // A window under COMPACT_HEIGHT 700 (iPhone SE).
+        fo: { file: 'src/screens/auth/sign-in-screen.tsx', style: 'hero', args: { insets: { top: 0 }, compact: true } },
+        pb: { file: 'screens/auth/gate.contract', find: 'testId="signed-out-hero"', when: { compact: true } },
       },
       {
         name: '로고',

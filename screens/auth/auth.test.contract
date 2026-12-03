@@ -11,6 +11,16 @@ test "the start screen asks for a phone number, which must be complete before a 
   type "phone-input" "0151234567"
   expect disabled "send-code"
 
+test "a window under 700 high lifts the start logo to 48 and shrinks it to 104, as fo-mobile's compact sign-in"
+  size 375x667
+  expect layout "mascot-logo" height == 104 within 0.5
+  expect layout "signed-out-hero" y == 48 within 0.5
+
+test "a regular window keeps the start logo 148 high, 132 from the top"
+  size 393x852
+  expect layout "mascot-logo" height == 148 within 0.5
+  expect layout "signed-out-hero" y == 132 within 0.5
+
 test "a right code logs in a returning person, who goes straight to the tabs"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
