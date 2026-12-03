@@ -221,8 +221,10 @@ test "clearing the chat asks first and empties the thread"
   clock data
   expect text "user-m1" == "안녕"
   tap "chat-more"
+  clock settle
   tap "menu-clear"
   expect text "chat-clear-title" == "Push Bot과 나눈 대화를 지울까요?"
+  clock settle
   tap "chat-clear-confirm"
   clock data
   expect tree missing "user-m1"
@@ -234,7 +236,9 @@ test "find in chat counts matches and steps through them"
   at "/bots/b1"
   clock data
   tap "chat-more"
+  clock settle
   tap "menu-find"
+  clock settle
   type "find-input" "마감"
   clock data
   expect text "find-label" == "1/2"
@@ -281,8 +285,10 @@ test "a company Bot's menu deletes the Bot after asking, and leaves the chat"
   clock data
   tap "chat-more"
   expect tree missing "menu-clear"
+  clock settle
   tap "menu-delete"
   expect text "chat-delete-title" == "토스 Bot을 삭제할까요?"
+  clock settle
   tap "chat-delete-confirm"
   clock data
   clock settle
@@ -293,7 +299,9 @@ test "a clear the server refuses says to try later"
   at "/bots/b1"
   clock data
   tap "chat-more"
+  clock settle
   tap "menu-clear"
+  clock settle
   tap "chat-clear-confirm"
   clock data
   expect text "chat-action-error" == "잠시 뒤에 다시 해 주세요."
@@ -361,6 +369,7 @@ test "closing the sheet keeps the message, and the next send opens the sheet aga
   clock +1
   expect tree missing "consent-sheet"
   expect text "user-local-1" == "하나"
+  clock settle
   type "composer" "둘"
   tap "composer-send"
   clock data
@@ -684,6 +693,7 @@ test "the score sheet picks a document and the hub profile resolves to its id"
   clock settle
   expect text "qs-doc-name" == "허브 프로필"
   tap "qs-doc"
+  clock settle
   tap "qs-doc-d1"
   expect text "qs-doc-name" == "이력서"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
@@ -859,6 +869,7 @@ test "spent credits show the banner when the chat opens, and ULTRA offers credit
   clock data
   expect tree has "title-me-plan"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": null}}
+  clock settle
   tap "plan-credits"
   clock data
   clock settle

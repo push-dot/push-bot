@@ -73,7 +73,7 @@ data/
   files.ts              파일을 exactBodyTo 로 app:/cache/share 에 받기: 아티팩트, 올린 파일, 프로필 PDF, 문서 PDF
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
-scripts/                Exact 고정·갱신, 계약·토큰 동기화, check-late-children.ts(배경 레이어 아래로 늦게 붙는 자식 검사, docs/exact-issues)
+scripts/                Exact 고정·갱신, 계약·토큰 동기화, check-late-children.ts(배경 레이어 아래로 늦게 붙는 자식 검사, docs/exact-issues), 화면 테스트 settle 검사(settle-lint.ts)
   parity/               fo-mobile 과 디자인 일치 판정: 코드 값 비교 + 시뮬레이터에서 보이는지 점검 (docs/screens/parity)
 tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 ```
@@ -97,7 +97,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 2. `screens/<기능>/stack.contract` 의 `<기능>Screens` 에서 `if route == "<라우트>"` 로 그 화면을 그려요. 새 라우트면 같은 파일의 `owns<기능>` 목록에도 넣어요.
 3. 라우트가 아직 없으면 `app.contract` 의 `routes nav` 에서 자기 기능 탭 아래에 한 줄 더해요. 라우트(`chat`, `botProfile`, `newBot`, `companies`, `notifications`, `material`, `profileSection`, `plan`, `usage`, `memory`, `settings`)는 이미 있어요. 매개변수 이름은 `botId`, `kind`, `id`, `section` 만 루트가 넘겨요. 다른 매개변수가 필요하면 루트를 고치기 전에 먼저 알려 주세요.
 4. 서버 데이터가 필요하면 `data/api/<기능>.ts` 에 요청 함수를, 순수 로직은 `domain/<기능>.ts` (파일이 여럿이면 `domain/<기능>/` 폴더와 `index.ts`)에 두고 같은 이름의 `*.test.ts` 로 테스트해요. Contract가 부를 소스는 `screens/<기능>/sources.ts` 의 객체에 더해요. 소스는 `servicesFor(store)` 로 데이터 함수를 부르기만 해요. `app.ts` 는 고치지 않아요. 단, 쓰기를 답보다 먼저 보여 주려면 `screens/<기능>/sources.ts` 가 `<기능>Overlay` 를 내보내고 `app.ts` 의 `overlay` 가 그것을 이어요(Exact 는 `app.ts` 의 `overlay` 만 읽어요). 기능이 둘 이상 overlay 를 가지면 `app.ts` 에서 source 별로 나눠 불러요.
-5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun scripts/exact.ts test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요. 화면 테스트 파일은 첫 줄에 `fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"` 를 두어요. `answer fetch` 로 답하지 않은 요청이 실제 네트워크로 나가 부하에 따라 늦게 답하거나 `unarranged` 로 흔들리지 않게, 답이 없는 요청은 늘 같은 거절로 끝나요(`answer fetch` 로 답한 요청은 그대로 답을 받아요). 응답이 아직 오지 않은 상태(로딩)를 보려면 `answer fetch … after 5000` 으로 늦게 오는 답을 줘요.
+5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun scripts/exact.ts test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요. 화면 테스트 파일은 첫 줄에 `fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"` 를 두어요. `answer fetch` 로 답하지 않은 요청이 실제 네트워크로 나가 부하에 따라 늦게 답하거나 `unarranged` 로 흔들리지 않게, 답이 없는 요청은 늘 같은 거절로 끝나요(`answer fetch` 로 답한 요청은 그대로 답을 받아요). 응답이 아직 오지 않은 상태(로딩)를 보려면 `answer fetch … after 5000` 으로 늦게 오는 답을 줘요. 시트·메뉴·알림·라우트를 여는 탭(`*-more`, `menu-*`, `contextmenu` 롱프레스 등) 바로 뒤에 `clock settle`(또는 `clock +300` 이상) 없이 다음 `tap`·`type` 을 두면 부하에서 '화면 밖'·'전환 중'으로 흔들려요. `clock data` 는 답만 넣고 움직임을 끝내지 않아요. `bun run check` 의 `scripts/settle-lint.test.ts` 가 이 실수를 막아요(열기 탭 목록은 `scripts/settle-lint.ts` 의 `OPENERS`).
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
 로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}` 로 입장 상태를 정해요(세 필드가 모두 필요해요).

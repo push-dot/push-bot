@@ -70,8 +70,10 @@ test "a memory is opened, fixed and saved; clearing all asks first"
   tap "memory-save"
   clock data
   expect tree missing "memory-input"
+  clock settle
   tap "memories-clear"
   expect tree has "memories-clear-confirm"
+  clock settle
   tap "memories-clear-confirm"
   clock data
 
@@ -115,6 +117,7 @@ test "settings: notification switch, terms and logout back to the login gate"
   expect tree has "notify-notifyAiDone"
   expect tree has "settings-legal"
   tap "settings-logout"
+  clock settle
   tap "logout-confirm"
   clock data
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
@@ -138,6 +141,7 @@ test "delete: sends a code, then deletes only after the code and a confirm"
   type "delete-code" "123456"
   expect enabled "delete-submit"
   tap "delete-submit"
+  clock settle
   tap "delete-confirm"
   clock data
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
@@ -157,6 +161,7 @@ test "delete: a refused delete keeps the page and says why"
   clock data
   type "delete-code" "123456"
   tap "delete-submit"
+  clock settle
   tap "delete-confirm"
   clock data
   expect tree has "delete-error"
@@ -307,6 +312,7 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
   clock data
   expect text "profile-export-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
   answer source saveFile with {"ok": true, "path": "app:/cache/share/1/김푸시.pdf", "name": "김푸시.pdf", "errorTitle": "", "errorBody": ""}
+  clock settle
   tap "profile-export"
   clock data
   expect tree missing "profile-export-error"

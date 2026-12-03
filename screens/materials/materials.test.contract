@@ -235,6 +235,7 @@ test "a link is added from its sheet with the kind guessed from its address"
   clock data
   clock settle
   tap "add-material"
+  clock settle
   tap "add-link"
   clock settle
   expect disabled "link-submit"
@@ -257,6 +258,7 @@ test "a refused link keeps the sheet and says why"
   clock data
   clock settle
   tap "add-material"
+  clock settle
   tap "add-link"
   clock settle
   type "link-url" "seojun.dev"

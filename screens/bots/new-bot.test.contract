@@ -79,6 +79,7 @@ test "hitting the Bot limit shows the plans, then deleting a Bot makes room"
   tap "new-create"
   clock data
   expect text "limit-title" == "Bot을 3개까지 만들 수 있어요"
+  clock settle
   tap "limit-organize"
   expect tree has "limit-delete-b1"
   tap "limit-delete-b1"
