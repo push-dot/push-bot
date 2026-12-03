@@ -62,7 +62,8 @@ G1이 "안 됨"이면 채팅 송신 방식을 바꿔요.
 - [ ] `push.bot.ultra.monthly` (자동 갱신 구독, 월간)
 - [ ] `push.bot.credits.topup` (소모성 충전)
 - [ ] App Store Server Notifications URL (push-be 쪽 엔드포인트)
-- [ ] push-be `APPLE_BUNDLE_IDS` 에 `app.push.bot` 추가
+- [ ] push-be #489 머지(`APPLE_BOT_BUNDLE_ID=app.push.bot`, `IAP_BOT_PRODUCT_*`), App Store Server Notifications가 push-bot 번들도 받는지 확인
+- [ ] 샌드박스 구매: 나 > 플랜에서 ULTRA로 업그레이드 → 플랜이 ULTRA로 바뀌는지, 크레딧 구매 → 사용량이 늘어나는지, 다른 기기에서 구매 복원
 
 ## 7. 제출 직전
 

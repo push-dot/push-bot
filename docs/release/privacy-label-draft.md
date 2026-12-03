@@ -17,7 +17,7 @@ App Store Connect "앱 개인정보 보호" 칸에 옮겨 적을 초안이에요
 | 사용자 콘텐츠 > 파일 | 업로드한 서류, 첨부 파일 | 자료함, 첨부 (`documents`, `conversation_attachments`, `material_bin`) | 예 | 앱 기능 |
 | 사용자 콘텐츠 > 기타 | 저장한 링크, Bot 기억, 예약 | 자료함 링크, 나 > 기억, Bot 예약 (`me/links`, `user_memories`, `bot_schedules`) | 예 | 앱 기능 |
 | 사용 데이터 > 상호작용 | 사용량(크레딧, AI 사용량) | 나 > 사용량 (`ai_usage`) | 예 | 앱 기능, 요금 계산 |
-| 구매 | 구독 기록 | 플랜 (`iap_subscriptions`). 구매 기능 PR 머지 뒤 추가 | 예 | 앱 기능 |
+| 구매 | 구매 기록 | 플랜 구독과 크레딧 구매. 앱이 App Store 거래(signedTransaction)를 `POST billing/iap/verify` 로 보내고 서버가 `iap_subscriptions` 에 남겨요 | 예 | 앱 기능 |
 | 식별자 > 기기 ID | 푸시 토큰 | 알림 등록 (`user_devices`). 알림 PR 머지 뒤 추가 | 예 | 알림 발송 |
 
 ## 수집하지 않는 데이터
@@ -39,6 +39,6 @@ App Store Connect "앱 개인정보 보호" 칸에 옮겨 적을 초안이에요
 
 1. AI 업체와 검색 업체에 보내는 내용을 "제3자와 공유"로 적을지 결정. 법무 확인 필요.
 2. Exact가 기본으로 모으는 진단 데이터가 있는지 Exact 문서의 Apple 개인정보 매니페스트 절과 실제 빌드의 `PrivacyInfo.xcprivacy`를 대조.
-3. 구독 기록과 푸시 토큰 행은 해당 기능 PR이 머지된 뒤에 추가.
+3. 푸시 토큰 행은 알림 PR이 머지된 뒤에 추가.
 4. 사용자 ID 행이 계정 식별자로만 쓰이는지, 분석용으로 따로 보내지 않는지 확인.
 5. 개인정보 처리방침 URL을 https로 준비. 앱 안의 약관 문서만으로는 App Store 칸을 채울 수 없어요.

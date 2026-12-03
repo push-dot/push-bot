@@ -51,6 +51,17 @@ const coreEnv = {
   INTERNAL_API_SECRET,
   QUEUE_BACKEND: 'postgres',
   BOT_STAFF_PHONES: process.env.BOT_STAFF_PHONES ?? '',
+  // wrangler.jsonc's store values (push-be #489) with payments open, so POST billing/iap/verify reaches the App Store
+  // check. No App Store key is set: a signedTransaction fails its signature before any call to Apple.
+  PAYMENTS_ENABLED: '1',
+  APPLE_BUNDLE_ID: 'app.push.mobile',
+  APPLE_BOT_BUNDLE_ID: 'app.push.bot',
+  IAP_PRODUCT_PRO: 'push.pro.monthly',
+  IAP_PRODUCT_ULTRA: 'push.ultra.monthly',
+  IAP_PRODUCT_TOPUP: 'push.credits.topup',
+  IAP_BOT_PRODUCT_PRO: 'push.bot.pro.monthly',
+  IAP_BOT_PRODUCT_ULTRA: 'push.bot.ultra.monthly',
+  IAP_BOT_PRODUCT_TOPUP: 'push.bot.credits.topup',
 }
 const coreDeps = {
   query: pg.query,

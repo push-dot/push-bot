@@ -1,6 +1,8 @@
 import type { Result, Sources } from '../../app.contract.d.ts'
 import type { NotifyKey } from '../../data/api/me'
+import { fakeBuy, settle, settleQuietly } from '../../data/purchases-runtime'
 import { servicesFor } from '../../data/runtime'
+import { BILLING_COPY, deferredNotice, paymentsOpen, planView } from '../../domain/billing'
 import { DomainError } from '../../domain/errors'
 import {
   ACCESS_MODES,
@@ -49,12 +51,6 @@ const NOTIFY_ROWS: { key: NotifyKey; label: string; sub: string }[] = [
   { key: 'notifyApplicationStage', label: '지원 상태 변경', sub: '' },
 ]
 
-const PLANS = [
-  { key: 'ULTRA', price: '$100 / 월', features: ['PRO의 4배 사용량', '역량 보완 프로젝트 무제한'] },
-  { key: 'PRO', price: '$30 / 월', features: ['FREE의 15배 사용량'] },
-  { key: 'FREE', price: '무료', features: ['기본 사용량'] },
-]
-
 const initialOf = (name: string) => [...name][0] ?? ''
 
 const attempt = async <T>(work: () => Promise<T>) => {
@@ -101,6 +97,7 @@ export const meSources = {
   meSetTalk: ([key, value], store) => write(() => meOf(store).updateSettings({ [key]: value })),
 
   meBilling: async (_args, store): Promise<Result<'meBilling'>> => {
+    await settleQuietly(store)
     const b = await meOf(store).billing()
     const percent = usagePercent(b.spentMicroCredits, b.monthlyMicroCredits)
     return {
@@ -110,14 +107,28 @@ export const meSources = {
       percentText: percentText(Math.max(percent, 0)),
       planLine: usagePlanText(b.plan ?? 'FREE'),
       refill: refillText(monthDayText(b.creditsRefillAt)),
+      open: paymentsOpen(b),
       bots: usageByBot(b).map((u) => ({ name: u.name, percent: percentText(u.percent) })),
     }
   },
   mePlans: async (_args, store): Promise<Result<'mePlans'>> => {
-    const current = (await meOf(store).billing()).plan ?? 'FREE'
-    return {
-      header: '플랜마다\n쓸 수 있는 양이 달라요',
-      cards: PLANS.map((p) => ({ ...p, current: p.key === current, badge: p.key === current ? '지금 쓰는 중' : p.key === 'ULTRA' ? '추천' : '' })),
+    await settleQuietly(store)
+    return planView(await meOf(store).billing())
+  },
+  meFakeBuy: async ([itemId]) => {
+    try {
+      await fakeBuy(itemId)
+      return OK
+    } catch {
+      return { ok: false, error: BILLING_COPY.failed }
+    }
+  },
+  meSettle: async ([restore, itemId, plan], store) => {
+    try {
+      const r = await settle(store, restore)
+      return { ok: r.ok, error: r.error, notice: r.ok ? deferredNotice(itemId, plan) : '' }
+    } catch {
+      return { ok: false, error: BILLING_COPY.failed, notice: '' }
     }
   },
 

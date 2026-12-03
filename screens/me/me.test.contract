@@ -1,7 +1,7 @@
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "이번 달 사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
-answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "bots": [{"name": "이력서 Bot", "percent": "30%"}]}
-answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "cards": [{"key": "PRO", "price": "$30 / 월", "badge": "지금 쓰는 중", "current": true, "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "features": ["기본 사용량"]}]}
+answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "percent": "30%"}]}
+answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "cards": [{"key": "ULTRA", "price": "$100 / 월", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"]}, {"key": "PRO", "price": "$30 / 월", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금"}, {"id": "m2", "text": "스타트업 선호", "ago": "어제"}]}
 answer source meEditMemory with {"ok": true, "error": ""}
 answer source meRemoveMemory with {"ok": true, "error": ""}
@@ -43,7 +43,7 @@ test "usage shows the percent, the bar and the per-Bot split"
   expect text "usage-bot-0" == "이력서 Bot30%"
   expect text "usage-refill" == "12월 5일에 다시 채워져요."
 
-test "the plan page only shows the plans and marks the current one"
+test "the plan page marks the current plan and offers ULTRA"
   tap "tab-me"
   clock data
   tap "me-plan"
@@ -51,7 +51,8 @@ test "the plan page only shows the plans and marks the current one"
   clock data
   expect text "title-me-plan" == "플랜"
   expect text "plan-badge-PRO" == "지금 쓰는 중"
-  expect tree missing "plan-buy"
+  expect text "plan-upgrade" == "ULTRA로 업그레이드"
+  expect disabled "plan-PRO"
 
 test "a memory is opened, fixed and saved; clearing all asks first"
   tap "tab-me"
@@ -252,7 +253,7 @@ test "usage: a failed read says so and retries"
   clock settle
   clock data
   expect tree has "usage-failed"
-  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "bots": [{"name": "이력서 Bot", "percent": "30%"}]}
+  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "percent": "30%"}]}
   clock data
   expect text "usage-percent" == "42%"
 
@@ -264,7 +265,7 @@ test "plan: a failed read says so and retries"
   clock settle
   clock data
   expect tree has "plan-failed"
-  answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "cards": [{"key": "PRO", "price": "$30 / 월", "badge": "지금 쓰는 중", "current": true, "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "features": ["기본 사용량"]}]}
+  answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "cards": [{"key": "ULTRA", "price": "$100 / 월", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"]}, {"key": "PRO", "price": "$30 / 월", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
   clock data
   expect tree has "plan-PRO"
 

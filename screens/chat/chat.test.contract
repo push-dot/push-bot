@@ -829,7 +829,7 @@ test "a plan raised after a refusal opens the composer again when the chat shows
   expect enabled "composer"
   expect tree missing "chat-credit-banner"
 
-test "spent credits show the banner when the chat opens, and ULTRA offers credits that open the plan screen"
+test "spent credits show the banner when the chat opens, and ULTRA offers credits that open the plan screen to buy them"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 600000, "spentMicroCredits": 600000, "creditsRefillAt": "2026-12-31T03:00:00Z"}}
   at "/bots/b1"
   clock data
@@ -839,6 +839,12 @@ test "spent credits show the banner when the chat opens, and ULTRA offers credit
   tap "chat-credit-action"
   clock data
   expect tree has "title-me-plan"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": null}}
+  tap "plan-credits"
+  clock data
+  clock settle
+  expect sent meFakeBuy.0 == "push.bot.credits.topup"
+  expect text "plan-credits-alert-text" == ""
 
 test "closed payments show the banner without a button"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 700000, "paymentsEnabled": false}}

@@ -12,8 +12,10 @@ import { createMaterialsApi } from '../../data/api/materials'
 import { createQuickStartApi } from '../../data/api/quick-start'
 import { createApplicationsFeed } from '../../data/applications-feed'
 import { createMaterialsFeed } from '../../data/materials-feed'
+import { createFakeStore, createSettler } from '../../data/purchases'
 import { loadMentionGroups } from '../../data/quick-start'
 import { createServices } from '../../data/services'
+import { BILLING_COPY, PRODUCTS, planView } from '../../domain/billing'
 import { parseData, restoreTurns } from '../../domain/chat'
 import { DomainError } from '../../domain/errors'
 import { memoryStore } from '../../tests/fakes'
@@ -255,7 +257,34 @@ await step('GET me/consents', at('data/api/me.ts', 'consents:'), () => me.consen
 await step('PUT me/consents/terms (marketing)', at('data/api/me.ts', 'updateMarketing:'), () => me.updateMarketing(true))
 await step('GET me/memories', at('data/api/me.ts', 'memories:'), async () => check(Array.isArray(await me.memories()), 'not a list'))
 await step('DELETE me/memories', at('data/api/me.ts', 'clearMemories:'), () => me.clearMemories())
-await step('GET billing', at('data/api/me.ts', 'billing:'), () => me.billing())
+await step('GET billing (sourceBundleId, paymentsEnabled)', at('domain/billing.ts', 'export const planView'), async () => {
+  const billing = await me.billing()
+  check('sourceBundleId' in billing, 'no sourceBundleId: push-be #489 is not in this server')
+  check(billing.paymentsEnabled === true, `paymentsEnabled ${billing.paymentsEnabled}`)
+  check(planView(billing).footer === 'upgrade', `footer ${planView(billing).footer}`)
+})
+
+// 앱 내 구매: without a sandbox App Store transaction push-be can only refuse, so these check the refusals' contract.
+await step('POST billing/iap/verify refuses an unsigned transaction', at('data/api/me.ts', 'verifyPurchase:'), async () => {
+  const error = await me.verifyPurchase({ platform: 'APP_STORE', productId: PRODUCTS.PRO, signedTransaction: 'not.a.jws' }).then(
+    () => null,
+    (e: unknown) => e,
+  )
+  check(error instanceof DomainError, `answered ${JSON.stringify(error)}`)
+  const failure = (error as DomainError).failure
+  check(failure.status === 400 && failure.code === 'VALIDATION_ERROR', `${failure.status} ${failure.code}`)
+})
+await step("POST billing/iap/verify refuses another app's product id", at('data/api/me.ts', 'verifyPurchase:'), async () => {
+  const error = await me.verifyPurchase({ platform: 'APP_STORE', productId: 'push.bot.unknown', signedTransaction: 'not.a.jws' }).catch((e: unknown) => e)
+  check(error instanceof DomainError && error.failure.status === 400 && error.failure.details?.field === 'productId', `got ${String(error)}`)
+})
+await step('settle: a refused purchase stays unfinished and says it failed', at('data/purchases.ts', 'export const createSettler'), async () => {
+  const fake = createFakeStore()
+  fake.buy(PRODUCTS.TOPUP)
+  const settled = await createSettler(me.verifyPurchase)(fake.store, false)
+  check(!settled.ok && settled.error === BILLING_COPY.failed, JSON.stringify(settled))
+  check((await fake.store.unfinished()).length === 1, 'the refused purchase was finished')
+})
 await step('GET me/contact', at('data/api/me.ts', 'const phone ='), async () => check((await me.phone()) !== '', 'no phone'))
 await step('GET me/bot-access/invites', at('data/api/me.ts', 'invites:'), () => me.invites())
 await step('POST me/bot-access/invites', at('data/api/me.ts', 'createInvite:'), async () => {

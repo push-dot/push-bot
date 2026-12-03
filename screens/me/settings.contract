@@ -5,6 +5,7 @@ use c2 from "../../theme/tokens.contract"
 use radiusCard from "../../theme/tokens.contract"
 use MePage, MeGroup, MeTitle, MeNote, MePick from "./parts.contract"
 use MeOption, Reply, MarketingReply from "./shapes.contract"
+use MeCheckout from "./billing.contract"
 
 shape MeNotify
   key: string
@@ -132,6 +133,10 @@ component MeSettingsScreen
           column height=1 background-color="push.line"
           link href=path("terms", "termsOfService") display="flex" align-items="center" gap=12 min-height=56 testId="settings-legal"
             text "약관 및 정책" flex=1 class=b1
+          column height=1 background-color="push.line"
+          MeCheckout(itemId="", plan="", open=true, disabled=false, label="구매 복원", testId="settings-restore", done=reload)
+            row display="flex" align-items="center" gap=12 min-height=56
+              text "구매 복원" flex=1 class=b1 color="push.t1"
           column height=1 background-color="push.line"
           button press=askLogout display="flex" align-items="center" gap=12 min-height=56 testId="settings-logout"
             text "로그아웃" flex=1 class=b1 color="push.red" text-align="left"
