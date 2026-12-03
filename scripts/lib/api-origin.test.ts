@@ -4,6 +4,7 @@ import { originEnv, STAGING_ORIGIN } from './api-origin'
 test('a development build that names no server gets staging', () => {
   expect(originEnv(['test', 'web'], {}, []).PUSH_BOT_API_ORIGIN).toBe(STAGING_ORIGIN)
   expect(originEnv(['ios', '--run'], {}, ['OTHER=1']).PUSH_BOT_API_ORIGIN).toBe(STAGING_ORIGIN)
+  expect(originEnv(['share'], {}, []).PUSH_BOT_API_ORIGIN).toBe(STAGING_ORIGIN)
 })
 
 test('a server named in the environment, .env.local or .env is left for Exact to read', () => {
@@ -12,7 +13,15 @@ test('a server named in the environment, .env.local or .env is left for Exact to
 })
 
 test('a release build that names no server is refused, never sent to staging', () => {
-  for (const args of [['ios', '--device', '--release'], ['ios', '--archive'], ['android', '--bundle'], ['deploy', '--yes'], ['push'], ['release']]) {
+  for (const args of [
+    ['ios', '--device', '--release'],
+    ['ios', '--archive'],
+    ['android', '--bundle'],
+    ['mac', '--appstore'],
+    ['deploy', '--yes'],
+    ['push'],
+    ['release'],
+  ]) {
     expect(() => originEnv(args, {}, ['PUSH_BOT_API_ORIGIN=\n'])).toThrow('PUSH_BOT_API_ORIGIN is not set')
   }
 })
