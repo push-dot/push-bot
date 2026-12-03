@@ -245,3 +245,11 @@ test "a result card's 지원용 프로필로 makes the profile at once and opens
   clock settle
   expect sent chatConvert.0 == "d2"
   expect tree has "material-sheet"
+
+test "bubbles stop at fo-mobile's outer widths on a 393-point screen: 82% of the lane + 30 for mine, 88% for the Bot's"
+  size 393x852
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이번 주에 마감되는 백엔드 공고를 모두 찾아서 경력 요건과 기술 스택이 내 이력서와 얼마나 맞는지 하나씩 비교해 줘", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "이번 주에 마감되는 백엔드 공고는 세 곳이에요. 경력 요건과 기술 스택을 이력서와 하나씩 비교해 볼게요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect layout "user-m1" width == 319.5 within 0.5
+  expect layout "bot-t1:1" width == 310.6 within 0.5

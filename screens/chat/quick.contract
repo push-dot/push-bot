@@ -44,7 +44,7 @@ component QsRow
     on: bool
     press: action
   view
-    button press=press role=(layout == "reply" ? "button" : layout == "status" ? "checkbox" : "radio") aria-checked=on testId=`qs-item-${item.id}` display="flex" flex-direction="row" align-items=(item.body != "" ? "flex-start" : "center") gap=12 min-height=(layout == "status" ? 56 : 58) padding=(item.body != "" ? "12px 0" : "0") text-align="left"
+    button press=press role=(layout == "reply" ? "button" : layout == "status" ? "checkbox" : "radio") aria-checked=on testId=`qs-item-${item.id}` display="flex" flex-direction="row" align-items=(item.body != "" ? "flex-start" : "center") gap=12 min-height=(layout == "status" ? 56 : 58) padding=(item.body != "" ? "12px 0" : "0") box-sizing="border-box" text-align="left"
       if item.mark != ""
         column width=(layout == "status" ? 40 : 44) height=(layout == "status" ? 40 : 44) flex-shrink=0 border-radius=(layout == "reply" or layout == "pick" and item.over == "" ? 22 : 8) align-items="center" justify-content="center" background-color=item.color
           text item.mark class=b1 font-weight=800 color="push.onFill"
@@ -216,14 +216,14 @@ component QuickStartSheet
                     text "추가" class=b2 font-weight=700
               row align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2"
                 text "적합도 7점 이상인 공고만 보여 드려요" class=b2 flex=1
-                button press=flipOption role="switch" aria-checked=option aria-label="적합도 7점 이상인 공고만" testId="qs-option" width=51 height=31 border-radius=16 background-color=(option ? "push.green" : "push.fill2") display="flex" flex-direction="row" align-items="center" justify-content=(option ? "flex-end" : "flex-start") padding=2
+                button press=flipOption role="switch" aria-checked=option aria-label="적합도 7점 이상인 공고만" testId="qs-option" width=51 height=31 box-sizing="border-box" border-radius=16 background-color=(option ? "push.green" : "push.fill2") display="flex" flex-direction="row" align-items="center" justify-content=(option ? "flex-end" : "flex-start") padding=2
                   column width=27 height=27 border-radius=14 background-color="push.onFill"
             if q.layout == "calendar"
               column padding="4px 16px" class=radiusCard background-color="push.bg2" testId="qs-week"
                 text `이번 주 ${q.items.length}건` class=c1 font-weight=700 color="push.t3" padding="8px 0"
               row flex-wrap="wrap" gap=8
                 for t, n in tasks key=t
-                  button press=setTask(n) role="radio" aria-checked=(n == task) testId=`qs-task-${n}` height=48 padding="0 20px" class=radiusPill background-color=(n == task ? "push.acSoft" : "push.bg2") border=(n == task ? "1.5px solid push.ac" : "1.5px solid transparent")
+                  button press=setTask(n) role="radio" aria-checked=(n == task) testId=`qs-task-${n}` height=48 padding="0 18.5px" box-sizing="border-box" class=radiusPill background-color=(n == task ? "push.acSoft" : "push.bg2") border=(n == task ? "1.5px solid push.ac" : "1.5px solid transparent")
                     text t class=b1 font-weight=600
             if q.docLabel != "" and q.layout == "pick"
               button press=togglePickingDoc testId="qs-doc" aria-label=`${q.docLabel} ${docName}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"

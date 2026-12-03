@@ -25,7 +25,7 @@ component PickToggleRow
     picked: bool
     toggle: action
   view
-    button press=toggle role="checkbox" aria-checked=picked aria-label=r.title testId=`pick-${r.id}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=68 padding="10px 16px 10px 20px" text-align="left"
+    button press=toggle role="checkbox" aria-checked=picked aria-label=r.title testId=`pick-${r.id}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=68 padding="10px 16px 10px 20px" box-sizing="border-box" text-align="left"
       column flex=1 min-width=0 gap=2
         text r.title class=b1 font-weight=600 line-height="21px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
         text r.meta class=c1 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
@@ -40,7 +40,7 @@ component PickNavRow
     disabled: bool
     id: string
   view
-    button press=go disabled=disabled aria-label=label testId=id display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 padding="10px 16px 10px 20px" text-align="left"
+    button press=go disabled=disabled aria-label=label testId=id display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 padding="10px 16px 10px 20px" box-sizing="border-box" text-align="left"
       text label class=b1 font-weight=600 line-height="21px" flex=1
       image "symbol:forward-chevron" width=16 height=16 color="push.t3" aria-hidden=true
 

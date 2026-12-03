@@ -122,8 +122,9 @@ component UserBubble
     current: bool
   view
     // fo-mobile userBubbleMax: 82% of the lane plus the bubble's 30 of padding (BUBBLE_RATIO.user, BUBBLE_CHROME.user).
+    // RN boxes are border-box, so the bubbles here are too: the max is the outer width, padding inside (393pt: 319.5).
     row justify-content="flex-end" testId=`row-${row.id}`
-      column max-width="calc(82% + 30px)" padding="11px 15px" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`user-${row.id}`
+      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
         // Unpainted, made with the bubble: on iOS a two-radius fill covers children added after it (see BotBubble).
         column
           if row.marked.parts.length > 0
@@ -146,7 +147,7 @@ component BotBubble
     undo: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.text testId=`bot-${row.id}`
         // What a stream adds goes in this unpainted column, made with the bubble. On iOS a box with two corner radii
         // paints its fill as a layer of its own, and Exact (db0da02) places a child added after it under that layer,
         // so a streamed answer showed blank (docs/exact-issues/fill-covers-late-children.md).
@@ -170,7 +171,7 @@ component NoticeBubble
     live: bool
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      text row.text max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
+      text row.text max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
 
 // fo-mobile ReadOff (FILES_READ_OFF): the Bot bubble's line over 서류 첨부 and 설정 열기, small secondary buttons on bg.
 // 서류 첨부 opens the materials tab, as the composer's 자료함에서 첨부 does; 설정 열기 opens settings, where 내 자료 읽기 is.
@@ -182,7 +183,7 @@ component ReadOffBubble
     open: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
         text row.text class=b1 white-space="pre-wrap" testId=`read-off-text-${row.id}`
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
@@ -198,7 +199,7 @@ component QueuedBubble
     live: bool
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
+      row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" box-sizing="border-box" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
         image "symbol:history" color="push.t2" aria-hidden=true width=16 height=16
         text row.text font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
 
