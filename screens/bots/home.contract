@@ -201,7 +201,7 @@ component BotsHome
       column id="menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="row-menu"
         // fo-mobile's BotHomePreview: the card UIKit lifts beside the menu (iOS); the web shows it as the menu's first row. Tapping it opens the chat.
         for r in aimedList key=r.id
-          column contextPreview=true press=open(path("chat", r.id)) width=300 padding=20 gap=16 background-color="push.bg" border-radius=28 testId="row-preview"
+          column contextPreview=true press=open(path("chat", r.id)) role="button" aria-label=r.a11y width=300 padding=20 gap=16 background-color="push.bg" border-radius=28 testId="row-preview"
             row align-items="center" gap=12
               Mascot(size=64, state=r.mascot, body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=r.unreadDot, move=(not media.prefersReducedMotion), delay=0)
               column flex=1 min-width=0 gap=2

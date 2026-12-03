@@ -16,6 +16,10 @@ shape AgreeReply
 shape Done
   ok: bool
 
+// The window's height (exactViewport), 0 until the host reports it.
+shape Window
+  height: number
+
 // Phone digits as fo-mobile types them: national digits only, at most 11, shown 010-1234-5678.
 fn digitsOf(text: string): string = text.split("").filter(c => "0123456789".includes(c)).join("")
 fn nationalOf(text: string): string = digitsOf(text).slice(0, 11)
@@ -45,6 +49,9 @@ component SignedOutScreen
   state termsError = ""
   // fo-mobile PhoneField rings the number field in the accent while it has focus.
   state phoneFocused = false
+  resource window = exactViewport() as shape Window else empty()
+  // fo-mobile SignInScreen: a window under COMPACT_HEIGHT 700 lifts the logo to LOGO_TOP_COMPACT 48 and shrinks it to 104.
+  derive compact = window.height > 0 and window.height < 700
   mutation sent as shape PhoneReply then afterSend
   mutation verified as shape PhoneReply then afterVerify
   mutation agreed as shape AgreeReply then afterAgree
@@ -247,9 +254,9 @@ component SignedOutScreen
           button press=agree disabled=(not requiredOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk ? 1 : 0.45) testId="terms-start"
             text "동의하고 시작하기" class=button color="push.onFill"
       else if page == "start"
-        column flex=1 min-height=0 display="flex" flex-direction="column" align-items="center" padding="132px 28px 0" gap=20
+        column flex=1 min-height=0 display="flex" flex-direction="column" align-items="center" margin-top=(compact ? 48 : 132) padding="0 28px" gap=20 testId="signed-out-hero"
           column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
-            Mascot(size=148, state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=false, delay=0)
+            Mascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=false, delay=0)
           text "AI와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="33px" text-align="center" white-space="pre-line" testId="title-signed-out"
         column padding="14px 20px 24px"
           button press=startPhone appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="start-phone"
@@ -259,7 +266,7 @@ component SignedOutScreen
           button press=backToStart appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
-          text "휴대폰 번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-phone"
+          text "휴대폰 번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="33px" testId="title-phone"
           text keepWords("지원 결과와 면접 일정을 알려 드릴 번호예요.\n다른 사람에게는 보이지 않아요.") class=b2 color="push.t2" white-space="pre-line" margin-top=8
           row gap=8 margin-top=28
             row height=56 padding="0 16px" border-radius=20 background-color="push.bg2" align-items="center" gap=4 aria-label="국가번호 +82"

@@ -105,6 +105,7 @@ component BotColorSheet
         Toast(message=toast)
 
 // fo-mobile ColorRow (color-row.tsx:33-34): a 28 dot in a 44 hit; the picked one is ringed 2 in t1, 3 off the dot, on bg.
+// fo-mobile pads the other rings 5 with no border; a transparent 2 border on 3 keeps the same 38.
 component ColorDot
   props
     swatch: SwatchView
@@ -112,7 +113,7 @@ component ColorDot
     pick: action
   view
     button appearance="none" role="radio" aria-checked=on aria-label=swatch.a11y press=pick(swatch.name) testId=`swatch-${swatch.name}` width=44 height=44 display="flex" align-items="center" justify-content="center"
-      column width=38 height=38 box-sizing="border-box" border-radius=19 border-width=2 border-style="solid" border-color=(on ? "push.t1" : "transparent") background-color=(on ? "push.bg" : "transparent") display="flex" align-items="center" justify-content="center"
+      column padding=3 border-radius=999 border-width=2 border-style="solid" border-color=(on ? "push.t1" : "transparent") background-color=(on ? "push.bg" : "transparent") display="flex" align-items="center" justify-content="center"
         column width=28 height=28 border-radius=14 background-color=swatch.body
 
 component BotAllowedSheet

@@ -3,7 +3,15 @@ import { colorOf, type Palette, paletteOf } from '../bots/palette'
 import { keepHangulWords } from '../text'
 
 // fo-mobile features/chat utils/bot-copy.ts and bot-color.ts (9d2047a4): the header pill's name and mascot, the composer's placeholder.
-export type ChatHeader = Palette & { name: string; kind: string; placeholder: string; clearTitle: string; deleteTitle: string; greeting: string }
+export type ChatHeader = Palette & {
+  name: string
+  kind: string
+  profileLabel: string
+  placeholder: string
+  clearTitle: string
+  deleteTitle: string
+  greeting: string
+}
 
 const NAME_SUFFIX = /(?:봇|Bot)$/
 
@@ -21,6 +29,8 @@ export const headerOf = (bot: BotDetail): ChatHeader => ({
   name: bot.displayName,
   kind: bot.kind,
   ...paletteOf(bot.kind === 'company' ? colorOf(bot.color) : 'push'),
+  // fo-mobile profileLabel: the header pill's name for VoiceOver.
+  profileLabel: `${spokenName(bot.displayName)} 프로필 보기`,
   placeholder: `${spokenName(bot.displayName)}에게 물어보기`,
   clearTitle: `${spokenName(bot.displayName)}과 나눈 대화를 지울까요?`,
   deleteTitle: `${spokenName(bot.displayName)}을 삭제할까요?`,

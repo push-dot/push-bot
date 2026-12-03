@@ -100,8 +100,8 @@ component ResumePaper
   props
     d: Preview
   view
-    column margin="4px 6px 0 6px" color-scheme="light" background-color="push.paper" border-radius=3 box-shadow="push.shadow.paperLifted" padding="30px 24px" gap=8 aspect-ratio="1 / 1.414" aria-label=d.label testId="doc-paper"
-      text d.name font-size=22 line-height="33px" font-weight=800 color="push.t1" class=h3
+    column margin="4px 6px 0 6px" color-scheme="light" background-color="push.paper" border-radius=3 box-shadow="push.shadow.paperLifted" padding="30px 24px" gap=8 box-sizing="border-box" min-height="calc(100vw * 1.414)" role="group" aria-label=d.label testId="doc-paper"
+      text d.name font-size=22 line-height="33px" font-weight=800 letter-spacing=-0.44 color="push.t1" class=h3
       text d.contact class=c1 color="push.t3" line-height="19.5px" min-height=19.5
       text keepWords(d.intro) class=b2 font-size=14.5 line-height="21px" color="push.t2"
       PaperHeading(title="경력")
@@ -283,7 +283,7 @@ component DocViewer
           column padding="0 0 120px 0" display="flex" flex-direction="column"
             if file
               if pending(pv)
-                column width="100%" height=420 background-color="push.fill2" animation="breathe 1.6s ease-in-out infinite" aria-label="불러오는 중" testId="doc-paper-loading"
+                column width="100%" height=420 background-color="push.fill2" animation="breathe 1.6s ease-in-out infinite" role="progressbar" aria-label="불러오는 중" testId="doc-paper-loading"
               else if pv.state == "ready"
                 ResumePaper(d=pv.preview)
               else if pv.state == "failed"

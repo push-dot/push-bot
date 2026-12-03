@@ -190,7 +190,7 @@ component NewBot
           column min-height="100%" display="flex" flex-direction="column" gap=28 padding-top=4
             column margin-top="auto" align-items="center" gap=8 padding="2px 24px 0"
               Mascot(size=120, state=(creating ? "work" : "idle"), body=body, foldDark=foldDark, foldLight=foldLight, unread=false, move=creating, delay=0)
-              text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) letter-spacing=-0.48 color=(picked ? "push.t1" : "push.t3") text-align="center" max-width=320 line-clamp=2 testId="preview-name"
+              text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) letter-spacing=-0.48 color=(picked ? "push.t1" : "push.t3") text-align="center" width="100%" max-width=320 line-clamp=2 testId="preview-name"
               if picked
                 text title color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 text-align="center" testId="preview-sub"
             // ColorSwatches: 46 hits wrapping 8 apart across the width less 16 each side (7 and 4 on a 402-point phone).

@@ -40,7 +40,20 @@ export type LayoutView = { direction: 'row' | 'column'; justify: string; align: 
 export type TextView = { text: string; style: 'heading' | 'body' | 'caption' }
 export type MediaView = { url: string; description: string; fit: string; variant: string; poster: string; symbol: string }
 export type ButtonView = { variant: 'default' | 'primary' | 'borderless'; label: string; press: PressView }
-export type FieldView = { label: string; value: string; placeholder: string; type: string; multiline: boolean; min: string; max: string; path: string }
+export type FieldView = {
+  label: string
+  name: string
+  value: string
+  placeholder: string
+  type: string
+  multiline: boolean
+  min: string
+  max: string
+  path: string
+}
+
+/** A field's accessible name: its label, else its placeholder, as SwiftUI's TextField reads its prompt. */
+export const fieldName = (label: string, placeholder: string) => label || placeholder
 export type CheckView = { label: string; value: boolean; path: string }
 export type PickerOptionView = { label: string; value: string; on: boolean; press: PressView }
 export type PickerView = { label: string; multiple: boolean; chips: boolean; options: PickerOptionView[] }
@@ -256,8 +269,12 @@ const buttonPress = (ctx: ViewContext, node: ButtonNode): PressView => {
   return local ? localPress(ctx, local) : IGNORE_PRESS
 }
 
-/** A Button's accessible name: the words of its content, as SwiftUI combines them. */
-const labelOf = (node: A2uiNode, model: DataModel) => [...walk(node)].flatMap((n) => (n.type === 'Text' ? [str(n.text, model)] : [])).join(' ')
+/** A Button's accessible name: its content's words, image descriptions and icon names, as SwiftUI combines them. */
+const labelOf = (node: A2uiNode, model: DataModel) =>
+  [...walk(node)]
+    .map((n) => (n.type === 'Text' ? str(n.text, model) : n.type === 'Image' ? str(n.description, model) : n.type === 'Icon' ? str(n.name, model) : ''))
+    .filter(Boolean)
+    .join(' ')
 
 const CSS_JUSTIFY: Record<string, string> = {
   start: 'flex-start',
@@ -395,6 +412,7 @@ const PAYLOADS: { [T in A2uiNodeType]: PayloadOf<T> } = {
       field: [
         {
           label: str(n.label, ctx.model),
+          name: fieldName(str(n.label, ctx.model), str(n.placeholder, ctx.model)),
           value: typeof value === 'string' ? value : '',
           placeholder: str(n.placeholder, ctx.model),
           type: FIELD_TYPE[n.variant] ?? 'text',
@@ -448,6 +466,7 @@ const PAYLOADS: { [T in A2uiNodeType]: PayloadOf<T> } = {
       field: [
         {
           label: str(n.label, ctx.model),
+          name: str(n.label, ctx.model),
           value: typeof value === 'string' ? value : '',
           placeholder: '',
           type: dateType(n.enableDate, n.enableTime),
@@ -601,7 +620,7 @@ export const keepNodeWords = (n: NodeView): NodeView => ({
   text: n.text.map((t) => ({ ...t, text: k(t.text) })),
   tabs: n.tabs.map(k),
   button: n.button.map(keepLabel),
-  field: n.field.map((f) => ({ ...f, label: k(f.label), placeholder: k(f.placeholder) })),
+  field: n.field.map((f) => ({ ...f, label: k(f.label), name: k(f.name), placeholder: k(f.placeholder) })),
   check: n.check.map(keepLabel),
   picker: n.picker.map((p) => ({ ...p, label: k(p.label), options: p.options.map(keepLabel) })),
   slider: n.slider.map(keepLabel),

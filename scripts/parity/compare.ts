@@ -23,6 +23,8 @@ export const KEYS = [
   'marginBottom',
   'marginLeft',
   'gap',
+  'columnGap',
+  'rowGap',
   'width',
   'height',
   'minHeight',
@@ -58,12 +60,51 @@ export const canonFo = (values: Record<string, Val>, extra: string[] = []) => {
   return out
 }
 
-// push-bot lengths: a bare number is px, rem is 16px.
+// The window both apps are compared on: iPhone 17 Pro, 402 points wide (screens.ts CONSENT_DEVICE).
+// fo-mobile's `useWindowDimensions().width` and push-bot's `vw` both read it.
+export const VIEWPORT_WIDTH = 402
+
+const UNIT: Record<string, number> = { '': 1, px: 1, rem: 16, vw: VIEWPORT_WIDTH / 100 }
+const LENGTH = /(-?(?:\d+\.?\d*|\.\d+))(px|rem|vw)?/g
+
+// push-bot lengths: a bare number or px is px, rem is 16px, vw a hundredth of the window; a calc() of those is worked out.
+// A percent stays text: it is a share of a parent the reader does not size.
 export const px = (v: Val): Val => {
   if (typeof v !== 'string') return v
-  const m = /^(-?[\d.]+)(px|rem)$/.exec(v.trim())
-  if (!m) return v
-  return Number(m[1]) * (m[2] === 'rem' ? 16 : 1)
+  const s = v.trim()
+  const one = /^(-?(?:\d+\.?\d*|\.\d+))(px|rem|vw)?$/.exec(s)
+  if (one) return Number(one[1]) * (UNIT[one[2] ?? ''] as number)
+  const calc = /^calc\((.*)\)$/.exec(s)
+  if (!calc || /%/.test(s)) return v
+  const sum = (calc[1] as string).replace(LENGTH, (_, n: string, u = '') => String(Number(n) * (UNIT[u] as number)))
+  if (!/^[\d.\s+\-*/()]+$/.test(sum)) return v
+  return arithmetic(sum)
+}
+
+// + - * / and brackets over numbers, for the calc() above.
+const arithmetic = (text: string): number => {
+  const tokens = text.match(/\d+\.?\d*|\.\d+|[-+*/()]/g) ?? []
+  let i = 0
+  const atom = (): number => {
+    const t = tokens[i++]
+    if (t === '(') {
+      const v = add()
+      i += 1
+      return v
+    }
+    return t === '-' ? -atom() : Number(t)
+  }
+  const mul = () => {
+    let v = atom()
+    while (tokens[i] === '*' || tokens[i] === '/') v = tokens[i++] === '*' ? v * atom() : v / atom()
+    return v
+  }
+  const add = () => {
+    let v = mul()
+    while (tokens[i] === '+' || tokens[i] === '-') v = tokens[i++] === '+' ? v + mul() : v - mul()
+    return v
+  }
+  return add()
 }
 
 const pbBox = (values: Record<string, Val>, box: 'padding' | 'margin', out: Record<string, Val>) => {
@@ -92,12 +133,15 @@ export const canonPb = (values: Record<string, Val>, extra: string[] = []) => {
     if (key.startsWith('padding') || key.startsWith('margin')) continue
     if ((KEYS as readonly string[]).includes(key) || extra.includes(key)) out[key] = px(v)
   }
-  if (out.gap === undefined && values['row-gap'] !== undefined) out.gap = px(values['row-gap'])
   // `border="2px solid"` sets the width; a border chosen by a condition cannot be read, so its width is unjudged.
   const border = values.border
   if (out.borderWidth === undefined && border !== undefined)
     out.borderWidth =
-      typeof border === 'string' && /^[\d.]+px\b/.test(border) ? Number.parseFloat(border) : new Raw(String(border instanceof Raw ? border.expr : border))
+      border === 'none'
+        ? 0
+        : typeof border === 'string' && /^[\d.]+px\b/.test(border)
+          ? Number.parseFloat(border)
+          : new Raw(String(border instanceof Raw ? border.expr : border))
   // A bare line-height under 4 is a multiple of the font size, as in CSS.
   if (typeof out.lineHeight === 'number' && out.lineHeight < 4 && typeof out.fontSize === 'number') out.lineHeight *= out.fontSize
   // An element that sets `box-sizing="border-box"` already sizes like fo-mobile.
@@ -144,10 +188,23 @@ export const show = (v: Val): string => {
   return typeof v === 'object' ? JSON.stringify(v) : String(v)
 }
 
+// One side sets column and row gaps apart: compare both, each falling back to `gap`.
+export const splitGaps = (a: Record<string, Val>, b: Record<string, Val>) => {
+  if (![a, b].some((v) => v.columnGap !== undefined || v.rowGap !== undefined)) return
+  for (const v of [a, b]) {
+    v.columnGap ??= v.gap
+    v.rowGap ??= v.gap
+    delete v.gap
+  }
+}
+
 export type Verdict = 'same' | 'diff' | 'fo-only' | 'pb-only' | 'unknown'
+
+const share = (v: Val) => typeof v === 'string' && /%/.test(v)
 
 export const verdict = (fo: Val, pb: Val, lightOnly = false): Verdict => {
   if (fo instanceof Raw || pb instanceof Raw) return 'unknown'
+  if ((share(fo) || share(pb)) && String(fo) !== String(pb)) return 'unknown'
   if (fo === undefined) return 'pb-only'
   if (pb === undefined) return 'fo-only'
   if (typeof fo === 'number' && typeof pb === 'number') return Math.abs(fo - pb) < 0.02 ? 'same' : 'diff'
@@ -155,11 +212,13 @@ export const verdict = (fo: Val, pb: Val, lightOnly = false): Verdict => {
   return String(fo) === String(pb) ? 'same' : 'diff'
 }
 
-export type Row = { key: string; fo: string; pb: string; verdict: Verdict }
+export type Row = { key: string; fo: string; pb: string; verdict: Verdict; why?: string }
 
 // What a side that leaves a key out gets: RN and CSS agree on these, so leaving one out is not a difference.
 const DEFAULTS: Record<string, Val> = {
   gap: 0,
+  columnGap: 0,
+  rowGap: 0,
   minWidth: 0,
   minHeight: 0,
   fontWeight: 400,
@@ -172,7 +231,11 @@ const fallback = (key: string) => (/^(padding|margin)/.test(key) ? 0 : DEFAULTS[
 
 export const TEXT_KEYS = ['fontSize', 'lineHeight', 'fontWeight', 'letterSpacing', 'color']
 
+// A key judged by hand: the two values as the reader shows them when it was judged, and why they match.
+export type Unjudged = { fo: string; pb: string; why: string }
+
 export type DiffOptions = {
+  unjudged?: Record<string, Unjudged> // keys judged by hand, with why (screens.ts Pair.unjudged)
   inherit?: Color // the color a push-bot text takes from its screen, which every screen sets to push.t1
   foOpen?: boolean // fo-mobile's style spreads something unread (`...x`): a key it leaves out may still be set
   lightOnly?: boolean // the element is always light (a paper page under `color-scheme="light"`): dark values do not apply
@@ -186,5 +249,16 @@ export const diff = (fo: Record<string, Val>, pb: Record<string, Val>, options: 
       const p = pb[key] ?? (key === 'color' ? options.inherit : undefined) ?? fallback(key)
       const shown = (v: Val, own: Val) => (own === undefined && v !== undefined ? `${show(v)} (기본값)` : show(v))
       const open = options.foOpen && fo[key] === undefined
-      return { key, fo: open ? '읽지 못한 펼침' : shown(f, fo[key]), pb: shown(p, pb[key]), verdict: open ? 'unknown' : verdict(f, p, options.lightOnly) }
+      const judged = verdict(f, p, options.lightOnly)
+      // A row judged by hand counts as unjudged, with its reason, unless the reader finds it the same. If either value is
+      // no longer the one judged, it is a difference again.
+      const hand = judged === 'same' ? undefined : options.unjudged?.[key]
+      const held = hand && show(f) === hand.fo && show(p) === hand.pb
+      return {
+        key,
+        fo: open ? '읽지 못한 펼침' : shown(f, fo[key]),
+        pb: shown(p, pb[key]),
+        verdict: open || held ? 'unknown' : hand ? 'diff' : judged,
+        ...(hand ? { why: held ? hand.why : `was fo ${hand.fo}, push-bot ${hand.pb}. ${hand.why}` } : {}),
+      }
     })
