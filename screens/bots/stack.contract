@@ -43,7 +43,7 @@ component BotsScreens
       else if route == "companies"
         BotCompanies()
       else if route == "newBot"
-        NewBot(back=back, openBot=openBot, upgrade=toPlan, open=open)
+        NewBot(back=back, openBot=openBot, upgrade=toPlan, open=open, active=active)
       else if route == "newBotConsent"
         NewBotConsent(postingId=postingId, color=color, back=back, openBot=openBot, open=open)
       else if route == "notifications"

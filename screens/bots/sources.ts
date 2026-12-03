@@ -315,7 +315,17 @@ export const createBotSources = (services: Services, now: () => Date) => {
     } catch {
       return { ok: false, code: 'CONSENT_SAVE_FAILED', title: '', body: '', botId: '' }
     }
-    return createBot(postingId, color)
+    const reply = await createBot(postingId, color)
+    // What the form behind the sheet shows, as fo-mobile's flow does: the limit screen or the retry alert.
+    if (!reply.ok && reply.code !== 'CONSENT_REQUIRED') outcome = reply
+    return reply
+  }
+
+  let outcome: (Reply & { botId: string }) | null = null
+  const takeCreateOutcome = async () => {
+    const taken = outcome ?? { ...okReply, botId: '' }
+    outcome = null
+    return taken
   }
 
   const createSchedule = async (id: string, prompt: string, cadence: string, hour: number, weekday: number) => {
@@ -341,6 +351,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
     patchBot,
     createBot,
     createBotConsented,
+    takeCreateOutcome,
     createSchedule,
     deleteBot: (id: string) => write(() => api.remove(id)),
     markBotRead: (id: string) => write(() => api.markRead(id)),
@@ -381,6 +392,7 @@ export const botsSources = {
   newSearch: ([q], store) => botSources(store).newSearch(q),
   createBot: ([postingId, color], store) => botSources(store).createBot(postingId, color),
   createBotConsented: ([postingId, color], store) => botSources(store).createBotConsented(postingId, color),
+  takeCreateOutcome: (_args, store) => botSources(store).takeCreateOutcome(),
   revokeSite: ([id, host], store) => botSources(store).revokeSite(id, host),
   createSchedule: ([id, prompt, cadence, hour, weekday], store) => botSources(store).createSchedule(id, prompt, cadence, hour, weekday),
   setScheduleEnabled: ([id, scheduleId, enabled], store) => botSources(store).setScheduleEnabled(id, scheduleId, enabled),

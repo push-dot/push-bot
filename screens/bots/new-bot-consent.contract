@@ -21,8 +21,11 @@ component NewBotConsent
         if r.ok
           back()
           openBot(r.botId)
-        else
+        else if r.code == "CONSENT_SAVE_FAILED" or r.code == "CONSENT_REQUIRED"
           failed = true
+        else
+          // fo-mobile closes the sheet; the form behind shows the limit screen or the retry alert.
+          back()
       case none
         failed = false
   action readMore
