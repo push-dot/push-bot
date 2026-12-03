@@ -3,7 +3,7 @@ import type { Turn } from '../../data/api/contract/bot-contract'
 import { keepHangulWords } from '../text'
 import { plainOf, splitBotText } from './bot-text'
 import { emptyChat, reduce } from './reducer'
-import { elapsedText, errorText, READ_OFF_TEXT, threadOf, turnFailed } from './thread'
+import { elapsedText, errorText, keptAnswers, READ_OFF_TEXT, threadOf, turnFailed } from './thread'
 import { restoreTurns } from './transcript'
 
 const AT = '2026-11-25T21:00:00Z'
@@ -83,10 +83,25 @@ describe('transcript restore', () => {
     })
     const rows = threadOf(done, 0).rows
     expect(rows.map((r) => [r.kind, r.text, r.label])).toEqual([
-      ['user', '봐 줘', keepHangulWords('resume, 토스 공고')],
-      ['file', '이력서_토스.pdf', keepHangulWords('이력서_토스')],
+      ['user', '봐 줘', 'resume, 토스 공고'],
+      ['file', '이력서_토스.pdf', '이력서_토스'],
     ])
     expect(threadOf(reduce(emptyChat, { type: 'send', id: 'u1', text: '봐 줘', at: 0 }), 0).rows[0]?.label).toBe('')
+  })
+
+  test('a streamed answer keeps one parsed entry however many frames it takes, and the last frame is drawn', () => {
+    let s = reduce(emptyChat, { type: 'send', id: 'u1', text: '길게 답해 줘', at: 0 })
+    const before = keptAnswers()
+    for (let seq = 1; seq <= 500; seq++) {
+      s = reduce(s, { type: 'frame', event: { type: 'token', text: '경력 요건을 비교했어요. ', seq, at: AT, turn: 'j1' } })
+      threadOf(s, 0)
+    }
+    expect(keptAnswers()).toBe(before + 1)
+    const last = threadOf(s, 0)
+      .rows.at(-1)
+      ?.blocks[0]?.lines[0]?.parts.map((p) => p.text)
+      .join('')
+    expect(last).toBe(keepHangulWords('경력 요건을 비교했어요. '.repeat(500).trim()))
   })
 
   test('a reply with no stored tokens still shows its text', () => {

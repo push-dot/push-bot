@@ -3,6 +3,8 @@
 use h3, b1, b2, c1, radiusButtonSmIos from "../../theme/tokens.contract"
 use Line, Block, ChatRow from "./shapes.contract"
 use A2uiSurface from "../../components/a2ui/surface.contract"
+// `label` is a name as written (read aloud in the bubble's label); keepWords joins its Hangul only where it is drawn.
+use keepWords from "../../components/text.contract"
 
 // fo-mobile Appear (utils/appear.ts, constants APPEAR and BUBBLE): a bubble that arrives grows in from its bottom
 // right corner in 400 ms, other rows slide up 10 px in 300 ms. Only rows that came in after the chat opened play it,
@@ -137,7 +139,7 @@ component UserBubble
           if row.label != ""
             row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
               image "symbol:document" color="push.t2" width=16 height=16 aria-hidden=true
-              text row.label class=c1 font-weight=600 line-height="23px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0
+              text keepWords(row.label) class=c1 font-weight=600 line-height="23px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0
 
 component BotBubble
   props
@@ -233,7 +235,7 @@ component FileCard
   view
     row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" animation=rowMotion(live) testId=`file-${row.id}`
       column flex=1 min-width=0 gap=4
-        text row.label class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
+        text keepWords(row.label) class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
       button press=save(row.url, row.text) disabled=busy min-height=40 padding="0 14px" background-color="push.fill" class=radiusButtonSmIos testId=`file-preview-${row.id}`
         text "미리보기" class=c1 font-size=14 font-weight=700 color="push.t1"
       button press=save(row.url, row.text) disabled=busy aria-label="공유" width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`file-share-${row.id}`

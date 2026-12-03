@@ -177,16 +177,21 @@ const row = (id: string, kind: RowKind, fields: Partial<ChatRow> = {}): ChatRow 
 
 // Every stream frame draws the whole thread again, yet only the answer being streamed changes: an answer's blocks
 // are kept by its text, so a frame parses and joins one answer, not every one (about 2.5 ms per 100 answers on a Mac).
-// shortcut: the cache is emptied whole past 500 answers; key it by item id if a chat ever holds more.
-const BLOCKS = new Map<string, Block[]>()
-const drawnBlocks = (text: string) => {
-  const hit = BLOCKS.get(text)
-  if (hit) return hit
-  if (BLOCKS.size >= 500) BLOCKS.clear()
-  const blocks = splitBotText(text).map(keepBlockWords)
-  BLOCKS.set(text, blocks)
-  return blocks
+// One entry per answer, holding its latest text only, so a streamed answer replaces its own entry frame by frame
+// instead of keeping every prefix; the 500 most recently drawn answers stay.
+const ANSWERS_KEPT = 500
+const BLOCKS = new Map<string, { text: string; blocks: Block[] }>()
+const drawnBlocks = (id: string, text: string) => {
+  const hit = BLOCKS.get(id)
+  BLOCKS.delete(id)
+  const entry = hit?.text === text ? hit : { text, blocks: splitBotText(text).map(keepBlockWords) }
+  BLOCKS.set(id, entry)
+  if (BLOCKS.size > ANSWERS_KEPT) BLOCKS.delete(BLOCKS.keys().next().value as string)
+  return entry.blocks
 }
+
+/** How many answers' parsed blocks are kept (for tests: it must not grow while one answer streams). */
+export const keptAnswers = () => BLOCKS.size
 
 /** A row of plain text: `text` as written (read aloud, compared), `marked` as drawn. */
 export const textRow = (id: string, kind: RowKind, text: string): ChatRow => row(id, kind, { text, marked: plainLine(text) })
@@ -194,11 +199,11 @@ export const textRow = (id: string, kind: RowKind, text: string): ChatRow => row
 const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
   switch (item.type) {
     case 'user':
-      return row(item.id, 'user', { text: item.text, marked: plainLine(item.text), label: keepHangulWords((item.chips ?? []).map(displayName).join(', ')) })
+      return row(item.id, 'user', { text: item.text, marked: plainLine(item.text), label: (item.chips ?? []).map(displayName).join(', ') })
     case 'agentText':
       return row(item.id, 'bot', {
         text: item.text,
-        blocks: drawnBlocks(item.text),
+        blocks: drawnBlocks(item.id, item.text),
         sources: (item.sources ?? []).map((s) => ({ key: `${s.kind}-${s.id}`, title: keepHangulWords(displayName(s.title)), path: sourcePath(s) })),
         undo: item.undo ?? '',
       })
@@ -215,7 +220,7 @@ const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
       return row(item.id, 'surface', { surfaceKind: item.kind, text: messages, card: [cardOf(item.id, item.kind, messages, ctx)] })
     }
     case 'file':
-      return row(item.id, 'file', { text: item.name, url: item.url, label: keepHangulWords(displayName(item.name)) })
+      return row(item.id, 'file', { text: item.name, url: item.url, label: displayName(item.name) })
     case 'think':
     case 'worked':
       return null

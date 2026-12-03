@@ -61,7 +61,7 @@ test('design tokens become forma colors, lengths, shadows and Contract styles', 
     "export const scrimPill = 'rgba(28,28,30,.72)'",
     "export const paperShadow = { ring: 'rgba(0,0,0,0.06) 0px 0px 0px 1px' } as const",
   ].join('\n')
-  const chat = 'export const COMPOSER_ATTACHMENT_SHADOW = (line: string) => `0 0 0 1px ${line}, 0 4px 14px rgba(0,0,0,.06)`'
+  const chat = `export const COMPOSER_ATTACHMENT_SHADOW = (line: string) => \`0 0 0 1px \${line}, 0 4px 14px rgba(0,0,0,.06)\``
   expect(formaBody(tokens, mobile, chat).split('\n')).toEqual([
     'forma push',
     '',
