@@ -488,3 +488,30 @@ test "settings: 프로필 공개 writes profilePublic and a refused write says w
   expect sent meSetNotify.0 == "profilePublic"
   expect sent meSetNotify.1 == false
   expect tree has "settings-error"
+
+test "settings: 약관 및 정책 draws the same centred header as the other 나 routes"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "settings-legal"
+  clock settle
+  clock data
+  expect text "title-me-legal" == "약관 및 정책"
+  expect tree missing "terms-close"
+
+test "settings: a refused switch keeps its message when the next switch is accepted"
+  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "notify-notifyOffer" "true"
+  clock data
+  expect text "settings-error" == "잠시 뒤에 다시 시도해 주세요."
+  answer source meSetNotify with {"ok": true, "error": ""}
+  type "settings-profile-public" "false"
+  clock data
+  expect text "settings-error" == "잠시 뒤에 다시 시도해 주세요."

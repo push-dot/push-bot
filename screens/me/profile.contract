@@ -4,7 +4,7 @@ use b1 from "../../theme/tokens.contract"
 use b2 from "../../theme/tokens.contract"
 use c1 from "../../theme/tokens.contract"
 use radiusCard, radiusButtonSmIos from "../../theme/tokens.contract"
-use MePage, MeGroup, MeTitle, MeNote, MeButton from "./parts.contract"
+use MePage, MeGroup, MeTitle, MeNote, MeButton, MeChevron from "./parts.contract"
 use Reply from "./shapes.contract"
 use SavedFile from "../../components/files/shapes.contract"
 
@@ -81,12 +81,12 @@ component MeProfileScreen
         MeGroup()
           link href=path("profileSection", "basic") display="flex" align-items="center" gap=12 min-height=56 testId="profile-edit-basic"
             text profile.tenure flex=1 class=b1
-            image "symbol:forward-chevron" color="push.t3"
+            MeChevron(size=16, color="push.t3")
         MeTitle(label="소개")
         MeGroup()
           link href=path("profileSection", "intro") display="flex" align-items="center" gap=12 min-height=56 padding="12px 0" testId="profile-edit-intro"
             text (profile.intro == "" ? "소개를 적어 보세요" : profile.intro) flex=1 class=b1 color=(profile.intro == "" ? "push.t3" : "push.t1")
-            image "symbol:forward-chevron" color="push.t3"
+            MeChevron(size=16, color="push.t3")
         MeTitle(label="경력")
         MeGroup()
           for c, i in profile.careers key=`${i}`
@@ -98,12 +98,12 @@ component MeProfileScreen
                 text c.period color="push.t3" class=c1
           link href=path("profileSection", "career") display="flex" align-items="center" gap=12 min-height=56 testId="profile-edit-career"
             text (profile.careers.length == 0 ? "경력을 추가해 보세요" : "경력 고치기") flex=1 class=b1 color=(profile.careers.length == 0 ? "push.t3" : "push.acText")
-            image "symbol:forward-chevron" color="push.t3"
+            MeChevron(size=16, color="push.t3")
         MeTitle(label="기술 스택")
         MeGroup()
           link href=path("profileSection", "skills") display="flex" align-items="center" gap=12 min-height=56 padding="12px 0" testId="profile-edit-skills"
             text (profile.skillsText == "" ? "기술을 추가해 보세요" : profile.skillsText) flex=1 class=b1 color=(profile.skillsText == "" ? "push.t3" : "push.t1")
-            image "symbol:forward-chevron" color="push.t3"
+            MeChevron(size=16, color="push.t3")
 
 // One section's form: the child is made once the profile is in, so its fields start from it.
 component MeProfileForm

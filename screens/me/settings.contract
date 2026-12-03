@@ -3,7 +3,7 @@ use b2 from "../../theme/tokens.contract"
 use c1 from "../../theme/tokens.contract"
 use c2 from "../../theme/tokens.contract"
 use radiusCard from "../../theme/tokens.contract"
-use MePage, MeGroup, MeTitle, MeNote, MePick from "./parts.contract"
+use MePage, MeGroup, MeTitle, MeNote, MePick, MeChevron from "./parts.contract"
 use MeOption, Reply, MarketingReply from "./shapes.contract"
 use MeCheckout from "./billing.contract"
 
@@ -44,13 +44,30 @@ component MeSettingsScreen
     // Notifications' permission from the root (@exact/push): "prompt" asks at a switch turned on, "denied" points to the system's settings.
     pushState: string
     askPush: action
+    // True while this is the screen showing: coming back from 기본 정보 reads the name again, as fo-mobile's query does on focus.
+    active: bool
   state toast = ""
   resource settings = meSettings() as shape MeSettings else empty()
-  mutation changed as shape Reply refreshes settings
-  mutation referenced as shape Reply refreshes settings then afterReferenced
-  mutation marketed as shape MarketingReply refreshes settings then afterMarketed
+  // Each switch shows at once (screens/me/overlay.ts) and goes back to the server's value when refused, as fo-mobile's useSettingsQuery does.
+  mutation changed as shape Reply queue refreshes settings then afterChanged
+  mutation referenced as shape Reply queue refreshes settings then afterReferenced
+  mutation marketed as shape MarketingReply queue refreshes settings then afterMarketed
   mutation leaving as shape Reply then afterLogout
-  derive writeError = match changed { case some(r) => r.error, case none => "" }
+  // A refused write names itself for a few seconds; a later accepted write (the mutation queues) must not wipe it.
+  state writeError = ""
+  action afterChanged
+    match changed
+      case some(r)
+        if not r.ok
+          writeError = r.error
+      case none
+        writeError = writeError
+  action hideWriteError
+    writeError = ""
+  task dismissWriteError when writeError != "" key=writeError
+    after(4000, hideWriteError)
+  task showRefresh when active key=active
+    after(1, reload)
   action reload
     refresh settings
   action toggle(key: string, on: bool)
@@ -112,7 +129,7 @@ component MeSettingsScreen
               column flex=1 display="flex" flex-direction="column"
                 text settings.name class=b1 font-weight=700 testId="settings-account-name"
                 text "전화번호로 로그인" color="push.t3" class=c1 testId="settings-account-login"
-              image "symbol:forward-chevron" color="push.t1"
+              MeChevron(size=18, color="push.t1")
         MeTitle(label="일반")
         MeGroup()
           MePick(label=settings.localeLabel, shown="", title="언어", options=settings.localeOptions, value=settings.localeKey, menuId="menu-locale", first=true, chevron=false, testId="settings-locale", pick=pickLocale)
@@ -167,9 +184,11 @@ component MeSettingsScreen
         MeGroup()
           link href=settings.supportUrl display="flex" align-items="center" gap=12 min-height=56 testId="settings-support"
             text "고객센터" flex=1 class=b1
+            MeChevron(size=16, color="push.t1")
           column height=1 background-color="push.line"
           link href=path("terms", "termsOfService") display="flex" align-items="center" gap=12 min-height=56 testId="settings-legal"
             text "약관 및 정책" flex=1 class=b1
+            MeChevron(size=16, color="push.t1")
           column height=1 background-color="push.line"
           MeCheckout(itemId="", plan="", open=true, disabled=false, label="구매 복원", testId="settings-restore", done=reload)
             row display="flex" align-items="center" gap=12 min-height=56
@@ -180,7 +199,6 @@ component MeSettingsScreen
           column height=1 background-color="push.line"
           link href=path("deleteAccount") display="flex" align-items="center" gap=12 min-height=56 testId="settings-delete"
             text "회원 탈퇴" flex=1 class=b1 color="push.red"
-            image "symbol:forward-chevron" color="push.t3"
         if settings.business.length > 0
           column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label="사업자 정보" testId="settings-business"
             text "사업자 정보" color="push.t3" font-weight=700 class=c1
