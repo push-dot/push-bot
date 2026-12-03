@@ -1,3 +1,4 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 test "the applications tab opens on its home"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-applications"

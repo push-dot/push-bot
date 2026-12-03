@@ -1,3 +1,4 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 test "the profile shows its rows, mutes optimistically and says why when refused"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
