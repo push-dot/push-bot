@@ -38,7 +38,9 @@ jobs:
         with:
           bun-version: 1.4.2
       # The Exact checkout holds the compiled contract tool and its cargo target; setup also downloads Playwright's Chromium.
-      - uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+      # Saved even when a test fails, so a red run still leaves the slow build for the next one.
+      - id: cache
+        uses: actions/cache/restore@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
         with:
           path: |
             ~/.cache/push-bot/exact
@@ -47,8 +49,17 @@ jobs:
             ~/.rustup
             ~/.cargo
           key: exact-web-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
-          restore-keys: exact-web-${{ runner.os }}-
       - run: bun run setup --frozen-lockfile
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.cache/ms-playwright
+            ~/.rustup
+            ~/.cargo
+          key: exact-web-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
       - run: bun run types
       # shell: bash turns on pipefail, so a failing command is not hidden by tee.
       - run: bun run types:check 2>&1 | tee types-check.log
