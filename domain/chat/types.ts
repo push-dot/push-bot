@@ -70,7 +70,8 @@ export type RunStatus = { text: string; ahead: number | null }
 export type Run =
   | { phase: 'idle'; interrupted: boolean }
   | { phase: 'running'; startedAt: number; status: RunStatus | null; waitingOn: string | null; after: string | null }
-  | { phase: 'awaiting'; awaiting: Awaiting; surfaceId: string | null }
+  // awaiting null: a reopened chat whose last turn waits on a card (fo-mobile restoreBotTurns `waiting` with no `awaiting`).
+  | { phase: 'awaiting'; awaiting: Awaiting | null; surfaceId: string | null }
 
 export type Link =
   | { phase: 'closed' }
@@ -96,3 +97,5 @@ export type ChatAction =
   | { type: 'answer'; surfaceId: string; picked: string[]; at: number }
   | { type: 'answerDone' }
   | { type: 'reopen'; surfaceId: string; error: ServerError }
+  // A turn's sources read after its run: push-be's live done frame leaves them out (gateway conversations.ts frameOf).
+  | { type: 'sources'; turn: string; sources: Attachment[] }

@@ -40,8 +40,12 @@ export type CardContext = { edits: ReadonlyMap<string, readonly ModelEdit[]>; an
 
 const STILL: CardContext = { edits: new Map(), answerable: '', busy: false, newestResult: '' }
 
-const cardOf = (surfaceId: string, kind: string, messages: string, ctx: CardContext) =>
-  surfaceView({
+// As BLOCKS below for answers: every stream frame draws every card again, yet a card changes only when its messages, its
+// edits or the run around it do. A card keeps its view until one of those changes, so a frame parses no card it did not touch.
+const CARDS_KEPT = 500
+const CARDS = new Map<string, { key: string; view: SurfaceView }>()
+const cardOf = (surfaceId: string, kind: string, messages: string, ctx: CardContext) => {
+  const input = {
     surfaceId,
     kind,
     messages,
@@ -49,7 +53,15 @@ const cardOf = (surfaceId: string, kind: string, messages: string, ctx: CardCont
     interactive: ctx.answerable === surfaceId,
     busy: ctx.busy,
     newestResult: ctx.newestResult,
-  })
+  }
+  const key = JSON.stringify(input)
+  const hit = CARDS.get(surfaceId)
+  CARDS.delete(surfaceId)
+  const entry = hit?.key === key ? hit : { key, view: surfaceView(input) }
+  CARDS.set(surfaceId, entry)
+  if (CARDS.size > CARDS_KEPT) CARDS.delete(CARDS.keys().next().value as string)
+  return entry.view
+}
 
 export type Mascot = 'idle' | 'think' | 'work' | 'help'
 
@@ -113,6 +125,7 @@ const ERROR_TEXT: Record<string, string> = {
   [UPLOAD_ERROR.failed]: `${UPLOAD_COPY.failed.title}. ${UPLOAD_COPY.failed.body}`,
   [UPLOAD_ERROR.rejected]: `${UPLOAD_COPY.rejected.title}. ${UPLOAD_COPY.rejected.chat}`,
   [UPLOAD_ERROR.tooBig]: `${UPLOAD_COPY.tooBig.title}. ${UPLOAD_COPY.tooBig.body}`,
+  [UPLOAD_ERROR.quota]: `${UPLOAD_COPY.quota.title}. ${UPLOAD_COPY.quota.body}`,
 }
 
 const STORED_THINKING = new Set(['생각 중', '생각하는 중…'])
@@ -230,7 +243,7 @@ const rowOf = (item: ChatItem, ctx: CardContext): ChatRow | null => {
 export const rowsOf = (items: readonly ChatItem[], ctx: CardContext = STILL): ChatRow[] => items.flatMap((i) => rowOf(i, ctx) ?? [])
 
 const statusOf = (s: ChatState): { status: string; mascot: Mascot } => {
-  if (s.run.phase === 'awaiting') return { status: AWAITING_TEXT[s.run.awaiting], mascot: 'help' }
+  if (s.run.phase === 'awaiting') return s.run.awaiting ? { status: AWAITING_TEXT[s.run.awaiting], mascot: 'help' } : { status: '', mascot: 'idle' }
   if (s.run.phase !== 'running') return { status: '', mascot: 'idle' }
   const st = s.run.status
   if (s.run.waitingOn !== null) return { status: st?.text ?? '', mascot: 'help' }
@@ -243,7 +256,7 @@ const MS_PER_SECOND = 1_000
 
 // A waiting card counts from when the line shows (fo-mobile AwaitingRow `since`), so its base stays 0.
 const elapsedOf = (s: ChatState, now: number) =>
-  s.run.phase === 'running' ? Math.max(0, Math.floor((now - s.run.startedAt) / MS_PER_SECOND)) : s.run.phase === 'awaiting' ? 0 : -1
+  s.run.phase === 'running' ? Math.max(0, Math.floor((now - s.run.startedAt) / MS_PER_SECOND)) : s.run.phase === 'awaiting' && s.run.awaiting ? 0 : -1
 
 const UNCOUNTED_ERRORS = new Set<string>([...Object.values(UPLOAD_ERROR), QUEUE_BUSY])
 
@@ -276,7 +289,7 @@ export const threadOf = (s: ChatState, now: number, edits: CardContext['edits'] 
     elapsed: elapsedOf(s, now),
     answerable,
     newestResult,
-    awaiting: s.run.phase === 'awaiting',
+    awaiting: s.run.phase === 'awaiting' && s.run.awaiting !== null,
     creditsOut: creditsRefused(s.items),
     // fo-mobile `waiting`: the card a run waits on, kept when it ends on that card.
     failed: turnFailed(s.items) || (s.run.phase === 'running' && s.run.waitingOn !== null) || (s.run.phase === 'awaiting' && s.run.surfaceId !== null),

@@ -18,16 +18,17 @@
 
 | 언제 | 세션이 하는 일 | 화면이 `step` 을 올리는 때 |
 |---|---|---|
-| 열 때 (`step` 0) | `GET bots/:id/transcript` 를 같은 reducer로 다시 그려요. `live` 가 있으면 `GET stream?after=lastSeq` 로 따라가요 | 화면이 열릴 때 |
+| 열 때 (`step` 0) | `GET bots/:id/transcript` 를 같은 reducer로 다시 그려요. 마지막 턴이 실패·중지되지 않았고 열린 카드가 있으면 그 카드에 답할 수 있어요(fo-mobile `restoreBotTurns`). `live` 가 있으면 `GET stream?after=lastSeq` 로 따라가요 | 화면이 열릴 때 |
 | 보낼 때 | `chatSend` 가 사용자 말풍선을 바로 넣고 자료함의 `attachmentStage.take(botId)` 를 본문에 붙여요. 다음 `step` 에서 `POST messages/stream` 을 열어요 | `chatSend` 가 끝난 뒤 |
-| 끊겼을 때 | `link.phase` 가 `resume` 이에요. `refresh` 면 `renewToken()` 뒤에, 아니면 `freshToken()` 뒤에 `GET stream?after=seq` | 1·2·4초 뒤(401은 바로). 지연은 `task` 넷이 나눠 맡아요(Contract `after` 는 숫자 상수만 받아요) |
+| 끊겼을 때 | `link.phase` 가 `resume` 이에요. `refresh` 면 `renewToken()` 뒤에, 아니면 `freshToken()` 뒤에 `GET stream?after=seq` | 1·2·4초 뒤(401은 바로). 지연은 `task` 넷이 나눠 맡아요(Contract `after` 는 숫자 상수만 받아요). `tests/chat-resume-delays.test.ts` 가 `RESUME_DELAYS_MS` 마다 task 가 있는지 확인해요 |
+| 출처 없이 끝났을 때 | push-be 의 실시간 `done` 프레임에는 `sources` 가 없어요. `view.reread` 가 켜지면 다음 `step` 에서 대화 기록 첫 페이지를 읽어 그 턴의 출처만 답에 붙여요 | 1ms 뒤 |
 | 204를 받았을 때 | `link.phase` 가 `reload` 예요. 대화 기록 첫 페이지를 다시 읽어요 | 1ms 뒤 |
 | 중지 | `chatStop` 이 `POST stream/cancel` 뒤 `stopped` 를 넣어요 | 중지가 끝난 뒤(열린 스트림을 놓아요) |
 | 지우기 | `DELETE bots/:id/transcript` 뒤 세션을 비워요 | 지운 뒤 |
 
 화면은 스트림 답과 `chatSend`·`chatStop`·`chatClear` 의 답 가운데 `version` 이 큰 것을 그려요. 그래서 보낸 말풍선은 첫 프레임 전에도 보여요.
 
-이전 페이지는 `chatOlder(botId, epoch, pages, want)` 가 따로 읽어요. 스트림을 다시 열지 않으려고 나눴어요. 목록이 위 끝에 닿으면(`reachstart`) `pages` 를 올리고, `want`(찾기의 현재 결과나 `?at=` 의 메시지 id)가 있으면 그 메시지가 나올 때까지 더 읽은 뒤 그 행으로 스크롤해요.
+이전 페이지는 `chatOlder(botId, epoch, pages, want)` 가 따로 읽어요. 스트림을 다시 열지 않으려고 나눴어요. 목록이 위 끝에 닿으면(`reachstart`) `pages` 를 올리고, `want`(찾기의 현재 결과나 `?at=` 의 메시지 id)가 있으면 그 메시지가 나올 때까지 더 읽은 뒤 그 행으로 스크롤해요. 없는 메시지면 `WANT_PAGES`(20) 쪽을 더 읽고 멈춰요. 대화 기록을 다시 읽으면 이전 페이지도 처음부터 다시 읽어요(fo-mobile `restore`). 찾기의 `n/총` 은 서버가 보낸 결과 수(최대 200)로 세요.
 
 ## fo-mobile과 비교
 

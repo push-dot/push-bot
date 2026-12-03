@@ -59,6 +59,7 @@ shape ChatView
   awaiting: bool
   creditsOut: bool
   failed: bool
+  reread: bool
 
 shape OlderView
   rows: ChatRow[]

@@ -230,9 +230,10 @@ test "clearing the chat asks first and empties the thread"
   expect tree missing "user-m1"
   expect tree has "chat-greeting"
 
-test "find in chat counts matches and steps through them"
+// The server counts every match but sends at most 200: the label and the steps count the sent ones (fo-mobile matchLabel).
+test "find in chat counts the matches it got and steps through them"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m2", "text": "마감 언제야", "attachments": []}, "answer": null, "events": [], "assistant": {"messageId": "a2", "text": "마감은 내일이에요", "sources": []}}, {"id": "t1", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m1", "text": "마감 알려 줘", "attachments": []}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript/matches" with 200 {"data": {"total": 2, "items": [{"messageId": "m2", "turnId": "t2", "at": "2026-12-03T00:00:00Z"}, {"messageId": "m1", "turnId": "t1", "at": "2026-12-02T00:00:00Z"}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript/matches" with 200 {"data": {"total": 350, "items": [{"messageId": "m2", "turnId": "t2", "at": "2026-12-03T00:00:00Z"}, {"messageId": "m1", "turnId": "t1", "at": "2026-12-02T00:00:00Z"}]}}
   at "/bots/b1"
   clock data
   tap "chat-more"

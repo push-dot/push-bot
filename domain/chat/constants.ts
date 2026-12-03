@@ -13,7 +13,9 @@ export const STREAM_ERROR = {
 } as const
 
 // A picked file that did not go up before its message (fo-mobile UPLOAD_ERROR_CODE and its words, domain/files).
-export const UPLOAD_ERROR = { failed: 'UPLOAD_FAILED', rejected: 'UPLOAD_REJECTED', tooBig: 'UPLOAD_TOO_LARGE' } as const satisfies Record<
-  UploadFailure,
-  string
->
+export const UPLOAD_ERROR = {
+  failed: 'UPLOAD_FAILED',
+  rejected: 'UPLOAD_REJECTED',
+  tooBig: 'UPLOAD_TOO_LARGE',
+  quota: 'UPLOAD_QUOTA',
+} as const satisfies Record<UploadFailure, string>

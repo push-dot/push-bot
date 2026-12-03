@@ -7,6 +7,7 @@ import {
   A2UI_ICON_SYMBOLS,
   A2UI_LOCAL_PATH,
   A2UI_MAX_DEPTH,
+  A2UI_MEDIA_ORIGINS,
   A2UI_MINUS_SIGN,
   A2UI_MISSING_PREFIX,
   A2UI_RESULT_ACTION_IDS,
@@ -284,6 +285,20 @@ const str = (value: Dyn<string> | undefined, model: DataModel) => resolveString(
 
 const media = (fields: Partial<MediaView>): MediaView => ({ url: '', description: '', fit: '', variant: '', poster: '', symbol: '', ...fields })
 
+const originOf = (url: string) => {
+  try {
+    return new URL(url).origin
+  } catch {
+    return ''
+  }
+}
+
+const trusted = (url: string) => A2UI_MEDIA_ORIGINS.includes(originOf(url))
+
+/** A remote media node draws only from A2UI_MEDIA_ORIGINS; any other source leaves the node empty. */
+const remote = (fields: Partial<MediaView> & { url: string }): MediaView[] =>
+  trusted(fields.url) ? [media({ ...fields, poster: trusted(fields.poster ?? '') ? fields.poster : '' })] : []
+
 const FIELD_TYPE: Record<string, string> = { longText: 'text', shortText: 'text', number: 'number', obscured: 'password' }
 
 const dateType = (date: boolean, time: boolean) => (date && time ? 'datetime-local' : time ? 'time' : 'date')
@@ -355,14 +370,14 @@ type PayloadOf<T extends A2uiNodeType> = (node: NodeOf<T>, ctx: ViewContext) => 
 const PAYLOADS: { [T in A2uiNodeType]: PayloadOf<T> } = {
   Text: (n, ctx) => ({ text: [{ text: str(n.text, ctx.model), style: n.style }] }),
   Image: (n, ctx) => ({
-    media: [media({ url: str(n.url, ctx.model), description: str(n.description, ctx.model), fit: n.fit ?? 'cover', variant: n.variant ?? '' })],
+    media: remote({ url: str(n.url, ctx.model), description: str(n.description, ctx.model), fit: n.fit ?? 'cover', variant: n.variant ?? '' }),
   }),
   Icon: (n, ctx) => {
     const name = str(n.name, ctx.model)
     return { media: [media({ description: name, symbol: `symbol:sf/${A2UI_ICON_SYMBOLS[name] ?? (name || A2UI_UNKNOWN_ICON)}` })] }
   },
-  Video: (n, ctx) => ({ media: [media({ url: str(n.url, ctx.model), poster: str(n.posterUrl, ctx.model) })] }),
-  AudioPlayer: (n, ctx) => ({ media: [media({ url: str(n.url, ctx.model), description: str(n.description, ctx.model) })] }),
+  Video: (n, ctx) => ({ media: remote({ url: str(n.url, ctx.model), poster: str(n.posterUrl, ctx.model) }) }),
+  AudioPlayer: (n, ctx) => ({ media: remote({ url: str(n.url, ctx.model), description: str(n.description, ctx.model) }) }),
   Row: (n) => ({ layout: [layout('row', n.justify, n.align)] }),
   Column: (n) => ({ layout: [layout('column', n.justify, n.align)] }),
   List: (n) => ({

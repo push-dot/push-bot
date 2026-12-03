@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { Turn } from '../../data/api/contract/bot-contract'
+import { cardOfFrame, rawFixture } from '../../tests/a2ui-fixtures'
+import { surfaceView } from '../a2ui/view'
 import { keepHangulWords } from '../text'
 import { plainOf, splitBotText } from './bot-text'
 import { emptyChat, reduce } from './reducer'
@@ -102,6 +104,29 @@ describe('transcript restore', () => {
       ?.blocks[0]?.lines[0]?.parts.map((p) => p.text)
       .join('')
     expect(last).toBe(keepHangulWords('경력 요건을 비교했어요. '.repeat(500).trim()))
+  })
+
+  test('a frame that leaves a card alone reuses its drawn view; one that changes its edits or the run draws it again', () => {
+    const c = rawFixture('choice-single', 'v0.9.1')
+    const shown = reduce(reduce(emptyChat, { type: 'send', id: 'u1', text: '골라 줘', at: 0 }), {
+      type: 'frame',
+      event: { type: 'a2ui', kind: c.kind, surfaceId: c.surfaceId, messages: c.messages as unknown[], seq: 1, at: AT, turn: 'j1' },
+    })
+    const cardIn = (s: typeof shown, edits = new Map()) => threadOf(s, 0, edits).rows.find((r) => r.kind === 'surface')?.card[0]
+    const first = cardIn(shown)
+    const later = reduce(shown, { type: 'frame', event: { type: 'token', text: '골라 주세요', seq: 2, at: AT, turn: 'j1' } })
+    expect(cardIn(later)).toBe(first)
+    const edited = cardIn(later, new Map([[c.surfaceId, [{ path: '/selected', kind: 'json', value: '{"q":["ready"]}' }]]]))
+    expect(edited).not.toBe(first)
+    expect(edited).toEqual(
+      surfaceView({
+        ...cardOfFrame(c),
+        edits: [{ path: '/selected', kind: 'json', value: '{"q":["ready"]}' }],
+        interactive: false,
+        busy: true,
+        newestResult: '',
+      }),
+    )
   })
 
   test('a reply with no stored tokens still shows its text', () => {

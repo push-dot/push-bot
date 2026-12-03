@@ -24,7 +24,7 @@ import { createAuthApi } from './api/auth'
 import { cancelRun, clearChat, fetchTranscript, followRequest, type StreamRequest, sendRequest } from './api/chat'
 import type { ApiClient } from './api/client'
 import type { AttachmentRef, Intent, MaterialKind, SendBody, Turn } from './api/contract/bot-contract'
-import type { AttachmentStage } from './attachments'
+import { type AttachmentStage, MAX_ATTACHMENTS } from './attachments'
 import { chatActionOf } from './stream/chat-stream'
 import type { ExactStreamEvent } from './stream/exact-stream'
 import type { UploadFs } from './upload/source'
@@ -37,12 +37,17 @@ export type ChatView = ThreadView & {
   stopError: string
   /** The server wants the reference-data consent before it takes the held message (fo-mobile ConsentPromptListener). */
   consent: boolean
+  /** A run ended with no sources in its done frame: the next step reads them from the transcript. */
+  reread: boolean
 }
 
 const CONSENT_REQUIRED = 'CONSENT_REQUIRED'
 
 // fo-mobile features/chat/constants.ts (9d2047a4).
 export const STOP_COPY = { forbidden: '다른 담당자가 시작한 작업이라 멈출 수 없어요', failed: '멈추지 못했어요. 한 번 더 눌러 주세요' } as const
+
+/** How many pages beyond the asked ones the search for a message reads before it gives up (fo-mobile has no `?at=`). */
+export const WANT_PAGES = 20
 
 export type OlderView = { rows: ChatRow[]; hasMore: boolean; focusId: string }
 
@@ -83,6 +88,8 @@ type Session = {
   answer: { surfaceId: string; optionId: string; optionIds: string[] } | null
   seen: number
   cards: Map<string, ModelEdit[]>
+  /** The turn whose sources the next step reads (see ChatView.reread). */
+  reread: string | null
 }
 
 const fresh = (): Session => ({
@@ -105,6 +112,7 @@ const fresh = (): Session => ({
   answer: null,
   seen: 0,
   cards: new Map(),
+  reread: null,
 })
 
 const MATERIAL_KINDS: readonly string[] = ['file', 'document', 'posting', 'link'] satisfies MaterialKind[]
@@ -152,6 +160,7 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       flushable: s.held.length > 0 && s.pending === null && s.consent === null && s.state.run.phase === 'idle' && !s.state.run.interrupted,
       stopError,
       consent: s.consent !== null,
+      reread: s.reread !== null,
     }
   }
 
@@ -170,6 +179,9 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
             s.inflight = null
             dispatch(s, { type: 'paused' })
           } else dispatch(s, action)
+          // push-be's live done frame carries no sources (gateway frameOf); the stored turn has them.
+          if (action.type === 'frame' && action.event.type === 'done' && action.event.sources === undefined && !action.event.awaiting && action.event.turn)
+            s.reread = action.event.turn
         }
         return view(s)
       },
@@ -238,8 +250,12 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     try {
       const page = await fetchTranscript(api, botId, null)
       s.seen = page.live?.lastSeq ?? s.seen
+      // fo-mobile restore: the reread page starts paging over, as turns newer than the old first page may push some of it
+      // past this one. The older resource reads again after every chat answer and pages back as far as it was.
       s.newest = page.data
-      if (s.olderPages === 0) s.cursor = page.page.hasMore ? page.page.nextCursor : null
+      s.older = []
+      s.olderPages = 0
+      s.cursor = page.page.hasMore ? page.page.nextCursor : null
       s.state = restoreTurns(page.data, page.live)
       s.known = new Set(rowsOf(s.state.items).map((r) => r.id))
       s.loaded = true
@@ -249,6 +265,19 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
     } finally {
       done()
     }
+  }
+
+  const rereadSources = async (botId: string, s: Session, turn: string) => {
+    s.reread = null
+    try {
+      const page = await fetchTranscript(api, botId, null)
+      const sources = page.data.find((t) => t.id === turn)?.assistant?.sources ?? []
+      if (sessions.get(botId) === s) dispatch(s, { type: 'sources', turn, sources })
+    } catch {
+      // The sources show on the next open; the answer itself is already drawn.
+    }
+    s.version += 1
+    return view(s)
   }
 
   const turnsShown = (s: Session) => {
@@ -283,8 +312,8 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
             if (!upload || !fs) throw new Error('no upload')
             body = { ...sent, attachments: [...(sent.attachments ?? []), { kind: 'file', id: await upload(fs, file) }] }
           } catch (e) {
-            const status = e instanceof DomainError ? e.failure.status : 0
-            return failWith(s, { code: UPLOAD_ERROR[uploadFailureKind(status)], message: String(e) })
+            const failure = e instanceof DomainError ? e.failure : null
+            return failWith(s, { code: UPLOAD_ERROR[uploadFailureKind(failure?.status ?? 0, failure?.details?.reason)], message: String(e) })
           }
         }
         let token: string | null
@@ -307,6 +336,7 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
           return view(s)
         })
       }
+      if (s.reread) return rereadSources(botId, s, s.reread)
       return view(s)
     },
 
@@ -315,7 +345,9 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       const s = of(botId)
       const staged = stage.take(botId)
       const file = staged.find((a) => a.file)?.file
-      const attachments = [...staged.flatMap(refOf), ...(quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : [])]
+      // A quick start's document always goes: the cap drops a staged material, never the document it asks about.
+      const asked = quick?.documentId ? refOf({ kind: 'document', id: quick.documentId }) : []
+      const attachments = [...staged.flatMap(refOf).slice(0, MAX_ATTACHMENTS - asked.length), ...asked]
       const body: Outgoing = {
         text,
         ...(quick ? { intent: quick.intent } : {}),
@@ -410,8 +442,12 @@ export const createChatSessions = ({ api, stage, fetch, now, upload }: ChatSessi
       const s = of(botId)
       await s.opened
       const found = () => focusOf(s, [...rowsOf(restoreTurns(turnsShown(s)).items), ...rowsOf(s.state.items)], want) !== ''
-      while (s.cursor !== null && (s.olderPages < pages || (want !== '' && !found()))) {
-        const page = await fetchTranscript(api, botId, s.cursor)
+      // A message the chat does not hold (a deleted one in `?at=`) stops the search after WANT_PAGES pages past `pages`.
+      while (s.cursor !== null && (s.olderPages < pages || (want !== '' && s.olderPages < pages + WANT_PAGES && !found()))) {
+        const cursor = s.cursor
+        const page = await fetchTranscript(api, botId, cursor)
+        // Another read (a second older, a reopen) moved the cursor while this page loaded: that page is already in, or stale.
+        if (s.cursor !== cursor) continue
         s.older = [...s.older, ...page.data]
         s.cursor = page.page.hasMore ? page.page.nextCursor : null
         s.olderPages += 1

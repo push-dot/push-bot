@@ -19,6 +19,12 @@ export const findChoice = (surface: A2uiSurface): PushChoiceNode | undefined => 
   return undefined
 }
 
+/** Whether a card still takes an answer: its choice is open (fo-mobile surface `isOpen`). */
+export const isOpenCard = (surface: A2uiSurface) => {
+  const choice = findChoice(surface)
+  return choice !== undefined && choiceState(choice, surface.model).open
+}
+
 export const selectionPath = (choice: PushChoiceNode) => pathOf(choice.selected, A2UI_MODEL_PATH.selected)
 
 export const choiceState = (choice: PushChoiceNode, model: DataModel): ChoiceState => {

@@ -8,6 +8,13 @@ test('a posting opens in the Push app first and on the web as a fallback', () =>
   })
 })
 
+test('a posting id stays one path segment, so a card cannot point the link at another page or query', () => {
+  expect(postingLinks('../me?x=1#y')).toEqual({
+    app: 'push://postings/..%2Fme%3Fx%3D1%23y',
+    web: 'https://push-fo-web.youngjoon568.workers.dev/postings/..%2Fme%3Fx%3D1%23y',
+  })
+})
+
 test('the jobs list opens in the Push app first and on the web as a fallback', () => {
   expect(jobsLinks()).toEqual({ app: 'push://jobs', web: 'https://push-fo-web.youngjoon568.workers.dev/jobs' })
 })

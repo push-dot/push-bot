@@ -103,3 +103,7 @@ export const A2UI_ICON_SYMBOLS: Readonly<Record<string, string>> = {
   visibilityOff: 'eye.slash',
   warning: 'exclamationmark.triangle',
 }
+
+// Where a card's Image, Video and AudioPlayer may load from: push-be's own hosts (data/runtime API_ORIGIN, README).
+// push-be draws none of them today; a URL elsewhere (a tracking pixel, an address logger) or not https draws nothing.
+export const A2UI_MEDIA_ORIGINS: readonly string[] = ['https://push-be.youngjoon568.workers.dev', 'https://push-be-staging.youngjoon568.workers.dev']

@@ -211,5 +211,10 @@ export const reduce = (s: ChatState, action: ChatAction): ChatState => {
         items: [...patchModel(s.items, action.surfaceId, { open: true, picked: [] }), { type: 'error', id: `err-answer-${s.items.length}`, ...action.error }],
         run: { phase: 'awaiting', awaiting: awaitingOf(s.items, action.surfaceId), surfaceId: action.surfaceId },
       }
+    case 'sources': {
+      const at = lastIndex(s.items, (x) => x.type === 'agentText' && x.id.startsWith(`${action.turn}:`))
+      const line = s.items[at]
+      return line?.type === 'agentText' && action.sources.length ? { ...s, items: replaceAt(s.items, at, { ...line, sources: action.sources }) } : s
+    }
   }
 }

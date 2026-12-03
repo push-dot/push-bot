@@ -36,18 +36,22 @@ export const UPLOAD_COPY = {
   rejected: { title: '올릴 수 없는 파일이에요', chat: 'PDF, Word, 텍스트 파일만 올릴 수 있어요.', material: 'PDF, Word 파일만 올릴 수 있어요.' },
   tooBig: { title: `${MAX_UPLOAD_BYTES / MB}MB까지 올릴 수 있어요`, body: '크기를 줄여서 다시 올려 주세요.' },
   failed: { title: '파일을 올리지 못했어요', body: '네트워크를 확인하고 다시 올려 주세요.' },
+  // push-be sources.ts SOURCE_QUOTA: a 413 with details.reason UPLOAD_QUOTA is the account's file count or total size, not this file's.
+  quota: { title: '파일을 더 올릴 수 없어요', body: '올릴 수 있는 파일 수나 용량을 다 썼어요.' },
 } as const
 
 export type UploadRefusal = { title: string; body: string }
 
-export type UploadFailure = 'tooBig' | 'rejected' | 'failed'
+export type UploadFailure = 'tooBig' | 'quota' | 'rejected' | 'failed'
 
-/** Why push-be did not take an upload: too large (413), a type it refuses (400, 415, 422), or anything else. */
-export const uploadFailureKind = (status: number): UploadFailure =>
-  status === 413 ? 'tooBig' : status === 400 || status === 415 || status === 422 ? 'rejected' : 'failed'
+const UPLOAD_QUOTA = 'UPLOAD_QUOTA'
 
-export const uploadFailureOf = (status: number, purpose: UploadPurpose): UploadRefusal => {
-  const kind = uploadFailureKind(status)
+/** Why push-be did not take an upload: the account's quota or a file too large (413), a type it refuses (400, 415, 422), or anything else. */
+export const uploadFailureKind = (status: number, reason?: unknown): UploadFailure =>
+  status === 413 ? (reason === UPLOAD_QUOTA ? 'quota' : 'tooBig') : status === 400 || status === 415 || status === 422 ? 'rejected' : 'failed'
+
+export const uploadFailureOf = (status: number, purpose: UploadPurpose, reason?: unknown): UploadRefusal => {
+  const kind = uploadFailureKind(status, reason)
   return kind === 'rejected' ? { title: UPLOAD_COPY.rejected.title, body: UPLOAD_COPY.rejected[purpose] } : UPLOAD_COPY[kind]
 }
 
