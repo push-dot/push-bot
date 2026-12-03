@@ -90,11 +90,11 @@ test('a request of the new sign-in does not join the exchange of the one before'
   expect(sessions.load()?.refreshToken).toBe('r4')
 })
 
-test('settled waits for the exchange in flight', async () => {
+test('freeze waits for the exchange in flight', async () => {
   const { sessions, refresh, answer } = setup()
   void refresh('a1')
   let done = false
-  const waiting = refresh.settled().then(() => (done = true))
+  const waiting = refresh.freeze().then(() => (done = true))
   await Promise.resolve()
   expect(done).toBe(false)
   answer(0, 2)
@@ -102,8 +102,25 @@ test('settled waits for the exchange in flight', async () => {
   expect(sessions.load()?.refreshToken).toBe('r2')
 })
 
-test('settled gives up after its timeout when the exchange hangs', async () => {
+test('freeze gives up after its timeout when the exchange hangs', async () => {
   const { refresh } = setup()
   void refresh('a1')
-  await refresh.settled(10)
+  await refresh.freeze(10)
+})
+
+test('after freeze no new exchange starts, so the refresh token a sign-out reads stays the last one', async () => {
+  const { sessions, refresh, asked } = setup()
+  await refresh.freeze()
+  expect(await refresh('a1')).toBe(false)
+  expect(asked).toEqual([])
+  expect(sessions.load()?.refreshToken).toBe('r1')
+})
+
+test('a new sign-in is not frozen by the sign-out before it', async () => {
+  const { sessions, refresh, asked } = setup()
+  await refresh.freeze()
+  sessions.clear()
+  sessions.save(session(3))
+  void refresh('a3')
+  expect(asked).toEqual(['r3'])
 })

@@ -24,8 +24,8 @@ export type EntryDeps = {
   releasePush: () => Promise<string | null>
   /** Drops the kept push token without a request, once the account is gone. */
   forgetPush: () => void
-  /** Resolves once a token refresh in flight has saved its rotated tokens, or after a short wait. */
-  refreshSettled: () => Promise<unknown>
+  /** Starts no new token refresh, and resolves once the one in flight has saved its rotated tokens (or after a short wait). */
+  stopRefreshing: () => Promise<unknown>
 }
 
 const failureOf = (error: unknown) => {
@@ -40,7 +40,7 @@ const phoneReply = (error: unknown): PhoneReply => {
 
 const OK: PhoneReply = { ok: true, kind: 'ok', message: '', retryAfterSec: 0 }
 
-export const createEntry = ({ api, auth, sessions, invites, now, releasePush, forgetPush, refreshSettled }: EntryDeps) => {
+export const createEntry = ({ api, auth, sessions, invites, now, releasePush, forgetPush, stopRefreshing }: EntryDeps) => {
   // The root re-reads access every few seconds; an admitted person is not asked again until the session changes.
   let admitted = false
   // A waiting person is re-read at most this often by the root's 5s watch; recheck() and a new invite skip the wait.
@@ -129,10 +129,10 @@ export const createEntry = ({ api, auth, sessions, invites, now, releasePush, fo
   }
 
   // The one sign-out, from settings and from the gate. push-be reads a logout without `app` as the Push app's and
-  // removes its devices, so `app` always goes; the refresh token is read after a refresh in flight and the device
-  // release, which may refresh it: a logout with the spent token reads as reuse and revokes the Push app's session too.
+  // removes its devices, so `app` always goes. Refreshing stops first, so the refresh token read below is the last one:
+  // a logout with a spent token reads as reuse and revokes the Push app's session too.
   const signOut = async (fs: FilesFs): Promise<{ ok: boolean }> => {
-    await refreshSettled()
+    await stopRefreshing()
     const pushToken = await releasePush().catch(() => null)
     const refreshToken = sessions.load()?.refreshToken
     if (refreshToken) await api.post('auth/logout', { body: { refreshToken, app: PUSH_APP, ...(pushToken ? { pushToken } : {}) } }).catch(() => undefined)

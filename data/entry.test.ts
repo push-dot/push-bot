@@ -168,6 +168,19 @@ describe('entry invite and waiting', () => {
     expect(calls.find((c) => c.url.endsWith('/auth/logout'))?.body).toEqual({ refreshToken: 'r2', app: 'push-bot' })
   })
 
+  test('signing out starts no refresh of its own, so the logout carries the refresh token it read', async () => {
+    const { entry, calls } = setup(
+      (call) => {
+        if (call.url.endsWith('/auth/refresh')) return json(200, { data: { accessToken: 'a2', refreshToken: 'r2', expiresIn: 900 } })
+        return call.method === 'DELETE' ? error(401, 'UNAUTHORIZED') : json(204, undefined)
+      },
+      { ...signedIn, [PUSH_TOKEN_SECRET]: 'tok-1' },
+    )
+    await entry.signOut(memoryFs())
+    expect(calls.some((c) => c.url.endsWith('/auth/refresh'))).toBe(false)
+    expect(calls.find((c) => c.url.endsWith('/auth/logout'))?.body).toEqual({ refreshToken: 'r', app: 'push-bot', pushToken: 'tok-1' })
+  })
+
   test('signing out without a push token still names push-bot, so push-be leaves the Push app’s devices alone', async () => {
     const { entry, calls } = setup(router({ 'POST /auth/logout': () => json(204, undefined) }))
     await entry.signOut(memoryFs())
