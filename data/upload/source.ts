@@ -23,8 +23,9 @@ export const UPLOAD_DIR = 'app:/tmp/upload'
 const ignore = () => undefined
 
 // The chat's 파일에서 고르기 and the materials tab's 서류 올리기: one picked file becomes one source.
+// iOS Files names a Korean file in decomposed jamo (NFD); push-be stores the name as sent, so it goes composed.
 export const uploadSource = async ({ api, fs, boundary, nextId }: UploadDeps, picked: Picked): Promise<UploadedSource> => {
-  const frame = multipartFrame(boundary(), { kind: SOURCE_UPLOAD_KIND }, { field: 'file', name: picked.name, type: mimeOf(picked) })
+  const frame = multipartFrame(boundary(), { kind: SOURCE_UPLOAD_KIND }, { field: 'file', name: picked.name.normalize('NFC'), type: mimeOf(picked) })
   const headers = { 'Content-Type': frame.contentType }
   const file = new Uint8Array(await fs.readFile(picked.path))
   if (frame.head.length + file.length + frame.tail.length <= INLINE_BODY_LIMIT) {

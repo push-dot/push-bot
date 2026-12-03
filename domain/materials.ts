@@ -42,6 +42,8 @@ export type MaterialDetailView = {
   kind: MaterialKind
   id: string
   title: string
+  /** The name a shared copy takes: an uploaded file keeps its own name and extension, which the title drops. */
+  shareName: string
   openLabel: string
   openUrl: string
   openAppUrl: string
@@ -341,12 +343,13 @@ export const detailTitle = (m: Material) => (m.kind === 'link' ? m.title : mater
 
 export const detailView = (d: MaterialDetail | null, kind: MaterialKind, id: string, now: Date, openUrl = '', openAppUrl = ''): MaterialDetailView =>
   d === null
-    ? { found: false, kind, id, title: '', openLabel: '', openUrl: '', openAppUrl: '', facts: [] }
+    ? { found: false, kind, id, title: '', shareName: '', openLabel: '', openUrl: '', openAppUrl: '', facts: [] }
     : {
         found: true,
         kind: d.kind,
         id: d.id,
         title: detailTitle(d),
+        shareName: d.kind === 'file' ? d.title : detailTitle(d),
         openLabel: OPEN_LABEL[d.kind],
         openUrl: OPENS_OUTSIDE.includes(d.kind) ? openUrl : '',
         openAppUrl: OPENS_OUTSIDE.includes(d.kind) ? openAppUrl : '',

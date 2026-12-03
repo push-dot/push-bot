@@ -71,3 +71,10 @@ test('a refused upload is a DomainError and leaves no framed file behind', async
   })
   expect([...fs.files.keys()]).toEqual(['app:/tmp/picked/1.pdf'])
 })
+
+test('a Korean name picked in decomposed jamo goes up composed', async () => {
+  const { sent, deps } = setup(new Uint8Array([0x25]))
+  await uploadSource(deps, { ...picked(1), name: '게이트 이력서.pdf'.normalize('NFD') })
+  const file = (sent[0] ?? fail()).form.get('file') as File
+  expect(file.name).toBe('게이트 이력서.pdf'.normalize('NFC'))
+})
