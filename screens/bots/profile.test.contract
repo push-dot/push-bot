@@ -62,6 +62,9 @@ test "the allowed sites sheet lists hosts and revokes one"
   expect text "allowed-title" == "허용한 사이트 2"
   tap "revoke-s1"
   clock data
+  tap "allowed-close"
+  clock settle
+  expect text "profile-name" == "토스"
 
 test "a refused schedule switch or delete says why, and the same toast again restarts its timer"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -125,6 +128,9 @@ test "the schedules sheet adds a weekly schedule and shows the server's refusal"
   tap "schedule-save"
   clock data
   expect tree missing "schedule-save"
+  tap "schedules-close"
+  clock settle
+  expect text "profile-name" == "토스"
 
 test "the Push Bot profile lists companies"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

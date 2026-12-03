@@ -30,6 +30,7 @@ shape SearchData
 
 shape Media
   prefersReducedMotion: bool
+  keyboardHeight: number
 
 component BotRow
   props
@@ -125,12 +126,12 @@ component BotsHome
     send removed = deleteBot(aimed)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" position="relative"
-      header display="flex" align-items="center" justify-content="space-between" padding="8px 16px" min-height=60
-        link appearance="none" color="push.t1" text-align="left" href=path("notifications") aria-label=notes.label testId="bell" padding=10 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" position="relative"
+      header display="flex" align-items="center" justify-content="space-between" padding="0 16px" min-height=60 box-sizing="border-box"
+        link appearance="none" color="push.t1" text-align="left" href=path("notifications") aria-label=notes.label testId="bell" width=44 height=44 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" position="relative"
           image "symbol:notifications"
           if notes.unread > 0
             column position="absolute" top=10 right=11 width=8 height=8 border-radius=4 background-color="push.ac" testId="bell-dot"
-        link appearance="none" color="push.t1" text-align="left" href=path("newBot") aria-label="새 회사 Bot 만들기" testId="new-bot" padding=10 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
+        link appearance="none" color="push.t1" text-align="left" href=path("newBot") aria-label="새 회사 Bot 만들기" testId="new-bot" width=44 height=44 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
           image "symbol:add"
       if searching
         scroll flex=1 min-height=0 testId="search-results"
@@ -172,10 +173,12 @@ component BotsHome
             for r, i in data.companies key=r.id
               BotRow(row=r, aim=aim, index=i, still=media.prefersReducedMotion)
           column height=150
-      // Above the tab bar: the route's safe area holds it, as fo-mobile's bar sits above the home indicator.
-      row position="absolute" left=16 right=16 bottom="calc(var(--exact-safe-area-inset-bottom) + 8px)" align-items="center" glassGroup=10 testId="search-bar"
+      // fo-mobile barLift (features/bots/utils/bar-lift.ts:3-4) on iOS: keyboard + BAR_EDGE 8 from the screen's foot while the
+      // keys are up, else TAB_CLEARANCE + 8. Here the route already ends at the keys, so 8 is fo's keyboard + 8; without them
+      // the route's safe area holds the tab bar.
+      row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "8px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" glassGroup=10 testId="search-bar"
         // fo-mobile BotHomeBar: the folder opens the materials (here the 자료함 tab) and folds away while searching.
-        row width=(searching ? 0 : 44) margin-right=(searching ? 0 : 10) opacity=(searching ? 0 : 1) transition=(media.prefersReducedMotion ? "none" : "opacity 350ms ease-out") overflow="hidden" inert=searching -exact-layout-transition=(media.prefersReducedMotion ? "none" : "350ms ease-out")
+        row width=(searching ? 0 : 44) margin-right=(searching ? 0 : 10) opacity=(searching ? 0 : 1) testId="materials-fold" transition=(media.prefersReducedMotion ? "none" : "opacity 350ms ease-out") overflow="hidden" inert=searching -exact-layout-transition=(media.prefersReducedMotion ? "none" : "350ms ease-out")
           button appearance="none" color="push.t1" press=toMaterials aria-label="자료" testId="materials-open" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
             // fo-mobile's folder line icon (@push/design-system LINE_ICONS.folder), 22 as BOT_HOME_BAR_LAYOUT.folderIconSize.
             svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
