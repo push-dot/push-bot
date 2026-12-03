@@ -93,7 +93,23 @@ describe('applications feed', () => {
   test('an application with a null postingId has no posting link: the jobs row id opens none', async () => {
     const { feed } = setup(() => json(200, { data: [{ ...app('1', 'APPLIED'), postingId: null }], page: { nextCursor: null, hasMore: false, total: 1 } }))
     const [row] = (await feed.load(0)).rows
-    expect(row).toMatchObject({ postingId: '', jobId: 'job-1', appUrl: '', webUrl: '' })
+    expect(row).toMatchObject({ postingId: '', sourceUrl: '', appUrl: '', webUrl: '' })
+  })
+
+  test('a row answers the original link the list gave, http(s) only, and never asks for the job', async () => {
+    const { feed, calls } = setup(() =>
+      json(200, {
+        data: [
+          { ...app('1', 'APPLIED'), postingId: null, sourceUrl: 'https://careers.example.com/1' },
+          { ...app('2', 'APPLIED'), postingId: null, sourceUrl: 'javascript:alert(1)' },
+          { ...app('3', 'APPLIED'), postingId: null, sourceUrl: null },
+        ],
+        page: { nextCursor: null, hasMore: false, total: 3 },
+      }),
+    )
+    const rows = (await feed.load(0)).rows
+    expect(rows.map((r) => r.sourceUrl)).toEqual(['https://careers.example.com/1', '', ''])
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(['/api/v1/applications'])
   })
 
   test('reading the same epoch again makes no request, a new epoch starts over', async () => {

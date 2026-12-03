@@ -1,4 +1,4 @@
-import { postingIdOf } from '../domain/applications'
+import { postingIdOf, sourceUrlOf } from '../domain/applications'
 import {
   bodyOf,
   copyBody,
@@ -59,7 +59,7 @@ export const createDocsSources = () => ({
       // A posting that cannot be read leaves the doc with its posting's actions but without 공고 보기.
       const postingId = application ? postingIdOf(application) : ''
       // An application with no posting (pasted or imported job) opens the original link in the browser, or has no 공고 보기.
-      const sourceUrl = application && postingId === '' ? await api.jobSourceUrl(application.jobId) : ''
+      const sourceUrl = application && postingId === '' ? sourceUrlOf(application) : ''
       const posting = postingId ? postingLinks(postingId) : sourceUrl ? { app: '', web: sourceUrl } : null
       // fo-mobile ingestState: a job that is not read yet or not settled is still being made; one that cannot be read is not waited for.
       const making = jobId !== '' && job !== null && !jobSettled(job.status)

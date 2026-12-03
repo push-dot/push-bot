@@ -1,3 +1,5 @@
+import { isWebUrl } from './materials'
+
 export type ApplicationStage = 'DISCOVERED' | 'PREPARING' | 'READY' | 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'OFFER' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN'
 
 // GET applications row (push-fe packages/api-client types.ts `Application`).
@@ -6,6 +8,8 @@ export type Application = {
   jobId: string
   // The posting's own id (push-be appDto). `jobId` is the jobs row, which no posting link accepts; older servers send only that.
   postingId?: string | null
+  // The job's original link (push-be #497), http(s) only. Older servers send none.
+  sourceUrl?: string | null
   company: string
   title: string
   stage: ApplicationStage
@@ -16,8 +20,8 @@ export type Application = {
 export type ApplicationRow = {
   id: string
   postingId: string
-  // The jobs row, kept to look up the original link of an application that has no posting.
-  jobId: string
+  // The original link of an application that has no posting, '' when it has none: the row opens it in the browser.
+  sourceUrl: string
   initial: string
   brand: string
   title: string
@@ -66,6 +70,9 @@ const BOARD_PALETTE = [
 // Only a server that sends no `postingId` at all (before push-be #495) is read by `jobId`.
 export const postingIdOf = (a: { jobId: string; postingId?: string | null }) => (a.postingId === undefined ? a.jobId : (a.postingId ?? ''))
 
+// The list answers the link, so a row knows from the start whether it opens anything. A stored address that is not http(s) is no link.
+export const sourceUrlOf = (a: { sourceUrl?: string | null }) => (a.sourceUrl && isWebUrl(a.sourceUrl) ? a.sourceUrl : '')
+
 export const stageBadge = (stage: ApplicationStage) => BADGE_BY_STAGE[stage]
 
 export const stageSolid = (stage: ApplicationStage) => stage === 'OFFER' || stage === 'ACCEPTED'
@@ -88,7 +95,7 @@ export const rowOf = (a: Application): ApplicationRow => {
   return {
     id: a.id,
     postingId: postingIdOf(a),
-    jobId: a.jobId,
+    sourceUrl: sourceUrlOf(a),
     initial: [...a.company][0] ?? '',
     brand: brandColor(a.company),
     title: a.title,
