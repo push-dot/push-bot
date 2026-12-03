@@ -29,3 +29,16 @@
 - 아바타는 fo의 `givenName`(이름 두 글자) 대신 첫 글자 하나예요.
 - 허브 공개의 경력·연락처·차단 줄, 설정의 `Bot` 묶음은 이 PR 범위 밖이라 그대로예요(Bot 묶음은 push-bot에만 있어요).
 - fo 시트의 둥근 위쪽과 탭 바 없음은 구조 차이(push-bot은 하단 탭)라 맞추지 않았어요.
+
+## 후속: 설정 재조회·낙관적 갱신·약관 머리·목록 화살표
+
+fo-mobile은 `push-fe/apps/fo-mobile/src` 기준이에요.
+
+| 항목 | fo-mobile | push-bot |
+|---|---|---|
+| 설정 쓰기 | `features/my/api/hooks.ts:215-234` `useSettingsQuery`: `onMutate` 에서 `setQueryData({...prev, ...patch})`, `onError` 에서 `prev` 로 되돌림, `onSuccess` 에서 응답으로 교체 | `screens/me/overlay.ts` `meOverlay`: 쓰기를 보내면 `meSettings` 에 바로 반영(알림·프로필 공개·내 자료 읽기·언어·말투·참고 데이터·혜택 알림), 거절된 쓰기는 반영을 멈춰 서버 값으로 돌아가요. 스위치끼리 쓰기가 서로 덮어쓰지 않게 `queue` |
+| 설정 재조회 | `providers/query-client.ts:10` `staleTime 30_000`, 화면에 다시 들어오면 오래된 값을 다시 읽음 | `MeSettingsScreen` 이 `active`(맨 위 화면)가 될 때마다 `refresh settings`. 기본 정보를 고치고 돌아오면 계정 줄 이름이 새로 읽혀요 |
+| 약관 및 정책 머리 | `screens/my/legal-screen.tsx:11` `NativeTopBar title="약관 및 정책"`, 설정과 같은 `SettingsShell` 머리 | `MeLegalScreen` 이 `MePage` 를 써서 다른 나 하위 화면과 같은 유리 뒤로 + 가운데 `h3` 제목. `terms` 경로를 `hasOwnHeader` 에 넣어 네이티브 바와 겹치지 않아요 |
+| 목록 화살표 | `shared/components/constants.ts:134` `SETTINGS_ROW_ICON.chevron 16`, 설정 계정 줄 `features/my/constants.ts:1024` 18, 크레딧 구매 `features/chat/constants.ts:819` 18, 계정 줄 `:753` 16. 아이콘 `chev` 는 `stroke-width 2.2` / `viewBox 24` (글자 크기의 약 0.09배) | `MeChevron`(`parts.contract`): 같은 크기, `font-weight=300`. SF Symbol 기본(regular)은 선이 약 0.115배라 fo보다 굵어서 가는 쪽(light)으로 맞췄어요 |
+
+iOS 확인 필요: 화살표 굵기(`font-weight=300` 이 fo의 선과 같은 느낌인지), 약관 화면 머리가 네이티브 바와 겹치지 않는지. web 호스트는 `forward-chevron` 을 그리지 않아서 확인할 수 없어요.

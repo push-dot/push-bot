@@ -32,6 +32,15 @@ component MePage
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           children
 
+// The row-end arrow (fo-mobile Icon "chev": a 16 or 18 box, 2.2 stroke on a 24 grid, so about 0.09 em). The SF Symbol's regular
+// weight is about 0.115 em, heavier than fo's line, so it is drawn light.
+component MeChevron
+  props
+    size: number
+    color: string
+  view
+    image "symbol:forward-chevron" font-size=size font-weight=300 color=color aria-hidden=true
+
 // A rounded group of rows (fo-mobile SettingsGroup): bg2 card, 16px side padding.
 component MeGroup
   slot
@@ -71,7 +80,7 @@ component MeRow
         text label flex=1 class=b1 font-weight=(bold ? 700 : 400) color="push.t1"
         if value != ""
           text value color="push.t2" class=b2
-        image "symbol:forward-chevron" color="push.t3"
+        MeChevron(size=16, color="push.t3")
 
 // A row that only shows a value.
 component MeInfoRow
@@ -124,7 +133,7 @@ component MePick
         if shown != ""
           text shown color="push.t2" class=b2
         if chevron
-          image "symbol:forward-chevron" color="push.t3" aria-hidden=true
+          MeChevron(size=16, color="push.t3")
         else
           image "symbol:chooser" color="push.t3" font-size=14 aria-hidden=true
       column id=menuId popover="auto" role="menu" aria-label=title

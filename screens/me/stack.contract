@@ -9,7 +9,7 @@ use MeLegalScreen from "./legal.contract"
 use TermsDocument from "../../components/terms/terms.contract"
 
 // The 나 tab's home keeps its large native title; every route pushed from it draws fo-mobile's centred header itself.
-fn hasOwnHeader(route: string): bool = ["profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount"].includes(route)
+fn hasOwnHeader(route: string): bool = ["profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
 
 fn ownsMe(route: string): bool = ["me", "profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
 
@@ -40,7 +40,7 @@ component MeScreens
       else if route == "inviteSend"
         MeInviteScreen(back=back)
       else if route == "settings"
-        MeSettingsScreen(back=back, sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme, pushState=pushState, askPush=askPush)
+        MeSettingsScreen(back=back, sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme, pushState=pushState, askPush=askPush, active=active)
       else if route == "deleteAccount"
         MeDeleteScreen(back=back, sessionChanged=sessionChanged)
       else if route == "terms" and (section == "termsOfService" or section == "privacyPolicy")

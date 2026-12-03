@@ -6,6 +6,7 @@ import { authSources } from './screens/auth/sources'
 import { botsOverlay, botsSources } from './screens/bots/sources'
 import { chatSources } from './screens/chat/sources'
 import { materialsSources } from './screens/materials/sources'
+import { meOverlay } from './screens/me/overlay'
 import { meSources } from './screens/me/sources'
 
 // Push: the notifications prompt, the APNs registration, and Expo's token exchange (data/push-devices).
@@ -37,4 +38,4 @@ const sources: Sources = {
 
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native)
 
-export const overlay: Overlay = botsOverlay
+export const overlay: Overlay = (source, args, shown, writes) => botsOverlay(source, args, shown, writes) ?? meOverlay(source, args, shown, writes)
