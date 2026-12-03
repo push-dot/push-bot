@@ -72,13 +72,36 @@ describe('bot sources', () => {
     expect(sent(some.calls)).toEqual(['POST /me/notifications/read'])
     expect(some.calls[0]?.body).toEqual({ ids: ['n1', 'n3'] })
   })
-  test('a refused write becomes a reply and a network failure throws', async () => {
+  test('a refused write and a dropped connection both become a reply', async () => {
     const refusing = setup(() => json(409, { error: { code: 'REVISION_CONFLICT', message: 'x' } }))
     expect(await refusing.sources.patchBot('b1', 1, 'true', '')).toMatchObject({ ok: false, code: 'REVISION_CONFLICT', title: '다시 열어 주세요' })
     const offline = setup(() => {
       throw new Error('offline')
     })
-    await expect(offline.sources.deleteBot('b1')).rejects.toThrow()
+    expect(await offline.sources.deleteBot('b1')).toMatchObject({ ok: false, code: 'NETWORK_ERROR', title: '처리하지 못했어요' })
+  })
+  test('createBotConsented saves the consent, then creates; a consent that fails creates nothing', async () => {
+    const ok = setup(() => json(200, { data: bot({ id: 'new1' }) }))
+    expect(await ok.sources.createBotConsented('p1', 'sky')).toMatchObject({ ok: true, botId: 'new1' })
+    expect(sent(ok.calls)).toEqual(['PUT /me/consents', 'PATCH /me/settings', 'POST /bots'])
+    const refused = setup(() => json(500, { error: { code: 'INTERNAL', message: 'x' } }))
+    expect(await refused.sources.createBotConsented('p1', 'sky')).toMatchObject({ ok: false, code: 'CONSENT_SAVE_FAILED', botId: '' })
+    expect(sent(refused.calls)).toEqual(['PUT /me/consents'])
+    // A create that fails after the consent is handed to the form behind the sheet, once.
+    const full = setup((req) =>
+      req.url.endsWith('/bots') && req.method === 'POST' ? json(403, { error: { code: 'BOT_LIMIT', message: 'x' } }) : json(200, { data: {} }),
+    )
+    expect(await full.sources.createBotConsented('p1', 'sky')).toMatchObject({ ok: false, code: 'BOT_LIMIT' })
+    expect(await full.sources.takeCreateOutcome()).toMatchObject({ ok: false, code: 'BOT_LIMIT' })
+    expect(await full.sources.takeCreateOutcome()).toMatchObject({ ok: true, code: '' })
+    // A create that finishes after the form was closed and opened again is not shown to the new one.
+    const late = setup((req) =>
+      req.url.endsWith('/bots') && req.method === 'POST' ? json(403, { error: { code: 'BOT_LIMIT', message: 'x' } }) : json(200, { data: {} }),
+    )
+    const pending = late.sources.createBotConsented('p1', 'sky')
+    await late.sources.newBotOpened()
+    await pending
+    expect(await late.sources.takeCreateOutcome()).toMatchObject({ ok: true, code: '' })
   })
   test('createBot answers the new id, and a limit as a reply', async () => {
     const created = setup(() => json(201, { data: bot({ id: 'new1' }) }))

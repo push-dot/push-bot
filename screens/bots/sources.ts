@@ -1,4 +1,5 @@
 import type { Overlay, Result, Sources, Write } from '../../app.contract.d.ts'
+import { createAuthApi } from '../../data/api/auth'
 import type { BotColor, BotSearch } from '../../data/api/contract/bot-contract'
 import { postingLinks } from '../../data/links'
 import { servicesFor } from '../../data/runtime'
@@ -307,6 +308,34 @@ export const createBotSources = (services: Services, now: () => Date) => {
     }
   }
 
+  /** The consent sheet's agree: save the reference-data consent (fo-mobile grantReferenceAccess), then create the Bot again. */
+  const createBotConsented = async (postingId: string, color: string) => {
+    const opened = formOpens
+    try {
+      await createAuthApi(services.api).grantReference()
+    } catch {
+      return { ok: false, code: 'CONSENT_SAVE_FAILED', title: '', body: '', botId: '' }
+    }
+    const reply = await createBot(postingId, color)
+    // What the form behind the sheet shows, as fo-mobile's flow does: the limit screen or the retry alert.
+    // Only the form that was open when the sheet asked: a later opening starts clean.
+    if (!reply.ok && reply.code !== 'CONSENT_REQUIRED' && opened === formOpens) outcome = reply
+    return reply
+  }
+
+  let outcome: (Reply & { botId: string }) | null = null
+  let formOpens = 0
+  const newBotOpened = async () => {
+    formOpens += 1
+    outcome = null
+    return okReply
+  }
+  const takeCreateOutcome = async () => {
+    const taken = outcome ?? { ...okReply, botId: '' }
+    outcome = null
+    return taken
+  }
+
   const createSchedule = async (id: string, prompt: string, cadence: string, hour: number, weekday: number) => {
     const body = scheduleBody({ prompt, cadence: cadence as ScheduleDraft['cadence'], hour, weekday })
     if (!body) return { ok: false, code: 'SCHEDULE', title: '', body: scheduleSaveError(null) }
@@ -329,6 +358,9 @@ export const createBotSources = (services: Services, now: () => Date) => {
     botNotifications,
     patchBot,
     createBot,
+    createBotConsented,
+    newBotOpened,
+    takeCreateOutcome,
     createSchedule,
     deleteBot: (id: string) => write(() => api.remove(id)),
     markBotRead: (id: string) => write(() => api.markRead(id)),
@@ -368,6 +400,9 @@ export const botsSources = {
   botLimitTitles: ([ids], store) => botSources(store).botLimitTitles(ids),
   newSearch: ([q], store) => botSources(store).newSearch(q),
   createBot: ([postingId, color], store) => botSources(store).createBot(postingId, color),
+  createBotConsented: ([postingId, color], store) => botSources(store).createBotConsented(postingId, color),
+  newBotOpened: (_args, store) => botSources(store).newBotOpened(),
+  takeCreateOutcome: (_args, store) => botSources(store).takeCreateOutcome(),
   revokeSite: ([id, host], store) => botSources(store).revokeSite(id, host),
   createSchedule: ([id, prompt, cadence, hour, weekday], store) => botSources(store).createSchedule(id, prompt, cadence, hour, weekday),
   setScheduleEnabled: ([id, scheduleId, enabled], store) => botSources(store).setScheduleEnabled(id, scheduleId, enabled),

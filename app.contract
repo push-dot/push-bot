@@ -33,6 +33,7 @@ shape Access
 routes nav
   tab bots "/"
     newBot "/new-bot"
+    newBotConsent "/new-bot/:postingId/:color/consent"
     botColor "/bots/:botId/color"
     botAllowed "/bots/:botId/allowed"
     botSchedules "/bots/:botId/schedules"
@@ -132,6 +133,9 @@ component PushBot
     nav = replace(nav, url)
   action openBot(id: string)
     nav = replace(nav, path("chat", id))
+  // The consent sheet made the Bot: close the sheet and the form under it, so back from the chat is the Bot list.
+  action openBotClosingSheet(id: string)
+    nav = replace(back(nav), path("chat", id))
   action toPlan
     nav = select(nav, "me")
   action toMaterials
@@ -153,7 +157,7 @@ component PushBot
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush)
                   else if ownsBots(e.name)
-                    BotsScreens(route=e.name, botId=e.params.botId, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, toPlan=toPlan, toMaterials=toMaterials, pushState=pushPermission.state, askPush=askPush)
+                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, toMaterials=toMaterials, pushState=pushPermission.state, askPush=askPush)
                   else if ownsMaterials(e.name)
                     MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab)
                   else if ownsApplications(e.name)

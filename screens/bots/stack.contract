@@ -2,13 +2,14 @@ use BotsHome from "./home.contract"
 use BotProfile, BotCompanies from "./profile.contract"
 use BotColorSheet, BotAllowedSheet, BotSchedulesSheet from "./sheets.contract"
 use NewBot from "./new-bot.contract"
+use NewBotConsent from "./new-bot-consent.contract"
 use BotNotifications from "./notifications.contract"
 
-fn ownsBots(route: string): bool = ["bots", "newBot", "botProfile", "botColor", "botAllowed", "botSchedules", "companies", "notifications"].includes(route)
-fn isBotsSheet(route: string): bool = ["newBot", "botColor", "botAllowed", "botSchedules"].includes(route)
+fn ownsBots(route: string): bool = ["bots", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "botSchedules", "companies", "notifications"].includes(route)
+fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)
 // fo-mobile opens the color, allowed-site and schedule sheets with sheetOptions (fitToContents, a grabber). Any other
 // route gets "" and "auto", which Exact reads as unsaid (its default large height and the platform's grabber).
-fn fitsSheet(route: string): bool = ["botColor", "botAllowed", "botSchedules"].includes(route)
+fn fitsSheet(route: string): bool = ["newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)
 fn botsDetent(route: string): string = fitsSheet(route) ? "fit-content" : ""
 fn botsGrabber(route: string): string = fitsSheet(route) ? "visible" : "auto"
 
@@ -17,10 +18,13 @@ component BotsScreens
     route: string
     sessionChanged: action
     botId: string
+    postingId: string
+    color: string
     active: bool
     back: action
     open: action
     openBot: action
+    openBotClosingSheet: action
     toPlan: action
     toMaterials: action
     pushState: string
@@ -40,6 +44,8 @@ component BotsScreens
       else if route == "companies"
         BotCompanies()
       else if route == "newBot"
-        NewBot(back=back, openBot=openBot, upgrade=toPlan)
+        NewBot(back=back, openBot=openBot, upgrade=toPlan, open=open, active=active)
+      else if route == "newBotConsent"
+        NewBotConsent(postingId=postingId, color=color, back=back, openBot=openBotClosingSheet, open=open)
       else if route == "notifications"
         BotNotifications(open=open, pushState=pushState, askPush=askPush)

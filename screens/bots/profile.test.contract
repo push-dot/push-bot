@@ -204,6 +204,7 @@ test "the allowed sites sheet says when the Bot could not be read, and a retry s
   clock data
   clock settle
   expect tree has "allowed-error"
+  expect text "allowed-title" == "허용한 사이트"
   expect tree missing "site-s1"
   tap "allowed-retry"
   answer source botProfile with {"loaded": true, "failed": false, "id": "b1", "name": "토스", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 3, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "posting", "rows": [{"id": "posting", "label": "공고", "value": "12월 25일 마감"}, {"id": "fit", "label": "적합도", "value": "82"}]}, {"key": "materials", "rows": [{"id": "materials", "label": "자료", "value": "4개"}, {"id": "allowed", "label": "허용한 사이트", "value": "2개"}]}, {"key": "schedules", "rows": [{"id": "schedules", "label": "예약한 일", "value": "1개"}, {"id": "color", "label": "색", "value": ""}, {"id": "notify", "label": "알림", "value": ""}]}, {"key": "delete", "rows": [{"id": "delete", "label": "Bot 삭제", "value": ""}]}], "sites": [{"id": "s1", "host": "toss.im", "line": "12월 2일 허용 · 회사 소개"}, {"id": "s2", "host": "wanted.co.kr", "line": "12월 3일 허용 · 채용 공고"}], "swatches": [{"name": "teal", "body": "#2BB5A0", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 1"}, {"name": "sky", "body": "#5BC0EB", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 2"}, {"name": "blue", "body": "#3B82F6", "foldDark": "#000000", "foldLight": "#ffffff", "a11y": "색 3"}], "companies": []}
@@ -211,6 +212,7 @@ test "the allowed sites sheet says when the Bot could not be read, and a retry s
   clock settle
   expect tree missing "allowed-error"
   expect tree has "site-s1"
+  expect text "allowed-title" == "허용한 사이트 2"
 
 test "the color sheet says when the Bot could not be read, and a retry shows the colors"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

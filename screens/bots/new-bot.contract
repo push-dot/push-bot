@@ -11,6 +11,8 @@ component NewBot
     back: action
     openBot: action
     upgrade: action
+    open: action
+    active: bool
   state searching = false
   state text = ""
   state q = ""
@@ -20,12 +22,13 @@ component NewBot
   state title = ""
   state organizing = false
   state limited = false
-  state failedCreate = false
   state failedRemove = ""
   resource data = bots() as shape BotsData else empty()
   resource titles = botLimitTitles(organizing ? data.companies.map(r => r.id).join(",") : "") as shape LimitTitles else empty()
   resource found = newSearch(q) as shape NewSearchData else empty()
   mutation created as shape CreateReply then afterCreate
+  mutation taken as shape CreateReply then afterTake
+  mutation opened as shape Reply
   mutation removed as shape Reply refreshes data then afterRemove
   derive swatch = first(data.swatches.filter(s => s.name == color))
   derive body = match swatch { case some(s) => s.body, case none => "#2BB5A0" }
@@ -37,6 +40,25 @@ component NewBot
   derive waiting = searching and q != "" and pending(found)
   task debounce key=text
     after(300, commit)
+  // The consent sheet creates the Bot itself; one it could not create comes back here, as in fo-mobile's flow: the limit screen or the alert.
+  // Each opening of the form starts the sources' count again: a create that finishes after it closed is not shown to the next one.
+  task begin mount
+    after(1, markOpened)
+  action markOpened
+    send opened = newBotOpened()
+  task takeOutcome when active key=active
+    after(1, takeCreate)
+  action takeCreate
+    send taken = takeCreateOutcome()
+  action afterTake
+    match taken
+      case some(r)
+        if r.code == "BOT_LIMIT"
+          limited = true
+        else if r.code != "" and not r.ok
+          showModal("create-error")
+      case none
+        failedRemove = failedRemove
   action commit
     q = text.trim()
   action type(v: string)
@@ -60,16 +82,13 @@ component NewBot
         searching = false
         text = ""
         q = ""
-        failedCreate = false
   action clearPosting
     postingId = ""
     company = ""
     title = ""
-    failedCreate = false
   action create
     if picked and not creating
-      failedCreate = false
-      send created = createBot(postingId, color)
+        send created = createBot(postingId, color)
   action afterCreate
     match created
       case some(r)
@@ -77,14 +96,20 @@ component NewBot
           openBot(r.botId)
         else if r.code == "BOT_LIMIT"
           limited = true
+        else if r.code == "CONSENT_REQUIRED"
+          // fo-mobile asks for the consent in its sheet; agreeing there creates the Bot again.
+          open(path("newBotConsent", postingId, color))
         else
-          failedCreate = true
+          // fo-mobile: any other refusal is an alert with 닫기 and 다시 시도.
+          showModal("create-error")
       case none
-        failedCreate = failedCreate
+        failedRemove = failedRemove
   action organize
     organizing = true
+    failedRemove = ""
   action unorganize
     organizing = false
+    failedRemove = ""
   // One delete at a time: a second press on the same row would send it again.
   action removeBot(id: string)
     if not pending(removed)
@@ -199,8 +224,6 @@ component NewBot
                 button appearance="none" role="radio" aria-checked=(color == s.name) aria-label=s.a11y press=pickColor(s.name) testId=`swatch-${s.name}` width=46 height=46 display="flex" align-items="center" justify-content="center"
                   column width=44 height=44 box-sizing="border-box" border-radius=22 border-width=2 border-style="solid" border-color=(color == s.name ? "push.t1" : "transparent") display="flex" align-items="center" justify-content="center"
                     column width=34 height=34 border-radius=17 background-color=s.body
-        if failedCreate
-          text "Bot을 만들지 못했어요. 잠시 후 다시 시도해 주세요." class=c1 color="push.red" text-align="center" role="alert" testId="create-error"
         column padding="28px 16px 12px"
           if picked
             row align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="posting-field"
@@ -216,3 +239,10 @@ component NewBot
         column padding="4px 16px 8px"
           button press=create disabled=(not picked or creating) min-height=56 background-color=(picked ? "push.ac" : "push.fill2") opacity=(creating ? 0.75 : 1) class=radiusButtonIos testId="new-create"
             text (creating ? "만드는 중" : "만들기") class=button color=(picked ? "push.onFill" : "push.t3") text-align="center"
+      // fo-mobile Alert.alert(CREATE_ERROR_TITLE, CREATE_ERROR_BODY, [닫기, 다시 시도]).
+      dialog id="create-error" role="alertdialog" aria-label="Bot을 만들지 못했어요"
+        text "잠시 후 다시 시도해 주세요." testId="create-error-text"
+        button commandfor="create-error" command="close" testId="create-error-close"
+          text "닫기"
+        button press=create commandfor="create-error" command="close" testId="create-error-retry"
+          text "다시 시도"

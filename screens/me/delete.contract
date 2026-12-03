@@ -14,7 +14,8 @@ component MeDeleteScreen
   mutation sending as shape Reply then afterSend
   mutation deleting as shape Reply then afterDelete
   derive sendError = match sending { case some(r) => r.error, case none => "" }
-  derive deleteError = match deleting { case some(r) => r.error, case none => "" }
+  // Kept apart from the mutation so asking for a new code clears the last code's refusal.
+  state deleteError = ""
   derive codeReady = code.trim().length == 6
   action sendCode
     if not pending(sending)
@@ -23,16 +24,24 @@ component MeDeleteScreen
     if match sending { case some(r) => r.ok, case none => false }
       sent = true
       code = ""
+      deleteError = ""
   action editCode(v: string)
     code = v
   action askDelete
     if codeReady and not pending(deleting)
       showModal("delete-account")
   action deleteAccount
+    deleteError = ""
     send deleting = meDeleteAccount(code.trim())
   action afterDelete
-    if match deleting { case some(r) => r.ok, case none => false }
-      sessionChanged()
+    match deleting
+      case some(r)
+        if r.ok
+          sessionChanged()
+        else
+          deleteError = r.error
+      case none
+        deleteError = deleteError
   view
     MePage(back=back, title="회원 탈퇴", testId="title-me-delete", toast="")
       column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"

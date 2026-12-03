@@ -50,7 +50,7 @@ test "the profile page says it is loading, and an editor whose read failed retri
   clock +300
   expect tree has "edit-name"
 
-test "a career push-be stored without a start date still opens the profile"
+test "a career push-be stored without a start date opens the profile and saves, while a new row still needs its start"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"userId": "u1", "displayName": "김푸시", "avatarUrl": null, "headline": "백엔드 개발자", "tenureYears": 3, "intro": "", "careers": [{"company": "푸시", "role": "개발자", "startedOn": null, "endedOn": null, "description": ""}], "skills": []}}
   tap "tab-me"
   clock +300
@@ -59,4 +59,10 @@ test "a career push-be stored without a start date still opens the profile"
   expect text "profile-career-0" == "개발자푸시현재"
   tap "profile-edit-career"
   clock settle
+  expect enabled "career-save"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method PATCH with 200 {"data": {"userId": "u1", "displayName": "김푸시", "avatarUrl": null, "headline": "백엔드 개발자", "tenureYears": 3, "intro": "", "careers": [{"company": "푸시", "role": "개발자", "startedOn": null, "endedOn": null, "description": ""}], "skills": []}}
+  tap "career-save"
+  clock settle
+  expect tree has "career-saved"
+  tap "career-add"
   expect disabled "career-save"

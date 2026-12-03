@@ -83,11 +83,6 @@ type CareerLike = { role: string; endedOn?: string | null }
 
 export const currentRole = (p: { headline: string; careers: CareerLike[] }) => p.careers.find((c) => !c.endedOn)?.role ?? p.headline
 
-export const toneLabel = (key: string) => {
-  const tone = TONES.find((t) => t.key === key)
-  return tone && tone.key !== TONE_AS_IS ? `${tone.label} 말투` : '그대로'
-}
-
 export const skillsFromText = (text: string) => [
   ...new Set(
     text
@@ -160,13 +155,19 @@ export const ymText = (date: string | null | undefined) => (date ?? '').slice(0,
 const startOfMonth = (ym: string) => `${ym}-01`
 const endOfMonth = (ym: string) => `${ym}-${new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate()}`
 
-export const careerPeriod = (c: Pick<Career, 'startedOn' | 'endedOn'>) =>
-  [ymText(c.startedOn), c.endedOn ? ymText(c.endedOn) : '현재'].filter(Boolean).join(' – ')
+export const careerPeriod = (c: Pick<Career, 'startedOn' | 'endedOn'>) => {
+  const end = c.endedOn ? ymText(c.endedOn) : '현재'
+  return c.startedOn ? `${ymText(c.startedOn)} – ${end}` : c.endedOn ? `– ${end}` : end
+}
 
 export type CareerDraft = { key: string; company: string; role: string; start: string; end: string; current: boolean; description: string }
 
+/**
+ * A saved row's key carries the dates the server holds, so a draft is judged against its own row even when the profile
+ * has changed since: `saved-N:start:end`, or `nostart-N:start:end` for a row that came without a start.
+ */
 export const toCareerDraft = (c: Career, index: number): CareerDraft => ({
-  key: `saved-${index}`,
+  key: `${c.startedOn ? 'saved' : 'nostart'}-${index}:${c.startedOn ?? ''}:${c.endedOn ?? ''}`,
   company: c.company,
   role: c.role,
   start: ymText(c.startedOn),
@@ -175,14 +176,21 @@ export const toCareerDraft = (c: Career, index: number): CareerDraft => ({
   description: c.description,
 })
 
-/** Null when the company, role or period is missing or the months are not `YYYY.MM`; the dates are `YYYY-MM-DD` for push-be. */
+const SAVED_KEY = /^(saved|nostart)-\d+:([^:]*):([^:]*)$/
+
+/** The saved date when the typed month is the saved one, so a row left alone keeps its day; else the month's first or last day. */
+const dateOf = (typed: string, saved: string | undefined, pick: (ym: string) => string) => (saved && ymText(saved) === ymText(typed) ? saved : pick(typed))
+
+/** Null when the company, role or period is missing or the months are not `YYYY.MM`; the dates are `YYYY-MM-DD` for push-be. A saved row that had no start may stay without one. */
 export const toCareer = (d: CareerDraft): Career | null => {
-  const start = parseYm(d.start)
+  const saved = SAVED_KEY.exec(d.key)
+  const noStart = d.start.trim() === '' && saved?.[1] === 'nostart'
+  const start = noStart ? '' : parseYm(d.start)
   const end = d.current ? null : parseYm(d.end)
-  if (!d.company.trim() || !d.role.trim() || !start || (!d.current && !end)) return null
-  if (end && end < start) return null
-  const startedOn = startOfMonth(start)
-  const endedOn = end ? endOfMonth(end) : null
+  if (!d.company.trim() || !d.role.trim() || (!start && !noStart) || (!d.current && !end)) return null
+  if (start && end && end < start) return null
+  const startedOn = start ? dateOf(start, saved?.[2], startOfMonth) : null
+  const endedOn = end ? dateOf(end, saved?.[3], endOfMonth) : null
   return { company: d.company.trim(), role: d.role.trim(), startedOn, endedOn, description: d.description.trim() }
 }
 
