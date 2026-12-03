@@ -130,7 +130,7 @@ describe('detailView', () => {
 
   test('file facts', () => {
     const v = detailView(detail(file), 'file', 'f1', now)
-    expect(v).toMatchObject({ found: true, title: '서준_이력서', openLabel: '서류로 들어가기', openUrl: '' })
+    expect(v).toMatchObject({ found: true, title: '서준_이력서', shareName: file.title, openLabel: '서류로 들어가기', openUrl: '' })
     expect(v.facts).toEqual([
       { label: '종류', value: '2쪽 · 312KB' },
       { label: '만든 곳', value: '모아페이 Bot' },

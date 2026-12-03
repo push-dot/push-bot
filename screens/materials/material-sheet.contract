@@ -10,6 +10,7 @@ shape MaterialDetailView
   kind: string
   id: string
   title: string
+  shareName: string
   openLabel: string
   openUrl: string
   openAppUrl: string
@@ -29,7 +30,7 @@ component MaterialSheet
   // An uploaded file shares as it is; a Push document as its PDF (fo-mobile doc-viewer and push-doc share).
   action shareIt
     if not pending(saved)
-      send saved = saveFile(kind == "file" ? "source" : "document", id, detail.title, false)
+      send saved = saveFile(kind == "file" ? "source" : "document", id, detail.shareName, false)
   action afterSave
     match saved
       case some(f)
