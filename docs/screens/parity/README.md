@@ -66,11 +66,11 @@ fo-mobile 은 저장소 코드를 읽기만 했고, 캡처 중 `git status` 가 
 | Bot 홈 행 | 마스코트 52, 이름 16/22 `700`, 마지막 줄 14/20 | `docs/screens/bots.md` 표와 같음 | 같음 |
 | 색 견본 개수 | 11색 | 11색 | 같음 |
 | 플랜 카드 | ULTRA `추천` 배지, 현재 플랜에 `지금 쓰는 중` | 같음 | 같음 |
-| 채팅 머리 버튼 | `header-pill.tsx` iOS 내비 막대 항목, `XL_CHROME.regular.button` 44, `HEADER_PILL_ICONS` `chevron.left`, `more` = SF `ellipsis` | `chat.contract` `chat-header` 44 글라스 원, `symbol:back`, `symbol:ellipsis` 22/600 | 같음 |
-| 채팅 이름 알약 | `HEADER_PILL` 높이 44, 최대 210, 마스코트 32, 왼쪽 6 오른쪽 14, b1 700 | 같은 값 | 같음 |
-| 채팅 탭 바 | Bot 채팅에 탭 바 없음 | `app.contract` 탭 바 `display="none"` (`ownsChat`) | 같음 |
-| 동의 시트 높이 | `sheetOptions` `formSheet`, `sheetAllowedDetents: 'fitToContents'`, `sheetGrabberVisible` | `navigationDetent="fit-content"`, `navigationGrabber="visible"` (`chatDetent`, `chatGrabber`) | 같음 |
-| 빠른 시작 칩 | `QUICK_START_ROW_LAYOUT` 높이 52, 3D 아이콘 30, 왼쪽 12 오른쪽 20, 간격 8, 줄 좌우 16, `quickStartMarginBottom` -16 | `quick.contract` `QuickChips` 같은 값 | 같음 |
+| 채팅 머리 버튼 | `shared/utils/constants.ts:25` `XL_CHROME.regular.button` 44, `features/chat/constants.ts:512` `chevron.left`, `shared/components/constants.ts:106` `ellipsis` | `screens/chat/chat.contract:454-463` 44 원, `symbol:back`, `symbol:ellipsis` | 같음(아이콘 크기는 fo 코드에 값 없음) |
+| 채팅 이름 알약 | `features/chat/constants.ts:508` `HEADER_PILL` 최대 210, 마스코트 32, 왼쪽 6 오른쪽 14 | `screens/chat/chat.contract:457` 같은 값 | 같음 |
+| 채팅 탭 바 | `bot-chat-thread.tsx:76-114` 탭 바 없음 | `app.contract:167` `display="none"` (`ownsChat`) | 같음 |
+| 동의 시트 높이 | `shared/navigation/sheet-options.ts:9-12` `formSheet`, `fitToContents`, 손잡이 | `screens/chat/stack.contract:11-12` `fit-content`, `visible` | 같음 |
+| 빠른 시작 칩 | `features/chat/constants.ts:823,639,641` 52, 30, 그림자 16, 아래 -16; `quick-start-row.tsx:39-41` 12/20/8, 줄 16 | `screens/chat/quick.contract:17-21` 같은 값 | 같음 |
 
 해상도가 낮아 간격은 눈으로 맞춰 봤고, 숫자로 잰 값은 `docs/screens/bots.md` 의 줄 단위 표를 따라요.
 
