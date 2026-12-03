@@ -333,6 +333,45 @@ describe('chat sessions', () => {
     expect(streams).toHaveLength(1)
   })
 
+  const sendingWhileRenewing = async (route: Parameters<typeof setup>[0]) => {
+    const t = setup(route)
+    await t.chats.thread('b1', 0)
+    let release: (token: string) => void = () => {}
+    t.api.freshToken = () => new Promise((r) => (release = r))
+    t.chats.send('b1', '해 줘')
+    const sent = t.chats.thread('b1', 1)
+    await Bun.sleep(0)
+    return { ...t, sent, release: (token: string) => release(token) }
+  }
+
+  test('a stop while the token renews for a send lets the message go: nothing is posted', async () => {
+    const { chats, streams, sent, release } = await sendingWhileRenewing(({ url }) =>
+      url.endsWith('/stream/cancel') ? json(409, { error: { code: 'CONFLICT', message: 'no run' } }) : page([]),
+    )
+    const stopped = await chats.stop('b1')
+    release('new')
+    const after = (await sent) as ChatView
+    expect(streams).toHaveLength(0)
+    expect([stopped.link, after.link, after.running]).toEqual(['closed', 'closed', false])
+  })
+
+  test('a clear while the token renews for a send posts nothing into the cleared chat', async () => {
+    const { chats, streams, sent, release } = await sendingWhileRenewing(({ method }) => (method === 'DELETE' ? json(204, null) : page([])))
+    const cleared = await chats.clear('b1')
+    release('new')
+    const after = (await sent) as ChatView
+    expect(streams).toHaveLength(0)
+    expect([cleared.rows, after.rows, after.running]).toEqual([[], [], false])
+  })
+
+  test('a sign-out while the token renews for a send posts nothing', async () => {
+    const { chats, streams, sent, release } = await sendingWhileRenewing(() => page([]))
+    chats.clearAll()
+    release('new')
+    await sent
+    expect(streams).toHaveLength(0)
+  })
+
   test('a send while a run works is held, keeps the running stream, and goes when the run is done', async () => {
     const { chats, streams } = setup(() => page([]))
     await chats.thread('b1', 0)
