@@ -357,3 +357,34 @@ pub struct PostingWire {
     pub career_min: f64,
     pub career_max: Option<f64>,
 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BotSchedule {
+    pub id: String,
+    pub bot_id: String,
+    pub prompt: String,
+    pub cadence: String,
+    pub hour: f64,
+    pub weekday: Option<f64>,
+    pub enabled: bool,
+    pub next_run_at: String,
+    pub last_run_at: Option<String>,
+    pub last_error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NotificationTarget {
+    pub kind: String,
+    pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AppNotification {
+    pub id: String,
+    pub notification_type: String,
+    pub title: String,
+    pub body: String,
+    pub target: NotificationTarget,
+    pub read_at: Option<String>,
+    pub created_at: String,
+}
