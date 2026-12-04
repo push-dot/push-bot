@@ -3,6 +3,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use crate::api_origin::origin_env;
+use crate::bun;
 use crate::rustup::real_rustup_env;
 
 pub fn run(root: &Path, args: &[&str]) -> ExitCode {
@@ -17,7 +18,7 @@ pub fn run(root: &Path, args: &[&str]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let status = Command::new("bun")
+    let status = Command::new(bun::path())
         .arg("exact.mjs")
         .args(args)
         .current_dir(root)

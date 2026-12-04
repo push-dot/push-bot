@@ -38,21 +38,26 @@ pub fn group_of(file: &str) -> &'static str {
     GROUPS[index]
 }
 
-pub fn listed_files(root: &Path) -> Vec<String> {
+pub fn listed_files(root: &Path) -> Result<Vec<String>, String> {
     let out = Command::new("git")
         .args(["ls-files", "--cached", "--others", "--exclude-standard"])
         .current_dir(root)
         .output()
-        .map(|o| o.stdout)
-        .unwrap_or_default();
-    let mut files: Vec<String> = String::from_utf8_lossy(&out)
+        .map_err(|e| format!("git ls-files: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "git ls-files failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    let mut files: Vec<String> = String::from_utf8_lossy(&out.stdout)
         .split('\n')
         .filter(|f| counted(f) && root.join(f).exists())
         .map(String::from)
         .collect();
     files.sort();
     files.dedup();
-    files
+    Ok(files)
 }
 
 fn line_count(path: &Path) -> usize {
@@ -63,7 +68,14 @@ fn line_count(path: &Path) -> usize {
 
 pub fn run(root: &Path, args: &[&str]) -> ExitCode {
     let strict = args.contains(&"--strict");
-    let files: Vec<(String, usize)> = listed_files(root)
+    let listed = match listed_files(root) {
+        Ok(listed) => listed,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let files: Vec<(String, usize)> = listed
         .into_iter()
         .map(|f| {
             let n = line_count(&root.join(&f));
@@ -141,5 +153,13 @@ mod tests {
         assert_eq!(group_of("screens/me/overlay.ts"), "screens/, components/");
         assert_eq!(group_of("scripts/a.test.ts"), "scripts/");
         assert_eq!(group_of("tools/x.ts"), "other");
+    }
+
+    #[test]
+    fn a_tree_git_cannot_list_is_an_error_not_zero_files() {
+        let dir = std::env::temp_dir().join(format!("pbx-nogit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(listed_files(&dir).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

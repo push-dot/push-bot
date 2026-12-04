@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use crate::bun;
 use crate::lock::with_lock;
 use crate::rustup::{real_rustup_env, Env};
 
@@ -170,7 +171,7 @@ fn build(cache: &Cache, commit: &str, setup: bool) -> Result<PathBuf, String> {
     fs::rename(&staging, &dir).map_err(|e| e.to_string())?;
     if setup {
         run(
-            "bun",
+            &bun::path(),
             &["scripts/exact.mjs", "setup", "--platform", "web"],
             &dir,
             &[],
@@ -199,7 +200,7 @@ fn link(cache: &Cache, dir: &Path, commit: &str) -> Result<(), String> {
         return Err(format!("{} is not Exact {commit}", dir.display()));
     }
     run(
-        "bun",
+        &bun::path(),
         &["exact.mjs", "--help"],
         &cache.app,
         &[("EXACT", &dir.to_string_lossy())],
@@ -231,9 +232,9 @@ fn bump(cache: &Cache, target: &str, setup: bool) -> Result<(), String> {
     link(cache, &dir, &commit)?;
     let extra = [("EXACT", dir.to_string_lossy().into_owned())];
     let extra: Vec<(&str, &str)> = extra.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    run("bun", &["exact.mjs", "update"], &cache.app, &extra)?;
+    run(&bun::path(), &["exact.mjs", "update"], &cache.app, &extra)?;
     run(
-        "bun",
+        &bun::path(),
         &["exact.mjs", "contract", "migrate", "app.contract"],
         &cache.app,
         &extra,
@@ -270,7 +271,7 @@ pub fn run_verb(app: &Path, args: &[&str]) -> ExitCode {
                 .collect();
             let mut all = vec!["install"];
             all.extend(bun_args);
-            run("bun", &all, app, &[])
+            run(&bun::path(), &all, app, &[])
         }),
         "check" => return require_checkout(app),
         "bump" => bump(

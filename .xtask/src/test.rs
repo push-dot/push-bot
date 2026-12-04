@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
+use crate::bun;
 use crate::rustup::real_rustup_env;
 
 fn step(env: &crate::rustup::Env, command: &str, args: &[&str], cwd: &Path) -> bool {
@@ -21,10 +22,11 @@ pub fn run(root: &Path) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let bun = bun::path();
     let data = root.join("data");
     let xtask = root.join(".xtask");
     let steps: [(&str, &[&str], &Path); 5] = [
-        ("bun", &["exact.mjs", "lock"], root),
+        (bun.as_str(), &["exact.mjs", "lock"], root),
         ("cargo", &["fmt", "--check"], &data),
         ("cargo", &["test"], &data),
         ("cargo", &["fmt", "--check"], &xtask),

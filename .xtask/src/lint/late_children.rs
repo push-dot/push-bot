@@ -96,8 +96,12 @@ pub fn late_children(source: &str, file: &str) -> Vec<String> {
 }
 
 pub fn run(root: &Path) -> ExitCode {
-    let skip = |name: &str| {
-        name.starts_with('.') || name == "node_modules" || name == "docs" || name == "target"
+    let skip = |path: &Path| {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        name.starts_with('.')
+            || name == "node_modules"
+            || name == "docs"
+            || path == root.join("target")
     };
     let keep = |name: &str| name.ends_with(".contract") && !name.ends_with(".test.contract");
     let found: Vec<String> = files_under(root, &skip, &keep)
