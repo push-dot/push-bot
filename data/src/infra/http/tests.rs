@@ -1,0 +1,302 @@
+use exact_runner::{Outcome, Request, Response};
+use serde_json::{json, Value};
+
+use super::*;
+use crate::testing::{body_of, header, offline, reply};
+
+const BASE: &str = "https://api.test/api/v1";
+
+fn bearer(token: &str) -> String {
+    format!("Bearer {token}")
+}
+
+fn keys() -> impl FnMut() -> String {
+    let mut n = 0;
+    move || {
+        n += 1;
+        format!("key-{n}")
+    }
+}
+
+fn drive(
+    mut exchange: Exchange,
+    token: Option<&str>,
+    mut server: impl FnMut(&Request) -> Outcome,
+    renew: Option<&str>,
+) -> (Result<Response, ApiFailure>, Vec<Request>) {
+    let mut sent = vec![];
+    let mut step = Step::Send(exchange.send(BASE, token));
+    loop {
+        step = match step {
+            Step::Send(request) => {
+                let outcome = server(&request);
+                sent.push(request);
+                exchange.landed(outcome)
+            }
+            Step::Refresh(_) => exchange.refreshed(BASE, renew.is_some(), renew),
+            Step::Done(result) => return (result, sent),
+        }
+    }
+}
+
+fn get(path: &str, token: Option<&str>, server: impl FnMut(&Request) -> Outcome) -> Result<Response, ApiFailure> {
+    drive(Exchange::new(Method::Get, path, Options::default(), keys()), token, server, None).0
+}
+
+fn expired() -> Outcome {
+    reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "expired" } }))
+}
+
+fn renewing(request: &Request) -> Outcome {
+    if header(request, "Authorization") == Some(&bearer("new")) {
+        reply(200, json!({ "data": "ok" }))
+    } else {
+        expired()
+    }
+}
+
+#[test]
+fn sends_json_with_the_stored_bearer_token_and_the_query() {
+    let options = Options {
+        body: Some(json!({ "postingId": "p1" })),
+        query: vec![("q".into(), "push".into()), ("cursor".into(), String::new())],
+        ..Options::default()
+    };
+    let (_, sent) = drive(
+        Exchange::new(Method::Post, "bots", options, keys()),
+        Some("old"),
+        |_| reply(200, json!({ "data": [] })),
+        None,
+    );
+    assert_eq!((sent[0].method.as_str(), sent[0].url.as_str()), ("POST", "https://api.test/api/v1/bots?q=push"));
+    assert_eq!(
+        sent[0].headers,
+        [
+            ("Accept", "application/json"),
+            ("X-Client-App", "push-bot"),
+            ("Content-Type", "application/json"),
+            ("Authorization", "Bearer old"),
+            ("Idempotency-Key", "key-1"),
+        ]
+        .map(|(n, v)| (n.to_string(), v.to_string()))
+    );
+    assert_eq!(body_of(&sent[0]), json!({ "postingId": "p1" }));
+}
+
+#[test]
+fn a_query_is_form_encoded_and_slashes_join_once() {
+    let query = [("q".to_string(), "a b&c/한".to_string())];
+    assert_eq!(
+        url_of("https://api.test/api/v1//", "/bots", &query),
+        "https://api.test/api/v1/bots?q=a+b%26c%2F%ED%95%9C"
+    );
+    assert_eq!(url_of(BASE, "bots", &[]), "https://api.test/api/v1/bots");
+}
+
+#[test]
+fn a_401_asks_for_a_refresh_once_and_retries_with_the_new_token() {
+    let mut exchange = Exchange::new(Method::Get, "bots", Options::default(), keys());
+    exchange.send(BASE, Some("old"));
+    assert_eq!(exchange.landed(expired()), Step::Refresh("old".into()));
+    let (result, sent) = drive(
+        Exchange::new(Method::Get, "bots", Options::default(), keys()),
+        Some("old"),
+        renewing,
+        Some("new"),
+    );
+    assert_eq!(data(&result.unwrap()), Ok(Some(json!("ok"))));
+    let auth: Vec<_> = sent.iter().map(|r| header(r, "Authorization").map(str::to_string)).collect();
+    assert_eq!(auth, [Some(bearer("old")), Some(bearer("new"))]);
+}
+
+#[test]
+fn a_refresh_that_renews_nothing_fails_as_the_401_it_answered() {
+    let (result, sent) = drive(Exchange::new(Method::Get, "bots", Options::default(), keys()), Some("old"), |_| expired(), None);
+    let failure = result.unwrap_err();
+    assert_eq!(
+        (failure.kind.as_str(), failure.code.as_str(), failure.message.as_str()),
+        ("unauthorized", "UNAUTHORIZED", "expired")
+    );
+    assert_eq!(sent.len(), 1);
+}
+
+#[test]
+fn a_second_401_after_the_retry_is_not_refreshed_again() {
+    let (result, sent) = drive(
+        Exchange::new(Method::Get, "bots", Options::default(), keys()),
+        Some("old"),
+        |_| expired(),
+        Some("new"),
+    );
+    assert_eq!(result.unwrap_err().kind.as_str(), "unauthorized");
+    assert_eq!(sent.len(), 2);
+}
+
+#[test]
+fn the_error_envelope_becomes_a_domain_error_and_the_network_becomes_kind_network() {
+    let conflict = reply(
+        409,
+        json!({ "error": { "code": "REVISION_CONFLICT", "message": "stale", "details": { "revision": 4 } } }),
+    );
+    let options = Options {
+        body: Some(json!({})),
+        ..Options::default()
+    };
+    let (result, _) = drive(
+        Exchange::new(Method::Patch, "bots/b1", options, keys()),
+        Some("old"),
+        move |_| conflict.clone(),
+        None,
+    );
+    assert_eq!(
+        result.unwrap_err(),
+        ApiFailure {
+            kind: crate::domain::errors::ErrorKind::Conflict,
+            status: 409,
+            code: "REVISION_CONFLICT".into(),
+            message: "stale".into(),
+            details: json!({ "revision": 4 }).as_object().cloned(),
+        }
+    );
+    let failure = get("bots", Some("old"), |_| offline("offline")).unwrap_err();
+    assert_eq!((failure.kind.as_str(), failure.status, failure.message.as_str()), ("network", 0, "offline"));
+}
+
+#[test]
+fn a_body_that_is_not_json_falls_back_to_request_failed() {
+    let failure = get("bots", None, |_| {
+        Outcome::Response(Response {
+            status: 502,
+            headers: vec![],
+            body: b"<html>".to_vec(),
+        })
+    })
+    .unwrap_err();
+    assert_eq!(
+        (failure.kind.as_str(), failure.code.as_str(), failure.message.as_str()),
+        ("server", "HTTP_ERROR", "request failed")
+    );
+}
+
+#[test]
+fn signed_out_sends_no_authorization_and_a_401_is_not_refreshed() {
+    let (result, sent) = drive(
+        Exchange::new(Method::Delete, "bots/b1", Options::default(), keys()),
+        None,
+        |_| reply(204, Value::Null),
+        None,
+    );
+    assert_eq!(data(&result.unwrap()), Ok(None));
+    assert_eq!(header(&sent[0], "Authorization"), None);
+    assert!(sent[0].body.is_empty());
+    let (result, sent) = drive(Exchange::new(Method::Get, "bots", Options::default(), keys()), None, |_| expired(), Some("new"));
+    assert_eq!(result.unwrap_err().status, 401);
+    assert_eq!(sent.len(), 1);
+}
+
+#[test]
+fn verbs_answer_the_data_inside_the_envelope_and_envelope_keeps_the_whole_body() {
+    let paged = json!({ "data": [{ "id": "b1" }], "limit": { "max": 3 } });
+    let ok = get("bots", None, |_| reply(200, paged.clone())).unwrap();
+    assert_eq!(data(&ok), Ok(Some(json!([{ "id": "b1" }]))));
+    assert_eq!(envelope(&ok), Ok(paged.clone()));
+    let bare = get("search", None, |_| reply(200, json!({ "bots": [] }))).unwrap();
+    assert_eq!(data(&bare).unwrap_err().code, "INVALID_RESPONSE");
+    assert_eq!(
+        with_status(&get("a", None, |_| reply(202, json!({ "data": 1 }))).unwrap()),
+        Ok((202, Some(json!(1))))
+    );
+}
+
+#[test]
+fn a_204_answers_nothing_from_every_verb_and_is_an_error_for_envelope() {
+    let empty = get("bots", None, |_| reply(204, Value::Null)).unwrap();
+    assert_eq!(data(&empty), Ok(None));
+    let failure = envelope(&empty).unwrap_err();
+    assert_eq!((failure.code.as_str(), failure.status), ("INVALID_RESPONSE", 204));
+}
+
+#[test]
+fn every_post_but_a_stream_carries_a_new_idempotency_key_and_other_verbs_carry_none() {
+    let mut key = keys();
+    let calls = [
+        (Method::Post, "bots"),
+        (Method::Post, "me/consents"),
+        (Method::Post, "bots/b1/messages/stream"),
+        (Method::Get, "bots"),
+        (Method::Patch, "bots/b1"),
+        (Method::Put, "bots/b1/schedule"),
+        (Method::Delete, "bots/b1"),
+    ];
+    let keyed: Vec<Option<String>> = calls
+        .iter()
+        .map(|(method, path)| {
+            let request = Exchange::new(*method, path, Options::default(), &mut key).send(BASE, Some("t"));
+            header(&request, "Idempotency-Key").map(str::to_string)
+        })
+        .collect();
+    assert_eq!(keyed, [Some("key-1".into()), Some("key-2".into()), None, None, None, None, None]);
+}
+
+#[test]
+fn the_retry_after_a_401_resends_the_same_idempotency_key_with_the_new_token() {
+    let (_, sent) = drive(
+        Exchange::new(Method::Post, "bots", Options::default(), keys()),
+        Some("old"),
+        renewing,
+        Some("new"),
+    );
+    let seen: Vec<_> = sent
+        .iter()
+        .map(|r| {
+            (
+                header(r, "Authorization").unwrap().to_string(),
+                header(r, "Idempotency-Key").unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(seen, [(bearer("old"), "key-1".into()), (bearer("new"), "key-1".into())]);
+}
+
+#[test]
+fn a_callers_own_headers_win_and_raw_bytes_or_an_app_file_go_as_they_are() {
+    let options = Options {
+        headers: vec![
+            ("Idempotency-Key".into(), "mine".into()),
+            ("Content-Type".into(), "multipart/form-data; boundary=b".into()),
+        ],
+        bytes: Some(vec![1, 2]),
+        body_to: Some("app:/cache/share/a".into()),
+        ..Options::default()
+    };
+    let request = Exchange::new(Method::Post, "sources", options, keys()).send(BASE, None);
+    assert_eq!(header(&request, "Idempotency-Key"), Some("mine"));
+    assert_eq!(header(&request, "Content-Type"), Some("multipart/form-data; boundary=b"));
+    assert_eq!(
+        (request.body.as_slice(), request.body_to.as_deref()),
+        (&[1u8, 2][..], Some("app:/cache/share/a"))
+    );
+    let from = Options {
+        body_from: Some("app:/tmp/upload/a".into()),
+        ..Options::default()
+    };
+    let request = Exchange::new(Method::Put, "uploads/1", from, keys()).send(BASE, None);
+    assert_eq!((request.body_from.as_deref(), request.body.is_empty()), (Some("app:/tmp/upload/a"), true));
+}
+
+#[test]
+fn the_base_url_is_the_origin_and_the_api_path() {
+    assert_eq!(base_url("https://api.test"), BASE);
+}
+
+#[test]
+fn an_empty_token_is_signed_out_so_it_sends_no_authorization_and_a_401_is_not_refreshed() {
+    let (result, sent) = drive(
+        Exchange::new(Method::Get, "bots", Options::default(), keys()),
+        Some(""),
+        |_| expired(),
+        Some("new"),
+    );
+    assert_eq!(header(&sent[0], "Authorization"), None);
+    assert_eq!((result.unwrap_err().status, sent.len()), (401, 1));
+}
