@@ -20,7 +20,6 @@ shape MeInviteReply
   error: string
   url: string
 
-// Invite links: how many are left, make one and share it (push-be bot-access invites).
 component MeInviteScreen
   props
     back: action

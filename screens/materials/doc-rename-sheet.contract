@@ -9,8 +9,6 @@ shape TitleInfo
   count: number
   over: bool
 
-// 서류 이름 바꾸기 (fo-mobile RenameSheet): a field with a clear button, n/40, and 적용.
-// A file keeps its extension; the screen shows and edits the name without it.
 component DocRenameSheet
   props
     kind: string
@@ -20,12 +18,10 @@ component DocRenameSheet
   state typed = ""
   state edited = false
   mutation renamed as shape DocReply then afterRename
-  // The field shows the current name until it is edited. A title is at most 40 characters, counted as a person sees them (domain/docs.ts titleInfo).
   derive shown = edited ? typed : doc.title
   derive next = shown.trim()
   resource info = titleInfo(shown) as shape TitleInfo else empty()
   derive over = info.over
-  // The name is read before it can be edited: while it loads or when it cannot be read, the field is not shown (the sheet says so, with 다시 시도).
   derive loaded = current(doc) and doc.found
   derive ok = loaded and next != "" and current(info) and not over
   derive error = match renamed { case some(r) => r.error, case none => "" }

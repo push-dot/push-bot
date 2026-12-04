@@ -9,9 +9,7 @@ keyframes breathe
 component BotNotifications
   props
     open: action
-    // Notifications' permission from the root (@exact/push), read again when the app comes back to the front.
     pushState: string
-    // Asks iOS for notifications while it has not been asked (the root's askPush); once it has said no, only the app's settings can change it.
     askPush: action
   state webUrl = ""
   resource data = botNotifications() as shape NotificationsData else empty()
@@ -40,7 +38,6 @@ component BotNotifications
       openURL(webUrl)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      // The header comes first so iOS makes it the navigation bar: fo-mobile ScreenBar's NativeTopBar, 알림 with 모두 읽음 trailing.
       header display="flex" align-items="center" padding="8px 16px"
         text "알림" role="heading" aria-level=2 flex=1 testId="notifications-title"
         button press=readAll disabled=(unreadIds == "" or pending(readEvery)) backgroundMaterial="glass" padding="6px 14px" border-radius=999 testId="notifications-read-all"
@@ -51,7 +48,6 @@ component BotNotifications
           text keepWords("알림을 불러오지 못했어요. 잠시 후 다시 열어 주세요.") class=b2 color="push.t3" text-align="center" margin-top=40 testId="notifications-error"
         else if not data.loaded
           column role="progressbar" aria-label="불러오는 중" testId="notifications-loading"
-            // fo-mobile NotificationsEmpty: a group title's bone over the rows.
             column padding="8px 24px"
               text "" width=40 height=12 background-color="push.fill2" border-radius=8 animation="breathe 1.6s ease-in-out infinite"
             for i in [0, 1, 2, 3, 4, 5] key=`${i}`
@@ -61,7 +57,6 @@ component BotNotifications
                   text "" width="35%" height=12 background-color="push.fill2" border-radius=8 animation="breathe 1.6s ease-in-out infinite"
                   text "" width="90%" height=16 background-color="push.fill2" border-radius=8 animation="breathe 1.6s ease-in-out infinite"
         else if data.rows.length == 0
-          // fo-mobile NotificationsEmpty: an anchored StatusNote, with 알림 설정 while notifications are not allowed.
           EmptyArea(areaId="notifications-empty-area", testId="notifications-empty")
             column align-items="center" gap=8 padding="0 40px" testId="notifications-empty-note"
               text keepWords("아직 받은 알림이 없어요.") class=b1 color="push.t2" text-align="center"

@@ -4,7 +4,6 @@ use c1, c2, radiusPill from "../../theme/tokens.contract"
 
 fn a2uiToneFill(tone: string): string = tone == "green" ? "push.greenSoft" : tone == "orange" ? "push.orangeSoft" : "push.acSoft"
 
-// PushPlan as PushPlanView draws it: caption, title, tagged rows split by a line, keyword pills.
 component A2uiPushPlan
   props
     id: string

@@ -3,7 +3,6 @@ use SavedFile from "../../components/files/shapes.contract"
 use Reply from "./home.contract"
 use keepWords from "../../components/text.contract"
 
-// fo-mobile Avatar: the picture, or the first letter in ink on the page colour; both round.
 component DocAvatar
   props
     url: string
@@ -16,7 +15,6 @@ component DocAvatar
       column width=size height=size border-radius=size / 2 background-color="push.t1" align-items="center" justify-content="center" display="flex" aria-hidden=true testId="doc-avatar"
         text name.slice(0, 1) font-size=size * 0.36 font-weight=700 color="push.bg" line-height=`${size}px`
 
-// fo-mobile Badge: c2 700 on the fill, 22 high.
 component DocBadge
   props
     label: string
@@ -82,7 +80,6 @@ shape DocReply
   id: string
   jobId: string
 
-// A grey bar the paper shows where the draft has no text (fo-mobile PaperBars).
 component PaperBar
   props
     width: string
@@ -95,7 +92,6 @@ component PaperHeading
   view
     text title class=c1 font-weight=800 color="push.acText" line-height="20px" border-bottom="1px solid" border-color="push.line" padding-bottom=4 margin-top=4
 
-// A doc as its paper (fo-mobile ResumePaper): always light, as a printed page is.
 component ResumePaper
   props
     d: Preview
@@ -125,8 +121,6 @@ component ResumePaper
       PaperHeading(title="기술 스택")
       text keepWords(d.skills) class=c1 line-height="19.5px" color="push.t2"
 
-// A Push document's section (fo-mobile PushDocSection): a title over its content, 20px gutters.
-// `editPath` (empty for none) is the 나 tab's edit screen for it; the pencil opens it with `open`.
 component ProfileSection
   props
     title: string
@@ -142,9 +136,6 @@ component ProfileSection
             image "symbol:pencil"
       children
 
-// The doc viewer (fo-mobile docs/[id], docs/push/[id]): a file as paper, a Push document as its profile (경력 and 기술 스택,
-// 만드는 중 while its job runs); 공유, a menu and 뒤로 on top, 'Bot한테 보내기' and 지원용 프로필로 전환 below.
-// 삭제 stays here a moment with 되돌리기, then goes back to the list.
 component DocViewer
   props
     kind: string
@@ -154,7 +145,6 @@ component DocViewer
     back: action
     open: action
   resource doc = docView(kind, id, jobId) as shape DocView
-  // A file's paper is read on its own: the name and the buttons show while it loads.
   resource pv = docPreview(kind, id) as shape DocPreview
   state webUrl = ""
   state based = false
@@ -166,20 +156,16 @@ component DocViewer
   mutation duplicated as shape DocReply then afterDuplicate
   mutation baseSet as shape DocReply then afterBase
   derive file = kind == "file"
-  // fo-mobile: a Push document has its menu and its bar only when it belongs to a posting; the 기본 프로필 can be neither copied nor deleted.
   derive menu = file or doc.hasPosting
   derive removeError = match removed { case some(r) => r.error, case none => "" }
-  // Back from the rename sheet, the name is read again.
   task reload when active key=active
     after(1, reload)
   action reload
     refresh doc
-  // The body is read again while the profile is made (fo-mobile usePushDoc: the versions are read again when the job ends).
   task poll when doc.making
     every(1500, reload)
   action retryPreview
     refresh pv
-  // 기본 프로필로 설정 (fo-mobile usePushDoc confirmBase): ask, then the button goes away for good.
   action askBase
     showModal("set-base")
   action confirmBase
@@ -194,7 +180,6 @@ component DocViewer
           toast = r.error
       case none
         based = based
-  // A posting opens in the Push app and falls back to its web page.
   action openPosting
     webUrl = doc.postingWeb
     if doc.postingApp == ""
@@ -228,7 +213,6 @@ component DocViewer
   action undo
     if not pending(restored)
       send restored = restoreMaterial(kind, id)
-  // A restore that failed leaves the doc deleted and says so.
   action afterRestore
     match restored
       case some(r)
@@ -258,8 +242,6 @@ component DocViewer
         toast = ""
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color=(file ? "push.bg2" : "push.bg") color="push.t1" position="relative" testId="doc-viewer"
-      // fo-mobile NativeTopBar over the doc: a back circle, the name in the middle, 공유 and 더 보기 in one glass pill.
-      // The route has no system bar (app.contract), so this is the only one; `close` is the root's navigationBack.
       header appearance="none" display="flex" align-items="center" gap=8 padding="8px 16px" min-height=60
         button id="close" press=back aria-label="뒤로" testId="doc-back" width=44 height=44 color="push.t1" border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
           image "symbol:back"
@@ -272,7 +254,6 @@ component DocViewer
               button popovertarget="doc-menu" disabled=gone aria-label="더 보기" testId="doc-more" width=44 height=44 color="push.t1" display="flex" align-items="center" justify-content="center"
                 image "symbol:more"
       if doc.found
-        // 공유 and 내보내기 are on the page whether or not it has a menu and a bar, so their failure is told here, not in the bar.
         match saved
           case some(f)
             if not f.ok
@@ -343,7 +324,6 @@ component DocViewer
                     row flex-wrap="wrap" gap=8
                       for k in doc.skills key=k
                         text k class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
-        // fo-mobile pageCounter: `1 / n` over the bar while the paper shows a file of known length.
         if file and pv.state == "ready" and pv.pageCount > 0
           row position="absolute" left=0 right=0 bottom=92 justify-content="center" pointer-events="none"
             text `1 / ${pv.pageCount}` class=c1 font-weight=600 color="push.onFill" background-color="push.scrimPill" height=28 line-height="28px" padding="0 12px" border-radius=14 testId="doc-pages"

@@ -1,5 +1,3 @@
-// A file saved for the share sheet (`saveFile`), and a picked file's upload (`uploadFile`, `chatAttach`).
-// An empty `errorTitle` with a body is a toast; with a title it is an alert.
 shape SavedFile
   ok: bool
   path: string

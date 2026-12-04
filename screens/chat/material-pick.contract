@@ -1,13 +1,9 @@
-// fo-mobile screens/chat/material-picker-screen.tsx (9d2047a4): the composer's `+`. The uploaded files and the
-// bookmarked postings, each row toggled with 선택 / 선택됨, add their titles to the draft (`n개 추가`); 다른 곳에서 picks
-// a file (the draft's one file, as 파일에서 고르기 did) or pastes a link into the draft (`넣기`).
 use h3, b1, b2, c1, radiusPill from "../../theme/tokens.contract"
 use PickRow, PickView, Mentioned from "./shapes.contract"
 use Uploaded from "../../components/files/shapes.contract"
 
 fn addLabel(n: number): string = `${n}개 추가`
 
-// fo-mobile GroupTitle: c1 700 t3, the count beside it, 18 above and 6 below, 20 in.
 component PickGroupTitle
   props
     label: string
@@ -18,7 +14,6 @@ component PickGroupTitle
       if count != ""
         text count class=c1 font-weight=700 color="push.t3"
 
-// fo-mobile MaterialPickRow: 68 tall, the title b1 600 and its meta c1 t3, and a 선택 pill (fill2 and ac once picked).
 component PickToggleRow
   props
     r: PickRow
@@ -32,7 +27,6 @@ component PickToggleRow
       row min-height=34 padding="0 13px" border-radius=17 align-items="center" background-color=(picked ? "push.fill2" : "push.fill")
         text (picked ? "선택됨" : "선택") class=c1 font-weight=700 color=(picked ? "push.ac" : "push.t1")
 
-// fo-mobile MaterialNavRow: 56 tall, b1 600 and a 16 chevron in t3.
 component PickNavRow
   props
     label: string
@@ -91,7 +85,6 @@ component MaterialPickSheet
       case none
         text = text
   view
-    // A sheet fitted to its content (stack.contract chatDetent): nothing grows, the list shrinks and scrolls once the sheet is full.
     column flex-shrink=1 min-height=0 padding="16px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="pick-sheet"
       row align-items="center" min-height=44
         column width=44

@@ -105,8 +105,7 @@ pub fn without_cargo_run_vars(env: Env) -> Env {
         .collect()
 }
 
-pub fn process_env() -> Env {
-    // shortcut: an entry whose name or value is not UTF-8 is not passed on, switch Env to OsString if one is ever needed.
+pub fn utf8_process_env() -> Env {
     without_cargo_run_vars(
         env::vars_os()
             .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
@@ -115,7 +114,7 @@ pub fn process_env() -> Env {
 }
 
 pub fn real_rustup_env() -> Result<Env, String> {
-    rustup_env(&process_env(), &|p| p.exists(), &is_proxy)
+    rustup_env(&utf8_process_env(), &|p| p.exists(), &is_proxy)
 }
 
 #[cfg(test)]

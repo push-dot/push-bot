@@ -1,8 +1,6 @@
 use Reply, CreateReply from "./shapes.contract"
 use ConsentView from "../chat/consent-sheet.contract"
 
-// fo-mobile askConsentThen: a create the server refused for consent opens the consent sheet; agreeing saves it and
-// creates the Bot again. Closing the sheet leaves the form as it was.
 component NewBotConsent
   props
     postingId: string
@@ -23,7 +21,6 @@ component NewBotConsent
         else if r.code == "CONSENT_SAVE_FAILED" or r.code == "CONSENT_REQUIRED"
           failed = true
         else
-          // fo-mobile closes the sheet; the form behind shows the limit screen or the retry alert.
           back()
       case none
         failed = false

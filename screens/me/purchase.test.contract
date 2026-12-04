@@ -1,7 +1,3 @@
-// The plan page's purchases on the web host run the whole flow but the App Store sheet: the web has no store
-// (purchasesStatus().available is false), so data/purchases.ts's fake store queues a transaction and meSettle sends its
-// signedTransaction to POST billing/iap/verify through the real data layer. push-be is answered with answer fetch.
-
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
 

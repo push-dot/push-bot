@@ -160,8 +160,6 @@ test "the schedules sheet adds a weekly schedule and shows the server's refusal"
   clock settle
   expect text "profile-name" == "토스"
 
-// iOS draws a fit-content sheet floating, scaled to its inset card (Exact AgentNativeIOS.swift: "a presentation the platform
-// draws scaled"), so the wheel's authored 120 (fo-mobile WHEEL_HEIGHT.short) is read where a sheet is drawn at its size.
 test "the hour wheel is fo-mobile's short wheel, 120 high" on web, linux
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}

@@ -1,9 +1,6 @@
 use h2, h3, b2, c1 from "../../theme/tokens.contract"
 use Done from "./shapes.contract"
 
-// fo-mobile consent-sheet-screen (9d2047a4): the reference-data consent a refused send waits for. It is required, so it
-// has no 나중에; closing it leaves the message held. 자세히 보기 opens the privacy consent over the sheet.
-// The sheet's words and look, shared by the chat's held message and a Bot create the server refused for consent.
 component ConsentView
   props
     failed: bool

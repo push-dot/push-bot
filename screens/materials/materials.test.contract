@@ -31,7 +31,6 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree has "open-file-f2"
   expect tree missing "open-file-f1"
   type "materials-search" "토스"
-  // The list reads what was typed 300 ms after the last key, not on every key.
   expect tree has "open-file-f2"
   clock +300
   clock data
@@ -171,7 +170,6 @@ test "a detail sheet reads its material and sends it to a chosen Bot"
   clock settle
   expect state nav.tab == "bots"
   expect tree has "chat"
-  // A chat hides the tab bar (fo-mobile): back to Bot home, then the tab.
   back
   clock settle
   tap "tab-materials"

@@ -1,19 +1,15 @@
-// fo-mobile features/chat quick-start (9d2047a4): the chip row over the composer, and the sheet or full page a chip opens.
-// 추천 프로필(허브 추천)은 owner 결정으로 없어요. The sheet sends through `chatQuickStart` and closes; the chat shows the run.
 use h2, h3, b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../theme/tokens.contract"
 use Chip, Chips, QsItem, QsDoc, QuickView, Done, CopiedLink from "./shapes.contract"
 
 
 fn countLabel(n: number): string = `${n}개 정리하기`
 
-// The chip row: a 3D icon and a label on a glass pill (fo-mobile QuickStartRow).
 component QuickChips
   props
     botKind: string
     pick: action
   resource chips = chatChips(botKind) as shape Chips else empty()
   view
-    // fo-mobile quickStartMarginBottom: the 16 shadow room hangs under the row, so the chips sit 8 above the composer.
     scroll overflow-x="auto" overflow-y="hidden" testId="chat-quick-start" aria-label="빠른 시작" margin="0 -12px -16px"
       row gap=8 padding="16px 16px"
         for c in chips.items key=c.key
@@ -21,8 +17,6 @@ component QuickChips
             image `assets/icons/${c.icon}.svg` width=30 height=30 aria-hidden=true
             text c.label class=b2 font-weight=600 white-space="nowrap"
 
-// fo-mobile Pick (PICK_LAYOUT): a 22 box. Off, a 2 line; a square on is filled `ac` with a check, a circle on is a 7 ring around an 8 hole.
-// Sizes are content boxes here, so the border is taken out of the width.
 component PickMark
   props
     on: bool
@@ -36,7 +30,6 @@ component PickMark
     else
       column width=(on ? 8 : 18) height=(on ? 8 : 18) border-radius=11 border=(on ? "7px solid push.ac" : "2px solid push.t4")
 
-// One row of a list: company or person mark, the over line, title, sub, badge, and the pick circle (fo-mobile ItemRow).
 component QsRow
   props
     item: QsItem
@@ -66,7 +59,6 @@ component QsRow
       if layout != "reply"
         PickMark(on=on, square=(layout == "status"))
 
-// The sheet (opened from a chip) and its full page (`all`): the same body, the sheet shows the first rows and a 전체 보기 row.
 component QuickStartSheet
   props
     botId: string
@@ -91,7 +83,6 @@ component QuickStartSheet
   resource q = chatQuick(botId, qs) as shape QuickView else empty()
   resource clip = chatCopiedLink(botId) when q.layout == "link" as shape CopiedLink else empty()
   mutation started as shape Done then afterStart
-  // The rows the server marks (the first posting, the applications under way) start picked, once the list is read.
   task seeded when ready key=q.key
     after(1, seed)
   action seed
@@ -109,7 +100,6 @@ component QuickStartSheet
   derive firstId = match first(ids) { case some(v) => v, case none => "" }
   derive jobLine = match first(q.items.filter(i => i.id == firstId).map(i => `${i.over} · ${i.title}`)) { case some(v) => v, case none => "" }
   derive listOpen = q.docLabel == "" or all or pickingJob or ids.length == 0
-  // fo-mobile startLink: an empty field sends the copied link.
   derive link = url.trim() != "" ? url.trim() : clip.url
   derive canGo = ready and not pending(started) and (q.layout == "link" ? link != "" : q.layout == "match" ? chips.length > 0 : q.layout == "calendar" ? true : q.layout == "cards" and q.custom != "" ? (typing or ids.length > 0) : (ids.length > 0 and (q.docLabel == "" or docSel != "")))
   derive actionLabel = q.action == "count" ? countLabel(ids.length) : q.action == "tasks" ? taskName : q.action
@@ -117,7 +107,6 @@ component QuickStartSheet
     ids = q.multi ? (ids.includes(id) ? ids.filter(c => c != id) : ids.concat([id])) : [id]
     pickingJob = false
     custom = ""
-  // A reply row starts the chat at once; any other row picks.
   action rowPress(id: string)
     if q.layout == "reply"
       if not pending(started)
@@ -173,7 +162,6 @@ component QuickStartSheet
       case none
         failedStart = false
   view
-    // The one-key sheet fits its content (stack.contract chatDetent), so only 전체 보기's full page grows.
     column flex-grow=(all ? 1 : 0) flex-shrink=1 min-height=0 padding="24px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId=(all ? "quick-all" : "quick-sheet")
       row justify-content="flex-end"
         button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
@@ -192,7 +180,6 @@ component QuickStartSheet
                 text q.description class=b2 color="push.t3"
             if q.layout == "link"
               input value=url input=editUrl placeholder="https://" aria-label="공고 링크" inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=16 background-color="push.bg2"
-              // fo-mobile LinkInput: the copied address on an acSoft card, pasted with one press.
               if clip.url != "" and url != clip.url
                 button press=pasteClip aria-label="붙여넣기" testId="qs-paste" display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusMd background-color="push.acSoft" text-align="left"
                   image "symbol:copy" width=18 height=18 color="push.t1" aria-hidden=true

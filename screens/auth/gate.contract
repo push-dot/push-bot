@@ -16,11 +16,9 @@ shape AgreeReply
 shape Done
   ok: bool
 
-// The window's height (exactViewport), 0 until the host reports it.
 shape Window
   height: number
 
-// Phone digits as fo-mobile types them: national digits only, at most 11, shown 010-1234-5678.
 fn digitsOf(text: string): string = text.split("").filter(c => "0123456789".includes(c)).join("")
 fn nationalOf(text: string): string = digitsOf(text).slice(0, 11)
 fn formatNational(d: string): string = d.length <= 3 ? d : d.length <= 7 ? `${d.slice(0, 3)}-${d.slice(3)}` : `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
@@ -40,7 +38,6 @@ component SignedOutScreen
   state endsAt = 0
   state now = 0
   state blocked = false
-  // A resend the server held back (cooldown): the blocked screen counts down to when it may go out.
   state held = false
   state otpError = ""
   state notice = ""
@@ -49,10 +46,8 @@ component SignedOutScreen
   state privacy = false
   state marketing = false
   state termsError = ""
-  // fo-mobile PhoneField rings the number field in the accent while it has focus.
   state phoneFocused = false
   resource window = exactViewport() as shape Window else empty()
-  // fo-mobile SignInScreen: a window under COMPACT_HEIGHT 700 lifts the logo to LOGO_TOP_COMPACT 48 and shrinks it to 104.
   derive compact = window.height > 0 and window.height < 700
   mutation sent as shape PhoneReply then afterSend
   mutation verified as shape PhoneReply then afterVerify
@@ -68,7 +63,6 @@ component SignedOutScreen
 
   action tickNow
     now = performanceNow()
-  // The number field opens focused (autofocus), so its accent ring starts on; blur turns it off.
   action startPhone
     page = "phone"
     phoneFocused = true
@@ -82,7 +76,6 @@ component SignedOutScreen
     let incoming = nationalOf(v)
     digits = incoming == digits and v.length < formatNational(digits).length ? digits.slice(0, digits.length - 1) : incoming
     notice = ""
-  // The keyboard's return key runs these too, so each guards its own pending send as its button does.
   action sendCode
     if ready and not pending(sent)
       notice = ""
@@ -99,7 +92,6 @@ component SignedOutScreen
           blocked = false
           page = "otp"
         else if r.kind == "cooldown"
-          // The last code is still good and no new one went out: keep the screen as it was.
           endsAt = performanceNow() + r.retryAfterSec * 1000
           held = true
           page = "otp"
@@ -186,7 +178,6 @@ component SignedOutScreen
     viewing = kind
   action closeDoc
     viewing = ""
-  // fo-mobile useAgreeTerm: 동의하기 on a document checks its row and goes back to the form.
   action agreeDoc
     if viewing == "termsOfService"
       service = true
@@ -297,7 +288,6 @@ component SignedOutScreen
             row gap=8 margin-top=28 opacity=0.5
               for i in range(6) key=i
                 row flex=1 height=60 border-radius=20 background-color="push.bg2" border="2px solid transparent"
-            // fo-mobile lets a blocked code ask at once; when the server holds that ask back, say how long.
             if held and remaining > 0
               text `${countdownOf(remaining)} 후에 다시 받을 수 있어요` class=c1 font-weight=600 color="push.t2" font-variant-numeric="tabular-nums" margin-top=16 testId="otp-countdown"
             else if notice != ""

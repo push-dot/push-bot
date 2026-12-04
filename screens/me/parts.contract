@@ -11,8 +11,6 @@ use button from "../../theme/tokens.contract"
 use Toast from "../../components/toast.contract"
 use Chevron from "../../components/chevron.contract"
 
-// The page frame of a pushed route (fo-mobile PageModal): a glass back button, the title centred between it and a spacer of its
-// width, over a scroll of 20px-gutter content. The route has no native bar (`navigationBar="none"` in app.contract).
 component MePage
   props
     title: string
@@ -33,21 +31,18 @@ component MePage
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           children
 
-// A rounded group of rows (fo-mobile SettingsGroup): bg2 card, 16px side padding.
 component MeGroup
   slot
   view
     column margin="0 20px" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
       children
 
-// The caption over a group: fo-mobile GroupTitle's 22 on top, as SettingsShell's 22 gap between groups.
 component MeTitle
   props
     label: string
   view
     text label color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1
 
-// The note under a group (fo-mobile Note).
 component MeNote
   props
     text: string
@@ -55,7 +50,6 @@ component MeNote
   view
     text text color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="17px" testId=testId
 
-// One tappable row of a group: label, value and a chevron, 56px high, divided from the row above.
 component MeRow
   props
     label: string
@@ -74,7 +68,6 @@ component MeRow
           text value color="push.t2" class=b2
         Chevron(size=16, color="push.t3")
 
-// The filled and the quiet button of fo-mobile's Button.
 component MeButton
   props
     label: string
@@ -86,8 +79,6 @@ component MeButton
     button press=press disabled=disabled testId=testId display="flex" align-items="center" justify-content="center" min-height=52 padding="0 16px" class=radiusCard background-color=(kind == "primary" ? "push.ac" : kind == "danger" ? "push.redSoft" : "push.fill") opacity=(disabled ? 0.4 : 1)
       text label class=button color=(kind == "primary" ? "push.onFill" : kind == "danger" ? "push.red" : "push.t1")
 
-// A row that opens a pull-down menu titled `title` (fo-mobile's picker row and SETTINGS_PICKS): its text, what is chosen at the right, the up-down mark.
-// `name` is what a reader hears (fo-mobile Menu's accessibilityLabel): the account's tone row shows only the tone, and is named 말투.
 component MePick
   props
     label: string
@@ -100,13 +91,11 @@ component MePick
     first: bool
     testId: string
     pick: action
-    // fo-mobile's account rows end in a chevron; the settings pickers end in the up-down mark.
     chevron: bool
   view
     column display="flex" flex-direction="column"
       if not first
         column height=1 background-color="push.line"
-      // The account's rows (chevron) are fo-mobile AccountRow; the settings pickers are SettingsRow: 8 above and below, a 22 line.
       button popovertarget=menuId testId=testId display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 padding=(chevron ? "0" : "8px 0") box-sizing="border-box" aria-label=name
         text label flex=1 class=b1 line-height=(chevron ? "24px" : "22px") color="push.t1" text-align="left"
         if shown != ""

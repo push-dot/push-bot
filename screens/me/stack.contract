@@ -8,12 +8,10 @@ use MeDeleteScreen from "./delete.contract"
 use MeLegalScreen from "./legal.contract"
 use TermsDocument from "../../components/terms/terms.contract"
 
-// The 나 tab's home keeps its large native title; every route pushed from it draws fo-mobile's centred header itself.
 fn hasOwnHeader(route: string): bool = ["profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
 
 fn ownsMe(route: string): bool = ["me", "profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
 
-// What the 나 tab's stack shows for each of its routes; `section` is the profile section ("view" shows the profile) or the legal document.
 component MeScreens
   props
     route: string
