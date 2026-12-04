@@ -1,0 +1,80 @@
+use h2, h1, b1, b2, c1 from "../../../theme/tokens.contract"
+use MeGroup, MeTitle, MeNote, MeRow, MePick from "./parts.contract"
+use MeOption, Reply from "./shapes.contract"
+
+shape MeHomeData
+  name: string
+  initial: string
+  role: string
+  tenure: string
+  plan: string
+  usage: string
+  toneKey: string
+  accessKey: string
+  toneOptions: MeOption[]
+  accessOptions: MeOption[]
+  memories: string
+
+component MeHome
+  props
+    active: bool
+  resource home = meHome() as shape MeHomeData else empty()
+  mutation saved as shape Reply refreshes home
+  derive saveError = match saved { case some(r) => r.error, case none => "" }
+  derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
+  derive toneShown = match toneRow { case some(o) => o.label, case none => "" }
+  derive toneText = home.toneKey == "as_is" or toneShown == "" ? "그대로" : `${toneShown} 말투`
+  derive accessRow = first(home.accessOptions.filter(o => o.key == home.accessKey))
+  derive accessShown = match accessRow { case some(o) => o.label, case none => "" }
+  task reload when active key=active
+    after(1, reload)
+  action reload
+    refresh home
+  action pickTone(v: string)
+    if not pending(saved)
+      send saved = meSetTalk("defaultTone", v)
+  action pickAccess(v: string)
+    if not pending(saved)
+      send saved = meSetTalk("aiAccessMode", v)
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      header display="flex" align-items="center" padding="8px 16px"
+        text "나" role="heading" aria-level=1 flex=1 testId="title-me" class=h1
+      scroll flex=1 min-height=0
+        column padding="0 0 24px 0" display="flex" flex-direction="column"
+          if failed(home)
+            column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+              text "불러오지 못했어요" color="push.t2" class=b1 testId="home-failed"
+              button press=reload testId="home-retry"
+                text "다시 시도"
+          else if not current(home)
+            column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="home-loading"
+              progress aria-label="불러오는 중이에요"
+          else
+            column align-items="center" gap=8 padding="8px 20px 4px 20px" display="flex" flex-direction="column"
+              column width=76 height=76 border-radius=38 background-color="push.acSoft" align-items="center" justify-content="center" display="flex"
+                text home.initial color="push.acText" font-size=30 font-weight=700 testId="me-initial"
+              text home.name class=h2 margin-top=6 testId="me-name"
+            column margin-top=14 display=(home.plan != "" or home.usage != "" ? "flex" : "none") flex-direction="column"
+              MeGroup()
+                if home.plan != ""
+                  MeRow(label=home.plan, value="", href=path("plan"), first=true, bold=true, testId="me-plan")
+                if home.usage != ""
+                  MeRow(label=home.usage, value="", href=path("usage"), first=home.plan == "", bold=false, testId="me-usage")
+            MeTitle(label="Bot이 참고하는 내 정보")
+            MeGroup()
+              MeRow(label=home.role, value="", href=path("profileSection", "view"), first=true, bold=false, testId="me-role")
+              MeRow(label=home.tenure, value="", href=path("profileSection", "view"), first=false, bold=false, testId="me-tenure")
+              MeRow(label="허브 프로필", value="", href=path("profileSection", "view"), first=false, bold=false, testId="me-hub")
+            MeNote(text="대화를 시작할 때 Bot이 이 정보부터 읽어요.", testId="me-reference-note")
+            MeTitle(label="대화")
+            MeGroup()
+              MePick(label=toneText, name="말투", shown="", chevron=true, title="Bot이 어떤 말투로 쓸까요?", options=home.toneOptions, value=home.toneKey, menuId="menu-home-tone", first=true, testId="me-tone", pick=pickTone)
+              MePick(label="실행 방식", name="실행 방식", shown=accessShown, chevron=true, title="Bot이 어떻게 실행할까요?", options=home.accessOptions, value=home.accessKey, menuId="menu-home-access", first=false, testId="me-access", pick=pickAccess)
+              MeRow(label="기억", value=home.memories, href=path("memory"), first=false, bold=false, testId="me-memories")
+            if saveError != ""
+              text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="me-save-error"
+            MeTitle(label="계정")
+            MeGroup()
+              MeRow(label="초대 보내기", value="", href=path("inviteSend"), first=true, bold=false, testId="me-invite")
+              MeRow(label="설정", value="", href=path("settings"), first=false, bold=false, testId="me-settings")

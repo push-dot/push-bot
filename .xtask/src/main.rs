@@ -20,11 +20,16 @@ fn main() -> ExitCode {
         ["lint", "late-children"] => lint::late_children::run(&root()),
         ["lint", "settle"] => lint::settle::run(&root()),
         ["lint", "comments"] => lint::comments::run(&root()),
+        ["lint", "structure"] => lint::structure::run(&root()),
+        ["lint", "branch"] => lint::branch::run(None),
+        ["lint", "branch", name] => lint::branch::run(Some(name)),
         ["lint"] => {
             let late = lint::late_children::run(&root());
             let settle = lint::settle::run(&root());
             let comments = lint::comments::run(&root());
-            if [late, settle, comments]
+            let structure = lint::structure::run(&root());
+            let branch = lint::branch::run(None);
+            if [late, settle, comments, structure, branch]
                 .iter()
                 .all(|c| *c == ExitCode::SUCCESS)
             {
@@ -55,7 +60,7 @@ fn main() -> ExitCode {
         }
         ["ts-zero", flags @ ..] => ts_zero::run(&root(), flags),
         _ => {
-            eprintln!("usage: xtask lint [late-children|settle|comments] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test | setup|install|check|bump | sync legal|tokens [--write] | gate-proxy | a2ui-gen [--write]");
+            eprintln!("usage: xtask lint [late-children|settle|comments|structure|branch [name]] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test | setup|install|check|bump | sync legal|tokens [--write] | gate-proxy | a2ui-gen [--write]");
             ExitCode::from(2)
         }
     }

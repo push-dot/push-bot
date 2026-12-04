@@ -1,0 +1,35 @@
+#[derive(Debug, Clone, PartialEq)]
+pub struct Picked {
+    pub path: String,
+    pub name: String,
+    pub mime_type: String,
+    pub size: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UploadPurpose {
+    Chat,
+    Material,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UploadFailure {
+    TooBig,
+    Quota,
+    Rejected,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShareKind {
+    Artifact,
+    Source,
+    Profile,
+    Document,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    pub title: String,
+    pub body: String,
+}

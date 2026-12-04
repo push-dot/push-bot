@@ -23,14 +23,17 @@ pub fn run(root: &Path) -> ExitCode {
         }
     };
     let bun = bun::path();
-    let data = root.join("data");
+    let data = root.join("src");
     let xtask = root.join(".xtask");
-    let steps: [(&str, &[&str], &Path); 5] = [
+    let comments = root.join(".contract-comments");
+    let steps: [(&str, &[&str], &Path); 7] = [
         (bun.as_str(), &["exact.mjs", "lock"], root),
         ("cargo", &["fmt", "--check"], &data),
         ("cargo", &["test"], &data),
         ("cargo", &["fmt", "--check"], &xtask),
         ("cargo", &["test"], &xtask),
+        ("cargo", &["fmt", "--check"], &comments),
+        ("cargo", &["test"], &comments),
     ];
     for (command, args, cwd) in steps {
         if !step(&env, command, args, cwd) {

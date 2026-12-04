@@ -1,0 +1,28 @@
+use A2uiFrame, A2uiEffect, A2uiEdit, A2uiView from "./shapes.contract"
+use A2uiSurface from "./surface.contract"
+use c1 from "../../../theme/tokens.contract"
+
+shape A2uiPatched
+  messages: string
+
+component A2uiTestHarness
+  resource fixture = a2uiPreviewFrame() as shape A2uiFrame
+  state edits: A2uiEdit[] = []
+  state picked: string[] = []
+  state effect = ""
+  resource closed = a2uiPreviewAnswered(fixture.surfaceId, fixture.messages, picked) when picked.length > 0 as shape A2uiPatched
+  derive messages = picked.length > 0 and closed.messages != "" ? closed.messages : fixture.messages
+  resource card = a2uiView(fixture.surfaceId, fixture.kind, messages, edits, picked.length == 0, false, fixture.newestResult) when fixture.messages != "" as shape A2uiView
+  action onAnswered(surfaceId: string, optionId: string, optionIds: string[])
+    picked = optionIds.length > 0 ? optionIds : [optionId]
+  action onEdit(surfaceId: string, next: A2uiEdit[])
+    edits = edits.filter(e => not next.map(n => n.path).includes(e.path)).concat(next)
+  action onLocal(e: A2uiEffect)
+    effect = `${e.type}|${e.documentId}${e.postingId}|${e.text}|${e.name}|${e.lines.length}`
+  view
+    if fixture.messages != ""
+      scroll position="absolute" inset=0 background-color="push.bg" testId="a2ui-preview"
+        column padding=16 gap=12
+          A2uiSurface(view=card, answered=onAnswered, edit=onEdit, local=onLocal)
+          text `[${picked.join(",")}]` class=c1 color="push.t3" testId="a2ui-preview-picked"
+          text effect class=c1 color="push.t3" testId="a2ui-preview-effect"
