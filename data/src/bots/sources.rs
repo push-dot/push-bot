@@ -63,8 +63,8 @@ pub struct Bots {
     form_opens: u64,
 }
 
-fn zone(_app: &App) -> Zone {
-    Zone::new(540)
+fn zone(app: &App) -> Zone {
+    app.zone
 }
 
 fn bot_path(id: &str) -> String {
@@ -507,8 +507,8 @@ fn create_fetch(posting_id: &str, color: &str) -> Fetch {
     Fetch::new(Method::Post, "bots").body(json!({ "postingId": posting_id, "color": color }))
 }
 
-fn local(app: &App, now: f64) -> Local {
-    zone(app).at(now)
+fn local(app: &App, store: &Store, now: f64) -> Local {
+    app.time_zone(store).at(now)
 }
 
 fn flow(steps: Steps) -> Option<Result<Start, DataError>> {
@@ -532,8 +532,8 @@ fn sync(app: &mut App) -> &mut Bots {
 pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     let id = text(args, 0);
     match source {
-        "bots" => flow(Steps::new(vec![Fetch::new(Method::Get, "bots").whole()], |app, _, now, mut got| {
-            bots_data(app, &local(app, now), got.remove(0))
+        "bots" => flow(Steps::new(vec![Fetch::new(Method::Get, "bots").whole()], |app, store, now, mut got| {
+            bots_data(app, &local(app, store, now), got.remove(0))
         })),
         "botSearch" => {
             let query = js_trim(&id).to_string();
@@ -551,9 +551,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     Fetch::new(Method::Get, "bots/search").query("q", &query).whole(),
                     Fetch::new(Method::Get, "bots").whole(),
                 ],
-                |app, _, now, mut got| {
+                |app, store, now, mut got| {
                     let home = got.remove(1);
-                    search_data(app, &local(app, now), got.remove(0), home)
+                    search_data(app, &local(app, store, now), got.remove(0), home)
                 },
             ))
         }
@@ -568,7 +568,8 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             if id == "push" {
                 fetches.push(Fetch::new(Method::Get, "bots").whole());
             }
-            flow(Steps::new(fetches, move |app, _, _, mut got| {
+            flow(Steps::new(fetches, move |app, store, _, mut got| {
+                let _ = app.time_zone(store);
                 let home = (got.len() > 2).then(|| got.remove(2));
                 let schedules = got.remove(1);
                 profile_data(app, &id, got.remove(0), schedules, home)
@@ -577,7 +578,8 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "botLimitTitles" => {
             let ids: Vec<String> = id.split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
             let fetches = ids.iter().map(|i| Fetch::new(Method::Get, bot_path(i))).collect();
-            flow(Steps::new(fetches, move |app, _, _, got| {
+            flow(Steps::new(fetches, move |app, store, _, got| {
+                let _ = app.time_zone(store);
                 let rows = ids
                     .into_iter()
                     .zip(got)
@@ -618,14 +620,17 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     .query("limit", POSTING_SEARCH_LIMIT)
                     .whole(),
             };
-            flow(Steps::new(vec![fetch], move |app, _, _, mut got| new_search_data(app, link, got.remove(0))))
+            flow(Steps::new(vec![fetch], move |app, store, _, mut got| {
+                let _ = app.time_zone(store);
+                new_search_data(app, link, got.remove(0))
+            }))
         }
         "botNotifications" => flow(Steps::new(
             vec![Fetch::new(Method::Get, "me/notifications")
                 .query("source", "bot")
                 .query("limit", NOTIFICATION_LIMIT)
                 .whole()],
-            |app, _, now, mut got| notifications_data(&local(app, now), got.remove(0)),
+            |app, store, now, mut got| notifications_data(&local(app, store, now), got.remove(0)),
         )),
         "patchBot" => {
             let revision = number(args, 1).max(sync(app).revisions.get(&id).copied().unwrap_or_default());
@@ -638,14 +643,18 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 color if color.is_empty() => {}
                 color => body["color"] = json!(color),
             }
-            flow(Steps::new(vec![Fetch::new(Method::Patch, bot_path(&id)).body(body)], move |app, _, _, got| {
-                let got = &got[0];
-                if let Ok(Some(bot)) = got {
-                    let revision = read::number(bot, "revision");
-                    sync(app).revisions.insert(id, revision);
-                }
-                Ok(reply_value(write_reply(got)))
-            }))
+            flow(Steps::new(
+                vec![Fetch::new(Method::Patch, bot_path(&id)).body(body)],
+                move |app, store, _, got| {
+                    let _ = app.time_zone(store);
+                    let got = &got[0];
+                    if let Ok(Some(bot)) = got {
+                        let revision = read::number(bot, "revision");
+                        sync(app).revisions.insert(id, revision);
+                    }
+                    Ok(reply_value(write_reply(got)))
+                },
+            ))
         }
         "deleteBot" => flow(write(Fetch::new(Method::Delete, bot_path(&id)))),
         "markBotRead" => flow(write(Fetch::new(Method::Post, format!("{}/read", bot_path(&id))))),
@@ -671,7 +680,8 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             }
             flow(write(Fetch::new(Method::Post, "me/notifications/read").body(json!({ "ids": unread }))))
         }
-        "createBot" => flow(Steps::new(vec![create_fetch(&id, &text(args, 1))], |app, _, _, got| {
+        "createBot" => flow(Steps::new(vec![create_fetch(&id, &text(args, 1))], |app, store, _, got| {
+            let _ = app.time_zone(store);
             Ok(create_reply(app, &got[0]).to_value())
         })),
         "createBotConsented" => {
@@ -681,7 +691,8 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 Fetch::new(Method::Patch, "me/settings").body(json!({ "allowAiReadMyFiles": true })).or_stop(),
                 create_fetch(&id, &text(args, 1)),
             ];
-            flow(Steps::new(fetches, move |app, _, _, got| {
+            flow(Steps::new(fetches, move |app, store, _, got| {
+                let _ = app.time_zone(store);
                 if got.len() < 3 {
                     return Ok(shapes::CreateReply {
                         ok: false,

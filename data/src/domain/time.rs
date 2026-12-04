@@ -1,5 +1,8 @@
 use super::constants::{DAY_MS, MINUTE_MS};
 
+pub const KOREA: Zone = Zone::new(540);
+pub const MAX_OFFSET_MIN: f64 = 1080.0;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Zone {
     pub offset_min: i32,
