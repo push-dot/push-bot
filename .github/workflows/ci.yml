@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [develop, main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -162,8 +163,12 @@ jobs:
 
   ios:
     # The ship host's own screen tests on a simulator: the iOS-only paths (UIKit's push and bars, the floating sheet) that
-    # web and linux lay out differently, such as the empty note's place after the bell's push (#113). It runs for the
-    # record while its time and stability are measured; it does not fail the run.
+    # web and linux lay out differently, such as the empty note's place after the bell's push (#113). A run takes 32 minutes
+    # warm and 80 cold, so it runs on pushes to develop and main and by hand, and on a pull request only when it is labeled
+    # `ios`. It is not a required check, but a failure fails the job, so develop shows it.
+    # profile.test.contract stays out: its allowed-sites retry fails about one run in three on iOS because the host keeps a
+    # fit-content sheet tall (docs/exact-issues/fit-content-sheet-stays-tall.md).
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ios')
     runs-on: xcode-27
     timeout-minutes: 120
     env:
@@ -204,9 +209,10 @@ jobs:
           xcrun simctl boot "$udid"
           echo "SIM=$udid" >> "$GITHUB_ENV"
       - id: test
-        continue-on-error: true
         # The log stays outside the checkout: a file written there changes the app and makes the build stale.
-        run: bun run xtask exact test ios screens/bots/bots.test.contract --sim "$SIM" 2>&1 | tee "$RUNNER_TEMP/test-ios.log"
+        run: |
+          bun run xtask exact test ios screens/bots/bots.test.contract screens/applications/applications.test.contract \
+            --sim "$SIM" 2>&1 | tee "$RUNNER_TEMP/test-ios.log"
         shell: bash
       # Saved once the build has run, even if a test failed, so the next run starts warm. A test run builds the app under
       # native-runs/test-<random>, which no later run reuses, so it is left out.
