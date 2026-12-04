@@ -1,8 +1,15 @@
-use exact_runner::Request;
+use exact_runner::{Outcome, Request, Response};
+use serde_json::Value;
+
+use super::constants::{
+    ACCEPT_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
+    NETWORK_ERROR_MESSAGE, STREAM_SUFFIX,
+};
+use super::envelope::unwrap;
+use crate::domain::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
+use crate::domain::errors::{failure_from, malformed_failure, network_failure, ApiFailure};
 
 pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
-
-use super::constants::{A2UI_VERSION, A2UI_VERSION_HEADER, API_PATH, CLIENT_APP, CLIENT_APP_HEADER, IDEMPOTENCY_KEY_HEADER, STREAM_SUFFIX};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
@@ -25,13 +32,32 @@ impl Method {
     }
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct Call<'a> {
-    pub path: &'a str,
-    pub body: Option<&'a str>,
-    pub token: Option<&'a str>,
-    pub idempotency_key: Option<&'a str>,
-    pub a2ui: bool,
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Options {
+    pub query: Vec<(String, String)>,
+    pub body: Option<Value>,
+    pub bytes: Option<Vec<u8>>,
+    pub headers: Vec<(String, String)>,
+    pub body_from: Option<String>,
+    pub body_to: Option<String>,
+}
+
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    Send(Request),
+    Refresh(String),
+    Done(Result<Response, ApiFailure>),
+}
+
+#[derive(Debug, Clone)]
+pub struct Exchange {
+    method: Method,
+    path: String,
+    options: Options,
+    retried: bool,
+    sent: Option<String>,
+    refused: Option<Response>,
 }
 
 pub fn base_url(origin: &str) -> String {
@@ -42,104 +68,141 @@ pub fn needs_idempotency_key(method: Method, path: &str) -> bool {
     method == Method::Post && !path.ends_with(STREAM_SUFFIX)
 }
 
-pub fn request(base: &str, method: Method, call: &Call) -> Request {
-    let url = format!("{base}/{}", call.path.trim_start_matches('/'));
-    let mut request = match call.body {
-        Some(body) => Request {
-            method: method.as_str().into(),
-            ..Request::post_json(&url, body)
-        },
-        None => Request {
-            method: method.as_str().into(),
-            ..Request::get(&url)
-        },
-    };
-    request = request.header(CLIENT_APP_HEADER, CLIENT_APP);
-    if let Some(token) = call.token {
-        request = request.header("Authorization", &format!("Bearer {token}"));
+fn form_encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'*' | b'-' | b'.' | b'_' => (b as char).to_string(),
+            b' ' => "+".into(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+fn search_of(query: &[(String, String)]) -> String {
+    let pairs: Vec<String> = query
+        .iter()
+        .filter(|(_, value)| !value.is_empty())
+        .map(|(key, value)| format!("{}={}", form_encode(key), form_encode(value)))
+        .collect();
+    if pairs.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", pairs.join("&"))
     }
-    if let Some(key) = call.idempotency_key.filter(|_| needs_idempotency_key(method, call.path)) {
-        request = request.header(IDEMPOTENCY_KEY_HEADER, key);
+}
+
+pub fn url_of(base: &str, path: &str, query: &[(String, String)]) -> String {
+    format!("{}/{}{}", base.trim_end_matches('/'), path.trim_start_matches('/'), search_of(query))
+}
+
+fn merged(defaults: Vec<(&str, String)>, own: &[(String, String)]) -> Vec<(String, String)> {
+    let mut headers: Vec<(String, String)> = defaults.into_iter().map(|(n, v)| (n.to_string(), v)).collect();
+    for (name, value) in own {
+        match headers.iter_mut().find(|(n, _)| n == name) {
+            Some(header) => header.1 = value.clone(),
+            None => headers.push((name.clone(), value.clone())),
+        }
     }
-    if call.a2ui {
-        request = request.header(A2UI_VERSION_HEADER, A2UI_VERSION);
+    headers
+}
+
+pub fn json_of(body: &[u8]) -> Option<Value> {
+    serde_json::from_slice::<Value>(body).ok().filter(|v| !v.is_null())
+}
+
+fn checked(response: Response) -> Result<Response, ApiFailure> {
+    if (200..300).contains(&response.status) {
+        Ok(response)
+    } else {
+        Err(failure_from(response.status, json_of(&response.body).as_ref(), REQUEST_FAILED))
     }
-    request
+}
+
+impl Exchange {
+    pub fn new(method: Method, path: &str, mut options: Options, key: impl FnOnce() -> String) -> Exchange {
+        if needs_idempotency_key(method, path) {
+            let key = key();
+            if !options.headers.iter().any(|(n, _)| n == IDEMPOTENCY_KEY_HEADER) {
+                options.headers.insert(0, (IDEMPOTENCY_KEY_HEADER.into(), key));
+            }
+        }
+        Exchange {
+            method,
+            path: path.into(),
+            options,
+            retried: false,
+            sent: None,
+            refused: None,
+        }
+    }
+
+    pub fn send(&mut self, base: &str, token: Option<&str>) -> Request {
+        self.sent = token.map(str::to_string);
+        let o = &self.options;
+        let mut defaults = vec![(ACCEPT_HEADER, JSON_TYPE.to_string()), (CLIENT_APP_HEADER, CLIENT_APP.to_string())];
+        if o.body.is_some() {
+            defaults.push((CONTENT_TYPE_HEADER, JSON_TYPE.into()));
+        }
+        if let Some(token) = token {
+            defaults.push((AUTHORIZATION_HEADER, format!("Bearer {token}")));
+        }
+        let body = match (&o.bytes, &o.body) {
+            (Some(bytes), _) => bytes.clone(),
+            (None, Some(json)) => json.to_string().into_bytes(),
+            (None, None) => Vec::new(),
+        };
+        Request {
+            method: self.method.as_str().into(),
+            headers: merged(defaults, &o.headers),
+            body,
+            body_from: o.body_from.clone(),
+            body_to: o.body_to.clone(),
+            ..Request::get(&url_of(base, &self.path, &o.query))
+        }
+    }
+
+    pub fn landed(&mut self, outcome: Outcome) -> Step {
+        match outcome {
+            Outcome::Response(response) => match (&self.sent, response.status) {
+                (Some(token), HTTP_UNAUTHORIZED) if !self.retried => {
+                    let token = token.clone();
+                    self.refused = Some(response);
+                    Step::Refresh(token)
+                }
+                _ => Step::Done(checked(response)),
+            },
+            Outcome::Failed { message, .. } if !message.is_empty() => Step::Done(Err(network_failure(&message))),
+            _ => Step::Done(Err(network_failure(NETWORK_ERROR_MESSAGE))),
+        }
+    }
+
+    pub fn refreshed(&mut self, base: &str, renewed: bool, token: Option<&str>) -> Step {
+        self.retried = true;
+        match (renewed, self.refused.take()) {
+            (false, Some(refused)) => Step::Done(checked(refused)),
+            _ => Step::Send(self.send(base, token)),
+        }
+    }
+}
+
+pub fn data(response: &Response) -> Result<Option<Value>, ApiFailure> {
+    with_status(response).map(|(_, data)| data)
+}
+
+pub fn with_status(response: &Response) -> Result<(u16, Option<Value>), ApiFailure> {
+    if response.status == HTTP_NO_CONTENT {
+        return Ok((response.status, None));
+    }
+    let json = json_of(&response.body).ok_or_else(|| malformed_failure(response.status))?;
+    unwrap(json, response.status).map(|data| (response.status, Some(data)))
+}
+
+pub fn envelope(response: &Response) -> Result<Value, ApiFailure> {
+    if response.status == HTTP_NO_CONTENT {
+        return Err(malformed_failure(response.status));
+    }
+    json_of(&response.body).ok_or_else(|| malformed_failure(response.status))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const BASE: &str = "https://api.test/api/v1";
-
-    fn header<'a>(r: &'a Request, name: &str) -> Option<&'a str> {
-        r.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
-    }
-
-    #[test]
-    fn the_base_url_is_the_origin_and_the_api_path() {
-        assert_eq!(base_url("https://api.test"), BASE);
-    }
-
-    #[test]
-    fn a_post_carries_the_client_app_json_bearer_and_idempotency_key() {
-        let call = Call {
-            path: "bots",
-            body: Some("{}"),
-            token: Some("old"),
-            idempotency_key: Some("key-1"),
-            a2ui: false,
-        };
-        let r = request(BASE, Method::Post, &call);
-        assert_eq!(
-            (r.method.as_str(), r.url.as_str(), r.body.as_slice()),
-            ("POST", "https://api.test/api/v1/bots", b"{}".as_slice())
-        );
-        assert_eq!(header(&r, "X-Client-App"), Some("push-bot"));
-        assert_eq!(header(&r, "content-type"), Some("application/json"));
-        assert_eq!(header(&r, "Authorization"), Some("Bearer old"));
-        assert_eq!(header(&r, "Idempotency-Key"), Some("key-1"));
-        assert_eq!(header(&r, "A2UI-Version"), None);
-    }
-
-    #[test]
-    fn only_a_post_that_is_not_a_stream_takes_an_idempotency_key() {
-        let keyed = |method, path| {
-            header(
-                &request(
-                    BASE,
-                    method,
-                    &Call {
-                        path,
-                        idempotency_key: Some("k"),
-                        ..Call::default()
-                    },
-                ),
-                "Idempotency-Key",
-            )
-            .is_some()
-        };
-        assert!(keyed(Method::Post, "me/bot-access"));
-        assert!(!keyed(Method::Post, "bots/b1/messages/stream"));
-        assert!(!keyed(Method::Patch, "me/profile"));
-        assert!(!keyed(Method::Get, "bots"));
-    }
-
-    #[test]
-    fn signed_out_sends_no_authorization_and_a_get_has_no_body() {
-        let r = request(
-            BASE,
-            Method::Get,
-            &Call {
-                path: "/bots/b1/transcript",
-                a2ui: true,
-                ..Call::default()
-            },
-        );
-        assert_eq!((r.method.as_str(), r.url.as_str()), ("GET", "https://api.test/api/v1/bots/b1/transcript"));
-        assert!(r.body.is_empty());
-        assert_eq!(header(&r, "Authorization"), None);
-        assert_eq!(header(&r, "A2UI-Version"), Some("1.0"));
-    }
-}
+mod tests;
