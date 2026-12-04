@@ -3,11 +3,8 @@ use pushSubscription, PushSubscription from "@exact/push"
 shape PushRegistered
   token: string
 
-// The live APNs or FCM token; empty while the platform gives none (the web, or permission not granted).
 fn tokenOf(s: option<PushSubscription>): string = match s { case some(v) => (match v.apple { case some(a) => a.deviceToken, case none => (match v.android { case some(a) => a.token, case none => "" }) }), case none => "" }
 
-// fo-mobile PushDevice: mounted while admitted, it registers this device with push-be as a push-bot device,
-// and again when the platform rotates the token. pushSubscription is read in every launch, as Apple asks.
 component PushDevice
   resource subscription = pushSubscription() as shape option<PushSubscription>
   mutation registered as shape PushRegistered

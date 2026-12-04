@@ -1,12 +1,8 @@
-// fo-mobile features/chat/components/review (9d2047a4): the document a Bot changed, every line of it, each removed
-// line struck through on red and each added line on the accent with its changed numbers in bold. A page modal sheet
-// (PageModal `sheet closeFilled`), read-only from the chat as fo-mobile opens it (no 적용 / 되돌리기 footer).
 use h2, h3, b2, c1, c2, radiusXs from "../../theme/tokens.contract"
 use ReviewRow, ReviewPage from "./shapes.contract"
 
 fn partColor(sign: string, strong: bool): string = strong ? "push.acText" : sign == "-" ? "push.t3" : "push.t1"
 
-// REVIEW_PARTS_LAYOUT: b2 at 14/21; a removed line is struck through (in its own color: Contract has no line color).
 component ReviewParts
   props
     r: ReviewRow
@@ -16,7 +12,6 @@ component ReviewParts
       for p, i in r.parts key=i
         text p.text font-weight=(p.strong ? 700 : 400) color=partColor(r.sign, p.strong)
 
-// REVIEW_CHANGED_LAYOUT: a changed line bleeds 8 past the card, its sign at 9/3, an added one with a 3pt accent bar.
 component ReviewChanged
   props
     r: ReviewRow
@@ -30,7 +25,6 @@ component ReviewChanged
         if r.date != ""
           text r.date class=c2 color="push.t3" text-decoration-line=(r.sign == "-" ? "line-through" : "none")
 
-// REVIEW_PLAIN_LAYOUT: the unchanged lines read as the document they belong to.
 component ReviewPlain
   props
     r: ReviewRow

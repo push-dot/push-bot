@@ -1,8 +1,3 @@
-// A Bot write's reply and the server's state after it, the way fo-mobile's optimistic hooks end (src/features/bots/api/hooks.ts),
-// and a refusal puts the server's Bot back with fo-mobile's toast. A native host lands a write's reply and the read its
-// `refreshes` asks within the tap, so the server's state after each write is armed before it. The moment before the reply
-// is in optimistic-before-reply.test.contract, which only the web can hold.
-
 test "a mute shows on the home once the server has it"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
@@ -211,7 +206,6 @@ test "a deleted schedule is gone once the server has it, and a refusal puts it b
   tap "row-schedules"
   clock settle
   expect tree has "schedule-sc2"
-  // The sheet slides in over 400 ms; the delete button is off screen until it lands.
   clock +400
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules/sc2" with 200 {"data": {}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": [{"id": "sc1", "botId": "b1", "prompt": "새 공고 3개 찾아 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}]}

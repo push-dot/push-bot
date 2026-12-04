@@ -1,9 +1,5 @@
-// fo-mobile EmptyArea (shared/components/empty-area.tsx): reads where it sits in the window and pads its top so what it holds
-// starts EMPTY_SCREEN_TOP (276) from the window's top (emptyAreaPadding), hidden until that first read,
-// and reads again 150 ms (EMPTY_SETTLE_MS) after it is shown.
 component EmptyArea
   props
-    // The element id `frame` reads; each use needs its own, since tabs stay mounted side by side.
     areaId: string
     testId: string
   slot

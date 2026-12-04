@@ -2,8 +2,6 @@ use A2uiNode from "./shapes.contract"
 use A2uiPushLink from "./parts.contract"
 use c1 from "../../theme/tokens.contract"
 
-// The basic catalog's container looks (a2ui swift/swiftui BasicCatalog: DefaultA2UICardStyle,
-// DefaultA2UIButtonStyle, A2UIList), in Push tokens. `variant` is a Button's, "" for any other container.
 fn a2uiBoxFill(type: string, variant: string): string = type == "Card" or variant == "default" ? "push.fill" : variant == "primary" ? "push.ac" : "transparent"
 fn a2uiBoxInk(variant: string): string = variant == "primary" ? "push.onFill" : variant == "borderless" ? "push.acText" : "push.t1"
 fn a2uiBoxBorder(type: string, variant: string): number = type == "Card" or variant == "default" ? 1 : 0
@@ -11,11 +9,6 @@ fn a2uiBoxRadius(type: string): number = type == "Card" ? 12 : type == "Button" 
 fn a2uiBoxPadX(type: string, variant: string, direction: string): number = type == "Card" or variant == "default" or variant == "primary" ? 16 : type == "List" and direction == "row" ? 4 : 0
 fn a2uiBoxPadY(type: string, variant: string, direction: string): number = type == "Card" ? 16 : variant == "default" or variant == "primary" ? 10 : type == "List" and direction == "column" ? 4 : 0
 
-// The containers around the children the level draws: Row, Column and List lay them out, Card
-// frames them, Button presses its action, Tabs shows one of them under its titles, Modal shows its
-// content under its trigger once opened. `children` stands in one place only: components inline, so
-// each placement copies every deeper level. A Button is the one container that responds: a button over
-// its content, which screen readers skip in favour of the button's label.
 component A2uiBox
   props
     node: A2uiNode

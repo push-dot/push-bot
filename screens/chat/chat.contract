@@ -1,5 +1,3 @@
-// fo-mobile features/chat BotChatThread (9d2047a4): a glass header pill over the thread, the status line while a
-// run works, and the glass composer. The stream lives in `chat`; every action that changes the run bumps `step`.
 use h2, h3, b1, b2, c1, c2, radiusSm from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
 use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, ChatMotion, MentionAt from "./shapes.contract"
@@ -8,15 +6,12 @@ use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, 
 use SavedFile from "../../components/files/shapes.contract"
 use Reply from "../bots/shapes.contract"
 use A2uiEffect, A2uiEdit from "../../components/a2ui/shapes.contract"
-// Unused in the view: the `use` links @exact/clipboard, whose readText the 복사한 링크 chip calls (screens/chat/sources.ts).
 use ClipboardItem from "@exact/clipboard"
 
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 
 fn elapsedLabel(s: number): string = s >= 60 ? `${floor(s / 60)}분 ${s % 60}초` : `${s}초`
 
-// fo-mobile StatusLineRow tail: the seconds a run has worked, c1 t3 beside the status text. The screen gives it
-// with a fresh `base` whenever the chat answers and restarts its count, so it only counts the quiet seconds between answers.
 component StatusTail
   props
     base: number
@@ -32,12 +27,9 @@ component StatusTail
   view
     text elapsedLabel(base + ticks) class=c1 color="push.t3" font-variant-numeric="tabular-nums" white-space="nowrap" testId="chat-status-tail"
 
-// fo-mobile headerLightOf: spent credits first, then a failed turn or a run waiting on the person, then unseen bot messages.
 fn lightOf(limit: bool, failed: bool, unseen: number): string = limit ? "limit" : failed ? "error" : unseen > 0 ? "new" : "none"
-// The lamp is drawn only: the header pill's name says what it shows, for VoiceOver.
 fn lampSaid(light: string): string = light == "limit" ? ", 사용량을 모두 썼어요" : light == "error" ? ", 확인할 일이 있어요" : light == "new" ? ", 새 메시지가 있어요" : ""
 
-// fo-mobile HeaderLamp: a lamp on the header mascot's top right, green for new messages, red otherwise, in a bg ring.
 component HeaderLamp
   props
     light: string
@@ -46,7 +38,6 @@ component HeaderLamp
       column position="absolute" top=-5 right=-5 width=15 height=15 border-radius=999 background-color="push.bg" align-items="center" justify-content="center" pointer-events="none" aria-hidden=true testId=`chat-lamp-${light}`
         column width=11 height=11 border-radius=999 background-color=(light == "new" ? "push.green" : "push.red") box-shadow=(light == "new" ? "0 0 8px push.green" : "0 0 8px push.red")
 
-// fo-mobile CreditBanner (CREDIT_BANNER_LAYOUT): bg2 card over the composer, alert 20 t2, c1 14/20 text, a t1 pill button.
 component CreditBannerView
   props
     banner: CreditBanner
@@ -77,10 +68,7 @@ component ChatRowView
     undo: action
     attach: action
     open: action
-    // The row may play its appear motion: it came in after the chat opened and has not played in this screen.
     live: bool
-  // fo-mobile motion.tsx: whether the row plays is read once, as it is built. ChatScreen notes the play right after, so
-  // a virtualized row retired and built again stays still; the note changes `live`, not this build's `fresh`.
   state fresh = live
   view
     if r.kind == "user"
@@ -113,7 +101,6 @@ component ChatScreen
   state finding = false
   state query = ""
   state hit = 0
-  // Rows whose appear motion has played in this screen (fo-mobile motion.tsx `played`).
   state played: string[] = []
   resource motion = exactViewport() as shape ChatMotion else empty()
   resource head = chatBot(botId) as shape ChatHeader else empty()
@@ -165,7 +152,6 @@ component ChatScreen
   mutation undone as shape ChangeView refreshes changes then afterUndo
   derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
-  // fo-mobile useChatLimit: spent credits, or a refused send until the plan read after it shows more room.
   derive limitOut = credits.spent or (view.creditsOut and not credits.cleared)
   derive light = lightOf(limitOut, view.failed, unseen)
   derive canSend = draft.trim() != "" and not pending(sent) and not limitOut
@@ -174,7 +160,6 @@ component ChatScreen
   derive statusText = stopping ? "중지하는 중" : view.status
   derive clearFailed = match failure(cleared) { case some(f) => not pending(cleared), case none => false }
   derive actionError = clearFailed or deleteFailed or quickFailed ? "잠시 뒤에 다시 해 주세요." : shareError != "" ? shareError : stopError
-  // fo-mobile BotChatList: the pill counts bot messages that came in while the reader was above the end.
   state deleteFailed = false
   state away = false
   state quickFailed = false
@@ -182,8 +167,6 @@ component ChatScreen
   derive seenAt = rows.map(r => r.id).indexOf(seenId)
   derive lastId = match rows.at(-1) { case some(r) => r.id, case none => "" }
   derive unseen = away and seenAt >= 0 ? rows.slice(seenAt + 1).filter(r => r.kind == "bot").length : 0
-  // fo-mobile ConsentPromptListener: a refused send opens the consent sheet; a Push Bot asks once a visit when it is off.
-  // Closing the sheet keeps the held message (dismissConsent), and the next send opens it again.
   state asked = false
   state shownFor = -1
   state sheetOpened = false
@@ -197,9 +180,6 @@ component ChatScreen
     after(1, flushNext)
   task restaged when active key=active
     after(1, reloadStaged)
-  // A timer takes a literal interval, so the wait the session asks for (domain/chat/constants RESUME_DELAYS_MS) is
-  // checked every 100 ms against the time since this resume began: any delay works, and ticks a backgrounded app
-  // missed do not add to it (they fire once on return, when the time has already passed).
   state waitedFor = -1
   state waitStart = 0
   state firedFor = -1
@@ -208,7 +188,6 @@ component ChatScreen
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
     every(100, waitTick)
   action waitTick
-    // The first tick comes 100 ms after this resume began; once the delay has passed it steps, then never again for it.
     let start = waitedFor == view.version ? waitStart : performanceNow() - 100
     if firedFor != view.version and performanceNow() - start >= view.delayMs
       step = step + 1
@@ -217,7 +196,6 @@ component ChatScreen
     waitedFor = view.version
   task reload when view.link == "reload" key=view.version
     after(1, resume)
-  // A send refused with 401 before any frame: the next step renews the token and sends it again (chat-session resend).
   task resend when view.link == "resend" key=view.version
     after(1, resume)
   task focusTask when older.focusId != "" key=older.focusId
@@ -248,7 +226,6 @@ component ChatScreen
     send answeredCard = chatAnswer(botId, surfaceId, optionId, optionIds)
   action editCard(surfaceId: string, edits: A2uiEdit[])
     send editedCard = chatCardEdit(botId, surfaceId, edits)
-  // A card's own actions (components/a2ui README): those this app has a screen for.
   action onCardEffect(e: A2uiEffect)
     if e.type == "send"
       send sent = chatSend(botId, e.text)
@@ -265,7 +242,6 @@ component ChatScreen
     else if e.type == "change"
       send changeOpened = chatChangeOpen(botId, e.text)
     else if e.type == "convert"
-      // fo-mobile useSurfaceActions convert: no sheet, the profile is made at once and opened; a second press waits for the first.
       if not pending(converted)
         send converted = chatConvert(e.documentId)
   action afterConvert
@@ -280,7 +256,6 @@ component ChatScreen
   action afterChangeOpen
     sheetOpened = true
     open(path("chatChange", botId, "menu"))
-  // fo-mobile opens the posting screen; this app has none, so the Push app opens it, else its web page (as the profile's posting row).
   action afterPostingLink
     match postingLinked
       case some(l)
@@ -367,17 +342,13 @@ component ChatScreen
           deleteFailed = true
       case none
         deleteFailed = false
-  // An instant chip sends at once; the others open their sheet.
   action quick(key: string, instant: bool)
     if instant
-      // A second tap while the first sends does nothing, so one message goes once.
       if not pending(quickSent)
         quickFailed = false
         send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "")
     else
-      // The press reads the clipboard for the link sheet's 복사한 링크 chip: only a person's press may read it.
       send copied = chatReadClipboard(botId, key)
-      // The sheet may send the first message: afterSheet reads the run it left when this chat shows again.
       sheetOpened = true
       open(path("quickStart", botId, key))
   action afterQuick
@@ -390,7 +361,6 @@ component ChatScreen
       case none
         step = step
   action startMention
-    // An @ joins the draft after a space, unless the draft is empty or already ends in one (fo-mobile startMention).
     draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
     focus("composer")
   action pickMention(kind: string, id: string, title: string)
@@ -410,7 +380,6 @@ component ChatScreen
   action afterUndo
     if undoError != ""
       alert("되돌리지 못했어요", undoError)
-  // fo-mobile's `+` opens 자료 고르기 (screens/chat/material-pick.contract): what it picks joins the draft, a file waits as the draft's one file.
   action attach
     sheetOpened = true
     open(path("chatPick", botId))
@@ -418,12 +387,10 @@ component ChatScreen
     alertTitle = title
     alertBody = body
     showModal("chat-alert")
-  // A file the chat shows, downloaded for the share sheet (fo-mobile useOpenArtifact, useShareFile).
   action shareArtifact(url: string, name: string)
     if not pending(saved)
       shareError = ""
       send saved = saveFile("artifact", url, name, false)
-  // A card's `share` effect: a Push document as its PDF.
   action shareDocument(documentId: string, name: string)
     if not pending(saved)
       shareError = ""
@@ -439,7 +406,6 @@ component ChatScreen
           shareError = f.errorBody
       case none
         shareError = ""
-  // A card's `openReview` effect: the changed document in the review sheet.
   action review(lines: ReviewLine[])
     send reviewOpened = chatOpenReview(botId, lines)
   action afterReview
@@ -462,12 +428,10 @@ component ChatScreen
           button press=closeFind aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:close"
       else
-        // fo-mobile HeaderPill on iOS: the native bar's 44 glass circles at 16 from the edges (XL_CHROME button), chevron.left and ellipsis.
         row align-items="center" gap=8 padding="0 16px" min-height=44 testId="chat-header"
           button press=back aria-label="뒤로" testId="chat-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" display="flex" align-items="center" justify-content="center"
             image "symbol:back" font-size=20 font-weight=600
           row flex=1 min-width=0 justify-content="center"
-            // A press pushes onto this tab (open, as the menu does); a link goes through the root openLink, whose open() drops the chat from the stack.
             button appearance="none" press=open(path("botProfile", botId)) aria-label=`${head.profileLabel}${lampSaid(light)}` testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" box-sizing="border-box" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" color="push.t1"
               column position="relative" width=32 height=32 flex-shrink=0
                 Mascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=false, delay=0)
@@ -513,7 +477,6 @@ component ChatScreen
       if actionError != ""
         text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
       column gap=8 padding="0 12px 6px"
-        // fo-mobile ComposerAttachment (COMPOSER_ATTACHMENT_LAYOUT, COMPOSER_ATTACHMENT_SHADOW): 40 tall on bg, radius 20, a line ring.
         if staged.items.length > 0
           row flex-wrap="wrap" gap=8 testId="chat-staged"
             for a in staged.items key=a.key

@@ -8,7 +8,6 @@ use A2uiPushFit from "./push-fit.contract"
 use A2uiPushDocument from "./push-document.contract"
 use A2uiPushJobCard from "./push-job-card.contract"
 
-// One node that has no children, drawn by the component of its type.
 component A2uiLeaf
   props
     node: A2uiNode

@@ -1,5 +1,3 @@
-// Pull to refresh is a drag on the list. The headless Linux host loses a list drag's contact on its first move
-// (Exact QUEUE.md, "Keep a headless Linux list drag through lift"), so this file runs there for the record only.
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 test "a refresh that fails keeps the list on screen"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
