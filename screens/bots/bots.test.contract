@@ -158,6 +158,7 @@ test "an empty and a failed notification list"
   clock settle
   clock +150
   expect tree has "notifications-empty"
+  expect layout "notifications-empty-note" y == 276
 
 test "an empty notification list offers 알림 설정 while notifications are not allowed, as fo-mobile's NotificationsEmpty"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
