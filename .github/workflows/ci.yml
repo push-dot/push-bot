@@ -176,7 +176,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: branch follows feat|fix|refactor|chore|docs|test/<kebab>
         run: cargo run -q --manifest-path .xtask/Cargo.toml -- lint branch
-      - name: title follows <type>(<scope>): <summary>
+      - name: "title follows <type>(<scope>): <summary>"
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
