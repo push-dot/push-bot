@@ -1,0 +1,34 @@
+src/bots/sources.rs src/features/bots/sources/mod.rs
+src/bots/overlay.rs src/features/bots/sources/overlay.rs
+src/bots/parity.rs src/features/bots/tests/parity.rs
+src/bots/tests.rs src/features/bots/tests/sources.rs
+src/bots/fixtures src/features/bots/fixtures
+src/bots/mod.rs src/features/bots/mod.rs
+src/domain/bots/mod.rs src/features/bots/utils/mod.rs
+src/domain/bots/bot.rs src/features/bots/utils/bot.rs
+src/domain/bots/copy.rs src/features/bots/utils/copy.rs
+src/domain/bots/create.rs src/features/bots/utils/create.rs
+src/domain/bots/errors.rs src/features/bots/utils/errors.rs
+src/domain/bots/notifications.rs src/features/bots/utils/notifications.rs
+src/domain/bots/optimistic.rs src/features/bots/utils/optimistic.rs
+src/domain/bots/palette.rs src/features/bots/utils/palette.rs
+src/domain/bots/profile.rs src/features/bots/utils/profile.rs
+src/domain/bots/schedules.rs src/features/bots/utils/schedules.rs
+src/domain/bots/tests.rs src/features/bots/tests/utils.rs
+screens/bots/home.contract src/features/bots/components/home.contract
+screens/bots/new-bot-consent.contract src/features/bots/components/new_bot_consent.contract
+screens/bots/new-bot.contract src/features/bots/components/new_bot.contract
+screens/bots/notifications.contract src/features/bots/components/notifications.contract
+screens/bots/profile.contract src/features/bots/components/profile.contract
+screens/bots/shapes.contract src/features/bots/components/shapes.contract
+screens/bots/sheets.contract src/features/bots/components/sheets.contract
+screens/bots/stack.contract src/screens/bots/stack.contract
+screens/bots/bots.test.contract src/screens/bots/bots.test.contract
+screens/bots/new-bot.test.contract src/screens/bots/new_bot.test.contract
+screens/bots/optimistic-before-reply.test.contract src/screens/bots/optimistic_before_reply.test.contract
+screens/bots/optimistic.test.contract src/screens/bots/optimistic.test.contract
+screens/bots/poll.test.contract src/screens/bots/poll.test.contract
+screens/bots/profile.test.contract src/screens/bots/profile.test.contract
+screens/bots/row-preview.test.contract src/screens/bots/row_preview.test.contract
+mod crate::domain::bots crate::features::bots
+mod crate::bots crate::features::bots

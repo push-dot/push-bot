@@ -1,0 +1,7 @@
+use BotsHome from "./components/home.contract"
+use NewBot from "./components/new_bot.contract"
+use NewBotConsent from "./components/new_bot_consent.contract"
+use BotNotifications from "./components/notifications.contract"
+use BotCompanies, BotProfile from "./components/profile.contract"
+use Reply from "./components/shapes.contract"
+use BotAllowedSheet, BotColorSheet, BotSchedulesSheet from "./components/sheets.contract"

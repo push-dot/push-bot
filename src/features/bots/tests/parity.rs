@@ -6,7 +6,7 @@ use crate::infra::runtime::Start;
 use crate::infra::world::{World, BASE};
 use crate::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};
 
-const FIXTURE: &str = include_str!("fixtures/parity.json");
+const FIXTURE: &str = include_str!("../fixtures/parity.json");
 const NOW: f64 = 1_796_266_800_000.0;
 
 #[test]

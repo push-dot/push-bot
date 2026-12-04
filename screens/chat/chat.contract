@@ -4,7 +4,7 @@ use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHe
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../src/features/files/index.contract"
-use Reply from "../bots/shapes.contract"
+use Reply from "../../src/features/bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../components/a2ui/shapes.contract"
 use ClipboardItem from "@exact/clipboard"
 

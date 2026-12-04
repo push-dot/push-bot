@@ -1,9 +1,4 @@
-use BotsHome from "./home.contract"
-use BotProfile, BotCompanies from "./profile.contract"
-use BotColorSheet, BotAllowedSheet, BotSchedulesSheet from "./sheets.contract"
-use NewBot from "./new-bot.contract"
-use NewBotConsent from "./new-bot-consent.contract"
-use BotNotifications from "./notifications.contract"
+use BotsHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, BotSchedulesSheet, NewBot, NewBotConsent, BotNotifications from "../../features/bots/index.contract"
 
 fn ownsBots(route: string): bool = ["bots", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "botSchedules", "companies", "notifications"].includes(route)
 fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)

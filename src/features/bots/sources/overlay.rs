@@ -1,7 +1,7 @@
 use exact_runner::{Overlaid, Value, Write};
 
 use crate::contract::BotColor;
-use crate::domain::bots::palette_of;
+use crate::features::bots::palette_of;
 use crate::shapes::{self, ContractValue};
 
 enum Edit {

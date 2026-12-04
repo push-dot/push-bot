@@ -1,9 +1,9 @@
-use h2, h3, b1, b2, c1 from "../../src/theme/tokens.contract"
-use Mascot from "../../src/shared/components/mascot.contract"
-use Toast from "../../src/shared/components/toast.contract"
-use Chevron from "../../src/shared/components/chevron.contract"
+use h2, h3, b1, b2, c1 from "../../../theme/tokens.contract"
+use Mascot from "../../../shared/components/mascot.contract"
+use Toast from "../../../shared/components/toast.contract"
+use Chevron from "../../../shared/components/chevron.contract"
 use ProfileData, BotsData, Reply from "./shapes.contract"
-use keepWords from "../../src/shared/components/text.contract"
+use keepWords from "../../../shared/components/text.contract"
 
 component BotProfile
   props

@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use super::shape::{detail as detail_shape, kind_of};
 use super::stage::Staged;
 use crate::contract::{BotKind, Material};
-use crate::domain::bots::palette_of;
+use crate::features::bots::palette_of;
 use crate::features::materials::api::{answer, call, delete_material, get_bots, get_material, now, post_link, restore_material, send, Once};
 use crate::features::materials::api::{bot_ref, detail as detail_of, link_key, link_kind};
 use crate::features::materials::constants::ADD_LINK_FAILED;
