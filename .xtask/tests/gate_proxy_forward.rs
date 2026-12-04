@@ -1,26 +1,18 @@
-use std::io::{Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
-use std::thread::{sleep, spawn};
+use std::thread::spawn;
 use std::time::Duration;
 
 const CLIENTS: usize = 20;
 
 fn free_port() -> u16 {
-    static GIVEN: Mutex<Vec<u16>> = Mutex::new(Vec::new());
-    loop {
-        let port = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let mut given = GIVEN.lock().unwrap();
-        if !given.contains(&port) {
-            given.push(port);
-            return port;
-        }
-    }
+    TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
 }
 
 fn upstream() -> (u16, Arc<Mutex<Vec<String>>>) {
@@ -85,21 +77,28 @@ impl Drop for Proxy {
 }
 
 fn start(upstream_port: u16) -> (Proxy, u16) {
-    let port = free_port();
-    let child = Command::new(env!("CARGO_BIN_EXE_xtask"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_xtask"))
         .arg("gate-proxy")
-        .env("PORT", port.to_string())
+        .env("PORT", "0")
         .env("UPSTREAM", format!("http://127.0.0.1:{upstream_port}"))
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    let ready = (0..600).any(|_| {
-        TcpStream::connect(("127.0.0.1", port)).is_ok() || {
-            sleep(Duration::from_millis(50));
-            false
-        }
-    });
-    assert!(ready, "gate-proxy did not listen on {port} within 30s");
+    let mut out = BufReader::new(child.stdout.take().unwrap());
+    let mut first = String::new();
+    out.read_line(&mut first).unwrap();
+    let port = first
+        .split("http://127.0.0.1:")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|p| p.parse::<u16>().ok())
+        .unwrap_or_else(|| {
+            panic!(
+                "gate-proxy did not say its port: {first:?}, {:?}",
+                child.try_wait()
+            )
+        });
+    spawn(move || io::copy(&mut out, &mut io::sink()));
     (Proxy(child), port)
 }
 
