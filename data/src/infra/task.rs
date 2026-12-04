@@ -1,5 +1,7 @@
+use std::collections::VecDeque;
+
 use exact_data::storage;
-use exact_runner::{Outcome, Request, Store};
+use exact_runner::{Outcome, Request, Response, Store};
 
 use super::expo;
 use super::flow::{Flow, Got, Need, Next, Reply};
@@ -7,13 +9,40 @@ use super::http::{Exchange, Step};
 use crate::app::App;
 use crate::auth::constants::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
 use crate::auth::refresher::{access_token, Ask, Landed};
+use crate::domain::errors::ApiFailure;
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Want {
     Send(Request),
+    Many(Vec<Request>),
+    Pending,
     Hold,
     Done(Reply),
+}
+
+type Fetched = Result<Response, ApiFailure>;
+
+enum Slot {
+    Out(Exchange),
+    Done(Fetched),
+    Retry(Exchange, String),
+}
+
+struct Rest {
+    results: Vec<Option<Fetched>>,
+    retries: VecDeque<(usize, Exchange, String)>,
+    current: usize,
+}
+
+const BATCH: u64 = 1 << 63;
+
+pub fn fetch_of(task: u64, index: usize) -> u64 {
+    BATCH | (task << 8) | index as u64
+}
+
+fn batch_of(fetch: u64) -> Option<(u64, usize)> {
+    (fetch & BATCH != 0).then(|| ((fetch & !BATCH) >> 8, (fetch & 0xff) as usize))
 }
 
 enum Wait {
@@ -26,12 +55,14 @@ enum Wait {
     Expo,
     Native,
     Hold(Need, f64),
+    All(Vec<Slot>),
 }
 
 pub struct Task {
     id: u64,
     flow: Box<dyn Flow>,
     wait: Wait,
+    rest: Option<Rest>,
 }
 
 impl Task {
@@ -40,7 +71,12 @@ impl Task {
     }
 
     pub fn boxed(id: u64, flow: Box<dyn Flow>) -> Task {
-        Task { id, flow, wait: Wait::Idle }
+        Task {
+            id,
+            flow,
+            wait: Wait::Idle,
+            rest: None,
+        }
     }
 
     pub fn start(&mut self, app: &mut App, store: &mut Store, now: f64) -> Want {
@@ -49,6 +85,10 @@ impl Task {
 
     fn resume(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Want {
         self.wait = Wait::Idle;
+        if let (Some(rest), Got::Api(result)) = (self.rest.as_mut(), &got) {
+            rest.results[rest.current] = Some(result.clone());
+            return self.retry(app, store, now);
+        }
         match self.flow.step(app, store, now, got) {
             Next::Done(reply) => Want::Done(reply),
             Next::Need(need) => self.need(app, store, now, need),
@@ -62,6 +102,25 @@ impl Task {
                 let request = exchange.send(&app.auth.base, access_token(store).as_deref());
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
+            }
+            Need::All(calls) => {
+                let token = access_token(store);
+                let mut requests = vec![];
+                let mut slots = vec![];
+                for (index, (method, path, options)) in calls.into_iter().enumerate() {
+                    let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
+                    let request = exchange.send(&app.auth.base, token.as_deref());
+                    requests.push(Request {
+                        fetch: Some(fetch_of(self.id, index)),
+                        ..request
+                    });
+                    slots.push(Slot::Out(exchange));
+                }
+                if slots.is_empty() {
+                    return self.resume(app, store, now, Got::All(vec![]));
+                }
+                self.wait = Wait::All(slots);
+                Want::Many(requests)
             }
             Need::Storage(op, args) => {
                 self.wait = Wait::Storage;
@@ -112,6 +171,68 @@ impl Task {
                     Want::Hold
                 }
             },
+        }
+    }
+
+    pub fn owns(&self, fetch: u64) -> bool {
+        fetch == self.id || batch_of(fetch).is_some_and(|(task, _)| task == self.id)
+    }
+
+    pub fn landed_fetch(&mut self, app: &mut App, store: &mut Store, now: f64, fetch: Option<u64>, outcome: Outcome) -> (Want, Landed) {
+        let index = fetch.and_then(batch_of).filter(|(task, _)| *task == self.id).map(|(_, index)| index);
+        match (&mut self.wait, index) {
+            (Wait::All(slots), Some(index)) if index < slots.len() => {
+                if let Slot::Out(exchange) = std::mem::replace(&mut slots[index], Slot::Done(Err(crate::domain::errors::network_failure("")))) {
+                    let mut exchange = exchange;
+                    slots[index] = match exchange.landed(outcome) {
+                        Step::Refresh(sent) => Slot::Retry(exchange, sent),
+                        Step::Done(result) => Slot::Done(result),
+                        Step::Send(_) => Slot::Out(exchange),
+                    };
+                }
+                if slots.iter().any(|s| matches!(s, Slot::Out(_))) {
+                    return (Want::Pending, Landed::default());
+                }
+                let Wait::All(slots) = std::mem::replace(&mut self.wait, Wait::Idle) else {
+                    unreachable!()
+                };
+                let mut rest = Rest {
+                    results: vec![],
+                    retries: VecDeque::new(),
+                    current: 0,
+                };
+                for (at, slot) in slots.into_iter().enumerate() {
+                    match slot {
+                        Slot::Done(result) => rest.results.push(Some(result)),
+                        Slot::Retry(exchange, sent) => {
+                            rest.results.push(None);
+                            rest.retries.push_back((at, exchange, sent));
+                        }
+                        Slot::Out(_) => rest.results.push(None),
+                    }
+                }
+                self.rest = Some(rest);
+                (self.retry(app, store, now), Landed::default())
+            }
+            _ => self.landed(app, store, now, outcome),
+        }
+    }
+
+    fn retry(&mut self, app: &mut App, store: &mut Store, now: f64) -> Want {
+        let Some(rest) = self.rest.as_mut() else { return Want::Pending };
+        match rest.retries.pop_front() {
+            Some((at, exchange, sent)) => {
+                rest.current = at;
+                self.exchanged(app, store, now, exchange, Step::Refresh(sent))
+            }
+            None => {
+                let results = self.rest.take().map(|r| r.results).unwrap_or_default();
+                let results = results
+                    .into_iter()
+                    .map(|r| r.unwrap_or_else(|| Err(crate::domain::errors::network_failure(""))))
+                    .collect();
+                self.resume(app, store, now, Got::All(results))
+            }
         }
     }
 

@@ -18,7 +18,7 @@ struct Running {
     task: Task,
     source: String,
     held: Option<bool>,
-    fresh: bool,
+    more: Vec<Request>,
 }
 
 pub struct Runtime {
@@ -72,14 +72,15 @@ impl Runtime {
                     task,
                     source: source.into(),
                     held: None,
-                    fresh: true,
+                    more: vec![],
                 });
-                self.answer(id, store, want, shape)
+                self.answer(id, store, want, shape)?
+                    .ok_or_else(|| DataError::Unavailable("a call with nothing to ask".into()))
             }
         }
     }
 
-    fn answer(&mut self, id: u64, store: &Store, want: Want, shape: impl Fn(&str, Reply) -> Result<Value, DataError>) -> Result<Answer, DataError> {
+    fn answer(&mut self, id: u64, store: &Store, want: Want, shape: impl Fn(&str, Reply) -> Result<Value, DataError>) -> Result<Option<Answer>, DataError> {
         let Some(at) = self.running.iter().position(|r| r.task.id() == id) else {
             return Err(DataError::Unavailable("no call in flight".into()));
         };
@@ -87,33 +88,53 @@ impl Runtime {
         match want {
             Want::Send(request) => {
                 running.held = None;
-                running.fresh = true;
-                Ok(Answer::Later(Request { fetch: Some(id), ..request }))
+                Ok(Some(Answer::Later(Request { fetch: Some(id), ..request })))
             }
+            Want::Many(mut requests) => {
+                running.held = None;
+                let first = requests.remove(0);
+                running.more = requests;
+                Ok(Some(Answer::Later(first)))
+            }
+            Want::Pending => Ok(None),
             Want::Hold => {
                 running.held = Some(false);
-                running.fresh = true;
                 let request = Request::continuation::<Holds>(id);
-                Ok(Answer::Later(match running.task.deadline() {
+                Ok(Some(Answer::Later(match running.task.deadline() {
                     Some(until) => request.wake((until - store.epoch_at_zero()).max(0.0) as u64),
                     None => request,
-                }))
+                })))
             }
             Want::Done(reply) => {
                 let running = self.running.remove(at);
-                shape(&running.source, reply).map(Answer::Now)
+                shape(&running.source, reply).map(|v| Some(Answer::Now(v)))
             }
         }
+    }
+
+    pub fn more(&mut self, target: Target) -> Vec<Request> {
+        self.running
+            .iter_mut()
+            .find(|r| r.target == target && !r.more.is_empty())
+            .map(|r| std::mem::take(&mut r.more))
+            .unwrap_or_default()
     }
 
     pub fn parse(
         &mut self,
         target: Target,
+        fetch: Option<u64>,
         store: &mut Store,
         outcome: Outcome,
         shape: impl Fn(&str, Reply) -> Result<Value, DataError>,
-    ) -> Result<Answer, DataError> {
-        let Some(running) = self.running.iter_mut().find(|r| r.target == target) else {
+    ) -> Result<Option<Answer>, DataError> {
+        let owner = |r: &Running| r.target == target && fetch.is_none_or(|f| r.task.owns(f) || r.held.is_some());
+        let found = self
+            .running
+            .iter_mut()
+            .position(|r| owner(r))
+            .or_else(|| self.running.iter().position(|r| r.target == target));
+        let Some(running) = found.map(|at| &mut self.running[at]) else {
             return Err(DataError::Unavailable("no call in flight".into()));
         };
         let id = running.task.id();
@@ -121,7 +142,7 @@ impl Runtime {
         let want = if running.held.take().is_some() {
             running.task.again(&mut self.app, store, now)
         } else {
-            let (want, landed) = running.task.landed(&mut self.app, store, now, outcome);
+            let (want, landed) = running.task.landed_fetch(&mut self.app, store, now, fetch, outcome);
             for waiter in landed.waiters {
                 self.release(waiter, landed.renewed);
             }
@@ -155,10 +176,9 @@ impl Runtime {
     }
 
     pub fn forgotten(&mut self, in_flight: &[InFlight<'_>], kept: impl Fn(&Target) -> bool) {
-        let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch == Some(r.task.id()) || f.continuation == Some(r.task.id()));
-        let live = |r: &Running| r.fresh || kept(&r.target) || in_flight.iter().any(|f| asked(r, f));
+        let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch.is_some_and(|x| r.task.owns(x)) || f.continuation == Some(r.task.id()));
+        let live = |r: &Running| kept(&r.target) || in_flight.iter().any(|f| asked(r, f));
         let gone: Vec<u64> = self.running.iter().filter(|r| !live(r)).map(|r| r.task.id()).collect();
-        self.running.iter_mut().for_each(|r| r.fresh = false);
         self.cancel_where(|r| gone.contains(&r.task.id()));
     }
 }

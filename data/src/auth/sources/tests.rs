@@ -113,13 +113,6 @@ fn a_read_let_go_by_the_runner_cancels_its_task() {
     let mut s = signed_in();
     later(bot.answer_for(Target::Resource(0), &mut s, "access", &[]).unwrap());
     bot.forgotten(&s, &[]);
-    assert!(
-        bot.parse_for(Target::Resource(0), &mut s, "access", &[], ok(json!({ "terms": {} }))).is_ok(),
-        "a call asked in this commit is not in flight yet"
-    );
-    later(bot.answer_for(Target::Resource(0), &mut s, "access", &[]).unwrap());
-    bot.forgotten(&s, &[]);
-    bot.forgotten(&s, &[]);
     assert!(bot.parse_for(Target::Resource(0), &mut s, "access", &[], ok(json!({}))).is_err());
 }
 
@@ -195,9 +188,36 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
         continuation: None,
     };
     bot.forgotten(&s, std::slice::from_ref(&still));
+    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let next = bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap();
+    let Some(Answer::Later(next)) = next else { panic!("the second call asks on") };
+    assert!(next.url.ends_with("/me/bot-access"));
+    let done = bot
+        .parse_fetch_for(target, next.fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
+        .unwrap();
+    assert!(matches!(done, Some(Answer::Now(_))));
+    assert!(bot.parse_for(target, &mut s, "access", &[], ok(json!({}))).is_err());
+}
+
+#[test]
+fn the_native_runner_calls_forgotten_once_per_let_go_and_the_newer_call_still_takes_its_reply_by_fetch() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    let target = Target::Resource(0);
+    let first = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let second = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let still = exact_runner::InFlight {
+        target,
+        source: "access",
+        args: &[],
+        fetch: second.fetch,
+        continuation: None,
+    };
     bot.forgotten(&s, std::slice::from_ref(&still));
     let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
-    later(bot.parse_for(target, &mut s, "access", &[], ok(terms)).unwrap());
-    now(bot.parse_for(target, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" }))).unwrap());
-    assert!(bot.parse_for(target, &mut s, "access", &[], ok(json!({}))).is_err());
+    let Some(Answer::Later(next)) = bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap() else {
+        panic!("the newer call asks on")
+    };
+    assert_ne!(next.fetch, first.fetch);
+    assert!(next.url.ends_with("/me/bot-access"));
 }

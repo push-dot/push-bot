@@ -132,7 +132,8 @@ impl World {
     fn want(&mut self, id: u64, want: Want) {
         match want {
             Want::Send(request) => self.sent.push((id, Work::Http(request), None)),
-            Want::Hold => {}
+            Want::Many(requests) => self.sent.extend(requests.into_iter().map(|r| (id, Work::Http(r), None))),
+            Want::Pending | Want::Hold => {}
             Want::Done(reply) => {
                 self.tasks[id as usize] = None;
                 self.done.insert(id, reply);
@@ -250,10 +251,14 @@ impl World {
                     return true;
                 }
                 Some(outcome) => {
+                    let fetch = match &work {
+                        Work::Http(request) => request.fetch,
+                        _ => None,
+                    };
                     self.sent.remove(i);
                     let mut others = crate::auth::refresher::Landed::default();
                     self.with(id, |task, app, store, now| {
-                        let (want, landed) = task.landed(app, store, now, outcome);
+                        let (want, landed) = task.landed_fetch(app, store, now, fetch, outcome);
                         others = landed;
                         want
                     });
