@@ -10,7 +10,7 @@ use crate::contract::read::{list, number, text as read_text};
 use crate::contract::BotKind;
 use crate::domain::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
 use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
+use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
 use crate::domain::links::posting_links;
 use crate::domain::names::display_name;
 use crate::domain::quick_start::{

@@ -30,7 +30,7 @@ pub struct Library {
     pub materials: Feed,
     pub stage: Stage,
     pub applications: crate::features::applications::Feed,
-    pub files: crate::files::Shared,
+    pub files: crate::features::files::Shared,
 }
 
 impl Library {

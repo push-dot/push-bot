@@ -1,6 +1,6 @@
 use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../src/theme/tokens.contract"
 use MaterialsList, MaterialsView from "../../components/materials-list.contract"
-use Uploaded from "../../components/files/shapes.contract"
+use Uploaded from "../../src/features/files/index.contract"
 
 shape Reply
   ok: bool

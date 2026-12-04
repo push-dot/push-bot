@@ -10,7 +10,7 @@ use crate::domain::chat::{
     RowKind, Run, ServerError, ThreadView,
 };
 use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::files::Picked;
+use crate::features::files::Picked;
 use crate::materials::Staged;
 use crate::shapes;
 

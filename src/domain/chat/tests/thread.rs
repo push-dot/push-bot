@@ -8,7 +8,7 @@ use crate::domain::chat::{
     elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits, Mascot,
     RowKind, ServerError, SourceLink, ToolItem, ToolState, READ_OFF_TEXT,
 };
-use crate::domain::files::{upload_failure_of, UploadPurpose};
+use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::domain::text::keep_hangul_words;
 
 const AT: &str = "2026-11-25T21:00:00Z";

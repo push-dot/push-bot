@@ -146,8 +146,8 @@ pub fn stage(w: &mut World, bot: &str, kind: &str, id: &str, title: &str) {
     );
 }
 
-pub fn picked() -> crate::domain::files::Picked {
-    crate::domain::files::Picked {
+pub fn picked() -> crate::features::files::Picked {
+    crate::features::files::Picked {
         path: "app:/tmp/picked/1.pdf".into(),
         name: "이력서.pdf".into(),
         mime_type: "application/pdf".into(),

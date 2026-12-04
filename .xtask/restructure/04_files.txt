@@ -1,0 +1,10 @@
+src/files/mod.rs src/features/files/sources.rs
+src/files/path.rs src/features/files/utils/path.rs
+src/files/constants.rs src/features/files/constants.rs
+src/files/tests.rs src/features/files/tests.rs
+src/files/fixtures src/features/files/fixtures
+src/domain/files/mod.rs src/features/files/utils/upload.rs
+src/domain/files/constants.rs src/features/files/utils/constants.rs
+components/files/shapes.contract src/features/files/components/shapes.contract
+mod crate::domain::files crate::features::files
+mod crate::files crate::features::files

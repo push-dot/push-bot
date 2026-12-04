@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::constants::MAX_ATTACHMENTS;
-use crate::domain::files::Picked;
+use crate::features::files::Picked;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Staged {

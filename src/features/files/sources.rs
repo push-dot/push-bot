@@ -13,7 +13,7 @@ pub use path::api_path_of;
 use crate::app::App;
 use crate::auth::constants::SHARE_DIR;
 use crate::domain::errors::ApiFailure;
-use crate::domain::files::{
+use crate::features::files::{
     file_name_of, mime_of, pdf_name, refusal_of, share_error_of, upload_failure_of, upload_name, Picked, ShareKind, UploadPurpose, SOURCE_UPLOAD_KIND,
 };
 use crate::domain::text::encode_uri_component;

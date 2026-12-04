@@ -11,7 +11,7 @@ use crate::domain::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
 };
 use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::files::{upload_failure_kind, UploadFailure};
+use crate::features::files::{upload_failure_kind, UploadFailure};
 use crate::domain::text::encode_uri_component;
 use crate::infra::constants::{ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE};
 use crate::infra::flow::{data_of, Got, Need, Next, Reply};
@@ -218,7 +218,7 @@ impl Thread {
             return match body.file.take() {
                 Some(file) => {
                     self.at = Step::Uploading { body, mine };
-                    Next::Need(crate::files::upload_need(&file))
+                    Next::Need(crate::features::files::upload_need(&file))
                 }
                 None => self.token(false, Then::Send { body, mine }),
             };

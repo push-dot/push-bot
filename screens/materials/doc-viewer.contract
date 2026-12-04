@@ -1,5 +1,5 @@
 use h1, h3, b1, b2, c1, c2, radiusButtonIos, radiusPill, radiusXs from "../../src/theme/tokens.contract"
-use SavedFile from "../../components/files/shapes.contract"
+use SavedFile from "../../src/features/files/index.contract"
 use Reply from "./home.contract"
 use keepWords from "../../src/shared/components/text.contract"
 

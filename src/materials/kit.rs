@@ -34,7 +34,7 @@ pub fn start(source: &str, args: &[Value]) -> Boxed {
     Boxed(
         super::flow(source, args)
             .or_else(|| crate::features::applications::flow(source, args))
-            .or_else(|| crate::files::flow(source, args))
+            .or_else(|| crate::features::files::flow(source, args))
             .unwrap_or_else(|| panic!("{source} is a source")),
     )
 }
