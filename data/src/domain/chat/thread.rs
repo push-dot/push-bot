@@ -1,0 +1,422 @@
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
+
+use serde_json::Value as Json;
+
+use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
+use super::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
+use super::types::{Attachment, Awaiting, ChatItem, ChatState, Link, Run, RunNotice, ToolState};
+use crate::domain::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
+use crate::domain::names::display_name;
+use crate::domain::text::{encode_uri_component, keep_hangul_words};
+
+pub const THINK: &str = "생각 중";
+pub const QUEUE: &str = "순서를 기다리는 중";
+pub const STOP_RESUMABLE: &str = "작업을 중지했어요. 어떻게 할지 알려 주세요.";
+pub const STOP_DROPPED: &str = "중지했어요. 고치던 내용은 반영하지 않았어요.";
+pub const DEFAULT_ERROR: &str = "작업을 이어가지 못했어요. 다시 보내 주세요.";
+pub const READ_OFF_CODE: &str = "FILES_READ_OFF";
+pub const READ_OFF_TEXT: &str =
+    "내 자료 읽기가 꺼져 있어서 마이 › 서류와 북마크 공고를 읽을 수 없어요. 서류를 직접 첨부하거나, 설정에서 내 자료 읽기를 켜 주세요.";
+const USAGE_BODY: &str = "이번 달 사용량을 모두 썼어요.";
+const USAGE_EXHAUSTED: [&str; 2] = ["FEATURE_DISABLED", "INSUFFICIENT_CREDITS"];
+const STORED_THINKING: [&str; 2] = ["생각 중", "생각하는 중…"];
+const LOST_TEXT: &str = "작업 중 문제가 생겼어요. 연결이 끊겼어요. 다시 해 볼까요?";
+const QUEUE_BUSY: &str = "QUEUE_BUSY";
+const BILLING_LOCKED: &str = "BILLING_LOCKED";
+const BUSY_PREFIX: &str = "지금 요청이 많아요.";
+const BILLING_PREFIX: &str = "결제 정보를 정리하고 있어요.";
+const RETRY_SUFFIX: &str = "초 뒤에 다시 보내 주세요.";
+const SECONDS_PER_MINUTE: f64 = 60.0;
+const ANSWERS_KEPT: usize = 500;
+const CARDS_KEPT: usize = 500;
+
+pub fn awaiting_text(awaiting: Awaiting) -> &'static str {
+    match awaiting {
+        Awaiting::Approval => "확인을 기다리고 있어요",
+        Awaiting::Choice => "답을 기다리고 있어요",
+    }
+}
+
+fn error_text_of(code: &str) -> Option<&'static str> {
+    Some(match code {
+        "FEATURE_DISABLED" | "INSUFFICIENT_CREDITS" => USAGE_BODY,
+        "PLAN_REQUIRED" => "플랜을 올리면 쓸 수 있어요.",
+        QUEUE_BUSY => "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.",
+        "APPROVAL_ALREADY_RESOLVED" => "이미 답한 요청이에요.",
+        "APPROVAL_EXPIRED" => "시간이 지나서 답할 수 없어요. 다시 보내 주세요.",
+        "NOT_CONFIGURED" => "지금은 Bot을 쓸 수 없어요. 잠시 뒤에 다시 해 주세요.",
+        READ_OFF_CODE => READ_OFF_TEXT,
+        UPLOAD_FAILED => "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.",
+        UPLOAD_REJECTED => "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.",
+        UPLOAD_TOO_LARGE => "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.",
+        UPLOAD_QUOTA => "파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.",
+        _ => return None,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RowKind {
+    User,
+    Bot,
+    Notice,
+    ReadOff,
+    Surface,
+    File,
+    Queued,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceLink {
+    pub key: String,
+    pub title: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChatRow {
+    pub id: String,
+    pub kind: RowKind,
+    pub text: String,
+    pub blocks: Rc<Vec<Block>>,
+    pub sources: Vec<SourceLink>,
+    pub surface_kind: String,
+    pub url: String,
+    pub marked: Line,
+    pub live: bool,
+    pub card: Vec<Rc<SurfaceView>>,
+    pub undo: String,
+    pub label: String,
+}
+
+impl ChatRow {
+    pub fn new(id: &str, kind: RowKind) -> ChatRow {
+        ChatRow {
+            id: id.into(),
+            kind,
+            text: String::new(),
+            blocks: Rc::new(vec![]),
+            sources: vec![],
+            surface_kind: String::new(),
+            url: String::new(),
+            marked: Line::default(),
+            live: false,
+            card: vec![],
+            undo: String::new(),
+            label: String::new(),
+        }
+    }
+}
+
+pub type Edits = BTreeMap<String, Vec<ModelEdit>>;
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CardContext {
+    pub edits: Edits,
+    pub answerable: String,
+    pub busy: bool,
+    pub newest_result: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mascot {
+    Idle,
+    Think,
+    Work,
+    Help,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ThreadView {
+    pub rows: Vec<ChatRow>,
+    pub running: bool,
+    pub status: String,
+    pub mascot: Mascot,
+    pub link: &'static str,
+    pub delay_ms: f64,
+    pub refresh: bool,
+    pub elapsed: f64,
+    pub answerable: String,
+    pub newest_result: String,
+    pub awaiting: bool,
+    pub credits_out: bool,
+    pub failed: bool,
+}
+
+struct Kept<T> {
+    limit: usize,
+    tick: u64,
+    entries: HashMap<String, (u64, T)>,
+}
+
+impl<T: Clone> Kept<T> {
+    fn new(limit: usize) -> Kept<T> {
+        Kept {
+            limit,
+            tick: 0,
+            entries: HashMap::new(),
+        }
+    }
+
+    fn take(&mut self, id: &str, fresh: impl FnOnce(Option<T>) -> T) -> T {
+        self.tick += 1;
+        let value = fresh(self.entries.remove(id).map(|(_, v)| v));
+        self.entries.insert(id.into(), (self.tick, value.clone()));
+        if self.entries.len() > self.limit {
+            if let Some(oldest) = self.entries.iter().min_by_key(|(_, (t, _))| *t).map(|(k, _)| k.clone()) {
+                self.entries.remove(&oldest);
+            }
+        }
+        value
+    }
+}
+
+#[derive(Clone)]
+struct Answer {
+    text: String,
+    blocks: Rc<Vec<Block>>,
+    plain: String,
+}
+
+thread_local! {
+    static ANSWERS: RefCell<Kept<Answer>> = RefCell::new(Kept::new(ANSWERS_KEPT));
+    static CARDS: RefCell<Kept<(String, Rc<SurfaceView>)>> = RefCell::new(Kept::new(CARDS_KEPT));
+}
+
+fn drawn_answer(id: &str, text: &str) -> Answer {
+    ANSWERS.with(|kept| {
+        kept.borrow_mut().take(id, |hit| match hit {
+            Some(hit) if hit.text == text => hit,
+            _ => {
+                let blocks = split_bot_text(text);
+                Answer {
+                    text: text.into(),
+                    plain: plain_of(&blocks),
+                    blocks: Rc::new(blocks.iter().map(keep_block_words).collect()),
+                }
+            }
+        })
+    })
+}
+
+fn card_of(surface_id: &str, kind: &str, messages: &str, ctx: &CardContext) -> Rc<SurfaceView> {
+    let input = ViewInput {
+        card: CardInput {
+            surface_id: surface_id.into(),
+            kind: kind.into(),
+            messages: messages.into(),
+        },
+        edits: ctx.edits.get(surface_id).cloned().unwrap_or_default(),
+        interactive: ctx.answerable == surface_id,
+        busy: ctx.busy,
+        newest_result: ctx.newest_result.clone(),
+    };
+    let key = format!("{input:?}");
+    CARDS.with(|kept| {
+        kept.borrow_mut()
+            .take(surface_id, |hit| match hit {
+                Some(hit) if hit.0 == key => hit,
+                _ => (key.clone(), Rc::new(surface_view(&input))),
+            })
+            .1
+    })
+}
+
+fn retry_after_of(details: Option<&Json>) -> f64 {
+    match details.and_then(|d| d.get("retryAfterSec")).and_then(Json::as_f64) {
+        Some(sec) if sec > 0.0 => sec.ceil(),
+        _ => 0.0,
+    }
+}
+
+fn queue_busy_text(details: Option<&Json>) -> String {
+    let sec = retry_after_of(details);
+    if sec == 0.0 {
+        return error_text_of(QUEUE_BUSY).unwrap_or(DEFAULT_ERROR).into();
+    }
+    let billing = details.and_then(|d| d.get("reason")).and_then(Json::as_str) == Some(BILLING_LOCKED);
+    format!("{} {sec}{RETRY_SUFFIX}", if billing { BILLING_PREFIX } else { BUSY_PREFIX })
+}
+
+pub fn error_text(code: &str, details: Option<&Json>) -> String {
+    match code {
+        STREAM_LOST => LOST_TEXT.into(),
+        QUEUE_BUSY => queue_busy_text(details),
+        _ => error_text_of(code).unwrap_or(DEFAULT_ERROR).into(),
+    }
+}
+
+pub fn elapsed_text(seconds: f64) -> String {
+    let min = (seconds / SECONDS_PER_MINUTE).floor();
+    let sec = seconds % SECONDS_PER_MINUTE;
+    if min > 0.0 {
+        format!("{min}분 {sec}초")
+    } else {
+        format!("{sec}초")
+    }
+}
+
+fn notice_text(notice: &RunNotice) -> String {
+    match notice {
+        RunNotice::Failed { text } => text.clone(),
+        RunNotice::Stopped { resumable: true } => STOP_RESUMABLE.into(),
+        RunNotice::Stopped { resumable: false } => STOP_DROPPED.into(),
+    }
+}
+
+pub fn source_path(a: &Attachment) -> String {
+    format!("/materials/{}/{}", a.kind, encode_uri_component(&a.id))
+}
+
+pub fn text_row(id: &str, kind: RowKind, text: &str) -> ChatRow {
+    ChatRow {
+        text: text.into(),
+        marked: plain_line(text),
+        ..ChatRow::new(id, kind)
+    }
+}
+
+fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
+    Some(match item {
+        ChatItem::User { id, text, chips } => ChatRow {
+            text: text.clone(),
+            marked: plain_line(text),
+            label: chips.iter().flatten().map(|c| display_name(c)).collect::<Vec<_>>().join(", "),
+            ..ChatRow::new(id, RowKind::User)
+        },
+        ChatItem::AgentText { id, text, sources, undo } => {
+            let drawn = drawn_answer(id, text);
+            ChatRow {
+                text: text.clone(),
+                blocks: drawn.blocks,
+                label: drawn.plain,
+                sources: sources
+                    .iter()
+                    .flatten()
+                    .map(|s| SourceLink {
+                        key: format!("{}-{}", s.kind, s.id),
+                        title: keep_hangul_words(display_name(&s.title)),
+                        path: source_path(s),
+                    })
+                    .collect(),
+                undo: undo.clone().unwrap_or_default(),
+                ..ChatRow::new(id, RowKind::Bot)
+            }
+        }
+        ChatItem::Notice { id, notice } => text_row(id, RowKind::Notice, &notice_text(notice)),
+        ChatItem::Tool(tool) => match &tool.error {
+            Some(error) if tool.state == ToolState::Err && !error.is_empty() => text_row(&tool.id, RowKind::Notice, error),
+            _ => return None,
+        },
+        ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
+        ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, READ_OFF_TEXT),
+        ChatItem::Error { id, error } => text_row(id, RowKind::Notice, &error_text(&error.code, error.details.as_ref())),
+        ChatItem::Surface { id, kind, messages } => {
+            let messages = Json::Array(messages.clone()).to_string();
+            ChatRow {
+                surface_kind: kind.clone(),
+                card: vec![card_of(id, kind, &messages, ctx)],
+                text: messages,
+                ..ChatRow::new(id, RowKind::Surface)
+            }
+        }
+        ChatItem::File { id, name, url } => ChatRow {
+            text: name.clone(),
+            url: url.clone(),
+            label: display_name(name).into(),
+            ..ChatRow::new(id, RowKind::File)
+        },
+        ChatItem::Think { .. } | ChatItem::Worked { .. } => return None,
+    })
+}
+
+pub fn rows_of(items: &[ChatItem], ctx: &CardContext) -> Vec<ChatRow> {
+    items.iter().filter_map(|i| row_of(i, ctx)).collect()
+}
+
+fn status_of(s: &ChatState) -> (String, Mascot) {
+    match &s.run {
+        Run::Awaiting { awaiting: Some(awaiting), .. } => (awaiting_text(*awaiting).into(), Mascot::Help),
+        Run::Running { status, waiting_on, .. } => match status {
+            _ if waiting_on.is_some() => (status.as_ref().map(|s| s.text.clone()).unwrap_or_default(), Mascot::Help),
+            None => (THINK.into(), Mascot::Think),
+            Some(st) if STORED_THINKING.contains(&st.text.as_str()) => (THINK.into(), Mascot::Think),
+            Some(st) => match st.ahead {
+                Some(ahead) if ahead > 0.0 => (format!("{QUEUE} · 앞에 작업 {ahead}개"), Mascot::Idle),
+                Some(_) => (QUEUE.into(), Mascot::Idle),
+                None => (st.text.strip_suffix('…').unwrap_or(&st.text).into(), Mascot::Work),
+            },
+        },
+        _ => (String::new(), Mascot::Idle),
+    }
+}
+
+fn elapsed_of(s: &ChatState, now: f64) -> f64 {
+    match &s.run {
+        Run::Running { started_at, .. } => ((now - started_at) / MS_PER_SECOND).floor().max(0.0),
+        Run::Awaiting { awaiting: Some(_), .. } => 0.0,
+        _ => -1.0,
+    }
+}
+
+fn failed_item(item: &ChatItem) -> bool {
+    const UNCOUNTED: [&str; 5] = [UPLOAD_FAILED, UPLOAD_REJECTED, UPLOAD_TOO_LARGE, UPLOAD_QUOTA, QUEUE_BUSY];
+    match item {
+        ChatItem::Error { error, .. } => !UNCOUNTED.contains(&error.code.as_str()),
+        ChatItem::Tool(tool) => tool.state == ToolState::Err && tool.error.as_deref().is_some_and(|e| !e.is_empty()),
+        ChatItem::Notice { notice, .. } => !matches!(notice, RunNotice::Stopped { .. }),
+        _ => false,
+    }
+}
+
+pub fn turn_failed(items: &[ChatItem]) -> bool {
+    let from = items.iter().rposition(|i| matches!(i, ChatItem::User { .. })).map_or(0, |i| i + 1);
+    items[from..].iter().any(failed_item)
+}
+
+fn credits_refused(items: &[ChatItem]) -> bool {
+    matches!(items.last(), Some(ChatItem::Error { error, .. }) if USAGE_EXHAUSTED.contains(&error.code.as_str()))
+}
+
+pub fn thread_of(s: &ChatState, now: f64, edits: &Edits, queued: bool) -> ThreadView {
+    let answerable = match &s.run {
+        Run::Awaiting { surface_id, .. } => surface_id.clone().unwrap_or_default(),
+        _ => String::new(),
+    };
+    let newest_result = s
+        .items
+        .iter()
+        .rev()
+        .find(|x| matches!(x, ChatItem::Surface { kind, .. } if kind == "result"))
+        .map(|x| x.id().to_string())
+        .unwrap_or_default();
+    let running = matches!(s.run, Run::Running { .. });
+    let ctx = CardContext {
+        edits: edits.clone(),
+        answerable: answerable.clone(),
+        busy: running || queued,
+        newest_result: newest_result.clone(),
+    };
+    let (status, mascot) = status_of(s);
+    ThreadView {
+        rows: rows_of(&s.items, &ctx),
+        running,
+        status,
+        mascot,
+        link: s.link.phase(),
+        delay_ms: match s.link {
+            Link::Resume { delay_ms, .. } => delay_ms,
+            _ => 0.0,
+        },
+        refresh: matches!(s.link, Link::Resume { refresh: true, .. }),
+        elapsed: elapsed_of(s, now),
+        answerable,
+        newest_result,
+        awaiting: matches!(s.run, Run::Awaiting { awaiting: Some(_), .. }),
+        credits_out: credits_refused(&s.items),
+        failed: turn_failed(&s.items)
+            || matches!(s.run, Run::Running { waiting_on: Some(_), .. })
+            || matches!(s.run, Run::Awaiting { surface_id: Some(_), .. }),
+    }
+}
