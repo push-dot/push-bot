@@ -90,7 +90,7 @@ impl Runtime {
             Want::Send(request) => {
                 running.held = None;
                 running.fresh = true;
-                Ok(Answer::Later(request))
+                Ok(Answer::Later(Request { fetch: Some(id), ..request }))
             }
             Want::Hold => {
                 running.held = Some(false);
@@ -157,7 +157,8 @@ impl Runtime {
     }
 
     pub fn forgotten(&mut self, in_flight: &[InFlight<'_>], kept: impl Fn(&Target) -> bool) {
-        let live = |r: &Running| r.fresh || kept(&r.target) || in_flight.iter().any(|f| f.target == r.target);
+        let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch == Some(r.task.id()) || f.continuation == Some(r.task.id()));
+        let live = |r: &Running| r.fresh || kept(&r.target) || in_flight.iter().any(|f| asked(r, f));
         let gone: Vec<u64> = self.running.iter().filter(|r| !live(r)).map(|r| r.task.id()).collect();
         self.running.iter_mut().for_each(|r| r.fresh = false);
         self.cancel_where(|r| gone.contains(&r.task.id()));

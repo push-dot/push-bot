@@ -34,10 +34,11 @@ fn ok(body: Json) -> Outcome {
 }
 
 #[test]
-fn the_preview_lists_the_terms_and_every_auth_source() {
+fn the_preview_lists_the_terms_and_every_source_moved_so_far() {
     let mut expected = vec!["termsDocument"];
     expected.extend(super::SOURCES);
     expected.push("setTimeOffset");
+    expected.extend(crate::bots::SOURCES);
     assert_eq!(PREVIEW_SOURCES, expected.as_slice());
 }
 
@@ -175,4 +176,27 @@ fn a_target_asked_again_while_its_first_call_is_out_answers_each_reply_in_turn()
     assert!(first.url.ends_with("/me/bot-access"));
     now(bot.parse_for(target, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" }))).unwrap());
     later(bot.parse_for(target, &mut s, "access", &[], ok(terms)).unwrap());
+}
+
+#[test]
+fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    let target = Target::Resource(0);
+    let first = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let second = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    assert_ne!(first.fetch, second.fetch);
+    let still = exact_runner::InFlight {
+        target,
+        source: "access",
+        args: &[],
+        fetch: second.fetch,
+        continuation: None,
+    };
+    bot.forgotten(&s, std::slice::from_ref(&still));
+    bot.forgotten(&s, std::slice::from_ref(&still));
+    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    later(bot.parse_for(target, &mut s, "access", &[], ok(terms)).unwrap());
+    now(bot.parse_for(target, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" }))).unwrap());
+    assert!(bot.parse_for(target, &mut s, "access", &[], ok(json!({}))).is_err());
 }

@@ -11,7 +11,7 @@ mod schedules;
 mod tests;
 
 pub use bot::*;
-pub use copy::POSTING_SEARCH_LIMIT;
+pub use copy::{BOT_SUFFIX, POSTING_SEARCH_LIMIT};
 pub use create::*;
 pub use errors::*;
 pub use notifications::*;

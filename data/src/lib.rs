@@ -1,5 +1,6 @@
 pub mod app;
 pub mod auth;
+pub mod bots;
 pub mod contract;
 pub mod domain;
 pub mod infra;
@@ -14,7 +15,7 @@ mod shapes {
     include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
 }
 
-use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Store, Target, Value};
+use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Overlaid, Store, Target, Value, Write};
 
 use crate::app::App;
 use crate::infra::expo::Expo;
@@ -34,6 +35,26 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "openLink",
     "pushRegister",
     "setTimeOffset",
+    "bots",
+    "botSearch",
+    "botNotifications",
+    "patchBot",
+    "markBotRead",
+    "deleteBot",
+    "botProfile",
+    "botSchedules",
+    "botLimitTitles",
+    "newSearch",
+    "createBot",
+    "createBotConsented",
+    "newBotOpened",
+    "takeCreateOutcome",
+    "revokeSite",
+    "createSchedule",
+    "setScheduleEnabled",
+    "deleteSchedule",
+    "readNotification",
+    "readAllNotifications",
 ];
 #[cfg(push_bot_preview)]
 pub const RUST_SOURCES: &[&str] = PREVIEW_SOURCES;
@@ -48,6 +69,14 @@ impl Default for PushBot {
         };
         let keys = infra::http::request_keys();
         PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Native::default())
+    }
+}
+
+fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
+    if bots::SOURCES.contains(&source) {
+        bots::shape(reply)
+    } else {
+        auth::sources::shape(reply)
     }
 }
 
@@ -95,14 +124,19 @@ impl DataSource for PushBot {
             let ok = self.0.app.set_time_offset(minutes, &self.1);
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok })));
         }
-        match auth::sources::start(&mut self.0.app, store, source, args) {
-            Some(start) => self.0.start(target, store, source, start?, |_, reply| auth::sources::shape(reply)),
+        let app = &mut self.0.app;
+        match auth::sources::start(app, store, source, args).or_else(|| bots::start(app, store, source, args)) {
+            Some(start) => self.0.start(target, store, source, start?, shape),
             None => self.query(source, args).map(Answer::Now),
         }
     }
 
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
-        self.0.parse(target, store, outcome, |_, reply| auth::sources::shape(reply))
+        self.0.parse(target, store, outcome, shape)
+    }
+
+    fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {
+        Ok(bots::overlay(source, args, answer, writes))
     }
 
     fn dispatch(&mut self, token: u64, _store: &Store) -> Dispatch {

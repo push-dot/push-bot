@@ -15,6 +15,16 @@ pub enum TargetKind {
     None,
 }
 
+impl TargetKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            TargetKind::Posting => "posting",
+            TargetKind::Route => "route",
+            TargetKind::None => "none",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct NotificationRow {
     pub id: String,
