@@ -1,10 +1,14 @@
 pub mod applications;
 pub mod constants;
+pub mod docs;
 pub mod errors;
+pub mod files;
 pub mod hangul;
 pub mod materials;
+pub mod names;
 pub mod number;
 pub mod session;
+pub mod settings;
 pub mod terms;
 pub mod text;
 pub mod time;

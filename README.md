@@ -40,7 +40,7 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 
 | Rust 모듈 | 하는 일 | 모르는 것 |
 |---|---|---|
-| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 에러 분류 `errors.rs`, 세션 읽기·만료 `session.rs` | `infra`, Exact 요청 |
+| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 서류 보기 `docs/`, 파일 올리기·공유 `files/`, 설정 문구 `settings/`, 파일 이름 규칙 `names.rs`, 에러 분류 `errors.rs`, 세션 읽기·만료 `session.rs` | `infra`, Exact 요청 |
 | `contract/` | push-be 계약 타입(`data/api/contract` 의 Rust 판). domain 과 기능 모듈이 함께 읽어요 | domain 규칙, I/O |
 | `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환, 401이면 갱신 요청 후 한 번 재시도), `envelope.rs` `{data}` 꺼내기, `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
 | `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`) | 다른 기능 |
@@ -50,7 +50,7 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 - 정규식 crate 는 쓰지 않아요. TS 정규식은 손으로 옮기고 경계마다 테스트를 하나 둬요. TS 와 결과를 맞춘 골든 픽스처는 `data/src/domain/fixtures/` 에 있어요: `es_hangul.json`(es-hangul 2.4.0 으로 돌린 `matchHangul` 순위, 텍스트 18 × 쿼리 329), `graphemes.json`(`Intl.Segmenter` 의 글자 경계. U+2060 이 글자 안에 들어가지 않는지 봐요).
 - 파일명은 snake_case, 주석은 쓰지 않아요. 테스트는 같은 파일의 `#[cfg(test)] mod tests`, Exact 런타임까지 도는 테스트는 `data/tests/`, 가짜 `Store` 는 `data/src/testing.rs` 의 `store(&[(이름, 값)])` 예요.
 - 서버 주소: `data/build.rs` 가 빌드할 때 `PUSH_BOT_API_ORIGIN` 을 환경, `.env.local`, `.env` 순서로 찾아 `infra/http.rs` 의 `API_ORIGIN` 에 넣어요. 없으면 개발 빌드는 staging, `EXACT_UPDATE_TRUST=production` 빌드(출시)는 빌드가 멈춰요. `https://host` 꼴이 아니어도 멈춰요. Rust 쪽 grant `net.fetch <origin>` 도 이 값으로 만들어요(`PushBot::grants`). `--release`·`deploy` 같은 출시 명령은 지금처럼 `scripts/exact.ts` 가 먼저 막아요.
-- 운영자 정보(사업자·개인)는 `components/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제가 같은 파일을 읽어요.
+- 운영자 정보(사업자·개인)는 `components/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제·설정 사업자 줄(`domain/settings`)이 같은 파일을 읽어요.
 - `bun run test:rust` 가 `bun exact.mjs lock`(`.exact/shells` 생성), `cargo fmt --check`, `cargo test` 를 차례로 돌려요. `bun run check` 와 CI `check` job 이 이걸 포함해요.
 - `CARGO_TARGET_DIR` 은 worktree 마다 따로 줘요. Exact 는 같은 이름의 앱 crate(`push-bot-*`)를 가진 다른 앱 경로가 이미 쓰는 target 을 거절해요("each build would overwrite the other's").
 
@@ -81,7 +81,8 @@ data/
   src/lib.rs            PushBot(DataSource), RUST_SOURCES: Rust 가 답하는 소스 목록
   src/contract/         push-be 계약 타입(Material, BotRef 등)
   src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), hangul/(한글 검색),
-                        time.rs(Zone·Local), number.rs(Math.round·toFixed·Number), materials/, applications/, fixtures/(골든 픽스처), errors.rs, session.rs
+                        time.rs(Zone·Local), number.rs(Math.round·toFixed·Number), materials/, applications/, docs/, files/, settings/, names.rs,
+                        fixtures/(골든 픽스처), errors.rs, session.rs
   src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도), envelope.rs, origin.rs, native.rs(모듈 바인딩)
   src/terms/            termsDocument 소스
   src/testing.rs        테스트용 가짜 Store
