@@ -7,6 +7,7 @@ pub mod native;
 pub mod origin;
 pub mod runtime;
 pub mod secret;
+pub mod seq;
 pub mod steps;
 pub mod task;
 #[cfg(test)]

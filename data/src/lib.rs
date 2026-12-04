@@ -7,6 +7,7 @@ pub mod domain;
 pub mod files;
 pub mod infra;
 pub mod materials;
+pub mod me;
 pub mod terms;
 #[cfg(test)]
 mod testing;
@@ -58,6 +59,30 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "deleteSchedule",
     "readNotification",
     "readAllNotifications",
+    "meHome",
+    "meSetTalk",
+    "meBilling",
+    "mePlans",
+    "meFakeBuy",
+    "meAccount",
+    "meRecover",
+    "meSettle",
+    "meMemories",
+    "meEditMemory",
+    "meRemoveMemory",
+    "meClearMemories",
+    "meProfile",
+    "meSaveProfile",
+    "meSaveCareers",
+    "meInvites",
+    "meCreateInvite",
+    "meSettings",
+    "meSetReference",
+    "meSetMarketing",
+    "meSetNotify",
+    "meLogout",
+    "meSendCode",
+    "meDeleteAccount",
 ];
 #[cfg(push_bot_preview)]
 pub const RUST_SOURCES: &[&str] = PREVIEW_SOURCES;
@@ -78,6 +103,8 @@ impl Default for PushBot {
 fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
     if bots::SOURCES.contains(&source) {
         bots::shape(reply)
+    } else if me::SOURCES.contains(&source) {
+        me::shape(reply)
     } else {
         auth::sources::shape(reply)
     }
@@ -128,7 +155,10 @@ impl DataSource for PushBot {
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok })));
         }
         let app = &mut self.0.app;
-        match auth::sources::start(app, store, source, args).or_else(|| bots::start(app, store, source, args)) {
+        match auth::sources::start(app, store, source, args)
+            .or_else(|| bots::start(app, store, source, args))
+            .or_else(|| me::start(app, store, source, args))
+        {
             Some(start) => self.0.start(target, store, source, start?, shape),
             None => self.query(source, args).map(Answer::Now),
         }
@@ -157,7 +187,7 @@ impl DataSource for PushBot {
     }
 
     fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {
-        Ok(bots::overlay(source, args, answer, writes))
+        Ok(bots::overlay(source, args, answer, writes).or_else(|| me::overlay(source, answer, writes)))
     }
 
     fn dispatch(&mut self, token: u64, _store: &Store) -> Dispatch {

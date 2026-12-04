@@ -53,6 +53,7 @@ enum Wait {
     Joined(Exchange, bool),
     Storage,
     Expo,
+    Native,
     Hold(Need, f64),
     All(Vec<Slot>),
 }
@@ -124,6 +125,10 @@ impl Task {
             Need::Storage(op, args) => {
                 self.wait = Wait::Storage;
                 Want::Send(storage::request(op, args))
+            }
+            Need::Native(request) => {
+                self.wait = Wait::Native;
+                Want::Send(request)
             }
             Need::ExpoToken(subscription) => match expo::request(&subscription, &app.expo) {
                 Ok(request) => {
@@ -248,6 +253,7 @@ impl Task {
             }
             Wait::Storage => (self.resume(app, store, now, Got::Storage(storage::response(outcome))), Landed::default()),
             Wait::Expo => (self.resume(app, store, now, Got::Token(expo::token_of(outcome))), Landed::default()),
+            Wait::Native => (self.resume(app, store, now, Got::Native(outcome)), Landed::default()),
             wait => {
                 self.wait = wait;
                 (Want::Hold, Landed::default())
@@ -267,6 +273,7 @@ impl Task {
         match &self.wait {
             Wait::Joined(..) => true,
             Wait::Hold(Need::Turn(id), _) => app.auth.push.turn(*id),
+            Wait::Hold(Need::Await(run), _) => app.me.purchases.finished(*run),
             Wait::Hold(Need::Drained(before), until) => app.auth.push.drained(*before) || now >= *until,
             Wait::Hold(_, until) => now >= *until,
             _ => false,
@@ -308,7 +315,7 @@ impl Task {
 
     pub fn deadline(&self) -> Option<f64> {
         match &self.wait {
-            Wait::Hold(Need::Turn(_), _) => None,
+            Wait::Hold(Need::Turn(_) | Need::Await(_), _) => None,
             Wait::Hold(_, until) => Some(*until),
             _ => None,
         }
