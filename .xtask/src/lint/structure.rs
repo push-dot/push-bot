@@ -3,6 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 const ROOT_CODE: &[&str] = &["app.contract", "app.test.contract"];
+const TOOLING: &[&str] = &[".xtask/", ".contract-comments/", ".exact/", "docs/"];
 const OLD_DIRS: &[&str] = &["data/", "screens/", "components/", "domain/", "theme/"];
 const SRC_TOP: &[&str] = &[
     "app",
@@ -131,8 +132,7 @@ pub fn placement(file: &str) -> Vec<String> {
         )];
     }
     if !file.starts_with("src/") {
-        let tooling =
-            file.starts_with(".xtask/") || file.starts_with(".exact/") || file.starts_with("docs/");
+        let tooling = TOOLING.iter().any(|dir| file.starts_with(dir));
         return if is_code(file) && !ROOT_CODE.contains(&file) && !tooling {
             vec![format!("{file}: code outside src/")]
         } else {
@@ -321,6 +321,7 @@ mod tests {
     fn code_lives_only_in_its_places() {
         assert!(placement("app.contract").is_empty());
         assert!(placement(".xtask/src/main.rs").is_empty());
+        assert!(placement(".contract-comments/tests/contract_comments.rs").is_empty());
         assert!(placement("src/features/bots/api/fetchers.rs").is_empty());
         assert_eq!(placement("screens/bots/home.contract").len(), 1);
         assert_eq!(placement("data/src/lib.rs").len(), 1);

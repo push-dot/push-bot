@@ -47,6 +47,7 @@ src/
 docs/release/           출시 문서: 심사 메모, 개인정보 라벨 초안, 체크리스트
 docs/exact-issues/      Exact 버그: 원인, 재현 앱, Exact 수정 패치, 이슈 초안, push-bot 우회
 .xtask/                 Rust 도구: Exact 고정·갱신(bump), 토큰·약관 동기화(sync), ts-zero(TS 0줄), lint(구조, 브랜치, 늦은 자식, 화면 테스트 settle), gate-proxy, a2ui-gen
+.contract-comments/      주석 lint: Exact 의 Contract 파서로 `.contract` 주석을 찾아요(`bun run test:rust` 가 돌려요)
 ```
 
 | 계층 | 위치 | 하는 일 | 하지 않는 일 |
