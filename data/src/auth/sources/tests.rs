@@ -37,6 +37,7 @@ fn ok(body: Json) -> Outcome {
 fn the_preview_lists_the_terms_and_every_auth_source() {
     let mut expected = vec!["termsDocument"];
     expected.extend(super::SOURCES);
+    expected.push("setTimeOffset");
     assert_eq!(PREVIEW_SOURCES, expected.as_slice());
 }
 
@@ -110,6 +111,13 @@ fn a_read_let_go_by_the_runner_cancels_its_task() {
     let mut s = signed_in();
     later(bot.answer_for(Target::Resource(0), &mut s, "access", &[]).unwrap());
     bot.forgotten(&s, &[]);
+    assert!(
+        bot.parse_for(Target::Resource(0), &mut s, "access", &[], ok(json!({ "terms": {} }))).is_ok(),
+        "a call asked in this commit is not in flight yet"
+    );
+    later(bot.answer_for(Target::Resource(0), &mut s, "access", &[]).unwrap());
+    bot.forgotten(&s, &[]);
+    bot.forgotten(&s, &[]);
     assert!(bot.parse_for(Target::Resource(0), &mut s, "access", &[], ok(json!({}))).is_err());
 }
 
@@ -133,5 +141,24 @@ fn open_link_and_recheck_answer_now_and_a_broken_link_fails() {
     assert_eq!(
         now(bot.answer_for(Target::Mutation(1), &mut s, "recheck", &[]).unwrap()),
         crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: true })
+    );
+}
+
+#[test]
+fn set_time_offset_answers_done_and_refuses_an_offset_no_zone_has() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    let set = |bot: &mut PushBot, s: &mut Store, minutes: f64| {
+        now(bot
+            .answer_for(Target::Mutation(0), s, "setTimeOffset", &[exact_runner::Value::Number(minutes)])
+            .unwrap())
+    };
+    assert_eq!(
+        set(&mut bot, &mut s, 60.0),
+        crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: true })
+    );
+    assert_eq!(
+        set(&mut bot, &mut s, 0.5),
+        crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: false })
     );
 }

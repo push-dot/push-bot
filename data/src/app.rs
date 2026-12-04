@@ -1,11 +1,15 @@
-use exact_runner::Store;
+use exact_runner::{Native, Store};
 
 use crate::auth::Auth;
+use crate::domain::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::infra::expo::Expo;
+
+pub const ZONE_TOPIC: &str = "pushbot:zone";
 
 pub struct App {
     pub auth: Auth,
     pub expo: Expo,
+    pub zone: Zone,
 }
 
 impl App {
@@ -13,6 +17,24 @@ impl App {
         App {
             auth: Auth::new(base, keys),
             expo,
+            zone: KOREA,
         }
+    }
+
+    pub fn time_zone(&self, store: &Store) -> Zone {
+        store.observe_topic(ZONE_TOPIC);
+        self.zone
+    }
+
+    pub fn set_time_offset(&mut self, minutes: f64, native: &Native) -> bool {
+        if !minutes.is_finite() || minutes.fract() != 0.0 || minutes.abs() > MAX_OFFSET_MIN {
+            return false;
+        }
+        let zone = Zone::new(minutes as i32);
+        if zone != self.zone {
+            self.zone = zone;
+            native.changed(ZONE_TOPIC);
+        }
+        true
     }
 }

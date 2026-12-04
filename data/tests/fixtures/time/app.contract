@@ -1,0 +1,28 @@
+shape Stamp
+  text: string
+
+shape Done
+  ok: bool
+
+component Clock
+  mutation offsetSet as shape Done
+  action shift
+    send offsetSet = setTimeOffset(-300)
+  action same
+    send offsetSet = setTimeOffset(-300)
+  action wild
+    send offsetSet = setTimeOffset(5000)
+  view
+    column
+      Dated()
+      button press=shift testId="shift"
+        text "Shift"
+      button press=same testId="same"
+        text "Same"
+      button press=wild testId="wild"
+        text "Wild"
+
+component Dated
+  resource stamp = dated() as shape Stamp
+  view
+    text stamp.text testId="stamp"

@@ -61,6 +61,20 @@ pub struct Exchange {
     refused: Option<Response>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+pub fn request_keys() -> impl FnMut(&Store) -> String {
+    |store: &Store| exact_data::crypto::random_uuid(store).unwrap_or_else(|_| request_key(store, 0))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn request_keys() -> impl FnMut(&Store) -> String {
+    let mut drawn = 0u64;
+    move |store: &Store| {
+        drawn += 1;
+        request_key(store, drawn)
+    }
+}
+
 pub fn request_key(store: &Store, drawn: u64) -> String {
     let session = store.read(SESSION_SECRET).ok().flatten().unwrap_or_default();
     let seed = format!("{}:{}:{drawn}:{session}", store.epoch_at_zero(), store.clock_ms());

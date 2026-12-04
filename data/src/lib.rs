@@ -14,7 +14,7 @@ mod shapes {
     include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
 }
 
-use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Outcome, Store, Target, Value};
+use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Store, Target, Value};
 
 use crate::app::App;
 use crate::infra::expo::Expo;
@@ -33,11 +33,12 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "signOut",
     "openLink",
     "pushRegister",
+    "setTimeOffset",
 ];
 #[cfg(push_bot_preview)]
 pub const RUST_SOURCES: &[&str] = PREVIEW_SOURCES;
 
-pub struct PushBot(Runtime);
+pub struct PushBot(Runtime, Native);
 
 impl Default for PushBot {
     fn default() -> PushBot {
@@ -45,21 +46,19 @@ impl Default for PushBot {
             project_id: env!("PUSH_BOT_EAS_PROJECT_ID").into(),
             development: env!("APNS_SANDBOX") == "1",
         };
-        let mut drawn = 0u64;
-        let keys = move |store: &Store| {
-            drawn += 1;
-            infra::http::request_key(store, drawn)
-        };
-        PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)))
+        let keys = infra::http::request_keys();
+        PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Native::default())
     }
 }
+
+const UNTARGETED: usize = usize::MAX;
 
 fn untargeted(source: &str, args: &[Value]) -> Target {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     source.hash(&mut hasher);
     format!("{args:?}").hash(&mut hasher);
-    Target::Sent(usize::MAX, hasher.finish())
+    Target::Sent(UNTARGETED, hasher.finish())
 }
 
 impl DataSource for PushBot {
@@ -69,6 +68,10 @@ impl DataSource for PushBot {
             env!("PUSH_BOT_API_ORIGIN"),
             "\nnet.fetch https://exp.host\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/cache/share\nfs.write app:/cache/share"
         )
+    }
+
+    fn native(&self) -> Option<Native> {
+        Some(self.1.clone())
     }
 
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
@@ -87,6 +90,11 @@ impl DataSource for PushBot {
     }
 
     fn answer_for(&mut self, target: Target, store: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
+        if source == "setTimeOffset" {
+            let minutes = args.first().and_then(Value::as_number).unwrap_or(f64::NAN);
+            let ok = self.0.app.set_time_offset(minutes, &self.1);
+            return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok })));
+        }
         match auth::sources::start(&mut self.0.app, store, source, args) {
             Some(start) => self.0.start(target, store, source, start?, |_, reply| auth::sources::shape(reply)),
             None => self.query(source, args).map(Answer::Now),
@@ -110,6 +118,6 @@ impl DataSource for PushBot {
     }
 
     fn forgotten(&mut self, _store: &Store, in_flight: &[InFlight<'_>]) {
-        self.0.forgotten(in_flight);
+        self.0.forgotten(in_flight, |t| matches!(t, Target::Sent(UNTARGETED, _)));
     }
 }

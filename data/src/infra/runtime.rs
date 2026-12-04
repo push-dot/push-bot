@@ -19,6 +19,7 @@ struct Running {
     task: Task,
     source: String,
     held: Option<bool>,
+    fresh: bool,
 }
 
 pub struct Runtime {
@@ -79,6 +80,7 @@ impl Runtime {
                         task,
                         source: source.into(),
                         held: None,
+                        fresh: true,
                     },
                 );
                 self.answer(target, store, want, shape)
@@ -93,10 +95,12 @@ impl Runtime {
         match want {
             Want::Send(request) => {
                 running.held = None;
+                running.fresh = true;
                 Ok(Answer::Later(request))
             }
             Want::Hold => {
                 running.held = Some(false);
+                running.fresh = true;
                 let id = running.task.id();
                 let request = Request::continuation::<Holds>(id);
                 Ok(Answer::Later(match running.task.deadline() {
@@ -161,8 +165,14 @@ impl Runtime {
         }
     }
 
-    pub fn forgotten(&mut self, in_flight: &[InFlight<'_>]) {
-        let gone: Vec<Target> = self.running.keys().filter(|t| !in_flight.iter().any(|f| f.target == **t)).copied().collect();
+    pub fn forgotten(&mut self, in_flight: &[InFlight<'_>], kept: impl Fn(&Target) -> bool) {
+        let gone: Vec<Target> = self
+            .running
+            .iter()
+            .filter(|(t, r)| !r.fresh && !kept(t) && !in_flight.iter().any(|f| f.target == **t))
+            .map(|(t, _)| *t)
+            .collect();
+        self.running.values_mut().for_each(|r| r.fresh = false);
         for target in gone {
             self.cancel(target);
         }
