@@ -105,12 +105,6 @@ fn date_only(value: &str) -> Option<(i64, u32, u32)> {
     Some((i64::from(digits(y, 4)?), digits(m, 2)?, digits(d, 2)?))
 }
 
-fn number(s: &str) -> Option<u32> {
-    (!s.is_empty() && s.len() <= 9 && s.bytes().all(|b| b.is_ascii_digit()))
-        .then(|| s.parse().ok())
-        .flatten()
-}
-
 fn civil_ms(year: i64, month: u32, day: u32, clock: (u32, u32, u32, u32)) -> Option<f64> {
     let (hour, minute, second, ms) = clock;
     let valid = (1..=12).contains(&month) && (1..=31).contains(&day) && minute <= 59 && second <= 59;
@@ -155,112 +149,25 @@ fn iso_clock(clock: &str) -> Option<(u32, u32, u32, u32)> {
 }
 
 fn iso_ms(text: &str, zone: Zone) -> Option<f64> {
-    let (date, time) = match text.find(['T', 't']) {
-        Some(at) => (&text[..at], Some(&text[at + 1..])),
-        None => (text, None),
-    };
-    let (year, rest) = match date.as_bytes().first()? {
-        sign @ (b'+' | b'-') => {
-            let year = i64::from(digits(date.get(1..7)?, 6)?);
-            (if *sign == b'-' { -year } else { year }, &date[7..])
-        }
-        _ => (i64::from(digits(date.get(..4)?, 4)?), &date[4..]),
-    };
-    let mut fields = rest.split('-').skip(1);
-    if !rest.is_empty() && !rest.starts_with('-') {
+    let date = text.get(..10)?;
+    let bytes = date.as_bytes();
+    if bytes[4] != b'-' || bytes[7] != b'-' {
         return None;
     }
-    let month = fields.next().map_or(Some(1), |m| digits(m, 2))?;
-    let day = fields.next().map_or(Some(1), |d| digits(d, 2))?;
-    if fields.next().is_some() {
-        return None;
+    let (year, month, day) = (i64::from(digits(&date[..4], 4)?), digits(&date[5..7], 2)?, digits(&date[8..], 2)?);
+    let rest = &text[10..];
+    if rest.is_empty() {
+        return civil_ms(year, month, day, (0, 0, 0, 0));
     }
-    let Some(time) = time else { return civil_ms(year, month, day, (0, 0, 0, 0)) };
+    let time = rest.strip_prefix(['T', 't', ' '])?;
     let split = time.find(['Z', 'z', '+', '-']).unwrap_or(time.len());
     let offset = iso_offset(&time[split..])?;
     let local = civil_ms(year, month, day, iso_clock(&time[..split])?)?;
     Some(local - f64::from(offset.unwrap_or(zone.offset_min)) * MINUTE_MS)
 }
 
-const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const WEEKDAYS: [&str; 7] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-
-fn month_of(word: &str) -> Option<u32> {
-    let lower = word.to_ascii_lowercase();
-    MONTHS
-        .iter()
-        .position(|m| lower.len() >= 3 && m.starts_with(&lower[..3]) && lower.starts_with(m))
-        .map(|i| i as u32 + 1)
-}
-
-fn legacy_offset(word: &str) -> Option<i32> {
-    let upper = word.to_ascii_uppercase();
-    let rest = upper.strip_prefix("GMT").or_else(|| upper.strip_prefix("UTC")).unwrap_or(&upper);
-    if rest.is_empty() || rest == "Z" {
-        return Some(0);
-    }
-    let sign = match rest.as_bytes()[0] {
-        b'+' => 1,
-        b'-' => -1,
-        _ => return None,
-    };
-    let digits = rest[1..].replace(':', "");
-    let n = number(&digits)? as i32;
-    let minutes = if digits.len() <= 2 { n * 60 } else { n / 100 * 60 + n % 100 };
-    Some(sign * minutes)
-}
-
-fn legacy_ms(text: &str, zone: Zone) -> Option<f64> {
-    let text = match text.find('(') {
-        Some(at) if text.trim_end().ends_with(')') => &text[..at],
-        _ => text,
-    };
-    let (mut year, mut month, mut day) = (None, None, None);
-    let mut clock = (0, 0, 0, 0);
-    let mut offset = None;
-    for word in text.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()) {
-        let lower = word.to_ascii_lowercase();
-        if word.contains(':') && word.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
-            let mut parts = word.split(':');
-            let hour = number(parts.next()?)?;
-            let minute = number(parts.next()?)?;
-            let second = parts.next().map_or(Some(0), number)?;
-            if parts.next().is_some() {
-                return None;
-            }
-            clock = (hour, minute, second, 0);
-        } else if word.contains(['-', '/']) && word.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
-            let parts: Vec<u32> = word.split(['-', '/']).map(number).collect::<Option<_>>()?;
-            match parts.as_slice() {
-                [y, m, d] if word.find(['-', '/']) == Some(4) => (year, month, day) = (Some(i64::from(*y)), Some(*m), Some(*d)),
-                [m, d, y] if word.contains('/') => (year, month, day) = (Some(i64::from(*y)), Some(*m), Some(*d)),
-                _ => return None,
-            }
-        } else if let Some(m) = month_of(word) {
-            month = Some(m);
-        } else if WEEKDAYS.iter().any(|w| lower.starts_with(w)) && lower.chars().all(|c| c.is_ascii_alphabetic()) {
-        } else if let Some(n) = number(word) {
-            if n > 31 || word.len() >= 3 {
-                year = Some(i64::from(n));
-            } else if day.is_none() {
-                day = Some(n);
-            } else {
-                year = Some(i64::from(n));
-            }
-        } else if let Some(o) =
-            legacy_offset(word).filter(|_| lower.starts_with("gmt") || lower.starts_with("utc") || word.starts_with(['+', '-']) || lower == "z")
-        {
-            offset = Some(o);
-        } else {
-            return None;
-        }
-    }
-    let local = civil_ms(year?, month?, day?, clock)?;
-    Some(local - f64::from(offset.unwrap_or(zone.offset_min)) * MINUTE_MS)
-}
-
 fn parse_ms(text: &str, zone: Zone) -> Option<f64> {
-    iso_ms(text, zone).or_else(|| legacy_ms(text, zone))
+    iso_ms(text, zone)
 }
 
 pub fn iso_string(ms: f64) -> String {
@@ -329,56 +236,51 @@ mod tests {
     }
 
     #[test]
-    fn a_string_reads_as_date_parse_reads_it_in_bun_under_seoul_time() {
-        let cases: [(&str, Option<f64>); 45] = [
-            ("2026-11-25T21:26:38Z", Some(1795641998000.0)),
-            ("2026-11-25T21:26:38.123Z", Some(1795641998123.0)),
-            ("2026-11-25T21:26:38+09:00", Some(1795609598000.0)),
-            ("2026-11-25T21:26:38+0900", Some(1795609598000.0)),
-            ("2026-11-25T21:26:38+09", None),
-            ("2026-11-25t21:26:38z", Some(1795641998000.0)),
-            ("2026-11-25 21:26:38", Some(1795609598000.0)),
-            ("2026-11-25T21:26", Some(1795609560000.0)),
-            ("2026-11-25", Some(1795564800000.0)),
-            ("2026-11", Some(1793491200000.0)),
-            ("2026", Some(1767225600000.0)),
-            ("2026-1-5", Some(1767538800000.0)),
-            ("2026/11/25", Some(1795532400000.0)),
-            ("2026/1/5 10:00", Some(1767574800000.0)),
-            ("Tue, 25 Nov 2026 21:26:38 GMT", Some(1795641998000.0)),
-            ("25 Nov 2026 21:26:38 GMT", Some(1795641998000.0)),
-            ("Nov 25 2026", Some(1795532400000.0)),
-            ("Nov 25, 2026 10:00:00", Some(1795568400000.0)),
-            ("+002026-11-25T00:00:00Z", Some(1795564800000.0)),
-            ("-000001-01-01T00:00:00Z", Some(-62198755200000.0)),
-            ("2026-02-30T00:00:00Z", Some(1772409600000.0)),
-            ("2026-02-30", Some(1772409600000.0)),
-            ("2026-00-10", None),
-            ("2026-13-01", None),
-            ("0001-01-01", Some(-62135596800000.0)),
-            ("0099-05-01", Some(-59032627200000.0)),
-            ("2026-11-25T24:00:00Z", Some(1795651200000.0)),
-            ("2026-11-25T25:00:00Z", None),
-            ("2026-11-25T21:60:00Z", None),
-            ("2026-11-25T21:26:38.1234567Z", Some(1795641998123.0)),
-            ("2026-11-25T21:26:38,5Z", None),
-            ("yesterday", None),
-            ("now", None),
-            ("", None),
-            ("  2026-11-25  ", Some(1795532400000.0)),
-            ("2026-11-25T21:26:38 GMT", None),
-            ("2026-11-25T21:26:38 +0900", None),
-            ("2026-11-25T21:26:38UTC", None),
-            ("12/25/2026", Some(1798124400000.0)),
-            ("Wed Dec 03 2026 12:00:00 GMT+0900 (Korean Standard Time)", Some(1796266800000.0)),
-            ("2026-11-25T21:26:38.Z", None),
-            ("2026-11-25T21:26:38+24:00", None),
-            ("2026-11-25T21:26:38-05:30", Some(1795661798000.0)),
-            ("20261125", None),
-            ("2026-11-25T2126", None),
-        ];
-        for (text, ms) in cases {
-            assert_eq!(KST.parse(text).map(|at| at.ms), ms, "{text:?}");
+    fn an_rfc_3339_string_reads_as_bun_date_parse_reads_it_under_seoul_time() {
+        let golden: serde_json::Value = serde_json::from_str(include_str!("fixtures/dates.json")).unwrap();
+        let cases = golden["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 965);
+        for case in cases {
+            let text = case[0].as_str().unwrap();
+            assert_eq!(KST.parse(text).map(|at| at.ms), case[1].as_f64(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_space_separated_time_keeps_its_zone_and_fraction() {
+        let ms = |t: &str| KST.parse(t).map(|at| at.ms);
+        assert_eq!(ms("2026-11-25 21:26:38Z"), ms("2026-11-25T21:26:38Z"));
+        assert_eq!(ms("2026-11-25 21:26:38+09:00"), ms("2026-11-25T12:26:38Z"));
+        assert_eq!(ms("2026-11-25 21:26:38.123Z").map(|m| m % 1000.0), Some(123.0));
+    }
+
+    #[test]
+    fn anything_outside_rfc_3339_is_refused() {
+        for text in [
+            "",
+            "now",
+            "26-11-25",
+            "2026",
+            "2026-11",
+            "2026-11-25 21",
+            "2026-11-25T21",
+            "2026-1-5",
+            "2026/11/25",
+            "12/25/2026",
+            "Nov 25 2026",
+            "Tue, 25 Nov 2026 21:26:38 GMT",
+            "+002026-11-25T00:00:00Z",
+            "2026-13-01",
+            "2026-11-32",
+            "2026-11-25T25:00:00Z",
+            "2026-11-25T21:60:00Z",
+            "2026-11-25T21:26:38+09",
+            "2026-11-25T21:26:38 GMT",
+            "2026-11-25T21:26:38,5Z",
+            "2026-11-25T21:26:38.Z",
+            "  2026-11-25  ",
+        ] {
+            assert_eq!(KST.parse(text), None, "{text:?}");
         }
     }
 
@@ -388,7 +290,7 @@ mod tests {
         assert_eq!(day("2026-00-10"), Some((2025, 12, 10)));
         assert_eq!(day("2026-02-30"), Some((2026, 3, 2)));
         assert_eq!(day("0001-01-01"), Some((1901, 1, 1)));
-        assert_eq!(day("2026-1-4"), Some((2026, 1, 4)));
+        assert_eq!(day("2026-1-4"), None);
     }
 
     #[test]

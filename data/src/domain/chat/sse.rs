@@ -326,7 +326,7 @@ mod tests {
     }
 
     #[test]
-    fn a_date_reads_as_date_parse_reads_it() {
+    fn a_date_is_an_rfc_3339_time_or_day_and_nothing_else() {
         let token = |at: &str| {
             let mut event = with_stamp(1.0, json!({ "type": "token", "text": "a" }));
             event["at"] = json!(at);
@@ -335,16 +335,21 @@ mod tests {
         for at in [
             "2026-11-25T21:26:38+0900",
             "2026-11-25t21:26:38z",
-            "Tue, 25 Nov 2026 21:26:38 GMT",
-            "2026/11/25",
-            "2026-1-5",
-            "Nov 25 2026",
-            "+002026-11-25T00:00:00Z",
+            "2026-11-25 21:26:38.5Z",
+            "2026-11-25 21:26:38-05:30",
+            "2026-11-25",
             "2026-02-30T00:00:00Z",
         ] {
             assert!(!is_parse_error(token(at)), "{at}");
         }
-        for at in ["2026-11-25T21:26:38+09", "2026-11-25T21:26:38 GMT", "2026-13-01"] {
+        for at in [
+            "2026-11-25T21:26:38+09",
+            "Tue, 25 Nov 2026 21:26:38 GMT",
+            "2026/11/25",
+            "26-11-25",
+            "2026-11-25 21",
+            "2026-13-01",
+        ] {
             assert!(is_parse_error(token(at)), "{at}");
         }
     }
