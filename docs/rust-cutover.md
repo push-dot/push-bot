@@ -80,7 +80,7 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 웹(JS 대상)에서는 Rust 소스가 continuation을 못 쓰고 시계도 0이다. 그래서 3c-6 뒤 test:web은 로그인 갱신 대기·로그아웃·푸시 등록 경로를 검증하지 못한다. 네이티브 호스트는 `Held`를 주차하고 `Again`으로 풀며 시계를 준다. 그래서 CI에 linux job을 둔다.
 
 - `app.json`의 `host.linux`와 `deploy.store.linux: "0"`은 화면 테스트용이다. 출시 대상은 iOS뿐이고, linux 바이너리는 배포하지 않는다.
-- `bun scripts/exact.ts linux`로 headless 호스트를 빌드하고, `bun scripts/exact.ts test linux <파일>`로 돌린다. macOS에서도 화면 없이 돈다.
+- `bun run xtask exact linux`로 headless 호스트를 빌드하고, `bun run xtask exact test linux <파일>`로 돌린다. macOS에서도 화면 없이 돈다.
 - ubuntu CI에서 TS가 답하는 화면 테스트 357개 중 352개가 통과한다(실패하면 job을 멈추는 15개 파일 307개 전부, 기록용 4개 파일 50개 중 45개). 실패 5개는 모두 test:web에서는 통과한다. 2개는 호스트 기능 차이고, 3개는 원인을 아직 모른다.
   - 목록의 당겨서 새로고침이 linux에서는 drag가 아니다(`applications`, 1개).
   - context menu가 미리보기(`row-preview`)를 그리지 않는다(`bots`, 1개).
