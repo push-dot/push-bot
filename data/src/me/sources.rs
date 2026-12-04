@@ -335,15 +335,21 @@ fn draft_of(value: &Value) -> Option<CareerDraft> {
 
 struct Phone {
     then: Box<dyn FnMut(String) -> Next>,
-    asked: bool,
+    asked: u8,
     failed: Box<dyn Fn(&ApiFailure) -> Next>,
 }
 
 impl Flow for Phone {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        if !self.asked {
-            self.asked = true;
+        self.asked += 1;
+        if self.asked == 1 {
             return api(Method::Get, "me/contact", None);
+        }
+        if self.asked > 2 {
+            return match data_of(got) {
+                Ok(_) => Next::Done(Reply::Answer(Ok(ok()))),
+                Err(f) => (self.failed)(&f),
+            };
         }
         match data_of(got) {
             Ok(contact) => {
@@ -668,7 +674,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         )),
         "meLogout" => flow(Then::new(SignOut::default(), Steps::new(vec![], |_, _, _, _| Ok(ok())))),
         "meSendCode" => flow(Phone {
-            asked: false,
+            asked: 0,
             then: Box::new(|phone| api(Method::Post, "auth/phone/send", Some(json!({ "phone": phone })))),
             failed: Box::new(|f| Next::Done(Reply::Answer(Ok(reply_value(Some(f), REPLY_LATER, REPLY_LATER))))),
         }),
