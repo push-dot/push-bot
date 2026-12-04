@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
-pub mod auth;
 pub mod chat;
 pub mod contract;
 pub mod domain;
@@ -175,11 +174,11 @@ fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
     } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
     {
         match reply {
-            infra::flow::Reply::Answer(answer) => answer.map_err(|f| auth::sources::failed(&f.message)),
-            _ => Err(auth::sources::failed("not a library answer")),
+            infra::flow::Reply::Answer(answer) => answer.map_err(|f| features::auth::failed(&f.message)),
+            _ => Err(features::auth::failed("not a library answer")),
         }
     } else {
-        auth::sources::shape(reply)
+        features::auth::shape(reply)
     }
 }
 
@@ -228,7 +227,7 @@ impl DataSource for PushBot {
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok })));
         }
         let app = &mut self.0.app;
-        match auth::sources::start(app, store, source, args)
+        match features::auth::start(app, store, source, args)
             .or_else(|| features::bots::start(app, store, source, args))
             .or_else(|| features::me::start(app, store, source, args))
             .or_else(|| features::billing::start(app, store, source, args))

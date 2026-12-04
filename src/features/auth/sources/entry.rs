@@ -1,21 +1,21 @@
 use exact_runner::Store;
 use serde_json::{json, Value};
 
-use super::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
 use super::push_devices::Release;
 use super::Auth;
 use crate::app::App;
-use crate::features::auth::{access_of, needs_consent, needs_phone, Access, AccessKind};
-use crate::features::auth::{status_of, BotAccessStatus};
-use crate::features::auth::needs_terms;
 use crate::domain::constants::LEGAL_VERSION;
 use crate::domain::errors::ApiFailure;
-use crate::features::auth::{map_phone_auth_error, phone_failure_line, PhoneAuthFailure};
-use crate::features::auth::{link_destination, link_path, Destination};
 use crate::domain::session::session_of;
+use crate::features::auth::api::*;
+use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
+use crate::features::auth::needs_terms;
+use crate::features::auth::{access_of, needs_consent, needs_phone, Access, AccessKind};
+use crate::features::auth::{link_destination, link_path, Destination};
+use crate::features::auth::{map_phone_auth_error, phone_failure_line, PhoneAuthFailure};
+use crate::features::auth::{status_of, BotAccessStatus};
 use crate::infra::constants::INVITE_SECRET;
-use crate::infra::flow::{api, data_of, Flow, Got, Need, Next, PhoneReply, Reply};
-use crate::infra::http::Method;
+use crate::infra::flow::{data_of, Flow, Got, Need, Next, PhoneReply, Reply};
 use crate::infra::secret::{kept, Sessions};
 
 #[derive(Debug, Default)]
@@ -107,7 +107,7 @@ impl AccessFlow {
         match status_of(latest) {
             BotAccessStatus::None => {
                 self.0 = AccessStep::Apply(failed);
-                api(Method::Post, "me/bot-access", None)
+                post_bot_access()
             }
             status => finish(auth, now, access_of(status, failed)),
         }
@@ -133,7 +133,7 @@ impl Flow for AccessFlow {
                 return Next::Done(Reply::Access(Ok(access_of(BotAccessStatus::Waitlisted, false))));
             }
             self.0 = AccessStep::Consents;
-            return api(Method::Get, "me/consents", None);
+            return get_consents();
         }
         let step = self.0.clone();
         let value = match (data_of(got), &step) {
@@ -151,13 +151,13 @@ impl Flow for AccessFlow {
             AccessStep::Consents if needs_terms(&value, LEGAL_VERSION) => Next::Done(Reply::Access(Ok(needs_consent()))),
             AccessStep::Consents => {
                 self.0 = AccessStep::BotAccess;
-                api(Method::Get, "me/bot-access", None)
+                get_bot_access()
             }
             AccessStep::BotAccess if status_of(&value) == BotAccessStatus::Admitted => admitted(auth, store, now),
             AccessStep::BotAccess => match kept(store, INVITE_SECRET) {
                 Some(code) => {
                     self.0 = AccessStep::Redeem(value);
-                    api(Method::Post, "me/bot-access/redeem", Some(json!({ "code": code })))
+                    post_redeem(&code)
                 }
                 None => self.line_up(auth, now, &value, false),
             },
@@ -174,7 +174,7 @@ pub struct SendCode(pub String);
 impl Flow for SendCode {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
-            Got::Start => api(Method::Post, "auth/phone/send", Some(json!({ "phone": self.0 }))),
+            Got::Start => post_phone_send(&self.0),
             got => Next::Done(Reply::Phone(match data_of(got) {
                 Ok(sent) => ok_reply(sent.and_then(|s| s.get("cooldownSeconds").and_then(Value::as_f64)).unwrap_or_default()),
                 Err(failure) => phone_reply(&failure),
@@ -192,7 +192,7 @@ impl Flow for VerifyCode {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let auth = &mut app.auth;
         if got == Got::Start {
-            return api(Method::Post, "auth/phone/verify", Some(json!({ "phone": self.phone, "code": self.code })));
+            return post_phone_verify(&self.phone, &self.code);
         }
         let saved = data_of(got)
             .and_then(|v| session_of(&v.unwrap_or_default(), now))
@@ -209,11 +209,7 @@ pub struct AgreeTerms(pub bool);
 impl Flow for AgreeTerms {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
-            Got::Start => api(
-                Method::Put,
-                "me/consents/terms",
-                Some(json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": self.0, "termsVersion": LEGAL_VERSION })),
-            ),
+            Got::Start => put_terms(self.0),
             got => {
                 let ok = data_of(got).is_ok();
                 Next::Done(Reply::Agreed {
@@ -235,11 +231,11 @@ pub struct GrantReference(Option<Result<Option<Value>, ApiFailure>>);
 impl Flow for GrantReference {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match (&self.0, got) {
-            (None, Got::Start) => api(Method::Put, "me/consents", Some(json!({ "referenceData": true }))),
+            (None, Got::Start) => put_reference_consent(),
             (None, got) => match data_of(got) {
                 Ok(consent) => {
                     self.0 = Some(Ok(consent));
-                    api(Method::Patch, "me/settings", Some(json!({ "allowAiReadMyFiles": true })))
+                    allow_read_files()
                 }
                 Err(failure) => Next::Done(Reply::Granted(Err(failure))),
             },
@@ -340,7 +336,7 @@ impl SignOut {
                 if let Some(token) = push_token {
                     body["pushToken"] = json!(token);
                 }
-                api(Method::Post, "auth/logout", Some(body))
+                post_logout(body)
             }
             None => self.clear(auth, store),
         }

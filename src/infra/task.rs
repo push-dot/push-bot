@@ -7,9 +7,9 @@ use super::expo;
 use super::flow::{Flow, Got, Need, Next, Reply};
 use super::http::{Exchange, Method, Options, Step};
 use crate::app::App;
-use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
-use crate::features::auth::{access_token, Ask, Landed};
 use crate::domain::errors::ApiFailure;
+use crate::features::auth::{access_token, Ask, Landed};
+use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]

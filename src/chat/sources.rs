@@ -5,7 +5,6 @@ use super::constants::{HUB_PROFILE_KIND, LINK_LIMIT, LIST_LIMIT, MENTION_BOOKMAR
 use super::owned::{owned, ChatFlow};
 use super::wire;
 use crate::app::App;
-use crate::features::auth::failed as data_failed;
 use crate::contract::read::{list, number, text as read_text};
 use crate::contract::BotKind;
 use crate::domain::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
@@ -18,6 +17,7 @@ use crate::domain::quick_start::{
     HUB_DOC_ID, NEEDS,
 };
 use crate::domain::text::encode_uri_component;
+use crate::features::auth::failed as data_failed;
 use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
 use crate::features::materials::Staged;
 use crate::infra::flow::Reply;

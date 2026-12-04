@@ -1,7 +1,9 @@
 use serde_json::Value;
 
-use super::constants::{COOLDOWN_FALLBACK_SEC, OTP_EXPIRED, OTP_INVALID, PENDING_EXPIRED, PHONE_TAKEN, PHONE_UNAVAILABLE, TOO_MANY_ATTEMPTS, TRY_AGAIN};
-use super::errors::ApiFailure;
+use crate::domain::constants::{
+    COOLDOWN_FALLBACK_SEC, OTP_EXPIRED, OTP_INVALID, PENDING_EXPIRED, PHONE_TAKEN, PHONE_UNAVAILABLE, TOO_MANY_ATTEMPTS, TRY_AGAIN,
+};
+use crate::domain::errors::ApiFailure;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PhoneAuthFailure {

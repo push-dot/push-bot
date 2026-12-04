@@ -12,13 +12,13 @@ use super::api::{
     post_bot, post_bot_read, post_link_preview, post_notifications_read, post_schedule, put_reference_consent, search_bots, search_postings,
 };
 use crate::app::App;
-use crate::features::auth::failed as data_failed;
 use crate::contract::read::{self, list};
 use crate::contract::{BotColor, BotKind};
 use crate::domain::errors::{malformed_failure, ApiFailure, ErrorKind};
 use crate::domain::links::posting_links;
 use crate::domain::text::{js_trim, keep_hangul_words};
 use crate::domain::time::{Local, Zone};
+use crate::features::auth::failed as data_failed;
 use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS, SCHEDULE};
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
 use crate::features::bots::{bell_label, notification_rows, unread_count, TargetKind};

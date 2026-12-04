@@ -6,9 +6,9 @@ use super::constants::{PDF_FORMAT, PHOTO_ON};
 use super::utils::api_path_of;
 
 use crate::app::App;
-use crate::features::auth::SHARE_DIR;
 use crate::domain::errors::ApiFailure;
 use crate::domain::text::encode_uri_component;
+use crate::features::auth::SHARE_DIR;
 use crate::features::files::{file_name_of, pdf_name, refusal_of, share_error_of, upload_failure_of, Picked, ShareKind, UploadPurpose};
 use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::shapes::{self, ContractValue};

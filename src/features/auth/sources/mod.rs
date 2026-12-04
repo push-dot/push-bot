@@ -1,14 +1,20 @@
+mod entry;
+mod push_devices;
+
+pub use entry::*;
+pub use push_devices::*;
+
 use exact_runner::failure::FailureCode;
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
-use super::entry::{open_link, recheck, AccessFlow, AgreeTerms, SendCode, SignOut, VerifyCode};
-use super::push_devices::Register;
 use crate::app::App;
-use crate::features::auth::Access;
 use crate::domain::errors::ApiFailure;
+use crate::features::auth::api::Refresher;
+use crate::features::auth::Access;
 use crate::infra::flow::{PhoneReply, Reply};
 use crate::infra::runtime::Start;
+use crate::infra::secret::Sessions;
 use crate::shapes::{self, ContractValue};
 
 pub const SOURCES: [&str; 8] = [
@@ -120,3 +126,29 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
 mod parity;
 #[cfg(test)]
 mod tests;
+
+pub struct Auth {
+    pub sessions: Sessions,
+    pub refresher: Refresher,
+    pub entry: Entry,
+    pub push: PushDevices,
+    pub base: String,
+    keys: Box<dyn FnMut(&Store) -> String + Send>,
+}
+
+impl Auth {
+    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + Send + 'static) -> Auth {
+        Auth {
+            sessions: Sessions::default(),
+            refresher: Refresher::default(),
+            entry: Entry::default(),
+            push: PushDevices::default(),
+            base: base.into(),
+            keys: Box::new(keys),
+        }
+    }
+
+    pub fn key(&mut self, store: &Store) -> String {
+        (self.keys)(store)
+    }
+}

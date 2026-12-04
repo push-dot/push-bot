@@ -11,12 +11,12 @@ use super::api::{
     tenure,
 };
 use crate::app::App;
-use crate::features::auth::{AccountDeleted, SignOut};
-use crate::features::auth::failed as data_failed;
 use crate::contract::read::{list, opt_text, text as json_text};
-use crate::features::auth::{status_of, BotAccessStatus};
 use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::domain::session::session_of;
+use crate::features::auth::failed as data_failed;
+use crate::features::auth::{status_of, BotAccessStatus};
+use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::me::{
     ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, parse_tenure, reply_for, skills_fit, skills_from_text,

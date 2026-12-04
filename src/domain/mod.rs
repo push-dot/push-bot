@@ -1,17 +1,12 @@
-pub mod access;
-pub mod bot_access;
 pub mod chat;
-pub mod consent;
 pub mod constants;
 pub mod errors;
 pub mod hangul;
 pub mod links;
 pub mod names;
 pub mod number;
-pub mod phone;
 pub mod push_be;
 pub mod quick_start;
-pub mod routing;
 pub mod session;
 pub mod text;
 pub mod time;

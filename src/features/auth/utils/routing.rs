@@ -1,4 +1,4 @@
-use super::constants::{BOT_HOME_PATH, INVITE_CODE_LENGTH, LINK_SCHEME, NOTIFICATIONS_PATH};
+use crate::domain::constants::{BOT_HOME_PATH, INVITE_CODE_LENGTH, LINK_SCHEME, NOTIFICATIONS_PATH};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Destination {

@@ -1,15 +1,14 @@
 use std::collections::VecDeque;
 
 use exact_runner::Store;
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use super::constants::PUSH_APP;
 use super::Auth;
 use crate::app::App;
 use crate::domain::errors::network_failure;
+use crate::features::auth::api::*;
 use crate::infra::constants::{NETWORK_ERROR_MESSAGE, PUSH_TOKEN_SECRET};
-use crate::infra::flow::{api, data_of, Flow, Got, Need, Next, Reply};
-use crate::infra::http::Method;
+use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::infra::secret::kept;
 
 #[derive(Debug, Default)]
@@ -43,19 +42,6 @@ impl PushDevices {
     pub fn drained(&self, before: u64) -> bool {
         self.queue.iter().all(|id| *id >= before)
     }
-}
-
-pub fn encode_component(text: &str) -> String {
-    text.bytes()
-        .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')' => (b as char).to_string(),
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
-}
-
-fn device_of(token: &str) -> String {
-    format!("me/devices/{}", encode_component(token))
 }
 
 fn platform_of(subscription: &Value) -> Option<&'static str> {
@@ -111,11 +97,7 @@ impl Register {
         auth.push.posting = Some(self.token.clone());
         self.step = RegisterStep::Posting;
         let platform = platform_of(&self.subscription).unwrap_or_default();
-        api(
-            Method::Post,
-            "me/devices",
-            Some(json!({ "token": self.token, "platform": platform, "app": PUSH_APP })),
-        )
+        post_device(&self.token, platform)
     }
 }
 
@@ -149,7 +131,7 @@ impl Flow for Register {
                 match kept(store, PUSH_TOKEN_SECRET).filter(|old| *old != self.token) {
                     Some(old) => {
                         self.step = RegisterStep::DeletingOld;
-                        api(Method::Delete, device_of(&old), None)
+                        delete_device(&old)
                     }
                     None => self.post(auth),
                 }
@@ -194,7 +176,7 @@ impl Flow for Release {
                 self.token = auth.push.posting.take().or_else(|| kept(store, PUSH_TOKEN_SECRET));
                 match &self.token {
                     None => Next::Done(Reply::Released(None)),
-                    Some(token) => api(Method::Delete, device_of(token), None),
+                    Some(token) => delete_device(token),
                 }
             }
             (true, token, _) => {
