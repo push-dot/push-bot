@@ -396,6 +396,7 @@ const botSources = (store: Parameters<typeof servicesFor>[0]) => {
 
 export const botsSources = {
   bots: (_args, store) => botSources(store).bots(),
+  botSwatches: () => swatches,
   botSearch: ([q], store) => botSources(store).botSearch(q),
   botNotifications: (_args, store) => botSources(store).botNotifications(),
   patchBot: ([id, revision, muted, color], store) => botSources(store).patchBot(id, revision, muted, color),

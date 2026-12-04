@@ -579,6 +579,7 @@ fn sync(app: &mut App) -> &mut Bots {
 pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     let id = text(args, 0);
     match source {
+        "botSwatches" => now_value(Value::List(swatches().iter().map(ContractValue::to_value).collect())),
         "bots" => flow(Steps::new(vec![Fetch::new(Method::Get, "bots").whole()], |app, store, now, mut got| {
             let now = local(app, store, now);
             bots_data(app, &now, got.remove(0))
