@@ -20,22 +20,38 @@ fn upstream() -> (u16, Arc<Mutex<Vec<String>>>) {
     let log = seen.clone();
     spawn(move || {
         for mut stream in listener.incoming().flatten() {
-            let mut head = Vec::new();
-            let mut byte = [0u8; 1];
-            while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap_or(0) == 1 {
-                head.push(byte[0]);
-            }
-            let text = String::from_utf8_lossy(&head).into_owned();
-            let line = text.lines().next().unwrap_or("").to_string();
-            let auth = text
-                .lines()
-                .any(|l| l.eq_ignore_ascii_case("authorization: Bearer secret"));
-            log.lock().unwrap().push(format!("{line} auth={auth}"));
-            let body = if line.starts_with("HEAD") { "" } else { "ok" };
-            let _ = write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{body}"
-            );
+            let log = log.clone();
+            spawn(move || {
+                let mut head = Vec::new();
+                let mut byte = [0u8; 1];
+                while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap_or(0) == 1 {
+                    head.push(byte[0]);
+                }
+                let text = String::from_utf8_lossy(&head).into_owned();
+                let line = text.lines().next().unwrap_or("").to_string();
+                let auth = text
+                    .lines()
+                    .any(|l| l.eq_ignore_ascii_case("authorization: Bearer secret"));
+                let length = text
+                    .lines()
+                    .find_map(|l| {
+                        l.to_ascii_lowercase()
+                            .strip_prefix("content-length:")
+                            .and_then(|v| v.trim().parse::<usize>().ok())
+                    })
+                    .unwrap_or(0);
+                let mut body = vec![0u8; length];
+                let _ = stream.read_exact(&mut body);
+                log.lock().unwrap().push(format!(
+                    "{line} auth={auth} body={}",
+                    String::from_utf8_lossy(&body)
+                ));
+                let reply = if line.starts_with("HEAD") { "" } else { "ok" };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{reply}"
+                );
+            });
         }
     });
     (port, seen)
@@ -68,14 +84,22 @@ fn start(upstream_port: u16) -> (Proxy, u16) {
 }
 
 fn ask(port: u16, request: &str) -> String {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(10)))
-        .unwrap();
-    stream.write_all(request.as_bytes()).unwrap();
-    let mut out = String::new();
-    let _ = stream.read_to_string(&mut out);
-    out
+    for _ in 0..20 {
+        let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) else {
+            sleep(Duration::from_millis(50));
+            continue;
+        };
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+        if stream.write_all(request.as_bytes()).is_err() {
+            continue;
+        }
+        let mut out = String::new();
+        match stream.read_to_string(&mut out) {
+            Ok(_) if !out.is_empty() => return out,
+            _ => sleep(Duration::from_millis(50)),
+        }
+    }
+    String::new()
 }
 
 #[test]
@@ -98,9 +122,66 @@ fn urls_with_brackets_and_braces_are_one_request_and_a_head_request_returns() {
     assert_eq!(
         seen,
         [
-            "GET /api/v1/x[1-200] HTTP/1.1 auth=true",
-            "GET /api/v1/y?ids[]=1&a={b} HTTP/1.1 auth=false",
-            "HEAD /api/v1/z HTTP/1.1 auth=false"
+            "GET /api/v1/x[1-200] HTTP/1.1 auth=true body=",
+            "GET /api/v1/y?ids[]=1&a={b} HTTP/1.1 auth=false body=",
+            "HEAD /api/v1/z HTTP/1.1 auth=false body="
         ]
+    );
+}
+
+#[test]
+fn three_hundred_concurrent_requests_all_carry_their_headers_and_leave_no_file() {
+    let before = std::fs::read_dir(std::env::temp_dir())
+        .map(|d| d.count())
+        .unwrap_or(0);
+    let (up, seen) = upstream();
+    let (_proxy, port) = start(up);
+    let handles: Vec<_> = (0..300)
+        .map(|i| {
+            spawn(move || {
+                let body = format!("{{\"n\":{i}}}");
+                let request = format!("POST /api/v1/c{i} HTTP/1.1\r\nHost: h\r\nAuthorization: Bearer secret\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+                ask(port, &request)
+            })
+        })
+        .collect();
+    for h in handles {
+        assert!(h.join().unwrap().starts_with("HTTP/1.1 200"));
+    }
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 300);
+    assert!(
+        seen.iter().all(|l| l.contains("auth=true")),
+        "{:?}",
+        seen.iter()
+            .filter(|l| !l.contains("auth=true"))
+            .collect::<Vec<_>>()
+    );
+    for i in 0..300 {
+        assert!(
+            seen.iter().any(|l| l.contains(&format!("/api/v1/c{i} "))
+                && l.ends_with(&format!("body={{\"n\":{i}}}"))),
+            "{i}"
+        );
+    }
+    let after = std::fs::read_dir(std::env::temp_dir())
+        .map(|d| d.count())
+        .unwrap_or(0);
+    assert!(after <= before + 5, "{before} -> {after}");
+}
+
+#[test]
+fn a_body_that_starts_with_at_is_sent_as_text_not_read_as_a_file() {
+    let (up, seen) = upstream();
+    let (_proxy, port) = start(up);
+    let body = "@/etc/hosts";
+    let request = format!(
+        "POST /api/v1/f HTTP/1.1\r\nHost: h\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    assert!(ask(port, &request).starts_with("HTTP/1.1 200"));
+    assert_eq!(
+        seen.lock().unwrap().clone(),
+        ["POST /api/v1/f HTTP/1.1 auth=false body=@/etc/hosts"]
     );
 }

@@ -2,7 +2,6 @@ use std::env;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread::{sleep, spawn};
@@ -240,12 +239,24 @@ fn forwarded_headers(request: &Request) -> Vec<String> {
         .collect()
 }
 
-pub fn curl_args(request: &Request, upstream: &str, header_file: Option<&Path>) -> Vec<String> {
-    let query = if request.query.is_empty() {
-        String::new()
-    } else {
-        format!("?{}", request.query)
-    };
+fn quoted(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{b}' => out.push_str("\\v"),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+pub fn curl_args(request: &Request) -> Vec<String> {
     let mut args: Vec<String> = [
         "-q",
         "-sS",
@@ -253,63 +264,69 @@ pub fn curl_args(request: &Request, upstream: &str, header_file: Option<&Path>) 
         "--no-buffer",
         "--compressed",
         "--globoff",
+        "-K",
+        "-",
     ]
     .map(String::from)
     .to_vec();
     if request.method == "HEAD" {
         args.push("-I".into());
-    } else {
-        args.extend(["-X".into(), request.method.clone()]);
-    }
-    args.push(format!("{upstream}{}{query}", request.path));
-    if let Some(file) = header_file {
-        args.extend(["-H".into(), format!("@{}", file.display())]);
-    }
-    if !request.body.is_empty() {
-        args.extend(["--data-binary".into(), "@-".into()]);
     }
     args
 }
 
-fn header_file(request: &Request) -> Option<PathBuf> {
-    let headers = forwarded_headers(request);
-    if headers.is_empty() {
-        return None;
+/// The curl config read from stdin: the url, the method, every forwarded header and the body, so no argument and no file holds them.
+/// shortcut: a body with a NUL or bytes that are not UTF-8 is refused, switch to a body pipe when a binary body is needed.
+pub fn curl_config(request: &Request, upstream: &str) -> Result<String, String> {
+    let query = if request.query.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", request.query)
+    };
+    let mut lines = vec![format!(
+        "url = {}",
+        quoted(&format!("{upstream}{}{query}", request.path))
+    )];
+    if request.method != "HEAD" {
+        lines.push(format!("request = {}", quoted(&request.method)));
     }
-    let unique = format!(
-        "pb-gate-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos())
+    lines.extend(
+        forwarded_headers(request)
+            .iter()
+            .map(|h| format!("header = {}", quoted(h))),
     );
-    let path = env::temp_dir().join(unique);
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut file = options.open(&path).ok()?;
-    file.write_all(headers.join("\n").as_bytes()).ok()?;
-    Some(path)
+    if !request.body.is_empty() {
+        let body = std::str::from_utf8(&request.body)
+            .map_err(|_| "the request body is not UTF-8".to_string())?;
+        if body.contains('\0') {
+            return Err("the request body has a NUL".into());
+        }
+        lines.push(format!("data-raw = {}", quoted(body)));
+    }
+    Ok(lines.join("\n") + "\n")
 }
 
 fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String {
-    let headers_path = header_file(request);
+    let setup = match curl_config(request, &config.upstream) {
+        Ok(setup) => setup,
+        Err(message) => {
+            respond(
+                stream,
+                "502 Bad Gateway",
+                "text/plain",
+                &format!("{message}\n"),
+            );
+            return "502".into();
+        }
+    };
     let mut curl = Command::new("curl");
-    curl.args(curl_args(
-        request,
-        &config.upstream,
-        headers_path.as_deref(),
-    ));
+    curl.args(curl_args(request));
     let Ok(mut child) = curl
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
     else {
-        if let Some(path) = &headers_path {
-            let _ = std::fs::remove_file(path);
-        }
         respond(
             stream,
             "502 Bad Gateway",
@@ -319,7 +336,7 @@ fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String
         return "502".into();
     };
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(&request.body);
+        let _ = stdin.write_all(setup.as_bytes());
     }
     let mut out = BufReader::new(child.stdout.take().expect("piped"));
     let (status, headers): (String, Vec<String>) = loop {
@@ -370,9 +387,6 @@ fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String
         }
     }
     let _ = child.wait();
-    if let Some(path) = headers_path {
-        let _ = std::fs::remove_file(path);
-    }
     status.split(' ').next().unwrap_or("").to_string()
 }
 
@@ -594,18 +608,16 @@ mod tests {
 
     #[test]
     fn curl_ignores_its_rc_file_and_never_globs_the_url() {
-        let args = curl_args(
-            &request("GET", "/api/v1/x[1-200]", "ids[]=1&a={b}", &[], ""),
-            "https://up",
-            None,
-        );
+        let req = request("GET", "/api/v1/x[1-200]", "ids[]=1&a={b}", &[], "");
+        let args = curl_args(&req);
         assert_eq!(args[0], "-q");
         assert!(args.contains(&"--globoff".to_string()));
-        assert!(args.contains(&"https://up/api/v1/x[1-200]?ids[]=1&a={b}".to_string()));
+        let config = curl_config(&req, "https://up").unwrap();
+        assert!(config.contains("url = \"https://up/api/v1/x[1-200]?ids[]=1&a={b}\""));
     }
 
     #[test]
-    fn the_bearer_token_is_in_a_header_file_and_not_in_the_arguments() {
+    fn the_token_and_the_body_travel_in_the_stdin_config_not_in_arguments_or_files() {
         let req = request(
             "POST",
             "/p",
@@ -615,25 +627,31 @@ mod tests {
                 ("Host", "h"),
                 ("Content-Type", "application/json"),
             ],
-            "{}",
+            "@/etc/passwd \"q\"\n\\",
         );
-        assert_eq!(
-            forwarded_headers(&req),
-            [
-                "Authorization: Bearer secret",
-                "Content-Type: application/json"
-            ]
-        );
-        let args = curl_args(&req, "https://up", Some(Path::new("/tmp/h")));
-        assert!(!args.join(" ").contains("secret"));
-        assert!(args.windows(2).any(|w| w == ["-H", "@/tmp/h"]));
-        assert!(args.windows(2).any(|w| w == ["--data-binary", "@-"]));
+        assert!(!curl_args(&req).join(" ").contains("secret"));
+        let config = curl_config(&req, "https://up").unwrap();
+        assert!(config.contains("header = \"Authorization: Bearer secret\"\n"));
+        assert!(!config.contains("Host"));
+        assert!(config.contains("request = \"POST\"\n"));
+        assert!(config.contains("data-raw = \"@/etc/passwd \\\"q\\\"\\n\\\\\"\n"));
+    }
+
+    #[test]
+    fn a_body_curl_cannot_carry_is_refused() {
+        let mut req = request("POST", "/p", "", &[], "");
+        req.body = vec![b'a', 0, b'b'];
+        assert!(curl_config(&req, "https://up").is_err());
+        req.body = vec![0xff, 0xfe];
+        assert!(curl_config(&req, "https://up").is_err());
     }
 
     #[test]
     fn a_head_request_asks_for_headers_only() {
-        let args = curl_args(&request("HEAD", "/p", "", &[], ""), "https://up", None);
-        assert!(args.contains(&"-I".to_string()));
-        assert!(!args.contains(&"-X".to_string()));
+        let req = request("HEAD", "/p", "", &[], "");
+        assert!(curl_args(&req).contains(&"-I".to_string()));
+        assert!(!curl_config(&req, "https://up")
+            .unwrap()
+            .contains("request ="));
     }
 }

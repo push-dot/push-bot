@@ -181,11 +181,15 @@ mod tests {
             ("CARGO_BIN_NAME", "xtask"),
             ("CARGO_HOME", "/h/.cargo"),
             ("CARGO_TARGET_DIR", "/t"),
+            ("LD_LIBRARY_PATH", "/user"),
             ("PATH", "/usr/bin"),
         ]);
         let mut kept: Vec<String> = without_cargo_run_vars(env).into_keys().collect();
         kept.sort();
-        assert_eq!(kept, ["CARGO_HOME", "CARGO_TARGET_DIR", "PATH"]);
+        assert_eq!(
+            kept,
+            ["CARGO_HOME", "CARGO_TARGET_DIR", "LD_LIBRARY_PATH", "PATH"]
+        );
     }
 
     #[test]

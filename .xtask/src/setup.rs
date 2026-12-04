@@ -39,6 +39,7 @@ impl Cache {
         let root = env::var("EXACT_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from(home).join(".cache/push-bot/exact"));
+        let root = std::path::absolute(&root).unwrap_or(root);
         Cache {
             app: app.to_path_buf(),
             repo: env::var("EXACT_REPO")
@@ -316,6 +317,14 @@ mod tests {
         assert!(pinned_commit("const commit = \"main\";").is_err());
         assert!(pinned_commit(&format!("  const commit = \"{}\";", "a".repeat(40))).is_err());
         assert!(pinned_commit(&format!("const commit = \"{}\";", "A".repeat(40))).is_err());
+    }
+
+    #[test]
+    fn a_relative_exact_home_is_taken_from_where_the_command_runs_like_the_script_did() {
+        env::set_var("EXACT_HOME", "rel-cache");
+        let cache = Cache::new(Path::new("/app"));
+        env::remove_var("EXACT_HOME");
+        assert!(cache.root.is_absolute() && cache.root.ends_with("rel-cache"));
     }
 
     #[test]
