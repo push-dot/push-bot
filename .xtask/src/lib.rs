@@ -1,7 +1,12 @@
 pub mod api_origin;
 pub mod exact;
+pub mod js_literal;
+pub mod json_out;
 pub mod lint;
 pub mod rustup;
+pub mod sync_legal;
+pub mod sync_tokens;
 pub mod test;
 pub mod ts_zero;
+pub mod upstream;
 pub mod walk;

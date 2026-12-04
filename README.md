@@ -58,7 +58,7 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 ```
 app.contract            루트: 글꼴, 라우트 선언, 로그인 게이트, 하단 탭, 기능별 화면 묶음 연결
 app.ts                  grants, 기능별 sources 를 펼쳐 모으기만 함. Rust 로 옮긴 소스는 RustSource 로 빼요
-app.forma               색·간격·그림자 토큰 (scripts/sync-tokens.ts 가 생성)
+app.forma               색·간격·그림자 토큰 (`bun run xtask sync tokens` 가 생성)
 app.test.contract       게이트·탭 전환·세션 종료 테스트
 app.contract.d.ts       Contract 가 만든 소스 타입. 생성물이라 커밋하지 않아요(.gitignore). `bun run types` 가 만들어요
 assets/fonts/           Noto Sans KR (fo-mobile 과 같은 파일, OFL)
@@ -75,7 +75,7 @@ components/             여러 화면이 쓰는 뷰 (chevron.contract 줄 끝 �
   push/                 푸시 기기 등록(PushDevice)과 pushRegister 소스, 화면 테스트
   terms/                약관 본문(documents.json), 운영자 정보(operator.json), TermsDocument·TermsBody 뷰. termsDocument 소스는 Rust(data/src/terms)
   a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (components/a2ui/README.md)
-theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
+theme/tokens.contract   글자·큰 글자·모서리 스타일 (`bun run xtask sync tokens` 가 생성)
 domain/                 순수 TS + *.test.ts
 data/
   Cargo.toml, build.rs  Rust data crate push-bot-data (workspace ../.exact/shells). app.json rust.data 가 이 crate 의 PushBot 을 가리켜요
@@ -159,8 +159,8 @@ push-bot은 Push 앱(fo-mobile) 안의 Bot을 바깥 앱으로 옮긴 것이에�
 - 색이나 크기 숫자를 화면에 직접 쓰지 마세요. 필요한 토큰이 없으면 push-fe 디자인 시스템에 먼저 추가하고 아래 명령으로 다시 생성해요.
 
 ```sh
-PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts           # 차이만 확인
-PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme/tokens.contract 다시 생성
+PUSH_FE=<push-fe 경로> bun run xtask sync tokens           # 차이만 확인
+PUSH_FE=<push-fe 경로> bun run xtask sync tokens --write   # app.forma, theme/tokens.contract 다시 생성
 ```
 
 글꼴 파일은 fo-mobile `assets/fonts` 에서 그대로 복사했어요. fo-mobile 글꼴이 바뀌면 같은 파일로 바꿔 주세요.
@@ -209,7 +209,7 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme
 - `.../stream` 이 아닌 모든 POST 에는 `data/api/client.ts` 가 새 UUID 를 `Idempotency-Key` 로 붙여요. 없으면 push-be 가 400 으로 거절해요. 401 뒤 토큰을 갱신하고 다시 보낼 때는 같은 키를 써요. 메시지 보내기(`POST bots/:id/messages/stream`)에도 보낼 때마다 새 키를 붙여요. 서버는 키 하나에 작업 하나만 넣어서, 전송 계층이 같은 요청을 그대로 다시 보낸 경우만 막아요. 앱은 같은 키로 다시 보내지 않아서, 사람이 다시 보내면 새 실행이 생겨요.
 - Bot 카드가 오는 요청(대화 기록, 두 스트림)에는 `A2UI-Version: 1.0` 을 붙여요. fo-mobile iOS 와 같아요. 헤더가 없으면 서버는 v0.9.1 로 보내요.
 - `pushbot://invite/<code>` 로 열면 코드를 `secret.keep invite` 에 저장하고, 다음 `access` 읽기에서 신청보다 먼저 `POST me/bot-access/redeem` 을 해요. 쓸 수 없는 코드는 버리고 대기 화면에 알려요.
-- 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun scripts/sync-legal.ts --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 본문 위에 떠서 위로 흐려지는 `동의하기` 막대가 있고 `agree` 를 불러요. 본문은 `data/src/domain/terms` 가 조·문단·목록·표로 나누고, 한글 단어 가운데서 줄이 바뀌지 않게 `data/src/domain/text.rs` 가 글자 사이에 U+2060 을 넣어요(TS 화면 소스는 아직 `domain/text.ts` 의 같은 규칙을 써요). 화면에 적은 긴 문장은 `components/text.contract` 의 `keepWords` 로 같은 일을 해요) 로 열어요. 마스코트는 `components/mascot.contract` 예요.
+- 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun run xtask sync legal --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 본문 위에 떠서 위로 흐려지는 `동의하기` 막대가 있고 `agree` 를 불러요. 본문은 `data/src/domain/terms` 가 조·문단·목록·표로 나누고, 한글 단어 가운데서 줄이 바뀌지 않게 `data/src/domain/text.rs` 가 글자 사이에 U+2060 을 넣어요(TS 화면 소스는 아직 `domain/text.ts` 의 같은 규칙을 써요). 화면에 적은 긴 문장은 `components/text.contract` 의 `keepWords` 로 같은 일을 해요) 로 열어요. 마스코트는 `components/mascot.contract` 예요.
 
 ### 앱 내 구매 (`screens/me/billing.contract`)
 
@@ -280,8 +280,7 @@ SSE 프레임 해석과 이어받기 정책의 정본은 `domain/chat` 이에요
 `data/api/contract/` 는 push-fe `packages/api-client/src` 의 Bot 계약 타입 복사본이에요(`bot-contract.ts`, `a2ui.ts`, `types.ts` 의 필요한 타입만). 파일 머리에 원본 커밋이 있어요.
 
 ```sh
-PUSH_FE=<push-fe 경로> bun scripts/sync-contract.ts           # 차이가 있으면 종료 코드 1
-PUSH_FE=<push-fe 경로> bun scripts/sync-contract.ts --write   # 다시 복사
+# 복사 스크립트(sync-contract)는 없어요. TS를 Rust로 옮기는 중이라 push-fe 와 맞출 때 직접 복사해요
 ```
 
 `PUSH_FE_REF` 로 비교할 브랜치를 바꿀 수 있어요(기본 `origin/develop`). push-fe는 비공개 저장소라 CI에서는 돌리지 않아요. 서버 계약이 바뀌는 PR을 낼 때 로컬에서 돌려 주세요.
