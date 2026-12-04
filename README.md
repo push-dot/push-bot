@@ -40,8 +40,9 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 
 | Rust 모듈 | 하는 일 | 모르는 것 |
 |---|---|---|
-| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 에러 분류 `errors.rs`, 세션 읽기·만료 `session.rs` | `infra`, Exact 요청 |
-| `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환, 401이면 갱신 요청 후 한 번 재시도), `envelope.rs` `{data}` 꺼내기, `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
+| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 에러 분류 `errors.rs`, 세션 읽기·만료 `session.rs`, 입장 `access.rs`·`bot_access.rs`·`consent.rs`, 전화 인증 에러 `phone.rs`, 링크 `routing.rs` | `infra`, Exact 요청 |
+| `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환, 401이면 갱신 요청 후 한 번 재시도), `envelope.rs` `{data}` 꺼내기, `secret.rs` secret.keep(세션은 로그인·로그아웃마다 세대가 바뀌고, Keychain 이 아직 잠겨 있으면 로그아웃과 구분해 `read` 가 에러를 내요), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
+| `auth/` | 로그인·입장·로그아웃·푸시 기기. `refresher.rs` 토큰 갱신(세대, 단일 비행, 로그아웃 동결), `entry.rs`·`push_devices.rs` 흐름. 흐름마다 `Flow` 상태 기계이고 `task.rs` 의 `Task` 가 요청·갱신 합류·대기를 맡아요. 대기(`Want::Hold`)는 Exact 에 `Dispatch::Held` 로 넘겨 ordered lane 을 차지하지 않게 해요(`auth/world.rs` 의 lane 모델 테스트) | 화면 |
 | `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`) | 다른 기능 |
 
 - `data/build.rs` 가 `app.contract` 의 shape 를 Rust 구조체(`contract::build_rust`)로, 계획에 있는 네이티브 모듈 호출을 Rust 함수(`contract::build_module_rust`)로 만들어요. Rust 에서만 부르는 모듈은 `app.json` 의 `rust.data.packages` 에 적어야 런타임이 받아 줘요. 적지 않으면 호출마다 `NotSupportedError` 예요(`data/tests/native.rs` 가 두 경우를 다 확인해요).
@@ -77,7 +78,8 @@ data/
   Cargo.toml, build.rs  Rust data crate push-bot-data (workspace ../.exact/shells). app.json rust.data 가 이 crate 의 PushBot 을 가리켜요
   src/lib.rs            PushBot(DataSource), RUST_SOURCES: Rust 가 답하는 소스 목록
   src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), errors.rs, session.rs
-  src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도), envelope.rs, origin.rs, native.rs(모듈 바인딩)
+  src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도), envelope.rs, secret.rs, origin.rs, native.rs(모듈 바인딩)
+  src/auth/             로그인·세션 흐름(refresher, entry, push_devices, task), world.rs 는 테스트용 스케줄러
   src/terms/            termsDocument 소스
   src/testing.rs        테스트용 가짜 Store
   tests/native.rs       purchases·push·clipboard 를 Rust 에서 불러 런타임이 받아 주는지, 인자가 플랫폼까지 가는지 (tests/fixtures/native)

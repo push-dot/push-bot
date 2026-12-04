@@ -20,14 +20,23 @@ pub struct PushDevices {
 }
 
 impl PushDevices {
-    pub fn forget(&mut self, store: &mut Store) {
+    fn end_sign_in(&mut self) {
         self.sign_in += 1;
+        self.queue.clear();
+    }
+
+    pub fn forget(&mut self, store: &mut Store) {
+        self.end_sign_in();
         self.posting = None;
         let _ = store.forget(PUSH_TOKEN_SECRET);
     }
 
     pub fn turn(&self, id: u64) -> bool {
-        self.queue.front() == Some(&id)
+        !self.queue.iter().any(|queued| *queued < id)
+    }
+
+    pub fn queued(&self) -> usize {
+        self.queue.len()
     }
 
     pub fn drained(&self, before: u64) -> bool {
@@ -110,6 +119,10 @@ impl Register {
 }
 
 impl Flow for Register {
+    fn cancel(&mut self, auth: &mut Auth) {
+        auth.push.queue.retain(|id| *id != self.id);
+    }
+
     fn step(&mut self, auth: &mut Auth, store: &mut Store, _now: f64, got: Got) -> Next {
         let current = |auth: &Auth, own: u64| auth.push.sign_in == own;
         match (&self.step, got) {
@@ -173,7 +186,7 @@ impl Flow for Release {
                 Next::Need(Need::Drained(auth.push.next))
             }
             (true, None, Got::Settled) => {
-                auth.push.sign_in += 1;
+                auth.push.end_sign_in();
                 self.token = auth.push.posting.take().or_else(|| kept(store, PUSH_TOKEN_SECRET));
                 match &self.token {
                     None => Next::Done(Reply::Released(None)),

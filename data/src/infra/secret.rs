@@ -4,7 +4,7 @@ use super::constants::SESSION_SECRET;
 use crate::domain::session::{parse_session, session_json, Session};
 
 pub fn kept(store: &Store, name: &str) -> Option<String> {
-    store.get(name).filter(|v| !v.is_empty()).map(str::to_string)
+    store.read(name).ok().flatten().filter(|v| !v.is_empty()).map(str::to_string)
 }
 
 #[derive(Debug, Default)]
@@ -13,8 +13,12 @@ pub struct Sessions {
 }
 
 impl Sessions {
+    pub fn read(store: &Store) -> Result<Option<Session>, StoreError> {
+        store.read(SESSION_SECRET).map(parse_session)
+    }
+
     pub fn load(store: &Store) -> Option<Session> {
-        parse_session(store.get(SESSION_SECRET))
+        Sessions::read(store).ok().flatten()
     }
 
     pub fn sign_in(&self) -> u64 {
@@ -22,14 +26,14 @@ impl Sessions {
     }
 
     pub fn save(&mut self, store: &mut Store, session: &Session) -> Result<(), StoreError> {
-        let signing_in = Sessions::load(store).is_none();
+        let signing_in = matches!(Sessions::read(store), Ok(None));
         store.set(SESSION_SECRET, &session_json(session))?;
         self.sign_in += u64::from(signing_in);
         Ok(())
     }
 
     pub fn clear(&mut self, store: &mut Store) -> Result<(), StoreError> {
-        let signing_out = Sessions::load(store).is_some();
+        let signing_out = !matches!(Sessions::read(store), Ok(None));
         store.forget(SESSION_SECRET)?;
         self.sign_in += u64::from(signing_out);
         Ok(())
@@ -39,6 +43,7 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::infra::constants::{INVITE_SECRET, PUSH_TOKEN_SECRET};
     use crate::testing::store;
 
     fn session(access_token: &str) -> Session {
@@ -64,6 +69,26 @@ mod tests {
         }
         assert_eq!(heard, [1, 1, 2, 2]);
         assert_eq!(Sessions::load(&s), None);
+    }
+
+    #[test]
+    fn a_keychain_that_cannot_be_read_yet_is_not_read_as_signed_out() {
+        let mut s = store(&[("exact.unavailable.session", "")]);
+        assert_eq!(Sessions::read(&s), Err(StoreError::Unavailable("session".into())));
+        assert_eq!(Sessions::load(&s), None);
+        let mut sessions = Sessions::default();
+        sessions.save(&mut s, &session("a")).unwrap();
+        assert_eq!((Sessions::load(&s).map(|s| s.access_token), sessions.sign_in()), (Some("a".into()), 0));
+    }
+
+    #[test]
+    fn every_secret_this_crate_keeps_is_granted_so_a_write_is_never_refused() {
+        let app = include_str!("../../../app.ts");
+        for name in [SESSION_SECRET, INVITE_SECRET, PUSH_TOKEN_SECRET] {
+            assert!(app.lines().any(|l| l == format!("secret.keep {name}")), "{name}");
+            let mut s = store(&[]);
+            assert_eq!((s.set(name, "x"), s.forget(name)), (Ok(()), Ok(())));
+        }
     }
 
     #[test]

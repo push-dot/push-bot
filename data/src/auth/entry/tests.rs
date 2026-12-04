@@ -5,7 +5,7 @@ use exact_runner::{Outcome, Request};
 use serde_json::{json, Value};
 
 use super::*;
-use crate::auth::world::{signed_in, World, BASE};
+use crate::auth::world::{signed_in, Lane, World, BASE};
 use crate::domain::access::Step;
 use crate::testing::{header, reply};
 
@@ -341,7 +341,7 @@ fn a_waiting_person_is_re_read_only_after_the_wait_a_recheck_or_a_new_invite() {
     world.now += 1.0;
     read_access(&mut world).unwrap();
     assert_eq!(world.calls.len(), 6);
-    assert_eq!(open_link(&mut world.auth, &mut world.store, "pushbot://invite/abcd1234"), "/");
+    assert_eq!(open_link(&mut world.auth, &mut world.store, "pushbot://invite/abcd1234").as_deref(), Some("/"));
     read_access(&mut world).unwrap();
     assert_eq!(world.calls.len(), 9);
 }
@@ -471,9 +471,59 @@ fn granting_reference_saves_the_consent_then_lets_the_bot_read_files() {
 fn an_invite_link_is_kept_as_its_code_upper_cased_and_opens_bot_home_and_other_links_name_their_path() {
     let mut world = World::new(&[], router(vec![]));
     let mut open = |link: &str| open_link(&mut world.auth, &mut world.store, link);
-    assert_eq!(open("pushbot://invite/abcd1234"), "/");
-    assert_eq!(open("pushbot://bots/b1"), "/bots/b1");
-    assert_eq!(open("pushbot://"), "/");
-    assert_eq!(open("/me/usage"), "/me/usage");
+    assert_eq!(open("pushbot://invite/abcd1234").as_deref(), Some("/"));
+    assert_eq!(open("pushbot://bots/b1").as_deref(), Some("/bots/b1"));
+    assert_eq!(open("pushbot://").as_deref(), Some("/"));
+    assert_eq!(open("/me/usage").as_deref(), Some("/me/usage"));
+    assert_eq!(open("pushbot://bots/%zz"), None);
     assert_eq!(world.store.get("invite"), Some("ABCD1234"));
+}
+
+#[test]
+fn a_keychain_still_locked_at_boot_leaves_access_pending_and_keeps_the_sign_in() {
+    let mut world = World::new(
+        &[("exact.unavailable.session", String::new())],
+        router(vec![("GET /me/consents", consent(terms())), ("GET /me/bot-access", access("ADMITTED"))]),
+    );
+    let id = world.spawn(AccessFlow::default());
+    world.advance(1_000.0);
+    assert!(!world.done.contains_key(&id));
+    assert!(world.calls.is_empty());
+    let stored = signed_in().remove(0).1;
+    world.store.set("session", &stored).unwrap();
+    world.advance(250.0);
+    assert_eq!(access_of_reply(world.done.remove(&id).unwrap()).unwrap().kind, AccessKind::Admitted);
+    assert_eq!(world.store.get("session"), Some(stored.as_str()));
+}
+
+#[test]
+fn on_the_ordered_lane_a_sign_out_and_a_read_waiting_on_a_refresh_are_parked_and_all_finish() {
+    let open = Rc::new(Cell::new(false));
+    let gate = open.clone();
+    let mut world = World::new(&signed_in(), move |r: &Request| {
+        if r.url.ends_with("/auth/refresh") {
+            return gate
+                .get()
+                .then(|| reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })));
+        }
+        Some(match (header(r, "Authorization"), r.url.rsplit('/').next()) {
+            (Some("Bearer a"), _) => error(401, "UNAUTHORIZED"),
+            (_, Some("consents")) => consent(terms()),
+            (_, Some("bot-access")) => access("ADMITTED"),
+            _ => empty(),
+        })
+    });
+    world.lane = Lane::Ordered;
+    let first = world.spawn(AccessFlow::default());
+    world.settle();
+    let out = world.spawn(SignOut::default());
+    let second = world.spawn(AccessFlow::default());
+    world.settle();
+    open.set(true);
+    world.settle();
+    assert!([first, out, second].iter().all(|id| world.done.contains_key(id)));
+    assert_eq!(
+        world.calls.iter().find(|c| c.path == "/auth/logout").unwrap().body,
+        json!({ "refreshToken": "r2", "app": "push-bot" })
+    );
 }

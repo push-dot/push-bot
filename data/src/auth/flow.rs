@@ -20,6 +20,7 @@ pub enum Need {
     Storage(&'static str, Value),
     ExpoToken(Value),
     Freeze,
+    Retry,
     Turn(u64),
     Drained(u64),
 }
@@ -51,6 +52,8 @@ pub enum Next {
 
 pub trait Flow {
     fn step(&mut self, auth: &mut super::Auth, store: &mut exact_runner::Store, now: f64, got: Got) -> Next;
+
+    fn cancel(&mut self, _auth: &mut super::Auth) {}
 }
 
 pub fn api(method: Method, path: impl Into<String>, body: Option<Value>) -> Next {

@@ -2,7 +2,7 @@ use exact_data::storage;
 use exact_runner::{Outcome, Request, Store};
 use serde_json::Value;
 
-use super::constants::SETTLE_TIMEOUT_MS;
+use super::constants::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
 use super::flow::{Flow, Got, Need, Next, Reply};
 use super::refresher::{access_token, Ask, Landed};
 use super::Auth;
@@ -72,7 +72,8 @@ impl Task {
             }
             Need::Freeze if auth.refresher.freeze(&auth.sessions, self.id) => self.resume(auth, store, now, Got::Settled),
             hold => {
-                self.wait = Wait::Hold(hold, now + SETTLE_TIMEOUT_MS);
+                let wait = if hold == Need::Retry { STORE_RETRY_MS } else { SETTLE_TIMEOUT_MS };
+                self.wait = Wait::Hold(hold, now + wait);
                 self.poll(auth, store, now)
             }
         }
@@ -155,6 +156,14 @@ impl Task {
         } else {
             Want::Hold
         }
+    }
+
+    pub fn holding(&self) -> bool {
+        matches!(self.wait, Wait::Hold(..) | Wait::Join(_))
+    }
+
+    pub fn cancel(&mut self, auth: &mut Auth) {
+        self.flow.cancel(auth);
     }
 
     pub fn deadline(&self) -> Option<f64> {

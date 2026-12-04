@@ -5,7 +5,7 @@ use exact_runner::{Outcome, Request};
 use serde_json::{json, Value};
 
 use super::*;
-use crate::auth::world::{signed_in, World};
+use crate::auth::world::{signed_in, Lane, World};
 use crate::testing::reply;
 
 fn apple(token: &str) -> Value {
@@ -252,4 +252,70 @@ fn a_logout_that_stops_waiting_on_the_old_row_delete_of_a_rotation_posts_no_new_
 fn a_device_path_encodes_its_token_as_encode_uri_component_does() {
     assert_eq!(encode_component("ExponentPushToken[a b/c]"), "ExponentPushToken%5Ba%20b%2Fc%5D");
     assert_eq!(encode_component("a-_.!~*'()"), "a-_.!~*'()");
+}
+
+fn three_registrations_then_a_release(lane: Lane, release: bool) -> (World, Vec<u64>, u64) {
+    let mut w = world(None, answering(201));
+    w.lane = lane;
+    let regs = ["aa", "bb", "cc"].map(|t| register(&mut w, apple(t))).to_vec();
+    let rel = if release { w.spawn(Release::default()) } else { u64::MAX };
+    w.settle();
+    w.advance(60_000.0);
+    (w, regs, rel)
+}
+
+#[test]
+fn on_the_ordered_lane_waits_are_parked_beside_it_so_queued_registrations_and_a_release_all_finish() {
+    let (mut w, regs, rel) = three_registrations_then_a_release(Lane::Ordered, true);
+    for (reg, token) in regs.into_iter().zip(["aa", "bb", "cc"]) {
+        assert_eq!(registered(&mut w, reg), Ok(format!("ExponentPushToken[{token}]")));
+    }
+    assert_eq!(released(&mut w, rel), Some("ExponentPushToken[cc]".into()));
+    assert_eq!(w.auth.push.queued(), 0);
+}
+
+#[test]
+fn a_wait_that_took_its_place_in_the_ordered_lane_would_deadlock_the_registrations_behind_it() {
+    let (w, regs, _) = three_registrations_then_a_release(Lane::HoldsInLane, false);
+    assert_eq!(regs.iter().map(|r| w.done.contains_key(r)).collect::<Vec<_>>(), [false, false, false]);
+    assert!(w.calls.is_empty());
+    let (w, regs, _) = three_registrations_then_a_release(Lane::Ordered, false);
+    assert!(regs.iter().all(|r| w.done.contains_key(r)));
+}
+
+#[test]
+fn an_abandoned_registration_leaves_the_queue_so_the_next_one_runs() {
+    let mut w = world(None, answering(201));
+    w.expo = Box::new(|s| (s["apple"]["deviceToken"] == "bb").then(|| Ok("ExponentPushToken[bb]".to_string())));
+    let first = register(&mut w, apple("aa"));
+    w.settle();
+    w.abandon(first);
+    let next = register(&mut w, apple("bb"));
+    w.settle();
+    assert_eq!(registered(&mut w, next), Ok("ExponentPushToken[bb]".into()));
+    assert_eq!(w.auth.push.queued(), 0);
+}
+
+#[test]
+fn a_sign_out_drops_the_registrations_queued_under_the_sign_in_it_ends() {
+    let mut w = world(None, answering(201));
+    w.expo = Box::new(|s| (s["apple"]["deviceToken"] == "bb").then(|| Ok("ExponentPushToken[bb]".to_string())));
+    register(&mut w, apple("aa"));
+    register(&mut w, apple("aa"));
+    let rel = w.spawn(Release::default());
+    w.advance(5_000.0);
+    assert_eq!(released(&mut w, rel), None);
+    assert_eq!(w.auth.push.queued(), 0);
+    let next = register(&mut w, apple("bb"));
+    w.settle();
+    assert_eq!(registered(&mut w, next), Ok("ExponentPushToken[bb]".into()));
+}
+
+#[test]
+fn an_empty_saved_token_is_no_device_to_remove() {
+    let mut w = world(Some(""), answering(201));
+    assert_eq!(release(&mut w), None);
+    register(&mut w, apple("aa"));
+    w.settle();
+    assert_eq!(w.paths(), ["POST /me/devices"]);
 }

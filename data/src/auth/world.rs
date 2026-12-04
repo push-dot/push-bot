@@ -14,6 +14,21 @@ pub const NOW: f64 = 1_000_000.0;
 pub type Route = Box<dyn FnMut(&Request) -> Option<Outcome>>;
 pub type Expo = Box<dyn FnMut(&Value) -> Option<Result<String, String>>>;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lane {
+    Free,
+    Ordered,
+    HoldsInLane,
+}
+
+#[allow(clippy::large_enum_variant)]
+#[derive(Clone)]
+enum Work {
+    Http(Request),
+    Expo(Value),
+    Hold,
+}
+
 pub struct Call {
     pub method: String,
     pub path: String,
@@ -30,9 +45,9 @@ pub struct World {
     pub route: Route,
     pub expo: Expo,
     pub hold: Box<dyn FnMut(usize) -> bool>,
+    pub lane: Lane,
     tasks: Vec<Option<Task>>,
-    sent: Vec<(u64, Request, Option<usize>)>,
-    asking: Vec<(u64, Value)>,
+    sent: Vec<(u64, Work, Option<usize>)>,
     pub done: BTreeMap<u64, Reply>,
 }
 
@@ -60,8 +75,8 @@ impl World {
             expo: Box::new(|s| Some(Ok(format!("ExponentPushToken[{}]", s["apple"]["deviceToken"].as_str().unwrap_or_default())))),
             hold: Box::new(|_| false),
             tasks: vec![],
+            lane: Lane::Free,
             sent: vec![],
-            asking: vec![],
             done: BTreeMap::new(),
         }
     }
@@ -72,10 +87,8 @@ impl World {
 
     pub fn spawn(&mut self, flow: impl Flow + 'static) -> u64 {
         let id = self.tasks.len() as u64;
-        let mut task = Task::new(id, flow);
-        let want = task.start(&mut self.auth, &mut self.store, self.now);
-        self.tasks.push(Some(task));
-        self.want(id, want);
+        self.tasks.push(Some(Task::new(id, flow)));
+        self.with(id, |task, auth, store, now| task.start(auth, store, now));
         id
     }
 
@@ -87,8 +100,8 @@ impl World {
 
     fn want(&mut self, id: u64, want: Want) {
         match want {
-            Want::Send(request) => self.sent.push((id, request, None)),
-            Want::ExpoToken(subscription) => self.asking.push((id, subscription)),
+            Want::Send(request) => self.sent.push((id, Work::Http(request), None)),
+            Want::ExpoToken(subscription) => self.sent.push((id, Work::Expo(subscription), None)),
             Want::Hold => {}
             Want::Done(reply) => {
                 self.tasks[id as usize] = None;
@@ -100,6 +113,9 @@ impl World {
     fn with(&mut self, id: u64, call: impl FnOnce(&mut Task, &mut Auth, &mut Store, f64) -> Want) {
         if let Some(mut task) = self.tasks[id as usize].take() {
             let want = call(&mut task, &mut self.auth, &mut self.store, self.now);
+            if self.lane == Lane::HoldsInLane && task.holding() && !self.sent.iter().any(|(t, w, _)| *t == id && matches!(w, Work::Hold)) {
+                self.sent.push((id, Work::Hold, None));
+            }
             self.tasks[id as usize] = Some(task);
             self.want(id, want);
         }
@@ -126,55 +142,79 @@ impl World {
         Outcome::Storage(reply.to_string().into_bytes())
     }
 
-    fn step(&mut self) -> bool {
-        for i in 0..self.sent.len() {
-            let (id, request, seen) = self.sent[i].clone();
-            if seen.is_none() && request.storage.is_none() {
-                self.calls.push(Call {
-                    method: request.method.clone(),
-                    path: request.url.replace(BASE, ""),
-                    headers: request.headers.clone(),
-                    body: body_of(&request),
-                });
-                self.sent[i].2 = Some(self.calls.len() - 1);
-            }
-            let held = self.sent[i].2.is_some_and(|call| (self.hold)(call));
-            let outcome = match (held, request.storage.is_some()) {
-                (true, _) => None,
-                (false, true) => Some(self.storage(&request)),
-                (false, false) => (self.route)(&request),
-            };
-            if let Some(outcome) = outcome {
-                self.sent.remove(i);
-                let mut others = crate::auth::refresher::Landed::default();
-                self.with(id, |task, auth, store, now| {
-                    let (want, landed) = task.landed(auth, store, now, outcome);
-                    others = landed;
-                    want
-                });
-                for other in others.waiters {
-                    self.with(other, |task, auth, store, now| task.released(auth, store, now, others.renewed));
+    pub fn abandon(&mut self, id: u64) {
+        if let Some(mut task) = self.tasks[id as usize].take() {
+            task.cancel(&mut self.auth);
+        }
+        self.sent.retain(|(t, _, _)| *t != id);
+    }
+
+    fn outcome(&mut self, i: usize) -> Option<Result<Outcome, Result<String, String>>> {
+        let (id, work, seen) = self.sent[i].clone();
+        match work {
+            Work::Hold => None,
+            Work::Expo(subscription) => (self.expo)(&subscription).map(Err),
+            Work::Http(request) if request.storage.is_some() => Some(Ok(self.storage(&request))),
+            Work::Http(request) => {
+                if seen.is_none() {
+                    self.calls.push(Call {
+                        method: request.method.clone(),
+                        path: request.url.replace(BASE, ""),
+                        headers: request.headers.clone(),
+                        body: body_of(&request),
+                    });
+                    self.sent[i] = (id, Work::Http(request.clone()), Some(self.calls.len() - 1));
                 }
-                return true;
+                if self.sent[i].2.is_some_and(|call| (self.hold)(call)) {
+                    return None;
+                }
+                (self.route)(&request).map(Ok)
             }
         }
-        for i in 0..self.asking.len() {
-            let (id, subscription) = self.asking[i].clone();
-            if let Some(token) = (self.expo)(&subscription) {
-                self.asking.remove(i);
-                self.with(id, |task, auth, store, now| task.token(auth, store, now, token));
-                return true;
+    }
+
+    fn step(&mut self) -> bool {
+        self.sent
+            .retain(|(id, work, _)| !matches!(work, Work::Hold) || self.tasks[*id as usize].as_ref().is_some_and(Task::holding));
+        let open = if self.lane == Lane::Free { self.sent.len() } else { self.sent.len().min(1) };
+        for i in 0..open {
+            let id = self.sent[i].0;
+            match self.outcome(i) {
+                None => {}
+                Some(Err(token)) => {
+                    self.sent.remove(i);
+                    self.with(id, |task, auth, store, now| task.token(auth, store, now, token));
+                    return true;
+                }
+                Some(Ok(outcome)) => {
+                    self.sent.remove(i);
+                    let mut others = crate::auth::refresher::Landed::default();
+                    self.with(id, |task, auth, store, now| {
+                        let (want, landed) = task.landed(auth, store, now, outcome);
+                        others = landed;
+                        want
+                    });
+                    for other in others.waiters {
+                        self.with(other, |task, auth, store, now| task.released(auth, store, now, others.renewed));
+                    }
+                    return true;
+                }
             }
         }
-        let before = self.done.len() + self.sent.len() + self.asking.len();
+        let before = self.done.len() + self.sent.len();
         for id in 0..self.tasks.len() as u64 {
             self.with(id, |task, auth, store, now| task.poll(auth, store, now));
         }
-        self.done.len() + self.sent.len() + self.asking.len() != before
+        self.done.len() + self.sent.len() != before
     }
 
     pub fn settle(&mut self) {
-        while self.step() {}
+        for _ in 0..10_000 {
+            if !self.step() {
+                return;
+            }
+        }
+        panic!("the world keeps stepping: {:?}", self.paths());
     }
 
     pub fn advance(&mut self, ms: f64) {

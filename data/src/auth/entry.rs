@@ -36,16 +36,16 @@ impl Entry {
     }
 }
 
-pub fn open_link(auth: &mut Auth, store: &mut Store, link: &str) -> String {
-    let dest = link_destination(link);
-    match &dest {
+pub fn open_link(auth: &mut Auth, store: &mut Store, link: &str) -> Option<String> {
+    let dest = link_destination(link)?;
+    Some(match &dest {
         Destination::Invite { code } => {
             let _ = store.set(INVITE_SECRET, code);
             auth.entry.sync(&auth.sessions).waiting_at = None;
             "/".into()
         }
         _ => link_path(&dest, link),
-    }
+    })
 }
 
 pub fn recheck(auth: &mut Auth) {
@@ -116,7 +116,10 @@ impl AccessFlow {
 impl Flow for AccessFlow {
     fn step(&mut self, auth: &mut Auth, store: &mut Store, now: f64, got: Got) -> Next {
         if self.0 == AccessStep::Start {
-            let signed_in = Sessions::load(store).is_some();
+            let (Ok(session), Ok(_)) = (Sessions::read(store), store.read(INVITE_SECRET)) else {
+                return Next::Need(Need::Retry);
+            };
+            let signed_in = session.is_some();
             let entry = auth.entry.sync(&auth.sessions);
             if !signed_in {
                 return Next::Done(Reply::Access(Ok(needs_phone())));
