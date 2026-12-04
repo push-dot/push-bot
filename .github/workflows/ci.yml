@@ -204,7 +204,8 @@ jobs:
           echo "SIM=$udid" >> "$GITHUB_ENV"
       - id: test
         continue-on-error: true
-        run: bun run xtask exact test ios screens/bots/bots.test.contract --sim "$SIM" 2>&1 | tee test-ios.log
+        # The log stays outside the checkout: a file written there changes the app and makes the build stale.
+        run: bun run xtask exact test ios screens/bots/bots.test.contract --sim "$SIM" 2>&1 | tee "$RUNNER_TEMP/test-ios.log"
         shell: bash
       # Saved once the build has run, even if a test failed, so the next run starts warm.
       - if: always() && steps.cache.outputs.cache-hit != 'true' && steps.test.outcome != 'skipped'
@@ -227,7 +228,7 @@ jobs:
         with:
           name: ios-logs
           path: |
-            *.log
+            ${{ runner.temp }}/test-ios.log
             .exact/ios-build.log
           if-no-files-found: ignore
 
