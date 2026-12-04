@@ -25,7 +25,6 @@ pub struct Runtime {
     pub app: App,
     running: Vec<Running>,
     next: u64,
-    streams: std::collections::HashSet<u64>,
 }
 
 pub fn now(store: &Store) -> f64 {
@@ -34,12 +33,7 @@ pub fn now(store: &Store) -> f64 {
 
 impl Runtime {
     pub fn new(app: App) -> Runtime {
-        Runtime {
-            app,
-            running: vec![],
-            next: 0,
-            streams: std::collections::HashSet::new(),
-        }
+        Runtime { app, running: vec![], next: 0 }
     }
 
     fn cancel_where(&mut self, gone: impl Fn(&Running) -> bool) {
@@ -98,8 +92,7 @@ impl Runtime {
             }
             Want::Stream(request) => {
                 running.held = None;
-                self.streams.insert(id);
-                Ok(Some(Answer::stream(Request { fetch: Some(id), ..request })))
+                Ok(Some(Answer::stream(request)))
             }
             Want::Emit(reply) => {
                 let source = running.source.clone();
@@ -145,7 +138,7 @@ impl Runtime {
     ) -> Result<Option<Answer>, DataError> {
         let owner = |r: &Running| r.target == target && fetch.map_or(r.held.is_some(), |f| r.task.owns(f));
         let found = self.running.iter_mut().position(|r| owner(r)).or_else(|| {
-            let streamed = fetch.is_some_and(|f| self.streams.contains(&f));
+            let streamed = fetch.is_some_and(super::task::stream_fetch);
             self.running.iter().position(|r| !streamed && r.target == target && !r.task.streaming())
         });
         let Some(running) = found.map(|at| &mut self.running[at]) else {

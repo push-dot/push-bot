@@ -325,3 +325,51 @@ fn an_emit_outside_a_message_finishes_the_call_like_done() {
     assert_eq!(value(&w.done[&id]), "cached");
     assert!(!w.emitted.contains_key(&id) && !w.streaming(id));
 }
+
+struct Again {
+    opened: u8,
+}
+
+impl Flow for Again {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        match got {
+            Got::Start => Next::Need(Need::Stream(Request::get(&format!("{BASE}/bots/b1/stream")))),
+            Got::Message(m) => Next::Emit(text(&m.data)),
+            Got::Ended(_) if self.opened == 0 => {
+                self.opened = 1;
+                Next::Need(Need::Token(true))
+            }
+            Got::Access(token) => {
+                let mut request = Request::get(&format!("{BASE}/bots/b1/stream?again=1"));
+                request.headers.push(("Authorization".into(), format!("Bearer {}", token.unwrap_or_default())));
+                Next::Need(Need::Stream(request))
+            }
+            other => Next::Done(text(&format!("{other:?}"))),
+        }
+    }
+}
+
+#[test]
+fn a_call_that_opens_its_stream_again_never_reads_the_old_streams_late_message_as_its_renewal() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let target = Target::Resource(5);
+    let first = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(Again { opened: 0 })), shape));
+    let refresh = refresh_of(runtime.parse(target.clone(), Some(first), &mut store, reply(401, json!(null)), shape));
+    assert!(matches!(
+        runtime.parse(target.clone(), Some(first), &mut store, message("late"), shape),
+        Ok(None)
+    ));
+    let reopened = match runtime.parse(target.clone(), Some(refresh), &mut store, refreshed(), shape) {
+        Ok(Some(Answer::Later(r))) if r.stream => r,
+        other => panic!("the call opens its stream again: {other:?}"),
+    };
+    assert_ne!(reopened.fetch, Some(first));
+    assert!(reopened.headers.iter().any(|(n, v)| n == "Authorization" && v == "Bearer a2"));
+    assert!(matches!(
+        runtime.parse(target.clone(), Some(first), &mut store, message("late again"), shape),
+        Ok(None)
+    ));
+    assert_eq!(answered(runtime.parse(target, reopened.fetch, &mut store, message("new"), shape)), "new");
+}

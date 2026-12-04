@@ -39,6 +39,12 @@ struct Rest {
 
 const BATCH: u64 = 1 << 63;
 
+const STREAM_FETCHES: usize = 0x80;
+
+pub fn stream_fetch(fetch: u64) -> bool {
+    batch_of(fetch).is_some_and(|(_, index)| index >= STREAM_FETCHES)
+}
+
 pub fn fetch_of(task: u64, index: usize) -> u64 {
     BATCH | (task << 8) | index as u64
 }
@@ -69,6 +75,7 @@ pub struct Task {
     flow: Box<dyn Flow>,
     wait: Wait,
     rest: Option<Rest>,
+    streams: usize,
 }
 
 impl Task {
@@ -82,6 +89,7 @@ impl Task {
             flow,
             wait: Wait::Idle,
             rest: None,
+            streams: 0,
         }
     }
 
@@ -147,7 +155,11 @@ impl Task {
             }
             Need::Stream(request) => {
                 self.wait = Wait::Stream;
-                Want::Stream(request)
+                self.streams += 1;
+                Want::Stream(Request {
+                    fetch: Some(self.stream_fetch()),
+                    ..request
+                })
             }
             Need::Token(renew) => match app.auth.refresher.fresh(store, &app.auth.sessions, &app.auth.base, now, renew, self.id) {
                 Ask::Now(_) => self.resume(app, store, now, Got::Access(access_token(store))),
@@ -204,6 +216,10 @@ impl Task {
         }
     }
 
+    fn stream_fetch(&self) -> u64 {
+        fetch_of(self.id, STREAM_FETCHES + (self.streams % STREAM_FETCHES))
+    }
+
     pub fn streaming(&self) -> bool {
         matches!(self.wait, Wait::Stream)
     }
@@ -213,6 +229,9 @@ impl Task {
     }
 
     pub fn landed_fetch(&mut self, app: &mut App, store: &mut Store, now: f64, fetch: Option<u64>, outcome: Outcome) -> (Want, Landed) {
+        if fetch.is_some_and(stream_fetch) && (!self.streaming() || fetch != Some(self.stream_fetch())) {
+            return (Want::Pending, Landed::default());
+        }
         let index = fetch.and_then(batch_of).filter(|(task, _)| *task == self.id).map(|(_, index)| index);
         match (&mut self.wait, index) {
             (Wait::All(slots), Some(index)) if index < slots.len() => {
