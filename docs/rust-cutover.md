@@ -71,3 +71,28 @@ CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화�
 - `screens/me/purchase.test.contract`: 구매·복원 9개. 정산이 `@exact/purchases` 모듈 호출과 정산 합류(대기)를 쓰는데, 웹 JS 호스트의 Rust 모듈에서는 둘 다 TS처럼 되지 않는다.
 
 Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게시는 owner 결정).
+
+## 3c-6 전환 PR 준비물
+
+도구는 둘이다. 둘 다 `bun run check` 밖에서도 돌린다.
+
+- `bun scripts/ts-zero.ts [--list] [--strict]`: 앱 TS(`app.ts`, `data/`, `domain/`, `screens/*/sources.ts`, `components/*/sources.ts`, `tests/`, `*.test.ts`)의 파일·줄 수를 센다. `scripts/`는 도구라 세지 않는다. `bun run check`에는 보고 모드로 들어 있다. 3c-6에서 `--strict`(0이 아니면 실패)로 바꾼다.
+- `bun scripts/cutover.ts [--write]`: 3c-6의 기계적인 부분을 만든다. 기본은 dry run으로 바뀔 것과 손으로 할 목록을 보여 준다.
+  - 자동(`--write`): `data/src/lib.rs`의 `cfg` 두 갈래를 지우고 `PREVIEW_SOURCES`를 유일한 `RUST_SOURCES`로, 다른 `data/` 파일의 `PREVIEW_SOURCES` 이름 바꾸기, 앱 TS 전부 `git rm`, `package.json`에서 `typecheck`·`test`·`test:preview`·`es-hangul`과 `check`의 해당 호출 제거.
+  - 손: `data/build.rs`의 `push_bot_preview`, `PREVIEW_SETTING`·`preview_refusal`, CI `preview` job, TS를 가져오는 `scripts/`, README·docs, `biome.json`·`tsconfig.json`, `bun.lock`.
+
+### 전환 PR에서 돌릴 검증
+
+앞 단계가 막히면 다음으로 가지 마라. 3c-6을 올리기 전에 1~4는 `RUST_SOURCES = 전부`인 브랜치에서 한 번 먼저 돌린다.
+
+1. **TS 0줄**: `bun scripts/ts-zero.ts --strict`가 0으로 끝난다.
+2. **로컬 검사**: `bun run check`(cargo fmt·cargo test 포함), `bun run types:check`.
+3. **parity 전부**: `bun run parity`. 같은 입력에 TS와 Rust가 같은 답을 내는 픽스처를 모두 통과시킨다. TS를 지우면 TS 쪽 기준 기록(`tests/parity/record.ts`)을 못 돌리므로, 지우기 전에 픽스처를 마지막으로 기록해 커밋에 남긴다. 업로드만 픽스처가 없다(multipart와 raw body 차이, 위 시점 절).
+4. **화면 테스트 전체**: `bun run test:web`. 기준 호스트는 네이티브다(#83: linux 호스트 CI `linux` job). 웹 JS 호스트는 continuation·시계가 없어 로그인 갱신 대기, 로그아웃, 푸시 등록, 구매 정산을 검증하지 못한다(위 표).
+   - #83 결과: 실패하면 job을 멈추는 15개 파일은 311개 통과, 기록용 4개 파일은 5개 실패(applications 당겨서 새로고침, bots 미리보기, optimistic 음소거, profile 둘). 3c-6 전에 이 5개를 원인별로 정리한다. 호스트 차이 2개는 linux에서 건너뛰거나 테스트를 나누고, 미확정 3개(mutation 답 뒤 `then`/`after` 경로)는 먼저 원인을 가른다.
+   - `PUSH_BOT_RUST_PREVIEW`가 사라지므로 CI는 `web`과 `linux` 둘로 돌고, `linux` job의 기록용 파일도 필수로 올린다.
+   - 401 갱신 대기(`Held`→`Again`) 화면 테스트가 auth에 없다. 전환 전에 더하거나, cargo test(`a_boot_with_the_keychain_locked_is_pending…`)가 지키는 것으로 갈음한다고 PR에 적는다.
+5. **CI 전부 초록**: check, web, linux. 실패한 테스트가 미리보기에서 이미 본 것인지 확인한다.
+6. **iOS 시뮬레이터**: 시뮬레이터 하나만 만든다. `bun exact.mjs verify ios`로 빌드하고 로그인(전화번호 → 인증 코드) → Bot 홈이 뜨는지 본다. 끝나면 시뮬레이터와 `CARGO_TARGET_DIR`를 지운다. 실제 기기·푸시·구매는 이 PR에서 확인하지 못하면 "iOS 확인 필요"로 적는다.
+7. **갱신기 하나**: TS `client.ts`·`refresher.ts`가 지워졌고 Rust `auth::refresher`만 `secret.keep session`을 쓰는지 `rg "keep session"`으로 확인한다(#58 경합).
+8. **되돌리기**: PR 하나를 되돌리면 TS 경로로 돌아가는지(커밋이 전환만 담는지) 본다.
