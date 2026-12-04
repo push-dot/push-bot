@@ -1,6 +1,12 @@
-use super::constants::PUSH_WEB_URL;
-use super::docs::PostingLinks;
 use super::text::encode_uri_component;
+
+pub const PUSH_WEB_URL: &str = "https://push-fo-web.youngjoon568.workers.dev";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PostingLinks {
+    pub app: String,
+    pub web: String,
+}
 
 pub fn posting_links(posting_id: &str) -> PostingLinks {
     let id = encode_uri_component(posting_id);
@@ -36,14 +42,6 @@ mod tests {
     }
 
     #[test]
-    fn a_posting_opens_in_the_push_app_first_and_on_the_web_as_a_fallback() {
-        assert_eq!(
-            posting_links("p1"),
-            links("push://postings/p1", "https://push-fo-web.youngjoon568.workers.dev/postings/p1")
-        );
-    }
-
-    #[test]
     fn a_posting_id_stays_one_path_segment_so_a_card_cannot_point_the_link_at_another_page_or_query() {
         assert_eq!(
             posting_links("../me?x=1#y"),
@@ -64,6 +62,17 @@ mod tests {
         assert_eq!(
             postings_links(),
             links("push://postings", "https://push-fo-web.youngjoon568.workers.dev/postings")
+        );
+    }
+
+    #[test]
+    fn a_posting_opens_in_the_push_app_first_and_its_web_page_after() {
+        assert_eq!(
+            posting_links("p 1"),
+            PostingLinks {
+                app: "push://postings/p%201".into(),
+                web: "https://push-fo-web.youngjoon568.workers.dev/postings/p%201".into()
+            }
         );
     }
 }
