@@ -18,11 +18,11 @@ pub struct Auth {
     pub entry: Entry,
     pub push: PushDevices,
     pub base: String,
-    keys: Box<dyn FnMut(&Store) -> String>,
+    keys: Box<dyn FnMut(&Store) -> String + Send>,
 }
 
 impl Auth {
-    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + 'static) -> Auth {
+    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + Send + 'static) -> Auth {
         Auth {
             sessions: Sessions::default(),
             refresher: Refresher::default(),

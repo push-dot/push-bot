@@ -187,6 +187,15 @@ jobs:
           bun scripts/exact.ts test linux screens/applications/applications.test.contract screens/bots/bots.test.contract \
             screens/bots/optimistic.test.contract screens/bots/profile.test.contract 2>&1 | tee test-linux-known.log
         shell: bash
+      # The Rust preview on a host that parks Held sources and wakes them with Again, with a clock: the paths test:preview
+      # cannot reach on the web.
+      - env:
+          PUSH_BOT_RUST_PREVIEW: "1"
+        run: |
+          bun scripts/exact.ts linux 2>&1 | tee linux-preview-build.log
+          bun scripts/exact.ts test linux app.test.contract screens/auth/auth.test.contract components/push/push.test.contract \
+            2>&1 | tee test-linux-preview.log
+        shell: bash
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

@@ -31,7 +31,7 @@
 
 ## 전환 PR의 위험을 미리 줄이는 방법
 
-- 3c-1부터 `build.rs`가 `PUSH_BOT_RUST_PREVIEW=1`을 읽어 `cfg(push_bot_preview)`를 켠다. wasm32(웹 테스트) 빌드에서만 받고, 출시·share·ios(기기) 같은 네이티브 빌드는 멈춘다. 이 cfg가 켜지면 `RUST_SOURCES`에 그때까지 만든 dark 소스가 모두 들어간다.
+- 3c-1부터 `build.rs`가 `PUSH_BOT_RUST_PREVIEW=1`을 읽어 `cfg(push_bot_preview)`를 켠다. 웹(wasm32)과 linux 화면 테스트 빌드에서만 받고(Mac에서 빌드한 linux 호스트는 macOS 빌드라 macOS도 받는다), 출시·share·ios(시뮬레이터·기기) 빌드는 멈춘다. 이 cfg가 켜지면 `RUST_SOURCES`에 그때까지 만든 dark 소스가 모두 들어간다.
 - 각 dark PR은 로컬에서 이 플래그로 자기 화면의 `*.test.contract`를 돌리고, 결과를 PR에 적는다. 이 미리보기에서는 TS와 Rust 갱신기가 함께 돌지만, 가짜 서버로 하는 테스트일 뿐이고 출시 빌드에는 들어가지 않는다.
 - 3c-6은 `RUST_SOURCES`를 바꾸고 TS를 지우기만 한다. 그래서 그 PR의 test:web 실패는 미리보기에서 이미 본 것이어야 한다.
 
@@ -64,5 +64,5 @@
   - Bot 쓰기 3개가 답 뒤에 오는 일을 놓친다. 낙관적 음소거가 메뉴에 안 보이고(`optimistic`), 거절 토스트가 안 뜨고, 마지막 사이트를 지워도 시트가 안 닫힌다(`profile`). 셋 다 mutation의 `then`이나 `after` 타이머가 답 뒤에 돌아야 하는 경로다. 웹과 순서가 다른 까닭이 Exact 호스트인지, 웹의 순서에 기대는 앱인지 아직 가르지 못했다.
   - 그래서 CI는 이 4개 파일을 기록용(`continue-on-error`)으로 돌리고, 나머지 15개 파일은 실패하면 job을 멈춘다.
 - macOS에서 돌린 linux 호스트는 popover를 띄우지 못한다("Linux does not support popover presentation"). 그래서 로컬 macOS에서는 42개가 실패한다. 판정은 ubuntu CI 결과로 한다.
-- Exact의 네이티브 호스트는 data 타입에 `Send`를 요구한다(`Placed<D: DataSource + Send>`). `Box<dyn Flow>`나 `Box<dyn FnMut(&Store) -> String>`을 들고 있으면 웹은 빌드되지만 linux 빌드는 `E0277`로 멈춘다(같은 `Placed`를 쓰는 iOS도 같을 것이다). `Flow: Send`처럼 경계를 붙여라.
-- preview(`PUSH_BOT_RUST_PREVIEW=1`)를 linux에서 돌리려면 `preview_refusal`이 wasm32가 아닌 빌드도 받아야 한다.
+- Exact의 네이티브 호스트는 data 타입에 `Send`를 요구한다(`Placed<D: DataSource + Send>`). `Box<dyn Flow>`나 `Box<dyn FnMut(&Store) -> String>`을 들고 있으면 웹은 빌드되지만 linux 빌드는 `E0277`로 멈춘다(같은 `Placed`를 쓰는 iOS도 같을 것이다). `Flow: Send`처럼 경계를 붙여라. #80 뒤 develop이 이 이유로 linux에서 빌드되지 않았고, 이 PR에서 고쳤다. `data/tests/send.rs`가 `PushBot: Send`를 cargo test로 지킨다.
+- linux job은 마지막에 preview(`PUSH_BOT_RUST_PREVIEW=1`)로 다시 빌드해 Rust가 답하는 화면(auth, push)을 돌린다. 여기서는 `Held`·`Again`과 시계가 실제로 돈다.

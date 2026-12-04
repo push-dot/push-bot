@@ -52,7 +52,7 @@ pub enum Next {
     Done(Reply),
 }
 
-pub trait Flow {
+pub trait Flow: Send {
     fn step(&mut self, app: &mut App, store: &mut exact_runner::Store, now: f64, got: Got) -> Next;
 
     fn cancel(&mut self, _app: &mut App) {}
