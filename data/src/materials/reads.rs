@@ -40,6 +40,7 @@ pub fn read(got: Got, whole: bool) -> Read {
 pub struct Reads {
     asks: VecDeque<Ask>,
     whole: bool,
+    parallel: bool,
     pub got: Vec<Read>,
 }
 
@@ -48,23 +49,40 @@ impl Reads {
         Reads {
             asks: asks.into(),
             whole: false,
+            parallel: false,
             got: vec![],
         }
     }
 
+    pub fn parallel(mut self) -> Reads {
+        self.parallel = true;
+        self
+    }
+
     pub fn step(&mut self, got: Option<Got>) -> Option<Next> {
+        if self.parallel {
+            return match got {
+                Some(Got::All(results)) => {
+                    self.got = self.asks.drain(..).zip(results).map(|(ask, r)| read(Got::Api(r), ask.whole)).collect();
+                    None
+                }
+                _ => Some(Next::Need(Need::All(
+                    self.asks.iter().map(|ask| (Method::Get, ask.path.clone(), options(ask))).collect(),
+                ))),
+            };
+        }
         if let Some(got) = got {
             self.got.push(read(got, self.whole));
         }
         let ask = self.asks.pop_front()?;
         self.whole = ask.whole;
-        Some(Next::Need(Need::Api(
-            Method::Get,
-            ask.path,
-            Options {
-                query: ask.query,
-                ..Options::default()
-            },
-        )))
+        Some(Next::Need(Need::Api(Method::Get, ask.path.clone(), options(&ask))))
+    }
+}
+
+fn options(ask: &Ask) -> Options {
+    Options {
+        query: ask.query.clone(),
+        ..Options::default()
     }
 }

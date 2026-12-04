@@ -24,7 +24,7 @@ pub struct Document {
 pub fn legal_document(markdown: &str) -> Document {
     let mut blocks = Vec::new();
     for part in split_on_blank_runs(markdown) {
-        let trimmed = part.trim();
+        let trimmed = part.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
         if !trimmed.is_empty() {
             blocks.push(trimmed.to_string());
         }
@@ -172,6 +172,14 @@ mod tests {
             ("약관", "시행일 2026년 1월 1일 · 버전 1.0")
         );
         assert_eq!(d.blocks, ["## 제1조", "본문", "1. 하나\n2. 둘"]);
+    }
+
+    #[test]
+    fn a_bom_is_trimmed_like_javascript_trim() {
+        assert_eq!(
+            legal_document("\u{feff}# 약관\n\n시행일 · 버전 1.0\n").title,
+            "약관"
+        );
     }
 
     #[test]

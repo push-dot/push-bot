@@ -19,7 +19,7 @@ impl<T> Dyn<T> {
     }
 }
 
-pub type Selection = BTreeMap<String, Vec<String>>;
+pub type Selection = indexmap::IndexMap<String, Vec<String>>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tab {

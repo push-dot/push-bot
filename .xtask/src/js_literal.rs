@@ -32,6 +32,36 @@ impl Value {
     }
 }
 
+fn hex(chars: &mut std::str::CharIndices, n: usize) -> Result<char, String> {
+    let digits: String = (0..n)
+        .filter_map(|_| chars.next().map(|(_, c)| c))
+        .collect();
+    u32::from_str_radix(&digits, 16)
+        .ok()
+        .filter(|_| digits.len() == n)
+        .and_then(char::from_u32)
+        .ok_or_else(|| format!("bad escape \\x{digits}"))
+}
+
+fn unicode(chars: &mut std::str::CharIndices) -> Result<u32, String> {
+    if chars.as_str().starts_with('{') {
+        chars.next();
+        let digits: String = chars
+            .by_ref()
+            .map(|(_, c)| c)
+            .take_while(|c| *c != '}')
+            .collect();
+        return u32::from_str_radix(&digits, 16).map_err(|_| format!("bad escape \\u{{{digits}}}"));
+    }
+    let digits: String = (0..4)
+        .filter_map(|_| chars.next().map(|(_, c)| c))
+        .collect();
+    u32::from_str_radix(&digits, 16)
+        .ok()
+        .filter(|_| digits.len() == 4)
+        .ok_or_else(|| format!("bad escape \\u{digits}"))
+}
+
 struct Cursor<'a> {
     text: &'a str,
     at: usize,
@@ -104,6 +134,24 @@ impl Cursor<'_> {
                 match next {
                     'n' => out.push('\n'),
                     't' => out.push('\t'),
+                    'r' => out.push('\r'),
+                    'b' => out.push('\u{8}'),
+                    'f' => out.push('\u{c}'),
+                    'v' => out.push('\u{b}'),
+                    '0' => out.push('\0'),
+                    'x' => out.push(hex(&mut chars, 2)?),
+                    'u' => {
+                        let mut unit = unicode(&mut chars)?;
+                        if (0xD800..0xDC00).contains(&unit) && chars.as_str().starts_with("\\u") {
+                            chars.next();
+                            chars.next();
+                            let low = unicode(&mut chars)?;
+                            unit = 0x10000
+                                + ((unit - 0xD800) << 10)
+                                + (low.wrapping_sub(0xDC00) & 0x3ff);
+                        }
+                        out.push(char::from_u32(unit).ok_or("a lone surrogate in a string")?);
+                    }
                     '\n' => {}
                     other => out.push(other),
                 }
@@ -168,7 +216,7 @@ impl Cursor<'_> {
 pub fn exports(source: &str) -> Result<Vec<(String, Value)>, String> {
     let mut out = Vec::new();
     let mut cursor = Cursor {
-        text: source,
+        text: source.strip_prefix('\u{feff}').unwrap_or(source),
         at: 0,
     };
     loop {
@@ -223,6 +271,14 @@ mod tests {
         );
         assert_eq!(got[0].1.get("s").unwrap().str(), Some("0 6px 24px"));
         assert_eq!(got[1].1.get("q").unwrap().str(), Some("r"));
+    }
+
+    #[test]
+    fn escapes_and_a_leading_bom_read_as_javascript_reads_them() {
+        let src = "\u{feff}export const a = { f: '\\u0046\\x41\\u{1F600}\\uD83D\\uDE00\\0\\b' }\n";
+        let got = exports(src).unwrap();
+        assert_eq!(got[0].1.get("f").unwrap().str(), Some("FA😀😀\0\u{8}"));
+        assert!(exports("export const a = { f: '\\uD83D' }").is_err());
     }
 
     #[test]
