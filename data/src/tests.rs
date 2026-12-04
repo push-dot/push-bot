@@ -15,7 +15,16 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
     let files: Vec<&str> = files.iter().map(String::as_str).collect();
     let trust = std::env::var(TRUST_SETTING).ok();
     assert_eq!(resolve_origin(set.as_deref(), &files, trust.as_deref()).unwrap(), API_ORIGIN);
-    assert_eq!(PushBot::default().grants(), format!("net.fetch {API_ORIGIN}"));
+    let grants = PushBot::default().grants().to_string();
+    assert_eq!(grants.lines().next(), Some(format!("net.fetch {API_ORIGIN}").as_str()));
+    let app = include_str!("../../app.ts").replace("${API_ORIGIN}", API_ORIGIN);
+    for line in grants.lines() {
+        assert!(
+            app.lines()
+                .any(|l| l.trim_start_matches("export const grants = `").trim_end_matches('`') == line),
+            "{line}"
+        );
+    }
 }
 
 #[test]
