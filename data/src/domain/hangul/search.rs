@@ -107,6 +107,23 @@ mod tests {
     }
 
     #[test]
+    fn every_rank_matches_what_es_hangul_gave_for_the_same_text_and_query() {
+        let golden: serde_json::Value = serde_json::from_str(include_str!("../fixtures/es_hangul.json")).unwrap();
+        let queries: Vec<&str> = golden["queries"].as_array().unwrap().iter().map(|q| q.as_str().unwrap()).collect();
+        let mut checked = 0;
+        for (t, ranks) in golden["texts"].as_array().unwrap().iter().zip(golden["ranks"].as_array().unwrap()) {
+            let text = t.as_str().unwrap();
+            for (query, want) in queries.iter().zip(ranks.as_array().unwrap()) {
+                let want = want.as_i64().unwrap();
+                let got = match_hangul(text, query).map_or(-1, |m| i64::from(m.rank));
+                assert_eq!(got, if want == -2 { -1 } else { want }, "{text:?} {query:?}");
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 18 * queries.len());
+    }
+
+    #[test]
     fn a_layout_query_es_hangul_could_not_assemble_matches_nothing() {
         assert_eq!(qwerty_to_hangul("nnjq"), None);
         assert_eq!(rank("카카오", "nnjq"), None);
