@@ -128,7 +128,7 @@ impl Runtime {
         outcome: Outcome,
         shape: impl Fn(&str, Reply) -> Result<Value, DataError>,
     ) -> Result<Option<Answer>, DataError> {
-        let owner = |r: &Running| r.target == target && fetch.is_none_or(|f| r.task.owns(f) || r.held.is_some());
+        let owner = |r: &Running| r.target == target && fetch.map_or(r.held.is_some(), |f| r.task.owns(f));
         let found = self
             .running
             .iter_mut()
