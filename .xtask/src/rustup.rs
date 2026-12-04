@@ -85,6 +85,7 @@ fn delimiter() -> char {
 const CARGO_RUN_VARS: &[&str] = &[
     "RUSTUP_TOOLCHAIN",
     "DYLD_FALLBACK_LIBRARY_PATH",
+    "LD_LIBRARY_PATH",
     "EXACT_STRICT_LOCAL_INSETS",
     "CARGO",
     "CARGO_MANIFEST_DIR",
@@ -174,6 +175,7 @@ mod tests {
         let env = env_of(&[
             ("RUSTUP_TOOLCHAIN", "nightly"),
             ("DYLD_FALLBACK_LIBRARY_PATH", "/x"),
+            ("LD_LIBRARY_PATH", "/y"),
             ("EXACT_STRICT_LOCAL_INSETS", "1"),
             ("CARGO", "/c"),
             ("CARGO_MANIFEST_DIR", "/m"),

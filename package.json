@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "setup": "bun run xtask setup",
-    "preinstall": "bun run xtask check",
+    "preinstall": "[ -d .exact/checkout/packages/clipboard ] || { echo 'The Exact checkout is missing, and package.json links @exact/clipboard from it. Run `bun run setup` (checkout, then bun install) instead of a bare `bun install`.' >&2; exit 1; }",
     "types": "bun run xtask exact contract types app.contract -o app.contract.d.ts",
     "typecheck": "bun scripts/typecheck.ts",
     "lint": "biome check .",
