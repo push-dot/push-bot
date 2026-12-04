@@ -1,0 +1,4 @@
+component B
+  view
+    text background-image="x"
+      for a in b

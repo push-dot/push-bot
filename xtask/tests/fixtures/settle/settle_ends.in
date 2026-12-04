@@ -1,0 +1,4 @@
+test "t"
+  tap "doc-more"
+  clock settle
+  tap "doc-rename"
