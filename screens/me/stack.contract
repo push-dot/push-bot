@@ -6,7 +6,7 @@ use MeInviteScreen from "./invite.contract"
 use MeSettingsScreen from "./settings.contract"
 use MeDeleteScreen from "./delete.contract"
 use MeLegalScreen from "./legal.contract"
-use TermsDocument from "../../components/terms/terms.contract"
+use TermsDocument from "../../src/features/terms/index.contract"
 
 fn hasOwnHeader(route: string): bool = ["profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
 

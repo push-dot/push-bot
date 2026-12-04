@@ -38,7 +38,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
 
 #[test]
 fn the_legal_version_the_terms_are_signed_under_is_the_one_every_shipped_document_names() {
-    let named: std::collections::BTreeSet<String> = crate::terms::documents()
+    let named: std::collections::BTreeSet<String> = crate::features::terms::documents()
         .iter()
         .map(|d| {
             d.effective

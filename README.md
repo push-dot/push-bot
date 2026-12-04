@@ -50,7 +50,7 @@ TS·JS 는 0줄이에요. Contract 의 모든 소스는 Rust data crate 가 답�
 - 정규식 crate 는 쓰지 않아요. TS 정규식은 손으로 옮기고 경계마다 테스트를 하나 둬요. TS 와 결과를 맞춘 골든 픽스처는 `src/domain/fixtures/` 에 있어요: `es_hangul.json`(es-hangul 2.4.0 으로 돌린 `matchHangul` 순위, 텍스트 18 × 쿼리 329), `graphemes.json`(`Intl.Segmenter` 의 글자 경계. U+2060 이 글자 안에 들어가지 않는지 봐요), `dates.json`(bun `Date.parse` 결과).
 - 파일명은 snake_case, 주석은 쓰지 않아요. 테스트는 같은 파일의 `#[cfg(test)] mod tests`, Exact 런타임까지 도는 테스트는 `src/tests/`, 가짜 `Store` 는 `src/testing.rs` 의 `store(&[(이름, 값)])` 예요.
 - 서버 주소: `src/build.rs` 가 빌드할 때 `PUSH_BOT_API_ORIGIN` 을 환경, `.env.local`, `.env` 순서로 찾아 `infra/http.rs` 의 `API_ORIGIN` 에 넣어요. 없으면 개발 빌드는 staging, `EXACT_UPDATE_TRUST=production` 빌드(출시)는 빌드가 멈춰요. `https://host` 꼴이 아니어도 멈춰요. Rust 쪽 grant `net.fetch <origin>` 도 이 값으로 만들어요(`PushBot::grants`). `--release`·`deploy` 같은 출시 명령은 지금처럼 ``bun run xtask exact`` 가 먼저 막아요.
-- 운영자 정보(사업자·개인)는 `components/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제·설정 사업자 줄(`domain/settings`)이 같은 파일을 읽어요.
+- 운영자 정보(사업자·개인)는 `src/features/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제·설정 사업자 줄(`domain/settings`)이 같은 파일을 읽어요.
 - `bun run test:rust` 가 `bun exact.mjs lock`(`.exact/shells` 생성), `cargo fmt --check`, `cargo test` 를 차례로 돌려요. `bun run check` 와 CI `check` job 이 이걸 포함해요.
 - `CARGO_TARGET_DIR` 은 worktree 마다 따로 줘요. Exact 는 같은 이름의 앱 crate(`push-bot-*`)를 가진 다른 앱 경로가 이미 쓰는 target 을 거절해요("each build would overwrite the other's").
 
@@ -189,7 +189,7 @@ PUSH_FE=<push-fe 경로> bun run xtask sync tokens --write   # src/theme/app.for
 - `.../stream` 이 아닌 모든 POST 에는 `src/infra/http.rs` 가 새 UUID 를 `Idempotency-Key` 로 붙여요. 없으면 push-be 가 400 으로 거절해요. 401 뒤 토큰을 갱신하고 다시 보낼 때는 같은 키를 써요. 메시지 보내기(`POST bots/:id/messages/stream`)에도 보낼 때마다 새 키를 붙여요. 서버는 키 하나에 작업 하나만 넣어서, 전송 계층이 같은 요청을 그대로 다시 보낸 경우만 막아요. 앱은 같은 키로 다시 보내지 않아서, 사람이 다시 보내면 새 실행이 생겨요.
 - Bot 카드가 오는 요청(대화 기록, 두 스트림)에는 `A2UI-Version: 1.0` 을 붙여요. fo-mobile iOS 와 같아요. 헤더가 없으면 서버는 v0.9.1 로 보내요.
 - `pushbot://invite/<code>` 로 열면 코드를 `secret.keep invite` 에 저장하고, 다음 `access` 읽기에서 신청보다 먼저 `POST me/bot-access/redeem` 을 해요. 쓸 수 없는 코드는 버리고 대기 화면에 알려요.
-- 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun run xtask sync legal --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 본문 위에 떠서 위로 흐려지는 `동의하기` 막대가 있고 `agree` 를 불러요. 본문은 `src/domain/terms` 가 조·문단·목록·표로 나누고, 한글 단어 가운데서 줄이 바뀌지 않게 `src/domain/text.rs` 가 글자 사이에 U+2060 을 넣어요(TS 화면 소스는 아직 `src/domain/text.rs` 의 같은 규칙을 써요). 화면에 적은 긴 문장은 `src/shared/components/text.contract` 의 `keepWords` 로 같은 일을 해요) 로 열어요. 마스코트는 `src/shared/components/mascot.contract` 예요.
+- 약관 본문은 `src/features/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun run xtask sync legal --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 본문 위에 떠서 위로 흐려지는 `동의하기` 막대가 있고 `agree` 를 불러요. 본문은 `src/domain/terms` 가 조·문단·목록·표로 나누고, 한글 단어 가운데서 줄이 바뀌지 않게 `src/domain/text.rs` 가 글자 사이에 U+2060 을 넣어요(TS 화면 소스는 아직 `src/domain/text.rs` 의 같은 규칙을 써요). 화면에 적은 긴 문장은 `src/shared/components/text.contract` 의 `keepWords` 로 같은 일을 해요) 로 열어요. 마스코트는 `src/shared/components/mascot.contract` 예요.
 
 ### 앱 내 구매 (`screens/me/billing.contract`)
 

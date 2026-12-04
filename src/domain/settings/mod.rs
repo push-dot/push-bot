@@ -4,7 +4,7 @@ pub use constants::{
     FAILED_MARKETING, FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, READ_FILES_LABEL, RETRY_BODY, THEMES,
 };
 
-use super::terms::{Business, LegalOperator};
+use crate::features::terms::{Business, LegalOperator};
 use super::time::Local;
 
 pub fn tone_row_label(label: &str) -> String {
@@ -50,7 +50,7 @@ pub fn business_lines(op: &LegalOperator) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::terms::Business;
+    use crate::features::terms::Business;
     use crate::domain::time::Zone;
 
     const KST: Zone = Zone::new(540);

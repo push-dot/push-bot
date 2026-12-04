@@ -1,6 +1,6 @@
 use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../src/theme/tokens.contract"
 use Mascot from "../../src/shared/components/mascot.contract"
-use TermsDocument from "../../components/terms/terms.contract"
+use TermsDocument from "../../src/features/terms/index.contract"
 use keepWords from "../../src/shared/components/text.contract"
 
 shape PhoneReply

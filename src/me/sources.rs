@@ -28,7 +28,7 @@ use crate::infra::runtime::Start;
 use crate::infra::seq::Then;
 use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
-use crate::terms::operator;
+use crate::features::terms::operator;
 
 pub const SOURCES: [&str; 24] = [
     "meHome",

@@ -1,6 +1,6 @@
 use exact_runner::Store;
 
-pub use crate::terms::documents;
+pub use crate::features::terms::documents;
 
 pub const GRANTS: &str = "secret.keep session\nsecret.keep invite\nsecret.keep push-token";
 

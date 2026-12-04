@@ -1,4 +1,4 @@
-use h1, h3, b1, b2, c1, button from "../../src/theme/tokens.contract"
+use h1, h3, b1, b2, c1, button from "../../../theme/tokens.contract"
 
 shape TermsItem
   id: number

@@ -2,7 +2,7 @@ use exact_runner::Value;
 
 use super::constants::DEFAULT_KIND;
 use super::documents::{documents, operator, Document};
-use crate::domain::terms::{legal_subtitle, structure, TermsArticle, TermsBlock};
+use crate::features::terms::{legal_subtitle, structure, TermsArticle, TermsBlock};
 use crate::domain::text::keep_hangul_words;
 use crate::shapes::{self, ContractValue};
 
