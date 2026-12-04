@@ -83,7 +83,7 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 
 - `app.json`의 `host.linux`와 `deploy.store.linux: "0"`은 화면 테스트용이다. 출시 대상은 iOS뿐이고, linux 바이너리는 배포하지 않는다.
 - `bun run xtask exact linux`로 headless 호스트를 빌드하고, `bun run xtask exact test linux <파일>`로 돌린다. macOS에서도 화면 없이 돈다.
-- ubuntu CI에서 TS가 답하는 화면 테스트는 거의 다 실패하면 job을 멈추는 단계에서 돈다. 기록용(`continue-on-error`)으로 남은 것은 호스트 한계 2개와 #102가 게이트로 옮기는 `optimistic`뿐이다. 둘 다 test:web과 iOS 시뮬레이터에서는 통과한다.
+- ubuntu CI에서 TS가 답하는 화면 테스트 360개 중 357개가 통과한다(실패하면 job을 멈추는 19개 파일 349개 전부, 기록용 3개 파일 11개 중 8개). 실패 3개는 모두 test:web과 iOS 시뮬레이터에서는 통과한다. 기록용으로 남은 것은 호스트 한계 2개와 #102가 게이트로 옮기는 `optimistic`뿐이다.
   - `applications/pull-refresh`: 당겨서 새로고침은 목록 drag다. headless linux 호스트는 목록 drag의 contact를 첫 move에서 잃는다("no contact is down"). Exact가 이미 알고 있는 일이다(QUEUE.md, "Keep a headless Linux list drag through lift"). 이 테스트만 파일로 나눠 `applications`는 게이트로 돈다.
   - `bots/row-preview`: linux 호스트는 context menu를 그릴 때 `contextPreview` 행을 빼고 만든다(Exact `host/painted/src/presenter/top/shape.rs`의 `menu`). 그래서 눌러 볼 미리보기가 없다. 이것도 파일로 나눠 `bots`는 게이트로 돈다.
   - `profile`의 2개(거절 토스트, 마지막 사이트를 지우면 시트 닫힘)는 테스트 순서 문제였다(#102와 같은 원인). 네이티브 호스트는 쓰기의 답과 `refreshes` 다시 읽기를 입력 단계 안에서 끝낸다. 그래서 고정된 `answer source botProfile`이 쓰기 전 프로필을 다시 답했다. 앞의 것은 스위치가 켜진 채로 돌아가 두 번째 `type`이 아무 쓰기도 보내지 않았고, 뒤의 것은 사이트가 되살아나 `closeEmpty`가 돌지 않았다. 쓰기 뒤 서버 상태를 그 입력 바로 뒤에 걸어 고쳤다. `answer source`는 걸자마자 살아 있는 resource에 다시 답하므로 입력 앞에 걸면 안 된다.
