@@ -2,15 +2,15 @@ use exact_runner::Store;
 use serde_json::Value;
 
 use super::shape::{tab_of, view as shape_view};
+use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::App;
-use crate::shared::api::contract::{MaterialCounts, MaterialsPage};
-use crate::shared::api::errors::malformed_failure;
-use crate::shared::utils::links::postings_links;
 use crate::features::materials::api::get_materials;
 use crate::features::materials::api::page as page_of;
 use crate::features::materials::{materials_view, merge_pages, AddAction, ListState, MaterialTab};
-use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::contract::{MaterialCounts, MaterialsPage};
+use crate::shared::api::errors::malformed_failure;
+use crate::shared::utils::links::postings_links;
 
 #[derive(Debug, Default)]
 pub struct Feed {

@@ -4,9 +4,9 @@ use std::rc::Rc;
 use exact_runner::Value;
 use serde_json::json;
 
-use crate::features::bots::{shape, start};
 use crate::app::runtime::Start;
 use crate::app::world::{signed_in, World};
+use crate::features::bots::{shape, start};
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
 

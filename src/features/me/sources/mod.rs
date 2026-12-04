@@ -10,10 +10,11 @@ use super::api::{
     has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify, put_consents, put_terms_consent, skills,
     tenure,
 };
+use crate::app::flow::{data_of, Flow, Got, Next, Reply};
+use crate::app::runtime::Start;
+use crate::app::seq::Then;
+use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
-use crate::shared::api::contract::read::{list, opt_text, text as json_text};
-use crate::shared::api::errors::{ApiFailure, ErrorKind};
-use crate::shared::api::session::session_of;
 use crate::features::auth::failed as data_failed;
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::features::auth::{AccountDeleted, SignOut};
@@ -28,11 +29,10 @@ use crate::features::me::{
     FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
 use crate::features::terms::operator;
-use crate::app::flow::{data_of, Flow, Got, Next, Reply};
-use crate::app::runtime::Start;
-use crate::app::seq::Then;
-use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::contract::read::{list, opt_text, text as json_text};
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::session::session_of;
 
 pub const SOURCES: [&str; 18] = [
     "meHome",

@@ -1,9 +1,9 @@
+use crate::features::auth::{path_of, target_destination, Destination};
+use crate::features::bots::constants::{AM, COUNT, DAY, DEADLINE_TITLE, GROUPS, HOURS_AGO, MINUTES_AGO, NOW, PM, UNREAD_PREFIX, YESTERDAY};
 use crate::shared::api::contract::AppNotification;
 use crate::shared::utils::constants::MINUTE_MS;
 use crate::shared::utils::text::keep_hangul_words;
 use crate::shared::utils::time::Local;
-use crate::features::auth::{path_of, target_destination, Destination};
-use crate::features::bots::constants::{AM, COUNT, DAY, DEADLINE_TITLE, GROUPS, HOURS_AGO, MINUTES_AGO, NOW, PM, UNREAD_PREFIX, YESTERDAY};
 
 const WEEK_DAYS: i64 = 7;
 const RELATIVE_HOURS_UNTIL_MIN: f64 = 180.0;

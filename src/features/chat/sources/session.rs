@@ -3,8 +3,6 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use serde_json::{json, Value as Json};
 
 use super::view::{chat_view, Extra};
-use crate::shared::api::contract::Turn;
-use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatRow, ChatState, CloseReason, Edits,
@@ -13,6 +11,8 @@ use crate::features::chat::{
 use crate::features::files::Picked;
 use crate::features::materials::Staged;
 use crate::shapes;
+use crate::shared::api::contract::Turn;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Outgoing {

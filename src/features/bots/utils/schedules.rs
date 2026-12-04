@@ -1,14 +1,14 @@
 use serde_json::{json, Value as Json};
 
+use crate::features::bots::constants::{
+    AM, BUSY_SKIPPED, CONSENT_REQUIRED, DAILY, HOUR_UNIT, PM, RUN_FAILED, SCHEDULE_FAILED, SCHEDULE_LIMIT_DEFAULT, SCHEDULE_LIMIT_HEAD, SCHEDULE_LIMIT_TAIL,
+    SCHEDULE_PROMPT_MAX, WEEKDAY, WEEKDAYS, WEEKDAY_NAMES, WEEKLY,
+};
 use crate::shared::api::contract::BotSchedule;
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::number::json_number;
 use crate::shared::utils::text::is_js_space;
 use crate::shared::utils::text::keep_hangul_words;
-use crate::features::bots::constants::{
-    AM, BUSY_SKIPPED, CONSENT_REQUIRED, DAILY, HOUR_UNIT, PM, RUN_FAILED, SCHEDULE_FAILED, SCHEDULE_LIMIT_DEFAULT, SCHEDULE_LIMIT_HEAD, SCHEDULE_LIMIT_TAIL,
-    SCHEDULE_PROMPT_MAX, WEEKDAY, WEEKDAYS, WEEKDAY_NAMES, WEEKLY,
-};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScheduleRow {

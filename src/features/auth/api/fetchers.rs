@@ -1,9 +1,9 @@
 use serde_json::{json, Value};
 
-use crate::shared::utils::constants::LEGAL_VERSION;
-use crate::features::auth::constants::PUSH_APP;
 use crate::app::flow::{api, Next};
+use crate::features::auth::constants::PUSH_APP;
 use crate::shared::infra::http::Method;
+use crate::shared::utils::constants::LEGAL_VERSION;
 
 pub fn get_consents() -> Next {
     api(Method::Get, "me/consents", None)

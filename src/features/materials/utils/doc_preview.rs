@@ -1,5 +1,5 @@
-use crate::shared::utils::text::is_js_space;
 use crate::features::materials::constants::{CONTACT_LINK_KINDS, JOINER, PRESENT, PREVIEW_SUFFIX};
+use crate::shared::utils::text::is_js_space;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreviewCareer {

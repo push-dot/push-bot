@@ -5,9 +5,9 @@ use serde_json::{Map, Value as Json};
 use super::model::write_pointer;
 use super::read::{js_string, number, optional, string, Read};
 use super::registry::{parse_kind, BuildContext, CATALOG};
-use crate::shared::api::contract::{A2uiKind, A2uiVersion};
 use crate::features::a2ui::constants::ROOT_ID;
 use crate::features::a2ui::types::{Node, NodeKind, Surface};
+use crate::shared::api::contract::{A2uiKind, A2uiVersion};
 
 const MESSAGE_KEYS: [&str; 3] = ["createSurface", "updateComponents", "updateDataModel"];
 

@@ -1,10 +1,10 @@
 use serde_json::{json, Map, Value as Json};
 
 use super::model::{path_of, read_pointer, resolve_boolean, resolve_strings, selection_of, write_pointer};
-use crate::shared::api::contract::A2uiAnswerContext;
-use crate::shared::utils::text::encode_uri_component;
 use crate::features::a2ui::constants::{MODEL_SELECTED, SUBMIT_OPTION_ID};
 use crate::features::a2ui::types::{ChoiceQuestion, Dyn, NodeKind, PushChoice, Selection, Surface};
+use crate::shared::api::contract::A2uiAnswerContext;
+use crate::shared::utils::text::encode_uri_component;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceState {

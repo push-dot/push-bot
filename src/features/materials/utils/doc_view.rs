@@ -2,8 +2,8 @@ use url::Url;
 
 use super::doc_body::{DocBody, ProfileCareer};
 use super::doc_copy::delete_doc_body;
-use crate::shared::utils::names::display_name;
 use crate::features::materials::constants::{JOB_LABELS, JOINER, NEWCOMER};
+use crate::shared::utils::names::display_name;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DocWho {

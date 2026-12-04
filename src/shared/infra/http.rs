@@ -7,8 +7,8 @@ use super::constants::{
     NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
 };
 use super::envelope::unwrap;
-use crate::shared::utils::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
 use crate::shared::api::errors::{failure_from, malformed_failure, network_failure, ApiFailure};
+use crate::shared::utils::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
 
 pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
 

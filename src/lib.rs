@@ -1,14 +1,8 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
-pub mod contract;
-pub mod domain;
 pub mod features;
-pub mod infra;
-#[cfg(test)]
-mod testing;
-#[cfg(test)]
-mod tests;
+pub mod shared;
 
 #[allow(dead_code, clippy::all)]
 mod shapes {
@@ -17,10 +11,10 @@ mod shapes {
 
 use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Overlaid, Store, Target, Value, Write};
 
+use crate::app::runtime::Runtime;
 use crate::app::App;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
-use crate::app::runtime::Runtime;
 
 pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
@@ -149,19 +143,19 @@ impl Default for PushBot {
             project_id: env!("PUSH_BOT_EAS_PROJECT_ID").into(),
             development: env!("APNS_SANDBOX") == "1",
         };
-        let keys = infra::http::request_keys();
+        let keys = shared::infra::http::request_keys();
         PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Native::default())
     }
 }
 
-fn library(source: &str, args: &[Value]) -> Option<Result<infra::runtime::Start, DataError>> {
+fn library(source: &str, args: &[Value]) -> Option<Result<app::runtime::Start, DataError>> {
     features::materials::flow(source, args)
         .or_else(|| features::applications::flow(source, args))
         .or_else(|| features::files::flow(source, args))
-        .map(|flow| Ok(infra::runtime::Start::Flow(flow)))
+        .map(|flow| Ok(app::runtime::Start::Flow(flow)))
 }
 
-fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
+fn shape(source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
     if features::bots::SOURCES.contains(&source) {
         features::bots::shape(reply)
     } else if features::me::SOURCES.contains(&source) {
@@ -173,7 +167,7 @@ fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
     } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
     {
         match reply {
-            infra::flow::Reply::Answer(answer) => answer.map_err(|f| features::auth::failed(&f.message)),
+            app::flow::Reply::Answer(answer) => answer.map_err(|f| features::auth::failed(&f.message)),
             _ => Err(features::auth::failed("not a library answer")),
         }
     } else {

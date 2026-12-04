@@ -5,8 +5,8 @@ use exact_runner::{Outcome, Request};
 use serde_json::{json, Value};
 
 use super::*;
-use crate::features::auth::Step;
 use crate::app::world::{signed_in, Lane, World, BASE};
+use crate::features::auth::Step;
 use crate::shared::testing::{header, reply};
 
 fn terms() -> Value {

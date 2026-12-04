@@ -7,17 +7,17 @@ pub use settle::{Purchases, Settle, Settled};
 use super::api::{billing, get_billing};
 use super::constants::BILLING_FAILED;
 use super::utils::{deferred_notice, payments_open, plan_view, Footer};
-use crate::app::App;
-use crate::shared::api::errors::ApiFailure;
-use crate::features::auth::failed as data_failed;
-use crate::features::me::get_profile;
-use crate::features::me::{month_day_text, percent_text, refill_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
 use crate::app::flow::{Flow, Got, Need, Next, Reply};
-use crate::shared::infra::native::purchases;
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
 use crate::app::steps::{Fetched, Steps};
+use crate::app::App;
+use crate::features::auth::failed as data_failed;
+use crate::features::me::get_profile;
+use crate::features::me::{month_day_text, percent_text, refill_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::native::purchases;
 
 pub const SOURCES: [&str; 6] = ["meBilling", "mePlans", "meFakeBuy", "meAccount", "meRecover", "meSettle"];
 

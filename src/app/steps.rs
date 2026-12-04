@@ -4,9 +4,9 @@ use exact_runner::{Store, Value};
 use serde_json::Value as Json;
 
 use super::flow::{Flow, Got, Next, Reply};
-use super::http::{data, envelope, Method, Options};
 use crate::app::App;
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::http::{data, envelope, Method, Options};
 
 pub type Fetched = Result<Option<Json>, ApiFailure>;
 

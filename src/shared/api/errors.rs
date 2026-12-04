@@ -1,6 +1,6 @@
 use serde_json::{Map, Value};
 
-use super::constants::{HTTP_ERROR, INVALID_RESPONSE, MALFORMED_BODY, NETWORK_ERROR};
+use crate::shared::utils::constants::{HTTP_ERROR, INVALID_RESPONSE, MALFORMED_BODY, NETWORK_ERROR};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {

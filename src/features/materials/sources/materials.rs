@@ -2,17 +2,17 @@ use serde_json::{json, Value};
 
 use super::shape::{detail as detail_shape, kind_of};
 use super::stage::Staged;
-use crate::shared::api::contract::{BotKind, Material};
 use crate::features::bots::palette_of;
 use crate::features::materials::api::{answer, call, delete_material, get_bots, get_material, now, post_link, restore_material, send, Once};
 use crate::features::materials::api::{bot_ref, detail as detail_of, link_key, link_kind};
 use crate::features::materials::constants::ADD_LINK_FAILED;
+use crate::shared::api::contract::{BotKind, Material};
 
+use crate::app::flow::Reply;
+use crate::features::materials::{delete_copy, detail_view, CITED, RESTORE_FAILED};
+use crate::shapes;
 use crate::shared::api::errors::{malformed_failure, ErrorKind};
 use crate::shared::utils::links::posting_links;
-use crate::features::materials::{delete_copy, detail_view, CITED, RESTORE_FAILED};
-use crate::app::flow::Reply;
-use crate::shapes;
 
 fn refused() -> Once {
     Once::refused(malformed_failure(0))

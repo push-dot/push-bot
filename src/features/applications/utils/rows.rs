@@ -1,6 +1,6 @@
-use crate::shared::utils::number::js_number;
 use crate::features::applications::constants::BOARD_PALETTE;
 use crate::features::materials::is_web_url;
+use crate::shared::utils::number::js_number;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApplicationStage {

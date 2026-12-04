@@ -2,8 +2,8 @@ use exact_runner::Response;
 use serde_json::Value;
 
 use crate::app::App;
-use crate::shared::api::errors::ApiFailure;
 use crate::features::auth::Access;
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::http::{Method, Options};
 
 #[derive(Debug, Clone, PartialEq)]

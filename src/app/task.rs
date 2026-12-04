@@ -3,13 +3,13 @@ use std::collections::VecDeque;
 use exact_data::storage;
 use exact_runner::{Outcome, Request, Response, Store};
 
-use super::expo;
 use super::flow::{Flow, Got, Need, Next, Reply};
-use super::http::{Exchange, Method, Options, Step};
 use crate::app::App;
-use crate::shared::api::errors::ApiFailure;
 use crate::features::auth::{access_token, Ask, Landed};
 use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::expo;
+use crate::shared::infra::http::{Exchange, Method, Options, Step};
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]

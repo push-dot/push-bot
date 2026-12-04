@@ -2,12 +2,9 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::Value as Json;
 
 use super::owned::{owned, ChatFlow};
+use crate::app::flow::Reply;
+use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
-use crate::shared::api::contract::read::{list, number, text as read_text};
-use crate::shared::api::contract::BotKind;
-use crate::shared::api::errors::{ApiFailure, ErrorKind};
-use crate::shared::utils::links::posting_links;
-use crate::shared::utils::names::display_name;
 use crate::features::auth::failed as data_failed;
 use crate::features::chat::api as wire;
 use crate::features::chat::api::{
@@ -23,9 +20,12 @@ use crate::features::chat::{
 use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
 use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
 use crate::features::materials::Staged;
-use crate::app::flow::Reply;
-use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::contract::read::{list, number, text as read_text};
+use crate::shared::api::contract::BotKind;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::utils::links::posting_links;
+use crate::shared::utils::names::display_name;
 
 pub const SOURCES: [&str; 37] = [
     "chatMentionAt",

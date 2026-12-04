@@ -1,10 +1,10 @@
 use serde_json::json;
 
-use crate::shared::utils::text::encode_uri_component;
-use crate::features::chat::constants::*;
 use crate::app::flow::{api, Next};
-use crate::shared::infra::http::Method;
 use crate::app::steps::Fetch;
+use crate::features::chat::constants::*;
+use crate::shared::infra::http::Method;
+use crate::shared::utils::text::encode_uri_component;
 
 fn bot_rest_path(id: &str, rest: &str) -> String {
     format!("bots/{}{rest}", encode_uri_component(id))

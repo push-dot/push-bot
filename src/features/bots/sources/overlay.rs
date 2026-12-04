@@ -1,8 +1,8 @@
 use exact_runner::{Overlaid, Value, Write};
 
-use crate::shared::api::contract::BotColor;
 use crate::features::bots::palette_of;
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::contract::BotColor;
 
 enum Edit {
     Patch { id: String, muted: Option<bool>, color: Option<BotColor> },

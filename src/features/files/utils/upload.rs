@@ -1,4 +1,3 @@
-use crate::shared::utils::text::is_js_space;
 use crate::features::files::constants::{
     CHAT_EXTENSIONS, FAILED_BODY, FAILED_TITLE, FALLBACK_NAME, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MB, MIME_BY_EXT, OCTET_STREAM,
     PDF_SOURCE_EXTENSIONS, QUOTA_BODY, QUOTA_TITLE, REJECTED_CHAT, REJECTED_MATERIAL, REJECTED_TITLE, TOO_BIG_BODY, TOO_BIG_TAIL, UPLOAD_QUOTA,
@@ -7,6 +6,7 @@ pub use crate::features::files::constants::{
     DOCUMENT_NOT_FINALIZED, MAX_UPLOAD_BYTES, MAX_UPLOAD_NAME_UNITS, OPEN_FAILED, SHARE_FAILED, SHARE_NOT_FINALIZED, SOURCE_UPLOAD_KIND, TRY_LATER,
 };
 use crate::features::files::types::*;
+use crate::shared::utils::text::is_js_space;
 
 fn notice(title: &str, body: &str) -> Notice {
     Notice {

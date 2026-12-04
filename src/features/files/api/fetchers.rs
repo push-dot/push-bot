@@ -1,12 +1,12 @@
 use unicode_normalization::UnicodeNormalization;
 
-use crate::shared::utils::text::encode_uri_component;
+use crate::app::flow::{api, Need, Next};
 use crate::features::files::constants::FILE_NAME_HEADER;
 use crate::features::files::types::Picked;
 use crate::features::files::utils::{mime_of, upload_name, SOURCE_UPLOAD_KIND};
 use crate::shared::infra::constants::CONTENT_TYPE_HEADER;
-use crate::app::flow::{api, Need, Next};
 use crate::shared::infra::http::{Method, Options};
+use crate::shared::utils::text::encode_uri_component;
 
 pub fn document(reference: &str) -> Next {
     api(Method::Get, format!("documents/{}", encode_uri_component(reference)), None)

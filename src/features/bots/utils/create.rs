@@ -1,11 +1,11 @@
-use crate::shared::api::contract::{BotLimit, LinkPreview, PostingWire};
-use crate::shared::utils::text::is_js_space;
-use crate::shared::utils::text::keep_hangul_words;
-use crate::shared::utils::time::{Local, Zone};
 use crate::features::bots::constants::{
     ALWAYS, CAREER, COLOR, COUNT, DAY, DEADLINE, EN_DASH, LIMIT_BODY_HEAD, LIMIT_BODY_TAIL, LIMIT_TITLE_HEAD, LIMIT_TITLE_TAIL, LIMIT_UNLIMITED_BODY,
     LIMIT_UNLIMITED_TITLE, MONTH, NEWCOMER, PLAN_ORDER, UNLIMITED, YEARS, YEARS_OR_MORE,
 };
+use crate::shared::api::contract::{BotLimit, LinkPreview, PostingWire};
+use crate::shared::utils::text::is_js_space;
+use crate::shared::utils::text::keep_hangul_words;
+use crate::shared::utils::time::{Local, Zone};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PostingFacts {

@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use serde_json::Value as Json;
 
-use crate::shared::api::contract::A2uiVersion;
 use crate::features::a2ui::{parse_frame, CardInput, Surface};
+use crate::shared::api::contract::A2uiVersion;
 
 fn dir(version: A2uiVersion) -> PathBuf {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("features/a2ui/fixtures");

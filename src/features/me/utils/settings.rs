@@ -1,6 +1,6 @@
-use crate::shared::utils::time::Local;
 use crate::features::me::constants::*;
 use crate::features::terms::{Business, LegalOperator};
+use crate::shared::utils::time::Local;
 
 pub fn tone_row_label(label: &str) -> String {
     format!("말투 {label}")
@@ -45,8 +45,8 @@ pub fn business_lines(op: &LegalOperator) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::utils::time::Zone;
     use crate::features::terms::Business;
+    use crate::shared::utils::time::Zone;
 
     const KST: Zone = Zone::new(540);
 

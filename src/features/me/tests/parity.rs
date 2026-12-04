@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use exact_runner::Value;
 use serde_json::{json, Value as Json};
 
+use crate::app::flow::Reply;
 use crate::app::App;
 use crate::features::{billing, me};
-use crate::app::flow::Reply;
 
 fn start(app: &mut App, store: &mut exact_runner::Store, source: &str, args: &[Value]) -> Option<Result<Start, exact_runner::DataError>> {
     me::start(app, store, source, args).or_else(|| billing::start(app, store, source, args))

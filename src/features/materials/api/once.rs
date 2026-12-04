@@ -2,10 +2,10 @@ use exact_runner::Store;
 use serde_json::Value;
 
 use super::fetchers::Request;
-use crate::app::App;
-use crate::shared::api::errors::ApiFailure;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::app::App;
 use crate::shapes::ContractValue;
+use crate::shared::api::errors::ApiFailure;
 
 type Then = Box<dyn FnOnce(&mut App, &Store, f64, Result<Option<Value>, ApiFailure>) -> Reply + Send>;
 

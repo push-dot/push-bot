@@ -4,11 +4,11 @@ use exact_runner::Store;
 use serde_json::Value;
 
 use super::Auth;
-use crate::app::App;
-use crate::shared::api::errors::network_failure;
-use crate::features::auth::api::*;
-use crate::shared::infra::constants::{NETWORK_ERROR_MESSAGE, PUSH_TOKEN_SECRET};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::app::App;
+use crate::features::auth::api::*;
+use crate::shared::api::errors::network_failure;
+use crate::shared::infra::constants::{NETWORK_ERROR_MESSAGE, PUSH_TOKEN_SECRET};
 use crate::shared::infra::secret::kept;
 
 #[derive(Debug, Default)]

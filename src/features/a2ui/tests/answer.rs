@@ -1,8 +1,8 @@
 use serde_json::Value as Json;
 
 use super::fixtures::{fixture, fixture_of};
-use crate::shared::api::contract::{A2uiAnswerContext, A2uiVersion};
 use crate::features::a2ui::{can_submit, choice_state, find_choice, respond, submit_label, ChoiceInput, ChoiceOutcome, PushChoice, Selection, Surface};
+use crate::shared::api::contract::{A2uiAnswerContext, A2uiVersion};
 
 fn choice_of(surface: &Surface) -> PushChoice {
     find_choice(surface)

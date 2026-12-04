@@ -1,7 +1,7 @@
 use super::schemas::{page as page_of, Page};
-use crate::shared::api::errors::{malformed_failure, ApiFailure};
-use crate::features::applications::constants::PAGE_SIZE;
 use crate::app::flow::{Got, Need, Next};
+use crate::features::applications::constants::PAGE_SIZE;
+use crate::shared::api::errors::{malformed_failure, ApiFailure};
 use crate::shared::infra::http::{envelope, Method, Options};
 
 pub fn fetch(cursor: Option<&str>) -> Next {

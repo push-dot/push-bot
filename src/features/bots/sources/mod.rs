@@ -11,13 +11,10 @@ use super::api::{
     allow_read_files, delete_bot, delete_schedule, delete_site_grant, get_bot, get_bots, get_notifications, get_schedules, patch_bot, patch_schedule_enabled,
     post_bot, post_bot_read, post_link_preview, post_notifications_read, post_schedule, put_reference_consent, search_bots, search_postings,
 };
+use crate::app::flow::{Flow, Reply};
+use crate::app::runtime::Start;
+use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
-use crate::shared::api::contract::read::{self, list};
-use crate::shared::api::contract::{BotColor, BotKind};
-use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
-use crate::shared::utils::links::posting_links;
-use crate::shared::utils::text::{js_trim, keep_hangul_words};
-use crate::shared::utils::time::{Local, Zone};
 use crate::features::auth::failed as data_failed;
 use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS, SCHEDULE};
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
@@ -27,10 +24,13 @@ use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, B
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
 use crate::features::bots::{palette_of, Palette};
 use crate::features::bots::{schedule_body, schedule_row, schedule_save_error, ScheduleDraft};
-use crate::app::flow::{Flow, Reply};
-use crate::app::runtime::Start;
-use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::contract::read::{self, list};
+use crate::shared::api::contract::{BotColor, BotKind};
+use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::utils::links::posting_links;
+use crate::shared::utils::text::{js_trim, keep_hangul_words};
+use crate::shared::utils::time::{Local, Zone};
 
 pub const SOURCES: [&str; 21] = [
     "bots",

@@ -1,7 +1,5 @@
 use exact_runner::Store;
 
-pub use crate::features::terms::documents;
-
 pub const GRANTS: &str = "secret.keep session\nsecret.keep invite\nsecret.keep push-token";
 
 pub fn store(kept: &[(&str, &str)]) -> Store {

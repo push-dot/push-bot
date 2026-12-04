@@ -1,9 +1,9 @@
 use serde_json::{json, Value as Json};
 
-use crate::shared::utils::text::encode_uri_component;
 use crate::app::flow::{api, Next};
-use crate::shared::infra::http::Method;
 use crate::app::steps::Fetch;
+use crate::shared::infra::http::Method;
+use crate::shared::utils::text::encode_uri_component;
 
 pub fn get_profile() -> Fetch {
     Fetch::new(Method::Get, "me/profile")

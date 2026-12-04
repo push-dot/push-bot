@@ -3,10 +3,8 @@ use serde_json::{json, Value};
 
 use super::push_devices::Release;
 use super::Auth;
+use crate::app::flow::{data_of, Flow, Got, Need, Next, PhoneReply, Reply};
 use crate::app::App;
-use crate::shared::utils::constants::LEGAL_VERSION;
-use crate::shared::api::errors::ApiFailure;
-use crate::shared::api::session::session_of;
 use crate::features::auth::api::*;
 use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
 use crate::features::auth::needs_terms;
@@ -14,9 +12,11 @@ use crate::features::auth::{access_of, needs_consent, needs_phone, Access, Acces
 use crate::features::auth::{link_destination, link_path, Destination};
 use crate::features::auth::{map_phone_auth_error, phone_failure_line, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
-use crate::app::flow::{data_of, Flow, Got, Need, Next, PhoneReply, Reply};
 use crate::shared::infra::secret::{kept, Sessions};
+use crate::shared::utils::constants::LEGAL_VERSION;
 
 #[derive(Debug, Default)]
 pub struct Entry {

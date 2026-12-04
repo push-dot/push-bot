@@ -11,7 +11,7 @@
     "test:rust": "bun run xtask test",
     "check": "bun run types && bun run lint && bun run xtask lint && bun run xtask ts-zero --strict && bun run test:rust",
     "tokens:sync": "bun run xtask sync tokens",
-    "test:web": "bun run xtask exact test web app.test.contract src/screens/*/*.test.contract screens/*/*.test.contract components/*/*.test.contract",
+    "test:web": "bun run xtask exact test web app.test.contract src/screens/*/*.test.contract",
     "types:check": "bun run xtask exact contract types --check app.contract"
   },
   "devDependencies": {

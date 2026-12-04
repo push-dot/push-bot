@@ -1,6 +1,6 @@
+use crate::features::bots::{color_of, palette_of, Palette};
 use crate::shared::api::contract::{BotDetail, BotKind};
 use crate::shared::utils::text::keep_hangul_words;
-use crate::features::bots::{color_of, palette_of, Palette};
 
 const PUSH_GREETING: &str = "안녕하세요. Push Bot이에요. 공고 찾기부터 서류, 지원까지 함께 챙길게요. 무엇부터 할까요?";
 

@@ -2,8 +2,8 @@ use exact_runner::Value;
 
 use super::constants::DEFAULT_KIND;
 use super::utils::{documents, legal_subtitle, operator, structure, Document, TermsArticle, TermsBlock};
-use crate::shared::utils::text::keep_hangul_words;
 use crate::shapes::{self, ContractValue};
+use crate::shared::utils::text::keep_hangul_words;
 
 fn whole(text: &str) -> String {
     keep_hangul_words(text)

@@ -1,6 +1,6 @@
+use crate::features::me::*;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::time::Zone;
-use crate::features::me::*;
 
 const CREDIT: f64 = 6000.0;
 const KST: Zone = Zone::new(540);

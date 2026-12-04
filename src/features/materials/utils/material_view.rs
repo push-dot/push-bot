@@ -1,12 +1,14 @@
 use super::links::{host_of, link_label, LinkLabel};
-use crate::shared::api::contract::{BotKind, BotRef, LinkKind, Material, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin};
-use crate::shared::utils::names::{display_name, has_batchim};
-use crate::shared::utils::number::{js_round, to_fixed};
-use crate::shared::utils::time::{clock_text, month_day, Local};
 use crate::features::materials::constants::{
     ALWAYS_OPEN, DELETE_BODY, EMPLOYMENT_LABEL, FACT_ADDED, FACT_ADDRESS, FACT_BOOKMARK, FACT_CAREER, FACT_DEADLINE, FACT_EDITED, FACT_KIND, FACT_LOCATION,
     FACT_MADE_AT, FACT_USED_IN, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
 };
+use crate::shared::api::contract::{
+    BotKind, BotRef, LinkKind, Material, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
+};
+use crate::shared::utils::names::{display_name, has_batchim};
+use crate::shared::utils::number::{js_round, to_fixed};
+use crate::shared::utils::time::{clock_text, month_day, Local};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaterialTab {

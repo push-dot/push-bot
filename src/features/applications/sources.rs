@@ -1,11 +1,11 @@
 use exact_runner::{Store, Value};
 
 use super::api::{fetch, page_from, Page};
-use crate::app::App;
-use crate::shared::utils::links::{jobs_links, posting_links};
-use crate::features::applications::{posting_id_of, row_of, Application};
 use crate::app::flow::{Flow, Got, Next, Reply};
+use crate::app::App;
+use crate::features::applications::{posting_id_of, row_of, Application};
 use crate::shapes::{self, ContractValue};
+use crate::shared::utils::links::{jobs_links, posting_links};
 
 #[derive(Debug, Default)]
 pub struct Feed {

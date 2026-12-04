@@ -3,8 +3,8 @@ use serde_json::{json, Value as Json};
 
 use super::owned::ChatFlow;
 use super::session::{error_of, stop_copy, Outgoing, Pick};
+use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::features::a2ui::{answer_body, approval_path};
 use crate::features::chat::api::transcript;
 use crate::features::chat::api::{
@@ -16,8 +16,8 @@ use crate::features::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
 };
 use crate::features::files::{upload_failure_kind, UploadFailure};
-use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 
 const HTTP_ACCEPTED: u16 = 202;
 const HTTP_NO_CONTENT: u16 = 204;

@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
-use super::constants::REFRESH_LEEWAY_MS;
 use super::errors::{malformed_failure, ApiFailure};
+use crate::shared::utils::constants::REFRESH_LEEWAY_MS;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Session {

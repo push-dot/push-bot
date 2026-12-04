@@ -2,14 +2,14 @@ use std::sync::Arc;
 
 use serde_json::{json, Value as Json};
 
-use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
-use crate::shared::utils::text::keep_hangul_words;
 use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::features::chat::{
     elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits, Mascot,
     RowKind, ServerError, SourceLink, ToolItem, ToolState, READ_OFF_TEXT,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
+use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
+use crate::shared::utils::text::keep_hangul_words;
 
 const AT: &str = "2026-11-25T21:00:00Z";
 
