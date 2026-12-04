@@ -111,7 +111,7 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
         Reply::Agreed { ok, message } => Ok(shapes::AgreeReply { ok, message }.to_value()),
         Reply::SignedOut => Ok(done()),
         Reply::Registered(token) => or_failed(token).map(|token| shapes::PushRegistered { token }.to_value()),
-        Reply::Released(_) | Reply::Granted(_) => Ok(done()),
+        Reply::Released(_) | Reply::Granted(_) | Reply::Settled(_) => Ok(done()),
         Reply::Answer(answer) => or_failed(answer),
     }
 }

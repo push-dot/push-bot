@@ -13,7 +13,9 @@ mock.module('@exact/purchases', () => ({
   consume: async () => {},
 }))
 
-const { fakeBuy } = await import('./purchases-runtime')
+// Its own copy: the fake store queues what these tests buy, and other test files read the shared one.
+const own: string = './purchases-runtime.ts?own'
+const { fakeBuy }: typeof import('./purchases-runtime') = await import(own)
 
 describe('fakeBuy', () => {
   test('refuses on a host with a store, so an iOS build never queues a fake transaction', async () => {
