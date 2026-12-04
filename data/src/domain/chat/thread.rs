@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use serde_json::Value as Json;
 
@@ -79,13 +79,13 @@ pub struct ChatRow {
     pub id: String,
     pub kind: RowKind,
     pub text: String,
-    pub blocks: Rc<Vec<Block>>,
+    pub blocks: Arc<Vec<Block>>,
     pub sources: Vec<SourceLink>,
     pub surface_kind: String,
     pub url: String,
     pub marked: Line,
     pub live: bool,
-    pub card: Vec<Rc<SurfaceView>>,
+    pub card: Vec<Arc<SurfaceView>>,
     pub undo: String,
     pub label: String,
 }
@@ -96,7 +96,7 @@ impl ChatRow {
             id: id.into(),
             kind,
             text: String::new(),
-            blocks: Rc::new(vec![]),
+            blocks: Arc::new(vec![]),
             sources: vec![],
             surface_kind: String::new(),
             url: String::new(),
@@ -175,13 +175,13 @@ impl<T: Clone> Kept<T> {
 #[derive(Clone)]
 struct Answer {
     text: String,
-    blocks: Rc<Vec<Block>>,
+    blocks: Arc<Vec<Block>>,
     plain: String,
 }
 
 thread_local! {
     static ANSWERS: RefCell<Kept<Answer>> = RefCell::new(Kept::new(ANSWERS_KEPT));
-    static CARDS: RefCell<Kept<(String, Rc<SurfaceView>)>> = RefCell::new(Kept::new(CARDS_KEPT));
+    static CARDS: RefCell<Kept<(String, Arc<SurfaceView>)>> = RefCell::new(Kept::new(CARDS_KEPT));
 }
 
 fn drawn_answer(id: &str, text: &str) -> Answer {
@@ -193,14 +193,14 @@ fn drawn_answer(id: &str, text: &str) -> Answer {
                 Answer {
                     text: text.into(),
                     plain: plain_of(&blocks),
-                    blocks: Rc::new(blocks.iter().map(keep_block_words).collect()),
+                    blocks: Arc::new(blocks.iter().map(keep_block_words).collect()),
                 }
             }
         })
     })
 }
 
-fn card_of(surface_id: &str, kind: &str, messages: &str, ctx: &CardContext) -> Rc<SurfaceView> {
+fn card_of(surface_id: &str, kind: &str, messages: &str, ctx: &CardContext) -> Arc<SurfaceView> {
     let input = ViewInput {
         card: CardInput {
             surface_id: surface_id.into(),
@@ -217,7 +217,7 @@ fn card_of(surface_id: &str, kind: &str, messages: &str, ctx: &CardContext) -> R
         kept.borrow_mut()
             .take(surface_id, |hit| match hit {
                 Some(hit) if hit.0 == key => hit,
-                _ => (key.clone(), Rc::new(surface_view(&input))),
+                _ => (key.clone(), Arc::new(surface_view(&input))),
             })
             .1
     })
