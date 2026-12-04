@@ -159,7 +159,7 @@ src/app(App, Flow 실행기)이 기능들을 조합해요
 3. 기능마다 PR 하나: codemod 커밋(`.xtask/restructure/NN_<기능>.txt`) 다음에 손으로 고친 커밋(`mod.rs`, 요청을 `api/` 로, 상수를 `constants.rs` 로). 옛 경로는 같은 PR 에서 없어져요(principle-migrate-callers-then-delete-legacy-apis). 순서: `terms`, `applications`, `files`, `me`+`billing`, `materials`, `bots`, `a2ui`, `auth`, `chat`, 그다음 `shared`(infra·domain·contract).
 4. 강제(PR): `xtask lint structure`, `xtask lint branch`, codemod 와 목록 삭제. 옛 develop 에서 실패하고 이 PR 에서 통과하는 출력을 PR 에 붙여요.
 
-각 PR 의 확인: `bun run check`(types, biome, lint, ts-zero, cargo test), CI `check`·`types`·`linux`·`web`, 옮기기 전후 `cargo test` 수가 같은지(`push-bot-data` 649, 통합 테스트 `native` 7, `send` 2, `time_offset` 2), 화면 테스트 결과가 같은지.
+각 PR 의 확인: `bun run check`(types, biome, lint, ts-zero, cargo test), CI `check`·`types`·`linux`·`web`, 옮기기 전후 `cargo test` 수가 같은지(`push-bot-data` 651, 통합 테스트 `native` 7, `send` 2, `time_offset` 2), 화면 테스트 결과가 같은지.
 
 ## lint 로 지키는 것
 
@@ -184,4 +184,4 @@ develop(`c640ee2`)의 scratch 복사본과 이 worktree 에서 확인했어요.
 - 지원함 화면을 `src/features/applications/components/` 로, `index.contract` 재수출, `src/screens/applications/stack.contract`: `bun run types` 통과, `app.test.contract` 10, 지원함 화면 테스트 10 통과.
 - `assets/` 를 `src/assets/` 로 옮기는 것은 위 "루트에 남는 것" 의 코드 때문에 하지 않았어요.
 - 파일 줄기를 `home` 에서 `applications_home` 으로 바꾸자 생성 Rust 의 `DoneHome` 이 `DoneApplicationsHome` 이 되어 web 빌드가 실패했어요. 그래서 줄기는 `-`→`_` 만 바꿔요.
-- 모든 목록(01~11)을 끝까지 옮긴 트리에서 `bun run check` 통과, `cargo test` 649 + 7 + 2 + 2, `xtask lint structure` 0건. 같은 lint 를 develop 에 돌리면 347건이에요.
+- 모든 목록(01~11)을 끝까지 옮긴 트리에서 `bun run check` 통과, `cargo test` 651 + 7 + 2 + 2, `xtask lint structure` 0건. 같은 lint 를 develop(`7b13226`)에 돌리면 346건이에요. 옮긴 PR 은 #124~#134, 강제는 #135 예요.
