@@ -35,7 +35,11 @@ pub fn hour_label(hour: f64) -> String {
 
 pub fn schedule_timing(cadence: &str, hour: f64, weekday: Option<f64>) -> String {
     if cadence == "WEEKLY" {
-        let day = WEEKDAY_NAMES.get(weekday.unwrap_or(1.0) as usize).copied().unwrap_or("undefined");
+        let day = Some(weekday.unwrap_or(1.0))
+            .filter(|d| d.fract() == 0.0 && *d >= 0.0)
+            .and_then(|d| WEEKDAY_NAMES.get(d as usize))
+            .copied()
+            .unwrap_or("undefined");
         return format!("{WEEKLY}{day}{WEEKDAY}{}", hour_label(hour));
     }
     format!("{} {}", if cadence == "DAILY" { DAILY } else { WEEKDAYS }, hour_label(hour))

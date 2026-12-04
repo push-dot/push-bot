@@ -33,3 +33,4 @@ pub const SHARE_FAILED: &str = "파일을 공유하지 못했어요. 잠시 뒤�
 pub const SHARE_NOT_FINALIZED: &str = "아직 마무리되지 않은 서류라 공유할 수 없어요.";
 pub const OPEN_FAILED: &str = "파일을 열지 못했어요";
 pub const TRY_LATER: &str = "잠시 뒤에 다시 해 주세요.";
+pub const MAX_UPLOAD_NAME_UNITS: usize = 200;

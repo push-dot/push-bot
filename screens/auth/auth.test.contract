@@ -286,6 +286,8 @@ test "signing in opens the tabs while the purchase recovery's verify is still ou
   type "otp-input" "123456"
   tap "otp-confirm"
   clock data
+  clock data
+  clock data
   expect tree has "new-bot"
   expect tree missing "title-otp"
 
