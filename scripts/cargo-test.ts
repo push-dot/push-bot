@@ -4,7 +4,7 @@ import { rustupEnv } from './lib/rustup'
 
 const root = resolve(import.meta.dir, '..')
 const data = resolve(root, 'data')
-const xtask = resolve(root, 'xtask')
+const xtask = resolve(root, '.xtask')
 
 const run = (command: string, args: string[], cwd: string) => spawnSync(command, args, { cwd, stdio: 'inherit', env: rustupEnv() }).status ?? 1
 

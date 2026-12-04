@@ -93,7 +93,7 @@ Exact가 고쳐질 때까지 `BotBubble` 은 블록·되돌리기·출처를 칠
 | `doc-viewer.contract` `ResumePaper` | 불투명 + 그림자 | 0번 자식이 늘 있어 `i ≥ 1` | 가려지지 않아요 |
 | 유리 버튼·컴포저·칩(`backgroundMaterial="glass"`) | 없음(`materialView`) | — | 이 버그는 아니에요 |
 
-`bun run check` 의 `xtask lint`(`xtask/src/lint/late_children.rs`) 가 같은 모양(배경 레이어를 그리는 박스의 첫 자식이 `for`·`if`·`match`)을 찾아 실패시켜요. 한 줄에 쓴 속성만 보고 `class=` 스타일은 보지 않아요(지금 테마의 반경 스타일은 모두 반경 하나예요). 웹 테스트와 `test ios` 스크린샷으로는 이 회귀를 잡을 수 없어서 둔 검사예요.
+`bun run check` 의 `xtask lint`(`.xtask/src/lint/late_children.rs`) 가 같은 모양(배경 레이어를 그리는 박스의 첫 자식이 `for`·`if`·`match`)을 찾아 실패시켜요. 한 줄에 쓴 속성만 보고 `class=` 스타일은 보지 않아요(지금 테마의 반경 스타일은 모두 반경 하나예요). 웹 테스트와 `test ios` 스크린샷으로는 이 회귀를 잡을 수 없어서 둔 검사예요.
 
 ## 다시 돌리는 법
 

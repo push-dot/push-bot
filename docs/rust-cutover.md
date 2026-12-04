@@ -76,7 +76,7 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 
 도구는 둘이다.
 
-- `bun run xtask ts-zero [--list] [--strict]`(Rust, `xtask/src/ts_zero.rs`): `exact.mjs`(Exact의 생성 파일)와 `docs/`(Exact 이슈 재현물)를 뺀 모든 `.ts/.tsx/.mts/.cts/.js/.jsx/.mjs/.cjs`의 파일·줄 수를 센다. `scripts/`도 센다(owner 규칙은 TS 0줄이다). `bun run check`에는 보고 모드로 들어 있고, 3c-6에서 `--strict`(0이 아니면 실패)가 된다. 지운 파일은 세지 않는다.
+- `bun run xtask ts-zero [--list] [--strict]`(Rust, `.xtask/src/ts_zero.rs`): `exact.mjs`(Exact의 생성 파일)와 `docs/`(Exact 이슈 재현물)를 뺀 모든 `.ts/.tsx/.mts/.cts/.js/.jsx/.mjs/.cjs`의 파일·줄 수를 센다. `scripts/`도 센다(owner 규칙은 TS 0줄이다). `bun run check`에는 보고 모드로 들어 있고, 3c-6에서 `--strict`(0이 아니면 실패)가 된다. 지운 파일은 세지 않는다.
 - `bun scripts/cutover.ts [--write]`: 3c-6의 기계적인 부분을 만든다. 기본은 dry run으로 바뀔 것과 손으로 할 목록을 보여 준다. `--write`는 다음 셋 중 하나라도 어긋나면 거절한다. (1) `RUST_SOURCES`가 계약(`app.contract.d.ts`의 `SourceMap`, 지금 113개)의 모든 소스를 덮는지, (2) 옮기기로 한 `scripts/` 파일이 모두 Rust로 옮겨졌는지, (3) 작업 트리가 깨끗한지.
   - 자동: `data/src/lib.rs`의 `cfg` 두 갈래를 지우고 `PREVIEW_SOURCES`를 유일한 `RUST_SOURCES`로, 다른 `data/` 파일의 이름 바꾸기, 앱 TS와 "지움" 표시된 `scripts/` 파일 `git rm`, `package.json`에서 `typecheck`·`test`·`test:preview`·`es-hangul` 제거와 `check`의 `ts-zero` strict 전환.
   - 손(스크립트가 출력한다): `data/build.rs`의 `push_bot_preview`, `PREVIEW_SETTING`·`preview_refusal`, CI `preview` job, `data/src/tests.rs:20`과 `data/src/infra/secret.rs:86`이 `app.ts`를 `include_str!`로 읽어 grants를 대조하는 부분(Rust 기대값으로 바꾼다. `grants`와 `overlay`는 `app.ts`가 아니라 `PushBot`이 답한다), README, `biome.json`·`tsconfig.json`, `bun.lock`.
@@ -84,7 +84,7 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 
 ### scripts/의 TS (36개, 5177줄)
 
-`scripts/`도 TS 0줄에 들어간다. 필요 없는 것은 3c-6에서 지우고, 남길 도구는 `xtask/`(별도 Rust crate, `cargo run --manifest-path xtask/Cargo.toml -- <동사>`)로 옮긴다. Exact가 `push-bot-*` crate가 있는 worktree끼리 target 공유를 거부하므로 xtask crate 이름은 `push-bot-` 접두를 쓰지 않는다. 옮기는 PR은 3c-6 앞에 따로 올린다. 표는 `scripts/cutover.ts`의 `SCRIPT_PLAN`과 같고, `scripts/cutover.test.ts`가 `scripts/`의 모든 파일이 표에 있는지 지킨다.
+`scripts/`도 TS 0줄에 들어간다. 필요 없는 것은 3c-6에서 지우고, 남길 도구는 `.xtask/`(별도 Rust crate, `cargo run --manifest-path .xtask/Cargo.toml -- <동사>`)로 옮긴다. xtask는 보이는 폴더에 두면 Exact가 자기 workspace(`.exact/shells`)에 넣으라고 요구하는데, 그 workspace는 `bun run setup` 뒤에야 생겨서 setup 자체를 xtask로 못 돌린다. 그래서 Exact가 훑지 않는 숨김 폴더 `.xtask/`에 독립 workspace로 둔다. 이름은 `push-bot-` 접두를 쓰지 않는다(target 공유 거부 규칙). 옮기는 PR은 3c-6 앞에 따로 올린다. 표는 `scripts/cutover.ts`의 `SCRIPT_PLAN`과 같고, `scripts/cutover.test.ts`가 `scripts/`의 모든 파일이 표에 있는지 지킨다.
 
 | 파일 | 하는 일 | 처리 | 이유 |
 |---|---|---|---|

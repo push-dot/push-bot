@@ -110,7 +110,7 @@ data/
   files.ts              파일을 exactBodyTo 로 app:/cache/share 에 받기: 아티팩트, 올린 파일, 프로필 PDF, 문서 PDF
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
-scripts/                Exact 고정·갱신, 계약·토큰 동기화, 전환 도구(cutover.ts, docs/rust-cutover.md). `xtask/`(Rust): `bun run xtask ts-zero`가 남은 TS 수를 세고 `bun run xtask lint`가 배경 레이어 아래로 늦게 붙는 자식(docs/exact-issues)과 화면 테스트 settle을 검사해요
+scripts/                Exact 고정·갱신, 계약·토큰 동기화, 전환 도구(cutover.ts, docs/rust-cutover.md). `.xtask/`(Rust): `bun run xtask ts-zero`가 남은 TS 수를 세고 `bun run xtask lint`가 배경 레이어 아래로 늦게 붙는 자식(docs/exact-issues)과 화면 테스트 settle을 검사해요
   parity/               fo-mobile 과 디자인 일치 판정: 코드 값 비교 + 시뮬레이터에서 보이는지 점검 (docs/screens/parity).
                         sources.ts 는 TS 데이터 소스를 가짜 push-be 로 돌려 data/src/<기능>/fixtures/parity 를 써요(TS 를 지울 때 같이 지워요)
 tests/fakes.ts          단위 테스트용 가짜 저장소·서버
