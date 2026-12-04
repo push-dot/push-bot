@@ -25,6 +25,7 @@ fn age(lock: &Path) -> Duration {
 
 fn is_stale(lock: &Path) -> bool {
     match fs::read_to_string(lock.join("pid")) {
+        Ok(pid) if pid.trim().is_empty() => age(lock) > WAIT * 20,
         Ok(pid) => !is_alive(pid.trim()) || age(lock) > STALE,
         Err(_) => age(lock) > WAIT * 20,
     }
@@ -66,6 +67,15 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("pbx-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
+    }
+
+    #[test]
+    fn a_pid_file_still_being_written_is_not_taken_over() {
+        let lock = temp("empty-pid").join(".lock");
+        fs::create_dir_all(&lock).unwrap();
+        fs::write(lock.join("pid"), "").unwrap();
+        assert!(!is_stale(&lock));
+        let _ = fs::remove_dir_all(lock.parent().unwrap());
     }
 
     #[test]
