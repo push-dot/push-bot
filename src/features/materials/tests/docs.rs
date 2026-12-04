@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use serde_json::{json, Value as Json};
 
-use super::kit::{ask, calls, error, fails, json as reply, offline, s, world};
+use crate::app::kit::{ask, calls, error, fails, json as reply, offline, s, world};
 use crate::infra::world::World;
 use crate::shapes;
 
@@ -485,13 +485,13 @@ fn a_doc_view_and_a_file_preview_ask_their_reads_at_once_as_the_typescript_promi
         other => panic!("one batch, not {other:?}"),
     };
     let mut w = world(|_, _, _| offline("x"));
-    let mut doc = super::docs::View::new("document", "d1", "j1");
+    let mut doc = crate::features::materials::sources::docs::View::new("document", "d1", "j1");
     doc.step(&mut w.app, &mut w.store, 0.0, Got::Start);
     assert_eq!(
         paths(doc.step(&mut w.app, &mut w.store, 0.0, response(with_application()))),
         ["documents/d1/versions", "me/profile", "ai/jobs/j1", "applications/a1"]
     );
-    let mut file = super::docs::Paper::new("file", "f1");
+    let mut file = crate::features::materials::sources::docs::Paper::new("file", "f1");
     assert_eq!(
         paths(file.step(&mut w.app, &mut w.store, 0.0, Got::Start)),
         ["sources/f1/profile-draft", "materials/file/f1", "me/profile", "me/links"]

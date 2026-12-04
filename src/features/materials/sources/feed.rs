@@ -2,14 +2,14 @@ use exact_runner::Store;
 use serde_json::Value;
 
 use super::shape::{tab_of, view as shape_view};
-use super::wire::page as page_of;
 use crate::app::App;
 use crate::contract::{MaterialCounts, MaterialsPage};
 use crate::domain::errors::malformed_failure;
 use crate::domain::links::postings_links;
+use crate::features::materials::api::get_materials;
+use crate::features::materials::api::page as page_of;
 use crate::features::materials::{materials_view, merge_pages, AddAction, ListState, MaterialTab};
-use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
-use crate::infra::http::{Method, Options};
+use crate::infra::flow::{data_of, Flow, Got, Next, Reply};
 use crate::shapes::{self, ContractValue};
 
 #[derive(Debug, Default)]
@@ -42,7 +42,7 @@ fn list(tab: &str, q: &str, cursor: Option<&str>) -> Next {
     if let Some(cursor) = cursor {
         query.push(("cursor".into(), cursor.into()));
     }
-    Next::Need(Need::Api(Method::Get, "materials".into(), Options { query, ..Options::default() }))
+    get_materials(query)
 }
 
 fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Option<&MaterialsPage>) -> shapes::MaterialsView {

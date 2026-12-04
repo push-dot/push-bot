@@ -5,10 +5,10 @@ use exact_runner::{Message, Outcome, Request, Value};
 use serde_json::{json, Value as Json};
 
 use super::{shape, start};
+use crate::features::materials::Staged;
 use crate::infra::flow::Reply;
 use crate::infra::runtime::Start;
 use crate::infra::world::{Call, World, BASE, NOW};
-use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
 use crate::testing::reply;
 

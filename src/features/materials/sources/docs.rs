@@ -1,23 +1,24 @@
 use exact_runner::Store;
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use super::constants::{ARCHIVED, REVISION_CONFLICT};
-use super::once::{answer, send, Once};
-use super::reads::{first_version, get, read, Read, Reads};
 use crate::app::App;
+use crate::domain::errors::{ApiFailure, ErrorKind};
+use crate::domain::links::posting_links;
+use crate::domain::number::js_number;
+use crate::domain::text::encode_uri_component;
+use crate::features::applications::application;
+use crate::features::applications::{posting_id_of, source_url_of};
+use crate::features::materials::api::{
+    answer, archive_document, call, first_version, get, get_document, get_source, patch_document_title, patch_source_name, post_base_profile, post_document,
+    post_profile, post_version, read, send, versions_path, Once, Read, Reads,
+};
+use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
 use crate::features::materials::{
     avatar_src, body_of, copy_body, copy_version_body, document_view, file_view, job_settled, job_stopped, job_tenure_line, missing_doc, paper_contact,
     preview_reply, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, PreviewState, ProfileDraftCareer,
     ProfileDraftWire, ProfileLink, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED, SET_BASE_FAILED,
 };
-use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::links::posting_links;
-use crate::domain::number::{js_number, json_number};
-use crate::domain::text::encode_uri_component;
-use crate::features::applications::application;
-use crate::features::applications::{posting_id_of, source_url_of};
-use crate::infra::flow::{api, data_of, Flow, Got, Next, Reply};
-use crate::infra::http::Method;
+use crate::infra::flow::{data_of, Flow, Got, Next, Reply};
 use crate::shapes;
 
 fn enc(id: &str) -> String {
@@ -187,11 +188,11 @@ impl Flow for View {
         match std::mem::replace(&mut self.step, ViewStep::Start) {
             ViewStep::Start if self.kind == "file" => {
                 self.step = ViewStep::File;
-                api(Method::Get, format!("sources/{}", enc(&self.id)), None)
+                get_source(&self.id)
             }
             ViewStep::Start => {
                 self.step = ViewStep::Head;
-                api(Method::Get, format!("documents/{}", enc(&self.id)), None)
+                get_document(&self.id)
             }
             ViewStep::File => match data_of(got) {
                 Ok(source) => view(file_view(&self.id, &text(&source.unwrap_or_default(), "fileName"))),
@@ -206,8 +207,8 @@ impl Flow for View {
                     if text(&doc, "status") == ARCHIVED {
                         return self.missing();
                     }
-                    let id = enc(&self.id);
-                    let mut asks = vec![first_version(format!("documents/{id}/versions")), get("me/profile")];
+                    let _id = enc(&self.id);
+                    let mut asks = vec![first_version(versions_path(&self.id)), get("me/profile")];
                     let job = !self.job_id.is_empty();
                     if job {
                         asks.push(get(format!("ai/jobs/{}", enc(&self.job_id))));
@@ -265,12 +266,7 @@ impl Flow for Name {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         let file = self.kind == "file";
         if got == Got::Start {
-            let path = if file {
-                format!("sources/{}", enc(&self.id))
-            } else {
-                format!("documents/{}", enc(&self.id))
-            };
-            return api(Method::Get, path, None);
+            return if file { get_source(&self.id) } else { get_document(&self.id) };
         }
         match data_of(got) {
             Ok(v) => {
@@ -429,29 +425,17 @@ fn refused(error: &str) -> Next {
 }
 
 pub fn set_base(id: &str) -> Once {
-    super::once::call(
-        Method::Post,
-        format!("documents/{}/base-profile", enc(id)),
-        body_options(json!({})),
-        |app, _, _, got| match got {
-            Ok(_) => {
-                app.library().materials.clear();
-                reply(true, "", "", "")
-            }
-            Err(_) => reply(false, SET_BASE_FAILED, "", ""),
-        },
-    )
-}
-
-fn body_options(body: Value) -> crate::infra::http::Options {
-    crate::infra::http::Options {
-        body: Some(body),
-        ..Default::default()
-    }
+    call(post_base_profile(id), |app, _, _, got| match got {
+        Ok(_) => {
+            app.library().materials.clear();
+            reply(true, "", "", "")
+        }
+        Err(_) => reply(false, SET_BASE_FAILED, "", ""),
+    })
 }
 
 pub fn convert(id: &str) -> Once {
-    send(Method::Post, format!("documents/{}/profile", enc(id)), Some(json!({})), |got| {
+    send(post_profile(id), |got| {
         let made = got.ok().flatten().unwrap_or_default();
         match opt_text(&made, "documentId").filter(|d| !d.is_empty()) {
             Some(document_id) => reply(true, "", document_id, opt_text(&made, "jobId").unwrap_or_default()),
@@ -500,28 +484,24 @@ impl Rename {
     }
 
     fn write(&mut self, revision: f64) -> Next {
-        api(
-            Method::Patch,
-            format!("documents/{}", enc(&self.id)),
-            Some(json!({ "expectedRevision": json_number(revision), "title": self.next })),
-        )
+        patch_document_title(&self.id, revision, &self.next)
     }
 }
 
 impl Flow for Rename {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        let path = |kind: &str| format!("{kind}/{}", enc(&self.id));
+        let _path = |kind: &str| format!("{kind}/{}", enc(&self.id));
         if matches!(self.step, RenameStep::Start) {
             let file = self.kind == "file";
             self.step = if file { RenameStep::Source } else { RenameStep::Head };
-            return api(Method::Get, path(if file { "sources" } else { "documents" }), None);
+            return if file { get_source(&self.id) } else { get_document(&self.id) };
         }
         let result = data_of(got);
         match (&self.step, result) {
             (RenameStep::Source, Ok(source)) => {
                 let file_name = renamed_file_name(&self.next, &text(&source.unwrap_or_default(), "fileName"));
                 self.step = RenameStep::Again;
-                api(Method::Patch, path("sources"), Some(json!({ "fileName": file_name })))
+                patch_source_name(&self.id, &file_name)
             }
             (RenameStep::Head, Ok(doc)) => {
                 let revision = doc.unwrap_or_default().get("revision").and_then(Value::as_f64).unwrap_or(f64::NAN);
@@ -593,25 +573,23 @@ fn copy_version(v: &Value) -> CopyVersion {
 
 impl Flow for Duplicate {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        let id = enc(&self.id);
+        let _id = enc(&self.id);
         match std::mem::replace(&mut self.step, DuplicateStep::Archived) {
             DuplicateStep::Start => {
                 self.step = DuplicateStep::Head;
-                api(Method::Get, format!("documents/{id}"), None)
+                get_document(&self.id)
             }
             DuplicateStep::Head => match data_of(got) {
                 Ok(doc) => {
                     self.step = DuplicateStep::Version(doc.unwrap_or_default());
-                    Reads::new(vec![first_version(format!("documents/{id}/versions"))])
-                        .step(None)
-                        .expect("one read")
+                    Reads::new(vec![first_version(versions_path(&self.id))]).step(None).expect("one read")
                 }
                 Err(_) => refused(DOC_COPY_FAILED),
             },
             DuplicateStep::Version(doc) => match read(got, true) {
                 Ok(version) => {
                     self.step = DuplicateStep::Made(version);
-                    api(Method::Post, "documents", Some(copy_body(&copy_source(&doc))))
+                    post_document(copy_body(&copy_source(&doc)))
                 }
                 Err(_) => refused(DOC_COPY_FAILED),
             },
@@ -623,11 +601,7 @@ impl Flow for Duplicate {
                         Some(version) => {
                             let revision = made.get("revision").and_then(Value::as_f64).unwrap_or(f64::NAN);
                             self.step = DuplicateStep::Copied { id: made_id.clone(), revision };
-                            api(
-                                Method::Post,
-                                format!("documents/{}/versions", enc(&made_id)),
-                                Some(copy_version_body(revision, &copy_version(&version))),
-                            )
+                            post_version(&made_id, copy_version_body(revision, &copy_version(&version)))
                         }
                         None => done(&made_id, ""),
                     }
@@ -638,11 +612,7 @@ impl Flow for Duplicate {
                 Ok(_) => done(&made_id, ""),
                 Err(_) => {
                     self.step = DuplicateStep::Archived;
-                    api(
-                        Method::Post,
-                        format!("documents/{}/archive", enc(&made_id)),
-                        Some(json!({ "expectedRevision": json_number(revision) })),
-                    )
+                    archive_document(&made_id, revision)
                 }
             },
             DuplicateStep::Archived => refused(DOC_COPY_FAILED),

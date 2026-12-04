@@ -1,8 +1,8 @@
 use serde_json::Value as Json;
 
-use super::constants::{CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PRESENT, SKILLS_ALIASES, STOPPED_JOB};
 use crate::domain::number::js_number;
 use crate::domain::text::{is_js_space, js_trim};
+use crate::features::materials::constants::{CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PRESENT, SKILLS_ALIASES, STOPPED_JOB};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProfileCareer {

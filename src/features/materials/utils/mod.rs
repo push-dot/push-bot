@@ -1,9 +1,13 @@
-mod constants;
+mod doc_body;
+mod doc_copy;
+mod doc_preview;
+mod doc_view;
 mod links;
-#[cfg(test)]
-mod tests;
-mod view;
+mod material_view;
 
-pub use constants::{CITED, RESTORE_FAILED};
-pub use links::{full_link_url, host_of, is_web_url, link_draft, link_kind_from_url, LinkDraft};
-pub use view::*;
+pub use doc_body::*;
+pub use doc_copy::*;
+pub use doc_preview::*;
+pub use doc_view::*;
+pub use links::*;
+pub use material_view::*;

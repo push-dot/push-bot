@@ -1,27 +1,21 @@
 use serde_json::{json, Value};
 
-use super::constants::ADD_LINK_FAILED;
-use super::once::{answer, call, now, send, Once};
 use super::shape::{detail as detail_shape, kind_of};
 use super::stage::Staged;
-use super::wire::{bot_ref, detail as detail_of, link_key, link_kind};
-use crate::contract::{BotKind, Material, MaterialKind};
+use crate::contract::{BotKind, Material};
 use crate::domain::bots::palette_of;
-use crate::features::materials;
+use crate::features::materials::api::{answer, call, delete_material, get_bots, get_material, now, post_link, restore_material, send, Once};
+use crate::features::materials::api::{bot_ref, detail as detail_of, link_key, link_kind};
+use crate::features::materials::constants::ADD_LINK_FAILED;
+
 use crate::domain::errors::{malformed_failure, ErrorKind};
 use crate::domain::links::posting_links;
-use crate::features::materials::{delete_copy, detail_view, kind_key, CITED, RESTORE_FAILED};
-use crate::domain::text::encode_uri_component;
+use crate::features::materials::{delete_copy, detail_view, CITED, RESTORE_FAILED};
 use crate::infra::flow::Reply;
-use crate::infra::http::{Method, Options};
 use crate::shapes;
 
 fn refused() -> Once {
     Once::refused(malformed_failure(0))
-}
-
-fn path_of(kind: MaterialKind, id: &str) -> String {
-    format!("materials/{}/{}", kind_key(kind), encode_uri_component(id))
 }
 
 fn reply(ok: bool, error: &str) -> Reply {
@@ -31,7 +25,7 @@ fn reply(ok: bool, error: &str) -> Reply {
 pub fn detail(kind: &str, id: &str) -> Once {
     let Some(kind) = kind_of(kind) else { return refused() };
     let id = id.to_string();
-    call(Method::Get, path_of(kind, &id), Options::default(), move |app, store, now, got| {
+    call(get_material(kind, &id), move |app, store, now, got| {
         let local = app.time_zone(store).at(now);
         let found = got.ok().flatten().as_ref().and_then(detail_of);
         let view = match &found {
@@ -52,7 +46,7 @@ pub fn detail(kind: &str, id: &str) -> Once {
 pub fn remove(kind: &str, id: &str, title: &str) -> Once {
     let Some(kind) = kind_of(kind) else { return refused() };
     let failed = delete_copy(kind, title).failed;
-    send(Method::Delete, path_of(kind, id), None, move |got| match got {
+    send(delete_material(kind, id), move |got| match got {
         Ok(_) => reply(true, ""),
         Err(f) if f.kind == ErrorKind::Conflict => reply(false, CITED),
         Err(_) => reply(false, &failed),
@@ -61,7 +55,7 @@ pub fn remove(kind: &str, id: &str, title: &str) -> Once {
 
 pub fn restore(kind: &str, id: &str) -> Once {
     let Some(kind) = kind_of(kind) else { return refused() };
-    send(Method::Post, format!("{}/restore", path_of(kind, id)), None, |got| match got {
+    send(restore_material(kind, id), |got| match got {
         Ok(_) => reply(true, ""),
         Err(_) => reply(false, RESTORE_FAILED),
     })
@@ -72,7 +66,7 @@ pub fn add_link(url: &str, kind: &str) -> Once {
     if !kind.is_empty() {
         body["kind"] = json!(kind);
     }
-    send(Method::Post, "me/links".into(), Some(body), |got| {
+    send(post_link(body), |got| {
         let ok = got.is_ok();
         answer(shapes::LinkReply {
             ok,
@@ -95,7 +89,7 @@ pub fn link_draft(typed: &str, picked: &str) -> Once {
 }
 
 pub fn title_info(text: &str) -> Once {
-    let info = docs::title_info(text);
+    let info = crate::features::materials::title_info(text);
     now(shapes::TitleInfo {
         count: info.count as f64,
         over: info.over,
@@ -118,7 +112,7 @@ fn choice(bot: &Value) -> Option<shapes::BotChoice> {
 }
 
 pub fn bot_choices() -> Once {
-    send(Method::Get, "bots".into(), None, |got| {
+    send(get_bots(), |got| {
         Reply::Answer(got.map(|bots| {
             let list: Vec<shapes::BotChoice> = bots.as_ref().and_then(Value::as_array).into_iter().flatten().filter_map(choice).collect();
             shapes::ContractValue::to_value(&list)

@@ -1,9 +1,9 @@
 use serde_json::{json, Map, Value as Json};
 
-use super::constants::{COPY_DEFAULT_LANGUAGE, COPY_DEFAULT_TEMPLATE, COPY_SUFFIX, COPY_TITLE_MAX, DOC_TITLE_MAX};
 use crate::domain::names::{display_name, has_batchim};
 use crate::domain::number::json_number;
 use crate::domain::text::is_js_space;
+use crate::features::materials::constants::{COPY_DEFAULT_LANGUAGE, COPY_DEFAULT_TEMPLATE, COPY_SUFFIX, COPY_TITLE_MAX, DOC_TITLE_MAX};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CopySource {

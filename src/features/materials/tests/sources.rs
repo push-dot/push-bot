@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use serde_json::{json, Value as Json};
 
-use super::kit::{ask, calls, error, fails, json as reply, n, offline, s, start, world};
+use crate::app::kit::{ask, calls, error, fails, json as reply, n, offline, s, start, world};
 use crate::domain::errors::ErrorKind;
 use crate::infra::world::World;
 use crate::shapes;
@@ -187,7 +187,7 @@ fn a_read_that_started_before_a_sign_out_asks_again_for_the_next_person() {
     w.app.library().materials.clear();
     held.borrow_mut().clear();
     w.settle();
-    let v: shapes::MaterialsView = super::kit::answer(w.done.remove(&pending).unwrap());
+    let v: shapes::MaterialsView = crate::app::kit::answer(w.done.remove(&pending).unwrap());
     assert_eq!(ids(&v), ["doc-1"]);
     assert_eq!(w.calls.len(), 2);
 }

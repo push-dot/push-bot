@@ -1,3 +1,9 @@
+#[cfg(test)]
+pub mod kit;
+pub mod library;
+#[cfg(test)]
+pub mod parity;
+
 use exact_runner::{Native, Store};
 
 use crate::auth::Auth;
@@ -6,7 +12,7 @@ use crate::chat::Chat;
 use crate::domain::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::features::billing::Billing;
 use crate::infra::expo::Expo;
-use crate::features::materials::Library;
+use library::Library;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
 

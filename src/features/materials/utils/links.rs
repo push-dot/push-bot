@@ -1,6 +1,6 @@
-use super::constants::{BLOG_HINTS, GITHUB_HINT, GITHUB_ORIGIN, HTTPS, JOB_HINTS, LINKEDIN_HOST, PORTFOLIO_HINTS, PROFILE_HOSTS};
 use crate::contract::LinkKind;
 use crate::domain::text::{is_js_space, js_trim};
+use crate::features::materials::constants::{BLOG_HINTS, GITHUB_HINT, GITHUB_ORIGIN, HTTPS, JOB_HINTS, LINKEDIN_HOST, PORTFOLIO_HINTS, PROFILE_HOSTS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkLabel {

@@ -1,10 +1,10 @@
 use exact_runner::Store;
 use serde_json::Value;
 
+use super::fetchers::Request;
 use crate::app::App;
 use crate::domain::errors::ApiFailure;
 use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
-use crate::infra::http::{Method, Options};
 use crate::shapes::ContractValue;
 
 type Then = Box<dyn FnOnce(&mut App, &Store, f64, Result<Option<Value>, ApiFailure>) -> Reply + Send>;
@@ -41,20 +41,15 @@ impl Once {
     }
 }
 
-pub fn call(
-    method: Method,
-    path: String,
-    options: Options,
-    then: impl FnOnce(&mut App, &Store, f64, Result<Option<Value>, ApiFailure>) -> Reply + Send + 'static,
-) -> Once {
+pub fn call((method, path, options): Request, then: impl FnOnce(&mut App, &Store, f64, Result<Option<Value>, ApiFailure>) -> Reply + Send + 'static) -> Once {
     Once {
         ask: Some(Need::Api(method, path, options)),
         then: Some(Box::new(then)),
     }
 }
 
-pub fn send(method: Method, path: String, body: Option<Value>, then: impl FnOnce(Result<Option<Value>, ApiFailure>) -> Reply + Send + 'static) -> Once {
-    call(method, path, Options { body, ..Options::default() }, move |_, _, _, got| then(got))
+pub fn send(request: Request, then: impl FnOnce(Result<Option<Value>, ApiFailure>) -> Reply + Send + 'static) -> Once {
+    call(request, move |_, _, _, got| then(got))
 }
 
 impl Flow for Once {
