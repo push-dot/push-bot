@@ -364,3 +364,17 @@ fn a_copied_link_is_one_web_address() {
     assert_eq!(without_scheme("https://toss.im"), "toss.im");
     assert_eq!(eul_reul("경력, 기술 스택"), "경력, 기술 스택을");
 }
+
+#[test]
+fn a_career_post_sends_no_document_even_when_one_was_picked_before() {
+    let sent = start_of(
+        "post",
+        &QsInput {
+            custom: "이직 회고".into(),
+            document_id: "d1".into(),
+            ..QsInput::default()
+        },
+    )
+    .unwrap();
+    assert_eq!((sent.intent.as_str(), sent.document_id.as_str()), ("career_post", ""));
+}
