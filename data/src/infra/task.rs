@@ -5,7 +5,7 @@ use exact_runner::{Outcome, Request, Response, Store};
 
 use super::expo;
 use super::flow::{Flow, Got, Need, Next, Reply};
-use super::http::{Exchange, Step};
+use super::http::{Exchange, Method, Options, Step};
 use crate::app::App;
 use crate::auth::constants::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
 use crate::auth::refresher::{access_token, Ask, Landed};
@@ -58,11 +58,18 @@ enum Wait {
     All(Vec<Slot>),
 }
 
+struct Serial {
+    calls: VecDeque<(Method, String, Options)>,
+    results: Vec<Result<Response, ApiFailure>>,
+}
+
 pub struct Task {
     id: u64,
     flow: Box<dyn Flow>,
     wait: Wait,
     rest: Option<Rest>,
+    serial: Option<Serial>,
+    one_at_a_time: bool,
 }
 
 impl Task {
@@ -76,6 +83,25 @@ impl Task {
             flow,
             wait: Wait::Idle,
             rest: None,
+            serial: None,
+            one_at_a_time: cfg!(target_arch = "wasm32"),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn one_at_a_time(mut self) -> Task {
+        self.one_at_a_time = true;
+        self
+    }
+
+    fn next_in_serial(&mut self, app: &mut App, store: &mut Store, now: f64) -> Want {
+        let serial = self.serial.as_mut().expect("a serial batch");
+        match serial.calls.pop_front() {
+            Some((method, path, options)) => self.need(app, store, now, Need::Api(method, path, options)),
+            None => {
+                let results = self.serial.take().map(|s| s.results).unwrap_or_default();
+                self.resume(app, store, now, Got::All(results))
+            }
         }
     }
 
@@ -85,6 +111,10 @@ impl Task {
 
     fn resume(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Want {
         self.wait = Wait::Idle;
+        if let (Some(serial), Got::Api(result)) = (self.serial.as_mut(), &got) {
+            serial.results.push(result.clone());
+            return self.next_in_serial(app, store, now);
+        }
         if let (Some(rest), Got::Api(result)) = (self.rest.as_mut(), &got) {
             rest.results[rest.current] = Some(result.clone());
             return self.retry(app, store, now);
@@ -102,6 +132,13 @@ impl Task {
                 let request = exchange.send(&app.auth.base, access_token(store).as_deref());
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
+            }
+            Need::All(calls) if self.one_at_a_time => {
+                self.serial = Some(Serial {
+                    calls: calls.into(),
+                    results: vec![],
+                });
+                self.next_in_serial(app, store, now)
             }
             Need::All(calls) => {
                 let token = access_token(store);
