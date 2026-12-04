@@ -34,6 +34,37 @@ const setup = (route: Route) => {
 const sent = (calls: { method: string; url: string }[]) => calls.map((c) => `${c.method} ${c.url.replace(BASE, '')}`)
 
 describe('bot sources', () => {
+  test('a list answered across a sign-out and sign-in does not count for the new session, so its first failure says so', async () => {
+    let gate: (r: Response) => void = () => {}
+    let step = 0
+    const { sources, services } = setup(() => {
+      step += 1
+      if (step === 1) return json(200, { data: [bot()] })
+      if (step === 2) return new Promise<Response>((resolve) => (gate = resolve))
+      return json(500, { error: { code: 'X', message: 'x' } })
+    })
+    expect(await sources.bots()).toMatchObject({ loaded: true })
+    const late = sources.bots()
+    const session = services.sessions.load()
+    services.sessions.clear()
+    if (session) services.sessions.save(session)
+    gate(json(200, { data: [bot()] }))
+    await late
+    expect(await sources.bots()).toMatchObject({ loaded: false, failed: true })
+  })
+
+  test('a sign-out forgets that a list was shown', async () => {
+    let up = true
+    const { sources, services } = setup(() => (up ? json(200, { data: [bot()] }) : json(500, { error: { code: 'X', message: 'x' } })))
+    expect(await sources.bots()).toMatchObject({ loaded: true })
+    up = false
+    await expect(sources.bots()).rejects.toBeDefined()
+    const session = services.sessions.load()
+    services.sessions.clear()
+    if (session) services.sessions.save(session)
+    expect(await sources.bots()).toMatchObject({ loaded: false, failed: true })
+  })
+
   test('writes send the revision, the muted flag or color, and answer ok', async () => {
     const { sources, calls } = setup(() => json(200, { data: bot() }))
     expect(await sources.patchBot('b1', 3, 'true', '')).toMatchObject({ ok: true })
