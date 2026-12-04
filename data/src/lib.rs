@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod a2ui;
 pub mod app;
 pub mod applications;
