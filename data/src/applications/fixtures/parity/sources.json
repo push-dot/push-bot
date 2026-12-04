@@ -263,5 +263,57 @@
         "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
       }
     ]
+  },
+  {
+    "name": "applications-malformed",
+    "feature": "applications",
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true",
+        "status": 200,
+        "body": {
+          "data": null,
+          "page": {
+            "nextCursor": null,
+            "hasMore": false,
+            "total": 0
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true&cursor=x",
+        "status": 200,
+        "body": {
+          "data": []
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "applications",
+        "args": [0]
+      }
+    ],
+    "now": 1794193200000,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      }
+    ],
+    "answers": [
+      {
+        "error": {
+          "kind": "thrown",
+          "status": 0,
+          "code": ""
+        }
+      }
+    ]
   }
 ]

@@ -42,13 +42,13 @@ pub struct Page {
     pub total: Option<f64>,
 }
 
-pub fn page(body: &Value) -> Page {
-    let list: Vec<Application> = body["data"].as_array().into_iter().flatten().map(application).collect();
-    let info = &body["page"];
+pub fn page(body: &Value) -> Option<Page> {
+    let list: Vec<Application> = body.get("data")?.as_array()?.iter().map(application).collect();
+    let info = body.get("page").filter(|p| p.is_object())?;
     let has_more = info["hasMore"].as_bool().unwrap_or_default();
-    Page {
+    Some(Page {
         items: applied_only(&list),
         next_cursor: if has_more { info["nextCursor"].as_str().map(str::to_string) } else { None },
         total: info["total"].as_f64(),
-    }
+    })
 }

@@ -4,6 +4,7 @@ use super::constants::PAGE_SIZE;
 use super::wire::{page as page_of, Page};
 use crate::app::App;
 use crate::domain::applications::{posting_id_of, row_of, Application};
+use crate::domain::errors::malformed_failure;
 use crate::domain::links::{jobs_links, posting_links};
 use crate::infra::flow::{Flow, Got, Need, Next, Reply};
 use crate::infra::http::{envelope, Method, Options};
@@ -83,7 +84,7 @@ fn fetch(cursor: Option<&str>) -> Next {
 
 fn page_from(got: Got) -> Result<Page, crate::domain::errors::ApiFailure> {
     match got {
-        Got::Api(Ok(response)) => envelope(&response).map(|body| page_of(&body)),
+        Got::Api(Ok(response)) => envelope(&response).and_then(|body| page_of(&body).ok_or_else(|| malformed_failure(response.status))),
         Got::Api(Err(failure)) => Err(failure),
         _ => Ok(Page {
             items: vec![],

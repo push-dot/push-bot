@@ -134,6 +134,32 @@ fn upload(w: &mut World, purpose: &str, name: &str, mime: &str, size: f64) -> sh
     ask(w, "uploadFile", &[s(purpose), s("app:/tmp/picked/1.pdf"), s(name), s(mime), n(size)])
 }
 
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            out.push(u8::from_str_radix(&text[i + 1..i + 3], 16).unwrap());
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap()
+}
+
+#[test]
+fn a_name_past_the_servers_200_characters_goes_up_cut_before_its_extension() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    let long = format!("{}.pdf", "이력서".repeat(80));
+    let up = upload(&mut w, "material", &long, "application/pdf", 3.0);
+    assert_eq!((up.ok, up.name.as_str()), (true, long.as_str()));
+    let sent = percent_decoded(header(&seen.borrow()[0], "X-File-Name").unwrap());
+    assert_eq!((sent.encode_utf16().count(), sent.ends_with(".pdf")), (200, true));
+}
+
 const SIXTEEN_MIB: f64 = 16.0 * 1024.0 * 1024.0;
 
 #[test]
@@ -150,7 +176,7 @@ fn a_file_goes_up_as_its_own_bytes_from_the_picked_path_with_its_type_and_compos
     assert_eq!(header(&r, "Content-Type"), Some("application/pdf"));
     let sent = header(&r, "X-File-Name").unwrap();
     assert!(sent.is_ascii());
-    let decoded = url::form_urlencoded::parse(format!("n={sent}").as_bytes()).next().unwrap().1.into_owned();
+    let decoded = percent_decoded(sent);
     assert_eq!(decoded, "게이트 \"최종\" 이력서.pdf".nfc().collect::<String>());
     assert_eq!(header(&r, "Authorization"), Some("Bearer a"));
 }

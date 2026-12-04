@@ -106,7 +106,10 @@ impl Flow for Load {
             return self.ask(app, store, now, tab);
         }
         let first = match data_of(got) {
-            Ok(v) => page_of(&v.unwrap_or(Value::Null)),
+            Ok(v) => match page_of(&v.unwrap_or(Value::Null)) {
+                Some(page) => page,
+                None => return Next::Done(Reply::Answer(Err(malformed_failure(200)))),
+            },
             Err(failure) => return Next::Done(Reply::Answer(Err(failure))),
         };
         let wanted = key_of(&self.tab, &self.q, self.epoch);
@@ -163,7 +166,10 @@ impl Flow for More {
             return list(&self.tab, &self.q, Some(&cursor));
         }
         let next = match data_of(got) {
-            Ok(v) => page_of(&v.unwrap_or(Value::Null)),
+            Ok(v) => match page_of(&v.unwrap_or(Value::Null)) {
+                Some(page) => page,
+                None => return done(false),
+            },
             Err(_) => return done(false),
         };
         if self.started == (feed.generation, feed.shown) {

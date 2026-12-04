@@ -1,6 +1,7 @@
 use exact_runner::Store;
 use serde_json::{json, Value};
 
+use super::constants::{ARCHIVED, REVISION_CONFLICT};
 use super::once::{answer, send, Once};
 use super::reads::{first_version, get, read, Read, Reads};
 use crate::app::App;
@@ -18,9 +19,6 @@ use crate::domain::text::encode_uri_component;
 use crate::infra::flow::{api, data_of, Flow, Got, Next, Reply};
 use crate::infra::http::Method;
 use crate::shapes;
-
-const ARCHIVED: &str = "ARCHIVED";
-const REVISION_CONFLICT: &str = "REVISION_CONFLICT";
 
 fn enc(id: &str) -> String {
     encode_uri_component(id)

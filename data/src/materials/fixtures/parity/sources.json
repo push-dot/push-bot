@@ -576,6 +576,241 @@
     ]
   },
   {
+    "name": "materials-malformed",
+    "feature": "materials",
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/materials?tab=doc",
+        "status": 200,
+        "body": {
+          "data": {
+            "counts": {
+              "doc": 3,
+              "bookmark": 1,
+              "link": 1
+            },
+            "sections": [
+              {
+                "section": "doc",
+                "items": [
+                  {
+                    "kind": "file",
+                    "id": "f1",
+                    "title": "f1_이력서.pdf",
+                    "mimeType": "application/pdf",
+                    "size": 1234567,
+                    "pageCount": 2,
+                    "origin": "AI",
+                    "createdBy": {
+                      "id": "b1",
+                      "kind": "company",
+                      "displayName": "토스 Bot",
+                      "color": "blue"
+                    },
+                    "updatedAt": "2026-11-08T05:30:00Z"
+                  }
+                ],
+                "nextCursor": "c1"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/materials?tab=doc&cursor=c1",
+        "status": 200,
+        "body": {
+          "data": {}
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/materials?tab=link",
+        "status": 200,
+        "body": {
+          "data": null
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/materials?tab=bookmark",
+        "status": 200,
+        "body": {
+          "data": {
+            "counts": {
+              "doc": 0,
+              "bookmark": 0,
+              "link": 0
+            },
+            "sections": [
+              {
+                "section": "bookmark",
+                "items": null,
+                "nextCursor": null
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "materials",
+        "args": ["doc", "", 1]
+      },
+      {
+        "source": "moreMaterials",
+        "args": ["doc", "", 1]
+      },
+      {
+        "source": "materials",
+        "args": ["doc", "", 1]
+      },
+      {
+        "source": "materials",
+        "args": ["link", "", 1]
+      },
+      {
+        "source": "materials",
+        "args": ["bookmark", "", 1]
+      }
+    ],
+    "now": 1794193200000,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/materials?tab=doc",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      },
+      {
+        "method": "GET",
+        "path": "/materials?tab=doc&cursor=c1",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      },
+      {
+        "method": "GET",
+        "path": "/materials?tab=link",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      },
+      {
+        "method": "GET",
+        "path": "/materials?tab=bookmark",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      }
+    ],
+    "answers": [
+      {
+        "title": "",
+        "body": "",
+        "action": "link",
+        "actionLabel": "",
+        "tab": "doc",
+        "q": "",
+        "appUrl": "",
+        "webUrl": "",
+        "hasMore": true,
+        "rows": [
+          {
+            "key": "doc",
+            "type": "section",
+            "section": "doc",
+            "count": 3,
+            "kind": "file",
+            "id": "",
+            "title": "서류",
+            "sub": "",
+            "askTitle": "",
+            "done": ""
+          },
+          {
+            "key": "file:f1",
+            "type": "material",
+            "section": "doc",
+            "count": 0,
+            "kind": "file",
+            "id": "f1",
+            "title": "f1_이력서",
+            "sub": "11월 8일 · 토스 Bot Bot이 만듦",
+            "askTitle": "‘f1_이력서’를 삭제할까요?",
+            "done": "서류를 삭제했어요"
+          }
+        ],
+        "state": "list"
+      },
+      {
+        "ok": false
+      },
+      {
+        "title": "",
+        "body": "",
+        "action": "link",
+        "actionLabel": "",
+        "tab": "doc",
+        "q": "",
+        "appUrl": "",
+        "webUrl": "",
+        "hasMore": true,
+        "rows": [
+          {
+            "key": "doc",
+            "type": "section",
+            "section": "doc",
+            "count": 3,
+            "kind": "file",
+            "id": "",
+            "title": "서류",
+            "sub": "",
+            "askTitle": "",
+            "done": ""
+          },
+          {
+            "key": "file:f1",
+            "type": "material",
+            "section": "doc",
+            "count": 0,
+            "kind": "file",
+            "id": "f1",
+            "title": "f1_이력서",
+            "sub": "11월 8일 · 토스 Bot Bot이 만듦",
+            "askTitle": "‘f1_이력서’를 삭제할까요?",
+            "done": "서류를 삭제했어요"
+          }
+        ],
+        "state": "list"
+      },
+      {
+        "title": "저장한 링크가 없어요",
+        "body": "GitHub, 블로그, 포트폴리오 주소를 저장해\n두면 Bot이 서류를 고칠 때 참고해요.",
+        "action": "link",
+        "actionLabel": "링크 추가",
+        "tab": "link",
+        "q": "",
+        "appUrl": "",
+        "webUrl": "",
+        "hasMore": false,
+        "rows": [],
+        "state": "empty"
+      },
+      {
+        "error": {
+          "kind": "thrown",
+          "status": 0,
+          "code": ""
+        }
+      }
+    ]
+  },
+  {
     "name": "material-detail",
     "feature": "materials",
     "routes": [

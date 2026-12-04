@@ -114,27 +114,42 @@ pub fn material(v: &Value) -> Option<Material> {
     })
 }
 
-pub fn page(v: &Value) -> MaterialsPage {
-    let counts = &v["counts"];
-    MaterialsPage {
+pub fn page(v: &Value) -> Option<MaterialsPage> {
+    if v.is_null() {
+        return Some(MaterialsPage {
+            counts: MaterialCounts {
+                doc: 0.0,
+                bookmark: 0.0,
+                link: 0.0,
+            },
+            sections: vec![],
+        });
+    }
+    let sections: Vec<&Value> = v.get("sections")?.as_array()?.iter().collect();
+    let counts = v.get("counts").filter(|c| c.is_object());
+    if counts.is_none() && sections.iter().any(|s| s["items"].as_array().is_some_and(|i| !i.is_empty())) {
+        return None;
+    }
+    let counts = counts.unwrap_or(&Value::Null);
+    let mut read = vec![];
+    for s in sections {
+        let items = s.get("items")?.as_array()?;
+        if let Some(section) = s.get("section").and_then(Value::as_str).and_then(section) {
+            read.push(MaterialsSectionPage {
+                section,
+                items: items.iter().filter_map(material).collect(),
+                next_cursor: opt_text(s, "nextCursor"),
+            });
+        }
+    }
+    Some(MaterialsPage {
         counts: MaterialCounts {
             doc: number(counts, "doc"),
             bookmark: number(counts, "bookmark"),
             link: number(counts, "link"),
         },
-        sections: v["sections"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|s| {
-                Some(MaterialsSectionPage {
-                    section: section(s.get("section")?.as_str()?)?,
-                    items: s["items"].as_array().into_iter().flatten().filter_map(material).collect(),
-                    next_cursor: opt_text(s, "nextCursor"),
-                })
-            })
-            .collect(),
-    }
+        sections: read,
+    })
 }
 
 pub fn detail(v: &Value) -> Option<MaterialDetail> {

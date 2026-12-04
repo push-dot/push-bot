@@ -130,6 +130,23 @@ export const scenarios: Scenario[] = [
     ],
   },
   {
+    name: 'materials-malformed',
+    feature: 'materials',
+    routes: [
+      ok('GET', '/materials?tab=doc', page('doc', [file('f1')], 'c1')),
+      { method: 'GET', path: '/materials?tab=doc&cursor=c1', status: 200, body: { data: {} } },
+      { method: 'GET', path: '/materials?tab=link', status: 200, body: { data: null } },
+      ok('GET', '/materials?tab=bookmark', { counts: { doc: 0, bookmark: 0, link: 0 }, sections: [{ section: 'bookmark', items: null, nextCursor: null }] }),
+    ],
+    calls: [
+      call('materials', 'doc', '', 1),
+      call('moreMaterials', 'doc', '', 1),
+      call('materials', 'doc', '', 1),
+      call('materials', 'link', '', 1),
+      call('materials', 'bookmark', '', 1),
+    ],
+  },
+  {
     name: 'material-detail',
     feature: 'materials',
     routes: [
@@ -292,6 +309,15 @@ export const scenarios: Scenario[] = [
       ),
     ],
     calls: [call('applications', 0), call('moreApplications', 0), call('applications', 0), call('moreApplications', 0), call('applications', 1)],
+  },
+  {
+    name: 'applications-malformed',
+    feature: 'applications',
+    routes: [
+      { method: 'GET', path: '/applications?limit=50&applied=true', status: 200, body: { data: null, page: { nextCursor: null, hasMore: false, total: 0 } } },
+      { method: 'GET', path: '/applications?limit=50&applied=true&cursor=x', status: 200, body: { data: [] } },
+    ],
+    calls: [call('applications', 0)],
   },
   {
     name: 'save-files',
