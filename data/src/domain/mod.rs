@@ -1,3 +1,4 @@
+pub mod a2ui;
 pub mod access;
 pub mod applications;
 pub mod bot_access;

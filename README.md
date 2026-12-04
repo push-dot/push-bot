@@ -40,7 +40,7 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 
 | Rust 모듈 | 하는 일 | 모르는 것 |
 |---|---|---|
-| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 서류 보기 `docs/`, 파일 올리기·공유 `files/`, 설정 문구 `settings/`, 파일 이름 규칙 `names.rs`, 에러 분류 `errors.rs`, 세션 읽기·만료 `session.rs`, 입장 `access.rs`·`bot_access.rs`·`consent.rs`, 전화 인증 에러 `phone.rs`, 링크 `routing.rs` | `infra`, Exact 요청 |
+| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 서류 보기 `docs/`, 파일 올리기·공유 `files/`, 설정 문구 `settings/`, 파일 이름 규칙 `names.rs`, Bot 카드 `a2ui/`(프레임 파싱·답·로컬 동작·뷰), 에러 분류 `errors.rs`, 세션 읽기·만료 `session.rs`, 입장 `access.rs`·`bot_access.rs`·`consent.rs`, 전화 인증 에러 `phone.rs`, 링크 `routing.rs` | `infra`, Exact 요청 |
 | `contract/` | push-be 계약 타입(`data/api/contract` 의 Rust 판). domain 과 기능 모듈이 함께 읽어요 | domain 규칙, I/O |
 | `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환, 401이면 갱신 요청 후 한 번 재시도), `envelope.rs` `{data}` 꺼내기, `secret.rs` secret.keep(세션은 로그인·로그아웃마다 세대가 바뀌고, Keychain 이 아직 잠겨 있으면 로그아웃과 구분해 `read` 가 에러를 내요), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
 | `auth/` | 로그인·입장·로그아웃·푸시 기기. `refresher.rs` 토큰 갱신(세대, 단일 비행, 로그아웃 동결), `entry.rs`·`push_devices.rs` 흐름. 흐름마다 `Flow` 상태 기계이고 `task.rs` 의 `Task` 가 요청·갱신 합류·대기를 맡아요. 대기(`Want::Hold`)는 Exact 에 `Dispatch::Held` 로 넘겨 ordered lane 을 차지하지 않게 해요(`auth/world.rs` 의 lane 모델 테스트) | 화면 |
@@ -83,7 +83,7 @@ data/
   src/contract/         push-be 계약 타입(Material, BotRef 등)
   src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), hangul/(한글 검색),
                         time.rs(Zone·Local), number.rs(Math.round·toFixed·Number), materials/, applications/, docs/, files/, settings/, names.rs,
-                        fixtures/(골든 픽스처), errors.rs, session.rs
+                        a2ui/(Bot 카드, 테스트는 domain/a2ui/fixtures 의 JSON 을 그대로 읽어요), fixtures/(골든 픽스처), errors.rs, session.rs
   src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도), envelope.rs, secret.rs, origin.rs, native.rs(모듈 바인딩)
   src/auth/             로그인·세션 흐름(refresher, entry, push_devices, task), world.rs 는 테스트용 스케줄러
   src/terms/            termsDocument 소스

@@ -52,12 +52,29 @@ pub fn keep_parts_whole(parts: &[&str]) -> Vec<String> {
         .collect()
 }
 
+pub fn encode_uri_component(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn joined(parts: &[&str]) -> String {
         parts.join(&WORD_JOINER.to_string())
+    }
+
+    #[test]
+    fn a_uri_component_escapes_all_but_the_unreserved_marks() {
+        assert_eq!(encode_uri_component("a b/c?d=é'(*)~"), "a%20b%2Fc%3Fd%3D%C3%A9'(*)~");
     }
 
     #[test]
