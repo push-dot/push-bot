@@ -77,7 +77,7 @@ domain/a2ui/fixtures/   A2UI 카드 JSON 픽스처(Rust a2ui 테스트와 a2ui-g
 data/
   Cargo.toml, build.rs  Rust data crate push-bot-data (workspace ../.exact/shells). app.json rust.data 가 이 crate 의 PushBot 을 가리켜요
   src/lib.rs            PushBot(DataSource): grants, overlay, RUST_SOURCES(계약의 모든 소스)
-  src/app.rs            App: 소스들이 함께 쓰는 메모리 상태(auth, 기능별 캐시)
+  src/app/mod.rs            App: 소스들이 함께 쓰는 메모리 상태(auth, 기능별 캐시)
   src/contract/         push-be 계약 타입(Material, BotRef 등)
   src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), hangul/(한글 검색),
                         time.rs(Zone·Local), number.rs(Math.round·toFixed·Number), materials/, applications/, docs/, files/, settings/, names.rs,
@@ -122,7 +122,7 @@ data/
 
 ### 공용 라우트: 지원용 프로필 시트
 
-`docToProfile` (`/docs/:id/to-profile`, `screens/materials/doc-to-profile-sheet.contract`)는 서류 보기와 채팅 A2UI 카드의 `convert` 동작이 함께 써요(fo-mobile `docToProfilePath`). `:id` 는 서류(올린 파일) id예요. 만들기에 성공하면 시트를 닫고 `/materials/view/document/<새 문서 id>` 를 열어요. 다른 탭(채팅)에서는 `open(nav, "/docs/<id>/to-profile")` 으로 열어요. 자료함 탭이 선언한 라우트라 `open` 은 그 탭에서 시트를 열어요. 채팅 PR이 `convert` 를 이어 붙일 때 이 라우트를 쓰면 돼요.
+`docToProfile` (`/docs/:id/to-profile`, `src/features/materials/components/doc_to_profile_sheet.contract`)는 서류 보기와 채팅 A2UI 카드의 `convert` 동작이 함께 써요(fo-mobile `docToProfilePath`). `:id` 는 서류(올린 파일) id예요. 만들기에 성공하면 시트를 닫고 `/materials/view/document/<새 문서 id>` 를 열어요. 다른 탭(채팅)에서는 `open(nav, "/docs/<id>/to-profile")` 으로 열어요. 자료함 탭이 선언한 라우트라 `open` 은 그 탭에서 시트를 열어요. 채팅 PR이 `convert` 를 이어 붙일 때 이 라우트를 쓰면 돼요.
 
 ## 스타일 규칙
 

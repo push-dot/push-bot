@@ -5,7 +5,7 @@ use super::owned::{owned, ChatFlow};
 use super::session::{refs_of, Outgoing, Pick};
 use super::thread::{Clear, Grant, PageBack, Paged, Stop, Thread};
 use crate::app::App;
-use crate::materials::MAX_ATTACHMENTS;
+use crate::features::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
 
 type Started = Option<Result<super::owned::Started, DataError>>;

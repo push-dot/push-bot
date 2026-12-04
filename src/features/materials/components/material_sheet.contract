@@ -1,5 +1,5 @@
-use h3, b2, c1, radiusPill, radiusCard from "../../src/theme/tokens.contract"
-use keepWords from "../../src/shared/components/text.contract"
+use h3, b2, c1, radiusPill, radiusCard from "../../../theme/tokens.contract"
+use keepWords from "../../../shared/components/text.contract"
 
 shape Fact
   label: string

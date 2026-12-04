@@ -11,7 +11,7 @@ use crate::domain::chat::{
 };
 use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::features::files::Picked;
-use crate::materials::Staged;
+use crate::features::materials::Staged;
 use crate::shapes;
 
 #[derive(Debug, Clone, PartialEq)]

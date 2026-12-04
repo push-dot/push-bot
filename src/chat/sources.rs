@@ -22,7 +22,7 @@ use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
 use crate::infra::flow::Reply;
 use crate::infra::http::Method;
 use crate::infra::steps::{Fetch, Fetched, Steps};
-use crate::materials::Staged;
+use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
 
 pub const SOURCES: [&str; 37] = [

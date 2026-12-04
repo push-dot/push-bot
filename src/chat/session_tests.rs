@@ -8,7 +8,7 @@ use super::{shape, start};
 use crate::infra::flow::Reply;
 use crate::infra::runtime::Start;
 use crate::infra::world::{Call, World, BASE, NOW};
-use crate::materials::Staged;
+use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
 use crate::testing::reply;
 

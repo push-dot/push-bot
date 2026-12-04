@@ -7,10 +7,10 @@ use super::stage::Staged;
 use super::wire::{bot_ref, detail as detail_of, link_key, link_kind};
 use crate::contract::{BotKind, Material, MaterialKind};
 use crate::domain::bots::palette_of;
-use crate::domain::docs;
+use crate::features::materials;
 use crate::domain::errors::{malformed_failure, ErrorKind};
 use crate::domain::links::posting_links;
-use crate::domain::materials::{delete_copy, detail_view, kind_key, CITED, RESTORE_FAILED};
+use crate::features::materials::{delete_copy, detail_view, kind_key, CITED, RESTORE_FAILED};
 use crate::domain::text::encode_uri_component;
 use crate::infra::flow::Reply;
 use crate::infra::http::{Method, Options};
@@ -82,7 +82,7 @@ pub fn add_link(url: &str, kind: &str) -> Once {
 }
 
 pub fn link_draft(typed: &str, picked: &str) -> Once {
-    let draft = crate::domain::materials::link_draft(typed, link_kind(Some(picked)));
+    let draft = crate::features::materials::link_draft(typed, link_kind(Some(picked)));
     now(shapes::LinkDraft {
         full: draft.full,
         kind: if picked.is_empty() {

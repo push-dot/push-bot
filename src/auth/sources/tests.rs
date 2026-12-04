@@ -41,7 +41,7 @@ fn the_rust_list_names_the_terms_and_every_source() {
     expected.extend(crate::bots::SOURCES);
     expected.extend(crate::features::me::SOURCES);
     expected.extend(crate::features::billing::SOURCES);
-    expected.extend(crate::materials::SOURCES);
+    expected.extend(crate::features::materials::SOURCES);
     expected.extend(crate::features::applications::SOURCES);
     expected.extend(crate::features::files::SOURCES);
     expected.extend(crate::a2ui::SOURCES);

@@ -252,7 +252,7 @@ fn a_cited_material_answers_the_cited_words_and_other_failures_the_delete_copy()
     let r: shapes::ReplyHome = ask(&mut world(|_, _, _| error(500, "X")), "removeMaterial", &[s("file"), s("f1"), s("이력서")]);
     assert_eq!(
         r.error,
-        crate::domain::materials::delete_copy(crate::contract::MaterialKind::File, "이력서").failed
+        crate::features::materials::delete_copy(crate::contract::MaterialKind::File, "이력서").failed
     );
     let r: shapes::ReplyHome = ask(&mut world(|_, _, _| error(500, "X")), "restoreMaterial", &[s("file"), s("f1")]);
     assert_eq!((r.ok, r.error.as_str()), (false, "되돌리지 못했어요"));

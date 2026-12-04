@@ -1,10 +1,4 @@
-use MaterialsHome from "./home.contract"
-use MaterialSheet from "./material-sheet.contract"
-use LinkAddSheet from "./link-add-sheet.contract"
-use DocViewer from "./doc-viewer.contract"
-use DocRenameSheet from "./doc-rename-sheet.contract"
-use DocToProfileSheet from "./doc-to-profile-sheet.contract"
-use SendBotSheet, CreateBotSheet from "./bot-pick-sheet.contract"
+use MaterialsHome, MaterialSheet, LinkAddSheet, DocViewer, DocRenameSheet, DocToProfileSheet, SendBotSheet, CreateBotSheet from "../../features/materials/index.contract"
 
 fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "botPick", "botCreate", "docRename", "docToProfile"].includes(route)
 fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "botPick", "botCreate", "docView", "docRename", "docToProfile"].includes(route)

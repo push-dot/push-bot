@@ -5,7 +5,7 @@ use std::rc::Rc;
 use serde_json::{json, Value as Json};
 
 use crate::infra::world::World;
-use crate::materials::kit::{answer, ask, error, fails, json as reply, n, start, world};
+use crate::app::kit::{answer, ask, error, fails, json as reply, n, start, world};
 use crate::shapes;
 
 fn app(id: &str, stage: &str, applied_at: Option<&str>) -> Json {
@@ -277,5 +277,5 @@ fn a_next_page_that_started_before_clear_is_dropped() {
 
 #[test]
 fn every_applications_source_answers_and_asks_as_the_typescript_one_did() {
-    crate::materials::parity::replay(include_str!("fixtures/parity/sources.json"));
+    crate::app::parity::replay(include_str!("fixtures/parity/sources.json"));
 }

@@ -87,5 +87,5 @@ pub fn replay(fixture: &str) {
 
 #[test]
 fn every_materials_and_docs_source_answers_and_asks_as_the_typescript_one_did() {
-    replay(include_str!("fixtures/parity/sources.json"));
+    replay(include_str!("../features/materials/fixtures/parity/sources.json"));
 }

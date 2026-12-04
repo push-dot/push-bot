@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::contract::{MaterialCounts, MaterialsPage};
 use crate::domain::errors::malformed_failure;
 use crate::domain::links::postings_links;
-use crate::domain::materials::{materials_view, merge_pages, AddAction, ListState, MaterialTab};
+use crate::features::materials::{materials_view, merge_pages, AddAction, ListState, MaterialTab};
 use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::infra::http::{Method, Options};
 use crate::shapes::{self, ContractValue};

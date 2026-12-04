@@ -1,11 +1,11 @@
 use crate::contract::MaterialKind;
-use crate::domain::materials::{kind_key, section_key, AddAction, ListState, MaterialDetailView, MaterialRow, MaterialTab, MaterialsView, RowType};
+use crate::features::materials::{kind_key, section_key, AddAction, ListState, MaterialDetailView, MaterialRow, MaterialTab, MaterialsView, RowType};
 use crate::shapes;
 
 pub fn tab_of(tab: &str) -> Option<MaterialTab> {
     match tab {
         "all" => Some(MaterialTab::All),
-        other => crate::materials::wire::section(other).map(MaterialTab::Section),
+        other => crate::features::materials::section(other).map(MaterialTab::Section),
     }
 }
 

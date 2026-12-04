@@ -192,8 +192,8 @@ fn undo_posts_once_a_409_reads_the_state_again_and_another_failure_keeps_the_but
 #[test]
 fn staged_materials_list_by_kind_and_id_and_one_comes_off_by_its_key() {
     let (mut w, _) = world(|_, _| down());
-    crate::materials::kit::ask::<shapes::StageReply>(&mut w, "stageAttachment", &[s("b1"), s("file"), s("f1"), s("이력서.pdf")]);
-    crate::materials::kit::ask::<shapes::StageReply>(&mut w, "stageAttachment", &[s("b1"), s("link"), s("l1"), s("블로그")]);
+    crate::app::kit::ask::<shapes::StageReply>(&mut w, "stageAttachment", &[s("b1"), s("file"), s("f1"), s("이력서.pdf")]);
+    crate::app::kit::ask::<shapes::StageReply>(&mut w, "stageAttachment", &[s("b1"), s("link"), s("l1"), s("블로그")]);
     let staged: shapes::Staged = ask(&mut w, "chatStaged", &[s("b1"), Value::Number(0.0)]);
     assert_eq!(
         staged.items.iter().map(|i| (i.key.as_str(), i.title.as_str())).collect::<Vec<_>>(),

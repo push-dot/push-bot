@@ -1,4 +1,4 @@
-use h3, b1, b2, c1, radiusPill, radiusXs, radiusSm from "../src/theme/tokens.contract"
+use h3, b1, b2, c1, radiusPill, radiusXs, radiusSm from "../../../theme/tokens.contract"
 
 shape MaterialRow
   key: string

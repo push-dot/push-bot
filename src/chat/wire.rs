@@ -105,7 +105,7 @@ pub fn mention_link(v: &Json) -> Option<MentionLink> {
         id: text(v, "id"),
         title: text(v, "title"),
         url: text(v, "url"),
-        kind: crate::materials::wire::link_kind(v.get("kind").and_then(Json::as_str)).unwrap_or(LinkKind::Other),
+        kind: crate::features::materials::link_kind(v.get("kind").and_then(Json::as_str)).unwrap_or(LinkKind::Other),
     })
 }
 

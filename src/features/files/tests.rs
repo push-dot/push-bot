@@ -7,7 +7,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::sources::base36;
 use crate::infra::world::{signed_in, World, BASE, NOW};
-use crate::materials::kit::{ask, error, json as reply, n, s};
+use crate::app::kit::{ask, error, json as reply, n, s};
 use crate::shapes;
 use crate::testing::header;
 
@@ -213,5 +213,5 @@ fn a_refused_upload_answers_the_words_for_its_status_and_reason() {
 
 #[test]
 fn save_file_answers_and_asks_as_the_typescript_one_did() {
-    crate::materials::parity::replay(include_str!("fixtures/parity/sources.json"));
+    crate::app::parity::replay(include_str!("fixtures/parity/sources.json"));
 }
