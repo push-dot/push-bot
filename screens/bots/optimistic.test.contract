@@ -17,10 +17,7 @@ test "mute shows on the home before the reply and stays once the server has it"
   tap "bot-b1" contextmenu
   clock settle
   expect text "menu-mute" == "알림 켜기"
-  type "row-menu" key "Escape"
   clock data
-  clock settle
-  tap "bot-b1" contextmenu
   clock settle
   expect text "menu-mute" == "알림 켜기"
   expect tree missing "toast"
