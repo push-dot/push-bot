@@ -186,7 +186,7 @@ PUSH_BOT_API_ORIGIN=http://127.0.0.1:4799 bun exact.mjs ios --run
 export PATH=~/.cargo/bin:~/.bun-1.4.2/bin:$PATH
 bun run setup && bun .exact/checkout/scripts/exact.mjs setup
 bun .exact/checkout/scripts/exact.mjs setup --check --platform ios
-bun scripts/exact.ts ios --run                                 # staging (G3, G5, G6, G7)
+bun run xtask exact ios --run                                 # staging (G3, G5, G6, G7)
 bun scripts/gate/stream-proxy.ts &                             # G1, G2, G8
 PUSH_BOT_API_ORIGIN=http://127.0.0.1:4799 bun exact.mjs ios --run
 ```

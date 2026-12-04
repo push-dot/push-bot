@@ -1,0 +1,169 @@
+use std::collections::HashMap;
+use std::env;
+use std::path::{Path, PathBuf};
+
+pub const HINT: &str = "No rustup found. Exact builds with the toolchain its rust-toolchain.toml pins, which only rustup's cargo selects (a Homebrew cargo fails with \"the `-Z` flag is only accepted on the nightly channel\"). Install rustup (https://rustup.rs), or set CARGO_HOME to its directory.";
+
+pub type Env = HashMap<String, String>;
+
+fn which(name: &str, path: &str) -> Option<PathBuf> {
+    env::split_paths(path)
+        .map(|dir| dir.join(name))
+        .find(|file| file.exists())
+}
+
+#[cfg(unix)]
+pub fn is_proxy(dir: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (dir.join("cargo").metadata(), dir.join("rustup").metadata()) {
+        (Ok(cargo), Ok(rustup)) => cargo.ino() == rustup.ino() && cargo.dev() == rustup.dev(),
+        _ => false,
+    }
+}
+
+#[cfg(not(unix))]
+pub fn is_proxy(dir: &Path) -> bool {
+    dir.join("cargo").exists() && dir.join("rustup").exists()
+}
+
+fn home_of(env: &Env) -> PathBuf {
+    let home = env
+        .get("HOME")
+        .filter(|v| !v.is_empty())
+        .or_else(|| env.get("USERPROFILE").filter(|v| !v.is_empty()));
+    let base = home
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(PathBuf::from))
+        .unwrap_or_default();
+    base.join(".cargo")
+}
+
+pub fn rustup_bin(
+    env: &Env,
+    exists: &dyn Fn(&Path) -> bool,
+    proxy: &dyn Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    let cargo_home = env
+        .get("CARGO_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_of(env));
+    let on_path = which("rustup", env.get("PATH").map(String::as_str).unwrap_or(""));
+    let mut dirs = vec![cargo_home.join("bin")];
+    dirs.extend(on_path.and_then(|p| p.parent().map(Path::to_path_buf)));
+    dirs.into_iter()
+        .find(|dir| exists(&dir.join("rustup")) && exists(&dir.join("cargo")) && proxy(dir))
+}
+
+pub fn rustup_env(
+    env: &Env,
+    exists: &dyn Fn(&Path) -> bool,
+    proxy: &dyn Fn(&Path) -> bool,
+) -> Result<Env, String> {
+    let dir = rustup_bin(env, exists, proxy).ok_or_else(|| HINT.to_string())?;
+    let rest = env.get("PATH").cloned().unwrap_or_default();
+    let tail = rest
+        .split(delimiter())
+        .filter(|entry| !entry.is_empty() && Path::new(entry) != dir);
+    let path = std::iter::once(dir.to_string_lossy().into_owned())
+        .chain(tail.map(String::from))
+        .collect::<Vec<_>>()
+        .join(&delimiter().to_string());
+    let mut out = env.clone();
+    out.insert("PATH".into(), path);
+    Ok(out)
+}
+
+fn delimiter() -> char {
+    if cfg!(windows) {
+        ';'
+    } else {
+        ':'
+    }
+}
+
+pub fn process_env() -> Env {
+    env::vars().collect()
+}
+
+pub fn real_rustup_env() -> Result<Env, String> {
+    rustup_env(&process_env(), &|p| p.exists(), &is_proxy)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    fn env_of(pairs: &[(&str, &str)]) -> Env {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    fn present(files: &[&str]) -> impl Fn(&Path) -> bool {
+        let set: HashSet<String> = files.iter().map(|f| f.to_string()).collect();
+        move |p: &Path| set.contains(p.to_str().unwrap())
+    }
+
+    #[test]
+    fn rustups_cargo_goes_first_on_path_ahead_of_a_homebrew_cargo_in_either_order() {
+        let exists = present(&[
+            "/h/.cargo/bin/rustup",
+            "/h/.cargo/bin/cargo",
+            "/opt/homebrew/bin/cargo",
+        ]);
+        for path in [
+            "/opt/homebrew/bin:/h/.cargo/bin:/usr/bin",
+            "/h/.cargo/bin:/opt/homebrew/bin:/usr/bin",
+            "/opt/homebrew/bin:/usr/bin",
+        ] {
+            let got = rustup_env(&env_of(&[("HOME", "/h"), ("PATH", path)]), &exists, &|_| {
+                true
+            })
+            .unwrap();
+            let want: Vec<&str> = std::iter::once("/h/.cargo/bin")
+                .chain(path.split(':').filter(|d| *d != "/h/.cargo/bin"))
+                .collect();
+            assert_eq!(got["PATH"].split(':').collect::<Vec<_>>(), want);
+        }
+        let got = rustup_env(
+            &env_of(&[
+                ("HOME", "/x"),
+                ("CARGO_HOME", "/h/.cargo"),
+                ("PATH", "/usr/bin"),
+            ]),
+            &exists,
+            &|_| true,
+        )
+        .unwrap();
+        assert_eq!(got["PATH"], "/h/.cargo/bin:/usr/bin");
+    }
+
+    #[test]
+    fn without_rustup_the_build_stops_with_the_install_hint() {
+        let exists = present(&["/opt/homebrew/bin/cargo"]);
+        assert_eq!(
+            rustup_env(
+                &env_of(&[("HOME", "/h"), ("PATH", "/opt/homebrew/bin")]),
+                &exists,
+                &|_| true
+            ),
+            Err(HINT.to_string())
+        );
+    }
+
+    #[test]
+    fn a_rustup_next_to_a_different_cargo_is_not_taken_for_the_proxy() {
+        let exists = |_: &Path| true;
+        assert_eq!(
+            rustup_env(
+                &env_of(&[("HOME", "/h"), ("PATH", "/opt/homebrew/bin")]),
+                &exists,
+                &|_| false
+            ),
+            Err(HINT.to_string())
+        );
+    }
+}

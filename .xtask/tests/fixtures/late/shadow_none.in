@@ -1,0 +1,5 @@
+component B
+  view
+    column background-color="push.card" box-shadow="none"
+      for b in bs key=b.id
+        text b.t

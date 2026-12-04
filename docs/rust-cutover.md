@@ -92,7 +92,7 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 
 도구는 둘이다.
 
-- `bun scripts/ts-zero.ts [--list] [--strict]`: `exact.mjs`(Exact의 생성 파일)와 `docs/`(Exact 이슈 재현물)를 뺀 모든 `.ts/.tsx/.mts/.cts/.js/.jsx/.mjs/.cjs`의 파일·줄 수를 센다. `scripts/`도 센다(owner 규칙은 TS 0줄이다). `bun run check`에는 보고 모드로 들어 있고, 3c-6에서 `--strict`(0이 아니면 실패)가 된다. 지운 파일은 세지 않는다.
+- `bun run xtask ts-zero [--list] [--strict]`(Rust, `.xtask/src/ts_zero.rs`): `exact.mjs`(Exact의 생성 파일)와 `docs/`(Exact 이슈 재현물)를 뺀 모든 `.ts/.tsx/.mts/.cts/.js/.jsx/.mjs/.cjs`의 파일·줄 수를 센다. `scripts/`도 센다(owner 규칙은 TS 0줄이다). `bun run check`에는 보고 모드로 들어 있고, 3c-6에서 `--strict`(0이 아니면 실패)가 된다. 지운 파일은 세지 않는다.
 - `bun scripts/cutover.ts [--write]`: 3c-6의 기계적인 부분을 만든다. 기본은 dry run으로 바뀔 것과 손으로 할 목록을 보여 준다. `--write`는 다음 셋 중 하나라도 어긋나면 거절한다. (1) `RUST_SOURCES`가 계약(`app.contract.d.ts`의 `SourceMap`, 지금 113개)의 모든 소스를 덮는지, (2) 옮기기로 한 `scripts/` 파일이 모두 Rust로 옮겨졌는지, (3) 작업 트리가 깨끗한지.
   - 자동: `data/src/lib.rs`의 `cfg` 두 갈래를 지우고 `PREVIEW_SOURCES`를 유일한 `RUST_SOURCES`로, 다른 `data/` 파일의 이름 바꾸기, 앱 TS와 "지움" 표시된 `scripts/` 파일 `git rm`, `package.json`에서 `typecheck`·`test`·`test:preview`·`es-hangul` 제거와 `check`의 `ts-zero` strict 전환.
   - 손(스크립트가 출력한다): `data/build.rs`의 `push_bot_preview`, `PREVIEW_SETTING`·`preview_refusal`, CI `preview` job, `data/src/tests.rs:20`과 `data/src/infra/secret.rs:86`이 `app.ts`를 `include_str!`로 읽어 grants를 대조하는 부분(Rust 기대값으로 바꾼다. `grants`와 `overlay`는 `app.ts`가 아니라 `PushBot`이 답한다), README, `biome.json`·`tsconfig.json`, `bun.lock`.
@@ -100,24 +100,23 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 
 ### scripts/의 TS (36개, 5177줄)
 
-`scripts/`도 TS 0줄에 들어간다. 필요 없는 것은 3c-6에서 지우고, 남길 도구는 `xtask/`(별도 Rust crate, `cargo run --manifest-path xtask/Cargo.toml -- <동사>`)로 옮긴다. Exact가 `push-bot-*` crate가 있는 worktree끼리 target 공유를 거부하므로 xtask crate 이름은 `push-bot-` 접두를 쓰지 않는다. 옮기는 PR은 3c-6 앞에 따로 올린다. 표는 `scripts/cutover.ts`의 `SCRIPT_PLAN`과 같고, `scripts/cutover.test.ts`가 `scripts/`의 모든 파일이 표에 있는지 지킨다.
+`scripts/`도 TS 0줄에 들어간다. 필요 없는 것은 3c-6에서 지우고, 남길 도구는 `.xtask/`(별도 Rust crate, `cargo run --manifest-path .xtask/Cargo.toml -- <동사>`)로 옮긴다. xtask는 보이는 폴더에 두면 Exact가 자기 workspace(`.exact/shells`)에 넣으라고 요구하는데, 그 workspace는 `bun run setup` 뒤에야 생겨서 setup 자체를 xtask로 못 돌린다. 그래서 Exact가 훑지 않는 숨김 폴더 `.xtask/`에 독립 workspace로 둔다. 이름은 `push-bot-` 접두를 쓰지 않는다(target 공유 거부 규칙). 옮기는 PR은 3c-6 앞에 따로 올린다. 표는 `scripts/cutover.ts`의 `SCRIPT_PLAN`과 같고, `scripts/cutover.test.ts`가 `scripts/`의 모든 파일이 표에 있는지 지킨다.
 
 | 파일 | 하는 일 | 처리 | 이유 |
 |---|---|---|---|
-| `parity/*` 13개(run, capture, code, compare, fo, pb, report, scan, screens, sign-in, sources, 테스트 2) | fo-mobile과 Contract 값 대조, TS 소스 응답 기록 | 3c-6에서 지움 | 기록기가 지워지는 TS(`data/`, `domain/`)를 가져온다. 3c-6 직전에 마지막 기록을 `tests/parity` 픽스처로 남긴다 |
+| `parity/*` 13개(run, capture, code, compare, fo, pb, report, scan, screens, sign-in, sources, 테스트 2) | fo-mobile과 Contract 값 대조, TS 소스 응답 기록 | 3c-6에서 지움 | 기록기가 지워지는 TS(`data/`, `domain/`)를 가져온다. 3c-6 직전에 마지막 기록을 `data/src/<기능>/fixtures/parity` 픽스처로 남긴다 |
 | `smoke/*` 2개 | 로컬 push-be에 TS 데이터 계층으로 부르는 스모크 | 3c-6에서 지움 | TS 데이터 계층 전용. 같은 순서의 실서버 스모크가 필요하면 Rust 통합 테스트로 새로 쓴다 |
 | `typecheck.ts` | TS 타입 검사 | 3c-6에서 지움 | 검사할 TS가 없다 |
 | `scripts.test.ts` | 아래 도구들의 단위 테스트 모음 | 3c-6에서 지움 | 각 도구를 옮길 때 그 테스트를 Rust 테스트로 같이 옮긴다 |
 | `sync-contract.ts` | push-fe API 타입을 `data/api/contract/*.ts`로 복사 | 3c-6에서 지움 | 복사 대상이 TS 폴더다. Rust 계약 타입(`data/src/contract/`)은 직접 고친다 |
 | `cutover.ts`, `cutover.test.ts` | 이 전환 도구 | 3c-6에서 지움 | 한 번 쓰고 끝난다. `--write`가 자기 자신도 지운다 |
 | `exact-checkout.ts` | `setup`·`preinstall`: Exact 체크아웃 고정 | xtask `setup`으로 | `bun run setup`의 핵심 |
-| `exact.ts`, `lib/rustup.ts`, `lib/api-origin.ts`(+테스트) | `exact.mjs`를 rustup PATH와 스테이징 주소로 감싼다 | xtask `exact`로 | 모든 Exact 명령(`types`, `test:web`)이 지난다 |
-| `cargo-test.ts` | `exact.mjs lock`, `cargo fmt --check`, `cargo test` | xtask `test`로 | `check`의 마지막 단계 |
+| ~~`exact.ts`, `lib/api-origin.ts`(+테스트)~~ | `exact.mjs`를 rustup PATH와 스테이징 주소로 감싼다 | 옮김: xtask `exact`(`lib/rustup.ts`는 `exact-checkout.ts`가 쓰는 동안 남는다) | 모든 Exact 명령(`types`, `test:web`)이 지난다 |
+| ~~`cargo-test.ts`~~ | `exact.mjs lock`, `cargo fmt --check`, `cargo test` | 옮김: xtask `test` | `check`의 마지막 단계 |
 | `a2ui-gen.ts`(+테스트) | A2UI 레벨 Contract와 렌더 테스트 생성 | xtask `a2ui-gen`으로 | `domain/a2ui`(TS)를 읽는다. 3c-6 전에 Rust `domain::a2ui`를 읽도록 바꿔야 한다 |
-| `check-late-children.ts`, `settle-lint.ts`(+테스트) | `.contract`·`.test.contract` 정적 검사 | xtask `lint`로 | 읽는 것이 Contract 파일이라 언어만 바꾸면 된다 |
+| ~~`check-late-children.ts`, `settle-lint.ts`(+테스트)~~ | `.contract`·`.test.contract` 정적 검사 | 옮김: xtask `lint`(#95) | 읽는 것이 Contract 파일이라 언어만 바꾸면 된다 |
 | `sync-tokens.ts`, `sync-legal.ts`, `lib/upstream.ts` | push-fe에서 토큰·약관 가져오기 | xtask `sync`로 | `app.forma`·`documents.json`을 만든다 |
-| `ts-zero.ts` | 이 검사 | xtask `ts-zero`로 | 3c-6의 `--strict`는 Rust 쪽이 돈다 |
-| `gate/stream-proxy.ts` | iOS 게이트용 가짜 chat 스트림 서버 | xtask `gate-proxy`로 | `docs/release/ios-gate.md`가 쓴다. 3c-6 뒤에 옮겨도 되므로, 그때까지 이 파일 하나는 strict를 막는다 |
+| `gate/stream-proxy.ts` | iOS 게이트용 가짜 chat 스트림 서버 | xtask `gate-proxy`로 | `docs/release/ios-gate.md`가 쓴다. 3c-6의 `--write`는 이 파일이 남아 있으면 거절하므로 3c-6 전에 옮긴다(또는 표에서 `delete`로 바꿔 iOS 게이트 문서에서 뺀다) |
 
 이 표대로 하면 `scripts/`에 TS가 남는 동안 `ts-zero --strict`는 실패한다. 3c-6의 `--write`는 옮겨야 할 파일이 남아 있으면 거절하므로 순서가 지켜진다. 옮기는 PR을 먼저 올리고 3c-6을 마지막에 올린다.
 
@@ -125,7 +124,7 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 
 앞 단계가 막히면 다음으로 가지 마라. 1~4는 3c-6을 올리기 전에 `RUST_SOURCES = 전부`인 브랜치에서 한 번 먼저 돈다.
 
-1. **TS 0줄**: `bun scripts/ts-zero.ts --strict`(또는 xtask 판)가 0으로 끝난다.
+1. **TS 0줄**: `bun run xtask ts-zero --strict`가 0으로 끝난다.
 2. **로컬 검사**: `bun run check`(cargo fmt·cargo test 포함), `bun run types:check`.
 3. **parity 전부**: 지우기 전에 `bun run parity`로 TS와 Rust가 같은 입력에 같은 답을 내는 픽스처를 모두 통과시키고 마지막으로 기록한다. 업로드만 픽스처가 없다(multipart와 raw body 차이, 위 시점 절).
 4. **화면 테스트 전체**: `bun run test:web`. 기준 호스트는 네이티브다. 이는 #83(linux 호스트 CI `linux` job)이 머지된 뒤에 성립한다. 웹 JS 호스트는 continuation·시계가 없어 로그인 갱신 대기, 로그아웃, 푸시 등록, 구매 정산을 검증하지 못한다(위 표).

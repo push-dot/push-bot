@@ -1,0 +1,3 @@
+test "t"
+  tap "bot-b1" contextmenu
+  tap "menu-profile"
