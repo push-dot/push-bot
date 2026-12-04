@@ -14,6 +14,18 @@ use crate::domain::quick_start::{MentionGroup, QsData};
 
 pub use sources::{shape, start, SOURCES};
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum Copied {
+    Reading(u64),
+    Read(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Mentionable {
+    Reading { at: f64, id: u64 },
+    Ready { at: f64, groups: Vec<MentionGroup> },
+}
+
 #[derive(Debug, Default)]
 pub struct Chat {
     sign_in: u64,
@@ -21,9 +33,10 @@ pub struct Chat {
     changing: HashMap<String, String>,
     refused_at: HashMap<String, BillingLike>,
     drafts: HashMap<String, Vec<String>>,
-    copied: HashMap<String, String>,
+    copied: HashMap<String, Copied>,
     quick: HashMap<String, QsData>,
-    mentions: Option<(f64, Vec<MentionGroup>)>,
+    mentions: Option<Mentionable>,
+    reads: u64,
 }
 
 impl Chat {

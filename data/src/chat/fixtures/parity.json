@@ -1279,6 +1279,517 @@
     }
   },
   {
+    "name": "chat-clipboard",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "clipboard": "  https://toss.im/jobs/1  ",
+    "routes": [],
+    "calls": [
+      {
+        "source": "chatCopiedLink",
+        "args": ["b1"]
+      },
+      {
+        "source": "chatReadClipboard",
+        "args": ["b1", "link"]
+      },
+      {
+        "source": "chatCopiedLink",
+        "args": ["b1"]
+      },
+      {
+        "source": "chatReadClipboard",
+        "args": ["b1", "gap"]
+      },
+      {
+        "source": "chatCopiedLink",
+        "args": ["b1"]
+      }
+    ],
+    "requests": [],
+    "answers": [
+      {
+        "url": "",
+        "label": ""
+      },
+      {
+        "ok": true
+      },
+      {
+        "url": "https://toss.im/jobs/1",
+        "label": "toss.im/jobs/1"
+      },
+      {
+        "ok": true
+      },
+      {
+        "url": "",
+        "label": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "chat-mentions-cache",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/bookmarks?limit=20",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "p1",
+              "company": "토스",
+              "title": "백엔드 엔지니어",
+              "location": "서울",
+              "careerMin": 3,
+              "careerMax": 5,
+              "deadline": "2026-12-10"
+            }
+          ],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/sources?kind=UPLOAD&limit=100",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "d1",
+              "fileName": "이력서.pdf",
+              "size": 123456,
+              "createdAt": "2026-12-01T09:00:00+09:00",
+              "origin": "UPLOAD"
+            }
+          ],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/links?limit=100",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "l1",
+              "title": "깃허브",
+              "url": "https://github.com/seojun",
+              "kind": "github"
+            }
+          ],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "chatMentions",
+        "args": ["@"]
+      },
+      {
+        "source": "@advance",
+        "args": [30000]
+      },
+      {
+        "source": "chatMentions",
+        "args": ["@토"]
+      },
+      {
+        "source": "@advance",
+        "args": [1]
+      },
+      {
+        "source": "chatMentions",
+        "args": ["@"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/bookmarks?limit=20",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/sources?kind=UPLOAD&limit=100",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/links?limit=100",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bookmarks?limit=20",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/sources?kind=UPLOAD&limit=100",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/links?limit=100",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "open": true,
+        "empty": "",
+        "groups": [
+          {
+            "title": "북마크 공고",
+            "items": [
+              {
+                "id": "p1",
+                "kind": "posting",
+                "title": "백엔드 엔지니어",
+                "sub": "토스 · 서울",
+                "mark": "토",
+                "color": "#1864AB"
+              }
+            ]
+          },
+          {
+            "title": "마이 › 서류",
+            "items": [
+              {
+                "id": "d1",
+                "kind": "file",
+                "title": "이력서",
+                "sub": "12월 1일 · 123KB",
+                "mark": "",
+                "color": ""
+              }
+            ]
+          },
+          {
+            "title": "내 링크",
+            "items": [
+              {
+                "id": "l1",
+                "kind": "link",
+                "title": "깃허브",
+                "sub": "GitHub · github.com/seojun",
+                "mark": "",
+                "color": ""
+              }
+            ]
+          }
+        ],
+        "firstId": ""
+      },
+      {
+        "open": true,
+        "empty": "",
+        "groups": [
+          {
+            "title": "북마크 공고",
+            "items": [
+              {
+                "id": "p1",
+                "kind": "posting",
+                "title": "백엔드 엔지니어",
+                "sub": "토스 · 서울",
+                "mark": "토",
+                "color": "#1864AB"
+              }
+            ]
+          }
+        ],
+        "firstId": "p1"
+      },
+      {
+        "open": true,
+        "empty": "",
+        "groups": [
+          {
+            "title": "북마크 공고",
+            "items": [
+              {
+                "id": "p1",
+                "kind": "posting",
+                "title": "백엔드 엔지니어",
+                "sub": "토스 · 서울",
+                "mark": "토",
+                "color": "#1864AB"
+              }
+            ]
+          },
+          {
+            "title": "마이 › 서류",
+            "items": [
+              {
+                "id": "d1",
+                "kind": "file",
+                "title": "이력서",
+                "sub": "12월 1일 · 123KB",
+                "mark": "",
+                "color": ""
+              }
+            ]
+          },
+          {
+            "title": "내 링크",
+            "items": [
+              {
+                "id": "l1",
+                "kind": "link",
+                "title": "깃허브",
+                "sub": "GitHub · github.com/seojun",
+                "mark": "",
+                "color": ""
+              }
+            ]
+          }
+        ],
+        "firstId": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "chat-account-switch",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "referenceData": true,
+            "updatedAt": null,
+            "terms": null
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/bookmarks?limit=20",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "p1",
+              "company": "토스",
+              "title": "백엔드 엔지니어",
+              "location": "서울",
+              "careerMin": 3,
+              "careerMax": 5,
+              "deadline": "2026-12-10"
+            }
+          ],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/sources?kind=UPLOAD&limit=100",
+        "status": 200,
+        "body": {
+          "data": [],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/links?limit=100",
+        "status": 200,
+        "body": {
+          "data": [],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "chatConsent",
+        "args": ["b1", 0]
+      },
+      {
+        "source": "chatDraftAdd",
+        "args": ["b1", "첫째 자료"]
+      },
+      {
+        "source": "chatOpenReview",
+        "args": [
+          "b1",
+          [
+            {
+              "sign": "+",
+              "text": "## 경력"
+            }
+          ]
+        ]
+      },
+      {
+        "source": "chatMentions",
+        "args": ["@"]
+      },
+      {
+        "source": "@clearSession",
+        "args": []
+      },
+      {
+        "source": "chatDraftTake",
+        "args": ["b1", ""]
+      },
+      {
+        "source": "chatReview",
+        "args": ["b1"]
+      },
+      {
+        "source": "chatMentions",
+        "args": ["@"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bookmarks?limit=20",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/sources?kind=UPLOAD&limit=100",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/links?limit=100",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bookmarks?limit=20",
+        "authorization": null,
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/sources?kind=UPLOAD&limit=100",
+        "authorization": null,
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/links?limit=100",
+        "authorization": null,
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "off": false
+      },
+      {
+        "draft": ""
+      },
+      {
+        "ok": true
+      },
+      {
+        "open": true,
+        "empty": "",
+        "groups": [
+          {
+            "title": "북마크 공고",
+            "items": [
+              {
+                "id": "p1",
+                "kind": "posting",
+                "title": "백엔드 엔지니어",
+                "sub": "토스 · 서울",
+                "mark": "토",
+                "color": "#1864AB"
+              }
+            ]
+          }
+        ],
+        "firstId": ""
+      },
+      {
+        "draft": ""
+      },
+      {
+        "title": "Push 프로필",
+        "rows": []
+      },
+      {
+        "open": true,
+        "empty": "",
+        "groups": [
+          {
+            "title": "북마크 공고",
+            "items": [
+              {
+                "id": "p1",
+                "kind": "posting",
+                "title": "백엔드 엔지니어",
+                "sub": "토스 · 서울",
+                "mark": "토",
+                "color": "#1864AB"
+              }
+            ]
+          }
+        ],
+        "firstId": ""
+      }
+    ],
+    "secretsAfter": {}
+  },
+  {
     "name": "chat-profile-changes",
     "secrets": {
       "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"

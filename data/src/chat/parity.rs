@@ -16,18 +16,12 @@ fn arg(value: &Json) -> Value {
         Json::Array(items) => Value::list(
             items
                 .iter()
-                .map(|i| match (i.get("sign"), i.get("path")) {
-                    (Some(_), _) => shapes::ReviewLine {
+                .map(|i| {
+                    shapes::ReviewLine {
                         sign: i["sign"].as_str().unwrap_or_default().into(),
                         text: i["text"].as_str().unwrap_or_default().into(),
                     }
-                    .to_value(),
-                    _ => shapes::A2uiEdit {
-                        path: i["path"].as_str().unwrap_or_default().into(),
-                        kind: i["kind"].as_str().unwrap_or_default().into(),
-                        value: i["value"].as_str().unwrap_or_default().into(),
-                    }
-                    .to_value(),
+                    .to_value()
                 })
                 .collect(),
         ),
@@ -48,11 +42,18 @@ fn every_simple_chat_source_answers_and_asks_as_the_typescript_one_did() {
             .collect();
         let mut world = World::new(&secrets, fixture_route(scenario["routes"].as_array().unwrap().clone(), BASE));
         world.now = NOW;
+        if let Some(text) = scenario["clipboard"].as_str().map(str::to_string) {
+            world.native = Box::new(move |_| Some(crate::testing::reply(200, json!(text))));
+        }
         let mut answers = vec![];
         for call in scenario["calls"].as_array().unwrap() {
             let source = call["source"].as_str().unwrap();
             if source == "@clearSession" {
                 world.app.auth.sessions.clear(&mut world.store).unwrap();
+                continue;
+            }
+            if source == "@advance" {
+                world.now += call["args"][0].as_f64().unwrap_or_default();
                 continue;
             }
             let args: Vec<Value> = call["args"].as_array().unwrap().iter().map(arg).collect();

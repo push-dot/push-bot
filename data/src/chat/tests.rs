@@ -376,3 +376,94 @@ fn a_link_chip_reads_the_clipboard_once_and_the_link_sheet_shows_the_link_it_fou
     assert_eq!(copied.url, "");
     assert_eq!((*asked.borrow(), calls.borrow().len()), (1, 0));
 }
+
+fn spawn(w: &mut World, source: &str, args: &[Value]) -> u64 {
+    let Start::Flow(flow) = start(&mut w.app, &mut w.store, source, args).unwrap().unwrap() else {
+        panic!("{source} is a flow")
+    };
+    w.spawn_boxed(flow)
+}
+
+fn copied_of(w: &mut World, id: u64) -> String {
+    shapes::CopiedLink::from_value(&shape(w.done.remove(&id).unwrap()).unwrap()).unwrap().url
+}
+
+fn clipboard(w: &mut World, open: Rc<RefCell<bool>>, text: Rc<RefCell<&'static str>>) {
+    w.native = Box::new(move |_| open.borrow().then(|| reply(200, json!(*text.borrow()))));
+}
+
+#[test]
+fn the_link_sheet_waits_for_the_clipboard_read_in_flight_and_never_shows_the_previous_link() {
+    let (mut w, _) = world(|_, _| down());
+    let (open, text) = (Rc::new(RefCell::new(true)), Rc::new(RefCell::new("https://toss.im/jobs/1")));
+    clipboard(&mut w, open.clone(), text.clone());
+    ask::<shapes::DoneShapes>(&mut w, "chatReadClipboard", &[s("b1"), s("link")]);
+    *open.borrow_mut() = false;
+    *text.borrow_mut() = "https://toss.im/jobs/2";
+    spawn(&mut w, "chatReadClipboard", &[s("b1"), s("link")]);
+    w.settle();
+    let sheet = spawn(&mut w, "chatCopiedLink", &[s("b1")]);
+    w.settle();
+    assert!(!w.done.contains_key(&sheet));
+    *open.borrow_mut() = true;
+    w.advance(300.0);
+    assert_eq!(copied_of(&mut w, sheet), "https://toss.im/jobs/2");
+}
+
+#[test]
+fn a_clipboard_read_or_an_at_list_that_lands_after_a_sign_out_is_not_kept_for_the_next_account() {
+    let gate = Rc::new(RefCell::new(false));
+    let open = gate.clone();
+    let mut w = World::new(&signed_in(), move |r| {
+        if !*open.borrow() {
+            return None;
+        }
+        let path = r.url.replace(BASE, "");
+        Some(if path.starts_with("/me/bookmarks") {
+            data(json!([posting()]))
+        } else {
+            data(json!([]))
+        })
+    });
+    let (native_open, text) = (Rc::new(RefCell::new(false)), Rc::new(RefCell::new("https://toss.im/jobs/1")));
+    clipboard(&mut w, native_open.clone(), text);
+    spawn(&mut w, "chatReadClipboard", &[s("b1"), s("link")]);
+    spawn(&mut w, "chatMentions", &[s("@")]);
+    w.settle();
+    w.app.auth.sessions.clear(&mut w.store).unwrap();
+    *gate.borrow_mut() = true;
+    *native_open.borrow_mut() = true;
+    w.settle();
+    assert_eq!(w.app.chat().mentions, None);
+    assert!(w.app.chat().copied.is_empty());
+    let calls = w.calls.len();
+    ask::<shapes::MentionView>(&mut w, "chatMentions", &[s("@")]);
+    assert_eq!(w.calls.len(), calls + 3);
+}
+
+#[test]
+fn the_at_lists_go_out_together_and_a_second_key_while_they_are_out_waits_for_the_same_read() {
+    let gate = Rc::new(RefCell::new(false));
+    let open = gate.clone();
+    let mut w = World::new(&signed_in(), move |r| {
+        if !*open.borrow() {
+            return None;
+        }
+        Some(if r.url.contains("/me/bookmarks") {
+            data(json!([posting()]))
+        } else {
+            data(json!([]))
+        })
+    });
+    let first = spawn(&mut w, "chatMentions", &[s("@")]);
+    w.settle();
+    assert_eq!(w.calls.len(), 3);
+    let second = spawn(&mut w, "chatMentions", &[s("@토")]);
+    w.settle();
+    *gate.borrow_mut() = true;
+    w.advance(300.0);
+    assert_eq!(w.calls.len(), 3);
+    let typed = shapes::MentionView::from_value(&shape(w.done.remove(&second).unwrap()).unwrap()).unwrap();
+    assert_eq!(typed.first_id, "p1");
+    assert!(w.done.contains_key(&first));
+}
