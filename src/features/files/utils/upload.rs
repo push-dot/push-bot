@@ -1,49 +1,12 @@
-mod constants;
-
 use crate::domain::text::is_js_space;
-use constants::{
+use crate::features::files::constants::{
     CHAT_EXTENSIONS, FAILED_BODY, FAILED_TITLE, FALLBACK_NAME, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MB, MIME_BY_EXT, OCTET_STREAM,
     PDF_SOURCE_EXTENSIONS, QUOTA_BODY, QUOTA_TITLE, REJECTED_CHAT, REJECTED_MATERIAL, REJECTED_TITLE, TOO_BIG_BODY, TOO_BIG_TAIL, UPLOAD_QUOTA,
 };
-pub use constants::{
+pub use crate::features::files::constants::{
     DOCUMENT_NOT_FINALIZED, MAX_UPLOAD_BYTES, MAX_UPLOAD_NAME_UNITS, OPEN_FAILED, SHARE_FAILED, SHARE_NOT_FINALIZED, SOURCE_UPLOAD_KIND, TRY_LATER,
 };
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Picked {
-    pub path: String,
-    pub name: String,
-    pub mime_type: String,
-    pub size: f64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UploadPurpose {
-    Chat,
-    Material,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UploadFailure {
-    TooBig,
-    Quota,
-    Rejected,
-    Failed,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShareKind {
-    Artifact,
-    Source,
-    Profile,
-    Document,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Notice {
-    pub title: String,
-    pub body: String,
-}
+use crate::features::files::types::*;
 
 fn notice(title: &str, body: &str) -> Notice {
     Notice {

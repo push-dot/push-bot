@@ -1,34 +1,25 @@
-mod constants;
-mod path;
-#[cfg(test)]
-mod tests;
-
 use exact_runner::{Store, Value};
 use serde_json::json;
-use unicode_normalization::UnicodeNormalization;
 
-use constants::{FILE_NAME_HEADER, PDF_FORMAT, PHOTO_ON};
-pub use path::api_path_of;
+use super::api::{document, download, upload_need};
+use super::constants::{PDF_FORMAT, PHOTO_ON};
+use super::utils::api_path_of;
 
 use crate::app::App;
 use crate::auth::constants::SHARE_DIR;
 use crate::domain::errors::ApiFailure;
-use crate::features::files::{
-    file_name_of, mime_of, pdf_name, refusal_of, share_error_of, upload_failure_of, upload_name, Picked, ShareKind, UploadPurpose, SOURCE_UPLOAD_KIND,
-};
 use crate::domain::text::encode_uri_component;
-use crate::infra::constants::CONTENT_TYPE_HEADER;
+use crate::features::files::{file_name_of, pdf_name, refusal_of, share_error_of, upload_failure_of, Picked, ShareKind, UploadPurpose};
 use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
-use crate::infra::http::{Method, Options};
 use crate::shapes::{self, ContractValue};
 
 #[derive(Debug, Default)]
 pub struct Shared {
-    last: Option<String>,
+    pub(super) last: Option<String>,
     count: u64,
 }
 
-fn base36(mut n: u64) -> String {
+pub(super) fn base36(mut n: u64) -> String {
     let mut digits = vec![];
     loop {
         digits.push(std::char::from_digit((n % 36) as u32, 36).unwrap_or('0'));
@@ -162,7 +153,7 @@ impl Flow for Save {
                 }
                 Some(ShareKind::Document) => {
                     self.step = SaveStep::Head;
-                    crate::infra::flow::api(Method::Get, format!("documents/{}", encode_uri_component(&self.reference)), None)
+                    document(&self.reference)
                 }
             },
             SaveStep::Head => match data_of(got) {
@@ -202,14 +193,9 @@ impl Flow for Save {
                 Got::Storage(Err(_)) => self.failed(""),
                 _ => {
                     d.target = format!("{}/{}", d.target, d.name);
-                    let options = Options {
-                        query: std::mem::take(&mut d.query),
-                        body_to: Some(d.target.clone()),
-                        ..Options::default()
-                    };
-                    let path = d.path.clone();
+                    let next = download(d.path.clone(), std::mem::take(&mut d.query), d.target.clone());
                     self.step = SaveStep::Get(d);
-                    Next::Need(Need::Api(Method::Get, path, options))
+                    next
                 }
             },
             SaveStep::Get(d) => match got {
@@ -227,23 +213,6 @@ impl Flow for Save {
             },
         }
     }
-}
-
-pub fn upload_need(picked: &Picked) -> Need {
-    let name = upload_name(&picked.name.nfc().collect::<String>());
-    Need::Api(
-        Method::Post,
-        "sources".into(),
-        Options {
-            query: vec![("kind".into(), SOURCE_UPLOAD_KIND.into())],
-            headers: vec![
-                (CONTENT_TYPE_HEADER.into(), mime_of(picked)),
-                (FILE_NAME_HEADER.into(), encode_uri_component(&name)),
-            ],
-            body_from: Some(picked.path.clone()),
-            ..Options::default()
-        },
-    )
 }
 
 pub struct Upload {

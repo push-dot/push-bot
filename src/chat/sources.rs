@@ -10,7 +10,6 @@ use crate::contract::read::{list, number, text as read_text};
 use crate::contract::BotKind;
 use crate::domain::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
 use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
 use crate::domain::links::posting_links;
 use crate::domain::names::display_name;
 use crate::domain::quick_start::{
@@ -19,6 +18,7 @@ use crate::domain::quick_start::{
     HUB_DOC_ID, NEEDS,
 };
 use crate::domain::text::encode_uri_component;
+use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
 use crate::infra::flow::Reply;
 use crate::infra::http::Method;
 use crate::infra::steps::{Fetch, Fetched, Steps};
