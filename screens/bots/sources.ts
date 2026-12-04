@@ -52,7 +52,11 @@ export const createBotSources = (services: Services, now: () => Date) => {
   const api = services.bots
   // A write sends the newest revision this app has seen for the Bot, like fo-mobile's latestRevision: queued writes do not conflict with each other.
   const revisions = new Map<string, number>()
-  services.sessions.onSignInOrOut(() => revisions.clear())
+  let listed = false
+  services.sessions.onSignInOrOut(() => {
+    revisions.clear()
+    listed = false
+  })
 
   const bots = async () => {
     try {
@@ -60,6 +64,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
       const all = toBots(list.data)
       const view = homeView(all, now())
       const limit = list.limit ? limitCopy(list.limit) : null
+      listed = true
       return {
         loaded: true,
         failed: false,
@@ -76,6 +81,7 @@ export const createBotSources = (services: Services, now: () => Date) => {
         swatches,
       }
     } catch (error) {
+      if (listed) throw error
       return {
         loaded: false,
         failed: failed(error),
