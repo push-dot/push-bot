@@ -116,6 +116,28 @@ mod tests {
     }
 
     #[test]
+    fn joiners_fall_only_on_the_grapheme_boundaries_intl_segmenter_finds() {
+        let golden: serde_json::Value = serde_json::from_str(include_str!("fixtures/graphemes.json")).unwrap();
+        for sample in golden["samples"].as_array().unwrap() {
+            let text = sample["text"].as_str().unwrap();
+            let mut boundaries = vec![0];
+            for g in sample["graphemes"].as_array().unwrap() {
+                boundaries.push(boundaries.last().unwrap() + g.as_str().unwrap().len());
+            }
+            let joined = keep_hangul_words(text);
+            let mut at = 0;
+            for c in joined.chars() {
+                if c == WORD_JOINER {
+                    assert!(boundaries.contains(&at), "{text:?}: a joiner at byte {at} splits a letter");
+                } else {
+                    at += c.len_utf8();
+                }
+            }
+            assert_eq!(joined.replace(WORD_JOINER, ""), text);
+        }
+    }
+
+    #[test]
     fn a_decomposed_hangul_name_is_joined_syllable_to_syllable() {
         let name = "\u{110B}\u{1175}\u{1105}\u{1167}\u{11A8}\u{1109}\u{1165} ㅋ v2";
         let expected = "\u{110B}\u{1175}\u{2060}\u{1105}\u{1167}\u{11A8}\u{2060}\u{1109}\u{1165} ㅋ v2";
