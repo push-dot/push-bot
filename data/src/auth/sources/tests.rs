@@ -43,6 +43,7 @@ fn the_preview_lists_the_terms_and_every_source_moved_so_far() {
     expected.extend(crate::materials::SOURCES);
     expected.extend(crate::applications::SOURCES);
     expected.extend(crate::files::SOURCES);
+    expected.extend(crate::a2ui::SOURCES);
     assert_eq!(PREVIEW_SOURCES, expected.as_slice());
 }
 

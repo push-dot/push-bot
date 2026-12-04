@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 pub fn files_under(
     dir: &Path,
-    skip: &dyn Fn(&str) -> bool,
+    skip: &dyn Fn(&Path) -> bool,
     keep: &dyn Fn(&str) -> bool,
 ) -> Vec<PathBuf> {
     let mut names: Vec<String> = fs::read_dir(dir)
@@ -20,7 +20,7 @@ pub fn files_under(
         .flat_map(|name| {
             let path = dir.join(&name);
             if path.is_dir() {
-                if skip(&name) {
+                if skip(&path) {
                     vec![]
                 } else {
                     files_under(&path, skip, keep)

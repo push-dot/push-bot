@@ -92,10 +92,14 @@ fn picks_write_the_bound_selection_unpicking_a_multiple_pick_and_replacing_a_sin
     ]
     .into();
     assert_eq!(selected, expected);
-    assert_eq!(
-        serde_json::from_value::<std::collections::BTreeMap<String, Vec<String>>>(model["selected"].clone()).unwrap(),
-        expected
-    );
+    let written: Vec<(&String, Vec<&str>)> = model["selected"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k, v.as_array().unwrap().iter().filter_map(|i| i.as_str()).collect()))
+        .collect();
+    let wanted: Vec<(&String, Vec<&str>)> = expected.iter().map(|(k, v)| (k, v.iter().map(String::as_str).collect())).collect();
+    assert_eq!(written, wanted);
 }
 
 #[test]

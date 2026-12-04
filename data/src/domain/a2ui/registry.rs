@@ -6,7 +6,7 @@ use super::constants::{ALIGN, HEADING_TEXT_ID, JUSTIFY};
 use super::read::{boolean, fail, flag, list, number, one_of, opt_string, optional, raw, string, strings, with_default, InvalidProp, Read};
 use super::types::{
     ButtonAction, ChoiceOption, ChoiceQuestion, ChoiceSecondary, ChoiceSubmit, DiffLine, DocumentAction, Dyn, FitItem, Node, NodeKind, PickerOption, PlanRow,
-    PushChoice, PushDiff, PushDocument, PushFit, PushJobCard, PushPlan, Tab, TodoItem,
+    PushChoice, PushDiff, PushDocument, PushFit, PushJobCard, PushPlan, Selection, Tab, TodoItem,
 };
 use crate::contract::A2uiResultActionId;
 
@@ -85,7 +85,7 @@ fn record_strings(value: Option<&Json>, at: &str) -> Read<BTreeMap<String, Strin
         .collect()
 }
 
-fn record_of_strings(value: Option<&Json>, at: &str) -> Read<BTreeMap<String, Vec<String>>> {
+fn record_of_strings(value: Option<&Json>, at: &str) -> Read<Selection> {
     raw(value, at)?
         .iter()
         .map(|(k, v)| Ok((k.clone(), strings(Some(v), &format!("{at}.{k}"))?)))

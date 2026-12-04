@@ -52,10 +52,28 @@ fn is_opener(target: &str) -> bool {
 }
 
 fn js_number(text: &str) -> f64 {
-    if text.trim().is_empty() {
-        0.0
-    } else {
-        text.trim().parse().unwrap_or(f64::NAN)
+    let t = text.trim();
+    let radix = [
+        ("0x", 16),
+        ("0X", 16),
+        ("0b", 2),
+        ("0B", 2),
+        ("0o", 8),
+        ("0O", 8),
+    ]
+    .iter()
+    .find_map(|(prefix, radix)| t.strip_prefix(prefix).map(|digits| (digits, *radix)));
+    match (t, radix) {
+        ("", _) => 0.0,
+        ("Infinity" | "+Infinity", _) => f64::INFINITY,
+        ("-Infinity", _) => f64::NEG_INFINITY,
+        (_, Some((digits, radix))) => {
+            u64::from_str_radix(digits, radix).map_or(f64::NAN, |n| n as f64)
+        }
+        _ if t.chars().any(|c| c.is_alphabetic() && c != 'e' && c != 'E') || t.contains('_') => {
+            f64::NAN
+        }
+        _ => t.parse().unwrap_or(f64::NAN),
     }
 }
 
@@ -98,7 +116,10 @@ pub fn unsettled_taps(source: &str) -> Vec<Finding> {
 }
 
 pub fn run(root: &Path) -> ExitCode {
-    let skip = |name: &str| name.starts_with('.') || name == "node_modules" || name == "target";
+    let skip = |path: &Path| {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        name.starts_with('.') || name == "node_modules" || path == root.join("target")
+    };
     let keep = |name: &str| name.ends_with(".test.contract");
     let mut bad = 0;
     for path in files_under(root, &skip, &keep) {
@@ -117,5 +138,40 @@ pub fn run(root: &Path) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::js_number;
+
+    #[test]
+    fn numbers_read_the_way_javascript_number_reads_them() {
+        for (text, want) in [
+            ("inf", f64::NAN),
+            ("infinity", f64::NAN),
+            ("nan", f64::NAN),
+            ("Infinity", f64::INFINITY),
+            ("-Infinity", f64::NEG_INFINITY),
+            ("0x12C", 300.0),
+            ("0X10", 16.0),
+            ("0b11", 3.0),
+            ("0o7", 7.0),
+            ("0x", f64::NAN),
+            ("-0x10", f64::NAN),
+            ("1e3", 1000.0),
+            ("5.", 5.0),
+            (".5", 0.5),
+            ("+5", 5.0),
+            (" 5 ", 5.0),
+            ("", 0.0),
+            ("1_0", f64::NAN),
+        ] {
+            let got = js_number(text);
+            assert!(
+                got == want || (got.is_nan() && want.is_nan()),
+                "{text}: {got}"
+            );
+        }
     }
 }

@@ -63,14 +63,16 @@
 | 시계 | `Store::module_mirror`가 시계를 넣지 않음(0) | 만료 판단, 대기 시한, 세션 `accessExpiresAt` |
 | 한 답의 여러 요청(`more_for`)과 요청별 답(`parse_fetch_for`) | logic seam이 `parse_for`만 부르고, `rust-data.js`는 호출마다 요청 하나 | 병렬 읽기가 차례 읽기가 됨(`Task`가 wasm32에서 `Need::All`을 한 번에 하나씩 보낸다. 흐름은 `Need::All`만 내면 되고 `cfg`를 따로 보지 않는다), 다시 물은 호출의 답 짝짓기(웹은 FIFO) |
 | `forgotten` | 웹 runner가 넘기지 않음 | 놓아 준 호출을 정리하지 못함 |
-| 디스크에서 흘려 보내는 본문(`body_from`) | 웹 runner가 `exactBodyFrom cannot cross the Rust module seam`으로 거절 | 파일 올리기(`uploadFile`) |
+| 디스크에서 흘려 보내는 본문(`body_from`) | 웹 runner가 `exactBodyFrom cannot cross the Rust module seam`으로 거절 | 파일 올리기(`uploadFile`), 파일 공유(`saveFile`의 `body_to`) |
 | 엔트로피 | `data/src/crypto.rs:221` | 웹에서는 Idempotency-Key를 시계·카운터·세션 해시로 만듦 |
 
-CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화면 테스트만 돌린다: auth, bots 전부, `screens/me/me.test.contract`, `screens/me/settings-refresh.test.contract`, `screens/materials/materials.test.contract`, `screens/materials/docs.test.contract`, `screens/applications/applications.test.contract`.
+CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화면 테스트만 돌린다: auth, bots 전부, `screens/me/me.test.contract`, `screens/me/settings-refresh.test.contract`, `screens/materials/materials.test.contract`, `screens/materials/docs.test.contract`, `screens/applications/applications.test.contract`, `components/a2ui/fixtures.test.contract`.
 
 웹 preview에서만 실패하는 화면 테스트(원인: 웹 JS 호스트 한계):
 - `screens/me/me-data.test.contract`: "the 나 tab says it is loading until the profile arrives", "a failed billing read leaves the plan row out …", "memories: 모두 지우기 is not there while the list is still loading", "the profile page says it is loading, and an editor whose read failed retries it". 네 읽기를 한 번에 보내지 못해, 테스트가 정한 한 번의 `clock` 안에 끝나지 않는다.
 - `screens/materials/upload.test.contract`: 올리기 4개. Rust `uploadFile`은 파일을 `body_from`으로 디스크에서 흘려 보내는데, 웹 JS 호스트는 이것을 Rust 모듈로 넘기지 못한다(`exactBodyFrom cannot cross the Rust module seam`). 공유(`saveFile`) 1개는 통과한다.
+- `screens/chat/chat.test.contract`: "spent credits show the banner when the chat opens, and ULTRA offers credits …" 1개. 크레딧 구매 정산이 `purchase`와 같은 이유로 웹에서 되지 않는다.
+- `screens/chat/attach.test.contract`: "a result card's share reads the document and exports its PDF; a failed export says so" 1개. `saveFile`이 `body_to`로 디스크에 쓰는데, 웹 JS 호스트가 이것을 Rust 모듈로 넘기지 못한다(`exactBodyTo cannot cross the Rust module seam`).
 - `screens/me/purchase.test.contract`: 구매·복원 9개. 정산이 `@exact/purchases` 모듈 호출과 정산 합류(대기)를 쓰는데, 웹 JS 호스트의 Rust 모듈에서는 둘 다 TS처럼 되지 않는다.
 
 Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게시는 owner 결정).
@@ -112,7 +114,7 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 | `scripts.test.ts` | 아래 도구들의 단위 테스트 모음 | 3c-6에서 지움 | 각 도구를 옮길 때 그 테스트를 Rust 테스트로 같이 옮긴다 |
 | `sync-contract.ts` | push-fe API 타입을 `data/api/contract/*.ts`로 복사 | 3c-6에서 지움 | 복사 대상이 TS 폴더다. Rust 계약 타입(`data/src/contract/`)은 직접 고친다 |
 | `cutover.ts`, `cutover.test.ts` | 이 전환 도구 | 3c-6에서 지움 | 한 번 쓰고 끝난다. `--write`가 자기 자신도 지운다 |
-| `exact-checkout.ts` | `setup`·`preinstall`: Exact 체크아웃 고정 | xtask `setup`으로 | `bun run setup`의 핵심 |
+| ~~`exact-checkout.ts`, `lib/rustup.ts`~~ | `setup`·`preinstall`·`bump`: Exact 체크아웃 고정 | 옮김: xtask `setup`·`check`·`bump` | `bun run setup`의 핵심 |
 | ~~`exact.ts`, `lib/api-origin.ts`(+테스트)~~ | `exact.mjs`를 rustup PATH와 스테이징 주소로 감싼다 | 옮김: xtask `exact`(`lib/rustup.ts`는 `exact-checkout.ts`가 쓰는 동안 남는다) | 모든 Exact 명령(`types`, `test:web`)이 지난다 |
 | ~~`cargo-test.ts`~~ | `exact.mjs lock`, `cargo fmt --check`, `cargo test` | 옮김: xtask `test` | `check`의 마지막 단계 |
 | `a2ui-gen.ts`(+테스트) | A2UI 레벨 Contract와 렌더 테스트 생성 | xtask `a2ui-gen`으로 | `domain/a2ui`(TS)를 읽는다. 3c-6 전에 Rust `domain::a2ui`를 읽도록 바꿔야 한다 |
