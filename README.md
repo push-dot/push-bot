@@ -40,9 +40,9 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 
 | Rust 모듈 | 하는 일 | 모르는 것 |
 |---|---|---|
-| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 서류 보기 `docs/`, 파일 올리기·공유 `files/`, 설정 문구 `settings/`, 파일 이름 규칙 `names.rs`, Bot 카드 `a2ui/`(프레임 파싱·답·로컬 동작·뷰), 대화 `chat/`(스트림 프레임, reducer, 이어받기, 기록 복원, 답 글 나누기, 찾기 표시, 리뷰 시트, thread 뷰), Bot 색 `bots/palette.rs`, 에러 분류 `errors.rs`, 세션 읽기·만료 `session.rs` | `infra`, Exact 요청 |
+| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 서류 보기 `docs/`, 파일 올리기·공유 `files/`, 설정 문구 `settings/`, 파일 이름 규칙 `names.rs`, Bot 카드 `a2ui/`(프레임 파싱·답·로컬 동작·뷰), 대화 `chat/`(스트림 프레임, reducer, 이어받기, 기록 복원, 답 글 나누기, 찾기 표시, 리뷰 시트, thread 뷰), Bot 목록·만들기·프로필·먼저 보여 주기 `bots/` | `infra`, Exact 요청 |
 | `contract/` | push-be 계약 타입(`data/api/contract` 의 Rust 판). domain 과 기능 모듈이 함께 읽어요 | domain 규칙, I/O |
-| `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환, 401이면 갱신 요청 후 한 번 재시도), `envelope.rs` `{data}` 꺼내기, `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
+| `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환은 `domain/errors.rs`, 401이면 갱신 요청 후 한 번 재시도, 세션 읽기·만료는 `domain/session.rs`), `envelope.rs` `{data}` 꺼내기, `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
 | `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`) | 다른 기능 |
 
 - `data/build.rs` 가 `app.contract` 의 shape 를 Rust 구조체(`contract::build_rust`)로, 계획에 있는 네이티브 모듈 호출을 Rust 함수(`contract::build_module_rust`)로 만들어요. Rust 에서만 부르는 모듈은 `app.json` 의 `rust.data.packages` 에 적어야 런타임이 받아 줘요. 적지 않으면 호출마다 `NotSupportedError` 예요(`data/tests/native.rs` 가 두 경우를 다 확인해요).
@@ -83,8 +83,8 @@ data/
   src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), hangul/(한글 검색),
                         time.rs(Zone·Local), number.rs(Math.round·toFixed·Number), materials/, applications/, docs/, files/, settings/, names.rs,
                         a2ui/(Bot 카드, 테스트는 domain/a2ui/fixtures 의 JSON 을 그대로 읽어요),
-                        chat/(답 500개·카드 500개 캐시는 thread_local), bots/, fixtures/(골든 픽스처), errors.rs, session.rs
-  src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도), envelope.rs, origin.rs, native.rs(모듈 바인딩)
+                        chat/(답 500개·카드 500개 캐시는 thread_local), bots/, fixtures/(골든 픽스처)
+  src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도, domain/errors.rs·session.rs 를 읽어요), envelope.rs, origin.rs, native.rs(모듈 바인딩)
   src/terms/            termsDocument 소스
   src/testing.rs        테스트용 가짜 Store
   tests/native.rs       purchases·push·clipboard 를 Rust 에서 불러 런타임이 받아 주는지, 인자가 플랫폼까지 가는지 (tests/fixtures/native)
