@@ -1,0 +1,2192 @@
+[
+  {
+    "name": "home",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/bots",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "push",
+              "kind": "push",
+              "displayName": "Push Bot",
+              "companyName": "토스",
+              "color": null,
+              "postingId": null,
+              "notificationsMuted": false,
+              "revision": 3,
+              "createdAt": "2026-12-01T00:00:00Z",
+              "lastActivityAt": "2026-12-03T11:30:00+09:00",
+              "lastMessage": {
+                "preview": "서류를 봤어요",
+                "at": "2026-12-03T11:30:00+09:00",
+                "fromBot": true
+              },
+              "unread": false,
+              "activity": null,
+              "outcome": null
+            },
+            {
+              "id": "b1",
+              "kind": "company",
+              "displayName": "토스",
+              "companyName": "토스",
+              "color": "violet",
+              "postingId": "p1",
+              "notificationsMuted": false,
+              "revision": 3,
+              "createdAt": "2026-12-01T00:00:00Z",
+              "lastActivityAt": "2026-12-03T11:30:00+09:00",
+              "lastMessage": {
+                "preview": "서류를 봤어요",
+                "at": "2026-12-03T11:30:00+09:00",
+                "fromBot": true
+              },
+              "unread": true,
+              "activity": null,
+              "outcome": null
+            },
+            {
+              "id": "b2",
+              "kind": "company",
+              "displayName": "당근",
+              "companyName": "당근",
+              "color": "teal",
+              "postingId": "p2",
+              "notificationsMuted": false,
+              "revision": 3,
+              "createdAt": "2026-12-01T00:00:00Z",
+              "lastActivityAt": "2026-12-03T11:30:00+09:00",
+              "lastMessage": {
+                "preview": "서류를 봤어요",
+                "at": "2026-12-03T11:30:00+09:00",
+                "fromBot": true
+              },
+              "unread": true,
+              "activity": {
+                "phase": "working",
+                "since": "2026-12-03T11:59:00+09:00",
+                "label": "자료를 읽는 중"
+              },
+              "outcome": null
+            }
+          ],
+          "limit": {
+            "plan": "FREE",
+            "max": 2,
+            "used": 2,
+            "table": {
+              "FREE": 2,
+              "PRO": 10,
+              "ULTRA": null
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "bots",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/bots",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "failed": false,
+        "hasPush": true,
+        "push": {
+          "id": "push",
+          "name": "Push Bot",
+          "push": true,
+          "mascot": "idle",
+          "unreadDot": false,
+          "readMascot": "idle",
+          "readA11y": "Push Bot, 대기",
+          "line": "서⁠류⁠를 봤⁠어⁠요",
+          "time": "30분 전",
+          "a11y": "Push Bot, 대기",
+          "muted": false,
+          "revision": 3,
+          "body": "push.t1",
+          "foldDark": "push.fill2",
+          "foldLight": "push.t2"
+        },
+        "companies": [
+          {
+            "id": "b1",
+            "name": "토스",
+            "push": false,
+            "mascot": "done",
+            "unreadDot": true,
+            "readMascot": "idle",
+            "readA11y": "토스 Bot, 대기, 서류를 봤어요, 30분 전",
+            "line": "서⁠류⁠를 봤⁠어⁠요",
+            "time": "30분 전",
+            "a11y": "토스 Bot, 완료, 안 읽음, 서류를 봤어요, 30분 전",
+            "muted": false,
+            "revision": 3,
+            "body": "#8B6FE8",
+            "foldDark": "#564590",
+            "foldLight": "#C5B7F4"
+          },
+          {
+            "id": "b2",
+            "name": "당근",
+            "push": false,
+            "mascot": "done",
+            "unreadDot": true,
+            "readMascot": "work",
+            "readA11y": "당근 Bot, 작업 중, 자료를 읽는 중, 30분 전",
+            "line": "자⁠료⁠를 읽⁠는 중",
+            "time": "30분 전",
+            "a11y": "당근 Bot, 완료, 안 읽음, 자료를 읽는 중, 30분 전",
+            "muted": false,
+            "revision": 3,
+            "body": "#2BB5A0",
+            "foldDark": "#1B7063",
+            "foldLight": "#95DAD0"
+          }
+        ],
+        "pollMs": 3000,
+        "hasLimit": true,
+        "limitTitle": "Bot⁠을 2⁠개⁠까⁠지 만⁠들 수 있⁠어⁠요",
+        "limitBody": "지⁠금 플⁠랜⁠의 Bot 2⁠개⁠를 모⁠두 쓰⁠고 있⁠어⁠요⁠.",
+        "limitRows": [
+          {
+            "plan": "FREE",
+            "value": "2개",
+            "current": true
+          },
+          {
+            "plan": "PRO",
+            "value": "10개",
+            "current": false
+          },
+          {
+            "plan": "ULTRA",
+            "value": "무제한",
+            "current": false
+          }
+        ],
+        "companyNames": ["토스", "당근"],
+        "existing": [
+          {
+            "postingId": "p1",
+            "botId": "b1"
+          },
+          {
+            "postingId": "p2",
+            "botId": "b2"
+          }
+        ],
+        "swatches": [
+          {
+            "name": "teal",
+            "body": "#2BB5A0",
+            "foldDark": "#1B7063",
+            "foldLight": "#95DAD0",
+            "a11y": "색 1"
+          },
+          {
+            "name": "sky",
+            "body": "#5BC0EB",
+            "foldDark": "#387792",
+            "foldLight": "#ADE0F5",
+            "a11y": "색 2"
+          },
+          {
+            "name": "blue",
+            "body": "#3B82F6",
+            "foldDark": "#255199",
+            "foldLight": "#9DC0FA",
+            "a11y": "색 3"
+          },
+          {
+            "name": "violet",
+            "body": "#8B6FE8",
+            "foldDark": "#564590",
+            "foldLight": "#C5B7F4",
+            "a11y": "색 4"
+          },
+          {
+            "name": "pink",
+            "body": "#F06595",
+            "foldDark": "#953F5C",
+            "foldLight": "#F8B2CA",
+            "a11y": "색 5"
+          },
+          {
+            "name": "red",
+            "body": "#E5484D",
+            "foldDark": "#8E2D30",
+            "foldLight": "#F2A4A6",
+            "a11y": "색 6"
+          },
+          {
+            "name": "coral",
+            "body": "#F2704E",
+            "foldDark": "#964530",
+            "foldLight": "#F8B8A6",
+            "a11y": "색 7"
+          },
+          {
+            "name": "amber",
+            "body": "#E0A040",
+            "foldDark": "#8B6328",
+            "foldLight": "#F0D0A0",
+            "a11y": "색 8"
+          },
+          {
+            "name": "green",
+            "body": "#7FB069",
+            "foldDark": "#4F6D41",
+            "foldLight": "#BFD8B4",
+            "a11y": "색 9"
+          },
+          {
+            "name": "brown",
+            "body": "#8A6A4E",
+            "foldDark": "#564230",
+            "foldLight": "#C4B4A6",
+            "a11y": "색 10"
+          },
+          {
+            "name": "gray",
+            "body": "#7A818B",
+            "foldDark": "#4C5056",
+            "foldLight": "#BCC0C5",
+            "a11y": "색 11"
+          }
+        ]
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "home-failed",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/bots",
+        "status": 500,
+        "body": {
+          "error": {
+            "code": "X",
+            "message": "X",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "bots",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/bots",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": false,
+        "failed": true,
+        "hasPush": false,
+        "push": {
+          "id": "",
+          "name": "",
+          "push": false,
+          "mascot": "idle",
+          "unreadDot": false,
+          "readMascot": "idle",
+          "readA11y": "",
+          "line": "",
+          "time": "",
+          "a11y": "",
+          "muted": false,
+          "revision": 0,
+          "body": "#7A818B",
+          "foldDark": "#4C5056",
+          "foldLight": "#BCC0C5"
+        },
+        "companies": [],
+        "pollMs": 0,
+        "hasLimit": false,
+        "limitTitle": "",
+        "limitBody": "",
+        "limitRows": [],
+        "companyNames": [],
+        "existing": [],
+        "swatches": [
+          {
+            "name": "teal",
+            "body": "#2BB5A0",
+            "foldDark": "#1B7063",
+            "foldLight": "#95DAD0",
+            "a11y": "색 1"
+          },
+          {
+            "name": "sky",
+            "body": "#5BC0EB",
+            "foldDark": "#387792",
+            "foldLight": "#ADE0F5",
+            "a11y": "색 2"
+          },
+          {
+            "name": "blue",
+            "body": "#3B82F6",
+            "foldDark": "#255199",
+            "foldLight": "#9DC0FA",
+            "a11y": "색 3"
+          },
+          {
+            "name": "violet",
+            "body": "#8B6FE8",
+            "foldDark": "#564590",
+            "foldLight": "#C5B7F4",
+            "a11y": "색 4"
+          },
+          {
+            "name": "pink",
+            "body": "#F06595",
+            "foldDark": "#953F5C",
+            "foldLight": "#F8B2CA",
+            "a11y": "색 5"
+          },
+          {
+            "name": "red",
+            "body": "#E5484D",
+            "foldDark": "#8E2D30",
+            "foldLight": "#F2A4A6",
+            "a11y": "색 6"
+          },
+          {
+            "name": "coral",
+            "body": "#F2704E",
+            "foldDark": "#964530",
+            "foldLight": "#F8B8A6",
+            "a11y": "색 7"
+          },
+          {
+            "name": "amber",
+            "body": "#E0A040",
+            "foldDark": "#8B6328",
+            "foldLight": "#F0D0A0",
+            "a11y": "색 8"
+          },
+          {
+            "name": "green",
+            "body": "#7FB069",
+            "foldDark": "#4F6D41",
+            "foldLight": "#BFD8B4",
+            "a11y": "색 9"
+          },
+          {
+            "name": "brown",
+            "body": "#8A6A4E",
+            "foldDark": "#564230",
+            "foldLight": "#C4B4A6",
+            "a11y": "색 10"
+          },
+          {
+            "name": "gray",
+            "body": "#7A818B",
+            "foldDark": "#4C5056",
+            "foldLight": "#BCC0C5",
+            "a11y": "색 11"
+          }
+        ]
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "home-signed-out-throws",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/bots",
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "UNAUTHORIZED",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "bots",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/bots",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/refresh",
+        "authorization": null,
+        "body": {
+          "refreshToken": "r"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "error": "UNAUTHORIZED"
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "search",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/bots/search?q=%ED%86%A0%EC%8A%A4",
+        "status": 200,
+        "body": {
+          "data": {
+            "bots": [
+              {
+                "id": "b1",
+                "kind": "company",
+                "displayName": "토스",
+                "companyName": "토스",
+                "color": "violet",
+                "postingId": "p1",
+                "notificationsMuted": false,
+                "revision": 3,
+                "createdAt": "2026-12-01T00:00:00Z",
+                "lastActivityAt": "2026-12-03T11:30:00+09:00",
+                "lastMessage": {
+                  "preview": "서류를 봤어요",
+                  "at": "2026-12-03T11:30:00+09:00",
+                  "fromBot": true
+                },
+                "unread": true,
+                "activity": null,
+                "outcome": null,
+                "line": "토스 지원"
+              }
+            ],
+            "botTotal": 1,
+            "messages": [
+              {
+                "bot": {
+                  "id": "b1",
+                  "kind": "company",
+                  "displayName": "토스",
+                  "color": "violet"
+                },
+                "messageId": "m1",
+                "at": "2026-12-03T09:00:00+09:00",
+                "role": "ASSISTANT",
+                "snippet": "토스 마감"
+              }
+            ],
+            "messageTotal": 4
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/bots",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "push",
+              "kind": "push",
+              "displayName": "Push Bot",
+              "companyName": "토스",
+              "color": null,
+              "postingId": null,
+              "notificationsMuted": false,
+              "revision": 3,
+              "createdAt": "2026-12-01T00:00:00Z",
+              "lastActivityAt": "2026-12-03T11:30:00+09:00",
+              "lastMessage": {
+                "preview": "서류를 봤어요",
+                "at": "2026-12-03T11:30:00+09:00",
+                "fromBot": true
+              },
+              "unread": false,
+              "activity": null,
+              "outcome": null
+            },
+            {
+              "id": "b1",
+              "kind": "company",
+              "displayName": "토스",
+              "companyName": "토스",
+              "color": "violet",
+              "postingId": "p1",
+              "notificationsMuted": false,
+              "revision": 3,
+              "createdAt": "2026-12-01T00:00:00Z",
+              "lastActivityAt": "2026-12-03T11:30:00+09:00",
+              "lastMessage": {
+                "preview": "서류를 봤어요",
+                "at": "2026-12-03T11:30:00+09:00",
+                "fromBot": true
+              },
+              "unread": true,
+              "activity": null,
+              "outcome": null
+            }
+          ]
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "botSearch",
+        "args": [" 토스 "]
+      },
+      {
+        "source": "botSearch",
+        "args": [""]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/bots/search?q=%ED%86%A0%EC%8A%A4",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/bots",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "failed": false,
+        "botTitle": "Bot 1",
+        "messageTitle": "대화 4",
+        "bots": [
+          {
+            "row": {
+              "id": "b1",
+              "name": "토스",
+              "push": false,
+              "mascot": "done",
+              "unreadDot": true,
+              "readMascot": "idle",
+              "readA11y": "토스 Bot, 대기, 서류를 봤어요, 30분 전",
+              "line": "서⁠류⁠를 봤⁠어⁠요",
+              "time": "30분 전",
+              "a11y": "토스 Bot, 완료, 안 읽음, 서류를 봤어요, 30분 전",
+              "muted": false,
+              "revision": 3,
+              "body": "#8B6FE8",
+              "foldDark": "#564590",
+              "foldLight": "#C5B7F4"
+            },
+            "line": "토⁠스 지⁠원"
+          }
+        ],
+        "messages": [
+          {
+            "botId": "b1",
+            "messageId": "m1",
+            "name": "토스",
+            "snippet": "토⁠스 마⁠감",
+            "time": "3시간 전",
+            "done": true,
+            "body": "#8B6FE8",
+            "foldDark": "#564590",
+            "foldLight": "#C5B7F4",
+            "a11y": "토스 Bot, 토스 마감, 3시간 전"
+          }
+        ],
+        "empty": false
+      },
+      {
+        "loaded": true,
+        "failed": false,
+        "botTitle": "",
+        "messageTitle": "",
+        "bots": [],
+        "messages": [],
+        "empty": false
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "profile-and-schedules",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/bots/b1",
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "b1",
+            "kind": "company",
+            "displayName": "토스",
+            "companyName": "토스",
+            "color": "violet",
+            "postingId": "p1",
+            "notificationsMuted": false,
+            "revision": 3,
+            "createdAt": "2026-12-01T00:00:00Z",
+            "lastActivityAt": "2026-12-03T11:30:00+09:00",
+            "lastMessage": {
+              "preview": "서류를 봤어요",
+              "at": "2026-12-03T11:30:00+09:00",
+              "fromBot": true
+            },
+            "unread": true,
+            "activity": null,
+            "outcome": null,
+            "posting": {
+              "id": "p1",
+              "title": "프론트엔드 개발자",
+              "deadline": "2026-12-20",
+              "closed": false
+            },
+            "fit": {
+              "score": 82
+            },
+            "materialCount": 3,
+            "allowedSites": [
+              {
+                "id": "s1",
+                "host": "toss.im",
+                "allowedAt": "2026-12-02T10:00:00+09:00",
+                "kind": "posting"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/bots/b1/schedules",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "sc1",
+              "botId": "b1",
+              "prompt": "새 공고 알려줘",
+              "cadence": "WEEKLY",
+              "hour": 9,
+              "weekday": 1,
+              "enabled": true,
+              "nextRunAt": "2026-12-07T09:00:00+09:00",
+              "lastRunAt": null,
+              "lastError": null
+            }
+          ]
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/bots/push",
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "push",
+            "kind": "push",
+            "displayName": "Push Bot",
+            "companyName": "토스",
+            "color": null,
+            "postingId": null,
+            "notificationsMuted": false,
+            "revision": 3,
+            "createdAt": "2026-12-01T00:00:00Z",
+            "lastActivityAt": "2026-12-03T11:30:00+09:00",
+            "lastMessage": {
+              "preview": "서류를 봤어요",
+              "at": "2026-12-03T11:30:00+09:00",
+              "fromBot": true
+            },
+            "unread": false,
+            "activity": null,
+            "outcome": null,
+            "posting": null,
+            "fit": null
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/bots",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "push",
+              "kind": "push",
+              "displayName": "Push Bot",
+              "companyName": "토스",
+              "color": null,
+              "postingId": null,
+              "notificationsMuted": false,
+              "revision": 3,
+              "createdAt": "2026-12-01T00:00:00Z",
+              "lastActivityAt": "2026-12-03T11:30:00+09:00",
+              "lastMessage": {
+                "preview": "서류를 봤어요",
+                "at": "2026-12-03T11:30:00+09:00",
+                "fromBot": true
+              },
+              "unread": false,
+              "activity": null,
+              "outcome": null
+            },
+            {
+              "id": "b1",
+              "kind": "company",
+              "displayName": "토스",
+              "companyName": "토스",
+              "color": "violet",
+              "postingId": "p1",
+              "notificationsMuted": false,
+              "revision": 3,
+              "createdAt": "2026-12-01T00:00:00Z",
+              "lastActivityAt": "2026-12-03T11:30:00+09:00",
+              "lastMessage": {
+                "preview": "서류를 봤어요",
+                "at": "2026-12-03T11:30:00+09:00",
+                "fromBot": true
+              },
+              "unread": true,
+              "activity": null,
+              "outcome": null
+            },
+            {
+              "id": "b2",
+              "kind": "company",
+              "displayName": "당근",
+              "companyName": "당근",
+              "color": "teal",
+              "postingId": "p2",
+              "notificationsMuted": false,
+              "revision": 3,
+              "createdAt": "2026-12-01T00:00:00Z",
+              "lastActivityAt": "2026-12-03T11:30:00+09:00",
+              "lastMessage": {
+                "preview": "서류를 봤어요",
+                "at": "2026-12-03T11:30:00+09:00",
+                "fromBot": true
+              },
+              "unread": true,
+              "activity": {
+                "phase": "working",
+                "since": "2026-12-03T11:59:00+09:00",
+                "label": "자료를 읽는 중"
+              },
+              "outcome": null
+            }
+          ]
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "botProfile",
+        "args": ["b1"]
+      },
+      {
+        "source": "botProfile",
+        "args": ["push"]
+      },
+      {
+        "source": "botProfile",
+        "args": [""]
+      },
+      {
+        "source": "botSchedules",
+        "args": ["b1"]
+      },
+      {
+        "source": "botLimitTitles",
+        "args": ["b1,push,,"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/bots/b1",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/bots/b1/schedules",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/bots/push",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/bots/push/schedules",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/bots",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/bots/b1/schedules",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/bots/b1",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/bots/push",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "failed": false,
+        "id": "b1",
+        "name": "토⁠스",
+        "sub": "프론트엔드 개발자",
+        "push": false,
+        "hasPosting": true,
+        "postingId": "p1",
+        "appUrl": "push://postings/p1",
+        "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p1",
+        "muted": false,
+        "revision": 3,
+        "colorName": "violet",
+        "body": "#8B6FE8",
+        "foldDark": "#564590",
+        "foldLight": "#C5B7F4",
+        "groups": [
+          {
+            "key": "posting",
+            "rows": [
+              {
+                "id": "posting",
+                "label": "공고",
+                "value": "12월 20일 마감"
+              },
+              {
+                "id": "fit",
+                "label": "적합도",
+                "value": "82"
+              }
+            ]
+          },
+          {
+            "key": "materials",
+            "rows": [
+              {
+                "id": "materials",
+                "label": "자료",
+                "value": "3개"
+              },
+              {
+                "id": "allowed",
+                "label": "허용한 사이트",
+                "value": "1개"
+              }
+            ]
+          },
+          {
+            "key": "schedules",
+            "rows": [
+              {
+                "id": "schedules",
+                "label": "예약한 일",
+                "value": "1개"
+              },
+              {
+                "id": "color",
+                "label": "색",
+                "value": ""
+              },
+              {
+                "id": "notify",
+                "label": "알림",
+                "value": ""
+              }
+            ]
+          },
+          {
+            "key": "delete",
+            "rows": [
+              {
+                "id": "delete",
+                "label": "Bot 삭제",
+                "value": ""
+              }
+            ]
+          }
+        ],
+        "sites": [
+          {
+            "id": "s1",
+            "host": "toss.im",
+            "line": "12월 2일 허용 · 채용 공고"
+          }
+        ],
+        "swatches": [
+          {
+            "name": "teal",
+            "body": "#2BB5A0",
+            "foldDark": "#1B7063",
+            "foldLight": "#95DAD0",
+            "a11y": "색 1"
+          },
+          {
+            "name": "sky",
+            "body": "#5BC0EB",
+            "foldDark": "#387792",
+            "foldLight": "#ADE0F5",
+            "a11y": "색 2"
+          },
+          {
+            "name": "blue",
+            "body": "#3B82F6",
+            "foldDark": "#255199",
+            "foldLight": "#9DC0FA",
+            "a11y": "색 3"
+          },
+          {
+            "name": "violet",
+            "body": "#8B6FE8",
+            "foldDark": "#564590",
+            "foldLight": "#C5B7F4",
+            "a11y": "색 4"
+          },
+          {
+            "name": "pink",
+            "body": "#F06595",
+            "foldDark": "#953F5C",
+            "foldLight": "#F8B2CA",
+            "a11y": "색 5"
+          },
+          {
+            "name": "red",
+            "body": "#E5484D",
+            "foldDark": "#8E2D30",
+            "foldLight": "#F2A4A6",
+            "a11y": "색 6"
+          },
+          {
+            "name": "coral",
+            "body": "#F2704E",
+            "foldDark": "#964530",
+            "foldLight": "#F8B8A6",
+            "a11y": "색 7"
+          },
+          {
+            "name": "amber",
+            "body": "#E0A040",
+            "foldDark": "#8B6328",
+            "foldLight": "#F0D0A0",
+            "a11y": "색 8"
+          },
+          {
+            "name": "green",
+            "body": "#7FB069",
+            "foldDark": "#4F6D41",
+            "foldLight": "#BFD8B4",
+            "a11y": "색 9"
+          },
+          {
+            "name": "brown",
+            "body": "#8A6A4E",
+            "foldDark": "#564230",
+            "foldLight": "#C4B4A6",
+            "a11y": "색 10"
+          },
+          {
+            "name": "gray",
+            "body": "#7A818B",
+            "foldDark": "#4C5056",
+            "foldLight": "#BCC0C5",
+            "a11y": "색 11"
+          }
+        ],
+        "companies": []
+      },
+      {
+        "loaded": true,
+        "failed": false,
+        "id": "push",
+        "name": "Push Bot",
+        "sub": "",
+        "push": true,
+        "hasPosting": false,
+        "postingId": "",
+        "appUrl": "",
+        "webUrl": "",
+        "muted": false,
+        "revision": 3,
+        "colorName": "",
+        "body": "push.t1",
+        "foldDark": "push.fill2",
+        "foldLight": "push.t2",
+        "groups": [
+          {
+            "key": "companies",
+            "rows": [
+              {
+                "id": "companies",
+                "label": "회사",
+                "value": "2개"
+              }
+            ]
+          },
+          {
+            "key": "notify",
+            "rows": [
+              {
+                "id": "notify",
+                "label": "알림",
+                "value": ""
+              }
+            ]
+          }
+        ],
+        "sites": [],
+        "swatches": [
+          {
+            "name": "teal",
+            "body": "#2BB5A0",
+            "foldDark": "#1B7063",
+            "foldLight": "#95DAD0",
+            "a11y": "색 1"
+          },
+          {
+            "name": "sky",
+            "body": "#5BC0EB",
+            "foldDark": "#387792",
+            "foldLight": "#ADE0F5",
+            "a11y": "색 2"
+          },
+          {
+            "name": "blue",
+            "body": "#3B82F6",
+            "foldDark": "#255199",
+            "foldLight": "#9DC0FA",
+            "a11y": "색 3"
+          },
+          {
+            "name": "violet",
+            "body": "#8B6FE8",
+            "foldDark": "#564590",
+            "foldLight": "#C5B7F4",
+            "a11y": "색 4"
+          },
+          {
+            "name": "pink",
+            "body": "#F06595",
+            "foldDark": "#953F5C",
+            "foldLight": "#F8B2CA",
+            "a11y": "색 5"
+          },
+          {
+            "name": "red",
+            "body": "#E5484D",
+            "foldDark": "#8E2D30",
+            "foldLight": "#F2A4A6",
+            "a11y": "색 6"
+          },
+          {
+            "name": "coral",
+            "body": "#F2704E",
+            "foldDark": "#964530",
+            "foldLight": "#F8B8A6",
+            "a11y": "색 7"
+          },
+          {
+            "name": "amber",
+            "body": "#E0A040",
+            "foldDark": "#8B6328",
+            "foldLight": "#F0D0A0",
+            "a11y": "색 8"
+          },
+          {
+            "name": "green",
+            "body": "#7FB069",
+            "foldDark": "#4F6D41",
+            "foldLight": "#BFD8B4",
+            "a11y": "색 9"
+          },
+          {
+            "name": "brown",
+            "body": "#8A6A4E",
+            "foldDark": "#564230",
+            "foldLight": "#C4B4A6",
+            "a11y": "색 10"
+          },
+          {
+            "name": "gray",
+            "body": "#7A818B",
+            "foldDark": "#4C5056",
+            "foldLight": "#BCC0C5",
+            "a11y": "색 11"
+          }
+        ],
+        "companies": ["토스", "당근"]
+      },
+      {
+        "loaded": false,
+        "failed": false,
+        "id": "",
+        "name": "",
+        "sub": "",
+        "push": false,
+        "hasPosting": false,
+        "postingId": "",
+        "appUrl": "",
+        "webUrl": "",
+        "muted": false,
+        "revision": 0,
+        "colorName": "",
+        "body": "",
+        "foldDark": "",
+        "foldLight": "",
+        "groups": [],
+        "sites": [],
+        "swatches": [],
+        "companies": []
+      },
+      {
+        "loaded": true,
+        "failed": false,
+        "rows": [
+          {
+            "id": "sc1",
+            "prompt": "새 공⁠고 알⁠려⁠줘",
+            "timing": "매주 월요일 오전 9시",
+            "error": "",
+            "enabled": true
+          }
+        ]
+      },
+      {
+        "rows": [
+          {
+            "id": "b1",
+            "title": "프론트엔드 개발자"
+          },
+          {
+            "id": "push",
+            "title": ""
+          }
+        ]
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "new-search",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/bots/link-preview",
+        "status": 200,
+        "body": {
+          "data": {
+            "status": "found",
+            "postingId": "p9",
+            "company": "쿠팡",
+            "title": "백엔드",
+            "deadline": null,
+            "careerMin": 3,
+            "careerMax": null,
+            "location": "서울",
+            "host": "coupang.jobs"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/postings?q=%EB%B0%B1%EC%97%94%EB%93%9C&limit=20",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "p3",
+              "company": "네이버",
+              "title": "백엔드 개발",
+              "deadline": "2026-12-31",
+              "careerMin": 0,
+              "careerMax": 5
+            }
+          ],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "newSearch",
+        "args": ["https://coupang.jobs/p/9"]
+      },
+      {
+        "source": "newSearch",
+        "args": ["백엔드"]
+      },
+      {
+        "source": "newSearch",
+        "args": ["  "]
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/bots/link-preview",
+        "authorization": "Bearer t",
+        "body": {
+          "url": "https://coupang.jobs/p/9"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/postings?q=%EB%B0%B1%EC%97%94%EB%93%9C&limit=20",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "failed": false,
+        "isLink": true,
+        "linkStatus": "found",
+        "link": {
+          "postingId": "p9",
+          "company": "쿠팡",
+          "title": "백엔드",
+          "meta": "상시 채용 · 경력 3년 이상 · 서울",
+          "line": "쿠⁠팡 · 백⁠엔⁠드",
+          "host": "coupang.jobs"
+        },
+        "rows": [],
+        "empty": false
+      },
+      {
+        "loaded": true,
+        "failed": false,
+        "isLink": false,
+        "linkStatus": "idle",
+        "link": {
+          "postingId": "",
+          "company": "",
+          "title": "",
+          "meta": "",
+          "line": "",
+          "host": ""
+        },
+        "rows": [
+          {
+            "postingId": "p3",
+            "company": "네이버",
+            "title": "백엔드 개발",
+            "meta": "마감 12월 31일 · 경력 0–5년",
+            "line": "네⁠이⁠버 · 백⁠엔⁠드 개⁠발",
+            "host": ""
+          }
+        ],
+        "empty": false
+      },
+      {
+        "loaded": true,
+        "failed": false,
+        "isLink": false,
+        "linkStatus": "idle",
+        "link": {
+          "postingId": "",
+          "company": "",
+          "title": "",
+          "meta": "",
+          "line": "",
+          "host": ""
+        },
+        "rows": [],
+        "empty": false
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "notifications",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/notifications?source=bot&limit=50",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "n1",
+              "type": "AI_DONE",
+              "title": "토스 Bot",
+              "body": "작업 n1",
+              "target": {
+                "kind": "bot",
+                "id": "b1"
+              },
+              "readAt": null,
+              "createdAt": "2026-12-03T10:00:00+09:00"
+            },
+            {
+              "id": "n2",
+              "type": "AI_DONE",
+              "title": "토스 Bot",
+              "body": "작업 n2",
+              "target": {
+                "kind": "bot",
+                "id": "b1"
+              },
+              "readAt": "2026-12-03T11:00:00+09:00",
+              "createdAt": "2026-12-03T10:00:00+09:00"
+            },
+            {
+              "id": "n3",
+              "type": "AI_DONE",
+              "title": "토스 Bot",
+              "body": "작업 n3",
+              "target": {
+                "kind": "posting",
+                "id": "p1"
+              },
+              "readAt": null,
+              "createdAt": "2026-12-03T10:00:00+09:00"
+            }
+          ],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "botNotifications",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/notifications?source=bot&limit=50",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "failed": false,
+        "unread": 2,
+        "label": "알림 2개",
+        "rows": [
+          {
+            "id": "n1",
+            "group": "오늘",
+            "groupStart": true,
+            "title": "토⁠스 Bot",
+            "body": "작⁠업 n1",
+            "time": "2시간 전",
+            "unread": true,
+            "a11y": "안 읽음, 토스 Bot, 작업 n1, 2시간 전",
+            "targetKind": "route",
+            "targetId": "",
+            "path": "/bots/b1",
+            "appUrl": "",
+            "webUrl": ""
+          },
+          {
+            "id": "n2",
+            "group": "오늘",
+            "groupStart": false,
+            "title": "토⁠스 Bot",
+            "body": "작⁠업 n2",
+            "time": "2시간 전",
+            "unread": false,
+            "a11y": "토스 Bot, 작업 n2, 2시간 전",
+            "targetKind": "route",
+            "targetId": "",
+            "path": "/bots/b1",
+            "appUrl": "",
+            "webUrl": ""
+          },
+          {
+            "id": "n3",
+            "group": "오늘",
+            "groupStart": false,
+            "title": "토⁠스 Bot",
+            "body": "작⁠업 n3",
+            "time": "2시간 전",
+            "unread": true,
+            "a11y": "안 읽음, 토스 Bot, 작업 n3, 2시간 전",
+            "targetKind": "posting",
+            "targetId": "p1",
+            "path": "",
+            "appUrl": "push://postings/p1",
+            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p1"
+          }
+        ]
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "writes",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "PATCH",
+        "path": "/bots/b1",
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "b1",
+            "kind": "company",
+            "displayName": "토스",
+            "companyName": "토스",
+            "color": "violet",
+            "postingId": "p1",
+            "notificationsMuted": false,
+            "revision": 4,
+            "createdAt": "2026-12-01T00:00:00Z",
+            "lastActivityAt": "2026-12-03T11:30:00+09:00",
+            "lastMessage": {
+              "preview": "서류를 봤어요",
+              "at": "2026-12-03T11:30:00+09:00",
+              "fromBot": true
+            },
+            "unread": true,
+            "activity": null,
+            "outcome": null
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/bots/b1",
+        "status": 204,
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/bots/b1/read",
+        "status": 200,
+        "body": {
+          "data": {
+            "readAt": "x"
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/bots/b1/site-grants/toss.im",
+        "status": 204,
+        "body": null
+      },
+      {
+        "method": "PATCH",
+        "path": "/bots/b1/schedules/sc1",
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "sc1",
+            "botId": "b1",
+            "prompt": "새 공고 알려줘",
+            "cadence": "WEEKLY",
+            "hour": 9,
+            "weekday": 1,
+            "enabled": true,
+            "nextRunAt": "2026-12-07T09:00:00+09:00",
+            "lastRunAt": null,
+            "lastError": null
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/bots/b1/schedules/sc1",
+        "status": 204,
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/me/notifications/read",
+        "status": 200,
+        "body": {
+          "data": {}
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/bots/b1/schedules",
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "sc1",
+            "botId": "b1",
+            "prompt": "새 공고 알려줘",
+            "cadence": "WEEKLY",
+            "hour": 9,
+            "weekday": 1,
+            "enabled": true,
+            "nextRunAt": "2026-12-07T09:00:00+09:00",
+            "lastRunAt": null,
+            "lastError": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "patchBot",
+        "args": ["b1", 3, "true", ""]
+      },
+      {
+        "source": "patchBot",
+        "args": ["b1", 3, "", "sky"]
+      },
+      {
+        "source": "deleteBot",
+        "args": ["b1"]
+      },
+      {
+        "source": "markBotRead",
+        "args": ["b1"]
+      },
+      {
+        "source": "revokeSite",
+        "args": ["b1", "toss.im"]
+      },
+      {
+        "source": "setScheduleEnabled",
+        "args": ["b1", "sc1", false]
+      },
+      {
+        "source": "deleteSchedule",
+        "args": ["b1", "sc1"]
+      },
+      {
+        "source": "readNotification",
+        "args": ["n1"]
+      },
+      {
+        "source": "readAllNotifications",
+        "args": ["n1,n3"]
+      },
+      {
+        "source": "readAllNotifications",
+        "args": [""]
+      },
+      {
+        "source": "createSchedule",
+        "args": ["b1", " 새 공고 알려줘 ", "WEEKLY", 9, 1]
+      },
+      {
+        "source": "createSchedule",
+        "args": ["b1", "   ", "DAILY", 9, 0]
+      }
+    ],
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/bots/b1",
+        "authorization": "Bearer t",
+        "body": {
+          "expectedRevision": 3,
+          "notificationsMuted": true
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/bots/b1",
+        "authorization": "Bearer t",
+        "body": {
+          "expectedRevision": 4,
+          "color": "sky"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/bots/b1",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/bots/b1/read",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "DELETE",
+        "path": "/bots/b1/site-grants/toss.im",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "PATCH",
+        "path": "/bots/b1/schedules/sc1",
+        "authorization": "Bearer t",
+        "body": {
+          "enabled": false
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/bots/b1/schedules/sc1",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/me/notifications/read",
+        "authorization": "Bearer t",
+        "body": {
+          "ids": ["n1"]
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/me/notifications/read",
+        "authorization": "Bearer t",
+        "body": {
+          "ids": ["n1", "n3"]
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/bots/b1/schedules",
+        "authorization": "Bearer t",
+        "body": {
+          "prompt": "새 공고 알려줘",
+          "cadence": "WEEKLY",
+          "hour": 9,
+          "weekday": 1
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": false,
+        "code": "SCHEDULE",
+        "title": "",
+        "body": "예약하지 못했어요. 잠시 뒤에 다시 해 주세요."
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "refused-writes",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "PATCH",
+        "path": "/bots/b1",
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "REVISION_CONFLICT",
+            "message": "x",
+            "details": null
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/bots/push",
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "BOT_PROTECTED",
+            "message": "BOT_PROTECTED",
+            "details": null
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/bots/b1/schedules",
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "SCHEDULE_LIMIT",
+            "message": "SCHEDULE_LIMIT",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "patchBot",
+        "args": ["b1", 1, "true", ""]
+      },
+      {
+        "source": "deleteBot",
+        "args": ["push"]
+      },
+      {
+        "source": "createSchedule",
+        "args": ["b1", "알려줘", "DAILY", 9, 0]
+      }
+    ],
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/bots/b1",
+        "authorization": "Bearer t",
+        "body": {
+          "expectedRevision": 1,
+          "notificationsMuted": true
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/bots/push",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/bots/b1/schedules",
+        "authorization": "Bearer t",
+        "body": {
+          "prompt": "알려줘",
+          "cadence": "DAILY",
+          "hour": 9
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": false,
+        "code": "REVISION_CONFLICT",
+        "title": "다시 열어 주세요",
+        "body": "다른 곳에서 먼저 바뀌었어요."
+      },
+      {
+        "ok": false,
+        "code": "BOT_PROTECTED",
+        "title": "처리하지 못했어요",
+        "body": "잠시 뒤에 다시 해 주세요."
+      },
+      {
+        "ok": false,
+        "code": "SCHEDULE",
+        "title": "",
+        "body": "예약은 5개까지 만들 수 있어요"
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "create",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/bots",
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "b7",
+            "kind": "company",
+            "displayName": "토스",
+            "companyName": "토스",
+            "color": "violet",
+            "postingId": "p1",
+            "notificationsMuted": false,
+            "revision": 3,
+            "createdAt": "2026-12-01T00:00:00Z",
+            "lastActivityAt": "2026-12-03T11:30:00+09:00",
+            "lastMessage": {
+              "preview": "서류를 봤어요",
+              "at": "2026-12-03T11:30:00+09:00",
+              "fromBot": true
+            },
+            "unread": true,
+            "activity": null,
+            "outcome": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "newBotOpened",
+        "args": []
+      },
+      {
+        "source": "createBot",
+        "args": ["p1", "violet"]
+      },
+      {
+        "source": "takeCreateOutcome",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/bots",
+        "authorization": "Bearer t",
+        "body": {
+          "postingId": "p1",
+          "color": "violet"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": "",
+        "botId": "b7"
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": "",
+        "botId": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "create-consented-limit",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "PUT",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "referenceData": true
+          }
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/settings",
+        "status": 200,
+        "body": {
+          "data": {}
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/bots",
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "BOT_LIMIT_REACHED",
+            "message": "BOT_LIMIT_REACHED",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "newBotOpened",
+        "args": []
+      },
+      {
+        "source": "createBotConsented",
+        "args": ["p1", "teal"]
+      },
+      {
+        "source": "takeCreateOutcome",
+        "args": []
+      },
+      {
+        "source": "takeCreateOutcome",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/me/consents",
+        "authorization": "Bearer t",
+        "body": {
+          "referenceData": true
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/settings",
+        "authorization": "Bearer t",
+        "body": {
+          "allowAiReadMyFiles": true
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/bots",
+        "authorization": "Bearer t",
+        "body": {
+          "postingId": "p1",
+          "color": "teal"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": ""
+      },
+      {
+        "ok": false,
+        "code": "BOT_LIMIT_REACHED",
+        "title": "처리하지 못했어요",
+        "body": "잠시 뒤에 다시 해 주세요.",
+        "botId": ""
+      },
+      {
+        "ok": false,
+        "code": "BOT_LIMIT_REACHED",
+        "title": "처리하지 못했어요",
+        "body": "잠시 뒤에 다시 해 주세요.",
+        "botId": ""
+      },
+      {
+        "ok": true,
+        "code": "",
+        "title": "",
+        "body": "",
+        "botId": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "create-consent-save-fails",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "PUT",
+        "path": "/me/consents",
+        "status": 500,
+        "body": {
+          "error": {
+            "code": "X",
+            "message": "X",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "createBotConsented",
+        "args": ["p1", "teal"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/me/consents",
+        "authorization": "Bearer t",
+        "body": {
+          "referenceData": true
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": false,
+        "code": "CONSENT_SAVE_FAILED",
+        "title": "",
+        "body": "",
+        "botId": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  }
+]

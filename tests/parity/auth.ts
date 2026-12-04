@@ -4,7 +4,7 @@ import { fakeServer, json, memoryFs, memoryStore } from '../fakes'
 export const BASE = 'https://api.test/api/v1'
 export const NOW = 1_000_000
 
-type Route = { method: string; path: string; authorization?: string; status: number; body: unknown }
+export type Route = { method: string; path: string; authorization?: string; status: number; body: unknown }
 type Call = { source: string; args: unknown[] }
 export type Scenario = { name: string; secrets: Record<string, string>; routes: Route[]; calls: Call[] }
 export type Recorded = Scenario & {
@@ -135,7 +135,7 @@ export const scenarios: Scenario[] = [
   },
 ]
 
-const routeOf = (routes: Route[]) => (call: { url: string; method: string; headers: Record<string, string> }) => {
+export const routeOf = (routes: Route[]) => (call: { url: string; method: string; headers: Record<string, string> }) => {
   const path = call.url.replace(BASE, '')
   const route =
     routes.find((r) => r.method === call.method && r.path === path && r.authorization === call.headers.Authorization) ??
@@ -143,7 +143,7 @@ const routeOf = (routes: Route[]) => (call: { url: string; method: string; heade
   return route ? json(route.status, route.body ?? undefined) : json(404, { error: { code: 'NOT_FOUND', message: 'NOT_FOUND' } })
 }
 
-const errorOf = (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) })
+export const errorOf = (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) })
 
 export const record = async (scenario: Scenario): Promise<Recorded> => {
   const store = memoryStore(scenario.secrets)
