@@ -270,6 +270,13 @@ pub struct Sessions {
 }
 
 impl Sessions {
+    pub fn forgotten(self) -> Sessions {
+        Sessions {
+            by_bot: HashMap::new(),
+            epochs: self.epochs,
+        }
+    }
+
     pub fn of(&mut self, bot: &str) -> &mut Session {
         let epochs = &mut self.epochs;
         self.by_bot.entry(bot.into()).or_insert_with(|| {

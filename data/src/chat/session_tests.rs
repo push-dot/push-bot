@@ -1387,3 +1387,25 @@ fn a_renewal_that_fails_while_resuming_reattaches_with_the_stored_token_and_a_fa
     let v = answered(&w, reread);
     assert_eq!((v.link.as_str(), v.running, v.rows.last().unwrap().kind.as_str()), ("closed", false, "notice"));
 }
+
+#[test]
+fn a_stream_of_the_account_that_signed_out_never_writes_into_the_next_accounts_chat_with_the_same_bot() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "이전 계정");
+    let old = thread(&mut w, "b1", 1.0);
+    w.app.auth.sessions.clear(&mut w.store).unwrap();
+    let session = json!({ "accessToken": "next", "refreshToken": "r2", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    w.store.set("session", &session).unwrap();
+    let opened = thread(&mut w, "b1", 0.0);
+    assert!(answered(&w, opened).rows.is_empty());
+    send(&mut w, "b1", "다음 계정");
+    let new = thread(&mut w, "b1", 1.0);
+    push(&mut w, old, token("이전 계정의 답", 1.0));
+    let next: shapes::ChatView = ask(&mut w, "chatFlush", &[s("b1")]);
+    assert_eq!(texts(&next), ["user:다음 계정"]);
+    assert_eq!(
+        texts(&push(&mut w, new, token("다음 계정의 답", 1.0))),
+        ["user:다음 계정", "bot:다음 계정의 답"]
+    );
+}

@@ -64,11 +64,22 @@ fn every_chat_source_answers_and_asks_as_the_typescript_one_did() {
             world.native = Box::new(move |_| Some(crate::testing::reply(200, json!(text))));
         }
         let mut answers = vec![];
-        let mut stream = None;
+        let mut streams: Vec<u64> = vec![];
         for call in scenario["calls"].as_array().unwrap() {
             let source = call["source"].as_str().unwrap();
             if source == "@clearSession" {
                 world.app.auth.sessions.clear(&mut world.store).unwrap();
+                continue;
+            }
+            if source == "@signIn" {
+                let next = json!({ "accessToken": "next", "refreshToken": "r2", "accessExpiresAt": NOW + 600_000.0 });
+                world.store.set("session", &next.to_string()).unwrap();
+                continue;
+            }
+            if source == "@deliver" {
+                let id = streams[call["args"][0].as_u64().unwrap() as usize];
+                world.deliver(id, event(&call["args"][1]));
+                world.settle();
                 continue;
             }
             if source == "@mentions" {
@@ -118,7 +129,7 @@ fn every_chat_source_answers_and_asks_as_the_typescript_one_did() {
                 continue;
             }
             if source == "@push" {
-                let id = stream.expect("a stream is open");
+                let id = *streams.last().expect("a stream is open");
                 world.deliver(id, event(&call["args"][0]));
                 world.settle();
                 let reply = world
@@ -139,7 +150,7 @@ fn every_chat_source_answers_and_asks_as_the_typescript_one_did() {
                     match world.done.remove(&id) {
                         Some(reply) => shape(reply),
                         None => {
-                            stream = Some(id);
+                            streams.push(id);
                             answers.push(json!({ "pending": true }));
                             continue;
                         }

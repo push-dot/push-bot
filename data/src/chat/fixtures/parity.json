@@ -3480,6 +3480,378 @@
     }
   },
   {
+    "name": "chat-stream-account-switch",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/bots/b1/transcript?limit=30",
+        "status": 200,
+        "body": {
+          "data": [],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false
+          },
+          "live": null
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "chatThread",
+        "args": ["b1", 0]
+      },
+      {
+        "source": "chatSend",
+        "args": ["b1", "이전 계정"]
+      },
+      {
+        "source": "chatThread",
+        "args": ["b1", 1]
+      },
+      {
+        "source": "@clearSession",
+        "args": []
+      },
+      {
+        "source": "@signIn",
+        "args": []
+      },
+      {
+        "source": "chatThread",
+        "args": ["b1", 0]
+      },
+      {
+        "source": "chatSend",
+        "args": ["b1", "다음 계정"]
+      },
+      {
+        "source": "chatThread",
+        "args": ["b1", 1]
+      },
+      {
+        "source": "@deliver",
+        "args": [
+          0,
+          {
+            "type": "message",
+            "data": "{\"type\":\"token\",\"text\":\"이전 계정의 답\",\"seq\":1,\"at\":\"2026-12-03T03:00:00Z\",\"turn\":\"job-1\"}"
+          }
+        ]
+      },
+      {
+        "source": "chatFlush",
+        "args": ["b1"]
+      },
+      {
+        "source": "@push",
+        "args": [
+          {
+            "type": "message",
+            "data": "{\"type\":\"token\",\"text\":\"다음 계정의 답\",\"seq\":1,\"at\":\"2026-12-03T03:00:00Z\",\"turn\":\"job-1\"}"
+          }
+        ]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/bots/b1/transcript?limit=30",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/bots/b1/messages/stream",
+        "authorization": "Bearer t",
+        "body": {
+          "text": "이전 계정"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/bots/b1/transcript?limit=30",
+        "authorization": "Bearer next",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/bots/b1/messages/stream",
+        "authorization": "Bearer next",
+        "body": {
+          "text": "다음 계정"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "rows": [],
+        "running": false,
+        "status": "",
+        "mascot": "idle",
+        "link": "closed",
+        "delayMs": 0,
+        "refresh": false,
+        "elapsed": -1,
+        "answerable": "",
+        "newestResult": "",
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false,
+        "version": 1,
+        "sending": false,
+        "flushable": false,
+        "stopError": "",
+        "consent": false
+      },
+      {
+        "rows": [
+          {
+            "id": "local-1",
+            "kind": "user",
+            "text": "이전 계정",
+            "blocks": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": [
+                {
+                  "text": "이⁠전 계⁠정",
+                  "bold": false,
+                  "route": "",
+                  "mark": 0
+                }
+              ]
+            },
+            "live": true,
+            "card": [],
+            "undo": "",
+            "label": ""
+          }
+        ],
+        "running": true,
+        "status": "생각 중",
+        "mascot": "think",
+        "link": "open",
+        "delayMs": 0,
+        "refresh": false,
+        "elapsed": 0,
+        "answerable": "",
+        "newestResult": "",
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false,
+        "version": 2,
+        "sending": true,
+        "flushable": false,
+        "stopError": "",
+        "consent": false
+      },
+      {
+        "pending": true
+      },
+      {
+        "rows": [],
+        "running": false,
+        "status": "",
+        "mascot": "idle",
+        "link": "closed",
+        "delayMs": 0,
+        "refresh": false,
+        "elapsed": -1,
+        "answerable": "",
+        "newestResult": "",
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false,
+        "version": 1,
+        "sending": false,
+        "flushable": false,
+        "stopError": "",
+        "consent": false
+      },
+      {
+        "rows": [
+          {
+            "id": "local-1",
+            "kind": "user",
+            "text": "다음 계정",
+            "blocks": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": [
+                {
+                  "text": "다⁠음 계⁠정",
+                  "bold": false,
+                  "route": "",
+                  "mark": 0
+                }
+              ]
+            },
+            "live": true,
+            "card": [],
+            "undo": "",
+            "label": ""
+          }
+        ],
+        "running": true,
+        "status": "생각 중",
+        "mascot": "think",
+        "link": "open",
+        "delayMs": 0,
+        "refresh": false,
+        "elapsed": 0,
+        "answerable": "",
+        "newestResult": "",
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false,
+        "version": 2,
+        "sending": true,
+        "flushable": false,
+        "stopError": "",
+        "consent": false
+      },
+      {
+        "pending": true
+      },
+      {
+        "rows": [
+          {
+            "id": "local-1",
+            "kind": "user",
+            "text": "다음 계정",
+            "blocks": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": [
+                {
+                  "text": "다⁠음 계⁠정",
+                  "bold": false,
+                  "route": "",
+                  "mark": 0
+                }
+              ]
+            },
+            "live": true,
+            "card": [],
+            "undo": "",
+            "label": ""
+          }
+        ],
+        "running": true,
+        "status": "생각 중",
+        "mascot": "think",
+        "link": "open",
+        "delayMs": 0,
+        "refresh": false,
+        "elapsed": 0,
+        "answerable": "",
+        "newestResult": "",
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false,
+        "version": 2,
+        "sending": false,
+        "flushable": false,
+        "stopError": "",
+        "consent": false
+      },
+      {
+        "rows": [
+          {
+            "id": "local-1",
+            "kind": "user",
+            "text": "다음 계정",
+            "blocks": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": [
+                {
+                  "text": "다⁠음 계⁠정",
+                  "bold": false,
+                  "route": "",
+                  "mark": 0
+                }
+              ]
+            },
+            "live": true,
+            "card": [],
+            "undo": "",
+            "label": ""
+          },
+          {
+            "id": "job-1:1",
+            "kind": "bot",
+            "text": "다음 계정의 답",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "route": "",
+                "lines": [
+                  {
+                    "parts": [
+                      {
+                        "text": "다⁠음 계⁠정⁠의 답",
+                        "bold": false,
+                        "route": "",
+                        "mark": 0
+                      }
+                    ]
+                  }
+                ],
+                "head": [],
+                "rows": [],
+                "widths": []
+              }
+            ],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "undo": "",
+            "label": "다음 계정의 답"
+          }
+        ],
+        "running": true,
+        "status": "생각 중",
+        "mascot": "think",
+        "link": "open",
+        "delayMs": 0,
+        "refresh": false,
+        "elapsed": 0,
+        "answerable": "",
+        "newestResult": "",
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false,
+        "version": 3,
+        "sending": false,
+        "flushable": false,
+        "stopError": "",
+        "consent": false
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"next\",\"refreshToken\":\"r2\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
     "name": "chat-stream-stop",
     "secrets": {
       "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"

@@ -56,7 +56,13 @@ impl Chat {
 
     pub fn sync(&mut self, sign_in: u64) {
         if self.sign_in != sign_in {
-            *self = Chat { sign_in, ..Chat::default() };
+            let sessions = std::mem::take(&mut self.sessions).forgotten();
+            *self = Chat {
+                sign_in,
+                sessions,
+                reads: self.reads,
+                ..Chat::default()
+            };
         }
     }
 }

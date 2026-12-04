@@ -288,6 +288,24 @@ export const chatScenarios: ChatScenario[] = [
     ],
   },
   {
+    name: 'chat-stream-account-switch',
+    secrets: session,
+    routes: [transcript()],
+    calls: [
+      call('chatThread', 'b1', 0),
+      call('chatSend', 'b1', '이전 계정'),
+      call('chatThread', 'b1', 1),
+      call('@clearSession'),
+      call('@signIn'),
+      call('chatThread', 'b1', 0),
+      call('chatSend', 'b1', '다음 계정'),
+      call('chatThread', 'b1', 1),
+      call('@deliver', 0, text('이전 계정의 답', 1)),
+      call('chatFlush', 'b1'),
+      call('@push', text('다음 계정의 답', 1)),
+    ],
+  },
+  {
     name: 'chat-stream-stop',
     secrets: session,
     routes: [transcript(), ok('POST', '/bots/b1/stream/cancel', { status: 'CANCELLED', resumable: false })],
@@ -336,6 +354,7 @@ type Event = Record<string, unknown>
 type Logged = { method: string; path: string; authorization: string | null; body: unknown }
 
 const PENDING = { pending: true }
+const NEXT_SESSION = { accessToken: 'next', refreshToken: 'r2', accessExpiresAt: CHAT_NOW + 600_000 }
 
 export const recordChat = async (scenario: ChatScenario): Promise<Recorded> => {
   attachmentStage.clear()
@@ -357,6 +376,7 @@ export const recordChat = async (scenario: ChatScenario): Promise<Recorded> => {
   let keys = 0
   const services = createServices({ store, baseUrl: BASE, fetch, now: () => clock, uuid: () => `key-${++keys}` })
   const streams: ((event: Event) => unknown)[] = []
+  let opened = () => {}
   const sources = createChatSources({
     servicesOf: () => services,
     now: () => clock,
@@ -371,12 +391,15 @@ export const recordChat = async (scenario: ChatScenario): Promise<Recorded> => {
         body: typeof init.body === 'string' ? JSON.parse(init.body) : null,
       })
       streams.push(init.exactStream as unknown as (event: Event) => unknown)
+      opened()
       return new Promise(() => {})
     },
   }) as unknown as Record<string, (args: unknown[], store: unknown, storage?: unknown) => Promise<unknown>>
   const answers: unknown[] = []
   for (const c of scenario.calls) {
     if (c.source === '@clearSession') services.sessions.clear()
+    else if (c.source === '@signIn') services.sessions.save(NEXT_SESSION)
+    else if (c.source === '@deliver') streams[Number(c.args[0])]?.(c.args[1] as Event)
     else if (c.source === '@advance') clock += Number(c.args[0])
     else if (c.source === '@mentions') {
       const at = (await sources.chatMentionAt?.([c.args[0]], store)) as { open: boolean; query: string }
@@ -388,7 +411,10 @@ export const recordChat = async (scenario: ChatScenario): Promise<Recorded> => {
     } else if (c.source === '@push') answers.push(streams.at(-1)?.(c.args[0] as Event))
     else {
       const asked = Promise.resolve(sources[c.source]?.(c.args, store, { fs: {} })).catch(errorOf)
-      answers.push(await Promise.race([asked, Bun.sleep(20).then(() => PENDING)]))
+      const streamed = new Promise((done) => {
+        opened = () => done(PENDING)
+      })
+      answers.push(await Promise.race([asked, streamed]))
     }
   }
   return { ...scenario, requests: log, answers, secretsAfter: Object.fromEntries([...store.values.entries()].sort()) }
