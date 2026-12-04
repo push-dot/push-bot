@@ -1,44 +1,42 @@
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
-use super::purchases::{Purchases, Settle, Settled};
-use super::read;
+mod overlay;
+
+pub use overlay::overlay;
+
+use super::api::{
+    careers, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_invites, get_memories, get_profile, get_settings,
+    has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify, put_consents, put_terms_consent, skills,
+    tenure,
+};
 use crate::app::App;
 use crate::auth::entry::{AccountDeleted, SignOut};
 use crate::auth::sources::failed as data_failed;
 use crate::contract::read::{list, opt_text, text as json_text};
-use crate::features::billing::{deferred_notice, payments_open, plan_view, Footer, BILLING_FAILED};
 use crate::domain::bot_access::{status_of, BotAccessStatus};
 use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::features::me::{
-    ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, month_day_text, parse_tenure, percent_text, refill_text,
-    reply_for, skills_fit, skills_from_text, tenure_text, to_career_draft, to_e164, usage_by_bot, usage_line_text, usage_percent, usage_plan_text, CareerDraft,
-    Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
-};
 use crate::domain::session::session_of;
+use crate::features::billing::{billing as billing_of, get_billing};
+use crate::features::me::{
+    ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, parse_tenure, reply_for, skills_fit, skills_from_text,
+    tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT,
+    REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
+};
 use crate::features::me::{
     business_lines, failed_text, marketing_result, support_mail, tone_row_label, FAILED_MARKETING, FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE,
     FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
-use crate::domain::text::encode_uri_component;
 use crate::features::terms::operator;
-use crate::infra::flow::{api, data_of, Flow, Got, Need, Next, Reply};
-use crate::infra::http::Method;
-use crate::infra::native::purchases;
+use crate::infra::flow::{data_of, Flow, Got, Next, Reply};
 use crate::infra::runtime::Start;
 use crate::infra::seq::Then;
 use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
 
-pub const SOURCES: [&str; 24] = [
+pub const SOURCES: [&str; 18] = [
     "meHome",
     "meSetTalk",
-    "meBilling",
-    "mePlans",
-    "meFakeBuy",
-    "meAccount",
-    "meRecover",
-    "meSettle",
     "meMemories",
     "meEditMemory",
     "meRemoveMemory",
@@ -65,11 +63,6 @@ const NOTIFY_ROWS: [(&str, &str, &str); 5] = [
     ("notifyApplicationStage", "지원 상태 변경", ""),
 ];
 
-#[derive(Debug, Default)]
-pub struct Me {
-    pub purchases: Purchases,
-}
-
 fn text(args: &[Value], at: usize) -> String {
     args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
 }
@@ -82,7 +75,7 @@ fn initial_of(name: &str) -> String {
     name.chars().next().map(String::from).unwrap_or_default()
 }
 
-fn ok() -> Value {
+pub(super) fn ok() -> Value {
     shapes::ReplyShapes {
         ok: true,
         error: String::new(),
@@ -90,7 +83,7 @@ fn ok() -> Value {
     .to_value()
 }
 
-fn refused(error: String) -> Value {
+pub(super) fn refused(error: String) -> Value {
     shapes::ReplyShapes { ok: false, error }.to_value()
 }
 
@@ -148,20 +141,20 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
     }
     let _ = app.time_zone(store);
     let name = profile.as_ref().map(|p| json_text(p, "displayName")).unwrap_or_default();
-    let billing = billing.map(|b| read::billing(&b));
+    let billing = billing.map(|b| billing_of(&b));
     let percent = billing
         .as_ref()
         .map_or(-1.0, |b| usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits));
     let role = profile
         .as_ref()
-        .map(|p| current_role(&json_text(p, "headline"), &read::careers(p)))
+        .map(|p| current_role(&json_text(p, "headline"), &careers(p)))
         .filter(|r| !r.is_empty())
         .unwrap_or_else(|| "희망 직무".into());
     Ok(shapes::MeHomeData {
         initial: initial_of(&name),
         name,
         role,
-        tenure: tenure_text(profile.as_ref().and_then(read::tenure)),
+        tenure: tenure_text(profile.as_ref().and_then(tenure)),
         plan: billing
             .as_ref()
             .map(|b| b.billing.plan.map_or("FREE", |p| p.as_str()).to_string())
@@ -179,72 +172,17 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
     .to_value())
 }
 
-fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
-    let b = read::billing(&got?.unwrap_or_default());
-    let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
-    let plan = b.billing.plan.map_or("FREE", |p| p.as_str());
-    Ok(shapes::MeBilling {
-        plan: plan.into(),
-        has_usage: percent >= 0.0,
-        percent: percent.max(0.0),
-        percent_text: percent_text(percent.max(0.0)),
-        plan_line: usage_plan_text(plan),
-        refill: refill_text(&month_day_text(b.billing.credits_refill_at.as_deref(), app.time_zone(store))),
-        open: payments_open(&b.billing),
-        bots: usage_by_bot(&b.billing)
-            .into_iter()
-            .map(|u| shapes::MeBotUsage {
-                name: u.name,
-                percent: percent_text(u.percent),
-            })
-            .collect(),
-    }
-    .to_value())
-}
-
-fn plans_value(got: Fetched) -> Result<Value, ApiFailure> {
-    let view = plan_view(&read::billing(&got?.unwrap_or_default()));
-    Ok(shapes::MePlans {
-        header: view.header,
-        plan: view.plan.as_str().into(),
-        open: view.open,
-        cards: view
-            .cards
-            .into_iter()
-            .map(|c| shapes::MePlanCard {
-                key: c.key.as_str().into(),
-                price: c.price,
-                badge: c.badge,
-                current: c.current,
-                buyable: c.buyable,
-                item_id: c.item_id,
-                features: c.features,
-            })
-            .collect(),
-        footer: match view.footer {
-            Footer::Upgrade => "upgrade",
-            Footer::UltraActive => "ultraActive",
-            Footer::None => "none",
-        }
-        .into(),
-        notice_title: view.notice_title,
-        notice_body: view.notice_body,
-        manage_url: view.manage_url,
-    }
-    .to_value())
-}
-
 fn profile_value(got: Fetched) -> Result<Value, ApiFailure> {
     let p = got?.unwrap_or_default();
     let name = json_text(&p, "displayName");
-    let careers = read::careers(&p);
-    let skills = read::skills(&p);
-    let tenure = read::tenure(&p);
+    let careers = careers(&p);
+    let skills = skills(&p);
+    let tenure = tenure(&p);
     Ok(shapes::MeProfile {
         loaded: true,
         initial: initial_of(&name),
         name,
-        photo: read::has_avatar(&p),
+        photo: has_avatar(&p),
         headline: json_text(&p, "headline"),
         tenure: tenure_text(tenure),
         tenure_years: tenure.map(|t| crate::domain::number::json_number(t).to_string()).unwrap_or_default(),
@@ -294,19 +232,19 @@ fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
         loaded: true,
         initial: initial_of(&name),
         name,
-        profile_public: read::on(&s, "profilePublic"),
+        profile_public: on(&s, "profilePublic"),
         notifications: NOTIFY_ROWS
             .iter()
             .map(|(key, label, sub)| shapes::MeNotify {
                 key: (*key).into(),
                 label: (*label).into(),
                 sub: (*sub).into(),
-                on: read::on(&s, key),
+                on: on(&s, key),
             })
             .collect(),
-        marketing: consent.as_ref().and_then(|c| c.get("terms")).is_some_and(|t| read::on(t, "marketing")),
-        reference: consent.as_ref().is_some_and(|c| read::on(c, "referenceData")),
-        read_files: read::on(&s, READ_FILES_KEY),
+        marketing: consent.as_ref().and_then(|c| c.get("terms")).is_some_and(|t| on(t, "marketing")),
+        reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
+        read_files: on(&s, READ_FILES_KEY),
         locale_key: locale.0.into(),
         locale_label: locale.1.into(),
         locale_options: options(&LANGS),
@@ -343,7 +281,7 @@ impl Flow for Phone {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         self.asked += 1;
         if self.asked == 1 {
-            return api(Method::Get, "me/contact", None);
+            return get_contact();
         }
         if self.asked > 2 {
             return match data_of(got) {
@@ -382,7 +320,7 @@ impl Flow for DeleteAccount {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let answer = |v: Value| Next::Done(Reply::Answer(Ok(v)));
         match self.step {
-            Delete::Contact if got == Got::Start => api(Method::Get, "me/contact", None),
+            Delete::Contact if got == Got::Start => get_contact(),
             Delete::Contact => match data_of(got) {
                 Ok(contact) => {
                     let phone = to_e164(&contact.as_ref().map(|c| json_text(c, "phone")).unwrap_or_default());
@@ -390,7 +328,7 @@ impl Flow for DeleteAccount {
                         return answer(reply_value(Some(&invalid("PHONE_MISSING")), REPLY_DELETE_FAILED, REPLY_CODE_WRONG));
                     }
                     self.step = Delete::Verify;
-                    api(Method::Post, "auth/phone/verify", Some(json!({ "phone": phone, "code": self.code })))
+                    post_phone_verify(&phone, &self.code)
                 }
                 Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_CODE_WRONG)),
             },
@@ -398,7 +336,7 @@ impl Flow for DeleteAccount {
                 Ok(session) => {
                     let _ = app.auth.sessions.save(store, &session);
                     self.step = Delete::Remove;
-                    api(Method::Delete, "me", None)
+                    delete_me()
                 }
                 Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_CODE_WRONG)),
             },
@@ -420,128 +358,16 @@ impl Flow for DeleteAccount {
     }
 }
 
-fn settle_reply(reply: Reply) -> Result<Settled, String> {
-    match reply {
-        Reply::Settled(result) => result,
-        _ => Err(BILLING_FAILED.into()),
-    }
-}
-
-struct SettleThen {
-    settle: Settle,
-    finish: Box<dyn FnMut(&mut App, Result<Settled, String>) -> Next + Send>,
-}
-
-impl Flow for SettleThen {
-    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
-        match self.settle.step(app, store, now, got) {
-            Next::Done(reply) => (self.finish)(app, settle_reply(reply)),
-            need => need,
-        }
-    }
-}
-
-struct FakeBuy {
-    item: String,
-    asked: bool,
-}
-
-impl Flow for FakeBuy {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        if !self.asked {
-            self.asked = true;
-            return Next::Need(Need::Native(purchases::purchases_status()));
-        }
-        let none = matches!(got, Got::Native(ref o) if purchases::purchases_status_reply(o).is_ok_and(|s| s.store == "none"));
-        if !none {
-            return Next::Done(Reply::Answer(Ok(refused(BILLING_FAILED.into()))));
-        }
-        app.me.purchases.buy_fake(&self.item);
-        Next::Done(Reply::Answer(Ok(ok())))
-    }
-}
-
-pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     match source {
         "meHome" => flow(
-            Steps::new(
-                vec![
-                    Fetch::new(Method::Get, "me/profile"),
-                    Fetch::new(Method::Get, "billing"),
-                    Fetch::new(Method::Get, "me/settings"),
-                    Fetch::new(Method::Get, "me/memories"),
-                ],
-                |app, store, _, got| home(app, store, got),
-            )
+            Steps::new(vec![get_profile(), get_billing(), get_settings(), get_memories()], |app, store, _, got| {
+                home(app, store, got)
+            })
             .parallel(),
         ),
-        "meSetTalk" => flow(write(
-            Fetch::new(Method::Patch, "me/settings").body(json!({ text(args, 0): text(args, 1) })),
-            None,
-        )),
-        "meBilling" | "mePlans" => {
-            let plans = source == "mePlans";
-            flow(Then::new(
-                SettleThen {
-                    settle: Settle::new(false),
-                    finish: Box::new(|_, _| Next::Done(Reply::SignedOut)),
-                },
-                Steps::new(vec![Fetch::new(Method::Get, "billing")], move |app, store, _, mut got| {
-                    if plans {
-                        plans_value(got.remove(0))
-                    } else {
-                        billing_value(app, store, got.remove(0))
-                    }
-                }),
-            ))
-        }
-        "meFakeBuy" => flow(FakeBuy {
-            item: text(args, 0),
-            asked: false,
-        }),
-        "meAccount" => flow(Steps::new(vec![Fetch::new(Method::Get, "me/profile")], |_, _, _, got| {
-            Ok(shapes::MeAccount {
-                id: got[0].clone().ok().flatten().map(|p| read::user_id(&p)).unwrap_or_default(),
-            }
-            .to_value())
-        })),
-        "meRecover" => {
-            let sign_in = app.auth.sessions.sign_in();
-            if !app.me.purchases.recover_now(sign_in) {
-                return now_value(ok());
-            }
-            flow(SettleThen {
-                settle: Settle::new(false),
-                finish: Box::new(|app, result| {
-                    if result.is_err() {
-                        app.me.purchases.recovery_failed();
-                    }
-                    Next::Done(Reply::Answer(Ok(ok())))
-                }),
-            })
-        }
-        "meSettle" => {
-            let (item, plan) = (text(args, 1), text(args, 2));
-            flow(SettleThen {
-                settle: Settle::new(flag(args, 0)),
-                finish: Box::new(move |_, result| {
-                    let value = match result {
-                        Ok(s) => shapes::MeSettle {
-                            ok: s.ok,
-                            notice: if s.ok { deferred_notice(&item, &plan).into() } else { String::new() },
-                            error: s.error,
-                        },
-                        Err(_) => shapes::MeSettle {
-                            ok: false,
-                            error: BILLING_FAILED.into(),
-                            notice: String::new(),
-                        },
-                    };
-                    Next::Done(Reply::Answer(Ok(value.to_value())))
-                }),
-            })
-        }
-        "meMemories" => flow(Steps::new(vec![Fetch::new(Method::Get, "me/memories")], |app, store, now, mut got| {
+        "meSetTalk" => flow(write(patch_settings(json!({ text(args, 0): text(args, 1) })), None)),
+        "meMemories" => flow(Steps::new(vec![get_memories()], |app, store, now, mut got| {
             let zone = app.time_zone(store);
             let rows = got.remove(0)?;
             Ok(shapes::MeMemories {
@@ -557,20 +383,15 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             .to_value())
         })),
         "meEditMemory" => flow(write(
-            Fetch::new(Method::Patch, format!("me/memories/{}", encode_uri_component(&text(args, 0)))).body(json!({ "text": text(args, 1) })),
+            patch_memory(&text(args, 0), &text(args, 1)),
             Some(Box::leak(failed_text(FAILED_MEMORY_UPDATE).into_boxed_str())),
         )),
         "meRemoveMemory" => flow(write(
-            Fetch::new(Method::Delete, format!("me/memories/{}", encode_uri_component(&text(args, 0)))),
+            delete_memory(&text(args, 0)),
             Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())),
         )),
-        "meClearMemories" => flow(write(
-            Fetch::new(Method::Delete, "me/memories"),
-            Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())),
-        )),
-        "meProfile" => flow(Steps::new(vec![Fetch::new(Method::Get, "me/profile")], |_, _, _, mut got| {
-            profile_value(got.remove(0))
-        })),
+        "meClearMemories" => flow(write(delete_memories(), Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())))),
+        "meProfile" => flow(Steps::new(vec![get_profile()], |_, _, _, mut got| profile_value(got.remove(0)))),
         "meSaveProfile" => {
             let section = text(args, 0);
             let body = match section.as_str() {
@@ -591,7 +412,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     json!({ "skills": skills })
                 }
             };
-            flow(write(Fetch::new(Method::Patch, "me/profile").body(body), None))
+            flow(write(patch_profile(body), None))
         }
         "meSaveCareers" => {
             let drafts: Vec<CareerDraft> = match args.first() {
@@ -605,14 +426,14 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 .iter()
                 .map(|c| json!({ "company": c.company, "role": c.role, "startedOn": c.started_on, "endedOn": c.ended_on, "description": c.description }))
                 .collect();
-            flow(write(Fetch::new(Method::Patch, "me/profile").body(json!({ "careers": careers })), None))
+            flow(write(patch_profile(json!({ "careers": careers })), None))
         }
         "meInvites" => flow(Invites {
             step: 0,
             admitted: false,
             left: 0.0,
         }),
-        "meCreateInvite" => flow(Steps::new(vec![Fetch::new(Method::Post, "me/bot-access/invites")], |_, _, _, got| {
+        "meCreateInvite" => flow(Steps::new(vec![post_invite()], |_, _, _, got| {
             Ok(match &got[0] {
                 Ok(invite) => shapes::MeInviteReply {
                     ok: true,
@@ -628,54 +449,40 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             .to_value())
         })),
         "meSettings" => flow(
-            Steps::new(
-                vec![
-                    Fetch::new(Method::Get, "me/settings").or_stop(),
-                    Fetch::new(Method::Get, "me/consents"),
-                    Fetch::new(Method::Get, "me/profile"),
-                ],
-                |_, _, _, got| settings_value(got),
-            )
+            Steps::new(vec![get_settings().or_stop(), get_consents(), get_profile()], |_, _, _, got| {
+                settings_value(got)
+            })
             .parallel(),
         ),
-        "meSetReference" => flow(write(
-            Fetch::new(Method::Put, "me/consents").body(json!({ "referenceData": flag(args, 0) })),
-            Some(FAILED_REFERENCE),
-        )),
+        "meSetReference" => flow(write(put_consents(json!({ "referenceData": flag(args, 0) })), Some(FAILED_REFERENCE))),
         "meSetMarketing" => {
             let on = flag(args, 0);
-            flow(Steps::new(
-                vec![Fetch::new(Method::Put, "me/consents/terms").body(json!({ "marketing": on }))],
-                move |app, store, now, got| {
-                    let zone = app.time_zone(store);
-                    Ok(match &got[0] {
-                        Ok(consent) => {
-                            let terms = consent.as_ref().and_then(|c| c.get("terms")).cloned().unwrap_or_default();
-                            let marketing = terms.get("marketing").and_then(Json::as_bool).unwrap_or(on);
-                            shapes::MarketingReply {
-                                ok: true,
-                                error: String::new(),
-                                message: marketing_result(marketing, terms.get("marketingAt").and_then(Json::as_str), &zone.at(now)),
-                            }
+            flow(Steps::new(vec![put_terms_consent(json!({ "marketing": on }))], move |app, store, now, got| {
+                let zone = app.time_zone(store);
+                Ok(match &got[0] {
+                    Ok(consent) => {
+                        let terms = consent.as_ref().and_then(|c| c.get("terms")).cloned().unwrap_or_default();
+                        let marketing = terms.get("marketing").and_then(Json::as_bool).unwrap_or(on);
+                        shapes::MarketingReply {
+                            ok: true,
+                            error: String::new(),
+                            message: marketing_result(marketing, terms.get("marketingAt").and_then(Json::as_str), &zone.at(now)),
                         }
-                        Err(_) => shapes::MarketingReply {
-                            ok: false,
-                            error: FAILED_MARKETING.into(),
-                            message: String::new(),
-                        },
                     }
-                    .to_value())
-                },
-            ))
+                    Err(_) => shapes::MarketingReply {
+                        ok: false,
+                        error: FAILED_MARKETING.into(),
+                        message: String::new(),
+                    },
+                }
+                .to_value())
+            }))
         }
-        "meSetNotify" => flow(write(
-            Fetch::new(Method::Patch, "me/settings").body(json!({ text(args, 0): flag(args, 1) })),
-            None,
-        )),
+        "meSetNotify" => flow(write(patch_settings(json!({ text(args, 0): flag(args, 1) })), None)),
         "meLogout" => flow(Then::new(SignOut::default(), Steps::new(vec![], |_, _, _, _| Ok(ok())))),
         "meSendCode" => flow(Phone {
             asked: 0,
-            then: Box::new(|phone| api(Method::Post, "auth/phone/send", Some(json!({ "phone": phone })))),
+            then: Box::new(|phone| post_phone_send(&phone)),
             failed: Box::new(|f| Next::Done(Reply::Answer(Ok(reply_value(Some(f), REPLY_LATER, REPLY_LATER))))),
         }),
         "meDeleteAccount" => flow(DeleteAccount {
@@ -708,7 +515,7 @@ impl Flow for Invites {
         match self.step {
             0 => {
                 self.step = 1;
-                api(Method::Get, "me/bot-access", None)
+                get_bot_access()
             }
             1 => match data_of(got) {
                 Ok(access) => {
@@ -724,7 +531,7 @@ impl Flow for Invites {
                         return done(false, self.left, vec![]);
                     }
                     self.step = 2;
-                    api(Method::Get, "me/bot-access/invites", None)
+                    get_invites()
                 }
                 Err(f) => Next::Done(Reply::Answer(Err(f))),
             },

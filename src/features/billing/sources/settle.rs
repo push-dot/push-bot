@@ -1,15 +1,13 @@
 use exact_runner::{Outcome, Store};
-use serde_json::Value as Json;
 
+use super::super::api::{fetched, get_billing_now, get_profile_now, post_verify};
 use crate::app::App;
-use crate::features::billing::{
-    is_consumable, reflects, refusal_of, verify_body, verify_failure_text, Refusal, StoreItem, BILLING_FAILED, BILLING_OTHER_ACCOUNT,
-};
 use crate::domain::errors::{network_failure, ApiFailure};
+use crate::features::billing::billing;
+use crate::features::billing::{is_consumable, reflects, refusal_of, verify_failure_text, Refusal, StoreItem, BILLING_FAILED, BILLING_OTHER_ACCOUNT};
+use crate::features::me::user_id;
 use crate::infra::flow::{Flow, Got, Need, Next, Reply};
-use crate::infra::http::{data, Method, Options};
 use crate::infra::native::purchases;
-use crate::features::me::read;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settled {
@@ -156,7 +154,7 @@ impl Settle {
     }
 
     fn done(&mut self, app: &mut App, result: Result<Settled, String>) -> Next {
-        let purchases = &mut app.me.purchases;
+        let purchases = &mut app.billing.purchases;
         if result.is_err() {
             purchases.again = None;
         }
@@ -167,7 +165,7 @@ impl Settle {
 
     fn read(&mut self, app: &mut App) -> Next {
         if self.fake {
-            let fake = &app.me.purchases.fake;
+            let fake = &app.billing.purchases.fake;
             let owned = if self.restoring { fake.owned.clone() } else { vec![] };
             self.items = by_token(owned.into_iter().chain(fake.queue.clone()).collect());
             return self.next_item(app, 0);
@@ -188,11 +186,11 @@ impl Settle {
             }
             if item.account.is_some() {
                 self.step = Step::Account(at);
-                return api(Method::Get, "me/profile", None);
+                return get_profile_now();
             }
             return self.verify(app, at);
         }
-        match app.me.purchases.again.take() {
+        match app.billing.purchases.again.take() {
             None => {
                 let result = Settled {
                     ok: self.error.is_empty(),
@@ -214,13 +212,13 @@ impl Settle {
             return self.next_item(app, at + 1);
         };
         self.step = Step::Verify(at);
-        api(Method::Post, "billing/iap/verify", Some(verify_body(&item.item_id, &jws)))
+        post_verify(&item.item_id, &jws)
     }
 
     fn finish(&mut self, app: &mut App, at: usize, settles: bool) -> Next {
         let item = self.items[at].clone();
         if self.fake {
-            app.me.purchases.fake.finish(&item);
+            app.billing.purchases.fake.finish(&item);
             return self.finished(app, at, settles, true);
         }
         self.step = Step::Finish(at, settles);
@@ -259,17 +257,6 @@ impl Settle {
     }
 }
 
-fn api(method: Method, path: &str, body: Option<Json>) -> Next {
-    Next::Need(Need::Api(method, path.into(), Options { body, ..Options::default() }))
-}
-
-fn fetched(got: Got) -> Result<Option<Json>, ApiFailure> {
-    match got {
-        Got::Api(result) => result.and_then(|r| data(&r)),
-        _ => Err(network_failure("not a reply")),
-    }
-}
-
 fn native(got: Got) -> Outcome {
     match got {
         Got::Native(outcome) => outcome,
@@ -284,7 +271,7 @@ impl Flow for Settle {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match std::mem::replace(&mut self.step, Step::Start) {
             Step::Start => {
-                let purchases = &mut app.me.purchases;
+                let purchases = &mut app.billing.purchases;
                 if let Some(run) = purchases.running {
                     if purchases.again != Some(Again::Restore) {
                         purchases.again = Some(if self.restore { Again::Restore } else { Again::Queue });
@@ -300,7 +287,7 @@ impl Flow for Settle {
             }
             Step::Awaiting(run) => {
                 let result = app
-                    .me
+                    .billing
                     .purchases
                     .last
                     .as_ref()
@@ -331,7 +318,7 @@ impl Flow for Settle {
                 Err(e) => self.done(app, Err(e.message)),
             },
             Step::Account(at) => {
-                let mine = fetched(got).ok().flatten().map(|p| read::user_id(&p).to_lowercase());
+                let mine = fetched(got).ok().flatten().map(|p| user_id(&p).to_lowercase());
                 let theirs = self.items[at].account.clone();
                 match mine {
                     None => self.fail(BILLING_FAILED),
@@ -350,17 +337,14 @@ impl Flow for Settle {
                     if refusal == Refusal::Subscribed {
                         self.step = Step::Applied(at);
                         self.error_pending = Some(failure);
-                        return api(Method::Get, "billing", None);
+                        return get_billing_now();
                     }
                     self.refused(app, at, &failure, refusal)
                 }
             },
             Step::Applied(at) => {
                 let failure = self.error_pending.take().unwrap_or_else(|| network_failure(""));
-                let applied = fetched(got)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|b| reflects(&read::billing(&b), &self.items[at].item_id));
+                let applied = fetched(got).ok().flatten().is_some_and(|b| reflects(&billing(&b), &self.items[at].item_id));
                 if applied {
                     return self.finish(app, at, true);
                 }

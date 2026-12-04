@@ -1,0 +1,78 @@
+use serde_json::{json, Value as Json};
+
+use crate::domain::text::encode_uri_component;
+use crate::infra::flow::{api, Next};
+use crate::infra::http::Method;
+use crate::infra::steps::Fetch;
+
+pub fn get_profile() -> Fetch {
+    Fetch::new(Method::Get, "me/profile")
+}
+
+pub fn get_settings() -> Fetch {
+    Fetch::new(Method::Get, "me/settings")
+}
+
+pub fn patch_settings(body: Json) -> Fetch {
+    Fetch::new(Method::Patch, "me/settings").body(body)
+}
+
+pub fn get_memories() -> Fetch {
+    Fetch::new(Method::Get, "me/memories")
+}
+
+pub fn patch_memory(id: &str, text: &str) -> Fetch {
+    Fetch::new(Method::Patch, format!("me/memories/{}", encode_uri_component(id))).body(json!({ "text": text }))
+}
+
+pub fn delete_memory(id: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("me/memories/{}", encode_uri_component(id)))
+}
+
+pub fn delete_memories() -> Fetch {
+    Fetch::new(Method::Delete, "me/memories")
+}
+
+pub fn patch_profile(body: Json) -> Fetch {
+    Fetch::new(Method::Patch, "me/profile").body(body)
+}
+
+pub fn post_invite() -> Fetch {
+    Fetch::new(Method::Post, "me/bot-access/invites")
+}
+
+pub fn get_consents() -> Fetch {
+    Fetch::new(Method::Get, "me/consents")
+}
+
+pub fn put_consents(body: Json) -> Fetch {
+    Fetch::new(Method::Put, "me/consents").body(body)
+}
+
+pub fn put_terms_consent(body: Json) -> Fetch {
+    Fetch::new(Method::Put, "me/consents/terms").body(body)
+}
+
+pub fn get_contact() -> Next {
+    api(Method::Get, "me/contact", None)
+}
+
+pub fn post_phone_send(phone: &str) -> Next {
+    api(Method::Post, "auth/phone/send", Some(json!({ "phone": phone })))
+}
+
+pub fn post_phone_verify(phone: &str, code: &str) -> Next {
+    api(Method::Post, "auth/phone/verify", Some(json!({ "phone": phone, "code": code })))
+}
+
+pub fn delete_me() -> Next {
+    api(Method::Delete, "me", None)
+}
+
+pub fn get_bot_access() -> Next {
+    api(Method::Get, "me/bot-access", None)
+}
+
+pub fn get_invites() -> Next {
+    api(Method::Get, "me/bot-access/invites", None)
+}

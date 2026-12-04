@@ -4,16 +4,16 @@ use crate::auth::Auth;
 use crate::bots::Bots;
 use crate::chat::Chat;
 use crate::domain::time::{Zone, KOREA, MAX_OFFSET_MIN};
+use crate::features::billing::Billing;
 use crate::infra::expo::Expo;
 use crate::materials::Library;
-use crate::features::me::Me;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
 
 pub struct App {
     pub auth: Auth,
     pub bots: Bots,
-    pub me: Me,
+    pub billing: Billing,
     pub chat: Chat,
     pub expo: Expo,
     pub zone: Zone,
@@ -25,7 +25,7 @@ impl App {
         App {
             auth: Auth::new(base, keys),
             bots: Bots::default(),
-            me: Me::default(),
+            billing: Billing::default(),
             chat: Chat::default(),
             expo,
             zone: KOREA,

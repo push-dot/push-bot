@@ -1,7 +1,7 @@
 use h1, h2, h3, b1, b2, c1, radiusCard, button from "../../../theme/tokens.contract"
 use MePage, MeGroup, MeTitle, MeNote from "./parts.contract"
-use Chevron from "../../../shared/components/chevron.contract"
 use Reply from "./shapes.contract"
+use Chevron from "../../../shared/components/chevron.contract"
 use purchase, restorePurchases, purchasesStatus, PurchaseDetails, PurchasesStatus from "@exact/purchases"
 
 shape MeBotUsage

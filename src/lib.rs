@@ -10,7 +10,6 @@ pub mod domain;
 pub mod features;
 pub mod infra;
 pub mod materials;
-pub mod me;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]
@@ -62,12 +61,6 @@ pub const RUST_SOURCES: &[&str] = &[
     "readAllNotifications",
     "meHome",
     "meSetTalk",
-    "meBilling",
-    "mePlans",
-    "meFakeBuy",
-    "meAccount",
-    "meRecover",
-    "meSettle",
     "meMemories",
     "meEditMemory",
     "meRemoveMemory",
@@ -84,6 +77,12 @@ pub const RUST_SOURCES: &[&str] = &[
     "meLogout",
     "meSendCode",
     "meDeleteAccount",
+    "meBilling",
+    "mePlans",
+    "meFakeBuy",
+    "meAccount",
+    "meRecover",
+    "meSettle",
     "materials",
     "moreMaterials",
     "materialDetail",
@@ -170,8 +169,10 @@ fn library(source: &str, args: &[Value]) -> Option<Result<infra::runtime::Start,
 fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
     if bots::SOURCES.contains(&source) {
         bots::shape(reply)
-    } else if me::SOURCES.contains(&source) {
-        me::shape(reply)
+    } else if features::me::SOURCES.contains(&source) {
+        features::me::shape(reply)
+    } else if features::billing::SOURCES.contains(&source) {
+        features::billing::shape(reply)
     } else if chat::SOURCES.contains(&source) {
         chat::shape(reply)
     } else if materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source) {
@@ -231,7 +232,8 @@ impl DataSource for PushBot {
         let app = &mut self.0.app;
         match auth::sources::start(app, store, source, args)
             .or_else(|| bots::start(app, store, source, args))
-            .or_else(|| me::start(app, store, source, args))
+            .or_else(|| features::me::start(app, store, source, args))
+            .or_else(|| features::billing::start(app, store, source, args))
             .or_else(|| library(source, args))
             .or_else(|| chat::start(app, store, source, args))
         {
@@ -263,7 +265,7 @@ impl DataSource for PushBot {
     }
 
     fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {
-        Ok(bots::overlay(source, args, answer, writes).or_else(|| me::overlay(source, answer, writes)))
+        Ok(bots::overlay(source, args, answer, writes).or_else(|| features::me::overlay(source, answer, writes)))
     }
 
     fn dispatch(&mut self, token: u64, _store: &Store) -> Dispatch {

@@ -1,7 +1,7 @@
-use super::constants::{PRESENT, TENURE_MAX};
 use crate::domain::number::js_number;
 use crate::domain::text::{is_js_space, js_trim};
 use crate::domain::time::Zone;
+use crate::features::me::constants::{PRESENT, TENURE_MAX};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Career {

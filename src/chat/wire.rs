@@ -2,8 +2,8 @@ use serde_json::Value as Json;
 
 use crate::contract::read::{number, opt_number, opt_text, text};
 use crate::contract::LinkKind;
-use crate::features::me::{BillingLike, BotUsageWire, PlanKey};
 use crate::domain::quick_start::{MentionDoc, MentionLink, MentionPosting, PickDoc, PickPosting, QsDoc, QsOffer, QsPerson, QsPosting, QsProfile};
+use crate::features::me::{BillingLike, BotUsageWire, PlanKey};
 
 pub fn posting(v: &Json) -> Option<QsPosting> {
     v.as_object()?;

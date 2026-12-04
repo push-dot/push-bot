@@ -1,11 +1,11 @@
 use crate::contract::LinkKind;
 use crate::domain::hangul::search_hangul;
-use crate::features::me::ago_text;
 use crate::domain::names::display_name;
 use crate::domain::number::js_round;
 use crate::domain::text::is_js_space;
 use crate::domain::time::Zone;
 use crate::features::applications::brand_color;
+use crate::features::me::ago_text;
 
 pub const MENTION_POSTINGS: &str = "북마크 공고";
 pub const MENTION_DOCS: &str = "마이 › 서류";

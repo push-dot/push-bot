@@ -1,12 +1,12 @@
-use super::constants::{
-    MICRO_CREDITS_PER_CREDIT, MINUTES_PER_DAY, MINUTES_PER_HOUR, PERCENT_MAX, REPLY_CAREER, REPLY_INVITE_CLOSED, REPLY_INVITE_LIMIT, REPLY_LATER,
-    REPLY_NETWORK, REPLY_NO_PHONE, REPLY_REAUTH, REPLY_SKILLS, REPLY_TENURE, SKILLS_MAX, SKILL_LENGTH_MAX,
-};
 use crate::domain::constants::MINUTE_MS;
 use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::domain::number::{js_round, js_text};
 use crate::domain::text::is_js_space;
 use crate::domain::time::{month_day, Zone};
+use crate::features::me::constants::{
+    MICRO_CREDITS_PER_CREDIT, MINUTES_PER_DAY, MINUTES_PER_HOUR, PERCENT_MAX, REPLY_CAREER, REPLY_INVITE_CLOSED, REPLY_INVITE_LIMIT, REPLY_LATER,
+    REPLY_NETWORK, REPLY_NO_PHONE, REPLY_REAUTH, REPLY_SKILLS, REPLY_TENURE, SKILLS_MAX, SKILL_LENGTH_MAX,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanKey {

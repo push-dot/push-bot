@@ -1,10 +1,5 @@
-mod constants;
-
-pub use constants::{
-    FAILED_MARKETING, FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, READ_FILES_LABEL, RETRY_BODY, THEMES,
-};
-
-use super::time::Local;
+use crate::domain::time::Local;
+use crate::features::me::constants::*;
 use crate::features::terms::{Business, LegalOperator};
 
 pub fn tone_row_label(label: &str) -> String {
@@ -22,7 +17,7 @@ pub fn marketing_result(on: bool, iso: Option<&str>, now: &Local) -> String {
 }
 
 pub fn support_mail(op: &LegalOperator) -> String {
-    format!("{}{}", constants::MAILTO, op.contact_email())
+    format!("{}{}", MAILTO, op.contact_email())
 }
 
 pub fn business_lines(op: &LegalOperator) -> Vec<String> {

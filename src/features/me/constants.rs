@@ -30,3 +30,14 @@ pub const REPLY_NO_PHONE: &str = "인증번호를 보낼 수 없어요. 계정�
 pub const REPLY_TENURE: &str = "연차는 0~20 사이 숫자로 적어 주세요.";
 pub const REPLY_SKILLS: &str = "기술은 50개까지, 하나에 40자까지 적을 수 있어요.";
 pub const REPLY_DELETE_FAILED: &str = "탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.";
+
+pub const LANGS: [(&str, &str); 2] = [("ko", "한국어"), ("en", "English")];
+pub const THEMES: [(&str, &str); 3] = [("light", "라이트"), ("dark", "다크"), ("system", "시스템")];
+pub const READ_FILES_KEY: &str = "allowAiReadMyFiles";
+pub const READ_FILES_LABEL: &str = "내 자료 읽기 허용";
+pub const FAILED_MARKETING: &str = "알림 수신 설정을 바꾸지 못했어요";
+pub const FAILED_REFERENCE: &str = "동의를 바꾸지 못했어요";
+pub const FAILED_MEMORY_UPDATE: &str = "기억을 고치지 못했어요";
+pub const FAILED_MEMORY_REMOVE: &str = "기억을 지우지 못했어요";
+pub const RETRY_BODY: &str = "잠시 뒤에 다시 해 주세요.";
+pub const MAILTO: &str = "mailto:";

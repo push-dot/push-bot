@@ -55,7 +55,7 @@ pub enum Reply {
     Released(Option<String>),
     Granted(Result<Option<Value>, ApiFailure>),
     Answer(Result<exact_runner::Value, ApiFailure>),
-    Settled(Result<crate::features::me::Settled, String>),
+    Settled(Result<crate::features::billing::Settled, String>),
 }
 
 #[derive(Debug, Clone, PartialEq)]

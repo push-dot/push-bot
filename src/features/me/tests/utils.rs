@@ -1,6 +1,6 @@
-use super::*;
 use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::domain::time::Zone;
+use crate::features::me::*;
 
 const CREDIT: f64 = 6000.0;
 const KST: Zone = Zone::new(540);

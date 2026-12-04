@@ -3,7 +3,17 @@ use std::collections::BTreeMap;
 use exact_runner::Value;
 use serde_json::{json, Value as Json};
 
-use super::{shape, start};
+use crate::app::App;
+use crate::features::{billing, me};
+use crate::infra::flow::Reply;
+
+fn start(app: &mut App, store: &mut exact_runner::Store, source: &str, args: &[Value]) -> Option<Result<Start, exact_runner::DataError>> {
+    me::start(app, store, source, args).or_else(|| billing::start(app, store, source, args))
+}
+
+fn shape(reply: Reply) -> Result<Value, exact_runner::DataError> {
+    me::shape(reply)
+}
 use crate::infra::runtime::Start;
 use crate::infra::world::{World, BASE};
 use crate::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};

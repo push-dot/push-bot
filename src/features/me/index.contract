@@ -1,4 +1,4 @@
-use MePlan, MeUsage, PurchaseRecovery from "./components/billing.contract"
+use MeCheckout, MePlan, MeUsage, PurchaseRecovery from "./components/billing.contract"
 use MeDeleteScreen from "./components/delete.contract"
 use MeHome from "./components/home.contract"
 use MeInviteScreen from "./components/invite.contract"
