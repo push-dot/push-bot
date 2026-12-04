@@ -67,9 +67,9 @@ jobs:
       # The web JS host cannot give the Rust data module continuations, a clock, more_for or body_from/body_to, so these
       # files fail there by design and run for the record (docs/rust-cutover.md, "웹 JS 호스트 한계"). linux gates them.
       - run: |
-          printf '%s\n' screens/me/me-data.test.contract screens/me/purchase.test.contract screens/materials/upload.test.contract \
-            screens/chat/chat.test.contract screens/chat/attach.test.contract > web-only.txt
-          bun run xtask exact test web $(ls app.test.contract screens/*/*.test.contract components/*/*.test.contract | grep -vxF -f web-only.txt) \
+          printf '%s\n' src/screens/me/me_data.test.contract src/screens/me/purchase.test.contract src/screens/materials/upload.test.contract \
+            src/screens/chat/chat.test.contract src/screens/chat/attach.test.contract > web-only.txt
+          bun run xtask exact test web $(ls app.test.contract src/screens/*/*.test.contract | grep -vxF -f web-only.txt) \
             2>&1 | tee test-web.log
         shell: bash
       - continue-on-error: true
@@ -139,10 +139,10 @@ jobs:
           du -sh ~/.cache/push-bot/exact ~/.cache/exact ~/.rustup ~/.cargo "$CARGO_TARGET_DIR" 2>/dev/null || true
       # Every test in these files passes on the Linux host, auth's session refresh and sign-out and push's registration among them.
       - run: |
-          bun run xtask exact test linux app.test.contract screens/applications/applications.test.contract screens/auth/*.test.contract \
-            screens/bots/bots.test.contract screens/bots/new-bot.test.contract screens/bots/optimistic.test.contract \
-            screens/bots/poll.test.contract screens/bots/profile.test.contract screens/chat/*.test.contract screens/materials/*.test.contract screens/me/*.test.contract \
-            components/*/*.test.contract 2>&1 | tee test-linux.log
+          bun run xtask exact test linux app.test.contract src/screens/applications/applications.test.contract src/screens/auth/*.test.contract \
+            src/screens/bots/bots.test.contract src/screens/bots/new_bot.test.contract src/screens/bots/optimistic.test.contract \
+            src/screens/bots/poll.test.contract src/screens/bots/profile.test.contract src/screens/chat/*.test.contract src/screens/materials/*.test.contract src/screens/me/*.test.contract \
+            src/screens/a2ui/*.test.contract 2>&1 | tee test-linux.log
         shell: bash
       # These run for the record and do not fail the job; test:web and test ios cover them (docs/rust-cutover.md).
       # pull-refresh: the headless Linux host loses a list drag's contact on its first move (Exact QUEUE.md, "Keep a
@@ -150,7 +150,7 @@ jobs:
       # (Exact host/painted/src/presenter/top/shape.rs, `menu`).
       - continue-on-error: true
         run: |
-          bun run xtask exact test linux screens/applications/pull-refresh.test.contract screens/bots/row-preview.test.contract \
+          bun run xtask exact test linux src/screens/applications/pull_refresh.test.contract src/screens/bots/row_preview.test.contract \
             2>&1 | tee test-linux-known.log
         shell: bash
       - if: failure()
@@ -173,10 +173,11 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: branch and title follow feat|fix|refactor|chore|docs|test
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: branch follows feat|fix|refactor|chore|docs|test/<kebab>
+        run: cargo run -q --manifest-path .xtask/Cargo.toml -- lint branch
+      - name: "title follows <type>(<scope>): <summary>"
         env:
-          BRANCH: ${{ github.head_ref }}
           TITLE: ${{ github.event.pull_request.title }}
         run: |
-          [[ "$BRANCH" =~ ^(feat|fix|refactor|chore|docs|test)/[a-z0-9-]+$ ]] || { echo "branch '$BRANCH' is not <type>/<kebab-summary>"; exit 1; }
           [[ "$TITLE" =~ ^(feat|fix|refactor|chore|docs|test)\([a-z0-9-]+\):\ .+ ]] || { echo "title '$TITLE' is not <type>(<scope>): <summary>"; exit 1; }

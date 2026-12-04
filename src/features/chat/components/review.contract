@@ -1,0 +1,64 @@
+use h2, h3, b2, c1, c2, radiusXs from "../../../theme/tokens.contract"
+use ReviewRow, ReviewPage from "./shapes.contract"
+
+fn partColor(sign: string, strong: bool): string = strong ? "push.acText" : sign == "-" ? "push.t3" : "push.t1"
+
+component ReviewParts
+  props
+    r: ReviewRow
+  view
+    text font-size=14 line-height="21px" color=partColor(r.sign, false) text-decoration-line=(r.sign == "-" ? "line-through" : "none") flex-shrink=1 white-space="pre-wrap" overflow-wrap="break-word"
+      // exact-accept lower-key-position
+      for p, i in r.parts key=i
+        text p.text font-weight=(p.strong ? 700 : 400) color=partColor(r.sign, p.strong)
+
+component ReviewChanged
+  props
+    r: ReviewRow
+  view
+    row position="relative" margin=(r.pull ? "-2px -8px 0" : "0 -8px") padding="3px 8px 3px 24px" overflow="hidden" class=radiusXs background-color=(r.sign == "+" ? "push.acSoft" : "push.redSoft") aria-label=r.label testId=`review-${r.key}`
+      if r.sign == "+"
+        column position="absolute" left=0 top=0 bottom=0 width=3 background-color="push.ac"
+      text (r.sign == "+" ? "+" : "−") position="absolute" left=9 top=3 font-size=14 line-height="21px" font-weight=700 color=(r.sign == "+" ? "push.acText" : "push.red") aria-hidden=true
+      row flex=1 min-width=0 align-items="baseline" justify-content="space-between" gap=8
+        ReviewParts(r=r)
+        if r.date != ""
+          text r.date class=c2 color="push.t3" text-decoration-line=(r.sign == "-" ? "line-through" : "none")
+
+component ReviewPlain
+  props
+    r: ReviewRow
+  view
+    if r.kind == "title"
+      text r.text class=h2 font-size=22 testId=`review-${r.key}`
+    else if r.kind == "headline"
+      text r.text class=c1 color="push.t3" margin="-2px 0 4px" testId=`review-${r.key}`
+    else if r.kind == "section"
+      text r.text class=c2 font-weight=600 color="push.t3" margin-top=12 testId=`review-${r.key}`
+    else if r.kind == "role"
+      row align-items="baseline" justify-content="space-between" gap=8 margin-top=4 testId=`review-${r.key}`
+        text r.text class=b2 font-size=14 line-height="21px" font-weight=600 flex-shrink=1
+        text r.date class=c2 color="push.t3"
+    else
+      row padding="2px 0" testId=`review-${r.key}`
+        ReviewParts(r=r)
+
+component ReviewSheet
+  props
+    botId: string
+    back: action
+  resource page = chatReview(botId) as shape ReviewPage else empty()
+  view
+    column flex=1 min-height=0 padding-top=16 background-color="push.iosSheetFill" color="push.t1" testId="review-sheet"
+      row align-items="center" gap=8 padding="0 16px 8px"
+        button press=back aria-label="닫기" testId="review-close" width=44 height=44 border-radius=22 background-color="push.iosSheetButtonFill" display="flex" align-items="center" justify-content="center"
+          image "symbol:close"
+        text page.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="review-title"
+        column width=44 height=44
+      scroll flex=1 min-height=0
+        column margin="4px 16px 0" padding="20px 18px 60px" gap=4 border-radius=14 background-color="push.card" testId="review-card"
+          for r in page.rows key=r.key
+            if r.sign == ""
+              ReviewPlain(r=r)
+            else
+              ReviewChanged(r=r)

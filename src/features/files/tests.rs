@@ -1,0 +1,217 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use exact_runner::Request;
+use serde_json::{json, Value as Json};
+use unicode_normalization::UnicodeNormalization;
+
+use super::sources::base36;
+use crate::app::kit::{ask, error, json as reply, n, s};
+use crate::app::world::{signed_in, World, BASE, NOW};
+use crate::shapes;
+use crate::shared::testing::header;
+
+type Seen = Rc<RefCell<Vec<Request>>>;
+
+fn world(route: impl Fn(&Request) -> exact_runner::Outcome + 'static) -> (World, Seen) {
+    let seen: Seen = Rc::default();
+    let kept = seen.clone();
+    let w = World::new(&signed_in(), move |r| {
+        kept.borrow_mut().push(r.clone());
+        Some(route(r))
+    });
+    (w, seen)
+}
+
+fn path(r: &Request) -> String {
+    r.url.replace(BASE, "")
+}
+
+fn save(w: &mut World, kind: &str, reference: &str, name: &str, photo: bool) -> shapes::SavedFile {
+    ask(w, "saveFile", &[s(kind), s(reference), s(name), exact_runner::Value::Bool(photo)])
+}
+
+fn folder(count: u64) -> String {
+    format!("app:/cache/share/{}{}", base36(NOW as u64), base36(count))
+}
+
+fn ok(path: &str, name: &str) -> shapes::SavedFile {
+    shapes::SavedFile {
+        ok: true,
+        path: path.into(),
+        name: name.into(),
+        error_title: String::new(),
+        error_body: String::new(),
+    }
+}
+
+#[test]
+fn ids_are_the_clock_and_a_count_in_base_36() {
+    assert_eq!(
+        (base36(0), base36(35), base36(36), base36(1_000_000)),
+        ("0".into(), "z".into(), "10".into(), "lfls".into())
+    );
+}
+
+#[test]
+fn each_kind_downloads_into_its_own_share_folder_with_body_to_and_the_bearer_token() {
+    let (mut w, seen) = world(|r| {
+        if r.url.ends_with("/documents/d1") {
+            reply(
+                200,
+                json!({ "data": { "title": "경력기술서", "finalizedVersionId": null, "latestVersionId": "v3" } }),
+            )
+        } else {
+            reply(200, Json::Null)
+        }
+    });
+    assert_eq!(
+        save(&mut w, "artifact", "/conversations/c1/artifacts/r.pdf", "r.pdf", false),
+        ok(&format!("{}/r.pdf", folder(0)), "r.pdf")
+    );
+    assert_eq!(
+        save(&mut w, "source", "s 1", "이력서.docx", false),
+        ok(&format!("{}/이력서.docx", folder(1)), "이력서.docx")
+    );
+    assert_eq!(save(&mut w, "profile", "", "채영", true), ok(&format!("{}/채영.pdf", folder(2)), "채영.pdf"));
+    assert_eq!(
+        save(&mut w, "document", "d1", "", false),
+        ok(&format!("{}/경력기술서.pdf", folder(3)), "경력기술서.pdf")
+    );
+    let sent: Vec<(String, Option<String>)> = seen.borrow().iter().map(|r| (path(r), r.body_to.clone())).collect();
+    assert_eq!(
+        sent,
+        [
+            ("/conversations/c1/artifacts/r.pdf".into(), Some(format!("{}/r.pdf", folder(0)))),
+            ("/sources/s%201/content".into(), Some(format!("{}/이력서.docx", folder(1)))),
+            ("/me/profile/pdf?photo=1".into(), Some(format!("{}/채영.pdf", folder(2)))),
+            ("/documents/d1".into(), None),
+            (
+                "/documents/d1/versions/v3/export?format=PDF".into(),
+                Some(format!("{}/경력기술서.pdf", folder(3)))
+            ),
+        ]
+    );
+    assert!(seen.borrow().iter().all(|r| header(r, "Authorization") == Some("Bearer a")));
+    assert_eq!(w.app.library().files.last, Some(format!("{}/경력기술서.pdf", folder(3))));
+}
+
+#[test]
+fn a_refused_download_keeps_its_server_code_and_an_unfinished_document_has_nothing_to_export() {
+    let (mut w, _) = world(|r| {
+        if r.url.contains("/export") {
+            error(409, "DOCUMENT_NOT_FINALIZED")
+        } else {
+            reply(200, json!({ "data": { "title": "t", "finalizedVersionId": "v1", "latestVersionId": "v1" } }))
+        }
+    });
+    let saved = save(&mut w, "document", "d1", "a", false);
+    assert_eq!(
+        (saved.ok, saved.name.as_str(), saved.error_body.as_str()),
+        (false, "a", "아직 마무리되지 않은 서류라 공유할 수 없어요.")
+    );
+    let (mut empty, seen) = world(|_| reply(200, json!({ "data": { "title": "t", "finalizedVersionId": null, "latestVersionId": null } })));
+    let saved = save(&mut empty, "document", "d1", "a", false);
+    assert_eq!(
+        (saved.ok, saved.error_body.as_str()),
+        (false, "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요.")
+    );
+    assert_eq!(seen.borrow().len(), 1);
+}
+
+#[test]
+fn an_artifact_outside_the_api_is_refused_with_the_open_failed_words_and_nothing_is_sent() {
+    let (mut w, seen) = world(|_| reply(200, Json::Null));
+    let saved = save(&mut w, "artifact", "https://cdn.example/a.pdf", "a.pdf", false);
+    assert_eq!(
+        (saved.ok, saved.error_title.as_str(), saved.error_body.as_str()),
+        (false, "파일을 열지 못했어요", "잠시 뒤에 다시 해 주세요.")
+    );
+    assert!(seen.borrow().is_empty());
+}
+
+fn upload(w: &mut World, purpose: &str, name: &str, mime: &str, size: f64) -> shapes::Uploaded {
+    ask(w, "uploadFile", &[s(purpose), s("app:/tmp/picked/1.pdf"), s(name), s(mime), n(size)])
+}
+
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            out.push(u8::from_str_radix(&text[i + 1..i + 3], 16).unwrap());
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap()
+}
+
+#[test]
+fn a_name_past_the_servers_200_characters_goes_up_cut_before_its_extension() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    let long = format!("{}.pdf", "이력서".repeat(80));
+    let up = upload(&mut w, "material", &long, "application/pdf", 3.0);
+    assert_eq!((up.ok, up.name.as_str()), (true, long.as_str()));
+    let sent = percent_decoded(header(&seen.borrow()[0], "X-File-Name").unwrap());
+    assert_eq!((sent.encode_utf16().count(), sent.ends_with(".pdf")), (200, true));
+}
+
+const SIXTEEN_MIB: f64 = 16.0 * 1024.0 * 1024.0;
+
+#[test]
+fn a_file_goes_up_as_its_own_bytes_from_the_picked_path_with_its_type_and_composed_name() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1", "fileName": "x", "status": "STORED" } })));
+    let name: String = "게이트 \"최종\" 이력서.pdf".nfd().collect();
+    let up = upload(&mut w, "material", &name, "", SIXTEEN_MIB);
+    assert_eq!((up.ok, up.id.as_str(), up.name.as_str()), (true, "s1", name.as_str()));
+    let r = seen.borrow()[0].clone();
+    assert_eq!((r.method.as_str(), path(&r).as_str()), ("POST", "/sources?kind=RESUME"));
+    assert_eq!(r.body_from.as_deref(), Some("app:/tmp/picked/1.pdf"));
+    assert!(r.body.is_empty());
+    assert_eq!(r.body_from_refusal(), None);
+    assert_eq!(header(&r, "Content-Type"), Some("application/pdf"));
+    let sent = header(&r, "X-File-Name").unwrap();
+    assert!(sent.is_ascii());
+    let decoded = percent_decoded(sent);
+    assert_eq!(decoded, "게이트 \"최종\" 이력서.pdf".nfc().collect::<String>());
+    assert_eq!(header(&r, "Authorization"), Some("Bearer a"));
+}
+
+#[test]
+fn a_file_past_sixteen_mib_or_of_another_type_is_refused_before_anything_is_sent() {
+    let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
+    let up = upload(&mut w, "material", "a.pdf", "application/pdf", SIXTEEN_MIB + 1.0);
+    assert_eq!((up.ok, up.error_title.as_str()), (false, "16MB까지 올릴 수 있어요"));
+    let up = upload(&mut w, "material", "a.txt", "text/plain", 3.0);
+    assert_eq!(
+        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+        (false, "올릴 수 없는 파일이에요", "PDF, Word 파일만 올릴 수 있어요.")
+    );
+    let up = upload(&mut w, "chat", "a.txt", "text/plain", 3.0);
+    assert!(up.ok);
+    assert_eq!(seen.borrow().len(), 1);
+    assert_eq!(header(&seen.borrow()[0], "Content-Type"), Some("text/plain"));
+}
+
+#[test]
+fn a_refused_upload_answers_the_words_for_its_status_and_reason() {
+    let run = |status: u16, details: Json| {
+        let (mut w, _) = world(move |_| reply(status, json!({ "error": { "code": "X", "message": "x", "details": details } })));
+        let up = upload(&mut w, "material", "a.pdf", "application/pdf", 3.0);
+        assert!(!up.ok);
+        up.error_title
+    };
+    assert_eq!(run(413, Json::Null), "16MB까지 올릴 수 있어요");
+    assert_eq!(run(413, json!({ "reason": "UPLOAD_QUOTA" })), "파일을 더 올릴 수 없어요");
+    assert_eq!(run(415, Json::Null), "올릴 수 없는 파일이에요");
+    assert_eq!(run(500, Json::Null), "파일을 올리지 못했어요");
+}
+
+#[test]
+fn save_file_answers_and_asks_as_the_typescript_one_did() {
+    crate::app::parity::replay(include_str!("fixtures/parity/sources.json"));
+}

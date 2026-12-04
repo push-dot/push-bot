@@ -1,0 +1,209 @@
+use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
+use MaterialsList, MaterialsView from "./materials_list.contract"
+use Uploaded from "../../files/index.contract"
+
+shape Reply
+  ok: bool
+  error: string
+
+shape MoreDone
+  ok: bool
+
+component MaterialsHome
+  props
+    active: bool
+    open: action
+  state tab = "all"
+  state q = ""
+  state text = ""
+  state epoch = 1
+  state webUrl = ""
+  state moreKey = ""
+  state aimedKind = ""
+  state aimedId = ""
+  state aimedTitle = ""
+  state aimedAsk = ""
+  state aimedDone = ""
+  state toast = ""
+  state undoKind = ""
+  state undoId = ""
+  resource lib = materials(tab, q, epoch) as shape MaterialsView else empty()
+  mutation more as shape MoreDone refreshes lib
+  mutation removed as shape Reply then afterRemove
+  mutation restored as shape Reply then afterRestore
+  mutation uploaded as shape Uploaded then afterUpload
+  state uploading = ""
+  state waiting: Picked[] = []
+  state alertTitle = ""
+  state alertBody = ""
+  derive loaded = lib.state != ""
+  derive fresh = loaded and lib.tab == tab and lib.q == q
+  derive fault = failed(lib) and not fresh
+  derive notice = failed(lib) and fresh
+  derive moreFailed = moreKey == `${tab}|${q}|${epoch}` and match more { case some(r) => not r.ok, case none => false }
+  derive removeError = match removed { case some(r) => r.error, case none => "" }
+
+  task reload when active key=active
+    after(1, reload)
+
+  action pickTab(next: string)
+    tab = next
+  task debounce key=text
+    after(300, commitSearch)
+  action commitSearch
+    q = text
+  action search(v: string)
+    text = v
+  action clearSearch
+    text = ""
+    q = ""
+  action loadMore
+    if fresh and lib.hasMore and not pending(more)
+      moreKey = `${tab}|${q}|${epoch}`
+      send more = moreMaterials(tab, q, epoch)
+  action retry
+    epoch = epoch + 1
+  action reload
+    if loaded
+      epoch = epoch + 1
+  action emptyAction
+    if lib.action == "link"
+      open("/materials/link")
+    else if lib.action == "upload"
+      showModal("import-menu")
+    else if lib.action == "browse"
+      webUrl = lib.webUrl
+      openURL(lib.appUrl, "opener")
+  action askImport
+    showModal("import-menu")
+  action pickDoc
+    showPicker("material-input")
+  action pickedDoc(files: Picked[])
+    match files.at(0)
+      case some(f)
+        if pending(uploaded) or waiting.length > 0
+          waiting = waiting.concat([f])
+          toast = "올리는 중"
+        else
+          uploading = f.name
+          send uploaded = uploadFile("material", f.path, f.name, f.type, f.size)
+      case none
+        refresh lib
+  action afterUpload
+    uploading = ""
+    match uploaded
+      case some(u)
+        if u.ok
+          epoch = epoch + 1
+        else
+          alertTitle = u.errorTitle
+          alertBody = u.errorBody
+          showModal("upload-alert")
+      case none
+        epoch = epoch + 1
+  task upNext when waiting.length > 0 and not pending(uploaded) key=waiting.length
+    after(1, startWaiting)
+  action startWaiting
+    match waiting.at(0)
+      case some(f)
+        if not pending(uploaded)
+          uploading = f.name
+          waiting = waiting.slice(1)
+          send uploaded = uploadFile("material", f.path, f.name, f.type, f.size)
+      case none
+        uploading = ""
+  action opened(result: string)
+    if result == "failed"
+      openURL(webUrl)
+  action ask(kind: string, id: string, title: string, askTitle: string, done: string)
+    aimedKind = kind
+    aimedId = id
+    aimedTitle = title
+    aimedAsk = askTitle
+    aimedDone = done
+    showModal("remove")
+  action confirmRemove
+    if not pending(removed)
+      send removed = removeMaterial(aimedKind, aimedId, aimedTitle)
+  action afterRemove
+    if removeError == ""
+      undoKind = aimedKind
+      undoId = aimedId
+      toast = aimedDone
+    else
+      toast = removeError
+    epoch = epoch + 1
+  action undo
+    send restored = restoreMaterial(undoKind, undoId)
+    toast = ""
+  action afterRestore
+    match restored
+      case some(r)
+        toast = r.error
+      case none
+        toast = ""
+    epoch = epoch + 1
+  action hideToast
+    toast = ""
+  task dismiss when toast != "" key=toast
+    after(4000, hideToast)
+
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      header display="flex" align-items="center" padding="8px 16px"
+        column width=44 height=44 aria-hidden=true
+        text "자료함" role="heading" aria-level=2 flex=1 text-align="center" testId="title-materials" class=h3
+        button popovertarget="add-menu" aria-label="자료 추가" testId="add-material" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+          image "symbol:add"
+      // exact-accept lower-list-beside-fixed
+      row role="radiogroup" aria-label="자료 종류" margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
+        for t in ["all", "doc", "bookmark", "link"] key=t
+          button role="radio" aria-checked=(tab == t) press=pickTab(t) testId=`tab-${t}` flex=1 padding="8px 0" class=radiusPill
+            background-color=(tab == t ? "push.paper" : "transparent")
+            text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel color=(tab == t ? "push.t1" : "push.t3") text-align="center"
+      MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
+      // exact-accept lower-list-beside-fixed
+      row align-items="center" gap=8 margin="8px 16px 12px" padding="0 6px 0 16px" height=44 backgroundMaterial="thin" border-radius=22 box-shadow="push.shadow.glass"
+        image "symbol:search"
+        input type="search" value=text input=search placeholder="자료 이름, 회사, 주소로 검색" aria-label="자료 검색" testId="materials-search" flex=1 class=b1 border="none" background-color="transparent"
+        if text != ""
+          button press=clearSearch aria-label="검색어 지우기" testId="materials-search-clear" width=32 height=32
+            image "symbol:close"
+      if toast != ""
+        row position="absolute" left=16 right=16 bottom=72 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" testId="toast"
+          text toast class=c1 flex=1
+          if undoId != "" and removeError == "" and toast == aimedDone
+            button press=undo testId="toast-undo"
+              text "되돌리기" class=c1 font-weight=700 color="push.acText"
+      if uploading != ""
+        row position="absolute" left=16 right=16 bottom=(toast != "" ? 132 : 72) padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" aria-busy=true testId="upload-toast"
+          progress aria-label="올리는 중" width=16 height=16
+          text `${uploading} 올리는 중` class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+      column id="opener" change=opened display="none"
+      input type="file" id="material-input" change=pickedDoc display="none" aria-label="올릴 서류" testId="material-input"
+      dialog id="upload-alert" role="alertdialog" aria-label=alertTitle
+        text alertTitle role="heading" aria-level=2 class=h3 testId="upload-alert-title"
+        text alertBody testId="upload-alert-body"
+        button commandfor="upload-alert" command="close" testId="upload-alert-ok"
+          text "확인"
+      column id="add-menu" popover="auto" role="menu"
+        button role="menuitem" press=open("/materials/link") popovertarget="add-menu" popovertargetaction="hide" testId="add-link"
+          image "symbol:link"
+          text "링크 추가"
+        button role="menuitem" press=askImport popovertarget="add-menu" popovertargetaction="hide" testId="add-upload"
+          image "symbol:share"
+          text "서류 올리기"
+      dialog id="import-menu" role="alertdialog" aria-label="서류 가져오기"
+        text "서류 가져오기" role="heading" aria-level=2 class=h3 testId="import-title"
+        button press=pickDoc commandfor="import-menu" command="close" testId="import-file"
+          text "파일에서 고르기"
+        button press=open("/materials/create-bot") commandfor="import-menu" command="close" testId="import-bot"
+          text "Bot 채팅에서 새로 만들기"
+        button commandfor="import-menu" command="close" testId="import-cancel"
+          text "취소"
+      dialog id="remove" role="alertdialog" aria-label=aimedAsk
+        text "30일 뒤 완전히 지워져요."
+        button press=confirmRemove destructive=true commandfor="remove" command="close" testId="remove-confirm"
+          text "삭제"
+        button commandfor="remove" command="close" testId="remove-cancel"
+          text "취소"

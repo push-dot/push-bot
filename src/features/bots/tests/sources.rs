@@ -1,0 +1,256 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
+use exact_runner::Value;
+use serde_json::json;
+
+use crate::app::runtime::Start;
+use crate::app::world::{signed_in, World};
+use crate::features::bots::{shape, start};
+use crate::shapes::{self, ContractValue};
+use crate::shared::testing::reply;
+
+fn run(world: &mut World, source: &str, args: &[Value]) -> Option<u64> {
+    match start(&mut world.app, &mut world.store, source, args).unwrap().unwrap() {
+        Start::Flow(flow) => Some(world.spawn_boxed(flow)),
+        Start::Now(_) => None,
+    }
+}
+
+#[test]
+fn a_form_opened_again_while_a_consented_create_is_out_starts_clean() {
+    let open = Rc::new(Cell::new(false));
+    let gate = open.clone();
+    let mut world = World::new(&signed_in(), move |r: &exact_runner::Request| {
+        match (r.method.as_str(), r.url.ends_with("/bots")) {
+            ("POST", true) => gate
+                .get()
+                .then(|| reply(403, json!({ "error": { "code": "BOT_LIMIT_REACHED", "message": "x" } }))),
+            _ => Some(reply(200, json!({ "data": {} }))),
+        }
+    });
+    run(&mut world, "newBotOpened", &[]);
+    let created = run(&mut world, "createBotConsented", &[Value::str("p1"), Value::str("teal")]).unwrap();
+    world.settle();
+    run(&mut world, "newBotOpened", &[]);
+    open.set(true);
+    world.settle();
+    let reply = shapes::CreateReply::from_value(&shape(world.done.remove(&created).unwrap()).unwrap()).unwrap();
+    assert_eq!((reply.ok, reply.code.as_str()), (false, "BOT_LIMIT_REACHED"));
+    let Start::Now(taken) = start(&mut world.app, &mut world.store, "takeCreateOutcome", &[]).unwrap().unwrap() else {
+        panic!("taken now")
+    };
+    assert_eq!(
+        shapes::CreateReply::from_value(&taken).unwrap(),
+        shapes::CreateReply {
+            ok: true,
+            ..Default::default()
+        }
+    );
+}
+
+#[test]
+fn a_list_that_is_not_a_list_fails_the_home_as_the_typescript_throw_did() {
+    let mut world = World::new(&signed_in(), |_: &exact_runner::Request| Some(reply(200, json!({ "data": { "bots": [] } }))));
+    let id = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, true));
+}
+
+#[test]
+fn a_failed_read_after_a_list_fails_the_home_so_it_keeps_the_list_as_fo_mobile_does() {
+    let down = Rc::new(Cell::new(false));
+    let failing = down.clone();
+    let mut world = World::new(&signed_in(), move |_: &exact_runner::Request| {
+        Some(if failing.get() {
+            reply(500, json!({ "error": { "code": "X", "message": "x" } }))
+        } else {
+            reply(200, json!({ "data": [] }))
+        })
+    });
+    let first = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(
+        shapes::BotsData::from_value(&shape(world.done.remove(&first).unwrap()).unwrap())
+            .unwrap()
+            .loaded
+    );
+    down.set(true);
+    let again = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(shape(world.done.remove(&again).unwrap()).is_err());
+}
+
+#[test]
+fn a_list_answered_across_a_sign_out_and_in_does_not_count_for_the_new_session() {
+    let down = Rc::new(Cell::new(false));
+    let failing = down.clone();
+    let mut world = World::new(&signed_in(), move |_: &exact_runner::Request| {
+        Some(if failing.get() {
+            reply(500, json!({ "error": { "code": "X", "message": "x" } }))
+        } else {
+            reply(200, json!({ "data": [] }))
+        })
+    });
+    let first = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(
+        shapes::BotsData::from_value(&shape(world.done.remove(&first).unwrap()).unwrap())
+            .unwrap()
+            .loaded
+    );
+    let late = run(&mut world, "bots", &[]).unwrap();
+    let session = crate::shared::infra::secret::Sessions::read(&world.store).unwrap().unwrap();
+    world.app.auth.sessions.clear(&mut world.store).unwrap();
+    world.app.auth.sessions.save(&mut world.store, &session).unwrap();
+    world.settle();
+    world.done.remove(&late);
+    down.set(true);
+    let next = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&next).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, true));
+}
+
+#[test]
+fn a_sign_out_forgets_that_a_list_was_shown() {
+    let down = Rc::new(Cell::new(false));
+    let failing = down.clone();
+    let mut world = World::new(&signed_in(), move |_: &exact_runner::Request| {
+        Some(if failing.get() {
+            reply(500, json!({ "error": { "code": "X", "message": "x" } }))
+        } else {
+            reply(200, json!({ "data": [] }))
+        })
+    });
+    let first = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(
+        shapes::BotsData::from_value(&shape(world.done.remove(&first).unwrap()).unwrap())
+            .unwrap()
+            .loaded
+    );
+    down.set(true);
+    let kept = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(shape(world.done.remove(&kept).unwrap()).is_err());
+    let session = crate::shared::infra::secret::Sessions::read(&world.store).unwrap().unwrap();
+    world.app.auth.sessions.clear(&mut world.store).unwrap();
+    world.app.auth.sessions.save(&mut world.store, &session).unwrap();
+    let next = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&next).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, true));
+}
+
+#[test]
+fn a_bot_in_a_phase_this_app_does_not_know_is_left_out() {
+    let bot = |phase: &str| json!({ "id": "b1", "kind": "company", "displayName": "토스", "lastActivityAt": "2026-12-03T00:00:00Z", "activity": { "phase": phase, "since": "2026-12-03T00:00:00Z" } });
+    assert!(crate::shared::api::contract::read::bot(&bot("dreaming")).is_none());
+    assert!(crate::shared::api::contract::read::bot(&bot("queued")).is_some());
+}
+
+#[test]
+fn on_a_native_runner_a_profile_asks_its_three_reads_at_once_and_pairs_each_reply_by_fetch() {
+    use exact_runner::{Answer, DataSource, Target};
+    let mut bot = crate::PushBot::default();
+    let mut s = crate::shared::testing::store(&[(
+        "session",
+        &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9e15 }).to_string(),
+    )]);
+    let target = Target::Resource(3);
+    let Answer::Later(first) = bot.answer_for(target, &mut s, "botProfile", &[Value::str("push")]).unwrap() else {
+        panic!("a request")
+    };
+    let more = bot.more_for(target);
+    let mut asked: Vec<_> = std::iter::once(first).chain(more).collect();
+    assert_eq!(
+        asked.iter().map(|r| r.url.rsplit("/v1/").next().unwrap().to_string()).collect::<Vec<_>>(),
+        ["bots/push", "bots/push/schedules", "bots"]
+    );
+    let detail =
+        json!({ "data": { "id": "push", "kind": "push", "displayName": "Push Bot", "lastActivityAt": "2026-12-03T00:00:00Z", "posting": null, "fit": null } });
+    let replies = [reply(200, json!({ "data": [] })), reply(200, json!({ "data": [] })), reply(200, detail)];
+    asked.reverse();
+    let mut answers = vec![];
+    for (request, reply) in asked.iter().zip(replies) {
+        answers.push(bot.parse_fetch_for(target, request.fetch, &mut s, "botProfile", &[], reply).unwrap());
+    }
+    assert!(answers[0].is_none() && answers[1].is_none());
+    let Some(Answer::Now(value)) = answers.pop().unwrap() else {
+        panic!("an answer")
+    };
+    let profile = shapes::ProfileData::from_value(&value).unwrap();
+    assert_eq!((profile.loaded, profile.id.as_str(), profile.push), (true, "push", true));
+}
+
+#[test]
+fn a_call_held_on_a_refresh_leaves_a_newer_call_on_its_target_its_own_replies() {
+    use exact_runner::{Answer, DataSource, Target};
+    let mut bot = crate::PushBot::default();
+    let mut s = crate::shared::testing::store(&[(
+        "session",
+        &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9e15 }).to_string(),
+    )]);
+    let ask = |bot: &mut crate::PushBot, s: &mut _, target| {
+        let Answer::Later(first) = bot.answer_for(target, s, "botProfile", &[Value::str("push")]).unwrap() else {
+            panic!("a request")
+        };
+        std::iter::once(first).chain(bot.more_for(target)).collect::<Vec<_>>()
+    };
+    let (refreshing, held, fresh) = (Target::Resource(4), Target::Resource(3), Target::Resource(3));
+    let mut last = None;
+    for request in ask(&mut bot, &mut s, refreshing) {
+        last = bot
+            .parse_fetch_for(refreshing, request.fetch, &mut s, "botProfile", &[], reply(401, json!({})))
+            .unwrap();
+    }
+    assert!(matches!(last, Some(Answer::Later(ref r)) if r.url.ends_with("auth/refresh")), "{last:?}");
+    for request in ask(&mut bot, &mut s, held) {
+        last = bot
+            .parse_fetch_for(held, request.fetch, &mut s, "botProfile", &[], reply(401, json!({})))
+            .unwrap();
+    }
+    assert!(matches!(last, Some(Answer::Later(ref r)) if r.continuation.is_some()), "{last:?}");
+    let detail =
+        json!({ "data": { "id": "push", "kind": "push", "displayName": "Push Bot", "lastActivityAt": "2026-12-03T00:00:00Z", "posting": null, "fit": null } });
+    let replies = [reply(200, detail), reply(200, json!({ "data": [] })), reply(200, json!({ "data": [] }))];
+    for (request, reply) in ask(&mut bot, &mut s, fresh).iter().zip(replies) {
+        last = bot.parse_fetch_for(fresh, request.fetch, &mut s, "botProfile", &[], reply).unwrap();
+    }
+    let Some(Answer::Now(value)) = last else {
+        panic!("the newer call answers: {last:?}")
+    };
+    assert_eq!(shapes::ProfileData::from_value(&value).unwrap().id, "push");
+}
+
+#[test]
+fn a_reply_for_a_fetch_no_call_owns_is_refused_and_the_newer_call_on_its_target_keeps_waiting_for_its_own() {
+    use exact_runner::{Answer, DataSource, Target};
+    let mut bot = crate::PushBot::default();
+    let mut s = crate::shared::testing::store(&[(
+        "session",
+        &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9e15 }).to_string(),
+    )]);
+    let target = Target::Resource(3);
+    let ask = |bot: &mut crate::PushBot, s: &mut _| {
+        let Answer::Later(first) = bot.answer_for(target, s, "botProfile", &[Value::str("push")]).unwrap() else {
+            panic!("a request")
+        };
+        std::iter::once(first).chain(bot.more_for(target)).collect::<Vec<_>>()
+    };
+    let old = ask(&mut bot, &mut s);
+    bot.forgotten(&s, &[]);
+    let new = ask(&mut bot, &mut s);
+    let stray = bot.parse_fetch_for(target, old[0].fetch, &mut s, "botProfile", &[], reply(200, json!({ "data": [] })));
+    assert!(matches!(stray, Err(exact_runner::DataError::Unavailable(_))), "{stray:?}");
+    let detail =
+        json!({ "data": { "id": "push", "kind": "push", "displayName": "Push Bot", "lastActivityAt": "2026-12-03T00:00:00Z", "posting": null, "fit": null } });
+    let replies = [reply(200, detail), reply(200, json!({ "data": [] })), reply(200, json!({ "data": [] }))];
+    let mut last = None;
+    for (request, reply) in new.iter().zip(replies) {
+        last = bot.parse_fetch_for(target, request.fetch, &mut s, "botProfile", &[], reply).unwrap();
+    }
+    assert!(matches!(last, Some(Answer::Now(_))), "{last:?}");
+}

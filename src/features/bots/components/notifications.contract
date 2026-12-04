@@ -1,0 +1,76 @@
+use h3, b1, b2, c1, c2 from "../../../theme/tokens.contract"
+use NotificationsData, Reply from "./shapes.contract"
+use EmptyArea from "../../../shared/components/empty_area.contract"
+use keepWords from "../../../shared/components/text.contract"
+
+keyframes breathe
+  50% opacity=0.4
+
+component BotNotifications
+  props
+    open: action
+    pushState: string
+    askPush: action
+  state webUrl = ""
+  resource data = botNotifications() as shape NotificationsData else empty()
+  mutation read as shape Reply refreshes data
+  mutation readEvery as shape Reply refreshes data
+  action reload
+    refresh data
+  derive unreadIds = data.rows.filter(n => n.unread).map(n => n.id).join(",")
+  action readAll
+    send readEvery = readAllNotifications(unreadIds)
+  action tap(id: string, unread: bool, kind: string, path: string, appUrl: string, web: string)
+    if unread
+      send read = readNotification(id)
+    if kind == "route"
+      open(path)
+    else if kind == "posting"
+      webUrl = web
+      openURL(appUrl, "opener")
+  action openSettings
+    if pushState == "prompt"
+      askPush()
+    else
+      openURL("app-settings:")
+  action opened(result: string)
+    if result == "failed"
+      openURL(webUrl)
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      header display="flex" align-items="center" padding="8px 16px"
+        text "알림" role="heading" aria-level=2 flex=1 testId="notifications-title"
+        button press=readAll disabled=(unreadIds == "" or pending(readEvery)) backgroundMaterial="glass" padding="6px 14px" border-radius=999 testId="notifications-read-all"
+          text "모두 읽음" class=c1 font-weight=600
+      column id="opener" change=opened display="none"
+      scroll refresh=reload refreshing=(pending(data) and data.loaded) flex=1 min-height=0 testId="notifications-list"
+        if data.failed
+          text keepWords("알림을 불러오지 못했어요. 잠시 후 다시 열어 주세요.") class=b2 color="push.t3" text-align="center" margin-top=40 testId="notifications-error"
+        else if not data.loaded
+          column role="progressbar" aria-label="불러오는 중" testId="notifications-loading"
+            column padding="8px 24px"
+              text "" width=40 height=12 background-color="push.fill2" border-radius=8 animation="breathe 1.6s ease-in-out infinite"
+            for i in [0, 1, 2, 3, 4, 5] key=`${i}`
+              row align-items="flex-start" gap=12 padding="12px 20px"
+                text "" width=44 height=44 background-color="push.fill2" border-radius=15 animation="breathe 1.6s ease-in-out infinite"
+                column flex=1 gap=8
+                  text "" width="35%" height=12 background-color="push.fill2" border-radius=8 animation="breathe 1.6s ease-in-out infinite"
+                  text "" width="90%" height=16 background-color="push.fill2" border-radius=8 animation="breathe 1.6s ease-in-out infinite"
+        else if data.rows.length == 0
+          EmptyArea(areaId="notifications-empty-area", testId="notifications-empty")
+            column align-items="center" gap=8 padding="0 40px" testId="notifications-empty-note"
+              text keepWords("아직 받은 알림이 없어요.") class=b1 color="push.t2" text-align="center"
+              if pushState == "prompt" or pushState == "denied"
+                button press=openSettings margin-top=12 min-height=44 padding="0 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="notifications-settings"
+                  text "알림 설정" class=c1 font-size=14 font-weight=700 letter-spacing=-0.32 color="push.t1"
+        else
+          for n, i in data.rows key=n.id
+            if n.groupStart
+              text n.group class=c1 font-weight=700 color="push.t3" padding=(i == 0 ? "8px 24px 8px" : "22px 24px 8px") testId=`notifications-group-${n.id}`
+            button appearance="none" press=tap(n.id, n.unread, n.targetKind, n.path, n.appUrl, n.webUrl) aria-label=n.a11y testId=`notification-${n.id}` display="flex" flex-direction="row" align-items="flex-start" gap=14 padding="14px 20px" width="100%" box-sizing="border-box" text-align="left"
+              column flex=1 min-width=0 gap=4 align-items="stretch"
+                row gap=8
+                  text n.title class=c1 font-weight=600 color="push.t3" flex=1
+                  text n.time class=c2 color="push.t3"
+                text n.body class=b2 font-weight=(n.unread ? 600 : 400) color=(n.unread ? "push.t1" : "push.t2")
+              column width=8 height=8 border-radius=6 margin-top=8 background-color=(n.unread ? "push.ac" : "transparent")

@@ -1,0 +1,26 @@
+use Done from "./shapes.contract"
+use ConsentView from "../../bots/index.contract"
+
+component ConsentSheet
+  props
+    botId: string
+    back: action
+    open: action
+  state failed = false
+  mutation granted as shape Done then afterGrant
+  action agree
+    failed = false
+    send granted = chatGrant(botId)
+  action afterGrant
+    match granted
+      case some(v)
+        if v.ok
+          back()
+        else
+          failed = true
+      case none
+        failed = false
+  action readMore
+    open(path("terms", "privacyConsent"))
+  view
+    ConsentView(failed=failed, busy=pending(granted), agree=agree, readMore=readMore)

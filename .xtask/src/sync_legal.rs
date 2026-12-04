@@ -143,7 +143,7 @@ pub fn run(root: &Path, write: bool) -> Result<ExitCode, String> {
         .collect();
     let version = legal_version(&effectives)?;
     let mut outputs = vec![Output {
-        target: root.join("components/terms/documents.json"),
+        target: root.join("src/features/terms/documents.json"),
         header: String::new(),
         body: documents_json(&format!("push-fe {SOURCE_DIR} at {commit}"), &documents),
     }];

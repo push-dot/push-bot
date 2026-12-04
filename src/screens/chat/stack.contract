@@ -1,0 +1,34 @@
+use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, MaterialPickSheet, ChangeSheet from "../../features/chat/index.contract"
+
+fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
+fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
+fn fitsContent(route: string): bool = ["chatConsent", "quickStart", "chatPick", "chatChange"].includes(route)
+fn chatDetent(route: string): string = fitsContent(route) ? "fit-content" : ""
+fn chatGrabber(route: string): string = fitsContent(route) ? "visible" : "auto"
+
+component ChatScreens
+  props
+    route: string
+    sessionChanged: action
+    botId: string
+    qs: string
+    at: string
+    back: action
+    open: action
+    swap: action
+    active: bool
+    botSent: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if route == "chat"
+        ChatScreen(botId=botId, at=at, back=back, open=open, active=active, botSent=botSent)
+      else if route == "chatConsent"
+        ConsentSheet(botId=botId, back=back, open=open)
+      else if route == "chatReview"
+        ReviewSheet(botId=botId, back=back)
+      else if route == "chatPick"
+        MaterialPickSheet(botId=botId, back=back)
+      else if route == "chatChange"
+        ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
+      else
+        QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), back=back, swap=swap)

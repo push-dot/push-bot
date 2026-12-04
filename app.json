@@ -23,6 +23,7 @@
     ]
   },
   "display": "standalone",
+  "forma": "src/theme/app.forma",
   "app": {
     "id": "app.push.bot",
     "name": "Push Bot"
