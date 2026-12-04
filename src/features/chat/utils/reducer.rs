@@ -1,12 +1,12 @@
 use serde_json::{json, Value as Json};
 
-use super::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL};
 use super::resume::{close_link, IDLE};
-use super::types::{
-    date_ms, Awaiting, ChatAction, ChatItem, ChatState, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolFrame, ToolItem, ToolState,
-};
 use crate::domain::number::js_round;
 use crate::features::a2ui::with_model;
+use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL};
+use crate::features::chat::types::{
+    date_ms, Awaiting, ChatAction, ChatItem, ChatState, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolFrame, ToolItem, ToolState,
+};
 
 pub fn empty_chat() -> ChatState {
     ChatState {
@@ -212,7 +212,7 @@ fn last_surface_id(s: &ChatState, after: Option<&str>) -> Option<String> {
     (at >= from).then(|| s.items[at].id().to_string())
 }
 
-fn with_sources(items: &[ChatItem], sources: &Option<Vec<super::types::Attachment>>) -> Vec<ChatItem> {
+fn with_sources(items: &[ChatItem], sources: &Option<Vec<crate::features::chat::types::Attachment>>) -> Vec<ChatItem> {
     let mut out = items.to_vec();
     let Some(sources) = sources.as_ref().filter(|s| !s.is_empty()) else {
         return out;
@@ -225,7 +225,7 @@ fn with_sources(items: &[ChatItem], sources: &Option<Vec<super::types::Attachmen
     out
 }
 
-fn done(s: &ChatState, ev: &StreamEvent, awaiting: Option<Awaiting>, sources: &Option<Vec<super::types::Attachment>>) -> ChatState {
+fn done(s: &ChatState, ev: &StreamEvent, awaiting: Option<Awaiting>, sources: &Option<Vec<crate::features::chat::types::Attachment>>) -> ChatState {
     let (seconds, waiting_on, after) = match &s.run {
         Run::Running {
             started_at, waiting_on, after, ..

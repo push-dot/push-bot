@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
-pub mod chat;
 pub mod contract;
 pub mod domain;
 pub mod features;
@@ -169,8 +168,8 @@ fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
         features::me::shape(reply)
     } else if features::billing::SOURCES.contains(&source) {
         features::billing::shape(reply)
-    } else if chat::SOURCES.contains(&source) {
-        chat::shape(reply)
+    } else if features::chat::SOURCES.contains(&source) {
+        features::chat::shape(reply)
     } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
     {
         match reply {
@@ -232,7 +231,7 @@ impl DataSource for PushBot {
             .or_else(|| features::me::start(app, store, source, args))
             .or_else(|| features::billing::start(app, store, source, args))
             .or_else(|| library(source, args))
-            .or_else(|| chat::start(app, store, source, args))
+            .or_else(|| features::chat::start(app, store, source, args))
         {
             Some(start) => self.0.start(target, store, source, start?, shape),
             None => self.query(source, args).map(Answer::Now),

@@ -1,4 +1,4 @@
-use super::items::QsPosting;
+use super::quick_start_items::QsPosting;
 use crate::domain::names::display_name;
 use crate::domain::number::{js_round, to_fixed};
 use crate::domain::time::Local;

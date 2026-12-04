@@ -1,8 +1,8 @@
 use exact_runner::{DataError, Store, Value};
 
-use super::constants::ACCOUNT_CHANGED;
 use crate::app::App;
 use crate::domain::errors::failure_from;
+use crate::features::chat::constants::ACCOUNT_CHANGED;
 use crate::infra::flow::{Flow, Got, Next, Reply};
 use crate::infra::runtime::Start;
 use crate::infra::steps::Steps;

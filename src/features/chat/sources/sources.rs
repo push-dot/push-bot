@@ -1,27 +1,29 @@
 use exact_runner::{DataError, Store, Value};
-use serde_json::{json, Value as Json};
+use serde_json::Value as Json;
 
-use super::constants::{HUB_PROFILE_KIND, LINK_LIMIT, LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, UPLOAD_KIND, UPLOAD_LIMIT};
 use super::owned::{owned, ChatFlow};
-use super::wire;
 use crate::app::App;
 use crate::contract::read::{list, number, text as read_text};
 use crate::contract::BotKind;
-use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
 use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::domain::links::posting_links;
 use crate::domain::names::display_name;
+use crate::features::auth::failed as data_failed;
+use crate::features::chat::api as wire;
+use crate::features::chat::api::{
+    bookmarks, documents, get_billing, get_bot, get_change, get_consents, get_hub_profile, get_links, get_matches, need_fetch, post_profile, post_undo,
+    read_change,
+};
+use crate::features::chat::constants::{LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS};
 use crate::features::chat::{
     change_view, copied_link, doc_choices, filter_mentions, first_mention, insert_mention, items_of, mention_empty, mention_groups, mention_query,
     pick_sections, picked_of, quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources,
     HUB_DOC_ID, NEEDS,
 };
-use crate::domain::text::encode_uri_component;
-use crate::features::auth::failed as data_failed;
+use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
 use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
 use crate::features::materials::Staged;
 use crate::infra::flow::Reply;
-use crate::infra::http::Method;
 use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
 
@@ -81,34 +83,6 @@ fn now_value(value: impl ContractValue) -> Started {
 
 fn flow(f: impl ChatFlow + 'static) -> Started {
     owned(f)
-}
-
-fn bot_path(id: &str, rest: &str) -> String {
-    format!("bots/{}{rest}", encode_uri_component(id))
-}
-
-fn listed(path: &str, query: &[(&str, String)], limit: usize) -> Fetch {
-    let fetch = query.iter().fold(Fetch::new(Method::Get, path), |f, (k, v)| f.query(k, v));
-    fetch.query("limit", limit)
-}
-
-fn bookmarks(limit: usize) -> Fetch {
-    listed("me/bookmarks", &[], limit)
-}
-
-fn documents() -> Fetch {
-    listed("sources", &[("kind", UPLOAD_KIND.into())], UPLOAD_LIMIT)
-}
-
-fn need_fetch(need: &str) -> Fetch {
-    match need {
-        "bookmarks" => bookmarks(LIST_LIMIT),
-        "recent" => listed("me/posting-views", &[], LIST_LIMIT),
-        "applications" => listed("applications", &[], LIST_LIMIT),
-        "offers" => listed("me/offers", &[("box", "received".into())], LIST_LIMIT),
-        "follows" => listed("me/follows", &[], LIST_LIMIT),
-        _ => Fetch::new(Method::Get, "me/profile"),
-    }
 }
 
 fn needs_of(key: &str) -> &'static [&'static str] {
@@ -328,10 +302,6 @@ fn change_state(got: &Fetched) -> Result<&'static str, ApiFailure> {
     }
 }
 
-fn change_path(id: &str) -> String {
-    format!("me/profile/changes/{}", encode_uri_component(id))
-}
-
 fn answer(v: impl ContractValue) -> Result<Value, ApiFailure> {
     Ok(v.to_value())
 }
@@ -346,7 +316,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     }
     let bot = text(args, 0);
     match source {
-        "chatBot" => flow(Steps::new(vec![Fetch::new(Method::Get, bot_path(&bot, ""))], |_, _, _, mut got| {
+        "chatBot" => flow(Steps::new(vec![get_bot(&bot)], |_, _, _, mut got| {
             let detail = got.remove(0)?.unwrap_or_default();
             let bot = crate::contract::read::bot_detail(&detail).ok_or_else(|| crate::domain::errors::malformed_failure(200))?;
             let h = header_of(&bot);
@@ -365,7 +335,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         })),
         "chatCredits" => {
             let refused = flag(args, 1);
-            flow(Steps::new(vec![Fetch::new(Method::Get, "billing")], move |app, store, _, mut got| {
+            flow(Steps::new(vec![get_billing()], move |app, store, _, mut got| {
                 let billing = wire::billing(&got.remove(0)?.unwrap_or_default());
                 let zone = app.time_zone(store);
                 let chat = app.chat();
@@ -384,28 +354,25 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 })
             }))
         }
-        "chatConsent" => flow(Steps::new(vec![Fetch::new(Method::Get, "me/consents")], |_, _, _, mut got| {
+        "chatConsent" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
             answer(shapes::ConsentState {
                 off: consents.get("referenceData") == Some(&Json::Bool(false)),
             })
         })),
-        "chatMatches" => flow(Steps::new(
-            vec![Fetch::new(Method::Get, bot_path(&bot, "/transcript/matches")).query("q", text(args, 1))],
-            |_, _, _, mut got| {
-                let m = got.remove(0)?.unwrap_or_default();
-                answer(shapes::Matches {
-                    total: number(&m, "total"),
-                    items: list(m.get("items"), |i| {
-                        Some(shapes::Match {
-                            message_id: read_text(i, "messageId"),
-                            turn_id: read_text(i, "turnId"),
-                            at: read_text(i, "at"),
-                        })
-                    }),
-                })
-            },
-        )),
+        "chatMatches" => flow(Steps::new(vec![get_matches(&bot, &text(args, 1))], |_, _, _, mut got| {
+            let m = got.remove(0)?.unwrap_or_default();
+            answer(shapes::Matches {
+                total: number(&m, "total"),
+                items: list(m.get("items"), |i| {
+                    Some(shapes::Match {
+                        message_id: read_text(i, "messageId"),
+                        turn_id: read_text(i, "turnId"),
+                        at: read_text(i, "at"),
+                    })
+                }),
+            })
+        })),
         "chatStaged" => {
             let items = app
                 .library()
@@ -560,21 +527,18 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             })
             .parallel(),
         ),
-        "chatConvert" => flow(Steps::new(
-            vec![Fetch::new(Method::Post, format!("documents/{}/profile", encode_uri_component(&bot))).body(json!({}))],
-            |_, _, _, mut got| {
-                let made = got
-                    .remove(0)
-                    .ok()
-                    .flatten()
-                    .and_then(|m| m.get("documentId").and_then(Json::as_str).map(str::to_string))
-                    .unwrap_or_default();
-                answer(shapes::Converted {
-                    ok: !made.is_empty(),
-                    document_id: made,
-                })
-            },
-        )),
+        "chatConvert" => flow(Steps::new(vec![post_profile(&bot)], |_, _, _, mut got| {
+            let made = got
+                .remove(0)
+                .ok()
+                .flatten()
+                .and_then(|m| m.get("documentId").and_then(Json::as_str).map(str::to_string))
+                .unwrap_or_default();
+            answer(shapes::Converted {
+                ok: !made.is_empty(),
+                document_id: made,
+            })
+        })),
         "chatChangeOpen" => {
             app.chat().changing.insert(bot, text(args, 1));
             now_value(shapes::DoneShapes { ok: true })
@@ -636,7 +600,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "profileChanges" => {
             let ids = args.first().and_then(Vec::<String>::from_value).unwrap_or_default();
-            let fetches = ids.iter().map(|id| Fetch::new(Method::Get, change_path(id))).collect();
+            let fetches = ids.iter().map(|id| get_change(id)).collect();
             flow(
                 Steps::new(fetches, move |_, _, _, got| {
                     answer(
@@ -695,7 +659,7 @@ impl ChatFlow for Mentions {
             let started = now;
             self.steps = Some(
                 Steps::new(
-                    vec![bookmarks(MENTION_BOOKMARK_LIMIT), documents(), listed("me/links", &[], LINK_LIMIT)],
+                    vec![bookmarks(MENTION_BOOKMARK_LIMIT), documents(), get_links()],
                     move |app, store, now, got| {
                         let ours = app.chat().mentions == Some(super::Mentionable::Reading { at: started, id });
                         if got.iter().all(Result::is_err) {
@@ -808,7 +772,7 @@ impl Undo {
 
 impl ChatFlow for Undo {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
-        use crate::infra::flow::{api, data_of, Got, Next};
+        use crate::infra::flow::{data_of, Got, Next};
         let view = |state: &str, error: &str| {
             Next::Done(Reply::Answer(answer(shapes::ChangeView {
                 id: self.id.clone(),
@@ -817,7 +781,7 @@ impl ChatFlow for Undo {
             })))
         };
         if got == Got::Start {
-            return api(Method::Post, format!("{}/undo", change_path(&self.id)), None);
+            return post_undo(&self.id);
         }
         let result = data_of(got);
         if self.reading {
@@ -830,7 +794,7 @@ impl ChatFlow for Undo {
             Ok(_) => view("done", ""),
             Err(f) if f.kind == ErrorKind::Conflict => {
                 self.reading = true;
-                api(Method::Get, change_path(&self.id), None)
+                read_change(&self.id)
             }
             Err(_) => view("open", TRY_LATER),
         }
@@ -901,7 +865,7 @@ impl ChatFlow for QuickStartSend {
             let mut fetches = if self.known { vec![] } else { quick_fetches(&self.key, false) };
             let needs = fetches.len();
             if self.doc_id == HUB_DOC_ID {
-                fetches.push(listed("documents", &[("kind", HUB_PROFILE_KIND.into())], 1));
+                fetches.push(get_hub_profile());
             } else if !self.doc_id.is_empty() {
                 fetches.push(documents());
             }

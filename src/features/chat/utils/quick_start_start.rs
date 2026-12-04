@@ -1,4 +1,4 @@
-use super::items::QsItem;
+use super::quick_start_items::QsItem;
 use crate::domain::names::has_batchim;
 use crate::domain::text::{is_js_space, js_trim};
 

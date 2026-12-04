@@ -2,14 +2,14 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use serde_json::{json, Value as Json};
 
-use super::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use super::view::{chat_view, Extra};
 use crate::contract::Turn;
+use crate::domain::errors::{ApiFailure, ErrorKind};
+use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatRow, ChatState, CloseReason, Edits,
     RowKind, Run, ServerError, ThreadView,
 };
-use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::features::files::Picked;
 use crate::features::materials::Staged;
 use crate::shapes;

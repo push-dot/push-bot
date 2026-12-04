@@ -804,7 +804,10 @@ fn a_searched_message_the_chat_does_not_hold_stops_the_paging_after_want_pages_m
     thread(&mut w, "b1", 0.0);
     let v = older(&mut w, 1.0, "gone");
     assert_eq!((v.has_more, v.focus_id.as_str()), (true, ""));
-    assert_eq!(w.paths().iter().filter(|p| p.contains("cursor=")).count(), 1 + super::constants::WANT_PAGES);
+    assert_eq!(
+        w.paths().iter().filter(|p| p.contains("cursor=")).count(),
+        1 + crate::features::chat::constants::WANT_PAGES
+    );
 }
 
 fn refusal(code: &str, details: Json, status: u16) -> Outcome {

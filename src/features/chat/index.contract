@@ -1,6 +1,6 @@
 use ChangeSheet from "./components/change.contract"
 use ChatScreen from "./components/chat.contract"
-use ConsentSheet, ConsentView from "./components/consent_sheet.contract"
+use ConsentSheet from "./components/consent_sheet.contract"
 use MaterialPickSheet from "./components/material_pick.contract"
 use QuickStartSheet from "./components/quick.contract"
 use ReviewSheet from "./components/review.contract"

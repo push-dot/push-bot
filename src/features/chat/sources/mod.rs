@@ -1,5 +1,4 @@
 mod card;
-mod constants;
 mod core;
 mod owned;
 #[cfg(test)]
@@ -14,7 +13,6 @@ mod switch_tests;
 mod tests;
 mod thread;
 mod view;
-mod wire;
 
 use std::collections::HashMap;
 

@@ -1,4 +1,3 @@
-pub mod chat;
 pub mod constants;
 pub mod errors;
 pub mod hangul;
@@ -6,7 +5,6 @@ pub mod links;
 pub mod names;
 pub mod number;
 pub mod push_be;
-pub mod quick_start;
 pub mod session;
 pub mod text;
 pub mod time;

@@ -1,7 +1,7 @@
 use serde_json::{Map, Value as Json};
 
-use super::constants::STREAM_PARSE;
-use super::types::{date_ms, Attachment, Awaiting, Frame, ServerError, StatusPhase, StreamEvent, ToolFrame, ToolState};
+use crate::features::chat::constants::STREAM_PARSE;
+use crate::features::chat::types::{date_ms, Attachment, Awaiting, Frame, ServerError, StatusPhase, StreamEvent, ToolFrame, ToolState};
 
 const EVENT_TYPES: [&str; 10] = ["token", "status", "tool", "a2ui", "think", "file", "notice", "cancelled", "done", "error"];
 

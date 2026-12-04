@@ -1,30 +1,27 @@
 use exact_runner::{Message, Outcome, Request, Store};
 use serde_json::{json, Value as Json};
 
-use super::constants::{A2UI_VERSION, A2UI_VERSION_HEADER, EVENT_STREAM, TRANSCRIPT_PAGE_SIZE, WANT_PAGES};
 use super::owned::ChatFlow;
 use super::session::{error_of, stop_copy, Outgoing, Pick};
-use super::wire::transcript;
 use crate::app::App;
+use crate::domain::errors::{ApiFailure, ErrorKind};
+use crate::features::a2ui::{answer_body, approval_path};
+use crate::features::chat::api::transcript;
+use crate::features::chat::api::{
+    allow_read_files, bot_path, delete_transcript, envelope, post_approval, post_cancel, put_reference_consent, reply_error, stream_request, transcript_need,
+    with_status,
+};
+use crate::features::chat::constants::WANT_PAGES;
 use crate::features::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
 };
-use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::text::encode_uri_component;
-use crate::features::a2ui::{answer_body, approval_path};
 use crate::features::files::{upload_failure_kind, UploadFailure};
-use crate::infra::constants::{ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE};
 use crate::infra::flow::{data_of, Got, Need, Next, Reply};
-use crate::infra::http::{envelope, url_of, with_status, Method, Options};
 use crate::shapes::{self, ContractValue};
 
 const HTTP_ACCEPTED: u16 = 202;
 const HTTP_NO_CONTENT: u16 = 204;
 const HTTP_UNAUTHORIZED: u16 = 401;
-
-pub fn bot_path(bot: &str, rest: &str) -> String {
-    format!("bots/{}/{rest}", encode_uri_component(bot))
-}
 
 fn answer(v: impl ContractValue) -> Reply {
     Reply::Answer(Ok(v.to_value()))
@@ -32,65 +29,6 @@ fn answer(v: impl ContractValue) -> Reply {
 
 fn view_of(app: &mut App, bot: &str, now: f64, stop_error: &str) -> Reply {
     answer(app.chat().sessions.of(bot).view(now, stop_error))
-}
-
-pub fn transcript_need(bot: &str, cursor: Option<&str>) -> Need {
-    let mut query = vec![("limit".to_string(), TRANSCRIPT_PAGE_SIZE.to_string())];
-    if let Some(cursor) = cursor {
-        query.push(("cursor".into(), cursor.into()));
-    }
-    Need::Api(
-        Method::Get,
-        bot_path(bot, "transcript"),
-        Options {
-            query,
-            headers: vec![(A2UI_VERSION_HEADER.into(), A2UI_VERSION.into())],
-            ..Options::default()
-        },
-    )
-}
-
-fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send: Option<(&Json, &str)>, token: Option<&str>) -> Request {
-    let mut request = Request::get(&url_of(&app.auth.base, path, &query));
-    let mut headers = vec![
-        (ACCEPT_HEADER.to_string(), EVENT_STREAM.to_string()),
-        (CLIENT_APP_HEADER.to_string(), CLIENT_APP.to_string()),
-        (A2UI_VERSION_HEADER.to_string(), A2UI_VERSION.to_string()),
-    ];
-    if let Some((body, key)) = send {
-        request.method = "POST".into();
-        request.body = body.to_string().into_bytes();
-        headers.push((CONTENT_TYPE_HEADER.into(), JSON_TYPE.into()));
-        if !key.is_empty() {
-            headers.push((IDEMPOTENCY_KEY_HEADER.into(), key.into()));
-        }
-    }
-    if let Some(token) = token.filter(|t| !t.is_empty()) {
-        headers.push((AUTHORIZATION_HEADER.into(), format!("Bearer {token}")));
-    }
-    request.headers = headers;
-    request
-}
-
-fn reply_error(response: &exact_runner::Response) -> Option<ServerError> {
-    let body: Json = serde_json::from_slice(&response.body).ok()?;
-    let error = body.get("error")?;
-    let code = error.get("code")?.as_str()?.to_string();
-    let mut details = error.get("details").filter(|d| d.is_object()).cloned().unwrap_or_else(|| json!({}));
-    let retry = response
-        .headers
-        .iter()
-        .find(|(n, _)| n.eq_ignore_ascii_case("retry-after"))
-        .and_then(|(_, v)| v.trim().parse::<f64>().ok())
-        .unwrap_or(f64::NAN);
-    if details.get("retryAfterSec").is_none() && retry > 0.0 {
-        details["retryAfterSec"] = json!(retry);
-    }
-    Some(ServerError {
-        code,
-        message: error.get("message").and_then(Json::as_str).unwrap_or_default().into(),
-        details: Some(details),
-    })
 }
 
 pub fn close_of(outcome: &Outcome) -> CloseReason {
@@ -200,14 +138,7 @@ impl Thread {
             }
             let path = approval_path(&self.bot, &pick.surface_id);
             self.at = Step::Answering { pick, mine };
-            return Next::Need(Need::Api(
-                Method::Post,
-                path,
-                Options {
-                    body: Some(json),
-                    ..Options::default()
-                },
-            ));
+            return post_approval(path, json);
         }
         if matches!(s.state.link, Link::Resend) && s.inflight.is_some() {
             return self.token(true, Then::Resend);
@@ -401,7 +332,7 @@ impl ChatFlow for Stop {
 
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
-            return Next::Need(Need::Api(Method::Post, bot_path(&self.bot, "stream/cancel"), Options::default()));
+            return post_cancel(&self.bot);
         }
         let s = app.chat().sessions.of(&self.bot);
         match data_of(got) {
@@ -442,7 +373,7 @@ impl ChatFlow for Clear {
 
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
-            return Next::Need(Need::Api(Method::Delete, bot_path(&self.bot, "transcript"), Options::default()));
+            return delete_transcript(&self.bot);
         }
         match data_of(got) {
             Ok(_) => Next::Done(answer(app.chat().sessions.cleared(&self.bot).view(now, ""))),
@@ -474,28 +405,14 @@ impl ChatFlow for Grant {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         let ok = |ok: bool| Next::Done(answer(shapes::DoneShapes { ok }));
         if got == Got::Start {
-            return Next::Need(Need::Api(
-                Method::Put,
-                "me/consents".into(),
-                Options {
-                    body: Some(json!({ "referenceData": true })),
-                    ..Options::default()
-                },
-            ));
+            return put_reference_consent();
         }
         if data_of(got).is_err() {
             return ok(false);
         }
         if !self.saved {
             self.saved = true;
-            return Next::Need(Need::Api(
-                Method::Patch,
-                "me/settings".into(),
-                Options {
-                    body: Some(json!({ "allowAiReadMyFiles": true })),
-                    ..Options::default()
-                },
-            ));
+            return allow_read_files();
         }
         let s = app.chat().sessions.of(&self.bot);
         match s.consent.take() {

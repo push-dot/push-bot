@@ -1,5 +1,5 @@
-use super::constants::{REFRESH_RESUME_DELAY_MS, RESUME_DELAYS_MS, STREAM_LOST, STREAM_UNAUTHORIZED};
-use super::types::{ChatItem, ChatState, CloseReason, Link, Run, ServerError};
+use crate::features::chat::constants::{REFRESH_RESUME_DELAY_MS, RESUME_DELAYS_MS, STREAM_LOST, STREAM_UNAUTHORIZED};
+use crate::features::chat::types::{ChatItem, ChatState, CloseReason, Link, Run, ServerError};
 
 pub const IDLE: Run = Run::Idle { interrupted: false };
 
