@@ -35,6 +35,7 @@ const sources: Omit<Sources, RustSource> = {
   ...applicationsSources,
   ...meSources,
   ...pushSources,
+  setTimeOffset: () => ({ ok: true }),
 }
 
 export const answer: Answer = (source, args, store, storage, native) => (sources as Sources)[source](args, store, storage, native)

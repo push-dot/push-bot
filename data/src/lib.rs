@@ -14,16 +14,22 @@ mod shapes {
     include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
 }
 
-use exact_runner::{DataError, DataSource, Value};
+use exact_runner::{DataError, DataSource, Native, Value};
 
 pub const RUST_SOURCES: &[&str] = &["termsDocument"];
 
 #[derive(Default)]
-pub struct PushBot;
+pub struct PushBot {
+    native: Native,
+}
 
 impl DataSource for PushBot {
     fn grants(&self) -> &str {
         concat!("net.fetch ", env!("PUSH_BOT_API_ORIGIN"))
+    }
+
+    fn native(&self) -> Option<Native> {
+        Some(self.native.clone())
     }
 
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
