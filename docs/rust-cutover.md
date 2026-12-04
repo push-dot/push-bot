@@ -156,7 +156,7 @@ iOS 시뮬레이터(`test ios`)에서만 실패하던 4개를 원인별로 나�
 
 ## 주석 금지 (coding-hooks)
 
-- `.contract`와 `.rs`에는 주석이 없다. `bun run xtask lint comments`(`bun run check`와 CI의 check job)가 막는다. 예외는 Exact가 읽는 `// exact-accept <rule>` 줄과 xtask가 쓰는 생성 파일의 머리글 한 줄(`theme/tokens.contract`, `components/a2ui/levels.contract`, `components/a2ui/fixtures.test.contract`; 생성기가 다시 쓰므로 지워도 되돌아온다)뿐이다.
+- `.contract`와 `.rs`에는 주석이 없다. `.rs`는 `bun run xtask lint comments`가, `.contract`는 `.contract-comments/`의 `cargo test`가 막는다(둘 다 `bun run check`와 CI의 check job). `.contract`는 손으로 짠 스캐너 대신 Exact의 파서에 묻는다: `//`가 나오는 자리마다 거기서 줄 끝까지(또는 `}`·`` ` ``까지)를 공백으로 덮어도 파싱 결과(AST)가 같으면 Exact가 버리는 주석이므로 실패다. 문자열·템플릿 안의 `//`나 `${name // c}`도 Exact가 보는 그대로 판정한다. 예외는 Exact의 경고 id(`contract/lower/src`의 `lower-…`)만 적은 `// exact-accept <id>` 단독 줄과, xtask가 쓰는 생성 파일 머리글의 정확 일치(`theme/tokens.contract` 1·2줄, `components/a2ui/levels.contract`·`fixtures.test.contract` 1줄; 생성기가 다시 쓴다)뿐이다. `.contract-comments/`는 Exact 체크아웃의 `contract-syntax`를 경로로 쓰는 별도 crate다(`data/`에 넣으면 셸 워크스페이스의 같은 crate와 lockfile이 충돌한다).
 - 주석에 있던 의미는 이름(컴포넌트·액션·상수·함수)과 테스트 이름이 말한다. 지울 때 필요했던 사실 하나는 이 문서에 둔다: 어떤 화면 테스트가 어느 호스트에서만 도는가.
   - `screens/applications/pull-refresh.test.contract`: 헤드리스 linux 호스트가 목록 드래그의 접촉을 첫 이동에서 잃는다(Exact QUEUE.md "Keep a headless Linux list drag through lift"). linux에서는 기록용이다.
   - `screens/bots/row-preview.test.contract`: linux 호스트는 컨텍스트 메뉴를 미리보기 행 없이 만든다(Exact `host/painted/src/presenter/top/shape.rs`의 `menu`). linux에서는 기록용이다.
