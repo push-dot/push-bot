@@ -1,5 +1,6 @@
 use super::constants::{BLOG_HINTS, GITHUB_HINT, GITHUB_ORIGIN, HTTPS, JOB_HINTS, LINKEDIN_HOST, PORTFOLIO_HINTS, PROFILE_HOSTS};
 use crate::contract::LinkKind;
+use crate::domain::text::{is_js_space, js_trim};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkLabel {
@@ -12,14 +13,6 @@ pub struct LinkDraft {
     pub full: String,
     pub kind: Option<LinkKind>,
     pub valid: bool,
-}
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
-}
-
-fn js_trim(s: &str) -> &str {
-    s.trim_matches(is_js_space)
 }
 
 fn scheme_len(url: &str) -> Option<usize> {

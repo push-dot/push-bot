@@ -2,6 +2,7 @@ use serde_json::Value as Json;
 
 use super::constants::{CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PRESENT, SKILLS_ALIASES, STOPPED_JOB};
 use crate::domain::number::js_number;
+use crate::domain::text::{is_js_space, js_trim};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProfileCareer {
@@ -35,14 +36,6 @@ pub fn job_settled(status: &str) -> bool {
 
 pub fn job_stopped(status: &str) -> bool {
     STOPPED_JOB.contains(&status)
-}
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
-}
-
-fn js_trim(s: &str) -> &str {
-    s.trim_matches(is_js_space)
 }
 
 fn node_text(n: &Json) -> String {

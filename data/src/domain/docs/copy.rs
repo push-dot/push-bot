@@ -3,6 +3,7 @@ use serde_json::{json, Map, Value as Json};
 use super::constants::{COPY_DEFAULT_LANGUAGE, COPY_DEFAULT_TEMPLATE, COPY_SUFFIX, COPY_TITLE_MAX, DOC_TITLE_MAX};
 use crate::domain::names::{display_name, has_batchim};
 use crate::domain::number::json_number;
+use crate::domain::text::is_js_space;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CopySource {
@@ -30,10 +31,6 @@ pub struct CopyVersion {
 pub struct TitleInfo {
     pub count: usize,
     pub over: bool,
-}
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
 }
 
 pub fn extension_of(name: &str) -> &str {

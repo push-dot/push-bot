@@ -3,6 +3,7 @@ use std::rc::Rc;
 use super::bot_text::{keep_line_words, Block, Line, Part, TableRow};
 use super::thread::{ChatRow, RowKind};
 use crate::domain::constants::WORD_JOINER;
+use crate::domain::text::is_js_space;
 
 pub const MARK_NONE: u8 = 0;
 pub const MARK_HIT: u8 = 1;
@@ -14,16 +15,16 @@ pub struct Piece {
     pub hit: bool,
 }
 
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
+fn canonical(c: char) -> char {
+    let mut upper = c.to_uppercase();
+    match (upper.next(), upper.next()) {
+        (Some(u), None) if !(c as u32 >= 128 && (u as u32) < 128) => u,
+        _ => c,
+    }
 }
 
 fn same(a: char, b: char) -> bool {
-    a == b || {
-        let mut ua = a.to_uppercase();
-        let mut ub = b.to_uppercase();
-        matches!((ua.next(), ua.next(), ub.next(), ub.next()), (Some(x), None, Some(y), None) if x == y)
-    }
+    canonical(a) == canonical(b)
 }
 
 fn match_at(text: &[char], at: usize, query: &[char]) -> Option<usize> {
@@ -163,6 +164,9 @@ mod tests {
         assert_eq!(split_marks("토\u{2060}스 공고", "토스"), [piece("토\u{2060}스", true), piece(" 공고", false)]);
         assert_eq!(split_marks("a.b", "a.b"), [piece("a.b", true)]);
         assert_eq!(split_marks("그대로", "  "), [piece("그대로", false)]);
+        assert_eq!(split_marks("ſ ı", "s"), [piece("ſ ı", false)]);
+        assert_eq!(split_marks("ſ ı", "i"), [piece("ſ ı", false)]);
+        assert_eq!(split_marks("Ä", "ä"), [piece("Ä", true)]);
     }
 
     #[test]

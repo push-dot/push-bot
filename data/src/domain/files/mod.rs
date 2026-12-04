@@ -1,8 +1,9 @@
 mod constants;
 
+use crate::domain::text::is_js_space;
 use constants::{
-    CHAT_EXTENSIONS, FAILED_BODY, FAILED_TITLE, FALLBACK_NAME, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MIME_BY_EXT, OCTET_STREAM,
-    PDF_SOURCE_EXTENSIONS, QUOTA_BODY, QUOTA_TITLE, REJECTED_CHAT, REJECTED_MATERIAL, REJECTED_TITLE, TOO_BIG_BODY, TOO_BIG_TITLE, UPLOAD_QUOTA,
+    CHAT_EXTENSIONS, FAILED_BODY, FAILED_TITLE, FALLBACK_NAME, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MB, MIME_BY_EXT, OCTET_STREAM,
+    PDF_SOURCE_EXTENSIONS, QUOTA_BODY, QUOTA_TITLE, REJECTED_CHAT, REJECTED_MATERIAL, REJECTED_TITLE, TOO_BIG_BODY, TOO_BIG_TAIL, UPLOAD_QUOTA,
 };
 pub use constants::{DOCUMENT_NOT_FINALIZED, MAX_UPLOAD_BYTES, OPEN_FAILED, SHARE_FAILED, SHARE_NOT_FINALIZED, SOURCE_UPLOAD_KIND, TRY_LATER};
 
@@ -49,10 +50,6 @@ fn notice(title: &str, body: &str) -> Notice {
     }
 }
 
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
-}
-
 fn ends_with_extension(name: &str, extensions: &[&str]) -> bool {
     name.rsplit_once('.')
         .is_some_and(|(_, ext)| extensions.contains(&ext.to_ascii_lowercase().as_str()))
@@ -65,6 +62,10 @@ pub fn mime_of(p: &Picked) -> String {
         .or((!p.mime_type.is_empty()).then_some(p.mime_type.as_str()))
         .unwrap_or(OCTET_STREAM)
         .to_string()
+}
+
+fn too_big_title() -> String {
+    format!("{}{TOO_BIG_TAIL}", MAX_UPLOAD_BYTES / MB)
 }
 
 fn rejected(purpose: UploadPurpose) -> Notice {
@@ -87,7 +88,7 @@ pub fn upload_failure_kind(status: u16, reason: Option<&str>) -> UploadFailure {
 pub fn upload_failure_of(status: u16, purpose: UploadPurpose, reason: Option<&str>) -> Notice {
     match upload_failure_kind(status, reason) {
         UploadFailure::Rejected => rejected(purpose),
-        UploadFailure::TooBig => notice(TOO_BIG_TITLE, TOO_BIG_BODY),
+        UploadFailure::TooBig => notice(&too_big_title(), TOO_BIG_BODY),
         UploadFailure::Quota => notice(QUOTA_TITLE, QUOTA_BODY),
         UploadFailure::Failed => notice(FAILED_TITLE, FAILED_BODY),
     }
@@ -101,7 +102,7 @@ pub fn refusal_of(p: &Picked, purpose: UploadPurpose) -> Option<Notice> {
     if !ends_with_extension(&p.name, names) {
         return Some(rejected(purpose));
     }
-    (p.size > MAX_UPLOAD_BYTES).then(|| notice(TOO_BIG_TITLE, TOO_BIG_BODY))
+    (p.size > MAX_UPLOAD_BYTES).then(|| notice(&too_big_title(), TOO_BIG_BODY))
 }
 
 pub fn pdf_name(name: &str) -> String {

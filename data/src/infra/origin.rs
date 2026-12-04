@@ -30,7 +30,7 @@ pub fn resolve_origin(set: Option<&str>, env_files: &[&str], trust: Option<&str>
 mod tests {
     use super::*;
 
-    const PRODUCTION: &str = "https://push-be.youngjoon568.workers.dev";
+    const PRODUCTION: &str = super::super::constants::PUSH_BE_PRODUCTION;
 
     #[test]
     fn a_development_build_without_a_server_gets_staging() {

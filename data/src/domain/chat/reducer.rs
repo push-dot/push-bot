@@ -159,7 +159,7 @@ fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
         None => items.push(item),
     }
     let change = if t.name == PROFILE_UPDATE_TOOL && t.state == ToolState::Ok {
-        result_text(t, "changeId")
+        result_text(t, "changeId").filter(|c| !c.is_empty())
     } else {
         None
     };
