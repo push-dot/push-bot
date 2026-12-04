@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::sync::Arc;
 
 use serde_json::{json, Value as Json};
 
@@ -151,7 +151,7 @@ fn a_streamed_answer_keeps_one_parsed_entry_however_many_frames_it_takes_and_the
         s = reduce(&s, &frame(json!({ "type": "token", "text": "경력 요건을 비교했어요. " }), f64::from(seq), "j1"));
         view(&s);
     }
-    assert!(Rc::ptr_eq(&view(&other).rows.last().unwrap().blocks, &drawn_before));
+    assert!(Arc::ptr_eq(&view(&other).rows.last().unwrap().blocks, &drawn_before));
     let last: String = view(&s).rows.last().unwrap().blocks[0].lines[0].parts.iter().map(|p| p.text.as_str()).collect();
     assert_eq!(last, keep_hangul_words("경력 요건을 비교했어요. ".repeat(600).trim()));
 }
@@ -170,7 +170,7 @@ fn a_frame_that_leaves_a_card_alone_reuses_its_drawn_view_one_that_changes_its_e
     };
     let first = card_in(&shown, &Edits::new());
     let later = reduce(&shown, &frame(json!({ "type": "token", "text": "골라 주세요" }), 2.0, "j1"));
-    assert!(Rc::ptr_eq(&card_in(&later, &Edits::new()), &first));
+    assert!(Arc::ptr_eq(&card_in(&later, &Edits::new()), &first));
     let edit = ModelEdit {
         path: "/selected".into(),
         kind: EditKind::Json,
@@ -178,7 +178,7 @@ fn a_frame_that_leaves_a_card_alone_reuses_its_drawn_view_one_that_changes_its_e
     };
     let surface_id = f["surfaceId"].as_str().unwrap().to_string();
     let edited = card_in(&later, &[(surface_id.clone(), vec![edit.clone()])].into());
-    assert!(!Rc::ptr_eq(&edited, &first));
+    assert!(!Arc::ptr_eq(&edited, &first));
     let expected = surface_view(&ViewInput {
         card: CardInput {
             surface_id,

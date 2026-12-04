@@ -391,23 +391,29 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     failed: true,
                     ..Default::default()
                 }),
-                Some(qs) => flow(Steps::new(quick_fetches(&key, !qs.doc_label.is_empty()), move |app, store, now, got| {
-                    quick(app, store, now, &bot, &key, got)
-                })),
+                Some(qs) => flow(
+                    Steps::new(quick_fetches(&key, !qs.doc_label.is_empty()), move |app, store, now, got| {
+                        quick(app, store, now, &bot, &key, got)
+                    })
+                    .parallel(),
+                ),
             }
         }
         "chatReadClipboard" => Some(Ok(Start::Flow(Box::new(ReadClipboard {
             bot,
             link: quick_start_of(&text(args, 1)).is_some_and(|q| q.layout == "link"),
+            sign_in: 0,
+            id: 0,
         })))),
-        "chatCopiedLink" => {
-            let url = app.chat().copied.get(&bot).cloned().unwrap_or_default();
-            let label = crate::domain::quick_start::without_scheme(&url).to_string();
-            now_value(shapes::CopiedLink { url, label })
-        }
+        "chatCopiedLink" => Some(Ok(Start::Flow(Box::new(CopiedLink { bot })))),
         "chatMentions" => match mention_query(&bot) {
             None => now_value(closed_mentions()),
-            Some(query) => Some(Ok(Start::Flow(Box::new(Mentions { query, steps: None })))),
+            Some(query) => Some(Ok(Start::Flow(Box::new(Mentions {
+                query,
+                steps: None,
+                waiting: None,
+                reading: None,
+            })))),
         },
         "chatMention" => {
             let (kind, id, title) = (text(args, 1), text(args, 2), text(args, 3));
@@ -462,31 +468,34 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 web_url: links.web,
             })
         }
-        "chatPickList" => flow(Steps::new(vec![documents(), bookmarks(LIST_LIMIT)], |app, store, now, got| {
-            let ok = |i: usize| got.get(i).and_then(|g| g.clone().ok()).flatten().unwrap_or_default();
-            let sections = pick_sections(
-                &list(Some(&ok(0)), wire::pick_doc),
-                &list(Some(&ok(1)), wire::pick_posting),
-                &app.time_zone(store).at(now),
-            );
-            answer(shapes::PickView {
-                sections: sections
-                    .into_iter()
-                    .map(|s| shapes::PickSection {
-                        title: s.title,
-                        rows: s
-                            .rows
-                            .into_iter()
-                            .map(|r| shapes::PickRow {
-                                id: r.id,
-                                title: r.title,
-                                meta: r.meta,
-                            })
-                            .collect(),
-                    })
-                    .collect(),
+        "chatPickList" => flow(
+            Steps::new(vec![documents(), bookmarks(LIST_LIMIT)], |app, store, now, got| {
+                let ok = |i: usize| got.get(i).and_then(|g| g.clone().ok()).flatten().unwrap_or_default();
+                let sections = pick_sections(
+                    &list(Some(&ok(0)), wire::pick_doc),
+                    &list(Some(&ok(1)), wire::pick_posting),
+                    &app.time_zone(store).at(now),
+                );
+                answer(shapes::PickView {
+                    sections: sections
+                        .into_iter()
+                        .map(|s| shapes::PickSection {
+                            title: s.title,
+                            rows: s
+                                .rows
+                                .into_iter()
+                                .map(|r| shapes::PickRow {
+                                    id: r.id,
+                                    title: r.title,
+                                    meta: r.meta,
+                                })
+                                .collect(),
+                        })
+                        .collect(),
+                })
             })
-        })),
+            .parallel(),
+        ),
         "chatConvert" => flow(Steps::new(
             vec![Fetch::new(Method::Post, format!("documents/{}/profile", encode_uri_component(&bot))).body(json!({}))],
             |_, _, _, mut got| {
@@ -564,18 +573,21 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "profileChanges" => {
             let ids = args.first().and_then(Vec::<String>::from_value).unwrap_or_default();
             let fetches = ids.iter().map(|id| Fetch::new(Method::Get, change_path(id))).collect();
-            flow(Steps::new(fetches, move |_, _, _, got| {
-                answer(
-                    ids.iter()
-                        .zip(&got)
-                        .map(|(id, g)| shapes::ChangeView {
-                            id: id.clone(),
-                            state: change_state(g).unwrap_or("open").into(),
-                            error: String::new(),
-                        })
-                        .collect::<Vec<_>>(),
-                )
-            }))
+            flow(
+                Steps::new(fetches, move |_, _, _, got| {
+                    answer(
+                        ids.iter()
+                            .zip(&got)
+                            .map(|(id, g)| shapes::ChangeView {
+                                id: id.clone(),
+                                state: change_state(g).unwrap_or("open").into(),
+                                error: String::new(),
+                            })
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .parallel(),
+            )
         }
         "undoProfileChange" => Some(Ok(Start::Flow(Box::new(Undo::new(&bot))))),
         _ => None,
@@ -585,55 +597,139 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
 pub struct Mentions {
     query: String,
     steps: Option<Steps>,
+    waiting: Option<u64>,
+    reading: Option<u64>,
+}
+
+fn reading_answer(query: &str, now: f64, mentions: &Option<super::Mentionable>, waiting: Option<u64>) -> Option<crate::infra::flow::Next> {
+    use super::Mentionable::{Failed, Reading, Ready};
+    use crate::infra::flow::{Need, Next};
+    let fresh = |at: f64| now - at <= MENTION_FRESH_MS;
+    match (mentions, waiting) {
+        (Some(Ready { at, groups }), _) if waiting.is_some() || fresh(*at) => Some(Next::Done(Reply::Answer(answer(mention_view(groups, query))))),
+        (Some(Reading { at, id }), _) if fresh(*at) && waiting.is_none_or(|w| w == *id) => Some(Next::Need(Need::Read(*id))),
+        (Some(Failed { id }), Some(w)) if w == *id => Some(Next::Done(Reply::Answer(answer(closed_mentions())))),
+        _ => None,
+    }
 }
 
 impl Flow for Mentions {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         use crate::infra::flow::Next;
         if self.steps.is_none() {
-            if let Some((_, groups)) = app.chat().mentions.as_ref().filter(|(at, _)| now - at <= MENTION_FRESH_MS) {
-                return Next::Done(Reply::Answer(answer(mention_view(groups, &self.query))));
+            let chat = app.chat();
+            if let Some(next) = reading_answer(&self.query, now, &chat.mentions, self.waiting) {
+                if let (Next::Need(_), Some(super::Mentionable::Reading { id, .. })) = (&next, &chat.mentions) {
+                    self.waiting = Some(*id);
+                }
+                return next;
             }
-            let query = self.query.clone();
-            self.steps = Some(Steps::new(
-                vec![bookmarks(MENTION_BOOKMARK_LIMIT), documents(), listed("me/links", &[], LINK_LIMIT)],
-                move |app, store, now, got| {
-                    if got.iter().all(Result::is_err) {
-                        return answer(closed_mentions());
-                    }
-                    let ok = |i: usize| got.get(i).and_then(|g| g.clone().ok()).flatten().unwrap_or_default();
-                    let src = MentionSources {
-                        postings: list(Some(&ok(0)), wire::mention_posting),
-                        docs: list(Some(&ok(1)), wire::mention_doc),
-                        links: list(Some(&ok(2)), wire::mention_link),
-                    };
-                    let groups = mention_groups(&src, now, app.time_zone(store));
-                    app.chat().mentions = Some((now, groups.clone()));
-                    answer(mention_view(&groups, &query))
-                },
-            ));
+            chat.reads += 1;
+            let id = chat.reads;
+            chat.mentions = Some(super::Mentionable::Reading { at: now, id });
+            self.reading = Some(id);
+            let (query, sign_in, started) = (self.query.clone(), app.auth.sessions.sign_in(), now);
+            self.steps = Some(
+                Steps::new(
+                    vec![bookmarks(MENTION_BOOKMARK_LIMIT), documents(), listed("me/links", &[], LINK_LIMIT)],
+                    move |app, store, now, got| {
+                        let ours = app.auth.sessions.sign_in() == sign_in && app.chat().mentions == Some(super::Mentionable::Reading { at: started, id });
+                        if got.iter().all(Result::is_err) {
+                            if ours {
+                                app.chat().mentions = Some(super::Mentionable::Failed { id });
+                            }
+                            return answer(closed_mentions());
+                        }
+                        let ok = |i: usize| got.get(i).and_then(|g| g.clone().ok()).flatten().unwrap_or_default();
+                        let src = MentionSources {
+                            postings: list(Some(&ok(0)), wire::mention_posting),
+                            docs: list(Some(&ok(1)), wire::mention_doc),
+                            links: list(Some(&ok(2)), wire::mention_link),
+                        };
+                        let groups = mention_groups(&src, now, app.time_zone(store));
+                        if ours {
+                            app.chat().mentions = Some(super::Mentionable::Ready {
+                                at: started,
+                                groups: groups.clone(),
+                            });
+                        }
+                        answer(mention_view(&groups, &query))
+                    },
+                )
+                .parallel(),
+            );
         }
         self.steps.as_mut().expect("asked").step(app, store, now, got)
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        let chat = app.chat();
+        if let (Some(id), Some(super::Mentionable::Reading { id: current, .. })) = (self.reading, &chat.mentions) {
+            if id == *current {
+                chat.mentions = None;
+            }
+        }
     }
 }
 
 pub struct ReadClipboard {
     bot: String,
     link: bool,
+    sign_in: u64,
+    id: u64,
 }
 
 impl Flow for ReadClipboard {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         use crate::infra::flow::{Got, Need, Next};
+        let done = Next::Done(Reply::Answer(answer(shapes::DoneShapes { ok: true })));
+        if got == Got::Start {
+            self.sign_in = app.auth.sessions.sign_in();
+            let chat = app.chat();
+            if !self.link {
+                chat.copied.insert(self.bot.clone(), super::Copied::Read(String::new()));
+                return done;
+            }
+            chat.reads += 1;
+            self.id = chat.reads;
+            chat.copied.insert(self.bot.clone(), super::Copied::Reading(self.id));
+            return Next::Need(Need::Native(crate::infra::native::clipboard::read_text()));
+        }
         let read = match got {
-            Got::Start if self.link => return Next::Need(Need::Native(crate::infra::native::clipboard::read_text())),
             Got::Native(outcome) => crate::infra::native::clipboard::read_text_reply(&outcome)
                 .map(|t| copied_link(&t))
                 .unwrap_or_default(),
             _ => String::new(),
         };
-        app.chat().copied.insert(self.bot.clone(), read);
-        Next::Done(Reply::Answer(answer(shapes::DoneShapes { ok: true })))
+        let ours = app.auth.sessions.sign_in() == self.sign_in && app.chat().copied.get(&self.bot) == Some(&super::Copied::Reading(self.id));
+        if ours {
+            app.chat().copied.insert(self.bot.clone(), super::Copied::Read(read));
+        }
+        done
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        let chat = app.chat();
+        if self.id != 0 && chat.copied.get(&self.bot) == Some(&super::Copied::Reading(self.id)) {
+            chat.copied.remove(&self.bot);
+        }
+    }
+}
+
+pub struct CopiedLink {
+    bot: String,
+}
+
+impl Flow for CopiedLink {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: crate::infra::flow::Got) -> crate::infra::flow::Next {
+        use crate::infra::flow::{Need, Next};
+        let url = match app.chat().copied.get(&self.bot) {
+            Some(super::Copied::Reading(id)) => return Next::Need(Need::Read(*id)),
+            Some(super::Copied::Read(url)) => url.clone(),
+            None => String::new(),
+        };
+        let label = crate::domain::quick_start::without_scheme(&url).to_string();
+        Next::Done(Reply::Answer(answer(shapes::CopiedLink { url, label })))
     }
 }
 
