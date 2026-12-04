@@ -1,9 +1,10 @@
 use super::constants::{
     ALWAYS_OPEN, DELETE_BODY, EMPLOYMENT_LABEL, FACT_ADDED, FACT_ADDRESS, FACT_BOOKMARK, FACT_CAREER, FACT_DEADLINE, FACT_EDITED, FACT_KIND, FACT_LOCATION,
-    FACT_MADE_AT, FACT_USED_IN, FILE_EXTENSIONS, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
+    FACT_MADE_AT, FACT_USED_IN, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
 };
 use super::links::{host_of, link_label, LinkLabel};
 use crate::contract::{BotKind, BotRef, LinkKind, Material, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin};
+use crate::domain::names::{display_name, has_batchim};
 use crate::domain::number::{js_round, to_fixed};
 use crate::domain::time::{clock_text, month_day, Local};
 
@@ -168,12 +169,6 @@ fn link_text(label: LinkLabel) -> &'static str {
     }
 }
 
-pub fn has_batchim(word: &str) -> bool {
-    let Some(last) = word.encode_utf16().last() else { return false };
-    let code = i32::from(last) - 0xAC00;
-    (0..=11171).contains(&code) && code % 28 != 0
-}
-
 fn file_size(bytes: f64) -> String {
     if bytes >= 1_000_000.0 {
         format!("{}MB", to_fixed(bytes / 1_000_000.0, 1))
@@ -208,22 +203,11 @@ fn made_by_label(origin: Origin, created_by: &Option<BotRef>) -> String {
     }
 }
 
-fn without_extension(title: &str) -> &str {
-    let Some(dot) = title.rfind('.') else { return title };
-    let ext = title[dot + 1..].to_ascii_lowercase();
-    let after_letter = title[..dot].chars().last().is_some_and(|c| !matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}'));
-    if after_letter && FILE_EXTENSIONS.contains(&ext.as_str()) {
-        &title[..dot]
-    } else {
-        title
-    }
-}
-
 pub fn material_title(m: &Material) -> String {
     match m {
         Material::Posting { company, title, .. } => format!("{company}{JOINER}{title}"),
         Material::Link { url, .. } => host_of(url),
-        Material::File { title, .. } => without_extension(title).to_string(),
+        Material::File { title, .. } => display_name(title).to_string(),
         Material::Document { title, .. } => title.clone(),
     }
 }

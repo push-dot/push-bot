@@ -11,9 +11,6 @@ pub const SOON_DAYS: i64 = 7;
 pub const JOINER: &str = " · ";
 pub const PROFILE_HOSTS: [&str; 1] = ["github.com"];
 pub const LINKEDIN_HOST: &str = "linkedin.com";
-pub const FILE_EXTENSIONS: [&str; 14] = [
-    "pdf", "doc", "docx", "hwp", "hwpx", "ppt", "pptx", "xls", "xlsx", "txt", "md", "png", "jpg", "jpeg",
-];
 pub const BLOG_HINTS: [&str; 5] = ["velog", "tistory", "medium", "brunch", "blog"];
 pub const PORTFOLIO_HINTS: [&str; 3] = ["notion", "portfolio", "behance"];
 pub const JOB_HINTS: [&str; 7] = ["career", "jobs", "recruit", "wanted", "saramin", "jobkorea", "greeting"];
