@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod parity;
+
 use exact_runner::{DataError, Value};
 use serde_json::{json, Value as Json};
 
