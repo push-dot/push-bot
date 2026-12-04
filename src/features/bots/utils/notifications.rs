@@ -1,6 +1,6 @@
 use crate::contract::AppNotification;
 use crate::domain::constants::MINUTE_MS;
-use crate::domain::routing::{path_of, target_destination, Destination};
+use crate::features::auth::{path_of, target_destination, Destination};
 use crate::domain::text::keep_hangul_words;
 use crate::domain::time::Local;
 use crate::features::bots::constants::{AM, COUNT, DAY, DEADLINE_TITLE, GROUPS, HOURS_AGO, MINUTES_AGO, NOW, PM, UNREAD_PREFIX, YESTERDAY};

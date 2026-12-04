@@ -5,7 +5,7 @@ use serde_json::{json, Value as Json};
 use super::entry::{open_link, recheck, AccessFlow, AgreeTerms, SendCode, SignOut, VerifyCode};
 use super::push_devices::Register;
 use crate::app::App;
-use crate::domain::access::Access;
+use crate::features::auth::Access;
 use crate::domain::errors::ApiFailure;
 use crate::infra::flow::{PhoneReply, Reply};
 use crate::infra::runtime::Start;

@@ -8,7 +8,7 @@ use super::api::{billing, get_billing};
 use super::constants::BILLING_FAILED;
 use super::utils::{deferred_notice, payments_open, plan_view, Footer};
 use crate::app::App;
-use crate::auth::sources::failed as data_failed;
+use crate::features::auth::failed as data_failed;
 use crate::domain::errors::ApiFailure;
 use crate::features::me::get_profile;
 use crate::features::me::{month_day_text, percent_text, refill_text, usage_by_bot, usage_percent, usage_plan_text, user_id};

@@ -1,0 +1,32 @@
+src/auth/sources.rs src/features/auth/sources/mod.rs
+src/auth/sources/parity.rs src/features/auth/sources/parity.rs
+src/auth/sources/tests.rs src/features/auth/sources/tests.rs
+src/auth/entry.rs src/features/auth/sources/entry.rs
+src/auth/entry/tests.rs src/features/auth/sources/entry/tests.rs
+src/auth/push_devices.rs src/features/auth/sources/push_devices.rs
+src/auth/push_devices/tests.rs src/features/auth/sources/push_devices/tests.rs
+src/auth/refresher.rs src/features/auth/api/refresher.rs
+src/auth/refresher/tests.rs src/features/auth/api/refresher/tests.rs
+src/auth/fixtures src/features/auth/fixtures
+src/auth/constants.rs src/features/auth/constants.rs
+src/auth/mod.rs src/features/auth/mod.rs
+src/domain/access.rs src/features/auth/utils/access.rs
+src/domain/bot_access.rs src/features/auth/utils/bot_access.rs
+src/domain/consent.rs src/features/auth/utils/consent.rs
+src/domain/phone.rs src/features/auth/utils/phone.rs
+src/domain/routing.rs src/features/auth/utils/routing.rs
+screens/auth/gate.contract src/features/auth/components/gate.contract
+components/push/push-device.contract src/features/auth/components/push_device.contract
+screens/auth/auth.test.contract src/screens/auth/auth.test.contract
+components/push/push.test.contract src/screens/auth/push.test.contract
+mod crate::auth::sources::failed crate::features::auth::failed
+mod crate::auth::entry crate::features::auth
+mod crate::auth::refresher crate::features::auth
+mod crate::auth::constants crate::features::auth
+mod crate::auth::sources crate::features::auth
+mod crate::auth crate::features::auth
+mod crate::domain::access crate::features::auth
+mod crate::domain::bot_access crate::features::auth
+mod crate::domain::consent crate::features::auth
+mod crate::domain::phone crate::features::auth
+mod crate::domain::routing crate::features::auth

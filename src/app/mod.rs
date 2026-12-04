@@ -6,7 +6,7 @@ pub mod parity;
 
 use exact_runner::{Native, Store};
 
-use crate::auth::Auth;
+use crate::features::auth::Auth;
 use crate::chat::Chat;
 use crate::domain::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::features::billing::Billing;

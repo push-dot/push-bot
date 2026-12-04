@@ -1,7 +1,7 @@
 use exact_runner::{DataError, Value};
 use serde_json::{json, Value as Json};
 
-use crate::auth::sources::failed;
+use crate::features::auth::failed;
 use crate::features::a2ui::{
     surface_view, with_model, ButtonView, CardInput, ChoiceView, DiffView, DocumentView, EditKind, EffectView, FitView, FooterButtonView, JobView, ModelEdit,
     NodeView, OptionView, PickerView, PlanView, PressKind, PressView, SurfaceView, ViewInput,

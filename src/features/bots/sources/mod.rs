@@ -12,7 +12,7 @@ use super::api::{
     post_bot, post_bot_read, post_link_preview, post_notifications_read, post_schedule, put_reference_consent, search_bots, search_postings,
 };
 use crate::app::App;
-use crate::auth::sources::failed as data_failed;
+use crate::features::auth::failed as data_failed;
 use crate::contract::read::{self, list};
 use crate::contract::{BotColor, BotKind};
 use crate::domain::errors::{malformed_failure, ApiFailure, ErrorKind};

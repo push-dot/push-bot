@@ -1,4 +1,4 @@
-use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done from "./screens/auth/gate.contract"
+use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent, botsGrabber from "./src/screens/bots/stack.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, chatGrabber from "./screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./src/screens/materials/stack.contract"
@@ -6,7 +6,6 @@ use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack
 use MeScreens, ownsMe, hasOwnHeader from "./src/screens/me/stack.contract"
 use PurchaseRecovery from "./src/features/me/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
-use PushDevice from "./components/push/push-device.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
 font "Noto Sans KR"

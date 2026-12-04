@@ -286,7 +286,7 @@ impl World {
                     if !(matches!(work, Work::Stream(_)) && matches!(outcome, Outcome::Message(_))) {
                         self.sent.remove(i);
                     }
-                    let mut others = crate::auth::refresher::Landed::default();
+                    let mut others = crate::features::auth::Landed::default();
                     self.with(id, |task, app, store, now| {
                         let (want, landed) = task.landed_fetch(app, store, now, fetch, outcome);
                         others = landed;

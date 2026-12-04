@@ -5,7 +5,7 @@ use super::constants::{HUB_PROFILE_KIND, LINK_LIMIT, LIST_LIMIT, MENTION_BOOKMAR
 use super::owned::{owned, ChatFlow};
 use super::wire;
 use crate::app::App;
-use crate::auth::sources::failed as data_failed;
+use crate::features::auth::failed as data_failed;
 use crate::contract::read::{list, number, text as read_text};
 use crate::contract::BotKind;
 use crate::domain::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};

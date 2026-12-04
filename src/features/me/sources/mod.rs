@@ -11,10 +11,10 @@ use super::api::{
     tenure,
 };
 use crate::app::App;
-use crate::auth::entry::{AccountDeleted, SignOut};
-use crate::auth::sources::failed as data_failed;
+use crate::features::auth::{AccountDeleted, SignOut};
+use crate::features::auth::failed as data_failed;
 use crate::contract::read::{list, opt_text, text as json_text};
-use crate::domain::bot_access::{status_of, BotAccessStatus};
+use crate::features::auth::{status_of, BotAccessStatus};
 use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::domain::session::session_of;
 use crate::features::billing::{billing as billing_of, get_billing};

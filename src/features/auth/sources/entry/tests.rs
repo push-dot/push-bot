@@ -5,7 +5,7 @@ use exact_runner::{Outcome, Request};
 use serde_json::{json, Value};
 
 use super::*;
-use crate::domain::access::Step;
+use crate::features::auth::Step;
 use crate::infra::world::{signed_in, Lane, World, BASE};
 use crate::testing::{header, reply};
 
@@ -580,7 +580,7 @@ fn a_read_that_owned_a_refresh_and_was_let_go_frees_it_so_later_reads_do_not_wai
 
 #[test]
 fn the_refresh_exchange_does_not_queue_behind_the_ordered_lane() {
-    let request = crate::auth::refresher::exchange_request(BASE, "r");
+    let request = crate::features::auth::exchange_request(BASE, "r");
     assert_ne!(request.http, exact_runner::HttpScheduling::Ordered);
 }
 

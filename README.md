@@ -174,7 +174,7 @@ PUSH_FE=<push-fe 경로> bun run xtask sync tokens --write   # src/theme/app.for
 
 ### 로그인과 입장 (`screens/auth`)
 
-루트 `access` 가 `{kind, step, inviteFailed}` 를 돌려줘요(`src/auth/entry.rs`). 화면은 `sessionChanged` 로만 다시 읽혀요.
+루트 `access` 가 `{kind, step, inviteFailed}` 를 돌려줘요(`src/features/auth/sources/entry.rs`). 화면은 `sessionChanged` 로만 다시 읽혀요.
 
 | 상황 | `access` | 화면 |
 |---|---|---|
@@ -203,7 +203,7 @@ fo-mobile `features/billing` 과 같은 흐름이에요. 상품은 push-bot 전�
 
 web 호스트에는 스토어가 없어서(`purchasesStatus().store` 가 `none`) `createFakeStore` 가 대신해요. 가짜 스토어는 데이터 코드가 읽은 상태가 `none` 일 때만 써요. 상태를 읽지 못하면 결제 실패예요. 사면 바로 `fake.<itemId>.<n>` 서명의 거래를 큐에 넣고, 나머지 흐름(`meSettle`, verify, 화면 갱신)은 iOS 와 같아요. 화면 테스트는 `src/screens/me/purchase.test.contract` 이고 push-be 응답은 `answer fetch` 로 줘요. 가짜 서명은 실제 push-be 가 400 으로 거절해요.
 
-### 푸시 알림 (`components/push`, `src/auth/push_devices.rs`)
+### 푸시 알림 (`components/push`, `src/features/auth/sources/push_devices.rs`)
 
 fo-mobile `features/notifications` 와 같은 흐름이에요. iOS 에서만 동작하고, web 호스트에서는 `@exact/push` 가 아무것도 주지 않아요.
 
@@ -213,7 +213,7 @@ fo-mobile `features/notifications` 와 같은 흐름이에요. iOS 에서만 동
 | 첫 Bot 메시지를 보냈을 때, 설정에서 알림 스위치를 켰을 때 | 권한이 아직 정해지지 않았으면(`prompt`) `subscribePush()` 로 시스템 권한 창을 띄워요. fo-mobile 의 `onBotSend` 와 같은 시점이에요. 권한 창 문구는 iOS 가 정해요. 답하면 권한을 다시 읽어서, 거절하면 설정의 "알림 설정" 줄이 바로 보이고 다시 묻지 않아요 |
 | 설정에서 권한이 꺼져 있을 때 | 알림 묶음 끝에 "알림 설정" 줄이 생기고, 누르면 `app-settings:` 를 열어요 |
 | 로그아웃(설정, 약관 화면 뒤로) | 두 곳 모두 `entry.signOut` 하나를 불러요. 진행 중인 등록과 토큰 refresh 가 있으면 끝나길 기다리고(각각 최대 5초. Expo 토큰 교환에는 자체 제한 시간이 없어서 등록을 끝까지 기다리지 않아요. 교환 중이던 등록은 기기 행을 올리지 않고, 기기 `POST` 가 나간 뒤라면 로그아웃이 그 토큰을 지우고 `auth/logout` 에 넘겨요. 어느 쪽도 토큰을 남기지 않아요. refresh 는 기다린 뒤로 새로 시작하지 않아서, 읽은 refresh token 이 마지막이에요. 낡은 토큰으로 로그아웃하면 회전된 새 세션이 고아로 남고, 늦은 교환은 revokeAll 로 안전하게 실패해요), `DELETE me/devices/:token` 을 먼저 보내고, `POST auth/logout` 에 `app: "push-bot"` 과 `pushToken` 을 같이 보내요. `DELETE` 가 실패해도 `auth/logout` 이 그 토큰 행을 지워요. push-be 는 `app` 이 없는 로그아웃을 Push 앱 것으로 읽어서 `app` 은 항상 보내요. 푸시 토큰이 없는 로그아웃은 기기 행을 하나도 지우지 않아요(push-be #498). 다른 기기의 알림은 그대로 가요. 그 뒤 세션, 저장한 초대 코드, 푸시 토큰, 공유하려고 받은 파일(`app:/cache/share`)을 지워요. 탈퇴 뒤에는 `entry.accountDeleted` 가 같은 것을 지워요 |
-| 알림을 눌렀을 때 | push-be 가 `data.navigate` 에 `/notification/<kind>/<id>` 를 넣어요. 앱이 떠 있으면 루트 `navigate` 이벤트로, 꺼져 있으면 `notificationOpen` 라우트로 시작해서 `openLink` 를 거쳐요. 갈 곳은 `src/domain/routing.rs` 표가 정해요: `bot` 은 그 채팅, `conversation` 은 Bot 홈, `posting` 은 알림 목록(앱에 공고 화면이 없어요), 나머지(`offer`·`post`·`calendar`·`activity`, Push 앱 전용 화면)는 Bot 홈. 로그인 전에 눌렀으면 입장한 뒤에 열어요 |
+| 알림을 눌렀을 때 | push-be 가 `data.navigate` 에 `/notification/<kind>/<id>` 를 넣어요. 앱이 떠 있으면 루트 `navigate` 이벤트로, 꺼져 있으면 `notificationOpen` 라우트로 시작해서 `openLink` 를 거쳐요. 갈 곳은 `src/features/auth/utils/routing.rs` 표가 정해요: `bot` 은 그 채팅, `conversation` 은 Bot 홈, `posting` 은 알림 목록(앱에 공고 화면이 없어요), 나머지(`offer`·`post`·`calendar`·`activity`, Push 앱 전용 화면)는 Bot 홈. 로그인 전에 눌렀으면 입장한 뒤에 열어요 |
 
 빌드 환경 변수(시크릿 아니에요):
 

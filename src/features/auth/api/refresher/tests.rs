@@ -2,7 +2,7 @@ use exact_runner::{Outcome, Request, Response, Store};
 use serde_json::json;
 
 use super::*;
-use crate::auth::constants::SETTLE_TIMEOUT_MS;
+use crate::features::auth::SETTLE_TIMEOUT_MS;
 use crate::domain::session::Session;
 use crate::infra::http::{data, Exchange, Method, Options, Step};
 use crate::testing::{body_of, header, offline, reply, store};
