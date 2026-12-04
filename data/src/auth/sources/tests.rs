@@ -2,7 +2,7 @@ use exact_runner::{Answer, DataSource, Dispatch, Outcome, Request, Store, Target
 use serde_json::{json, Value as Json};
 
 use crate::testing::{reply, store};
-use crate::{PushBot, PREVIEW_SOURCES};
+use crate::{PushBot, RUST_SOURCES};
 
 const NOW: f64 = 1_000_000.0;
 
@@ -34,7 +34,7 @@ fn ok(body: Json) -> Outcome {
 }
 
 #[test]
-fn the_preview_lists_the_terms_and_every_source_moved_so_far() {
+fn the_rust_list_names_the_terms_and_every_source() {
     let mut expected = vec!["termsDocument"];
     expected.extend(super::SOURCES);
     expected.push("setTimeOffset");
@@ -45,7 +45,21 @@ fn the_preview_lists_the_terms_and_every_source_moved_so_far() {
     expected.extend(crate::files::SOURCES);
     expected.extend(crate::a2ui::SOURCES);
     expected.extend(crate::chat::SOURCES);
-    assert_eq!(PREVIEW_SOURCES, expected.as_slice());
+    assert_eq!(RUST_SOURCES, expected.as_slice());
+}
+
+#[test]
+fn every_source_the_contract_declares_is_answered_from_rust() {
+    let types = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../app.contract.d.ts")).expect("bun run types writes app.contract.d.ts");
+    let map = types
+        .split("interface SourceMap {")
+        .nth(1)
+        .and_then(|rest| rest.split("\n}").next())
+        .expect("a SourceMap");
+    let declared: Vec<&str> = map.lines().filter_map(|l| l.trim().strip_prefix('"')?.split('"').next()).collect();
+    assert!(declared.len() > 100, "{declared:?}");
+    let missing: Vec<&&str> = declared.iter().filter(|name| !RUST_SOURCES.contains(name)).collect();
+    assert!(missing.is_empty(), "the contract declares sources Rust does not answer: {missing:?}");
 }
 
 #[test]
