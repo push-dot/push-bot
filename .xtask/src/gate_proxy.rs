@@ -766,7 +766,7 @@ mod tests {
     fn header_names_are_tokens_and_cannot_start_a_curl_file_read() {
         assert!(is_token("Authorization") && is_token("X-Custom_1"));
         assert!(!is_token("@x") && !is_token("") && !is_token("a b") && !is_token("a:b"));
-        assert!(has_control("a\0b") && has_control("a\nb") && !has_control("ab"));
+        assert!(has_control("a\0b", true) && has_control("a\nb", true) && !has_control("ab", true));
     }
 
     #[test]
