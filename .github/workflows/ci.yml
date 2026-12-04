@@ -196,13 +196,8 @@ jobs:
         run: |
           bun run xtask exact linux 2>&1 | tee linux-preview-build.log
           bun run xtask exact test linux app.test.contract screens/auth/auth.test.contract components/push/push.test.contract \
-            screens/bots/new-bot.test.contract screens/bots/poll.test.contract screens/me/*.test.contract 2>&1 | tee test-linux-preview.log
-        shell: bash
-      # Chat from Rust on the native host, recorded until its first green run decides what joins the gated list above.
-      - continue-on-error: true
-        env:
-          PUSH_BOT_RUST_PREVIEW: "1"
-        run: bun run xtask exact test linux screens/chat/chat.test.contract screens/chat/attach.test.contract 2>&1 | tee test-linux-preview-chat.log
+            screens/bots/new-bot.test.contract screens/bots/poll.test.contract screens/me/*.test.contract \
+            screens/chat/chat.test.contract screens/chat/attach.test.contract 2>&1 | tee test-linux-preview.log
         shell: bash
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -67,7 +67,7 @@
 | 디스크에서 흘려 보내는 본문(`body_from`) | 웹 runner가 `exactBodyFrom cannot cross the Rust module seam`으로 거절 | 파일 올리기(`uploadFile`, 채팅 전송의 파일), 파일 공유(`saveFile`의 `body_to`) |
 | 엔트로피 | `data/src/crypto.rs:221` | 웹에서는 Idempotency-Key를 시계·카운터·세션 해시로 만듦 |
 
-CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화면 테스트만 돌린다: auth, bots 전부, `screens/me/me.test.contract`, `screens/me/settings-refresh.test.contract`, `screens/materials/materials.test.contract`, `screens/materials/docs.test.contract`, `screens/applications/applications.test.contract`, `components/a2ui/fixtures.test.contract`. 채팅(`chat`, `attach`)은 web과 linux preview 모두 기록용 단계로 돈다.
+CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화면 테스트만 돌린다: auth, bots 전부, `screens/me/me.test.contract`, `screens/me/settings-refresh.test.contract`, `screens/materials/materials.test.contract`, `screens/materials/docs.test.contract`, `screens/applications/applications.test.contract`, `components/a2ui/fixtures.test.contract`. 채팅(`chat`, `attach`)은 web preview에서는 기록용 단계로 돌고, linux preview에서는 실패하면 job을 멈춘다(linux에서 54·16개 모두 통과).
 
 웹 preview에서만 실패하는 화면 테스트(원인: 웹 JS 호스트 한계):
 - `screens/me/me-data.test.contract`: "the 나 tab says it is loading until the profile arrives", "a failed billing read leaves the plan row out …", "memories: 모두 지우기 is not there while the list is still loading", "the profile page says it is loading, and an editor whose read failed retries it". 네 읽기를 한 번에 보내지 못해, 테스트가 정한 한 번의 `clock` 안에 끝나지 않는다.
