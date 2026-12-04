@@ -5,7 +5,7 @@ const GENERATED = 'app.contract.d.ts'
 
 if (!existsSync(GENERATED)) {
   console.error(
-    `${GENERATED} is missing. It is generated, not committed: run \`bun run types\` (needs \`bun scripts/exact-checkout.ts install\` first), or use \`bun run check\`, which does it for you.`,
+    `${GENERATED} is missing. It is generated, not committed: run \`bun run types\` (needs \`bun run xtask install\` first), or use \`bun run check\`, which does it for you.`,
   )
   process.exit(1)
 }

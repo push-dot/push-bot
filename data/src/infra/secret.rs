@@ -83,9 +83,9 @@ mod tests {
 
     #[test]
     fn every_secret_this_crate_keeps_is_granted_so_a_write_is_never_refused() {
-        let app = include_str!("../../../app.ts");
+        let grants = exact_runner::DataSource::grants(&crate::PushBot::default()).to_string();
         for name in [SESSION_SECRET, INVITE_SECRET, PUSH_TOKEN_SECRET] {
-            assert!(app.lines().any(|l| l == format!("secret.keep {name}")), "{name}");
+            assert!(grants.lines().any(|l| l == format!("secret.keep {name}")), "{name}");
             let mut s = store(&[]);
             assert_eq!((s.set(name, "x"), s.forget(name)), (Ok(()), Ok(())));
         }

@@ -125,7 +125,7 @@ fn a_mention_list_that_fails_leaves_its_group_out_and_all_three_failing_closes_i
         "/me/links" => data(json!([])),
         _ => down(),
     });
-    let v: shapes::MentionView = ask(&mut w, "chatMentions", &[s("@")]);
+    let v: shapes::MentionView = mentions(&mut w, "@");
     assert!(v.open);
     assert_eq!(v.groups.iter().map(|g| g.items.len()).collect::<Vec<_>>(), [1]);
     assert_eq!(
@@ -133,7 +133,7 @@ fn a_mention_list_that_fails_leaves_its_group_out_and_all_three_failing_closes_i
         ["GET /me/bookmarks?limit=20", "GET /sources?kind=UPLOAD&limit=100", "GET /me/links?limit=100"]
     );
     let (mut w, _) = world(|_, _| down());
-    let v: shapes::MentionView = ask(&mut w, "chatMentions", &[s("@")]);
+    let v: shapes::MentionView = mentions(&mut w, "@");
     assert!(!v.open);
 }
 
@@ -146,13 +146,13 @@ fn the_mention_lists_are_read_once_for_thirty_seconds_and_a_draft_without_an_at_
             data(json!([]))
         }
     });
-    let closed: shapes::MentionView = ask(&mut w, "chatMentions", &[s("안녕")]);
+    let closed: shapes::MentionView = mentions(&mut w, "안녕");
     assert!(!closed.open && calls.borrow().is_empty());
-    ask::<shapes::MentionView>(&mut w, "chatMentions", &[s("@")]);
-    let typed: shapes::MentionView = ask(&mut w, "chatMentions", &[s("@토스")]);
+    mentions(&mut w, "@");
+    let typed: shapes::MentionView = mentions(&mut w, "@토스");
     assert_eq!((typed.first_id.as_str(), calls.borrow().len()), ("p1", 3));
     w.now += 30_001.0;
-    ask::<shapes::MentionView>(&mut w, "chatMentions", &[s("@")]);
+    mentions(&mut w, "@");
     assert_eq!(calls.borrow().len(), 6);
 }
 
@@ -275,11 +275,11 @@ fn the_review_sheet_shows_the_lines_the_chat_put_there() {
 fn a_sign_out_forgets_the_drafts_reviews_and_read_lists() {
     let (mut w, calls) = world(|_, _| data(json!([posting()])));
     ask::<shapes::Mentioned>(&mut w, "chatDraftAdd", &[s("b1"), s("첫째")]);
-    ask::<shapes::MentionView>(&mut w, "chatMentions", &[s("@")]);
+    mentions(&mut w, "@");
     w.app.auth.sessions.clear(&mut w.store).unwrap();
     let taken: shapes::Mentioned = ask(&mut w, "chatDraftTake", &[s("b1"), s("")]);
     assert_eq!(taken.draft, "");
-    ask::<shapes::MentionView>(&mut w, "chatMentions", &[s("@")]);
+    mentions(&mut w, "@");
     assert_eq!(calls.borrow().len(), 6);
 }
 
@@ -428,7 +428,7 @@ fn a_clipboard_read_or_an_at_list_that_lands_after_a_sign_out_is_not_kept_for_th
     let (native_open, text) = (Rc::new(RefCell::new(false)), Rc::new(RefCell::new("https://toss.im/jobs/1")));
     clipboard(&mut w, native_open.clone(), text);
     spawn(&mut w, "chatReadClipboard", &[s("b1"), s("link")]);
-    spawn(&mut w, "chatMentions", &[s("@")]);
+    spawn(&mut w, "chatMentionLists", &[s("b1")]);
     w.settle();
     w.app.auth.sessions.clear(&mut w.store).unwrap();
     *gate.borrow_mut() = true;
@@ -437,7 +437,7 @@ fn a_clipboard_read_or_an_at_list_that_lands_after_a_sign_out_is_not_kept_for_th
     assert_eq!(w.app.chat().mentions, None);
     assert!(w.app.chat().copied.is_empty());
     let calls = w.calls.len();
-    ask::<shapes::MentionView>(&mut w, "chatMentions", &[s("@")]);
+    mentions(&mut w, "@");
     assert_eq!(w.calls.len(), calls + 3);
 }
 
@@ -455,15 +455,16 @@ fn the_at_lists_go_out_together_and_a_second_key_while_they_are_out_waits_for_th
             data(json!([]))
         })
     });
-    let first = spawn(&mut w, "chatMentions", &[s("@")]);
+    let first = spawn(&mut w, "chatMentionLists", &[s("b1")]);
     w.settle();
     assert_eq!(w.calls.len(), 3);
-    let second = spawn(&mut w, "chatMentions", &[s("@토")]);
+    let second = spawn(&mut w, "chatMentionLists", &[s("b1")]);
     w.settle();
     *gate.borrow_mut() = true;
     w.advance(300.0);
     assert_eq!(w.calls.len(), 3);
-    let typed = shapes::MentionView::from_value(&shape(w.done.remove(&second).unwrap()).unwrap()).unwrap();
+    let lists = shapes::MentionView::from_value(&shape(w.done.remove(&second).unwrap()).unwrap()).unwrap();
+    let typed: shapes::MentionView = ask(&mut w, "chatMentions", &[s("토"), lists.to_value()]);
     assert_eq!(typed.first_id, "p1");
     assert!(w.done.contains_key(&first));
 }
@@ -481,15 +482,16 @@ fn an_at_read_let_go_by_the_runner_frees_its_mark_and_the_key_waiting_on_it_read
             }
         })
     });
-    let first = spawn(&mut w, "chatMentions", &[s("@")]);
+    let first = spawn(&mut w, "chatMentionLists", &[s("b1")]);
     w.settle();
-    let second = spawn(&mut w, "chatMentions", &[s("@토")]);
+    let second = spawn(&mut w, "chatMentionLists", &[s("b1")]);
     w.settle();
     w.abandon(first);
     assert_eq!(w.app.chat().mentions, None);
     *gate.borrow_mut() = true;
     w.advance(300.0);
-    let typed = shapes::MentionView::from_value(&shape(w.done.remove(&second).unwrap()).unwrap()).unwrap();
+    let lists = shapes::MentionView::from_value(&shape(w.done.remove(&second).unwrap()).unwrap()).unwrap();
+    let typed: shapes::MentionView = ask(&mut w, "chatMentions", &[s("토"), lists.to_value()]);
     assert_eq!((typed.open, typed.first_id.as_str()), (true, "p1"));
     assert_eq!(w.calls.len(), 6);
 }
@@ -499,14 +501,14 @@ fn a_key_waiting_on_an_at_read_that_failed_closes_the_list_and_the_next_key_read
     let gate = Rc::new(RefCell::new(false));
     let open = gate.clone();
     let mut w = World::new(&signed_in(), move |_| open.borrow().then(down));
-    spawn(&mut w, "chatMentions", &[s("@")]);
+    spawn(&mut w, "chatMentionLists", &[s("b1")]);
     w.settle();
-    let waiting = spawn(&mut w, "chatMentions", &[s("@토")]);
+    let waiting = spawn(&mut w, "chatMentionLists", &[s("b1")]);
     w.settle();
     *gate.borrow_mut() = true;
     w.advance(300.0);
     assert!(!shapes::MentionView::from_value(&shape(w.done.remove(&waiting).unwrap()).unwrap()).unwrap().open);
-    ask::<shapes::MentionView>(&mut w, "chatMentions", &[s("@")]);
+    mentions(&mut w, "@");
     assert_eq!(w.calls.len(), 6);
 }
 
@@ -522,4 +524,41 @@ fn a_clipboard_read_let_go_by_the_runner_frees_its_mark_and_the_sheet_shows_no_l
     assert!(w.app.chat().copied.is_empty());
     w.advance(300.0);
     assert_eq!(copied_of(&mut w, sheet), "");
+}
+
+fn mentions(w: &mut World, draft: &str) -> shapes::MentionView {
+    let at: shapes::MentionAt = ask(w, "chatMentionAt", &[s(draft)]);
+    if !at.open {
+        return shapes::MentionView::default();
+    }
+    let lists: shapes::MentionView = ask(w, "chatMentionLists", &[s("b1")]);
+    ask(w, "chatMentions", &[s(&at.query), lists.to_value()])
+}
+
+#[test]
+fn keys_typed_while_the_at_lists_are_out_ask_nothing_more_since_the_lists_keep_their_arguments() {
+    let gate = Rc::new(RefCell::new(false));
+    let open = gate.clone();
+    let mut w = World::new(&signed_in(), move |r| {
+        open.borrow().then(|| {
+            if r.url.contains("/me/bookmarks") {
+                data(json!([posting()]))
+            } else {
+                data(json!([]))
+            }
+        })
+    });
+    let lists = spawn(&mut w, "chatMentionLists", &[s("b1")]);
+    w.settle();
+    for draft in ["@", "@토", "@토스", "@토스 "] {
+        ask::<shapes::MentionAt>(&mut w, "chatMentionAt", &[s(draft)]);
+    }
+    *gate.borrow_mut() = true;
+    w.settle();
+    assert_eq!(w.calls.len(), 3);
+    let read = shapes::MentionView::from_value(&shape(w.done.remove(&lists).unwrap()).unwrap()).unwrap();
+    let typed: shapes::MentionView = ask(&mut w, "chatMentions", &[s("토스"), read.to_value()]);
+    assert_eq!(typed.first_id, "p1");
+    let none: shapes::MentionView = ask(&mut w, "chatMentions", &[s("없는말"), read.to_value()]);
+    assert_eq!(none.empty, crate::domain::quick_start::mention_empty("없는말"));
 }

@@ -82,8 +82,37 @@ fn delimiter() -> char {
     }
 }
 
+const CARGO_RUN_VARS: &[&str] = &[
+    "RUSTUP_TOOLCHAIN",
+    "DYLD_FALLBACK_LIBRARY_PATH",
+    "LD_LIBRARY_PATH",
+    "EXACT_STRICT_LOCAL_INSETS",
+    "CARGO",
+    "CARGO_MANIFEST_DIR",
+    "CARGO_MANIFEST_PATH",
+    "CARGO_CRATE_NAME",
+    "CARGO_PRIMARY_PACKAGE",
+    "CARGO_MAKEFLAGS",
+    "CARGO_ENCODED_RUSTFLAGS",
+];
+
+pub fn without_cargo_run_vars(env: Env) -> Env {
+    env.into_iter()
+        .filter(|(k, _)| {
+            !CARGO_RUN_VARS.contains(&k.as_str())
+                && !k.starts_with("CARGO_PKG_")
+                && !k.starts_with("CARGO_BIN_")
+        })
+        .collect()
+}
+
 pub fn process_env() -> Env {
-    env::vars().collect()
+    // shortcut: an entry whose name or value is not UTF-8 is not passed on, switch Env to OsString if one is ever needed.
+    without_cargo_run_vars(
+        env::vars_os()
+            .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
+            .collect(),
+    )
 }
 
 pub fn real_rustup_env() -> Result<Env, String> {
@@ -139,6 +168,26 @@ mod tests {
         )
         .unwrap();
         assert_eq!(got["PATH"], "/h/.cargo/bin:/usr/bin");
+    }
+
+    #[test]
+    fn what_cargo_run_sets_for_the_xtask_does_not_reach_exact() {
+        let env = env_of(&[
+            ("RUSTUP_TOOLCHAIN", "nightly"),
+            ("DYLD_FALLBACK_LIBRARY_PATH", "/x"),
+            ("LD_LIBRARY_PATH", "/y"),
+            ("EXACT_STRICT_LOCAL_INSETS", "1"),
+            ("CARGO", "/c"),
+            ("CARGO_MANIFEST_DIR", "/m"),
+            ("CARGO_PKG_NAME", "pb-xtask"),
+            ("CARGO_BIN_NAME", "xtask"),
+            ("CARGO_HOME", "/h/.cargo"),
+            ("CARGO_TARGET_DIR", "/t"),
+            ("PATH", "/usr/bin"),
+        ]);
+        let mut kept: Vec<String> = without_cargo_run_vars(env).into_keys().collect();
+        kept.sort();
+        assert_eq!(kept, ["CARGO_HOME", "CARGO_TARGET_DIR", "PATH"]);
     }
 
     #[test]

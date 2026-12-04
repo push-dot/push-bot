@@ -5,7 +5,7 @@ import { createDocsApi } from '../../data/api/docs'
 import { changeState, undoChange } from '../../data/api/profile-changes'
 import { createQuickStartApi } from '../../data/api/quick-start'
 import { attachmentStage, draftInbox } from '../../data/attachments'
-import { createChatSessions } from '../../data/chat-session'
+import { createChatSessions, type StreamFetch } from '../../data/chat-session'
 import { createCopiedLinks } from '../../data/clipboard'
 import { postingLinks } from '../../data/links'
 import { createQuickStarts, loadMentionGroups } from '../../data/quick-start'
@@ -37,9 +37,10 @@ export type ChatDeps = {
   now: () => number
   readClipboard: () => Promise<string>
   upload: (store: Store, fs: UploadFs, file: Picked) => Promise<string>
+  streamFetch: StreamFetch
 }
 
-export const createChatSources = ({ servicesOf, now, readClipboard, upload }: ChatDeps) => {
+export const createChatSources = ({ servicesOf, now, readClipboard, upload, streamFetch }: ChatDeps) => {
   let chats: ReturnType<typeof createChatSessions> | null = null
 
   // The lines the review sheet shows, per bot: the chat puts them here and opens /bots/:botId/review (fo-mobile useReviewPage).
@@ -55,7 +56,7 @@ export const createChatSources = ({ servicesOf, now, readClipboard, upload }: Ch
       const created = createChatSessions({
         api,
         stage: attachmentStage,
-        fetch: (url, init) => fetch(url, init),
+        fetch: streamFetch,
         now,
         upload: (fs, file) => upload(store, fs, file),
       })
@@ -159,16 +160,22 @@ export const createChatSources = ({ servicesOf, now, readClipboard, upload }: Ch
         return { ok: false }
       }
     },
-    chatMentions: async ([draft], store): Promise<Result<'chatMentions'>> => {
+    chatMentionAt: ([draft]): Promise<Result<'chatMentionAt'>> => {
       const query = mentionQuery(draft)
-      const closed = { open: false, empty: '', groups: [], firstId: '' }
-      if (query === null) return closed
+      return Promise.resolve({ open: query !== null, query: query ?? '' })
+    },
+    // The @ lists are read once per bot while an @ is open, so a key typed while they are out shares the read.
+    chatMentionLists: async (_args, store): Promise<Result<'chatMentionLists'>> => {
       try {
-        const groups = filterMentions(await mentionGroupsOf(store), query)
-        return { open: true, empty: groups.length === 0 ? mentionEmpty(query) : '', groups, firstId: firstMention(groups, query)?.id ?? '' }
+        return { open: true, empty: '', groups: await mentionGroupsOf(store), firstId: '' }
       } catch {
-        return closed
+        return { open: false, empty: '', groups: [], firstId: '' }
       }
+    },
+    chatMentions: ([query, lists]): Promise<Result<'chatMentions'>> => {
+      if (!lists.open) return Promise.resolve({ open: false, empty: '', groups: [], firstId: '' })
+      const groups = filterMentions(lists.groups as MentionGroup[], query)
+      return Promise.resolve({ open: true, empty: groups.length === 0 ? mentionEmpty(query) : '', groups, firstId: firstMention(groups, query)?.id ?? '' })
     },
     // fo-mobile puts only the title in place of the typed @query. A posting is also staged as before (#14); a file or a link is not.
     chatMention: ([botId, kind, id, title, draft]): Promise<Result<'chatMention'>> => {

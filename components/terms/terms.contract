@@ -28,7 +28,7 @@ shape TermsText
   intro: TermsBlock[]
   articles: TermsArticle[]
 
-// kind: termsOfService | privacyConsent | marketingConsent | privacyPolicy. Shipped text from push-fe (scripts/sync-legal.ts).
+// kind: termsOfService | privacyConsent | marketingConsent | privacyPolicy. Shipped text from push-fe (`bun run xtask sync legal`).
 // fo-mobile TermsViewScreen: a round glass back button, the title and text in one scroll, and a fixed 동의하기 bar
 // when the document is one of the three agreements (canAgree); the privacy policy has none.
 component TermsDocument

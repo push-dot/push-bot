@@ -197,6 +197,10 @@ shape MentionGroup
   title: string
   items: MentionItem[]
 
+shape MentionAt
+  open: bool
+  query: string
+
 shape MentionView
   open: bool
   empty: string

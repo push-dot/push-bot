@@ -1,3 +1,4 @@
+pub mod a2ui;
 pub mod app;
 pub mod applications;
 pub mod auth;
@@ -105,6 +106,9 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "moreApplications",
     "saveFile",
     "uploadFile",
+    "a2uiView",
+    "a2uiPreviewFrame",
+    "a2uiPreviewAnswered",
 ];
 #[cfg(push_bot_preview)]
 pub const RUST_SOURCES: &[&str] = PREVIEW_SOURCES;
@@ -159,7 +163,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/cache/share\nfs.write app:/cache/share"
+            "\nnet.fetch https://exp.host\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/tmp/picked\nfs.read app:/tmp/upload\nfs.write app:/tmp/upload\nfs.read app:/cache/share\nfs.write app:/cache/share\nclipboard.read"
         )
     }
 
@@ -170,7 +174,7 @@ impl DataSource for PushBot {
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
         match source {
             "termsDocument" => Ok(terms::terms_document(args)),
-            _ => Err(DataError::UnknownSource(source.into())),
+            _ => a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
         }
     }
 

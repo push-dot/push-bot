@@ -1,5 +1,5 @@
-// Generated from push-fe packages/design-system/src/tokens.ts at 25be7cf4c02f0460e55d1a59f096ae257eed4d25 by scripts/sync-tokens.ts.
-// Do not edit. Run `bun scripts/sync-tokens.ts --write` to generate again.
+// Generated from push-fe packages/design-system/src/tokens.ts at 25be7cf4c02f0460e55d1a59f096ae257eed4d25 by xtask sync tokens.
+// Do not edit. Run `bun run xtask sync tokens --write` to generate again.
 style h1
   font-size=26 line-height="36px" font-weight=800 letter-spacing=-0.78
 
