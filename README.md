@@ -36,9 +36,24 @@ bun run check                           # app.contract.d.ts 만들기, 타입 �
 | 도메인 | `domain/**/*.ts` | 순수 함수와 타입: 세션 만료, 입장 상태, 에러 분류. 채팅 상태·SSE 해석·이어받기는 `domain/chat` | 네트워크, 저장소, Exact API |
 | 데이터 | `data/**`, `screens/*/sources.ts`(그 기능이 쓰는 `components/*/sources.ts` 를 펼쳐 넣어요), `app.ts` | API 클라이언트, 세션 저장(`secret.keep`), 토큰 갱신, `exactStream` 어댑터, Contract 소스 연결 | 화면 배치 |
 
+TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이에요. 목표는 TS 0줄이고, 소스 단위로 옮겨요. `data/src/lib.rs` 의 `RUST_SOURCES` 에 적은 소스는 Rust 가 답하고, 나머지는 아직 `app.ts` 가 답해요. 옮긴 소스는 `app.ts` 의 `RustSource` 에도 적어서 TS 쪽 타입에서 빼요. 두 목록이 같은지 `tests/rust-sources.test.ts` 가 확인해요.
+
+| Rust 모듈 | 하는 일 | 모르는 것 |
+|---|---|---|
+| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/` | `infra`, Exact 요청 |
+| `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` 요청 조립(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, `A2UI-Version`), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
+| `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`) | 다른 기능 |
+
+- `data/build.rs` 가 `app.contract` 의 shape 를 Rust 구조체(`contract::build_rust`)로, 계획에 있는 네이티브 모듈 호출을 Rust 함수(`contract::build_module_rust`)로 만들어요. Rust 에서만 부르는 모듈은 `app.json` 의 `rust.data.packages` 에 적어야 런타임이 받아 줘요. 적지 않으면 호출마다 `NotSupportedError` 예요(`data/tests/native.rs` 가 두 경우를 다 확인해요).
+- 파일명은 snake_case, 주석은 쓰지 않아요. 테스트는 같은 파일의 `#[cfg(test)] mod tests`, Exact 런타임까지 도는 테스트는 `data/tests/`, 가짜 `Store` 는 `data/src/testing.rs` 의 `store(&[(이름, 값)])` 예요.
+- 서버 주소: `data/build.rs` 가 빌드할 때 `PUSH_BOT_API_ORIGIN` 을 환경, `.env.local`, `.env` 순서로 찾아 `infra/http.rs` 의 `API_ORIGIN` 에 넣어요. 없으면 개발 빌드는 staging, `EXACT_UPDATE_TRUST=production` 빌드(출시)는 빌드가 멈춰요. `https://host` 꼴이 아니어도 멈춰요. Rust 쪽 grant `net.fetch <origin>` 도 이 값으로 만들어요(`PushBot::grants`). `--release`·`deploy` 같은 출시 명령은 지금처럼 `scripts/exact.ts` 가 먼저 막아요.
+- 운영자 정보(사업자·개인)는 `components/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제가 같은 파일을 읽어요.
+- `bun run test:rust` 가 `bun exact.mjs lock`(`.exact/shells` 생성), `cargo fmt --check`, `cargo test` 를 차례로 돌려요. `bun run check` 와 CI `check` job 이 이걸 포함해요.
+- `CARGO_TARGET_DIR` 은 worktree 마다 따로 줘요. Exact 는 같은 이름의 앱 crate(`push-bot-*`)를 가진 다른 앱 경로가 이미 쓰는 target 을 거절해요("each build would overwrite the other's").
+
 ```
 app.contract            루트: 글꼴, 라우트 선언, 로그인 게이트, 하단 탭, 기능별 화면 묶음 연결
-app.ts                  grants, 기능별 sources 를 펼쳐 모으기만 함
+app.ts                  grants, 기능별 sources 를 펼쳐 모으기만 함. Rust 로 옮긴 소스는 RustSource 로 빼요
 app.forma               색·간격·그림자 토큰 (scripts/sync-tokens.ts 가 생성)
 app.test.contract       게이트·탭 전환·세션 종료 테스트
 app.contract.d.ts       Contract 가 만든 소스 타입. 생성물이라 커밋하지 않아요(.gitignore). `bun run types` 가 만들어요
@@ -54,11 +69,18 @@ screens/<기능>/
 components/             여러 화면이 쓰는 뷰 (chevron.contract 줄 끝 화살표, text.contract keepWords)
   files/                파일 받기·올리기 소스 saveFile, uploadFile. chat·materials·me가 쓰고 screens/materials/sources.ts 가 펼쳐요
   push/                 푸시 기기 등록(PushDevice)과 pushRegister 소스, 화면 테스트
-  terms/                약관 본문(documents.json), 조·문단·목록·표로 나누는 blocks.ts·table.ts, TermsDocument·TermsBody 뷰와 termsDocument 소스
+  terms/                약관 본문(documents.json), 운영자 정보(operator.json), TermsDocument·TermsBody 뷰. termsDocument 소스는 Rust(data/src/terms)
   a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (components/a2ui/README.md)
 theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
 domain/                 순수 TS + *.test.ts
 data/
+  Cargo.toml, build.rs  Rust data crate push-bot-data (workspace ../.exact/shells). app.json rust.data 가 이 crate 의 PushBot 을 가리켜요
+  src/lib.rs            PushBot(DataSource), RUST_SOURCES: Rust 가 답하는 소스 목록
+  src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기)
+  src/infra/            http.rs(Request 조립), native.rs(모듈 바인딩)
+  src/terms/            termsDocument 소스
+  src/testing.rs        테스트용 가짜 Store
+  tests/native.rs       purchases·push·clipboard 를 Rust 에서 불러 런타임이 받아 주는지, 인자가 플랫폼까지 가는지 (tests/fixtures/native)
   api/client.ts         base URL, Authorization, JSON, 에러 변환, 401 갱신 후 재시도
   api/envelope.ts       `{data}` 봉투 풀기(unwrap)
   api/contract/         push-fe 계약 타입 복사본 (직접 고치지 않음)
@@ -171,7 +193,7 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-tokens.ts --write   # app.forma, theme
 - `.../stream` 이 아닌 모든 POST 에는 `data/api/client.ts` 가 새 UUID 를 `Idempotency-Key` 로 붙여요. 없으면 push-be 가 400 으로 거절해요. 401 뒤 토큰을 갱신하고 다시 보낼 때는 같은 키를 써요. 메시지 보내기(`POST bots/:id/messages/stream`)에도 보낼 때마다 새 키를 붙여요. 서버는 키 하나에 작업 하나만 넣어서, 전송 계층이 같은 요청을 그대로 다시 보낸 경우만 막아요. 앱은 같은 키로 다시 보내지 않아서, 사람이 다시 보내면 새 실행이 생겨요.
 - Bot 카드가 오는 요청(대화 기록, 두 스트림)에는 `A2UI-Version: 1.0` 을 붙여요. fo-mobile iOS 와 같아요. 헤더가 없으면 서버는 v0.9.1 로 보내요.
 - `pushbot://invite/<code>` 로 열면 코드를 `secret.keep invite` 에 저장하고, 다음 `access` 읽기에서 신청보다 먼저 `POST me/bot-access/redeem` 을 해요. 쓸 수 없는 코드는 버리고 대기 화면에 알려요.
-- 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun scripts/sync-legal.ts --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 본문 위에 떠서 위로 흐려지는 `동의하기` 막대가 있고 `agree` 를 불러요. 본문은 `components/terms/blocks.ts` 가 조·문단·목록·표로 나누고, 한글 단어 가운데서 줄이 바뀌지 않게 `domain/text.ts` 가 글자 사이에 U+2060 을 넣어요. 화면에 적은 긴 문장은 `components/text.contract` 의 `keepWords` 로 같은 일을 해요) 로 열어요. 마스코트는 `components/mascot.contract` 예요.
+- 약관 본문은 `components/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun scripts/sync-legal.ts --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 본문 위에 떠서 위로 흐려지는 `동의하기` 막대가 있고 `agree` 를 불러요. 본문은 `data/src/domain/terms` 가 조·문단·목록·표로 나누고, 한글 단어 가운데서 줄이 바뀌지 않게 `data/src/domain/text.rs` 가 글자 사이에 U+2060 을 넣어요(TS 화면 소스는 아직 `domain/text.ts` 의 같은 규칙을 써요). 화면에 적은 긴 문장은 `components/text.contract` 의 `keepWords` 로 같은 일을 해요) 로 열어요. 마스코트는 `components/mascot.contract` 예요.
 
 ### 앱 내 구매 (`screens/me/billing.contract`)
 
@@ -271,6 +293,7 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 | 무엇 | 어디서 | 명령 |
 |---|---|---|
 | 도메인·데이터·스크립트 단위 테스트 | 로컬, CI | `bun test` |
+| Rust data crate 포맷·단위·런타임 테스트 | 로컬, CI(`check` job) | `bun run test:rust` |
 | 타입 검사 (`app.ts`, `screens/*/sources.ts`, `domain`, `data`, `scripts`, `tests`). `app.contract.d.ts` 가 없으면 만드는 법을 알리고 멈춰요 | 로컬, CI | `bun run typecheck` |
 | `app.contract.d.ts` 만들기. `check` 와 CI 가 tsc 앞에서 먼저 실행해요 | 로컬, CI | `bun run types` |
 | 만든 `app.contract.d.ts` 가 Contract 와 맞는지 | 로컬, CI(`web` job) | `bun run types:check` |

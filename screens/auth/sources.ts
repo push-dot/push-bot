@@ -1,9 +1,7 @@
 import type { Sources } from '../../app.contract.d.ts'
-import { termsSources } from '../../components/terms/sources'
 import { servicesFor } from '../../data/runtime'
 
 export const authSources = {
-  ...termsSources,
   // The tabs open on this answer alone: store transactions left unverified settle after, in PurchaseRecovery.
   access: (_args, store) => servicesFor(store).entry.access(),
   sendCode: ([phone], store) => servicesFor(store).entry.sendCode(phone),

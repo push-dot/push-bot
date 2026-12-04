@@ -1,0 +1,24 @@
+shape Probe
+  text: string
+
+component Native
+  resource purchases = purchasesProbe() as shape Probe
+  resource push = pushProbe() as shape Probe
+  resource details = detailsProbe() as shape Probe
+  resource clipboard = clipboardProbe() as shape Probe
+  mutation pasted as shape Probe refreshes clipboard
+  mutation copied as shape Probe refreshes clipboard
+  action paste
+    send pasted = clipboardRead()
+  action copy
+    send copied = clipboardWrite("https://toss.im/career")
+  view
+    column
+      text purchases.text testId="purchases"
+      text push.text testId="push"
+      text details.text testId="details"
+      text clipboard.text testId="clipboard"
+      button press=paste testId="paste"
+        text "Paste"
+      button press=copy testId="copy"
+        text "Copy"

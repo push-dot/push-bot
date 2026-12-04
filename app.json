@@ -52,5 +52,16 @@
     "store": {
       "ios": "0"
     }
+  },
+  "rust": {
+    "data": {
+      "crate": "push-bot-data",
+      "type": "push_bot_data::PushBot",
+      "packages": [
+        "@exact/purchases",
+        "@exact/push",
+        "@exact/clipboard"
+      ]
+    }
   }
 }

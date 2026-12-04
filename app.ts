@@ -25,7 +25,9 @@ fs.read app:/cache/share
 fs.write app:/cache/share
 clipboard.read`
 
-const sources: Sources = {
+type RustSource = 'termsDocument'
+
+const sources: Omit<Sources, RustSource> = {
   ...authSources,
   ...botsSources,
   ...chatSources,
@@ -35,6 +37,6 @@ const sources: Sources = {
   ...pushSources,
 }
 
-export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native)
+export const answer: Answer = (source, args, store, storage, native) => (sources as Sources)[source](args, store, storage, native)
 
 export const overlay: Overlay = (source, args, shown, writes) => botsOverlay(source, args, shown, writes) ?? meOverlay(source, args, shown, writes)

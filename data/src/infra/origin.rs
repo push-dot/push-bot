@@ -1,0 +1,66 @@
+use super::constants::{ORIGIN_SETTING, PRODUCTION_TRUST, STAGING_ORIGIN, TRUST_SETTING};
+
+fn named_in(env_file: &str) -> Option<&str> {
+    env_file.lines().find_map(|line| {
+        let value = line.trim_start().strip_prefix(ORIGIN_SETTING)?.trim_start().strip_prefix('=')?;
+        let value = value.trim_start().split(|c: char| c.is_whitespace() || c == '#').next()?;
+        Some(value.trim_matches(|c| c == '"' || c == '\'')).filter(|v| !v.is_empty())
+    })
+}
+
+pub fn resolve_origin(set: Option<&str>, env_files: &[&str], trust: Option<&str>) -> Result<String, String> {
+    let named = set.filter(|v| !v.is_empty()).or_else(|| env_files.iter().find_map(|f| named_in(f)));
+    let origin = match named {
+        Some(origin) => origin,
+        None if trust == Some(PRODUCTION_TRUST) => {
+            return Err(format!(
+                "{ORIGIN_SETTING} is not set: a release build ({TRUST_SETTING}={PRODUCTION_TRUST}) names its server (README.md, PUSH_BOT_API_ORIGIN)."
+            ))
+        }
+        None => STAGING_ORIGIN,
+    };
+    let host = origin.strip_prefix("https://").or_else(|| origin.strip_prefix("http://")).unwrap_or_default();
+    if host.is_empty() || host.contains('/') {
+        return Err(format!("{ORIGIN_SETTING}={origin} is not an origin: write it as https://host"));
+    }
+    Ok(origin.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PRODUCTION: &str = "https://push-be.youngjoon568.workers.dev";
+
+    #[test]
+    fn a_development_build_without_a_server_gets_staging() {
+        assert_eq!(resolve_origin(None, &[], None).unwrap(), STAGING_ORIGIN);
+        assert_eq!(resolve_origin(Some(""), &["OTHER=1\n"], Some("development")).unwrap(), STAGING_ORIGIN);
+    }
+
+    #[test]
+    fn a_release_build_without_a_server_fails() {
+        let error = resolve_origin(None, &["PUSH_BOT_API_ORIGIN=\n"], Some("production")).unwrap_err();
+        assert!(error.contains("PUSH_BOT_API_ORIGIN is not set"), "{error}");
+    }
+
+    #[test]
+    fn the_environment_wins_then_env_local_then_env() {
+        let files = [
+            "PUSH_BOT_API_ORIGIN=http://127.0.0.1:8787 # local\n",
+            &format!("PUSH_BOT_API_ORIGIN={PRODUCTION}\n"),
+        ];
+        assert_eq!(resolve_origin(Some(PRODUCTION), &files, None).unwrap(), PRODUCTION);
+        assert_eq!(resolve_origin(None, &files, Some("production")).unwrap(), "http://127.0.0.1:8787");
+        assert_eq!(
+            resolve_origin(None, &["", &format!("  PUSH_BOT_API_ORIGIN = \"{PRODUCTION}\"\n")], None).unwrap(),
+            PRODUCTION
+        );
+    }
+
+    #[test]
+    fn a_value_that_is_not_an_origin_fails() {
+        assert!(resolve_origin(Some("push-be.youngjoon568.workers.dev"), &[], None).is_err());
+        assert!(resolve_origin(Some("https://push-be.youngjoon568.workers.dev/api/v1"), &[], None).is_err());
+    }
+}

@@ -1,0 +1,24 @@
+[package]
+name = "push-bot-data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+workspace = "../.exact/shells"
+
+[lib]
+name = "push_bot_data"
+crate-type = ["rlib"]
+
+[dependencies]
+exact-runner.workspace = true
+exact-data.workspace = true
+serde_json = "1.0"
+
+[build-dependencies]
+contract.workspace = true
+
+[dev-dependencies]
+contract.workspace = true
+exact-kernel.workspace = true
+exact-plan.workspace = true
