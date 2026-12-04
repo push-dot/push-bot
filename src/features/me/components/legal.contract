@@ -1,5 +1,5 @@
 use MePage from "./parts.contract"
-use TermsBody from "../../src/features/terms/index.contract"
+use TermsBody from "../../terms/index.contract"
 
 component MeLegalScreen
   props

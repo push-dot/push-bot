@@ -1,4 +1,4 @@
-use b1, b2, c1 from "../../src/theme/tokens.contract"
+use b1, b2, c1 from "../../../theme/tokens.contract"
 use MePage, MeButton from "./parts.contract"
 use Reply from "./shapes.contract"
 

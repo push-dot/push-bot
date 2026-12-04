@@ -7,16 +7,16 @@ use crate::app::App;
 use crate::auth::entry::{AccountDeleted, SignOut};
 use crate::auth::sources::failed as data_failed;
 use crate::contract::read::{list, opt_text, text as json_text};
-use crate::domain::billing::{deferred_notice, payments_open, plan_view, Footer, BILLING_FAILED};
+use crate::features::billing::{deferred_notice, payments_open, plan_view, Footer, BILLING_FAILED};
 use crate::domain::bot_access::{status_of, BotAccessStatus};
 use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::me::{
+use crate::features::me::{
     ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, month_day_text, parse_tenure, percent_text, refill_text,
     reply_for, skills_fit, skills_from_text, tenure_text, to_career_draft, to_e164, usage_by_bot, usage_line_text, usage_percent, usage_plan_text, CareerDraft,
     Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
 };
 use crate::domain::session::session_of;
-use crate::domain::settings::{
+use crate::features::me::{
     business_lines, failed_text, marketing_result, support_mail, tone_row_label, FAILED_MARKETING, FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE,
     FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };

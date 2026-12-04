@@ -67,7 +67,7 @@ jobs:
       # The web JS host cannot give the Rust data module continuations, a clock, more_for or body_from/body_to, so these
       # files fail there by design and run for the record (docs/rust-cutover.md, "웹 JS 호스트 한계"). linux gates them.
       - run: |
-          printf '%s\n' screens/me/me-data.test.contract screens/me/purchase.test.contract screens/materials/upload.test.contract \
+          printf '%s\n' src/screens/me/me_data.test.contract src/screens/me/purchase.test.contract screens/materials/upload.test.contract \
             screens/chat/chat.test.contract screens/chat/attach.test.contract > web-only.txt
           bun run xtask exact test web $(ls app.test.contract src/screens/*/*.test.contract screens/*/*.test.contract components/*/*.test.contract | grep -vxF -f web-only.txt) \
             2>&1 | tee test-web.log

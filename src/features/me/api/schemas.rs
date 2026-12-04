@@ -1,8 +1,8 @@
 use serde_json::Value as Json;
 
 use crate::contract::read::{flag, list, number, opt_number, opt_text, text};
-use crate::domain::billing::BillingSource;
-use crate::domain::me::{BillingLike, BotUsageWire, Career, PlanKey};
+use crate::features::billing::BillingSource;
+use crate::features::me::{BillingLike, BotUsageWire, Career, PlanKey};
 
 pub fn billing(v: &Json) -> BillingSource {
     BillingSource {

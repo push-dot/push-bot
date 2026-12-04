@@ -4,7 +4,7 @@ pub use constants::*;
 use serde_json::{json, Value as Json};
 
 use crate::domain::errors::ApiFailure;
-use crate::domain::me::{BillingLike, PlanKey};
+use crate::features::me::{BillingLike, PlanKey};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct BillingSource {

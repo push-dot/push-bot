@@ -2,14 +2,14 @@ use exact_runner::{Outcome, Store};
 use serde_json::Value as Json;
 
 use crate::app::App;
-use crate::domain::billing::{
+use crate::features::billing::{
     is_consumable, reflects, refusal_of, verify_body, verify_failure_text, Refusal, StoreItem, BILLING_FAILED, BILLING_OTHER_ACCOUNT,
 };
 use crate::domain::errors::{network_failure, ApiFailure};
 use crate::infra::flow::{Flow, Got, Need, Next, Reply};
 use crate::infra::http::{data, Method, Options};
 use crate::infra::native::purchases;
-use crate::me::read;
+use crate::features::me::read;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settled {

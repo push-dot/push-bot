@@ -39,7 +39,7 @@ fn the_rust_list_names_the_terms_and_every_source() {
     expected.extend(super::SOURCES);
     expected.push("setTimeOffset");
     expected.extend(crate::bots::SOURCES);
-    expected.extend(crate::me::SOURCES);
+    expected.extend(crate::features::me::SOURCES);
     expected.extend(crate::materials::SOURCES);
     expected.extend(crate::features::applications::SOURCES);
     expected.extend(crate::features::files::SOURCES);

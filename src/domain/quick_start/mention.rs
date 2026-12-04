@@ -1,6 +1,6 @@
 use crate::contract::LinkKind;
 use crate::domain::hangul::search_hangul;
-use crate::domain::me::ago_text;
+use crate::features::me::ago_text;
 use crate::domain::names::display_name;
 use crate::domain::number::js_round;
 use crate::domain::text::is_js_space;

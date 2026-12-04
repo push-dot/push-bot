@@ -1,6 +1,6 @@
-use b1, b2, c1, c2, radiusCard from "../../src/theme/tokens.contract"
+use b1, b2, c1, c2, radiusCard from "../../../theme/tokens.contract"
 use MePage, MeGroup, MeTitle, MeNote, MePick from "./parts.contract"
-use Chevron from "../../src/shared/components/chevron.contract"
+use Chevron from "../../../shared/components/chevron.contract"
 use MeOption, Reply, MarketingReply from "./shapes.contract"
 use MeCheckout from "./billing.contract"
 

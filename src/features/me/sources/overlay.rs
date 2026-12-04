@@ -1,7 +1,7 @@
 use exact_runner::{Overlaid, Value, Write};
 
-use crate::domain::me::TONES;
-use crate::domain::settings::{tone_row_label, LANGS, READ_FILES_KEY};
+use crate::features::me::TONES;
+use crate::features::me::{tone_row_label, LANGS, READ_FILES_KEY};
 use crate::shapes::{self, ContractValue};
 
 fn text(args: &[Value], at: usize) -> String {

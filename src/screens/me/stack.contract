@@ -1,12 +1,5 @@
-use MeHome from "./home.contract"
-use MeUsage, MePlan from "./billing.contract"
-use MeMemoriesScreen from "./memories.contract"
-use MeProfileScreen, MeProfileEdit from "./profile.contract"
-use MeInviteScreen from "./invite.contract"
-use MeSettingsScreen from "./settings.contract"
-use MeDeleteScreen from "./delete.contract"
-use MeLegalScreen from "./legal.contract"
-use TermsDocument from "../../src/features/terms/index.contract"
+use MeHome, MeUsage, MePlan, MeMemoriesScreen, MeProfileScreen, MeProfileEdit, MeInviteScreen, MeSettingsScreen, MeDeleteScreen, MeLegalScreen from "../../features/me/index.contract"
+use TermsDocument from "../../features/terms/index.contract"
 
 fn hasOwnHeader(route: string): bool = ["profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
 

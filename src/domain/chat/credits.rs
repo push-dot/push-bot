@@ -1,4 +1,4 @@
-use crate::domain::me::{month_day_text, BillingLike, PlanKey};
+use crate::features::me::{month_day_text, BillingLike, PlanKey};
 use crate::domain::time::Zone;
 
 pub const CREDITS_SPENT: &str = "사용량을 모두 썼어요";
