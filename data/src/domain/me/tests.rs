@@ -69,6 +69,8 @@ fn per_bot_percent_follows_the_same_total() {
 fn tenure_refill_and_day_text() {
     assert_eq!(tenure_text(Some(3.0)), "3년차");
     assert_eq!(tenure_text(None), "연차");
+    assert_eq!(tenure_text(Some(-0.0)), "0년차");
+    assert_eq!(tenure_text(Some(1.5)), "1.5년차");
     assert_eq!(month_day_text(Some("2026-12-05T00:00:00"), KST), "12월 5일");
     assert_eq!(month_day_text(None, KST), "");
     assert_eq!(refill_text("12월 5일"), "12월 5일에 다시 채워져요.");

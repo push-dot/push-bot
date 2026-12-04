@@ -89,6 +89,10 @@ data/
   src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도, domain/errors.rs·session.rs 를 읽어요), envelope.rs, secret.rs, flow.rs·task.rs(await 흐름 상태 기계와 실행기), world.rs(테스트용 스케줄러), origin.rs, native.rs(모듈 바인딩)
   src/auth/             로그인·세션 흐름(refresher, entry, push_devices, 규칙은 domain/access·bot_access·consent·phone·routing)
   src/terms/            termsDocument 소스
+  src/materials/        자료함·서류 소스(materials, moreMaterials, materialDetail, docView 등 17개)와 App.library(목록 캐시, 첨부 stage). 아직 RUST_SOURCES 에 넣지 않았어요
+  src/applications/     지원 현황 소스 applications, moreApplications
+  src/files/            saveFile(exactBodyTo 로 받기), uploadFile(고른 파일을 그대로 POST sources?kind=RESUME 본문으로, 이름은 NFC 로 X-File-Name)
+  src/*/fixtures/parity/ TS 소스와 같은 요청·답을 하는지 Rust 가 재생하는 픽스처. `TZ=Asia/Seoul bun scripts/parity/sources.ts` 가 다시 써요
   src/testing.rs        테스트용 가짜 Store
   tests/native.rs       purchases·push·clipboard 를 Rust 에서 불러 런타임이 받아 주는지, 인자가 플랫폼까지 가는지 (tests/fixtures/native)
   api/client.ts         base URL, Authorization, JSON, 에러 변환, 401 갱신 후 재시도
@@ -106,7 +110,8 @@ data/
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
 scripts/                Exact 고정·갱신, 계약·토큰 동기화, check-late-children.ts(배경 레이어 아래로 늦게 붙는 자식 검사, docs/exact-issues), 화면 테스트 settle 검사(settle-lint.ts)
-  parity/               fo-mobile 과 디자인 일치 판정: 코드 값 비교 + 시뮬레이터에서 보이는지 점검 (docs/screens/parity)
+  parity/               fo-mobile 과 디자인 일치 판정: 코드 값 비교 + 시뮬레이터에서 보이는지 점검 (docs/screens/parity).
+                        sources.ts 는 TS 데이터 소스를 가짜 push-be 로 돌려 data/src/<기능>/fixtures/parity 를 써요(TS 를 지울 때 같이 지워요)
 tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 ```
 

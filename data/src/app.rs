@@ -4,6 +4,7 @@ use crate::auth::Auth;
 use crate::bots::Bots;
 use crate::domain::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::infra::expo::Expo;
+use crate::materials::Library;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
 
@@ -12,6 +13,7 @@ pub struct App {
     pub bots: Bots,
     pub expo: Expo,
     pub zone: Zone,
+    pub library: Library,
 }
 
 impl App {
@@ -21,7 +23,13 @@ impl App {
             bots: Bots::default(),
             expo,
             zone: KOREA,
+            library: Library::default(),
         }
+    }
+
+    pub fn library(&mut self) -> &mut Library {
+        self.library.sync(self.auth.sessions.sign_in());
+        &mut self.library
     }
 
     pub fn time_zone(&self, store: &Store) -> Zone {

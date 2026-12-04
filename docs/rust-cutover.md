@@ -21,7 +21,7 @@
 | 3c-0 (이 문서) | 전환 설계 | 코드 변경 없음 | — |
 | 3c-1 runtime + auth + push | `PushBot`에 `answer`/`parse`/`dispatch`/`release`/`discard`(+`forgotten`) 연결. 소스 하나에 `Task` 하나를 둔다. `Want::Send`는 `Answer::Later`, `Want::Hold`는 continuation + `Dispatch::Held`, 시한은 `Request::wake`, 해제는 `Dispatch::Again` 뒤 `Task::again`, 답을 놓으면 `Task::cancel`. `now`는 Store의 clock+epoch. Idempotency-Key는 네이티브(iOS)에서 `exact_data::crypto::random_uuid`, 웹(wasm32)에서는 시계·카운터·세션 해시(웹 JS 대상의 Rust 모듈은 엔트로피를 못 뽑는다, `data/src/crypto.rs:221`). grants 전부. auth 소스 7개(`access`…`openLink`), `pushRegister`(Expo 토큰 교환은 `@exact/push/expo`와 같은 `exp.host` 요청을 Rust로) | `RUST_SOURCES` 그대로라 TS가 답한다 | cargo test. TS `entry`/`push-devices` 테스트는 이미 옮겼다. 새로 shape 직렬화, 부팅 시 `access`가 `Err`를 내지 않음(QUEUE.md:1050), 소스별 `World` 시나리오 |
 | 3c-2 bots | `bots`·`botSearch`·`botNotifications`·`patchBot`…`readAllNotifications`(23개) + `botsOverlay` | dark | `tests/bots-sources.test.ts`, `bots-overlay.test.ts`, `data/api/bots.test.ts`를 cargo test로 |
-| 3c-3 materials·docs·applications·files | materials 17개, applications 2개, `saveFile`·`uploadFile`(multipart 조립, 4 MiB 넘으면 `body_from`, 다운로드는 `body_to`) | dark | `materials-feed`, `docs-sources`, `files`, `upload/source`, `applications-feed` 테스트 이전 |
+| 3c-3 materials·docs·applications·files | materials 17개, applications 2개, `saveFile`·`uploadFile`(파일 바이트 그대로 `body_from`으로 `POST sources?kind=RESUME`, push-be #500 raw body. 다운로드는 `body_to`) | dark | `materials-feed`, `docs-sources`, `files`, `upload/source`, `applications-feed` 테스트 이전 |
 | 3c-4 me + purchases | me 24개 + `meOverlay`. StoreKit은 `infra/native` purchases 바인딩(#67 `tests/native.rs`에서 실증)으로. 정산 단일 비행, 계정 확인 | dark | `purchases.test.ts`(389줄), `purchases-runtime`, `api/me`, `profile-changes` 테스트 이전 |
 | 3c-5 chat | chat 34개. `chat-session.ts`(461줄)의 상태 기계, SSE는 `Answer::stream` + `stream_open`, 끊기면 1·2·4초 재시도(`Request::due`), 401이면 `fresh`/renew 후 다시 붙기. quick-start, mentions, 첨부, 리뷰, 클립보드 | dark | `chat-session`, `exact-stream`, `chat-stream`, `quick-start`, `clipboard`, `links`, `attachments` 테스트 이전 |
 | 3c-6 전환 | `RUST_SOURCES` = 전부. `app.ts`·`data/**/*.ts`·`screens/*/sources.ts`·`components/*/sources.ts`·`domain/**/*.ts`·`tests/*.ts`·`*.test.ts` 삭제. package.json의 `es-hangul`·`typecheck`·`bun test` 정리, `scripts/check` 갱신, README | 모든 소스를 Rust 한 곳이 답한다. 갱신기와 세션 세대도 하나다 | **test:web 전체**(CI web): 화면 계약이 그대로 통과하면 동작이 같다는 뜻이다. iOS 시뮬레이터에서 로그인 → Bot 홈. `bun run check`·`types:check` |
@@ -39,7 +39,7 @@
 
 - chat 스트림·업로드·purchases·push·clipboard
   - push: 3c-1. clipboard(`chatReadClipboard`): 3c-5(chat 소스). 모듈 바인딩은 #67에서 실증했다.
-  - 업로드: 3c-3.
+  - 업로드: 3c-3. multipart 대신 push-be #500의 raw body(본문=파일 바이트, `Content-Type`=MIME, `X-File-Name`=NFC 후 퍼센트 인코딩)로 보낸다. 파일은 `body_from`으로 디스크에서 흘려 보내 Exact 쪽 크기 제한이 없다. TS(multipart)는 3c-6까지 그대로라, 업로드만 parity 픽스처가 없다.
   - purchases: 3c-4.
   - chat 스트림: 3c-5. 가장 크고, 미리보기로 가장 오래 검증한다.
 - iOS 확인: 3c-6에서 시뮬레이터 하나로 로그인 → Bot 홈. 끝나면 삭제한다. dark PR은 iOS 동작을 바꾸지 않는다.
@@ -51,6 +51,24 @@
 ## 되돌리기
 
 - 3c-6 하나만 되돌리면 TS 경로로 돌아간다. dark PR은 앱 동작을 바꾸지 않는다.
+
+## 웹 JS 호스트 한계 (화면 테스트 기준 호스트는 네이티브)
+
+출시 대상은 iOS(네이티브)뿐이다. Rust data 소스를 웹 JS 호스트에서 돌리면 아래가 TS와 다르다. 그래서 화면 테스트의 기준 호스트는 네이티브(`test linux`/`test macos`)로 옮긴다. 웹 `preview` job은 그때까지 참고용이다.
+
+| 웹 JS 호스트에서 없는 것 | 근거 | 영향 |
+|---|---|---|
+| continuation(대기) | `logic/abi/src/lib.rs:688`이 거절 | 401 동시 합류, 로그아웃 동결·기기 대기, 등록 순서, 구매 정산 합류 |
+| 시계 | `Store::module_mirror`가 시계를 넣지 않음(0) | 만료 판단, 대기 시한, 세션 `accessExpiresAt` |
+| 한 답의 여러 요청(`more_for`)과 요청별 답(`parse_fetch_for`) | logic seam이 `parse_for`만 부르고, `rust-data.js`는 호출마다 요청 하나 | 병렬 읽기가 차례 읽기가 됨(웹 빌드는 `cfg(target_arch = "wasm32")`이라 자동으로 차례로 읽음), 다시 물은 호출의 답 짝짓기(웹은 FIFO) |
+| `forgotten` | 웹 runner가 넘기지 않음 | 놓아 준 호출을 정리하지 못함 |
+| 엔트로피 | `data/src/crypto.rs:221` | 웹에서는 Idempotency-Key를 시계·카운터·세션 해시로 만듦 |
+
+웹 preview에서만 실패하는 화면 테스트(원인: 웹 JS 호스트 한계):
+- `screens/me/me-data.test.contract`: "the 나 tab says it is loading until the profile arrives", "a failed billing read leaves the plan row out …", "memories: 모두 지우기 is not there while the list is still loading", "the profile page says it is loading, and an editor whose read failed retries it". 네 읽기를 한 번에 보내지 못해, 테스트가 정한 한 번의 `clock` 안에 끝나지 않는다.
+- `screens/me/purchase.test.contract`: 구매·복원 9개. 정산이 `@exact/purchases` 모듈 호출과 정산 합류(대기)를 쓰는데, 웹 JS 호스트의 Rust 모듈에서는 둘 다 TS처럼 되지 않는다.
+
+Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게시는 owner 결정).
 
 ## 화면 테스트 호스트: linux
 

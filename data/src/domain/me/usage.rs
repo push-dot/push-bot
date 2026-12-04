@@ -4,7 +4,7 @@ use super::constants::{
 };
 use crate::domain::constants::MINUTE_MS;
 use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::number::js_round;
+use crate::domain::number::{js_round, js_text};
 use crate::domain::text::is_js_space;
 use crate::domain::time::{month_day, Zone};
 
@@ -105,7 +105,7 @@ pub fn usage_plan_text(plan: &str) -> String {
 }
 
 pub fn tenure_text(years: Option<f64>) -> String {
-    years.map_or("연차".into(), |y| format!("{y}년차"))
+    years.map_or("연차".into(), |y| format!("{}년차", js_text(y)))
 }
 
 pub fn count_text(n: Option<f64>) -> String {

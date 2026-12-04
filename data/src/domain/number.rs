@@ -47,6 +47,26 @@ pub fn json_number(n: f64) -> serde_json::Value {
     }
 }
 
+pub fn js_text(n: f64) -> String {
+    if n == 0.0 {
+        return "0".into();
+    }
+    if n.is_nan() {
+        return "NaN".into();
+    }
+    if n.is_infinite() {
+        return if n > 0.0 { "Infinity" } else { "-Infinity" }.into();
+    }
+    if (1e-6..1e21).contains(&n.abs()) {
+        return format!("{n}");
+    }
+    let exp = format!("{n:e}");
+    match exp.split_once('e') {
+        Some((mantissa, power)) if !power.starts_with('-') => format!("{mantissa}e+{power}"),
+        _ => exp,
+    }
+}
+
 pub fn js_number(text: &str) -> f64 {
     let text = text.trim_matches(is_js_space);
     if text.is_empty() {
@@ -70,6 +90,19 @@ pub fn js_number(text: &str) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_reads_as_javascript_writes_it() {
+        assert_eq!(js_text(-0.0), "0");
+        assert_eq!(js_text(3.0), "3");
+        assert_eq!(js_text(0.5), "0.5");
+        assert_eq!(js_text(-2.25), "-2.25");
+        assert_eq!(js_text(1e21), "1e+21");
+        assert_eq!(js_text(1.5e-7), "1.5e-7");
+        assert_eq!(js_text(1e-7), "1e-7");
+        assert_eq!(js_text(f64::NAN), "NaN");
+        assert_eq!(js_text(f64::NEG_INFINITY), "-Infinity");
+    }
 
     #[test]
     fn rounding_takes_the_larger_of_two_equally_near_integers() {

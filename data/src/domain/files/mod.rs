@@ -5,7 +5,9 @@ use constants::{
     CHAT_EXTENSIONS, FAILED_BODY, FAILED_TITLE, FALLBACK_NAME, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MB, MIME_BY_EXT, OCTET_STREAM,
     PDF_SOURCE_EXTENSIONS, QUOTA_BODY, QUOTA_TITLE, REJECTED_CHAT, REJECTED_MATERIAL, REJECTED_TITLE, TOO_BIG_BODY, TOO_BIG_TAIL, UPLOAD_QUOTA,
 };
-pub use constants::{DOCUMENT_NOT_FINALIZED, MAX_UPLOAD_BYTES, OPEN_FAILED, SHARE_FAILED, SHARE_NOT_FINALIZED, SOURCE_UPLOAD_KIND, TRY_LATER};
+pub use constants::{
+    DOCUMENT_NOT_FINALIZED, MAX_UPLOAD_BYTES, MAX_UPLOAD_NAME_UNITS, OPEN_FAILED, SHARE_FAILED, SHARE_NOT_FINALIZED, SOURCE_UPLOAD_KIND, TRY_LATER,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Picked {
@@ -138,6 +140,26 @@ pub fn file_name_of(name: &str) -> String {
     format!("{}{ext}", cut_to_bytes(stem, MAX_NAME_BYTES.saturating_sub(utf16_len(ext))))
 }
 
+pub fn upload_name(name: &str) -> String {
+    if utf16_len(name) <= MAX_UPLOAD_NAME_UNITS {
+        return name.to_string();
+    }
+    let ext = match name.rfind('.') {
+        Some(dot) if dot > 0 && utf16_len(&name[dot..]) <= MAX_EXTENSION_UNITS => &name[dot..],
+        _ => "",
+    };
+    let room = MAX_UPLOAD_NAME_UNITS - utf16_len(ext);
+    let mut units = 0;
+    let stem: String = name[..name.len() - ext.len()]
+        .chars()
+        .take_while(|c| {
+            units += c.len_utf16();
+            units <= room
+        })
+        .collect();
+    format!("{stem}{ext}")
+}
+
 pub fn share_error_of(kind: ShareKind, code: &str) -> Notice {
     match kind {
         ShareKind::Artifact => notice(OPEN_FAILED, TRY_LATER),
@@ -149,6 +171,19 @@ pub fn share_error_of(kind: ShareKind, code: &str) -> Notice {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_upload_name_past_200_units_is_cut_before_its_extension() {
+        assert_eq!(upload_name("이력서.pdf"), "이력서.pdf");
+        let long = format!("{}.pdf", "가".repeat(300));
+        let cut = upload_name(&long);
+        assert_eq!((cut.encode_utf16().count(), cut.ends_with(".pdf")), (200, true));
+        let emoji = format!("{}.pdf", "😀".repeat(150));
+        let cut = upload_name(&emoji);
+        assert!(cut.encode_utf16().count() <= 200 && cut.ends_with(".pdf") && cut.starts_with('😀'));
+        let no_ext = "a".repeat(250);
+        assert_eq!(upload_name(&no_ext).len(), 200);
+    }
     use UploadPurpose::{Chat, Material};
 
     fn picked(name: &str, size: f64, mime_type: &str) -> Picked {

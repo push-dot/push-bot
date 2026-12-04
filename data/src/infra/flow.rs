@@ -10,6 +10,7 @@ use crate::infra::http::{Method, Options};
 pub enum Got {
     Start,
     Api(Result<Response, ApiFailure>),
+    All(Vec<Result<Response, ApiFailure>>),
     Storage(Result<Value, String>),
     Token(Result<String, String>),
     Settled,
@@ -18,6 +19,7 @@ pub enum Got {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Need {
     Api(Method, String, Options),
+    All(Vec<(Method, String, Options)>),
     Storage(&'static str, Value),
     ExpoToken(Value),
     Freeze,
