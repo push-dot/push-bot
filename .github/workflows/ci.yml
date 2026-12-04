@@ -172,16 +172,16 @@ jobs:
       # Every test in these files passes on the Linux host, auth's session refresh and sign-out and push's registration among them.
       - run: |
           bun run xtask exact test linux app.test.contract screens/auth/*.test.contract screens/bots/new-bot.test.contract \
-            screens/bots/poll.test.contract screens/chat/*.test.contract screens/materials/*.test.contract screens/me/*.test.contract \
-            components/*/*.test.contract 2>&1 | tee test-linux.log
+            screens/bots/optimistic.test.contract screens/bots/poll.test.contract screens/chat/*.test.contract \
+            screens/materials/*.test.contract screens/me/*.test.contract components/*/*.test.contract 2>&1 | tee test-linux.log
         shell: bash
       # Each of these files has a test the Linux host runs differently from the web: a list's pull to refresh is not a
-      # drag there, a context menu shows no preview, and three Bot writes miss what follows their reply. They run for the
+      # drag there, a context menu shows no preview, and two profile writes miss what follows their reply. They run for the
       # record and do not fail the job; test:web still covers them (docs/rust-cutover.md).
       - continue-on-error: true
         run: |
           bun run xtask exact test linux screens/applications/applications.test.contract screens/bots/bots.test.contract \
-            screens/bots/optimistic.test.contract screens/bots/profile.test.contract 2>&1 | tee test-linux-known.log
+            screens/bots/profile.test.contract 2>&1 | tee test-linux-known.log
         shell: bash
       # The Rust preview on a host that parks Held sources and wakes them with Again, with a clock: the paths test:preview
       # cannot reach on the web.
@@ -190,7 +190,8 @@ jobs:
         run: |
           bun run xtask exact linux 2>&1 | tee linux-preview-build.log
           bun run xtask exact test linux app.test.contract screens/auth/auth.test.contract components/push/push.test.contract \
-            screens/bots/new-bot.test.contract screens/bots/poll.test.contract screens/me/*.test.contract 2>&1 | tee test-linux-preview.log
+            screens/bots/new-bot.test.contract screens/bots/optimistic.test.contract screens/bots/poll.test.contract screens/me/*.test.contract \
+            2>&1 | tee test-linux-preview.log
         shell: bash
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
