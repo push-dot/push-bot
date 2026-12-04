@@ -32,6 +32,26 @@ pub fn keep_hangul_words(text: &str) -> String {
     out
 }
 
+pub fn keep_parts_whole(parts: &[&str]) -> Vec<String> {
+    let whole: Vec<char> = keep_hangul_words(&parts.concat()).chars().collect();
+    let mut at = 0;
+    parts
+        .iter()
+        .map(|part| {
+            let mut out = String::new();
+            for c in part.chars() {
+                while whole.get(at) == Some(&WORD_JOINER) && c != WORD_JOINER {
+                    out.push(WORD_JOINER);
+                    at += 1;
+                }
+                out.push(whole[at]);
+                at += 1;
+            }
+            out
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,12 +81,43 @@ mod tests {
     }
 
     #[test]
+    fn runs_side_by_side_are_joined_across_their_edges_and_dropping_the_joiners_gives_the_text_back() {
+        let j = WORD_JOINER;
+        let parts = keep_parts_whole(&["토스", "가 ", "맞", "아요"]);
+        assert_eq!(parts, [format!("토{j}스"), format!("{j}가 "), "맞".into(), format!("{j}아{j}요")]);
+        assert_eq!(parts.concat(), keep_hangul_words("토스가 맞아요"));
+        assert_eq!(parts.concat().replace(j, ""), "토스가 맞아요");
+    }
+
+    #[test]
     fn joiners_go_only_between_letters() {
         for text in ["가\u{0301}나", "👩\u{200D}💻개발"] {
             assert_eq!(keep_hangul_words(text).replace(WORD_JOINER, ""), text);
         }
         assert_eq!(keep_hangul_words("가\u{0301}나"), "가\u{0301}\u{2060}나");
         assert_eq!(keep_hangul_words("👩\u{200D}💻개발"), "👩\u{200D}💻\u{2060}개\u{2060}발");
+    }
+
+    #[test]
+    fn joiners_fall_only_on_the_grapheme_boundaries_intl_segmenter_finds() {
+        let golden: serde_json::Value = serde_json::from_str(include_str!("fixtures/graphemes.json")).unwrap();
+        for sample in golden["samples"].as_array().unwrap() {
+            let text = sample["text"].as_str().unwrap();
+            let mut boundaries = vec![0];
+            for g in sample["graphemes"].as_array().unwrap() {
+                boundaries.push(boundaries.last().unwrap() + g.as_str().unwrap().len());
+            }
+            let joined = keep_hangul_words(text);
+            let mut at = 0;
+            for c in joined.chars() {
+                if c == WORD_JOINER {
+                    assert!(boundaries.contains(&at), "{text:?}: a joiner at byte {at} splits a letter");
+                } else {
+                    at += c.len_utf8();
+                }
+            }
+            assert_eq!(joined.replace(WORD_JOINER, ""), text);
+        }
     }
 
     #[test]
