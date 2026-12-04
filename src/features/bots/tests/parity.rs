@@ -1,7 +1,7 @@
 use exact_runner::Value;
 use serde_json::{json, Value as Json};
 
-use super::{shape, start};
+use crate::features::bots::{shape, start};
 use crate::infra::runtime::Start;
 use crate::infra::world::{World, BASE};
 use crate::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};

@@ -1,10 +1,10 @@
-use super::copy::{
-    BOT_SUFFIX, DAY, FAILED_LINE, HOURS_AGO, LIVE_POLL_MS, MINUTES_AGO, MONTH, NOW, ROW_TIME_DAY_MS, ROW_TIME_HOUR_MS, ROW_TIME_MINUTE_MS, YESTERDAY,
-};
 use super::palette::{color_of, palette_of, Palette};
 use crate::contract::{self as c, BotColor, BotKind};
 use crate::domain::text::keep_hangul_words;
 use crate::domain::time::{Local, Zone};
+use crate::features::bots::constants::{
+    BOT_SUFFIX, DAY, FAILED_LINE, HOURS_AGO, LIVE_POLL_MS, MINUTES_AGO, MONTH, NOW, ROW_TIME_DAY_MS, ROW_TIME_HOUR_MS, ROW_TIME_MINUTE_MS, YESTERDAY,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MascotState {

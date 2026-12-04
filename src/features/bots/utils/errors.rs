@@ -1,10 +1,10 @@
 use serde_json::Value as Json;
 
-use super::copy::{
-    BOT_LIMIT_BODY_TAIL, CONFLICT_BODY, CONFLICT_TITLE, FALLBACK_BODY, FALLBACK_TITLE, LIMIT_BODY, LIMIT_BODY_MID, LIMIT_TITLE, PROTECTED_BODY, PROTECTED_TITLE,
-};
 use crate::domain::errors::ApiFailure;
 use crate::domain::number::js_number;
+use crate::features::bots::constants::{
+    BOT_LIMIT_BODY_TAIL, CONFLICT_BODY, CONFLICT_TITLE, FALLBACK_BODY, FALLBACK_TITLE, LIMIT_BODY, LIMIT_BODY_MID, LIMIT_TITLE, PROTECTED_BODY, PROTECTED_TITLE,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BotErrorKind {

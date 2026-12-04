@@ -3,7 +3,6 @@
 pub mod a2ui;
 pub mod app;
 pub mod auth;
-pub mod bots;
 pub mod chat;
 pub mod contract;
 pub mod domain;
@@ -166,8 +165,8 @@ fn library(source: &str, args: &[Value]) -> Option<Result<infra::runtime::Start,
 }
 
 fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
-    if bots::SOURCES.contains(&source) {
-        bots::shape(reply)
+    if features::bots::SOURCES.contains(&source) {
+        features::bots::shape(reply)
     } else if features::me::SOURCES.contains(&source) {
         features::me::shape(reply)
     } else if features::billing::SOURCES.contains(&source) {
@@ -231,7 +230,7 @@ impl DataSource for PushBot {
         }
         let app = &mut self.0.app;
         match auth::sources::start(app, store, source, args)
-            .or_else(|| bots::start(app, store, source, args))
+            .or_else(|| features::bots::start(app, store, source, args))
             .or_else(|| features::me::start(app, store, source, args))
             .or_else(|| features::billing::start(app, store, source, args))
             .or_else(|| library(source, args))
@@ -265,7 +264,7 @@ impl DataSource for PushBot {
     }
 
     fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {
-        Ok(bots::overlay(source, args, answer, writes).or_else(|| features::me::overlay(source, answer, writes)))
+        Ok(features::bots::overlay(source, args, answer, writes).or_else(|| features::me::overlay(source, answer, writes)))
     }
 
     fn dispatch(&mut self, token: u64, _store: &Store) -> Dispatch {

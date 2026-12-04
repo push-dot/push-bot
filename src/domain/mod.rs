@@ -1,7 +1,6 @@
 pub mod a2ui;
 pub mod access;
 pub mod bot_access;
-pub mod bots;
 pub mod chat;
 pub mod consent;
 pub mod constants;

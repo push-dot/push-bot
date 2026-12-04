@@ -1,7 +1,7 @@
 use crate::contract::{self as c, BotColor, BotKind, BotLimit, LimitTable, LinkPreview, PostingWire};
-use crate::features::bots::*;
 use crate::domain::text::keep_hangul_words;
 use crate::domain::time::{Local, Zone};
+use crate::features::bots::*;
 
 const KST: Zone = Zone::new(540);
 const SINCE: &str = "2026-12-03T11:59:00";
@@ -540,8 +540,8 @@ fn a_write_shows_on_the_profile_before_its_reply() {
 mod errors {
     use serde_json::{json, Value as Json};
 
-    use crate::features::bots::{bot_error_copy, bot_error_kind, bot_reply_of, BotErrorKind, BotReply};
     use crate::domain::errors::{failure_from, network_failure, ApiFailure};
+    use crate::features::bots::{bot_error_copy, bot_error_kind, bot_reply_of, BotErrorKind, BotReply};
 
     fn failure(status: u16, code: &str, details: Option<Json>) -> ApiFailure {
         failure_from(
@@ -592,10 +592,10 @@ mod schedules {
     use serde_json::json;
 
     use crate::contract::BotSchedule;
+    use crate::domain::errors::failure_from;
     use crate::features::bots::{
         hour_label, schedule_body, schedule_error_line, schedule_row, schedule_save_error, schedule_timing, toggled, without_row, ScheduleDraft,
     };
-    use crate::domain::errors::failure_from;
 
     #[test]
     fn timing_reads_in_korean() {
@@ -685,9 +685,9 @@ mod schedules {
 mod notifications {
     use super::KST;
     use crate::contract::{AppNotification, NotificationTarget};
-    use crate::features::bots::{bell_label, notification_rows, time_label, unread_count, TargetKind};
     use crate::domain::text::keep_hangul_words;
     use crate::domain::time::Local;
+    use crate::features::bots::{bell_label, notification_rows, time_label, unread_count, TargetKind};
 
     fn now() -> Local {
         KST.parse("2026-12-03T15:00:00").unwrap()

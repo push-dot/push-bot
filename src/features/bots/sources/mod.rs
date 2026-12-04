@@ -1,12 +1,25 @@
+mod overlay;
+
+pub use overlay::overlay;
+
 use std::collections::HashMap;
 
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
+use super::api::{
+    allow_read_files, delete_bot, delete_schedule, delete_site_grant, get_bot, get_bots, get_notifications, get_schedules, patch_bot, patch_schedule_enabled,
+    post_bot, post_bot_read, post_link_preview, post_notifications_read, post_schedule, put_reference_consent, search_bots, search_postings,
+};
 use crate::app::App;
 use crate::auth::sources::failed as data_failed;
 use crate::contract::read::{self, list};
 use crate::contract::{BotColor, BotKind};
+use crate::domain::errors::{malformed_failure, ApiFailure, ErrorKind};
+use crate::domain::links::posting_links;
+use crate::domain::text::{js_trim, keep_hangul_words};
+use crate::domain::time::{Local, Zone};
+use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS, SCHEDULE};
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
 use crate::features::bots::{bell_label, notification_rows, unread_count, TargetKind};
 use crate::features::bots::{bot_reply_of, ok_bot_reply, BotReply};
@@ -14,13 +27,7 @@ use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, B
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
 use crate::features::bots::{palette_of, Palette};
 use crate::features::bots::{schedule_body, schedule_row, schedule_save_error, ScheduleDraft};
-use crate::features::bots::{BOT_SUFFIX, POSTING_SEARCH_LIMIT};
-use crate::domain::errors::{malformed_failure, ApiFailure, ErrorKind};
-use crate::domain::links::posting_links;
-use crate::domain::text::{encode_uri_component, js_trim, keep_hangul_words};
-use crate::domain::time::{Local, Zone};
 use crate::infra::flow::{Flow, Reply};
-use crate::infra::http::Method;
 use crate::infra::runtime::Start;
 use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
@@ -49,13 +56,6 @@ pub const SOURCES: [&str; 21] = [
     "readAllNotifications",
 ];
 
-const NOTIFICATION_LIMIT: u32 = 50;
-const BOT_PREFIX: &str = "Bot ";
-const CONVERSATIONS: &str = "대화 ";
-const CONSENT_SAVE_FAILED: &str = "CONSENT_SAVE_FAILED";
-const CONSENT_REQUIRED: &str = "CONSENT_REQUIRED";
-const SCHEDULE: &str = "SCHEDULE";
-
 #[derive(Debug, Default)]
 pub struct Bots {
     sign_in: u64,
@@ -67,10 +67,6 @@ pub struct Bots {
 
 fn zone(app: &App) -> Zone {
     app.zone
-}
-
-fn bot_path(id: &str) -> String {
-    format!("bots/{}", encode_uri_component(id))
 }
 
 fn text(args: &[Value], at: usize) -> String {
@@ -550,10 +546,6 @@ fn create_reply(app: &App, got: &Fetched) -> shapes::CreateReply {
     }
 }
 
-fn create_fetch(posting_id: &str, color: &str) -> Fetch {
-    Fetch::new(Method::Post, "bots").body(json!({ "postingId": posting_id, "color": color }))
-}
-
 fn local(app: &App, store: &Store, now: f64) -> Local {
     app.time_zone(store).at(now)
 }
@@ -583,7 +575,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "botSwatches" => now_value(Value::List(swatches().iter().map(ContractValue::to_value).collect())),
         "bots" => {
             let asked = app.auth.sessions.sign_in();
-            flow(Steps::new(vec![Fetch::new(Method::Get, "bots").whole()], move |app, store, now, mut got| {
+            flow(Steps::new(vec![get_bots().whole()], move |app, store, now, mut got| {
                 let now = local(app, store, now);
                 bots_data(app, &now, got.remove(0), asked)
             }))
@@ -600,16 +592,10 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 );
             }
             flow(
-                Steps::new(
-                    vec![
-                        Fetch::new(Method::Get, "bots/search").query("q", &query).whole(),
-                        Fetch::new(Method::Get, "bots").whole(),
-                    ],
-                    |app, store, now, mut got| {
-                        let home = if got.len() > 1 { got.remove(1) } else { Ok(None) };
-                        search_data(app, &local(app, store, now), got.remove(0), home)
-                    },
-                )
+                Steps::new(vec![search_bots(&query).whole(), get_bots().whole()], |app, store, now, mut got| {
+                    let home = if got.len() > 1 { got.remove(1) } else { Ok(None) };
+                    search_data(app, &local(app, store, now), got.remove(0), home)
+                })
                 .parallel(),
             )
         }
@@ -617,12 +603,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             if id.is_empty() {
                 return now_value(shapes::ProfileData::default().to_value());
             }
-            let mut fetches = vec![
-                Fetch::new(Method::Get, bot_path(&id)).or_stop(),
-                Fetch::new(Method::Get, format!("{}/schedules", bot_path(&id))),
-            ];
+            let mut fetches = vec![get_bot(&id).or_stop(), get_schedules(&id)];
             if id == "push" {
-                fetches.push(Fetch::new(Method::Get, "bots").whole());
+                fetches.push(get_bots().whole());
             }
             flow(
                 Steps::new(fetches, move |app, store, _, mut got| {
@@ -636,7 +619,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "botLimitTitles" => {
             let ids: Vec<String> = id.split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
-            let fetches = ids.iter().map(|i| Fetch::new(Method::Get, bot_path(i))).collect();
+            let fetches = ids.iter().map(|i| get_bot(i)).collect();
             flow(
                 Steps::new(fetches, move |app, store, _, got| {
                     let _ = app.time_zone(store);
@@ -663,10 +646,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             if id.is_empty() {
                 return now_value(shapes::SchedulesData::default().to_value());
             }
-            flow(Steps::new(
-                vec![Fetch::new(Method::Get, format!("{}/schedules", bot_path(&id)))],
-                |_, _, _, mut got| schedules_data(got.remove(0)),
-            ))
+            flow(Steps::new(vec![get_schedules(&id)], |_, _, _, mut got| schedules_data(got.remove(0))))
         }
         "newSearch" => {
             let query = js_trim(&id).to_string();
@@ -676,24 +656,17 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             let url = as_link(&query);
             let link = url.is_some();
             let fetch = match url {
-                Some(url) => Fetch::new(Method::Post, "bots/link-preview").body(json!({ "url": url })),
-                None => Fetch::new(Method::Get, "postings")
-                    .query("q", &query)
-                    .query("limit", POSTING_SEARCH_LIMIT)
-                    .whole(),
+                Some(url) => post_link_preview(&url),
+                None => search_postings(&query).whole(),
             };
             flow(Steps::new(vec![fetch], move |app, store, _, mut got| {
                 let _ = app.time_zone(store);
                 new_search_data(app, link, got.remove(0))
             }))
         }
-        "botNotifications" => flow(Steps::new(
-            vec![Fetch::new(Method::Get, "me/notifications")
-                .query("source", "bot")
-                .query("limit", NOTIFICATION_LIMIT)
-                .whole()],
-            |app, store, now, mut got| notifications_data(&local(app, store, now), got.remove(0)),
-        )),
+        "botNotifications" => flow(Steps::new(vec![get_notifications().whole()], |app, store, now, mut got| {
+            notifications_data(&local(app, store, now), got.remove(0))
+        })),
         "patchBot" => {
             let revision = number(args, 1).max(sync(app).revisions.get(&id).copied().unwrap_or_default());
             let mut body = json!({ "expectedRevision": revision });
@@ -705,54 +678,39 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 color if color.is_empty() => {}
                 color => body["color"] = json!(color),
             }
-            flow(Steps::new(
-                vec![Fetch::new(Method::Patch, bot_path(&id)).body(body)],
-                move |app, store, _, got| {
-                    let _ = app.time_zone(store);
-                    let got = &got[0];
-                    if let Ok(Some(bot)) = got {
-                        let revision = read::number(bot, "revision");
-                        sync(app).revisions.insert(id, revision);
-                    }
-                    Ok(reply_value(write_reply(got)))
-                },
-            ))
+            flow(Steps::new(vec![patch_bot(&id, body)], move |app, store, _, got| {
+                let _ = app.time_zone(store);
+                let got = &got[0];
+                if let Ok(Some(bot)) = got {
+                    let revision = read::number(bot, "revision");
+                    sync(app).revisions.insert(id, revision);
+                }
+                Ok(reply_value(write_reply(got)))
+            }))
         }
-        "deleteBot" => flow(write(Fetch::new(Method::Delete, bot_path(&id)))),
-        "markBotRead" => flow(write(Fetch::new(Method::Post, format!("{}/read", bot_path(&id))))),
-        "revokeSite" => flow(write(Fetch::new(
-            Method::Delete,
-            format!("{}/site-grants/{}", bot_path(&id), encode_uri_component(&text(args, 1))),
-        ))),
+        "deleteBot" => flow(write(delete_bot(&id))),
+        "markBotRead" => flow(write(post_bot_read(&id))),
+        "revokeSite" => flow(write(delete_site_grant(&id, &text(args, 1)))),
         "setScheduleEnabled" => {
             let enabled = args.get(2).and_then(Value::as_bool).unwrap_or_default();
-            flow(write(
-                Fetch::new(Method::Patch, format!("{}/schedules/{}", bot_path(&id), encode_uri_component(&text(args, 1)))).body(json!({ "enabled": enabled })),
-            ))
+            flow(write(patch_schedule_enabled(&id, &text(args, 1), enabled)))
         }
-        "deleteSchedule" => flow(write(Fetch::new(
-            Method::Delete,
-            format!("{}/schedules/{}", bot_path(&id), encode_uri_component(&text(args, 1))),
-        ))),
-        "readNotification" => flow(write(Fetch::new(Method::Post, "me/notifications/read").body(json!({ "ids": [id] })))),
+        "deleteSchedule" => flow(write(delete_schedule(&id, &text(args, 1)))),
+        "readNotification" => flow(write(post_notifications_read(json!([id])))),
         "readAllNotifications" => {
             let unread: Vec<String> = id.split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
             if unread.is_empty() {
                 return now_value(reply_value(ok_bot_reply()));
             }
-            flow(write(Fetch::new(Method::Post, "me/notifications/read").body(json!({ "ids": unread }))))
+            flow(write(post_notifications_read(json!(unread))))
         }
-        "createBot" => flow(Steps::new(vec![create_fetch(&id, &text(args, 1))], |app, store, _, got| {
+        "createBot" => flow(Steps::new(vec![post_bot(&id, &text(args, 1))], |app, store, _, got| {
             let _ = app.time_zone(store);
             Ok(create_reply(app, &got[0]).to_value())
         })),
         "createBotConsented" => {
             let opened = app.bots.form_opens;
-            let fetches = vec![
-                Fetch::new(Method::Put, "me/consents").body(json!({ "referenceData": true })).or_stop(),
-                Fetch::new(Method::Patch, "me/settings").body(json!({ "allowAiReadMyFiles": true })).or_stop(),
-                create_fetch(&id, &text(args, 1)),
-            ];
+            let fetches = vec![put_reference_consent().or_stop(), allow_read_files().or_stop(), post_bot(&id, &text(args, 1))];
             flow(Steps::new(fetches, move |app, store, _, got| {
                 let _ = app.time_zone(store);
                 if got.len() < 3 {
@@ -764,7 +722,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     .to_value());
                 }
                 let reply = create_reply(app, &got[2]);
-                if !reply.ok && reply.code != CONSENT_REQUIRED && opened == app.bots.form_opens {
+                if !reply.ok && reply.code != CONSENT_REQUIRED_CODE && opened == app.bots.form_opens {
                     app.bots.outcome = Some(reply.clone());
                 }
                 Ok(reply.to_value())
@@ -799,15 +757,12 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             };
             match schedule_body(&draft) {
                 None => now_value(refused(schedule_save_error(None))),
-                Some(body) => flow(Steps::new(
-                    vec![Fetch::new(Method::Post, format!("{}/schedules", bot_path(&id))).body(body)],
-                    move |_, _, _, got| {
-                        Ok(match &got[0] {
-                            Ok(_) => reply_value(ok_bot_reply()),
-                            Err(failure) => refused(schedule_save_error(Some(failure))),
-                        })
-                    },
-                )),
+                Some(body) => flow(Steps::new(vec![post_schedule(&id, body)], move |_, _, _, got| {
+                    Ok(match &got[0] {
+                        Ok(_) => reply_value(ok_bot_reply()),
+                        Err(failure) => refused(schedule_save_error(Some(failure))),
+                    })
+                })),
             }
         }
         _ => None,

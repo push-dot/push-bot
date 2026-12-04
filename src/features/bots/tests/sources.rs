@@ -4,7 +4,7 @@ use std::rc::Rc;
 use exact_runner::Value;
 use serde_json::json;
 
-use super::{shape, start};
+use crate::features::bots::{shape, start};
 use crate::infra::runtime::Start;
 use crate::infra::world::{signed_in, World};
 use crate::shapes::{self, ContractValue};
