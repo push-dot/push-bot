@@ -288,3 +288,15 @@ fn a_callers_own_headers_win_and_raw_bytes_or_an_app_file_go_as_they_are() {
 fn the_base_url_is_the_origin_and_the_api_path() {
     assert_eq!(base_url("https://api.test"), BASE);
 }
+
+#[test]
+fn an_empty_token_is_signed_out_so_it_sends_no_authorization_and_a_401_is_not_refreshed() {
+    let (result, sent) = drive(
+        Exchange::new(Method::Get, "bots", Options::default(), keys()),
+        Some(""),
+        |_| expired(),
+        Some("new"),
+    );
+    assert_eq!(header(&sent[0], "Authorization"), None);
+    assert_eq!((result.unwrap_err().status, sent.len()), (401, 1));
+}
