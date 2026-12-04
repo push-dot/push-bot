@@ -9,7 +9,7 @@
 | 날짜 | 2026-12-03 |
 | Xcode | 27.2 (27B52), iOS SDK 27.2 |
 | 시뮬레이터 | iPhone 17 Pro, iOS 26.5 런타임(이 맥에 있는 유일한 런타임). 27.x 런타임 없이 빌드·실행됐어요 |
-| Exact | `db0da02c7ebfe55fa6b6e2606b23f9a7aceff863` (`scripts/exact-checkout.ts` 고정 커밋) |
+| Exact | `db0da02c7ebfe55fa6b6e2606b23f9a7aceff863` (`.xtask/src/setup.rs` 고정 커밋) |
 | push-bot | `develop` `f519ea9` + 틴트 아이콘 수정(아래 "첫 빌드") |
 | 서버 | staging `https://push-be-staging.youngjoon568.workers.dev` |
 

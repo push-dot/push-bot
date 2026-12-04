@@ -2,8 +2,8 @@
   "name": "push-bot",
   "private": true,
   "scripts": {
-    "setup": "bun scripts/exact-checkout.ts setup",
-    "preinstall": "bun scripts/exact-checkout.ts check",
+    "setup": "bun run xtask setup",
+    "preinstall": "bun run xtask check",
     "types": "bun run xtask exact contract types app.contract -o app.contract.d.ts",
     "typecheck": "bun scripts/typecheck.ts",
     "lint": "biome check .",

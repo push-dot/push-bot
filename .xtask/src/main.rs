@@ -1,4 +1,4 @@
-use pb_xtask::{exact, lint, test, ts_zero};
+use pb_xtask::{exact, lint, setup, test, ts_zero};
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -30,9 +30,13 @@ fn main() -> ExitCode {
         }
         ["exact", rest @ ..] => exact::run(&root(), rest),
         ["test"] => test::run(&root()),
+        ["setup", rest @ ..] => setup::run_verb(&root(), &[&["setup"][..], rest].concat()),
+        [verb @ ("install" | "check" | "bump"), rest @ ..] => {
+            setup::run_verb(&root(), &[&[*verb][..], rest].concat())
+        }
         ["ts-zero", flags @ ..] => ts_zero::run(&root(), flags),
         _ => {
-            eprintln!("usage: xtask lint [late-children|settle] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test");
+            eprintln!("usage: xtask lint [late-children|settle] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test | setup|install|check|bump");
             ExitCode::from(2)
         }
     }

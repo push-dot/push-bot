@@ -3,7 +3,7 @@
 // Exits 1 when any step failed. The chat stream runs through Exact's `fetch` mapper in the app; here the same request
 // (sendRequest/followRequest) goes through plain fetch and its frames through domain/chat parseData.
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createAuthApi } from '../../data/api/auth'
 import { cancelRun, clearChat, fetchTranscript, findInChat, followRequest, sendRequest } from '../../data/api/chat'
 import type { ExactInit } from '../../data/api/client'
@@ -19,9 +19,11 @@ import { BILLING_COPY, PRODUCTS, planView } from '../../domain/billing'
 import { parseData, restoreTurns } from '../../domain/chat'
 import { DomainError } from '../../domain/errors'
 import { memoryStore } from '../../tests/fakes'
-import { requireCheckout } from '../exact-checkout'
 
-requireCheckout()
+if (!existsSync('.exact/checkout/packages/clipboard')) {
+  console.error('The Exact checkout is missing. Run `bun run setup`.')
+  process.exit(1)
+}
 
 const ORIGIN = process.env.PUSH_BOT_API_ORIGIN ?? 'http://127.0.0.1:8787'
 const PHONE = process.env.SMOKE_PHONE ?? `+8210${String(Date.now()).slice(-8)}`
