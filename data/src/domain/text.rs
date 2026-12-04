@@ -32,6 +32,26 @@ pub fn keep_hangul_words(text: &str) -> String {
     out
 }
 
+pub fn keep_parts_whole(parts: &[&str]) -> Vec<String> {
+    let whole: Vec<char> = keep_hangul_words(&parts.concat()).chars().collect();
+    let mut at = 0;
+    parts
+        .iter()
+        .map(|part| {
+            let mut out = String::new();
+            for c in part.chars() {
+                while whole.get(at) == Some(&WORD_JOINER) && c != WORD_JOINER {
+                    out.push(WORD_JOINER);
+                    at += 1;
+                }
+                out.push(whole[at]);
+                at += 1;
+            }
+            out
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -58,6 +78,15 @@ mod tests {
     fn text_joined_once_is_left_as_it_is() {
         let once = keep_hangul_words("공고 읽는 중");
         assert_eq!(keep_hangul_words(&once), once);
+    }
+
+    #[test]
+    fn runs_side_by_side_are_joined_across_their_edges_and_dropping_the_joiners_gives_the_text_back() {
+        let j = WORD_JOINER;
+        let parts = keep_parts_whole(&["토스", "가 ", "맞", "아요"]);
+        assert_eq!(parts, [format!("토{j}스"), format!("{j}가 "), "맞".into(), format!("{j}아{j}요")]);
+        assert_eq!(parts.concat(), keep_hangul_words("토스가 맞아요"));
+        assert_eq!(parts.concat().replace(j, ""), "토스가 맞아요");
     }
 
     #[test]
