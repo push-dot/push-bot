@@ -1,4 +1,4 @@
-use super::constants::TABLE_PREFIX;
+use crate::features::terms::constants::TABLE_PREFIX;
 
 #[derive(Debug, PartialEq)]
 pub struct TermsTable {

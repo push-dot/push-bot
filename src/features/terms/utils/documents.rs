@@ -2,8 +2,8 @@ use std::sync::OnceLock;
 
 use serde_json::Value as Json;
 
-use super::constants::{DOCUMENTS_JSON, OPERATOR_JSON};
-use crate::features::terms::{Business, LegalOperator};
+use super::subtitle::{Business, LegalOperator};
+use crate::features::terms::constants::{DOCUMENTS_JSON, OPERATOR_JSON};
 
 pub struct Document {
     pub kind: String,

@@ -22,6 +22,5 @@ pub mod quick_start;
 pub mod routing;
 pub mod session;
 pub mod settings;
-pub mod terms;
 pub mod text;
 pub mod time;

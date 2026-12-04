@@ -1,6 +1,6 @@
 mod constants;
-mod documents;
 mod sources;
+mod utils;
 
-pub use documents::{documents, operator, Document};
 pub use sources::terms_document;
+pub use utils::{documents, legal_subtitle, operator, structure, Business, Document, LegalOperator, Structure, TermsArticle, TermsBlock, TermsItem, TermsRow};

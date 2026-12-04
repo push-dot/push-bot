@@ -8,11 +8,11 @@ pub mod bots;
 pub mod chat;
 pub mod contract;
 pub mod domain;
+pub mod features;
 pub mod files;
 pub mod infra;
 pub mod materials;
 pub mod me;
-pub mod terms;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]
@@ -211,7 +211,7 @@ impl DataSource for PushBot {
 
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
         match source {
-            "termsDocument" => Ok(terms::terms_document(args)),
+            "termsDocument" => Ok(features::terms::terms_document(args)),
             _ => a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
         }
     }

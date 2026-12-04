@@ -1,4 +1,4 @@
-use super::constants::OPERATOR_DOCUMENTS;
+use crate::features::terms::constants::OPERATOR_DOCUMENTS;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Business {

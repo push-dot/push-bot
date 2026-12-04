@@ -1,5 +1,5 @@
-use super::constants::{ARTICLE_PREFIX, BULLET, BULLET_PREFIX};
 use super::table::table_of;
+use crate::features::terms::constants::{ARTICLE_PREFIX, BULLET, BULLET_PREFIX};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TermsItem {

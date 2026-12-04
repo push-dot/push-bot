@@ -21,6 +21,7 @@ use crate::domain::settings::{
     FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
 use crate::domain::text::encode_uri_component;
+use crate::features::terms::operator;
 use crate::infra::flow::{api, data_of, Flow, Got, Need, Next, Reply};
 use crate::infra::http::Method;
 use crate::infra::native::purchases;
@@ -28,7 +29,6 @@ use crate::infra::runtime::Start;
 use crate::infra::seq::Then;
 use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
-use crate::features::terms::operator;
 
 pub const SOURCES: [&str; 24] = [
     "meHome",
