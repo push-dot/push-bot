@@ -1,4 +1,4 @@
-use h3, b2, c1, radiusButtonIos, radiusCard from "../../theme/tokens.contract"
+use h3, b2, c1, radiusButtonIos, radiusCard from "../../src/theme/tokens.contract"
 use DocReply from "./doc-viewer.contract"
 
 shape DocName

@@ -1,4 +1,4 @@
-use h2, h3, b2, c1 from "../../theme/tokens.contract"
+use h2, h3, b2, c1 from "../../src/theme/tokens.contract"
 use Done from "./shapes.contract"
 
 component ConsentView

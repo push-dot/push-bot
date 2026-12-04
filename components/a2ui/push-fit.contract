@@ -1,6 +1,6 @@
 use A2uiFit, A2uiBar from "./shapes.contract"
 use A2uiPushButton, A2uiPushLink, A2uiCaption from "./parts.contract"
-use h1, b2 from "../../theme/tokens.contract"
+use h1, b2 from "../../src/theme/tokens.contract"
 
 component A2uiPushFit
   props

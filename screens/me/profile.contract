@@ -1,14 +1,9 @@
-use h2, c2 from "../../theme/tokens.contract"
-use h3 from "../../theme/tokens.contract"
-use b1 from "../../theme/tokens.contract"
-use b2 from "../../theme/tokens.contract"
-use c1 from "../../theme/tokens.contract"
-use radiusCard, radiusButtonSmIos from "../../theme/tokens.contract"
+use h2, c2, h3, b1, b2, c1, radiusCard, radiusButtonSmIos from "../../src/theme/tokens.contract"
 use MePage, MeGroup, MeTitle, MeNote, MeButton from "./parts.contract"
-use Chevron from "../../components/chevron.contract"
+use Chevron from "../../src/shared/components/chevron.contract"
 use Reply from "./shapes.contract"
 use SavedFile from "../../components/files/shapes.contract"
-use keepWords from "../../components/text.contract"
+use keepWords from "../../src/shared/components/text.contract"
 
 shape MeCareer
   role: string

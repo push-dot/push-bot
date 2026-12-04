@@ -8,6 +8,7 @@ workspace = "../.exact/shells"
 
 [lib]
 name = "push_bot_data"
+path = "lib.rs"
 crate-type = ["rlib"]
 
 [dependencies]

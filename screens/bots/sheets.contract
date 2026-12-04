@@ -1,7 +1,7 @@
-use h3, b1, b2, c1, segLabel, button, radiusButtonIos from "../../theme/tokens.contract"
-use Toast from "../../components/toast.contract"
+use h3, b1, b2, c1, segLabel, button, radiusButtonIos from "../../src/theme/tokens.contract"
+use Toast from "../../src/shared/components/toast.contract"
 use ProfileData, Reply, SchedulesData, SwatchView from "./shapes.contract"
-use keepWords from "../../components/text.contract"
+use keepWords from "../../src/shared/components/text.contract"
 
 fn hourName(h: number): string = h < 12 ? `오전 ${h == 0 ? 12 : h}시` : `오후 ${h == 12 ? 12 : h - 12}시`
 

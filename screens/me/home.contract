@@ -1,8 +1,4 @@
-use h2 from "../../theme/tokens.contract"
-use h1 from "../../theme/tokens.contract"
-use b1 from "../../theme/tokens.contract"
-use b2 from "../../theme/tokens.contract"
-use c1 from "../../theme/tokens.contract"
+use h2, h1, b1, b2, c1 from "../../src/theme/tokens.contract"
 use MeGroup, MeTitle, MeNote, MeRow, MePick from "./parts.contract"
 use MeOption, Reply from "./shapes.contract"
 

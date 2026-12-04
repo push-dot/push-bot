@@ -1,15 +1,7 @@
 use MeOption from "./shapes.contract"
-use h1 from "../../theme/tokens.contract"
-use h2 from "../../theme/tokens.contract"
-use h3 from "../../theme/tokens.contract"
-use b1 from "../../theme/tokens.contract"
-use b2 from "../../theme/tokens.contract"
-use c1 from "../../theme/tokens.contract"
-use c2 from "../../theme/tokens.contract"
-use radiusCard from "../../theme/tokens.contract"
-use button from "../../theme/tokens.contract"
-use Toast from "../../components/toast.contract"
-use Chevron from "../../components/chevron.contract"
+use h1, h2, h3, b1, b2, c1, c2, radiusCard, button from "../../src/theme/tokens.contract"
+use Toast from "../../src/shared/components/toast.contract"
+use Chevron from "../../src/shared/components/chevron.contract"
 
 component MePage
   props

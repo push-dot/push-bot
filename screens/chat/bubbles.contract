@@ -1,7 +1,7 @@
-use h3, b1, b2, c1, radiusButtonSmIos from "../../theme/tokens.contract"
+use h3, b1, b2, c1, radiusButtonSmIos from "../../src/theme/tokens.contract"
 use Line, Block, ChatRow from "./shapes.contract"
 use A2uiSurface from "../../components/a2ui/surface.contract"
-use keepWords from "../../components/text.contract"
+use keepWords from "../../src/shared/components/text.contract"
 
 keyframes bubbleIn
   0% opacity=0 translate="0px 18px" scale=0.94

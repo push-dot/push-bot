@@ -1,6 +1,6 @@
 use A2uiChoice, A2uiOption from "./shapes.contract"
 use A2uiPushButton, A2uiPushLink, A2uiTitle, A2uiCaption from "./parts.contract"
-use b1, b2, c1, c2, radiusSm from "../../theme/tokens.contract"
+use b1, b2, c1, c2, radiusSm from "../../src/theme/tokens.contract"
 
 component A2uiPushChoice
   props

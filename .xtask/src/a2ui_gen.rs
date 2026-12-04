@@ -14,7 +14,7 @@ pub fn run(root: &Path, write: bool) -> ExitCode {
     let mut cargo = Command::new("cargo");
     cargo
         .args(["test", "--lib", "domain::a2ui::tests::gen"])
-        .current_dir(root.join("data"))
+        .current_dir(root.join("src"))
         .env_clear()
         .envs(&env);
     if write {

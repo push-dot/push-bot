@@ -1,6 +1,6 @@
 use A2uiFrame, A2uiEffect, A2uiEdit, A2uiView from "./shapes.contract"
 use A2uiSurface from "./surface.contract"
-use c1 from "../../theme/tokens.contract"
+use c1 from "../../src/theme/tokens.contract"
 
 shape A2uiPatched
   messages: string

@@ -1,7 +1,7 @@
-use h3, b1, b2, c1, c2 from "../../theme/tokens.contract"
+use h3, b1, b2, c1, c2 from "../../src/theme/tokens.contract"
 use NotificationsData, Reply from "./shapes.contract"
-use EmptyArea from "../../components/empty-area.contract"
-use keepWords from "../../components/text.contract"
+use EmptyArea from "../../src/shared/components/empty_area.contract"
+use keepWords from "../../src/shared/components/text.contract"
 
 keyframes breathe
   50% opacity=0.4

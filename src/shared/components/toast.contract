@@ -1,4 +1,4 @@
-use b2 from "../theme/tokens.contract"
+use b2 from "../../theme/tokens.contract"
 
 keyframes toastIn
   from opacity=0 translate="0px -24px"

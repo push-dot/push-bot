@@ -1,6 +1,6 @@
 use A2uiDocument from "./shapes.contract"
 use A2uiPushButton, A2uiTitle, A2uiCaption from "./parts.contract"
-use b2, radiusSm from "../../theme/tokens.contract"
+use b2, radiusSm from "../../src/theme/tokens.contract"
 
 component A2uiPushDocument
   props

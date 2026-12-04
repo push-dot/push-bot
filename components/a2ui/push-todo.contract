@@ -1,6 +1,6 @@
 use A2uiTodoItem from "./shapes.contract"
 use A2uiTitle from "./parts.contract"
-use b2 from "../../theme/tokens.contract"
+use b2 from "../../src/theme/tokens.contract"
 
 keyframes a2uiPulse
   50% opacity=0.35

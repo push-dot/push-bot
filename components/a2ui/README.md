@@ -56,7 +56,7 @@ for c in row.card key=row.id
 | 파일 | 하는 일 |
 |---|---|
 | `surface.contract` | `A2uiSurface`: 누름을 `answered`·`edit`·`local` 로 나눠요 |
-| `levels.contract` | `A2uiLevel1`…`A2uiLevel4`. `bun run xtask a2ui-gen`(`data/src/domain/a2ui/tests/gen.rs`)이 만들어요 |
+| `levels.contract` | `A2uiLevel1`…`A2uiLevel4`. `bun run xtask a2ui-gen`(`src/domain/a2ui/tests/gen.rs`)이 만들어요 |
 | `box.contract` | 컨테이너(Row, Column, List, Card, Button, Tabs, Modal) |
 | `leaf.contract` | 자식이 없는 노드를 종류별 컴포넌트로 보내요 |
 | `basic.contract` | 기본 카탈로그: Text, Image, Icon, Video, AudioPlayer, Divider, TextField, DateTimeInput, CheckBox, ChoicePicker, Slider, 그리고 지원하지 않는 카드 대체 뷰 |

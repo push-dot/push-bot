@@ -1,4 +1,4 @@
-use h2, h3, b2, c1, c2, radiusXs from "../../theme/tokens.contract"
+use h2, h3, b2, c1, c2, radiusXs from "../../src/theme/tokens.contract"
 use ReviewRow, ReviewPage from "./shapes.contract"
 
 fn partColor(sign: string, strong: bool): string = strong ? "push.acText" : sign == "-" ? "push.t3" : "push.t1"

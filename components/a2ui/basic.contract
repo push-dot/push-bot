@@ -1,5 +1,5 @@
 use A2uiTextView, A2uiMedia, A2uiField, A2uiCheck, A2uiPicker, A2uiSlider, A2uiUnsupported from "./shapes.contract"
-use h3, b2, c1, radiusSm, radiusPill from "../../theme/tokens.contract"
+use h3, b2, c1, radiusSm, radiusPill from "../../src/theme/tokens.contract"
 
 component A2uiText
   props

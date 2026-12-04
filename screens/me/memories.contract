@@ -1,10 +1,7 @@
-use b1 from "../../theme/tokens.contract"
-use c1 from "../../theme/tokens.contract"
-use c2 from "../../theme/tokens.contract"
-use radiusCard from "../../theme/tokens.contract"
+use b1, c1, c2, radiusCard from "../../src/theme/tokens.contract"
 use MePage, MeGroup, MeNote, MeButton from "./parts.contract"
 use Reply from "./shapes.contract"
-use keepWords from "../../components/text.contract"
+use keepWords from "../../src/shared/components/text.contract"
 
 shape MeMemory
   id: string

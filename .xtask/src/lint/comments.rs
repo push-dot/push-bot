@@ -7,9 +7,9 @@ use crate::walk::files_under;
 const EXACT_ACCEPT: &str = "// exact-accept ";
 
 const GENERATED_HEADERS: &[(&str, &str)] = &[
-    ("theme/tokens.contract", "// Generated from push-fe "),
+    ("src/theme/tokens.contract", "// Generated from push-fe "),
     (
-        "theme/tokens.contract",
+        "src/theme/tokens.contract",
         "// Do not edit. Run `bun run xtask sync tokens",
     ),
     (
@@ -237,7 +237,7 @@ mod tests {
     #[test]
     fn generated_header_is_allowed_only_in_its_file() {
         let head = "// Generated from push-fe x at y by xtask sync tokens.\n";
-        assert!(offences("theme/tokens.contract", head).is_empty());
+        assert!(offences("src/theme/tokens.contract", head).is_empty());
         assert_eq!(offences("screens/a.contract", head).len(), 1);
     }
 
