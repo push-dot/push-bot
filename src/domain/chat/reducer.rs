@@ -5,8 +5,8 @@ use super::resume::{close_link, IDLE};
 use super::types::{
     date_ms, Awaiting, ChatAction, ChatItem, ChatState, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolFrame, ToolItem, ToolState,
 };
-use crate::features::a2ui::with_model;
 use crate::domain::number::js_round;
+use crate::features::a2ui::with_model;
 
 pub fn empty_chat() -> ChatState {
     ChatState {

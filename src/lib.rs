@@ -1,6 +1,5 @@
 #![forbid(unsafe_code)]
 
-pub mod a2ui;
 pub mod app;
 pub mod auth;
 pub mod chat;
@@ -210,7 +209,7 @@ impl DataSource for PushBot {
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
         match source {
             "termsDocument" => Ok(features::terms::terms_document(args)),
-            _ => a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
+            _ => features::a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
         }
     }
 

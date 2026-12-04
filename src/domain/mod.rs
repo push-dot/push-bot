@@ -1,4 +1,3 @@
-pub mod a2ui;
 pub mod access;
 pub mod bot_access;
 pub mod chat;

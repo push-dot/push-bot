@@ -31,7 +31,7 @@ fn every_a2ui_source_answers_as_the_typescript_one_did() {
     for call in calls {
         let (name, source) = (call["name"].as_str().unwrap(), call["source"].as_str().unwrap());
         let args: Vec<Value> = call["args"].as_array().unwrap().iter().map(arg).collect();
-        let answer = super::answer(source, &args)
+        let answer = crate::features::a2ui::answer(source, &args)
             .expect("an a2ui source")
             .unwrap_or_else(|e| panic!("{name}: {e:?}"));
         let (got, want) = (shape_json(&source_result(source), &answer), call["answer"].clone());

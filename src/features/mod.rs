@@ -1,3 +1,4 @@
+pub mod a2ui;
 pub mod applications;
 pub mod billing;
 pub mod bots;

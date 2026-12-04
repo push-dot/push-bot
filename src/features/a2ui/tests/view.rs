@@ -4,11 +4,11 @@ use serde_json::{json, Value as Json};
 
 use super::fixtures::{card, card_of_frame, fixture_names, raw_fixture};
 use crate::contract::A2uiVersion;
+use crate::domain::constants::WORD_JOINER;
+use crate::domain::text::keep_hangul_words;
 use crate::features::a2ui::{
     apply_edits, ignore_press, surface_view, with_model, CardInput, ChoiceView, EditKind, ModelEdit, NodeView, OptionView, PressKind, PressView, ViewInput,
 };
-use crate::domain::constants::WORD_JOINER;
-use crate::domain::text::keep_hangul_words;
 
 const V091: A2uiVersion = A2uiVersion::V091;
 

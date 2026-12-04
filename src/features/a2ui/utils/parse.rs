@@ -2,12 +2,12 @@ use std::collections::HashMap;
 
 use serde_json::{Map, Value as Json};
 
-use super::constants::ROOT_ID;
 use super::model::write_pointer;
 use super::read::{js_string, number, optional, string, Read};
 use super::registry::{parse_kind, BuildContext, CATALOG};
-use super::types::{Node, NodeKind, Surface};
 use crate::contract::{A2uiKind, A2uiVersion};
+use crate::features::a2ui::constants::ROOT_ID;
+use crate::features::a2ui::types::{Node, NodeKind, Surface};
 
 const MESSAGE_KEYS: [&str; 3] = ["createSurface", "updateComponents", "updateDataModel"];
 

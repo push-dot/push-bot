@@ -2,13 +2,13 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value as Json};
 
-use super::constants::{ALIGN, HEADING_TEXT_ID, JUSTIFY};
 use super::read::{boolean, fail, flag, list, number, one_of, opt_string, optional, raw, string, strings, with_default, InvalidProp, Read};
-use super::types::{
+use crate::contract::A2uiResultActionId;
+use crate::features::a2ui::constants::{ALIGN, HEADING_TEXT_ID, JUSTIFY};
+use crate::features::a2ui::types::{
     ButtonAction, ChoiceOption, ChoiceQuestion, ChoiceSecondary, ChoiceSubmit, DiffLine, DocumentAction, Dyn, FitItem, Node, NodeKind, PickerOption, PlanRow,
     PushChoice, PushDiff, PushDocument, PushFit, PushJobCard, PushPlan, Selection, Tab, TodoItem,
 };
-use crate::contract::A2uiResultActionId;
 
 pub const CATALOG: [&str; 25] = [
     "Text",

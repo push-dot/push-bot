@@ -1,6 +1,6 @@
 use serde_json::{Map, Value as Json};
 
-use super::types::{Dyn, Selection, TodoItem};
+use crate::features::a2ui::types::{Dyn, Selection, TodoItem};
 
 fn tokens_of(pointer: &str) -> Vec<String> {
     let all: Vec<&str> = pointer.split('/').skip(1).collect();

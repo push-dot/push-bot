@@ -4,16 +4,16 @@ use serde_json::{json, Value as Json};
 use url::Url;
 
 use super::answer::{can_submit, choice_state, respond, selection_path, submit_label, ChoiceInput, ChoiceOutcome};
-use super::constants::{
-    CONTAINER_TYPES, DISTRIBUTED, FIT_EXAMPLES, ICONS, LOCAL_NAMES, LOCAL_PATH, MAX_DEPTH, MEDIA_ORIGINS, MINUS_SIGN, MISSING_PREFIX, UNKNOWN_ICON,
-};
 use super::local_action::{local_effect, LocalAction, LocalContext, LocalEffect};
 use super::model::{path_of, read_pointer, resolve_boolean, resolve_json, resolve_string, resolve_todo_items, write_pointer};
 use super::parse::parse_frame;
-use super::types::{ButtonAction, ChoiceOption, DiffLine, Dyn, Node, NodeKind, PushChoice, Surface};
 use crate::contract::{A2uiAnswerContext, A2uiResultActionId};
 use crate::domain::number::{js_number, to_fixed};
 use crate::domain::text::keep_hangul_words;
+use crate::features::a2ui::constants::{
+    CONTAINER_TYPES, DISTRIBUTED, FIT_EXAMPLES, ICONS, LOCAL_NAMES, LOCAL_PATH, MAX_DEPTH, MEDIA_ORIGINS, MINUS_SIGN, MISSING_PREFIX, UNKNOWN_ICON,
+};
+use crate::features::a2ui::types::{ButtonAction, ChoiceOption, DiffLine, Dyn, Node, NodeKind, PushChoice, Surface};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditKind {

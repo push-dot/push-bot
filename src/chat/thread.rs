@@ -6,12 +6,12 @@ use super::owned::ChatFlow;
 use super::session::{error_of, stop_copy, Outgoing, Pick};
 use super::wire::transcript;
 use crate::app::App;
-use crate::features::a2ui::{answer_body, approval_path};
 use crate::domain::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
 };
 use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::domain::text::encode_uri_component;
+use crate::features::a2ui::{answer_body, approval_path};
 use crate::features::files::{upload_failure_kind, UploadFailure};
 use crate::infra::constants::{ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE};
 use crate::infra::flow::{data_of, Got, Need, Next, Reply};
