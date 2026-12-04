@@ -159,3 +159,120 @@ pub struct MaterialDetail {
     pub material: Material,
     pub used_by: Vec<BotRef>,
 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Attachment {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TurnUser {
+    pub message_id: String,
+    pub text: String,
+    pub attachments: Vec<Attachment>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TurnAssistant {
+    pub message_id: String,
+    pub text: String,
+    pub sources: Vec<Attachment>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Turn {
+    pub id: String,
+    pub status: String,
+    pub created_at: String,
+    pub user: Option<TurnUser>,
+    pub answer: Option<serde_json::Value>,
+    pub events: Vec<serde_json::Value>,
+    pub assistant: Option<TurnAssistant>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Live {
+    pub turn_id: String,
+    pub last_seq: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum BotActivity {
+    Queued {
+        since: String,
+        ahead: f64,
+    },
+    Thinking {
+        since: String,
+        label: Option<String>,
+    },
+    Working {
+        since: String,
+        label: String,
+    },
+    Waiting {
+        since: String,
+        waiting_for: String,
+        card_id: String,
+        card_title: String,
+        expires_at: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BotOutcome {
+    pub kind: String,
+    pub at: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LastMessage {
+    pub preview: String,
+    pub at: String,
+    pub from_bot: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bot {
+    pub id: String,
+    pub kind: BotKind,
+    pub display_name: String,
+    pub company_name: String,
+    pub color: Option<BotColor>,
+    pub posting_id: Option<String>,
+    pub notifications_muted: bool,
+    pub revision: f64,
+    pub created_at: String,
+    pub last_activity_at: String,
+    pub last_message: Option<LastMessage>,
+    pub unread: bool,
+    pub activity: Option<BotActivity>,
+    pub outcome: Option<BotOutcome>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BotPosting {
+    pub id: String,
+    pub title: String,
+    pub deadline: Option<String>,
+    pub closed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AllowedSite {
+    pub id: String,
+    pub host: String,
+    pub allowed_at: String,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BotDetail {
+    pub bot: Bot,
+    pub posting: Option<BotPosting>,
+    pub fit: Option<f64>,
+    pub material_count: Option<f64>,
+    pub allowed_sites: Option<Vec<AllowedSite>>,
+}

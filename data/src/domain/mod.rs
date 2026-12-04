@@ -1,5 +1,7 @@
 pub mod a2ui;
 pub mod applications;
+pub mod bots;
+pub mod chat;
 pub mod constants;
 pub mod docs;
 pub mod errors;
