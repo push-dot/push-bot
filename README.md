@@ -40,7 +40,7 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 
 | Rust 모듈 | 하는 일 | 모르는 것 |
 |---|---|---|
-| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 서류 보기 `docs/`, 파일 올리기·공유 `files/`, 설정 문구 `settings/`, 파일 이름 규칙 `names.rs`, Bot 카드 `a2ui/`(프레임 파싱·답·로컬 동작·뷰), 대화 `chat/`(스트림 프레임, reducer, 이어받기, 기록 복원, 답 글 나누기, 찾기 표시, 리뷰 시트, thread 뷰), Bot 색 `bots/palette.rs` | `infra`, Exact 요청 |
+| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 서류 보기 `docs/`, 파일 올리기·공유 `files/`, 설정 문구 `settings/`, 파일 이름 규칙 `names.rs`, Bot 카드 `a2ui/`(프레임 파싱·답·로컬 동작·뷰), 대화 `chat/`(스트림 프레임, reducer, 이어받기, 기록 복원, 답 글 나누기, 찾기 표시, 리뷰 시트, thread 뷰), Bot 목록·만들기·프로필·먼저 보여 주기 `bots/` | `infra`, Exact 요청 |
 | `contract/` | push-be 계약 타입(`data/api/contract` 의 Rust 판). domain 과 기능 모듈이 함께 읽어요 | domain 규칙, I/O |
 | `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` 요청 조립(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, `A2UI-Version`), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
 | `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`) | 다른 기능 |
