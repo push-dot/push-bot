@@ -90,6 +90,14 @@ impl Runtime {
                 running.held = None;
                 Ok(Some(Answer::Later(Request { fetch: Some(id), ..request })))
             }
+            Want::Stream(request) => {
+                running.held = None;
+                Ok(Some(Answer::stream(Request { fetch: Some(id), ..request })))
+            }
+            Want::Emit(reply) => {
+                let source = running.source.clone();
+                shape(&source, reply).map(|v| Some(Answer::Now(v)))
+            }
             Want::Many(mut requests) => {
                 running.held = None;
                 let first = requests.remove(0);
@@ -129,11 +137,12 @@ impl Runtime {
         shape: impl Fn(&str, Reply) -> Result<Value, DataError>,
     ) -> Result<Option<Answer>, DataError> {
         let owner = |r: &Running| r.target == target && fetch.map_or(r.held.is_some(), |f| r.task.owns(f));
-        let found = self
-            .running
-            .iter_mut()
-            .position(|r| owner(r))
-            .or_else(|| fetch.is_none().then(|| self.running.iter().position(|r| r.target == target)).flatten());
+        let found = self.running.iter_mut().position(|r| owner(r)).or_else(|| {
+            fetch
+                .is_none()
+                .then(|| self.running.iter().position(|r| r.target == target && !r.task.streaming()))
+                .flatten()
+        });
         let Some(running) = found.map(|at| &mut self.running[at]) else {
             return Err(DataError::Unavailable("no call in flight".into()));
         };

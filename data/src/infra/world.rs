@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use exact_runner::{Outcome, Request, Store};
 use serde_json::{json, Value};
@@ -26,6 +26,7 @@ pub enum Lane {
 #[derive(Clone)]
 enum Work {
     Http(Request),
+    Stream(Request),
     Hold,
     Again,
 }
@@ -51,6 +52,8 @@ pub struct World {
     tasks: Vec<Option<Task>>,
     sent: Vec<(u64, Work, Option<usize>)>,
     pub done: BTreeMap<u64, Reply>,
+    pub emitted: BTreeMap<u64, Vec<Reply>>,
+    streams: BTreeMap<u64, VecDeque<Outcome>>,
 }
 
 pub fn no_store(request: &Request) -> Option<Outcome> {
@@ -105,6 +108,8 @@ impl World {
             lane: Lane::Free,
             sent: vec![],
             done: BTreeMap::new(),
+            emitted: BTreeMap::new(),
+            streams: BTreeMap::new(),
         }
     }
 
@@ -136,6 +141,16 @@ impl World {
     fn want(&mut self, id: u64, want: Want) {
         match want {
             Want::Send(request) => self.sent.push((id, Work::Http(request), None)),
+            Want::Stream(request) => {
+                self.calls.push(Call {
+                    method: request.method.clone(),
+                    path: request.url.replace(BASE, ""),
+                    headers: request.headers.clone(),
+                    body: body_of(&request),
+                });
+                self.sent.push((id, Work::Stream(request), Some(self.calls.len() - 1)));
+            }
+            Want::Emit(reply) => self.emitted.entry(id).or_default().push(reply),
             Want::Many(requests) => self.sent.extend(requests.into_iter().map(|r| (id, Work::Http(r), None))),
             Want::Pending | Want::Hold => {}
             Want::Done(reply) => {
@@ -186,6 +201,14 @@ impl World {
         self.sent.retain(|(t, _, _)| *t != id);
     }
 
+    pub fn deliver(&mut self, id: u64, outcome: Outcome) {
+        self.streams.entry(id).or_default().push_back(outcome);
+    }
+
+    pub fn streaming(&self, id: u64) -> bool {
+        self.sent.iter().any(|(t, w, _)| *t == id && matches!(w, Work::Stream(_)))
+    }
+
     fn release(&mut self, id: u64, renewed: bool) {
         if let Some(task) = self.tasks[id as usize].as_mut() {
             task.release(renewed);
@@ -196,6 +219,7 @@ impl World {
         let (id, work, seen) = self.sent[i].clone();
         match work {
             Work::Hold => None,
+            Work::Stream(_) => self.streams.get_mut(&id).and_then(VecDeque::pop_front),
             Work::Again => Some(exact_runner::Dispatch::again_outcome()),
             Work::Http(request) if request.storage.is_some() => Some(self.storage(&request)),
             Work::Http(request) if request.url == exact_runner::NATIVE_URL => (self.native)(&request),
@@ -225,7 +249,7 @@ impl World {
     }
 
     fn in_lane(work: &Work) -> bool {
-        !matches!(work, Work::Http(r) if r.http != exact_runner::HttpScheduling::Ordered)
+        !matches!(work, Work::Stream(_)) && !matches!(work, Work::Http(r) if r.http != exact_runner::HttpScheduling::Ordered)
     }
 
     fn open(&self) -> Vec<usize> {
@@ -256,10 +280,12 @@ impl World {
                 }
                 Some(outcome) => {
                     let fetch = match &work {
-                        Work::Http(request) => request.fetch,
+                        Work::Http(request) | Work::Stream(request) => request.fetch,
                         _ => None,
                     };
-                    self.sent.remove(i);
+                    if !(matches!(work, Work::Stream(_)) && matches!(outcome, Outcome::Message(_))) {
+                        self.sent.remove(i);
+                    }
                     let mut others = crate::auth::refresher::Landed::default();
                     self.with(id, |task, app, store, now| {
                         let (want, landed) = task.landed_fetch(app, store, now, fetch, outcome);

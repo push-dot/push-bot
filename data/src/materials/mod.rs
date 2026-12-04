@@ -14,7 +14,7 @@ mod sources;
 mod stage;
 #[cfg(test)]
 mod tests;
-mod wire;
+pub(crate) mod wire;
 
 use exact_runner::Value;
 

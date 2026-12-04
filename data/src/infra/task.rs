@@ -15,6 +15,8 @@ use crate::domain::errors::ApiFailure;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Want {
     Send(Request),
+    Stream(Request),
+    Emit(Reply),
     Many(Vec<Request>),
     Pending,
     Hold,
@@ -54,6 +56,10 @@ enum Wait {
     Storage,
     Expo,
     Native,
+    Stream,
+    Token(u64),
+    TokenJoin,
+    TokenJoined,
     Hold(Need, f64),
     All(Vec<Slot>),
 }
@@ -119,8 +125,17 @@ impl Task {
             rest.results[rest.current] = Some(result.clone());
             return self.retry(app, store, now);
         }
+        let streaming = matches!(got, Got::Message(_));
         match self.flow.step(app, store, now, got) {
-            Next::Done(reply) => Want::Done(reply),
+            Next::Emit(reply) | Next::Done(reply) if streaming => {
+                self.wait = Wait::Stream;
+                Want::Emit(reply)
+            }
+            Next::Need(_) if streaming => {
+                self.wait = Wait::Stream;
+                Want::Emit(Reply::Answer(Err(crate::domain::errors::malformed_failure(0))))
+            }
+            Next::Emit(reply) | Next::Done(reply) => Want::Done(reply),
             Next::Need(need) => self.need(app, store, now, need),
         }
     }
@@ -167,6 +182,21 @@ impl Task {
                 self.wait = Wait::Native;
                 Want::Send(request)
             }
+            Need::Stream(request) => {
+                self.wait = Wait::Stream;
+                Want::Stream(request)
+            }
+            Need::Token(renew) => match app.auth.refresher.fresh(store, &app.auth.sessions, &app.auth.base, now, renew, self.id) {
+                Ask::Now(_) => self.resume(app, store, now, Got::Access(access_token(store))),
+                Ask::Start(flight, request) => {
+                    self.wait = Wait::Token(flight);
+                    Want::Send(request)
+                }
+                Ask::Wait => {
+                    self.wait = Wait::TokenJoin;
+                    Want::Hold
+                }
+            },
             Need::ExpoToken(subscription) => match expo::request(&subscription, &app.expo) {
                 Ok(request) => {
                     self.wait = Wait::Expo;
@@ -209,6 +239,10 @@ impl Task {
                 }
             },
         }
+    }
+
+    pub fn streaming(&self) -> bool {
+        matches!(self.wait, Wait::Stream)
     }
 
     pub fn owns(&self, fetch: u64) -> bool {
@@ -291,6 +325,18 @@ impl Task {
             Wait::Storage => (self.resume(app, store, now, Got::Storage(storage::response(outcome))), Landed::default()),
             Wait::Expo => (self.resume(app, store, now, Got::Token(expo::token_of(outcome))), Landed::default()),
             Wait::Native => (self.resume(app, store, now, Got::Native(outcome)), Landed::default()),
+            Wait::Stream => match outcome {
+                Outcome::Message(message) => (self.resume(app, store, now, Got::Message(message)), Landed::default()),
+                end => (self.resume(app, store, now, Got::Ended(end)), Landed::default()),
+            },
+            Wait::Token(flight) => {
+                let landed = app.auth.refresher.landed(store, &mut app.auth.sessions, flight, outcome, now);
+                let others = Landed {
+                    renewed: landed.renewed,
+                    waiters: landed.waiters.into_iter().filter(|w| *w != self.id).collect(),
+                };
+                (self.resume(app, store, now, Got::Access(access_token(store))), others)
+            }
             wait => {
                 self.wait = wait;
                 (Want::Hold, Landed::default())
@@ -301,6 +347,7 @@ impl Task {
     pub fn release(&mut self, renewed: bool) {
         self.wait = match std::mem::replace(&mut self.wait, Wait::Idle) {
             Wait::Join(exchange) => Wait::Joined(exchange, renewed),
+            Wait::TokenJoin => Wait::TokenJoined,
             Wait::Hold(Need::Freeze, _) => Wait::Hold(Need::Freeze, f64::NEG_INFINITY),
             wait => wait,
         };
@@ -308,7 +355,7 @@ impl Task {
 
     pub fn ready(&self, app: &App, now: f64) -> bool {
         match &self.wait {
-            Wait::Joined(..) => true,
+            Wait::Joined(..) | Wait::TokenJoined => true,
             Wait::Hold(Need::Turn(id), _) => app.auth.push.turn(*id),
             Wait::Hold(Need::Await(run), _) => app.me.purchases.finished(*run),
             Wait::Hold(Need::Drained(before), until) => app.auth.push.drained(*before) || now >= *until,
@@ -326,6 +373,7 @@ impl Task {
                 let step = exchange.refreshed(&app.auth.base, renewed, access_token(store).as_deref());
                 self.exchanged(app, store, now, exchange, step)
             }
+            Wait::TokenJoined => self.resume(app, store, now, Got::Access(access_token(store))),
             _ => self.resume(app, store, now, Got::Settled),
         }
     }
@@ -335,14 +383,17 @@ impl Task {
     }
 
     pub fn holding(&self) -> bool {
-        matches!(self.wait, Wait::Hold(..) | Wait::Join(_) | Wait::Joined(..))
+        matches!(
+            self.wait,
+            Wait::Hold(..) | Wait::Join(_) | Wait::Joined(..) | Wait::TokenJoin | Wait::TokenJoined
+        )
     }
 
     pub fn cancel(&mut self, app: &mut App) -> Vec<u64> {
         self.flow.cancel(app);
         match std::mem::replace(&mut self.wait, Wait::Idle) {
-            Wait::Flight(flight, _) => app.auth.refresher.abandon(flight, self.id),
-            Wait::Join(_) | Wait::Hold(Need::Freeze, _) => {
+            Wait::Flight(flight, _) | Wait::Token(flight) => app.auth.refresher.abandon(flight, self.id),
+            Wait::Join(_) | Wait::TokenJoin | Wait::Hold(Need::Freeze, _) => {
                 app.auth.refresher.leave(self.id);
                 vec![]
             }

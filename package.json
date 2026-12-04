@@ -10,7 +10,7 @@
     "lint:fix": "biome check --write .",
     "test": "bun test",
     "test:rust": "bun scripts/cargo-test.ts",
-    "check": "bun run types && bun run typecheck && bun run lint && bun scripts/check-late-children.ts && bun run test && bun run test:rust",
+    "check": "bun run types && bun run typecheck && bun run lint && bun scripts/check-late-children.ts && bun scripts/ts-zero.ts && bun run test && bun run test:rust",
     "contract:sync": "bun scripts/sync-contract.ts",
     "tokens:sync": "bun scripts/sync-tokens.ts",
     "parity": "bun scripts/parity/run.ts",

@@ -1,9 +1,7 @@
 // data/runtime.ts reads PUSH_BOT_API_ORIGIN with no default, so Exact refuses to build without one. A development
 // build run through scripts/exact.ts gets staging; a release build must name its server.
-import { PUSH_BE_ORIGINS } from '../../domain/constants'
-
 const NAME = 'PUSH_BOT_API_ORIGIN'
-export const STAGING_ORIGIN = PUSH_BE_ORIGINS.staging
+export const STAGING_ORIGIN = 'https://push-be-staging.youngjoon568.workers.dev'
 
 // Exact's verbs and flags that build or publish with production trust (docs/reference.md, "Every production Apple build";
 // scripts/agent-build.mjs counts `--appstore` too). `share` archives a tester's build, so it keeps staging.
