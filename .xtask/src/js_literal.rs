@@ -32,12 +32,18 @@ impl Value {
     }
 }
 
+fn hex_value(digits: &str) -> Option<u32> {
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    u32::from_str_radix(digits, 16).ok()
+}
+
 fn hex(chars: &mut std::str::CharIndices, n: usize) -> Result<char, String> {
     let digits: String = (0..n)
         .filter_map(|_| chars.next().map(|(_, c)| c))
         .collect();
-    u32::from_str_radix(&digits, 16)
-        .ok()
+    hex_value(&digits)
         .filter(|_| digits.len() == n)
         .and_then(char::from_u32)
         .ok_or_else(|| format!("bad escape \\x{digits}"))
@@ -51,13 +57,12 @@ fn unicode(chars: &mut std::str::CharIndices) -> Result<u32, String> {
             .map(|(_, c)| c)
             .take_while(|c| *c != '}')
             .collect();
-        return u32::from_str_radix(&digits, 16).map_err(|_| format!("bad escape \\u{{{digits}}}"));
+        return hex_value(&digits).ok_or_else(|| format!("bad escape \\u{{{digits}}}"));
     }
     let digits: String = (0..4)
         .filter_map(|_| chars.next().map(|(_, c)| c))
         .collect();
-    u32::from_str_radix(&digits, 16)
-        .ok()
+    hex_value(&digits)
         .filter(|_| digits.len() == 4)
         .ok_or_else(|| format!("bad escape \\u{digits}"))
 }
@@ -138,7 +143,11 @@ impl Cursor<'_> {
                     'b' => out.push('\u{8}'),
                     'f' => out.push('\u{c}'),
                     'v' => out.push('\u{b}'),
-                    '0' => out.push('\0'),
+                    '0' if !chars.as_str().starts_with(|d: char| d.is_ascii_digit()) => {
+                        out.push('\0')
+                    }
+                    '8' | '9' => out.push(next),
+                    '0'..='7' => return Err("an octal escape in a string".into()),
                     'x' => out.push(hex(&mut chars, 2)?),
                     'u' => {
                         let mut unit = unicode(&mut chars)?;
@@ -146,15 +155,23 @@ impl Cursor<'_> {
                             chars.next();
                             chars.next();
                             let low = unicode(&mut chars)?;
-                            unit = 0x10000
-                                + ((unit - 0xD800) << 10)
-                                + (low.wrapping_sub(0xDC00) & 0x3ff);
+                            if !(0xDC00..0xE000).contains(&low) {
+                                return Err("a high surrogate without a low one".into());
+                            }
+                            unit = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
                         }
                         out.push(char::from_u32(unit).ok_or("a lone surrogate in a string")?);
                     }
-                    '\n' => {}
+                    '\r' => {
+                        if chars.as_str().starts_with('\n') {
+                            chars.next();
+                        }
+                    }
+                    '\n' | '\u{2028}' | '\u{2029}' => {}
                     other => out.push(other),
                 }
+            } else if c == '\n' || c == '\r' {
+                return Err("a line break inside a string".into());
             } else {
                 out.push(c);
             }
@@ -279,6 +296,23 @@ mod tests {
         let got = exports(src).unwrap();
         assert_eq!(got[0].1.get("f").unwrap().str(), Some("FA😀😀\0\u{8}"));
         assert!(exports("export const a = { f: '\\uD83D' }").is_err());
+        for bad in [
+            "'\\uD83D\\u0041'",
+            "'\\u+041'",
+            "'\\x+4'",
+            "'\\u{+41}'",
+            "'\\1'",
+            "'\\07'",
+            "'a\nb'",
+            "'\\uDC00'",
+        ] {
+            assert!(
+                exports(&format!("export const a = {{ f: {bad} }}")).is_err(),
+                "{bad}"
+            );
+        }
+        let continued = exports("export const a = { f: 'x\\\r\ny\\\nz' }").unwrap();
+        assert_eq!(continued[0].1.get("f").unwrap().str(), Some("xyz"));
     }
 
     #[test]

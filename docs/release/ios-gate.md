@@ -48,14 +48,14 @@ Push 앱의 틴트 아이콘은 불투명한 회색조 그림이에요. 밝기�
 
 ## 게이트 프록시
 
-staging의 모델이 매번 실패해서(아래 G1) 토큰 스트림, 이어받기, 마크다운은 `scripts/gate/stream-proxy.ts` 로 확인했어요. 앱을 `PUSH_BOT_API_ORIGIN=http://127.0.0.1:4799` 로 빌드하면 모든 요청이 그대로 staging으로 가고, 채팅 스트림 두 곳만 프록시가 push-be 모양의 프레임으로 답해요.
+staging의 모델이 매번 실패해서(아래 G1) 토큰 스트림, 이어받기, 마크다운은 `xtask gate-proxy`(`.xtask/src/gate_proxy.rs`) 로 확인했어요. 앱을 `PUSH_BOT_API_ORIGIN=http://127.0.0.1:4799` 로 빌드하면 모든 요청이 그대로 staging으로 가고(`curl`로 전달해요. 헤더는 stdin 설정, 본문은 PDF 같은 바이너리도 바이트 그대로 파이프로 넘겨요. 경로가 `/`로 시작하지 않거나 헤더·경로에 NUL·줄바꿈이 있으면 400, 본문이 128 MiB를 넘으면 413이에요), 채팅 스트림 두 곳만 프록시가 push-be 모양의 프레임으로 답해요.
 
 - `POST bots/:id/messages/stream`: `status`(queued, thinking) → `token` 여러 개 → `done`. 글자 수는 `STEP`(기본 3), 간격은 `TICK_MS`(기본 50ms, 초당 20회), 내용은 `TEXT`(기본은 제목·굵게·인라인 코드·목록·표·인용이 든 답)로 바꿔요.
 - `GET bots/:id/stream?after=`: 그 턴의 `after` 다음 프레임부터 보내고, 남은 게 없으면 204.
 - `curl 127.0.0.1:4799/__gate/next/drop` 은 다음 송신을 절반에서 끊고, `.../401` 은 다음 송신에 401을 돌려줘요.
 
 ```sh
-bun scripts/gate/stream-proxy.ts                          # 4799, staging 으로 전달
+bun run xtask gate-proxy                          # 4799, staging 으로 전달
 PUSH_BOT_API_ORIGIN=http://127.0.0.1:4799 bun exact.mjs ios --run
 ```
 
@@ -187,6 +187,6 @@ export PATH=~/.cargo/bin:~/.bun-1.4.2/bin:$PATH
 bun run setup && bun .exact/checkout/scripts/exact.mjs setup
 bun .exact/checkout/scripts/exact.mjs setup --check --platform ios
 bun run xtask exact ios --run                                 # staging (G3, G5, G6, G7)
-bun scripts/gate/stream-proxy.ts &                             # G1, G2, G8
+bun run xtask gate-proxy &                             # G1, G2, G8
 PUSH_BOT_API_ORIGIN=http://127.0.0.1:4799 bun exact.mjs ios --run
 ```

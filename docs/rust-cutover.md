@@ -82,15 +82,16 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 웹(JS 대상)에서는 Rust 소스가 continuation을 못 쓰고 시계도 0이다. 그래서 3c-6 뒤 test:web은 로그인 갱신 대기·로그아웃·푸시 등록 경로를 검증하지 못한다. 네이티브 호스트는 `Held`를 주차하고 `Again`으로 풀며 시계를 준다. 그래서 CI에 linux job을 둔다.
 
 - `app.json`의 `host.linux`와 `deploy.store.linux: "0"`은 화면 테스트용이다. 출시 대상은 iOS뿐이고, linux 바이너리는 배포하지 않는다.
-- `bun scripts/exact.ts linux`로 headless 호스트를 빌드하고, `bun scripts/exact.ts test linux <파일>`로 돌린다. macOS에서도 화면 없이 돈다.
-- ubuntu CI에서 TS가 답하는 화면 테스트 357개 중 352개가 통과한다(실패하면 job을 멈추는 15개 파일 307개 전부, 기록용 4개 파일 50개 중 45개). 실패 5개는 모두 test:web에서는 통과한다. 2개는 호스트 기능 차이고, 3개는 원인을 아직 모른다.
+- `bun run xtask exact linux`로 headless 호스트를 빌드하고, `bun run xtask exact test linux <파일>`로 돌린다. macOS에서도 화면 없이 돈다.
+- ubuntu CI에서 TS가 답하는 화면 테스트 360개 중 356개가 통과한다(실패하면 job을 멈추는 16개 파일 319개 전부, 기록용 3개 파일 41개 중 37개). 실패 4개는 모두 test:web에서는 통과한다. 2개는 호스트 기능 차이고, 2개는 원인을 아직 모른다.
   - 목록의 당겨서 새로고침이 linux에서는 drag가 아니다(`applications`, 1개).
   - context menu가 미리보기(`row-preview`)를 그리지 않는다(`bots`, 1개).
-  - Bot 쓰기 3개가 답 뒤에 오는 일을 놓친다. 낙관적 음소거가 메뉴에 안 보이고(`optimistic`), 거절 토스트가 안 뜨고, 마지막 사이트를 지워도 시트가 안 닫힌다(`profile`). 셋 다 mutation의 `then`이나 `after` 타이머가 답 뒤에 돌아야 하는 경로다. 웹과 순서가 다른 까닭이 Exact 호스트인지, 웹의 순서에 기대는 앱인지 아직 가르지 못했다.
-  - 그래서 CI는 이 4개 파일을 기록용(`continue-on-error`)으로 돌리고, 나머지 15개 파일은 실패하면 job을 멈춘다.
+  - Bot 쓰기 2개가 답 뒤에 오는 일을 놓친다. 거절 토스트가 안 뜨고, 마지막 사이트를 지워도 시트가 안 닫힌다(`profile`). 둘 다 mutation의 `then`이나 `after` 타이머가 답 뒤에 돌아야 하는 경로다. 웹과 순서가 다른 까닭이 Exact 호스트인지, 웹의 순서에 기대는 앱인지 아직 가르지 못했다.
+  - 그래서 CI는 이 3개 파일을 기록용(`continue-on-error`)으로 돌리고, 나머지 16개 파일은 실패하면 job을 멈춘다.
+  - `optimistic`은 앱 결함이 아니라 테스트 순서 문제였다. 네이티브 호스트는 쓰기의 답과 그 답이 부르는 `refreshes` 다시 읽기를 tap 안에서 끝낸다. 그런데 테스트는 쓰기 뒤의 서버 상태(목록)를 tap 뒤에 걸었다. 그래서 다시 읽기가 쓰기 전 목록을 받았고, 답이 온 쓰기는 overlay에서 빠졌다(`contract-for-humans.md`: 쓰기는 "its own reply and the answer asked after it"까지만 보인다). 네이티브에서도 overlay는 불린다(쓰기 대기 중과 답 뒤 두 번). 쓰기 뒤 목록을 tap 전에 걸어 고쳤다. 네이티브에서는 `answer fetch … after <ms>`가 쓰기의 답도 다시 읽기도 늦추지 못해(iOS 시뮬레이터, `after 600000`) 답 전 순간을 볼 수 없다(Exact 피드백 초안은 `.exact/diary`). 그래서 답 전 단언(overlay를 끄면 실패하는 것)은 `optimistic-before-reply.test.contract`로 나눠 웹(test:web, test:preview)에서만 돌린다.
 - macOS에서 돌린 linux 호스트는 popover를 띄우지 못한다("Linux does not support popover presentation"). 그래서 로컬 macOS에서는 42개가 실패한다. 판정은 ubuntu CI 결과로 한다.
 - Exact의 네이티브 호스트는 data 타입에 `Send`를 요구한다(`Placed<D: DataSource + Send>`). `Box<dyn Flow>`, `Box<dyn FnMut(&Store) -> String>`, `steps::Finish`의 `Box<dyn FnOnce>`를 들고 있으면 웹은 빌드되지만 linux 빌드는 `E0277`로 멈춘다(같은 `Placed`를 쓰는 iOS도 같을 것이다). `Flow: Send`처럼 경계를 붙여라. #80 뒤 develop이 이 이유로 linux에서 빌드되지 않았고, 이 PR에서 고쳤다. `data/tests/send.rs`가 `PushBot: Send`를 cargo test로 지킨다.
-- linux job은 마지막에 preview(`PUSH_BOT_RUST_PREVIEW=1`)로 다시 빌드해 Rust가 답하는 화면(app, auth, push, bots 중 linux에서 다 통과하는 new-bot·poll, me 4개)을 돌린다. 119개가 통과한다. 웹 preview에서만 실패하는 `me-data`(5개)·`purchase`(19개)도 linux에서는 통과한다. 다만 auth·push 화면 테스트에는 `Held`를 일부러 만드는 시나리오(401 갱신 대기)가 아직 없다.
+- linux job은 마지막에 preview(`PUSH_BOT_RUST_PREVIEW=1`)로 다시 빌드해 Rust가 답하는 화면(app, auth, push, bots 중 linux에서 다 통과하는 new-bot·optimistic·poll, me 4개)을 돌린다. 128개가 통과한다. 웹 preview에서만 실패하는 `me-data`(5개)·`purchase`(19개)도 linux에서는 통과한다. 다만 auth·push 화면 테스트에는 `Held`를 일부러 만드는 시나리오(401 갱신 대기)가 아직 없다.
 
 ## 3c-6 전환 PR 준비물
 
@@ -117,10 +118,10 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 | ~~`exact-checkout.ts`, `lib/rustup.ts`~~ | `setup`·`preinstall`·`bump`: Exact 체크아웃 고정 | 옮김: xtask `setup`·`check`·`bump` | `bun run setup`의 핵심 |
 | ~~`exact.ts`, `lib/api-origin.ts`(+테스트)~~ | `exact.mjs`를 rustup PATH와 스테이징 주소로 감싼다 | 옮김: xtask `exact`(`lib/rustup.ts`는 `exact-checkout.ts`가 쓰는 동안 남는다) | 모든 Exact 명령(`types`, `test:web`)이 지난다 |
 | ~~`cargo-test.ts`~~ | `exact.mjs lock`, `cargo fmt --check`, `cargo test` | 옮김: xtask `test` | `check`의 마지막 단계 |
-| `a2ui-gen.ts`(+테스트) | A2UI 레벨 Contract와 렌더 테스트 생성 | xtask `a2ui-gen`으로 | `domain/a2ui`(TS)를 읽는다. 3c-6 전에 Rust `domain::a2ui`를 읽도록 바꿔야 한다 |
+| ~~`a2ui-gen.ts`(+테스트)~~ | A2UI 레벨 Contract와 렌더 테스트 생성 | 옮김: xtask `a2ui-gen`(`data/src/domain/a2ui/tests/gen.rs`가 Rust `domain::a2ui`로 만들고 `cargo test`가 최신인지 확인) |
 | ~~`check-late-children.ts`, `settle-lint.ts`(+테스트)~~ | `.contract`·`.test.contract` 정적 검사 | 옮김: xtask `lint`(#95) | 읽는 것이 Contract 파일이라 언어만 바꾸면 된다 |
 | ~~`sync-tokens.ts`, `sync-legal.ts`, `lib/upstream.ts`~~ | push-fe에서 토큰·약관 가져오기 | 옮김: xtask `sync tokens`·`sync legal` | `app.forma`·`documents.json`을 만든다 |
-| `gate/stream-proxy.ts` | iOS 게이트용 가짜 chat 스트림 서버 | xtask `gate-proxy`로 | `docs/release/ios-gate.md`가 쓴다. 3c-6의 `--write`는 이 파일이 남아 있으면 거절하므로 3c-6 전에 옮긴다(또는 표에서 `delete`로 바꿔 iOS 게이트 문서에서 뺀다) |
+| ~~`gate/stream-proxy.ts`~~ | iOS 게이트용 가짜 chat 스트림 서버 | 옮김: xtask `gate-proxy`(전달은 `curl`로, std만 써서 TLS가 없다) |
 
 이 표대로 하면 `scripts/`에 TS가 남는 동안 `ts-zero --strict`는 실패한다. 3c-6의 `--write`는 옮겨야 할 파일이 남아 있으면 거절하므로 순서가 지켜진다. 옮기는 PR을 먼저 올리고 3c-6을 마지막에 올린다.
 

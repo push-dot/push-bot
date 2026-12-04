@@ -1,12 +1,15 @@
 mod card;
 mod constants;
 mod core;
+mod owned;
 #[cfg(test)]
 mod parity;
 mod session;
 #[cfg(test)]
 mod session_tests;
 mod sources;
+#[cfg(test)]
+mod switch_tests;
 #[cfg(test)]
 mod tests;
 mod thread;

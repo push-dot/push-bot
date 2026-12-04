@@ -53,9 +53,6 @@ export const SCRIPT_PLAN: Record<string, 'delete' | 'port'> = {
   'scripts/parity/sources.test.ts': 'delete',
   'scripts/parity/sources.ts': 'delete',
   'scripts/parity/upstream.ts': 'delete',
-  'scripts/a2ui-gen.ts': 'port',
-  'scripts/a2ui-gen.test.ts': 'port',
-  'scripts/gate/stream-proxy.ts': 'port',
 }
 
 /** Script files that must be ported before --write can leave the tree at zero. */

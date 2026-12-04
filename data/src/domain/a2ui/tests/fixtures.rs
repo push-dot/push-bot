@@ -23,6 +23,11 @@ pub fn fixture_names() -> Vec<String> {
     names
 }
 
+pub fn raw_text(name: &str, version: A2uiVersion) -> String {
+    let path = dir(version).join(format!("{name}.json"));
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"))
+}
+
 pub fn raw_fixture(name: &str, version: A2uiVersion) -> Json {
     let path = dir(version).join(format!("{name}.json"));
     serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"))).unwrap()
