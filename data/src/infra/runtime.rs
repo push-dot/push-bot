@@ -133,7 +133,7 @@ impl Runtime {
             .running
             .iter_mut()
             .position(|r| owner(r))
-            .or_else(|| self.running.iter().position(|r| r.target == target));
+            .or_else(|| fetch.is_none().then(|| self.running.iter().position(|r| r.target == target)).flatten());
         let Some(running) = found.map(|at| &mut self.running[at]) else {
             return Err(DataError::Unavailable("no call in flight".into()));
         };

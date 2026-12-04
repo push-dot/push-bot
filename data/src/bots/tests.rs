@@ -138,3 +138,33 @@ fn a_call_held_on_a_refresh_leaves_a_newer_call_on_its_target_its_own_replies() 
     };
     assert_eq!(shapes::ProfileData::from_value(&value).unwrap().id, "push");
 }
+
+#[test]
+fn a_reply_for_a_fetch_no_call_owns_is_refused_and_the_newer_call_on_its_target_keeps_waiting_for_its_own() {
+    use exact_runner::{Answer, DataSource, Target};
+    let mut bot = crate::PushBot::default();
+    let mut s = crate::testing::store(&[(
+        "session",
+        &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9e15 }).to_string(),
+    )]);
+    let target = Target::Resource(3);
+    let ask = |bot: &mut crate::PushBot, s: &mut _| {
+        let Answer::Later(first) = bot.answer_for(target, s, "botProfile", &[Value::str("push")]).unwrap() else {
+            panic!("a request")
+        };
+        std::iter::once(first).chain(bot.more_for(target)).collect::<Vec<_>>()
+    };
+    let old = ask(&mut bot, &mut s);
+    bot.forgotten(&s, &[]);
+    let new = ask(&mut bot, &mut s);
+    let stray = bot.parse_fetch_for(target, old[0].fetch, &mut s, "botProfile", &[], reply(200, json!({ "data": [] })));
+    assert!(matches!(stray, Err(exact_runner::DataError::Unavailable(_))), "{stray:?}");
+    let detail =
+        json!({ "data": { "id": "push", "kind": "push", "displayName": "Push Bot", "lastActivityAt": "2026-12-03T00:00:00Z", "posting": null, "fit": null } });
+    let replies = [reply(200, detail), reply(200, json!({ "data": [] })), reply(200, json!({ "data": [] }))];
+    let mut last = None;
+    for (request, reply) in new.iter().zip(replies) {
+        last = bot.parse_fetch_for(target, request.fetch, &mut s, "botProfile", &[], reply).unwrap();
+    }
+    assert!(matches!(last, Some(Answer::Now(_))), "{last:?}");
+}
