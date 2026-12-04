@@ -92,6 +92,14 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 - Exact의 네이티브 호스트는 data 타입에 `Send`를 요구한다(`Placed<D: DataSource + Send>`). `Box<dyn Flow>`, `Box<dyn FnMut(&Store) -> String>`, `steps::Finish`의 `Box<dyn FnOnce>`를 들고 있으면 웹은 빌드되지만 linux 빌드는 `E0277`로 멈춘다(같은 `Placed`를 쓰는 iOS도 같을 것이다). `Flow: Send`처럼 경계를 붙여라. #80 뒤 develop이 이 이유로 linux에서 빌드되지 않았고, 이 PR에서 고쳤다. `data/tests/send.rs`가 `PushBot: Send`를 cargo test로 지킨다.
 - linux job은 마지막에 preview(`PUSH_BOT_RUST_PREVIEW=1`)로 다시 빌드해 Rust가 답하는 화면(app, auth, push, bots 중 linux에서 다 통과하는 new-bot·poll, me 4개)을 돌린다. 119개가 통과한다. 웹 preview에서만 실패하는 `me-data`(5개)·`purchase`(19개)도 linux에서는 통과한다. 다만 auth·push 화면 테스트에는 `Held`를 일부러 만드는 시나리오(401 갱신 대기)가 아직 없다.
 
+## iOS에서만 실패하던 화면 테스트
+
+iOS 시뮬레이터(`test ios`)에서만 실패하던 4개를 원인별로 나눴다(iPhone 17 Pro, iOS 26.5).
+
+- 알림 목록이 비었을 때(`bots`의 2개): 앱 결함이었다. `EmptyArea`가 자리를 `resize` 때 한 번만 읽었는데, 종을 눌러 밀려 들어오는 동안 읽은 y로 위 여백을 잡아 글이 48pt 아래에 머물렀다. fo-mobile은 `EMPTY_SETTLE_MS`(150ms) 뒤에 한 번 더 읽는다(`src/shared/components/empty-area.tsx`). 같은 다시 읽기를 넣었다. 테스트는 `clock +150`으로 그 읽기를 기다린다.
+- 시간 바퀴 높이(`profile`): 테스트 문제였다. iOS 26은 `fit-content` 시트를 떠 있는 카드로 줄여(0.96배) 그린다. Exact도 이를 "a presentation the platform draws scaled"로 적는다(`host/apple/Sources/ExactKit/IOS/AgentNativeIOS.swift`). 그래서 저작한 120(fo-mobile `WHEEL_HEIGHT.short`)이 115.22로 읽힌다. 시간 바퀴 120 단언은 시트를 그대로 그리는 web과 linux에서만 돈다.
+- 허용한 사이트 다시 시도(`profile`): Exact iOS 호스트 한계다. 오류 블록이 있던 시트가 짧은 목록으로 바뀌어도 `fit-content` 시트가 줄지 않아 아래 33pt가 빈다(새로 띄우면 219.89, 단계 뒤 252.53, 시간이 지나도 같다). 피드백 초안은 `.exact/diary/2026-12-05-fit-content-sheet-shrink.md`(보내지 않음). 테스트는 그대로 둔다.
+
 ## 3c-6 전환 PR 준비물
 
 도구는 둘이다.
