@@ -1,10 +1,10 @@
 use exact_runner::{DataError, Store, Value};
 
 use super::card::edit_of;
+use super::owned::{owned, ChatFlow};
 use super::session::{refs_of, Outgoing, Pick};
 use super::thread::{Clear, Grant, PageBack, Paged, Stop, Thread};
 use crate::app::App;
-use crate::infra::flow::Flow;
 use crate::infra::runtime::Start;
 use crate::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
@@ -19,8 +19,8 @@ fn number(args: &[Value], at: usize) -> f64 {
     args.get(at).and_then(Value::as_number).unwrap_or_default()
 }
 
-fn flow(f: impl Flow + 'static) -> Started {
-    Some(Ok(Start::Flow(Box::new(f))))
+fn flow(f: impl ChatFlow + 'static) -> Started {
+    owned(f)
 }
 
 struct Change {
@@ -28,7 +28,7 @@ struct Change {
     change: Option<Box<dyn FnOnce(&mut App, &str, f64) + Send>>,
 }
 
-impl Flow for Change {
+impl ChatFlow for Change {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, _got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         if let Some(change) = self.change.take() {
             change(app, &self.bot, now);
