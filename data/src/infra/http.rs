@@ -1,9 +1,10 @@
-use exact_runner::{Outcome, Request, Response};
+use exact_data::crypto::{digest, format_uuid, Sha};
+use exact_runner::{Outcome, Request, Response, Store};
 use serde_json::Value;
 
 use super::constants::{
     ACCEPT_HEADER, API_PATH, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
-    NETWORK_ERROR_MESSAGE, STREAM_SUFFIX,
+    NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
 };
 use super::envelope::unwrap;
 use crate::domain::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
@@ -58,6 +59,15 @@ pub struct Exchange {
     retried: bool,
     sent: Option<String>,
     refused: Option<Response>,
+}
+
+pub fn request_key(store: &Store, drawn: u64) -> String {
+    let session = store.read(SESSION_SECRET).ok().flatten().unwrap_or_default();
+    let seed = format!("{}:{}:{drawn}:{session}", store.epoch_at_zero(), store.clock_ms());
+    let digest = digest(Sha::Sha256, seed.as_bytes());
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    format_uuid(bytes)
 }
 
 pub fn base_url(origin: &str) -> String {

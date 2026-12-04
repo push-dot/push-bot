@@ -1,7 +1,7 @@
 use exact_data::storage;
 use exact_runner::{Outcome, Request, Store};
-use serde_json::Value;
 
+use super::expo;
 use super::flow::{Flow, Got, Need, Next, Reply};
 use super::http::{Exchange, Step};
 use crate::app::App;
@@ -12,7 +12,6 @@ use crate::auth::refresher::{access_token, Ask, Landed};
 #[derive(Debug, Clone, PartialEq)]
 pub enum Want {
     Send(Request),
-    ExpoToken(Value),
     Hold,
     Done(Reply),
 }
@@ -36,11 +35,11 @@ pub struct Task {
 
 impl Task {
     pub fn new(id: u64, flow: impl Flow + 'static) -> Task {
-        Task {
-            id,
-            flow: Box::new(flow),
-            wait: Wait::Idle,
-        }
+        Task::boxed(id, Box::new(flow))
+    }
+
+    pub fn boxed(id: u64, flow: Box<dyn Flow>) -> Task {
+        Task { id, flow, wait: Wait::Idle }
     }
 
     pub fn start(&mut self, app: &mut App, store: &mut Store, now: f64) -> Want {
@@ -58,7 +57,7 @@ impl Task {
     fn need(&mut self, app: &mut App, store: &mut Store, now: f64, need: Need) -> Want {
         match need {
             Need::Api(method, path, options) => {
-                let mut exchange = Exchange::new(method, &path, options, || app.auth.key());
+                let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
                 let request = exchange.send(&app.auth.base, access_token(store).as_deref());
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
@@ -67,10 +66,13 @@ impl Task {
                 self.wait = Wait::Storage;
                 Want::Send(storage::request(op, args))
             }
-            Need::ExpoToken(subscription) => {
-                self.wait = Wait::Expo;
-                Want::ExpoToken(subscription)
-            }
+            Need::ExpoToken(subscription) => match expo::request(&subscription, &app.expo) {
+                Ok(request) => {
+                    self.wait = Wait::Expo;
+                    Want::Send(request)
+                }
+                Err(message) => self.resume(app, store, now, Got::Token(Err(message))),
+            },
             Need::Freeze if app.auth.refresher.freeze(&app.auth.sessions, self.id) => self.resume(app, store, now, Got::Settled),
             hold => {
                 let wait = if hold == Need::Retry { STORE_RETRY_MS } else { SETTLE_TIMEOUT_MS };
@@ -124,15 +126,12 @@ impl Task {
                 (self.exchanged(app, store, now, exchange, step), others)
             }
             Wait::Storage => (self.resume(app, store, now, Got::Storage(storage::response(outcome))), Landed::default()),
+            Wait::Expo => (self.resume(app, store, now, Got::Token(expo::token_of(outcome))), Landed::default()),
             wait => {
                 self.wait = wait;
                 (Want::Hold, Landed::default())
             }
         }
-    }
-
-    pub fn token(&mut self, app: &mut App, store: &mut Store, now: f64, token: Result<String, String>) -> Want {
-        self.resume(app, store, now, Got::Token(token))
     }
 
     pub fn release(&mut self, renewed: bool) {
@@ -164,6 +163,10 @@ impl Task {
             }
             _ => self.resume(app, store, now, Got::Settled),
         }
+    }
+
+    pub fn id(&self) -> u64 {
+        self.id
     }
 
     pub fn holding(&self) -> bool {

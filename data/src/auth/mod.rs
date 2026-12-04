@@ -2,10 +2,13 @@ pub mod constants;
 pub mod entry;
 pub mod push_devices;
 pub mod refresher;
+pub mod sources;
 
 use entry::Entry;
 use push_devices::PushDevices;
 use refresher::Refresher;
+
+use exact_runner::Store;
 
 use crate::infra::secret::Sessions;
 
@@ -15,11 +18,11 @@ pub struct Auth {
     pub entry: Entry,
     pub push: PushDevices,
     pub base: String,
-    keys: Box<dyn FnMut() -> String>,
+    keys: Box<dyn FnMut(&Store) -> String>,
 }
 
 impl Auth {
-    pub fn new(base: impl Into<String>, keys: impl FnMut() -> String + 'static) -> Auth {
+    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + 'static) -> Auth {
         Auth {
             sessions: Sessions::default(),
             refresher: Refresher::default(),
@@ -30,7 +33,7 @@ impl Auth {
         }
     }
 
-    pub fn key(&mut self) -> String {
-        (self.keys)()
+    pub fn key(&mut self, store: &Store) -> String {
+        (self.keys)(store)
     }
 }

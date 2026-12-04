@@ -1,11 +1,18 @@
+use exact_runner::Store;
+
 use crate::auth::Auth;
+use crate::infra::expo::Expo;
 
 pub struct App {
     pub auth: Auth,
+    pub expo: Expo,
 }
 
 impl App {
-    pub fn new(base: impl Into<String>, keys: impl FnMut() -> String + 'static) -> App {
-        App { auth: Auth::new(base, keys) }
+    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + 'static, expo: Expo) -> App {
+        App {
+            auth: Auth::new(base, keys),
+            expo,
+        }
     }
 }

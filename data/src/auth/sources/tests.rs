@@ -1,0 +1,137 @@
+use exact_runner::{Answer, DataSource, Dispatch, Outcome, Request, Store, Target};
+use serde_json::{json, Value as Json};
+
+use crate::testing::{reply, store};
+use crate::{PushBot, PREVIEW_SOURCES};
+
+const NOW: f64 = 1_000_000.0;
+
+fn signed_in() -> Store {
+    let mut s = store(&[(
+        "session",
+        &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": NOW + 600_000.0 }).to_string(),
+    )]);
+    s.set_epoch_at_zero(NOW);
+    s
+}
+
+fn later(answer: Answer) -> Request {
+    match answer {
+        Answer::Later(request) => request,
+        Answer::Now(value) => panic!("expected a request, got {value:?}"),
+    }
+}
+
+fn now(answer: Answer) -> exact_runner::Value {
+    match answer {
+        Answer::Now(value) => value,
+        Answer::Later(request) => panic!("expected a value, got {request:?}"),
+    }
+}
+
+fn ok(body: Json) -> Outcome {
+    reply(200, json!({ "data": body }))
+}
+
+#[test]
+fn the_preview_lists_the_terms_and_every_auth_source() {
+    let mut expected = vec!["termsDocument"];
+    expected.extend(super::SOURCES);
+    assert_eq!(PREVIEW_SOURCES, expected.as_slice());
+}
+
+#[test]
+fn access_reads_consents_then_bot_access_and_answers_the_access_shape() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    let target = Target::Resource(0);
+    let first = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    assert!(first.url.ends_with("/me/consents"));
+    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let second = later(bot.parse_for(target, &mut s, "access", &[], ok(terms)).unwrap());
+    assert!(second.url.ends_with("/me/bot-access"));
+    let value = now(bot.parse_for(target, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" }))).unwrap());
+    assert_eq!(
+        value,
+        crate::shapes::ContractValue::to_value(&crate::shapes::Access {
+            kind: crate::shapes::AccessKind::Admitted,
+            step: String::new(),
+            invite_failed: false
+        })
+    );
+}
+
+#[test]
+fn a_boot_with_the_keychain_locked_is_pending_not_an_error_and_resumes_when_it_opens() {
+    let mut bot = PushBot::default();
+    let mut s = store(&[("exact.unavailable.session", "")]);
+    s.set_epoch_at_zero(NOW);
+    let target = Target::Resource(0);
+    let held = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let token = held.continuation.expect("a continuation");
+    assert_eq!(held.wake_ms, Some(250));
+    assert!(matches!(bot.dispatch(token, &s), Dispatch::Held));
+    assert!(bot.release(&s).is_empty());
+    s.set(
+        "session",
+        &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": NOW + 600_000.0 }).to_string(),
+    )
+    .unwrap();
+    s.set_clock_ms(250.0);
+    assert!(matches!(bot.release(&s).as_slice(), [(t, Dispatch::Again)] if *t == token));
+    let next = later(bot.parse_for(target, &mut s, "access", &[], Dispatch::again_outcome()).unwrap());
+    assert!(next.url.ends_with("/me/consents"));
+}
+
+#[test]
+fn a_failed_read_fails_the_resource_as_a_typescript_throw_would() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    let target = Target::Resource(0);
+    later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let error = bot
+        .parse_for(
+            target,
+            &mut s,
+            "access",
+            &[],
+            reply(500, json!({ "error": { "code": "X", "message": "down" } })),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(error, exact_runner::DataError::Failed(exact_runner::failure::FailureCode::Error, _, ref m) if m == "down"),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_read_let_go_by_the_runner_cancels_its_task() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    later(bot.answer_for(Target::Resource(0), &mut s, "access", &[]).unwrap());
+    bot.forgotten(&s, &[]);
+    assert!(bot.parse_for(Target::Resource(0), &mut s, "access", &[], ok(json!({}))).is_err());
+}
+
+#[test]
+fn open_link_and_recheck_answer_now_and_a_broken_link_fails() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    let opened = now(bot
+        .answer_for(
+            Target::Mutation(0),
+            &mut s,
+            "openLink",
+            &[exact_runner::Value::str("pushbot://invite/abcd1234")],
+        )
+        .unwrap());
+    assert_eq!(opened, crate::shapes::ContractValue::to_value(&crate::shapes::Opened { path: "/".into() }));
+    assert_eq!(s.get("invite"), Some("ABCD1234"));
+    assert!(bot
+        .answer_for(Target::Mutation(0), &mut s, "openLink", &[exact_runner::Value::str("/bots/%zz")])
+        .is_err());
+    assert_eq!(
+        now(bot.answer_for(Target::Mutation(1), &mut s, "recheck", &[]).unwrap()),
+        crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: true })
+    );
+}

@@ -6,7 +6,8 @@ use serde_json::{json, Value};
 use super::flow::{Flow, Reply};
 use super::task::{Task, Want};
 use crate::app::App;
-use crate::testing::{body_of, store};
+use crate::infra::constants::EXPO_TOKEN_URL;
+use crate::testing::{body_of, reply, store};
 
 pub const BASE: &str = "https://api.test/api/v1";
 pub const NOW: f64 = 1_000_000.0;
@@ -25,7 +26,6 @@ pub enum Lane {
 #[derive(Clone)]
 enum Work {
     Http(Request),
-    Expo(Value),
     Hold,
     Again,
 }
@@ -64,10 +64,17 @@ impl World {
         let kept: Vec<(&str, &str)> = secrets.iter().map(|(n, v)| (*n, v.as_str())).collect();
         let mut keys = 0;
         World {
-            app: App::new(BASE, move || {
-                keys += 1;
-                format!("key-{keys}")
-            }),
+            app: App::new(
+                BASE,
+                move |_| {
+                    keys += 1;
+                    format!("key-{keys}")
+                },
+                crate::infra::expo::Expo {
+                    project_id: "p1".into(),
+                    development: true,
+                },
+            ),
             store: store(&kept),
             files: BTreeMap::new(),
             calls: vec![],
@@ -102,7 +109,6 @@ impl World {
     fn want(&mut self, id: u64, want: Want) {
         match want {
             Want::Send(request) => self.sent.push((id, Work::Http(request), None)),
-            Want::ExpoToken(subscription) => self.sent.push((id, Work::Expo(subscription), None)),
             Want::Hold => {}
             Want::Done(reply) => {
                 self.tasks[id as usize] = None;
@@ -158,13 +164,19 @@ impl World {
         }
     }
 
-    fn outcome(&mut self, i: usize) -> Option<Result<Outcome, Result<String, String>>> {
+    fn outcome(&mut self, i: usize) -> Option<Outcome> {
         let (id, work, seen) = self.sent[i].clone();
         match work {
             Work::Hold => None,
-            Work::Again => Some(Ok(exact_runner::Dispatch::again_outcome())),
-            Work::Expo(subscription) => (self.expo)(&subscription).map(Err),
-            Work::Http(request) if request.storage.is_some() => Some(Ok(self.storage(&request))),
+            Work::Again => Some(exact_runner::Dispatch::again_outcome()),
+            Work::Http(request) if request.storage.is_some() => Some(self.storage(&request)),
+            Work::Http(request) if request.url == EXPO_TOKEN_URL => {
+                let subscription = json!({ "apple": { "deviceToken": body_of(&request)["deviceToken"] } });
+                (self.expo)(&subscription).map(|token| match token {
+                    Ok(token) => reply(200, json!({ "data": { "expoPushToken": token } })),
+                    Err(message) => reply(500, json!(message)),
+                })
+            }
             Work::Http(request) => {
                 if seen.is_none() {
                     self.calls.push(Call {
@@ -178,7 +190,7 @@ impl World {
                 if self.sent[i].2.is_some_and(|call| (self.hold)(call)) {
                     return None;
                 }
-                (self.route)(&request).map(Ok)
+                (self.route)(&request)
             }
         }
     }
@@ -208,17 +220,12 @@ impl World {
             let (id, work, _) = self.sent[i].clone();
             match self.outcome(i) {
                 None => {}
-                Some(Err(token)) => {
-                    self.sent.remove(i);
-                    self.with(id, |task, app, store, now| task.token(app, store, now, token));
-                    return true;
-                }
-                Some(Ok(_)) if matches!(work, Work::Again) => {
+                Some(_) if matches!(work, Work::Again) => {
                     self.sent.remove(i);
                     self.with(id, |task, app, store, now| task.again(app, store, now));
                     return true;
                 }
-                Some(Ok(outcome)) => {
+                Some(outcome) => {
                     self.sent.remove(i);
                     let mut others = crate::auth::refresher::Landed::default();
                     self.with(id, |task, app, store, now| {

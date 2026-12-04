@@ -1,11 +1,20 @@
-use super::constants::{ORIGIN_SETTING, PRODUCTION_TRUST, STAGING_ORIGIN, TRUST_SETTING};
+use super::constants::{ORIGIN_SETTING, PREVIEW_SETTING, PRODUCTION_TRUST, STAGING_ORIGIN, TRUST_SETTING};
 
 fn named_in(env_file: &str) -> Option<&str> {
+    setting_in(env_file, ORIGIN_SETTING)
+}
+
+pub fn setting_in<'a>(env_file: &'a str, name: &str) -> Option<&'a str> {
     env_file.lines().find_map(|line| {
-        let value = line.trim_start().strip_prefix(ORIGIN_SETTING)?.trim_start().strip_prefix('=')?;
+        let value = line.trim_start().strip_prefix(name)?.trim_start().strip_prefix('=')?;
         let value = value.trim_start().split(|c: char| c.is_whitespace() || c == '#').next()?;
         Some(value.trim_matches(|c| c == '"' || c == '\'')).filter(|v| !v.is_empty())
     })
+}
+
+pub fn preview_refusal(preview: Option<&str>, trust: Option<&str>) -> Option<String> {
+    (preview == Some("1") && trust == Some(PRODUCTION_TRUST))
+        .then(|| format!("{PREVIEW_SETTING}=1 is a local preview of the Rust sources: a release build ({TRUST_SETTING}={PRODUCTION_TRUST}) never takes it."))
 }
 
 pub fn resolve_origin(set: Option<&str>, env_files: &[&str], trust: Option<&str>) -> Result<String, String> {
@@ -62,5 +71,18 @@ mod tests {
     fn a_value_that_is_not_an_origin_fails() {
         assert!(resolve_origin(Some("push-be.youngjoon568.workers.dev"), &[], None).is_err());
         assert!(resolve_origin(Some("https://push-be.youngjoon568.workers.dev/api/v1"), &[], None).is_err());
+    }
+
+    #[test]
+    fn a_release_build_refuses_the_rust_preview() {
+        assert!(preview_refusal(Some("1"), Some("production")).is_some());
+        assert_eq!(preview_refusal(Some("1"), Some("development")), None);
+        assert_eq!(preview_refusal(None, Some("production")), None);
+    }
+
+    #[test]
+    fn a_setting_is_read_from_an_env_file_by_its_name() {
+        assert_eq!(setting_in("PUSH_BOT_EAS_PROJECT_ID = \"abc\" # eas\n", "PUSH_BOT_EAS_PROJECT_ID"), Some("abc"));
+        assert_eq!(setting_in("APNS_SANDBOX=\n", "APNS_SANDBOX"), None);
     }
 }
