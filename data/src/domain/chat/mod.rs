@@ -1,5 +1,6 @@
 mod bot_text;
 mod constants;
+mod credits;
 mod header;
 mod marks;
 mod reducer;
@@ -15,6 +16,7 @@ mod types;
 
 pub use bot_text::*;
 pub use constants::*;
+pub use credits::*;
 pub use header::*;
 pub use marks::*;
 pub use reducer::{empty_chat, reduce};
