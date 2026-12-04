@@ -1,6 +1,6 @@
 use h2, h3, b1, b2, c1, c2, button, radiusButtonIos from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
-use BotsData, CreateReply, LimitTitle, LimitTitles, NewSearchData, Reply from "./shapes.contract"
+use BotsData, CreateReply, LimitTitle, LimitTitles, NewSearchData, Reply, SwatchView from "./shapes.contract"
 use keepWords from "../../components/text.contract"
 
 // fo-mobile limitRowMeta: the Bot's posting title, then its last activity time.
@@ -24,13 +24,14 @@ component NewBot
   state limited = false
   state failedRemove = ""
   resource data = bots() as shape BotsData else empty()
+  resource swatches = botSwatches() as shape SwatchView[] else empty()
   resource titles = botLimitTitles(organizing ? data.companies.map(r => r.id).join(",") : "") as shape LimitTitles else empty()
   resource found = newSearch(q) as shape NewSearchData else empty()
   mutation created as shape CreateReply then afterCreate
   mutation taken as shape CreateReply then afterTake
   mutation opened as shape Reply
   mutation removed as shape Reply refreshes data then afterRemove
-  derive swatch = first(data.swatches.filter(s => s.name == color))
+  derive swatch = first(swatches.filter(s => s.name == color))
   derive body = match swatch { case some(s) => s.body, case none => "#2BB5A0" }
   derive foldDark = match swatch { case some(s) => s.foldDark, case none => "#1B7063" }
   derive foldLight = match swatch { case some(s) => s.foldLight, case none => "#95DAD0" }
@@ -220,7 +221,7 @@ component NewBot
                 text title color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 text-align="center" testId="preview-sub"
             // ColorSwatches: 46 hits wrapping 8 apart across the width less 16 each side (7 and 4 on a 402-point phone).
             row justify-content="center" column-gap=8 row-gap=4 flex-wrap="wrap" margin-bottom="auto" padding="0 16px" role="radiogroup" aria-label="Bot 색" testId="swatches"
-              for s in data.swatches key=s.name
+              for s in swatches key=s.name
                 button appearance="none" role="radio" aria-checked=(color == s.name) aria-label=s.a11y press=pickColor(s.name) testId=`swatch-${s.name}` width=46 height=46 display="flex" align-items="center" justify-content="center"
                   column width=44 height=44 box-sizing="border-box" border-radius=22 border-width=2 border-style="solid" border-color=(color == s.name ? "push.t1" : "transparent") display="flex" align-items="center" justify-content="center"
                     column width=34 height=34 border-radius=17 background-color=s.body

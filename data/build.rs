@@ -6,15 +6,13 @@ mod origin;
 
 use std::path::Path;
 
-use constants::{ENV_FILES, ORIGIN_SETTING, PASSED_SETTINGS, PREVIEW_SETTING, TRUST_SETTING};
+use constants::{ENV_FILES, ORIGIN_SETTING, PASSED_SETTINGS, TRUST_SETTING};
 
 fn main() {
     contract::build_rust(Path::new("../app.contract")).expect("contract rust");
     contract::build_module_rust(Path::new("../app.contract")).expect("module bindings");
     println!("cargo:rerun-if-env-changed={ORIGIN_SETTING}");
     println!("cargo:rerun-if-env-changed={TRUST_SETTING}");
-    println!("cargo:rerun-if-env-changed={PREVIEW_SETTING}");
-    println!("cargo:rustc-check-cfg=cfg(push_bot_preview)");
     println!("cargo:rerun-if-changed=..");
     let files: Vec<String> = ENV_FILES
         .iter()
@@ -28,14 +26,6 @@ fn main() {
     let files: Vec<&str> = files.iter().map(String::as_str).collect();
     let set = std::env::var(ORIGIN_SETTING).ok();
     let trust = std::env::var(TRUST_SETTING).ok();
-    let preview = std::env::var(PREVIEW_SETTING).ok();
-    let os = std::env::var("CARGO_CFG_TARGET_OS").ok();
-    if let Some(refusal) = origin::preview_refusal(preview.as_deref(), trust.as_deref(), os.as_deref()) {
-        panic!("{refusal}");
-    }
-    if preview.as_deref() == Some("1") {
-        println!("cargo:rustc-cfg=push_bot_preview");
-    }
     for name in PASSED_SETTINGS {
         println!("cargo:rerun-if-env-changed={name}");
         let value = std::env::var(name)

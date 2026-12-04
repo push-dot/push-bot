@@ -1,12 +1,15 @@
 mod card;
 mod constants;
 mod core;
+mod owned;
 #[cfg(test)]
 mod parity;
 mod session;
 #[cfg(test)]
 mod session_tests;
 mod sources;
+#[cfg(test)]
+mod switch_tests;
 #[cfg(test)]
 mod tests;
 mod thread;
@@ -19,7 +22,16 @@ use crate::domain::chat::ReviewLine;
 use crate::domain::me::BillingLike;
 use crate::domain::quick_start::{MentionGroup, QsData};
 
-pub use sources::{shape, start, SOURCES};
+pub use sources::{shape, SOURCES};
+
+pub fn start(
+    app: &mut crate::app::App,
+    store: &mut exact_runner::Store,
+    source: &str,
+    args: &[exact_runner::Value],
+) -> Option<Result<crate::infra::runtime::Start, exact_runner::DataError>> {
+    sources::start(app, store, source, args).map(|started| started.map(Into::into))
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Copied {

@@ -2,6 +2,7 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::constants::{HUB_PROFILE_KIND, LINK_LIMIT, LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, UPLOAD_KIND, UPLOAD_LIMIT};
+use super::owned::{owned, ChatFlow};
 use super::wire;
 use crate::app::App;
 use crate::auth::sources::failed as data_failed;
@@ -18,9 +19,8 @@ use crate::domain::quick_start::{
     HUB_DOC_ID, NEEDS,
 };
 use crate::domain::text::encode_uri_component;
-use crate::infra::flow::{Flow, Reply};
+use crate::infra::flow::Reply;
 use crate::infra::http::Method;
-use crate::infra::runtime::Start;
 use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::materials::Staged;
 use crate::shapes::{self, ContractValue};
@@ -65,7 +65,7 @@ pub const SOURCES: [&str; 37] = [
     "undoProfileChange",
 ];
 
-type Started = Option<Result<Start, DataError>>;
+type Started = Option<Result<super::owned::Started, DataError>>;
 
 fn text(args: &[Value], at: usize) -> String {
     args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
@@ -76,11 +76,11 @@ fn flag(args: &[Value], at: usize) -> bool {
 }
 
 fn now_value(value: impl ContractValue) -> Started {
-    Some(Ok(Start::Now(value.to_value())))
+    super::owned::now(value.to_value())
 }
 
-fn flow(steps: Steps) -> Started {
-    Some(Ok(Start::Flow(Box::new(steps) as Box<dyn Flow>)))
+fn flow(f: impl ChatFlow + 'static) -> Started {
+    owned(f)
 }
 
 fn bot_path(id: &str, rest: &str) -> String {
@@ -453,13 +453,12 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 ),
             }
         }
-        "chatReadClipboard" => Some(Ok(Start::Flow(Box::new(ReadClipboard {
+        "chatReadClipboard" => flow(ReadClipboard {
             bot,
             link: quick_start_of(&text(args, 1)).is_some_and(|q| q.layout == "link"),
-            sign_in: 0,
             id: 0,
-        })))),
-        "chatCopiedLink" => Some(Ok(Start::Flow(Box::new(CopiedLink { bot })))),
+        }),
+        "chatCopiedLink" => flow(CopiedLink { bot }),
         "chatMentionAt" => {
             let query = mention_query(&bot);
             now_value(shapes::MentionAt {
@@ -467,11 +466,11 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 query: query.unwrap_or_default(),
             })
         }
-        "chatMentionLists" => Some(Ok(Start::Flow(Box::new(Mentions {
+        "chatMentionLists" => flow(Mentions {
             steps: None,
             waiting: None,
             reading: None,
-        })))),
+        }),
         "chatMentions" => {
             let lists = args.get(1).and_then(shapes::MentionView::from_value).unwrap_or_default();
             now_value(if lists.open {
@@ -654,8 +653,8 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 .parallel(),
             )
         }
-        "undoProfileChange" => Some(Ok(Start::Flow(Box::new(Undo::new(&bot))))),
-        "chatQuickStart" => Some(Ok(Start::Flow(Box::new(quick_start_send(app, args))))),
+        "undoProfileChange" => flow(Undo::new(&bot)),
+        "chatQuickStart" => flow(quick_start_send(app, args)),
         _ => None,
     }
 }
@@ -678,7 +677,7 @@ fn reading_answer(now: f64, mentions: &Option<super::Mentionable>, waiting: Opti
     }
 }
 
-impl Flow for Mentions {
+impl ChatFlow for Mentions {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         use crate::infra::flow::Next;
         if self.steps.is_none() {
@@ -693,12 +692,12 @@ impl Flow for Mentions {
             let id = chat.reads;
             chat.mentions = Some(super::Mentionable::Reading { at: now, id });
             self.reading = Some(id);
-            let (sign_in, started) = (app.auth.sessions.sign_in(), now);
+            let started = now;
             self.steps = Some(
                 Steps::new(
                     vec![bookmarks(MENTION_BOOKMARK_LIMIT), documents(), listed("me/links", &[], LINK_LIMIT)],
                     move |app, store, now, got| {
-                        let ours = app.auth.sessions.sign_in() == sign_in && app.chat().mentions == Some(super::Mentionable::Reading { at: started, id });
+                        let ours = app.chat().mentions == Some(super::Mentionable::Reading { at: started, id });
                         if got.iter().all(Result::is_err) {
                             if ours {
                                 app.chat().mentions = Some(super::Mentionable::Failed { id });
@@ -740,16 +739,14 @@ impl Flow for Mentions {
 pub struct ReadClipboard {
     bot: String,
     link: bool,
-    sign_in: u64,
     id: u64,
 }
 
-impl Flow for ReadClipboard {
+impl ChatFlow for ReadClipboard {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         use crate::infra::flow::{Got, Need, Next};
         let done = Next::Done(Reply::Answer(answer(shapes::DoneShapes { ok: true })));
         if got == Got::Start {
-            self.sign_in = app.auth.sessions.sign_in();
             let chat = app.chat();
             if !self.link {
                 chat.copied.insert(self.bot.clone(), super::Copied::Read(String::new()));
@@ -766,7 +763,7 @@ impl Flow for ReadClipboard {
                 .unwrap_or_default(),
             _ => String::new(),
         };
-        let ours = app.auth.sessions.sign_in() == self.sign_in && app.chat().copied.get(&self.bot) == Some(&super::Copied::Reading(self.id));
+        let ours = app.chat().copied.get(&self.bot) == Some(&super::Copied::Reading(self.id));
         if ours {
             app.chat().copied.insert(self.bot.clone(), super::Copied::Read(read));
         }
@@ -785,7 +782,7 @@ pub struct CopiedLink {
     bot: String,
 }
 
-impl Flow for CopiedLink {
+impl ChatFlow for CopiedLink {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         use crate::infra::flow::{Need, Next};
         let url = match app.chat().copied.get(&self.bot) {
@@ -809,7 +806,7 @@ impl Undo {
     }
 }
 
-impl Flow for Undo {
+impl ChatFlow for Undo {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         use crate::infra::flow::{api, data_of, Got, Next};
         let view = |state: &str, error: &str| {
@@ -890,7 +887,15 @@ fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
     }
 }
 
-impl Flow for QuickStartSend {
+impl ChatFlow for QuickStartSend {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
+    }
+
+    fn stale(&mut self, _app: &mut App, _now: f64) -> crate::infra::flow::Next {
+        crate::infra::flow::Next::Done(Reply::Answer(answer(shapes::DoneShapes { ok: false })))
+    }
+
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         if self.steps.is_none() {
             let mut fetches = if self.known { vec![] } else { quick_fetches(&self.key, false) };

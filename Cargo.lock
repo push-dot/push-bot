@@ -1450,58 +1450,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "exact-js"
-version = "0.1.0"
-dependencies = [
- "adler2",
- "cc",
- "crc32fast",
- "exact-data",
- "exact-js-value",
- "exact-plan",
- "exact-runner",
- "hermes-lean-sys",
- "ibex2",
- "ibex2-sqlite",
- "libc",
- "miniz_oxide 0.8.9",
- "ring",
- "serde_json",
- "sha2 0.10.9",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "exact-js-bake"
-version = "0.1.0"
-dependencies = [
- "contract",
- "exact-bake",
- "exact-js",
- "exact-plan",
- "exact-runner",
- "hermes-lean-sys",
- "serde_json",
- "sha2 0.10.9",
-]
-
-[[package]]
 name = "exact-js-value"
 version = "0.1.0"
 dependencies = [
  "exact-num",
  "exact-plan",
  "serde_json",
-]
-
-[[package]]
-name = "exact-js-web"
-version = "0.1.0"
-dependencies = [
- "exact-js-value",
- "exact-plan",
- "exact-runner",
- "sha2 0.10.9",
 ]
 
 [[package]]
@@ -1869,16 +1823,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
 
 [[package]]
-name = "filetime"
-version = "0.2.29"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c287a33c7f0a620c38e641e7f60827713987b3c0f26e8ddc9462cc69cf75759"
-dependencies = [
- "cfg-if",
- "libc",
-]
-
-[[package]]
 name = "find-msvc-tools"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2198,20 +2142,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hermes-lean-sys"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "libc",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tar",
- "tempfile",
- "ureq",
-]
-
-[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2334,7 +2264,6 @@ dependencies = [
  "exact-ureq",
  "form_urlencoded",
  "getrandom 0.2.17",
- "hermes-lean-sys",
  "jni",
  "libc",
  "mio",
@@ -3624,12 +3553,9 @@ version = "0.1.0"
 dependencies = [
  "exact-apple",
  "exact-apple-update",
- "exact-data",
+ "exact-bake",
  "exact-data-host",
- "exact-js",
- "exact-js-bake",
  "exact-logic",
- "exact-runner",
  "ibex2-sqlite",
  "push-bot-data",
 ]
@@ -3653,15 +3579,12 @@ dependencies = [
 name = "push-bot-linux"
 version = "0.1.0"
 dependencies = [
- "exact-data",
+ "exact-bake",
  "exact-data-host",
- "exact-js",
- "exact-js-bake",
  "exact-linux",
  "exact-linux-update",
  "exact-logic",
  "exact-painted",
- "exact-runner",
  "ibex2-sqlite",
  "push-bot-data",
 ]
@@ -3678,12 +3601,9 @@ dependencies = [
 name = "push-bot-web"
 version = "0.1.0"
 dependencies = [
- "exact-data",
+ "exact-bake",
  "exact-data-host",
- "exact-js-bake",
- "exact-js-web",
  "exact-logic",
- "exact-runner",
  "exact-web",
  "exact-web-capabilities",
  "push-bot-data",
@@ -4526,17 +4446,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
 
 [[package]]
-name = "tar"
-version = "0.4.46"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840"
-dependencies = [
- "filetime",
- "libc",
- "xattr",
-]
-
-[[package]]
 name = "tempfile"
 version = "3.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4807,22 +4716,6 @@ name = "untrusted"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
-
-[[package]]
-name = "ureq"
-version = "3.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "972d7902c8735f2695410b8aed7df6ed12a47394aa1c8d7af49f0497b731a94d"
-dependencies = [
- "base64 0.23.1",
- "log",
- "percent-encoding",
- "rustls",
- "rustls-pki-types",
- "ureq-proto",
- "utf8-zero",
- "webpki-roots",
-]
 
 [[package]]
 name = "ureq-proto"
@@ -5668,16 +5561,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "05f360fc0b24296329c78fda852a1e9ae82de9cf7b27dae4b7f62f118f77b9ed"
 dependencies = [
  "tap",
-]
-
-[[package]]
-name = "xattr"
-version = "1.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32e45ad4206f6d2479085147f02bc2ef834ac85886624a23575ae137c8aa8156"
-dependencies = [
- "libc",
- "rustix 1.1.4",
 ]
 
 [[package]]

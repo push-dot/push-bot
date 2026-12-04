@@ -2,6 +2,7 @@ use exact_runner::{Message, Outcome, Request, Store};
 use serde_json::{json, Value as Json};
 
 use super::constants::{A2UI_VERSION, A2UI_VERSION_HEADER, EVENT_STREAM, TRANSCRIPT_PAGE_SIZE, WANT_PAGES};
+use super::owned::ChatFlow;
 use super::session::{error_of, stop_copy, Outgoing, Pick};
 use super::wire::transcript;
 use crate::app::App;
@@ -13,7 +14,7 @@ use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::domain::files::{upload_failure_kind, UploadFailure};
 use crate::domain::text::encode_uri_component;
 use crate::infra::constants::{ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE};
-use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::infra::flow::{data_of, Got, Need, Next, Reply};
 use crate::infra::http::{envelope, url_of, with_status, Method, Options};
 use crate::shapes::{self, ContractValue};
 
@@ -133,16 +134,16 @@ fn upload_code(f: &ApiFailure) -> &'static str {
 enum Then {
     Follow { turn: Option<String>, after: Option<f64> },
     Resend,
-    Send { body: Outgoing, mine: u64, epoch: u64 },
+    Send { body: Outgoing, mine: u64 },
 }
 
 enum Step {
     Start,
     Opening { reload: bool },
     Token(Then),
-    Streaming { mine: u64, epoch: u64 },
-    Answering { pick: Pick, mine: u64, epoch: u64 },
-    Uploading { body: Outgoing, mine: u64, epoch: u64 },
+    Streaming { mine: u64 },
+    Answering { pick: Pick, mine: u64 },
+    Uploading { body: Outgoing, mine: u64 },
 }
 
 pub struct Thread {
@@ -177,10 +178,7 @@ impl Thread {
     fn stream(&mut self, app: &mut App, request: Request) -> Next {
         let s = app.chat().sessions.of(&self.bot);
         s.stream += 1;
-        self.at = Step::Streaming {
-            mine: s.stream,
-            epoch: s.epoch,
-        };
+        self.at = Step::Streaming { mine: s.stream };
         Next::Need(Need::Stream(request))
     }
 
@@ -194,14 +192,14 @@ impl Thread {
             return self.open(true);
         }
         if let Some(pick) = s.answer.take() {
-            let (mine, epoch) = (s.stream, s.epoch);
+            let mine = s.stream;
             let body = answer_body(&pick.option_id, &pick.option_ids);
             let mut json = json!({ "optionId": body.option_id });
             if let Some(ids) = body.option_ids {
                 json["optionIds"] = json!(ids);
             }
             let path = approval_path(&self.bot, &pick.surface_id);
-            self.at = Step::Answering { pick, mine, epoch };
+            self.at = Step::Answering { pick, mine };
             return Next::Need(Need::Api(
                 Method::Post,
                 path,
@@ -215,14 +213,14 @@ impl Thread {
             return self.token(true, Then::Resend);
         }
         if let Some(mut body) = s.pending.take() {
-            let (mine, epoch) = (s.stream, s.epoch);
+            let mine = s.stream;
             body.chips = None;
             return match body.file.take() {
                 Some(file) => {
-                    self.at = Step::Uploading { body, mine, epoch };
+                    self.at = Step::Uploading { body, mine };
                     Next::Need(crate::files::upload_need(&file))
                 }
-                None => self.token(false, Then::Send { body, mine, epoch }),
+                None => self.token(false, Then::Send { body, mine }),
             };
         }
         if let Link::Resume { turn, seq, refresh, .. } = s.state.link.clone() {
@@ -258,11 +256,9 @@ impl Thread {
                 let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&body, &key)), token.as_deref());
                 self.stream(app, request)
             }
-            Then::Send { body, mine, epoch } => {
-                let sessions = &mut app.chat().sessions;
-                let same = sessions.is(&bot, epoch);
-                let s = sessions.of(&bot);
-                if !same || s.stream != mine || !matches!(s.state.link, Link::Open { .. }) {
+            Then::Send { body, mine } => {
+                let s = app.chat().sessions.of(&bot);
+                if s.stream != mine || !matches!(s.state.link, Link::Open { .. }) {
                     return self.done(app, now);
                 }
                 let json = body.body();
@@ -276,7 +272,15 @@ impl Thread {
     }
 }
 
-impl Flow for Thread {
+impl ChatFlow for Thread {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
+    }
+
+    fn stale(&mut self, app: &mut App, now: f64) -> Next {
+        self.done(app, now)
+    }
+
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let bot = self.bot.clone();
         match (std::mem::replace(&mut self.at, Step::Start), got) {
@@ -308,17 +312,14 @@ impl Flow for Thread {
                 }
             }
             (Step::Token(then), Got::Access(token)) => self.after_token(app, store, now, then, token),
-            (Step::Streaming { mine, epoch }, got) => {
-                let current = {
-                    let sessions = &mut app.chat().sessions;
-                    sessions.is(&bot, epoch) && sessions.of(&bot).stream == mine
-                };
+            (Step::Streaming { mine }, got) => {
+                let current = app.chat().sessions.of(&bot).stream == mine;
                 match got {
                     Got::Message(message) => {
                         if let (true, Some(action)) = (current, action_of(&message)) {
                             app.chat().sessions.of(&bot).on_action(action);
                         }
-                        self.at = Step::Streaming { mine, epoch };
+                        self.at = Step::Streaming { mine };
                         Next::Emit(view_of(app, &bot, now, ""))
                     }
                     Got::Ended(outcome) => {
@@ -330,12 +331,8 @@ impl Flow for Thread {
                     _ => self.done(app, now),
                 }
             }
-            (Step::Answering { pick, mine, epoch }, Got::Api(result)) => {
-                let fresh = {
-                    let sessions = &mut app.chat().sessions;
-                    sessions.is(&bot, epoch) && sessions.of(&bot).stream == mine
-                };
-                if !fresh {
+            (Step::Answering { pick, mine }, Got::Api(result)) => {
+                if app.chat().sessions.of(&bot).stream != mine {
                     return self.done(app, now);
                 }
                 match result.and_then(|r| with_status(&r)) {
@@ -362,11 +359,11 @@ impl Flow for Thread {
                     }
                 }
             }
-            (Step::Uploading { mut body, mine, epoch }, got) => match data_of(got) {
+            (Step::Uploading { mut body, mine }, got) => match data_of(got) {
                 Ok(made) => {
                     let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
                     body.attachments.push(("file".into(), id));
-                    self.token(false, Then::Send { body, mine, epoch })
+                    self.token(false, Then::Send { body, mine })
                 }
                 Err(f) => {
                     let error = ServerError {
@@ -393,7 +390,15 @@ impl Stop {
     }
 }
 
-impl Flow for Stop {
+impl ChatFlow for Stop {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
+    }
+
+    fn stale(&mut self, app: &mut App, now: f64) -> Next {
+        Next::Done(view_of(app, &self.bot, now, ""))
+    }
+
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
             return Next::Need(Need::Api(Method::Post, bot_path(&self.bot, "stream/cancel"), Options::default()));
@@ -426,7 +431,15 @@ impl Clear {
     }
 }
 
-impl Flow for Clear {
+impl ChatFlow for Clear {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
+    }
+
+    fn stale(&mut self, app: &mut App, now: f64) -> Next {
+        Next::Done(view_of(app, &self.bot, now, ""))
+    }
+
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
             return Next::Need(Need::Api(Method::Delete, bot_path(&self.bot, "transcript"), Options::default()));
@@ -449,7 +462,15 @@ impl Grant {
     }
 }
 
-impl Flow for Grant {
+impl ChatFlow for Grant {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
+    }
+
+    fn stale(&mut self, _app: &mut App, _now: f64) -> Next {
+        Next::Done(answer(shapes::DoneShapes { ok: false }))
+    }
+
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         let ok = |ok: bool| Next::Done(answer(shapes::DoneShapes { ok }));
         if got == Got::Start {
@@ -576,7 +597,15 @@ impl PageBack {
     }
 }
 
-impl Flow for PageBack {
+impl ChatFlow for PageBack {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
+    }
+
+    fn stale(&mut self, app: &mut App, now: f64) -> Next {
+        Next::Done(self.answer(app, now))
+    }
+
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         if let (Some(asked), Got::Api(result)) = (self.asked.take(), got) {
             let page = match result
