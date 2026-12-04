@@ -147,7 +147,7 @@ fn listed(data: Option<&Json>) -> bool {
     data.is_some_and(Json::is_array)
 }
 
-fn bots_data(app: &mut App, now: &Local, got: Fetched) -> Result<Value, ApiFailure> {
+fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Value, ApiFailure> {
     let shown = sync(app).listed;
     let envelope = match got {
         Ok(Some(envelope)) if listed(envelope.get("data")) => envelope,
@@ -156,7 +156,9 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched) -> Result<Value, ApiFailu
         Err(failure) if shown => return Err(failure),
         Err(failure) => return rethrown(failure).map(bots_failed),
     };
-    sync(app).listed = true;
+    if app.auth.sessions.sign_in() == asked {
+        sync(app).listed = true;
+    }
     let all = bots_of(app, envelope.get("data"));
     let view = home_view(&all, now);
     let limit = envelope.get("limit").and_then(read::bot_limit).map(|l| limit_copy(&l));
@@ -581,10 +583,13 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     let id = text(args, 0);
     match source {
         "botSwatches" => now_value(Value::List(swatches().iter().map(ContractValue::to_value).collect())),
-        "bots" => flow(Steps::new(vec![Fetch::new(Method::Get, "bots").whole()], |app, store, now, mut got| {
-            let now = local(app, store, now);
-            bots_data(app, &now, got.remove(0))
-        })),
+        "bots" => {
+            let asked = app.auth.sessions.sign_in();
+            flow(Steps::new(vec![Fetch::new(Method::Get, "bots").whole()], move |app, store, now, mut got| {
+                let now = local(app, store, now);
+                bots_data(app, &now, got.remove(0), asked)
+            }))
+        }
         "botSearch" => {
             let query = js_trim(&id).to_string();
             if query.is_empty() {
