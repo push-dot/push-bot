@@ -37,6 +37,14 @@ pub fn to_fixed(x: f64, digits: usize) -> String {
     }
 }
 
+pub fn json_number(n: f64) -> serde_json::Value {
+    if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
+        serde_json::Value::from(n as i64)
+    } else {
+        serde_json::Value::from(n)
+    }
+}
+
 fn is_js_space(c: char) -> bool {
     c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
 }
@@ -77,6 +85,12 @@ mod tests {
             [4.0, 0.0, 26.0, 10.0, f64::NEG_INFINITY]
         );
         assert!(["x", "inf", "1-2", "NaN"].map(js_number).iter().all(|n| n.is_nan()));
+    }
+
+    #[test]
+    fn a_whole_number_goes_to_json_as_js_writes_it() {
+        assert_eq!(json_number(3.0).to_string(), "3");
+        assert_eq!(json_number(2.5).to_string(), "2.5");
     }
 
     #[test]
