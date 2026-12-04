@@ -35,6 +35,10 @@ fn done() -> Value {
 }
 
 fn subscription(value: Option<&Value>) -> Json {
+    let value = match value {
+        Some(Value::Option(inner)) => inner.as_deref(),
+        other => other,
+    };
     let Some(s) = value.and_then(shapes::PushSubscription::from_value) else {
         return Json::Null;
     };
@@ -112,5 +116,7 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
     }
 }
 
+#[cfg(test)]
+mod parity;
 #[cfg(test)]
 mod tests;
