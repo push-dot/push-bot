@@ -24,21 +24,6 @@ fn arg(value: &Json) -> Value {
     }
 }
 
-fn json_edits_parsed(value: Json) -> Json {
-    match value {
-        Json::Object(mut fields) => {
-            if fields.get("kind").and_then(Json::as_str) == Some("json") {
-                if let Some(parsed) = fields.get("value").and_then(Json::as_str).and_then(|v| serde_json::from_str(v).ok()) {
-                    fields.insert("value".into(), parsed);
-                }
-            }
-            Json::Object(fields.into_iter().map(|(k, v)| (k, json_edits_parsed(v))).collect())
-        }
-        Json::Array(items) => Json::Array(items.into_iter().map(json_edits_parsed).collect()),
-        other => other,
-    }
-}
-
 #[test]
 fn every_a2ui_source_answers_as_the_typescript_one_did() {
     let calls: Vec<Json> = serde_json::from_str(FIXTURE).unwrap();
@@ -50,6 +35,6 @@ fn every_a2ui_source_answers_as_the_typescript_one_did() {
             .expect("an a2ui source")
             .unwrap_or_else(|e| panic!("{name}: {e:?}"));
         let (got, want) = (shape_json(&source_result(source), &answer), call["answer"].clone());
-        assert!(normal(json_edits_parsed(got)) == normal(json_edits_parsed(want)), "{name}");
+        assert!(normal(got) == normal(want), "{name}");
     }
 }
