@@ -1033,7 +1033,7 @@ fn find_marks_every_hit_word_by_word_and_stresses_the_current_one_in_its_message
     );
 }
 
-const CARDS: [(&str, &str, &str); 2] = [
+pub const CARDS: [(&str, &str, &str); 2] = [
     (
         "1.0",
         include_str!("../../../domain/a2ui/fixtures/v1.0/choice-single.json"),
