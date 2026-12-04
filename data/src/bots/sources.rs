@@ -25,8 +25,9 @@ use crate::infra::runtime::Start;
 use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
 
-pub const SOURCES: [&str; 20] = [
+pub const SOURCES: [&str; 21] = [
     "bots",
+    "botSwatches",
     "botSearch",
     "botNotifications",
     "patchBot",
