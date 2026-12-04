@@ -163,7 +163,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/cache/share\nfs.write app:/cache/share"
+            "\nnet.fetch https://exp.host\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/tmp/picked\nfs.read app:/tmp/upload\nfs.write app:/tmp/upload\nfs.read app:/cache/share\nfs.write app:/cache/share\nclipboard.read"
         )
     }
 
