@@ -1,0 +1,49 @@
+# Rust 전환 3c: 소스 전환 순서
+
+목표: Contract 소스를 전부 Rust(`data/src`)가 답하고, TS(`app.ts`, `data/**/*.ts`, `screens/*/sources.ts`, `components/*/sources.ts`, `*.test.ts`)를 0줄로 만든다.
+
+## 지켜야 할 것
+
+- **갱신기는 하나만 있어야 한다.** TS의 `client.ts`·`refresher.ts`와 Rust의 `auth::refresher`가 같은 `secret.keep session`을 동시에 쓰면 #58 경합이 다시 생긴다. 같은 refresh token으로 두 번 갱신하고, 세대 판단도 깨진다.
+- **로그인·로그아웃 리스너도 TS에 있다.** TS 쪽 bots·chat·materials·applications·purchases는 `sessions.onSignInOrOut`로 캐시를 비운다. 로그인·로그아웃이 Rust로 가면 이 리스너가 듣지 못한다.
+- 그래서 세션이나 API를 쓰는 소스는 **한 PR에서 한꺼번에** Rust로 넘어간다. TS가 Rust 세션을 쓰는 과도기는 두지 않는다.
+- 세션을 쓰지 않는 소스는 이미 넘어갔다(`termsDocument`). 지금 남은 앱 소스는 전부 API를 쓴다. 넘어가지 않은 것은 `exactViewport`와 `@exact/push`의 `pushPermissionState`·`subscribePush` 같은 Exact 패키지 소스다.
+
+따라서 다음 순서로 한다.
+
+1. Rust 소스를 기능별 PR로 미리 만들고 `cargo test`로 검증한다. 이때 `RUST_SOURCES`에는 넣지 않는다(dark).
+2. 마지막 전환 PR 하나에서 `RUST_SOURCES`를 전부로 바꾸고 TS를 지운다.
+
+## PR 목록
+
+| PR | 내용 | 앱이 온전한 이유 | 증명 |
+|---|---|---|---|
+| 3c-0 (이 문서) | 전환 설계 | 코드 변경 없음 | — |
+| 3c-1 runtime + auth + push + clipboard | `PushBot`에 `answer`/`parse`/`dispatch`/`release`/`discard`(+`forgotten`) 연결. 소스 하나에 `Task` 하나를 둔다. `Want::Send`는 `Answer::Later`, `Want::Hold`는 continuation + `Dispatch::Held`, 시한은 `Request::wake`, 해제는 `Dispatch::Again` 뒤 `Task::again`, 답을 놓으면 `Task::cancel`. `now`는 Store의 clock+epoch, Idempotency-Key UUID는 Exact 엔트로피. grants 전부. auth 소스 7개(`access`…`openLink`), `pushRegister`(Expo 토큰 교환은 `@exact/push/expo`와 같은 `exp.host` 요청을 Rust로), `chatReadClipboard`의 클립보드 읽기 도우미 | `RUST_SOURCES` 그대로라 TS가 답한다 | cargo test. TS `entry`/`push-devices` 테스트는 이미 옮겼다. 새로 shape 직렬화, 부팅 시 `access`가 `Err`를 내지 않음(QUEUE.md:1050), 소스별 `World` 시나리오 |
+| 3c-2 bots | `bots`·`botSearch`·`botNotifications`·`patchBot`…`readAllNotifications`(23개) + `botsOverlay` | dark | `tests/bots-sources.test.ts`, `bots-overlay.test.ts`, `data/api/bots.test.ts`를 cargo test로 |
+| 3c-3 materials·docs·applications·files | materials 17개, applications 2개, `saveFile`·`uploadFile`(multipart 조립, 4 MiB 넘으면 `body_from`, 다운로드는 `body_to`) | dark | `materials-feed`, `docs-sources`, `files`, `upload/source`, `applications-feed` 테스트 이전 |
+| 3c-4 me + purchases | me 24개 + `meOverlay`. StoreKit은 `infra/native` purchases 바인딩(#67 `tests/native.rs`에서 실증)으로. 정산 단일 비행, 계정 확인 | dark | `purchases.test.ts`(389줄), `purchases-runtime`, `api/me`, `profile-changes` 테스트 이전 |
+| 3c-5 chat | chat 34개. `chat-session.ts`(461줄)의 상태 기계, SSE는 `Answer::stream` + `stream_open`, 끊기면 1·2·4초 재시도(`Request::due`), 401이면 `fresh`/renew 후 다시 붙기. quick-start, mentions, 첨부, 리뷰, 클립보드 | dark | `chat-session`, `exact-stream`, `chat-stream`, `quick-start`, `clipboard`, `links`, `attachments` 테스트 이전 |
+| 3c-6 전환 | `RUST_SOURCES` = 전부. `app.ts`·`data/**/*.ts`·`screens/*/sources.ts`·`components/*/sources.ts`·`domain/**/*.ts`·`tests/*.ts`·`*.test.ts` 삭제. package.json의 `es-hangul`·`typecheck`·`bun test` 정리, `scripts/check` 갱신, README | 모든 소스를 Rust 한 곳이 답한다. 갱신기와 세션 세대도 하나다 | **test:web 전체**(CI web): 화면 계약이 그대로 통과하면 동작이 같다는 뜻이다. iOS 시뮬레이터에서 로그인 → Bot 홈. `bun run check`·`types:check` |
+
+- domain 의존: 3c-2·3c-4·3c-5는 domain worker의 `feat/rust-domain-rest`(quick-start, billing, me, bots notifications 등)가 develop에 들어간 뒤 시작한다. 3c-1과 3c-3은 지금 있는 domain으로 된다.
+- 각 dark PR은 test:web을 CI web job에서 돌린다. 앱이 TS로 답하므로, 여기서 보이는 것은 "아직 아무것도 깨지지 않았다"는 것뿐이다.
+
+## 전환 PR의 위험을 미리 줄이는 방법
+
+- 3c-1부터 `build.rs`가 `PUSH_BOT_RUST_PREVIEW=1`을 읽어 `cfg(push_bot_preview)`를 켠다. 이 cfg가 켜지면 `RUST_SOURCES`에 그때까지 만든 dark 소스가 모두 들어간다.
+- 각 dark PR은 로컬에서 이 플래그로 자기 화면의 `*.test.contract`를 돌리고, 결과를 PR에 적는다. 이 미리보기에서는 TS와 Rust 갱신기가 함께 돌지만, 가짜 서버로 하는 테스트일 뿐이고 출시 빌드에는 들어가지 않는다.
+- 3c-6은 `RUST_SOURCES`를 바꾸고 TS를 지우기만 한다. 그래서 그 PR의 test:web 실패는 미리보기에서 이미 본 것이어야 한다.
+
+## 시점
+
+- chat 스트림·업로드·purchases·push·clipboard
+  - push·clipboard: 3c-1. 모듈 바인딩은 #67에서 실증했다.
+  - 업로드: 3c-3.
+  - purchases: 3c-4.
+  - chat 스트림: 3c-5. 가장 크고, 미리보기로 가장 오래 검증한다.
+- iOS 확인: 3c-6에서 시뮬레이터 하나로 로그인 → Bot 홈. 끝나면 삭제한다. dark PR은 iOS 동작을 바꾸지 않는다.
+
+## 되돌리기
+
+- 3c-6 하나만 되돌리면 TS 경로로 돌아간다. dark PR은 앱 동작을 바꾸지 않는다.
