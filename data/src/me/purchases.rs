@@ -55,8 +55,10 @@ impl FakeStore {
     fn finish(&mut self, item: &StoreItem) {
         self.queue.retain(|q| q.purchase_token != item.purchase_token);
         if !is_consumable(&item.item_id) {
-            self.owned.retain(|o| o.item_id != item.item_id);
-            self.owned.push(item.clone());
+            match self.owned.iter_mut().find(|o| o.item_id == item.item_id) {
+                Some(owned) => *owned = item.clone(),
+                None => self.owned.push(item.clone()),
+            }
         }
     }
 }
@@ -375,5 +377,23 @@ impl Flow for Settle {
                 self.finished(app, at, settles, ok)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FakeStore;
+
+    #[test]
+    fn a_plan_owned_again_keeps_its_place_as_the_typescript_map_did() {
+        let mut store = FakeStore::default();
+        for item in ["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.ultra.monthly"] {
+            store.buy(item);
+        }
+        for item in store.queue.clone() {
+            store.finish(&item);
+        }
+        let owned: Vec<_> = store.owned.iter().map(|o| o.jws.clone().unwrap()).collect();
+        assert_eq!(owned, ["fake.push.bot.ultra.monthly.3", "fake.push.bot.pro.monthly.2"]);
     }
 }
