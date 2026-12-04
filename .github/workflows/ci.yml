@@ -194,7 +194,7 @@ jobs:
         run: |
           bun scripts/exact.ts linux 2>&1 | tee linux-preview-build.log
           bun scripts/exact.ts test linux app.test.contract screens/auth/auth.test.contract components/push/push.test.contract \
-            2>&1 | tee test-linux-preview.log
+            screens/bots/new-bot.test.contract screens/bots/poll.test.contract 2>&1 | tee test-linux-preview.log
         shell: bash
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
