@@ -1,0 +1,129 @@
+use serde_json::Value as Json;
+
+use super::reducer::{empty_chat, reduce};
+use super::resume::IDLE;
+use super::sse::event_of;
+use super::types::{ChatAction, ChatItem, ChatState, Frame, Link, Run, StreamEvent};
+use crate::contract::{Live, Turn};
+use crate::domain::a2ui::{is_open_card, surface_of, CardInput};
+
+fn as_frame(turn: &Turn, event: &Json) -> Option<StreamEvent> {
+    let mut event = event.clone();
+    event.as_object_mut()?.insert("turn".into(), Json::String(turn.id.clone()));
+    event_of(&event)
+}
+
+fn is_live(turn: &Turn, live: Option<&Live>) -> bool {
+    live.is_some_and(|l| l.turn_id == turn.id)
+}
+
+fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
+    let mut with_user = s;
+    if let Some(user) = turn.user.as_ref().filter(|u| !u.text.is_empty()) {
+        with_user.items.push(ChatItem::User {
+            id: user.message_id.clone(),
+            text: user.text.clone(),
+            chips: None,
+        });
+    }
+    let events: Vec<&Json> = match live.filter(|_| is_live(turn, live)) {
+        Some(live) => turn
+            .events
+            .iter()
+            .filter(|e| e.get("seq").and_then(Json::as_f64).is_some_and(|seq| seq <= live.last_seq))
+            .collect(),
+        None => turn.events.iter().collect(),
+    };
+    let user_count = with_user.items.len();
+    let opened = ChatState {
+        link: Link::Open {
+            turn: Some(turn.id.clone()),
+            seq: None,
+            retries: 0,
+            resend: false,
+        },
+        ..with_user
+    };
+    let streamed = events
+        .iter()
+        .filter(|e| e.get("type").and_then(Json::as_str) != Some("status"))
+        .filter_map(|e| as_frame(turn, e))
+        .fold(opened, |acc, ev| reduce(&acc, &ChatAction::Frame(ev)));
+    let spoke = streamed.items[user_count..].iter().any(|i| matches!(i, ChatItem::AgentText { .. }));
+    let mut played = streamed;
+    if let Some(assistant) = turn.assistant.as_ref().filter(|a| !a.text.is_empty() && !spoke) {
+        played.items.push(ChatItem::AgentText {
+            id: format!("{}:reply", turn.id),
+            text: assistant.text.clone(),
+            sources: None,
+            undo: None,
+        });
+    }
+    let Some(assistant) = turn.assistant.as_ref() else { return played };
+    if is_live(turn, live) || !matches!(played.link, Link::Open { .. }) {
+        return played;
+    }
+    let last = events.last();
+    let done = StreamEvent {
+        seq: Some(last.and_then(|e| e.get("seq")).and_then(Json::as_f64).unwrap_or(0.0) + 1.0),
+        at: Some(last.and_then(|e| e.get("at")).and_then(Json::as_str).unwrap_or(&turn.created_at).to_string()),
+        turn: Some(turn.id.clone()),
+        frame: Frame::Done {
+            operation: Json::Null,
+            awaiting: None,
+            sources: Some(assistant.sources.clone()),
+        },
+    };
+    reduce(&played, &ChatAction::Frame(done))
+}
+
+fn is_open(item: &ChatItem) -> bool {
+    let ChatItem::Surface { id, kind, messages } = item else { return false };
+    let card = CardInput {
+        surface_id: id.clone(),
+        kind: kind.clone(),
+        messages: Json::Array(messages.clone()).to_string(),
+    };
+    surface_of(&card).is_ok_and(|surface| is_open_card(&surface))
+}
+
+fn waiting_run(turn: Option<&Turn>, items: &[ChatItem]) -> Run {
+    let Some(turn) = turn.filter(|t| t.status != "FAILED" && t.status != "CANCELLED") else {
+        return IDLE;
+    };
+    let card_id = turn
+        .events
+        .iter()
+        .filter(|e| e.get("type").and_then(Json::as_str) == Some("status") && e.get("phase").and_then(Json::as_str) == Some("waiting"))
+        .filter_map(|e| e.get("cardId").and_then(Json::as_str))
+        .last();
+    let open: Vec<&ChatItem> = items.iter().filter(|i| is_open(i)).collect();
+    let card = open.iter().find(|x| Some(x.id()) == card_id).or(open.last());
+    match card {
+        Some(card) => Run::Awaiting {
+            awaiting: None,
+            surface_id: Some(card.id().to_string()),
+        },
+        None => IDLE,
+    }
+}
+
+pub fn restore_turns(turns: &[Turn], live: Option<&Live>) -> ChatState {
+    let Some((newest, rest)) = turns.split_first() else { return empty_chat() };
+    let earlier = rest.iter().rev().fold(empty_chat(), |acc, turn| replay(acc, turn, live));
+    let earlier_count = earlier.items.len();
+    let s = replay(earlier, newest, live);
+    ChatState {
+        run: waiting_run(Some(newest), &s.items[earlier_count..]),
+        items: s.items,
+        link: Link::Closed,
+    }
+}
+
+pub fn message_ids_of(turn: &Turn) -> Vec<String> {
+    turn.user
+        .iter()
+        .map(|u| u.message_id.clone())
+        .chain(turn.assistant.iter().map(|a| a.message_id.clone()))
+        .collect()
+}

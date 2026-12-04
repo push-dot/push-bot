@@ -164,6 +164,21 @@ fn parse_ms(iso: &str, zone: Zone) -> Option<f64> {
     Some(days + in_day - f64::from(offset_min) * MINUTE_MS)
 }
 
+pub fn iso_string(ms: f64) -> String {
+    let at = Zone::new(0).at(ms);
+    let in_minute = (ms.rem_euclid(MINUTE_MS)) as u64;
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
+        at.year,
+        at.month,
+        at.day,
+        at.hour,
+        at.minute,
+        in_minute / 1000,
+        in_minute % 1000
+    )
+}
+
 pub fn month_day(at: &Local) -> String {
     format!("{}월 {}일", at.month, at.day)
 }
@@ -228,6 +243,13 @@ mod tests {
         assert_eq!((end.month, end.day), (2, 28));
         let rolled = KST.date(2026, 13, 1);
         assert_eq!((rolled.year, rolled.month), (2027, 1));
+    }
+
+    #[test]
+    fn an_instant_writes_as_js_to_iso_string() {
+        let ms = UTC.parse("2026-11-25T21:00:05.250Z").unwrap().ms;
+        assert_eq!(iso_string(ms), "2026-11-25T21:00:05.250Z");
+        assert_eq!(UTC.parse(&iso_string(ms)).unwrap().ms, ms);
     }
 
     #[test]
