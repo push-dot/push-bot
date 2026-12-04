@@ -3,7 +3,7 @@ import type { SecretStore } from './auth/session-store'
 import type { PushExchange } from './push-devices'
 import { createServices, type Services } from './services'
 
-// No default: Exact refuses to build without a value, so a release never falls back to staging. scripts/exact.ts gives
+// No default: Exact refuses to build without a value, so a release never falls back to staging. `bun run xtask exact` gives
 // development builds staging and refuses a release build that names no server.
 export const API_ORIGIN = import.meta.env.PUSH_BOT_API_ORIGIN
 

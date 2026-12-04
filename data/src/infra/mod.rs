@@ -9,6 +9,8 @@ pub mod runtime;
 pub mod secret;
 pub mod seq;
 pub mod steps;
+#[cfg(test)]
+mod stream_tests;
 pub mod task;
 #[cfg(test)]
 pub mod world;

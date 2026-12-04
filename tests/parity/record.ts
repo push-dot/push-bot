@@ -2,17 +2,23 @@ import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { record, scenarios } from './auth'
 import { botScenarios, recordBots } from './bots'
+import { recordChats } from './chat'
 
 export const FIXTURES = {
   auth: resolve(import.meta.dir, '../../data/src/auth/fixtures/parity.json'),
   bots: resolve(import.meta.dir, '../../data/src/bots/fixtures/parity.json'),
+  chat: resolve(import.meta.dir, '../../data/src/chat/fixtures/parity.json'),
 }
 
 export const recordAll = async () => {
   const zone = process.env.TZ
   process.env.TZ = 'Asia/Seoul'
   try {
-    return { auth: await Promise.all(scenarios.map(record)), bots: await Promise.all(botScenarios.map(recordBots)) }
+    return {
+      auth: await Promise.all(scenarios.map(record)),
+      bots: await Promise.all(botScenarios.map(recordBots)),
+      chat: await recordChats(),
+    }
   } finally {
     if (zone === undefined) delete process.env.TZ
     else process.env.TZ = zone

@@ -9,3 +9,4 @@
 /app.contract.d.ts
 /rust-toolchain.toml
 /.cargo/config.toml
+/.xtask/target/

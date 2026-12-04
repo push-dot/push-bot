@@ -7,7 +7,7 @@ use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::infra::http::{Method, Options};
 use crate::shapes::ContractValue;
 
-type Then = Box<dyn FnOnce(&mut App, &Store, f64, Result<Option<Value>, ApiFailure>) -> Reply>;
+type Then = Box<dyn FnOnce(&mut App, &Store, f64, Result<Option<Value>, ApiFailure>) -> Reply + Send>;
 
 pub struct Once {
     ask: Option<Need>,
@@ -18,16 +18,15 @@ pub fn answer(v: impl ContractValue) -> Reply {
     Reply::Answer(Ok(v.to_value()))
 }
 
-pub fn now(v: impl ContractValue) -> Once {
-    let reply = answer(v);
+pub fn now(v: impl ContractValue + Send + 'static) -> Once {
     Once {
         ask: None,
-        then: Some(Box::new(move |_, _, _, _| reply)),
+        then: Some(Box::new(move |_, _, _, _| answer(v))),
     }
 }
 
 impl Once {
-    pub fn with(then: impl FnOnce(&mut App) -> Reply + 'static) -> Once {
+    pub fn with(then: impl FnOnce(&mut App) -> Reply + Send + 'static) -> Once {
         Once {
             ask: None,
             then: Some(Box::new(move |app, _, _, _| then(app))),
@@ -46,7 +45,7 @@ pub fn call(
     method: Method,
     path: String,
     options: Options,
-    then: impl FnOnce(&mut App, &Store, f64, Result<Option<Value>, ApiFailure>) -> Reply + 'static,
+    then: impl FnOnce(&mut App, &Store, f64, Result<Option<Value>, ApiFailure>) -> Reply + Send + 'static,
 ) -> Once {
     Once {
         ask: Some(Need::Api(method, path, options)),
@@ -54,7 +53,7 @@ pub fn call(
     }
 }
 
-pub fn send(method: Method, path: String, body: Option<Value>, then: impl FnOnce(Result<Option<Value>, ApiFailure>) -> Reply + 'static) -> Once {
+pub fn send(method: Method, path: String, body: Option<Value>, then: impl FnOnce(Result<Option<Value>, ApiFailure>) -> Reply + Send + 'static) -> Once {
     call(method, path, Options { body, ..Options::default() }, move |_, _, _, got| then(got))
 }
 

@@ -1,0 +1,9 @@
+test "t"
+  tap "alert-ok"
+  tap "a"
+  clock settle
+  tap "qs-doc"
+  tap "a"
+  clock settle
+  tap "schedule-add"
+  tap "a"

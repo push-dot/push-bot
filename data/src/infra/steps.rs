@@ -10,7 +10,7 @@ use crate::domain::errors::ApiFailure;
 
 pub type Fetched = Result<Option<Json>, ApiFailure>;
 
-pub type Finish = Box<dyn FnOnce(&mut App, &Store, f64, Vec<Fetched>) -> Result<Value, ApiFailure>>;
+pub type Finish = Box<dyn FnOnce(&mut App, &Store, f64, Vec<Fetched>) -> Result<Value, ApiFailure> + Send>;
 
 pub struct Fetch {
     method: Method,
@@ -61,7 +61,7 @@ pub struct Steps {
 }
 
 impl Steps {
-    pub fn new(fetches: Vec<Fetch>, finish: impl FnOnce(&mut App, &Store, f64, Vec<Fetched>) -> Result<Value, ApiFailure> + 'static) -> Steps {
+    pub fn new(fetches: Vec<Fetch>, finish: impl FnOnce(&mut App, &Store, f64, Vec<Fetched>) -> Result<Value, ApiFailure> + Send + 'static) -> Steps {
         Steps {
             parallel: false,
             fetches: fetches.into(),
@@ -72,7 +72,7 @@ impl Steps {
     }
 
     pub fn parallel(mut self) -> Steps {
-        self.parallel = !cfg!(target_arch = "wasm32");
+        self.parallel = true;
         self
     }
 
@@ -183,6 +183,31 @@ mod tests {
         world.hold = Box::new(|_| false);
         world.settle();
         assert_eq!(world.done.remove(&id), Some(Reply::Answer(Ok(Value::str("abc")))));
+    }
+
+    #[test]
+    fn on_a_host_that_sends_one_call_at_a_time_a_parallel_read_asks_in_turn_and_answers_the_same() {
+        let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
+            Some(match (r.url.rsplit('/').next(), crate::testing::header(r, "Authorization")) {
+                (Some("refresh"), _) => reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
+                (Some("b"), Some("Bearer a")) => reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "x" } })),
+                (Some(name), _) => reply(200, json!({ "data": name })),
+                _ => reply(404, Json::Null),
+            })
+        });
+        world.hold = Box::new(|call| call == 0);
+        let steps = Steps::new(
+            vec![Fetch::new(Method::Get, "a"), Fetch::new(Method::Get, "b"), Fetch::new(Method::Get, "c")],
+            |_, _, _, got| joined(got),
+        )
+        .parallel();
+        let id = world.spawn_task(|id| crate::infra::task::Task::new(id, steps).one_at_a_time());
+        world.settle();
+        assert_eq!(world.paths(), ["GET /a"]);
+        world.hold = Box::new(|_| false);
+        world.settle();
+        assert_eq!(world.done.remove(&id), Some(Reply::Answer(Ok(Value::str("abc")))));
+        assert_eq!(world.paths(), ["GET /a", "GET /b", "POST /auth/refresh", "GET /b", "GET /c"]);
     }
 
     #[test]

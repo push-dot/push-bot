@@ -2,6 +2,7 @@ use exact_runner::{Native, Store};
 
 use crate::auth::Auth;
 use crate::bots::Bots;
+use crate::chat::Chat;
 use crate::domain::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::infra::expo::Expo;
 use crate::materials::Library;
@@ -13,21 +14,28 @@ pub struct App {
     pub auth: Auth,
     pub bots: Bots,
     pub me: Me,
+    pub chat: Chat,
     pub expo: Expo,
     pub zone: Zone,
     pub library: Library,
 }
 
 impl App {
-    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + 'static, expo: Expo) -> App {
+    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + Send + 'static, expo: Expo) -> App {
         App {
             auth: Auth::new(base, keys),
             bots: Bots::default(),
             me: Me::default(),
+            chat: Chat::default(),
             expo,
             zone: KOREA,
             library: Library::default(),
         }
+    }
+
+    pub fn chat(&mut self) -> &mut Chat {
+        self.chat.sync(self.auth.sessions.sign_in());
+        &mut self.chat
     }
 
     pub fn library(&mut self) -> &mut Library {

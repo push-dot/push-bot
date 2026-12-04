@@ -115,6 +115,90 @@ jobs:
           path: "*.log"
           if-no-files-found: ignore
 
+  linux:
+    # The same screen tests on the headless Linux host. Unlike the web build, a native host gives Rust sources
+    # continuations (Held, then Again) and a clock, so the Rust session refresh, sign-out and push paths run here.
+    # Linux is a test host only: the app ships on iOS.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      # Outside the checkout, so the cache below can hold it (actions/cache refuses a path with `..`).
+      CARGO_TARGET_DIR: /home/runner/linux-target
+      # As Exact's own Linux CI: no debug info, and lld links faster.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C link-arg=-fuse-ld=lld
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: System packages
+        # The Linux host's DRM/KMS, input and font dependencies, as Exact's own Linux CI installs them.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config clang lld libudev-dev libinput-dev libdrm-dev \
+            libgbm-dev libxkbcommon-dev libfontconfig1-dev libfreetype-dev libwayland-dev
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+      - id: cache
+        uses: actions/cache/restore@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.rustup
+            ~/.cargo
+            ~/linux-target
+          # Keyed on the Exact pin only: the host and its crates are what is slow, and the app's own crates rebuild on top.
+          key: exact-linux-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      - run: bun run setup --frozen-lockfile
+      # The host Hermes bundle and the crates a native build reads offline.
+      - run: bun .exact/checkout/scripts/exact.mjs setup
+      - run: bun scripts/exact.ts linux 2>&1 | tee linux-build.log
+        shell: bash
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.rustup
+            ~/.cargo
+            ~/linux-target
+          key: exact-linux-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      - name: Disk and cache size
+        run: |
+          df -h /
+          du -sh ~/.cache/push-bot/exact ~/.cache/exact ~/.rustup ~/.cargo "$CARGO_TARGET_DIR" 2>/dev/null || true
+      # Every test in these files passes on the Linux host, auth's session refresh and sign-out and push's registration among them.
+      - run: |
+          bun scripts/exact.ts test linux app.test.contract screens/auth/*.test.contract screens/bots/new-bot.test.contract \
+            screens/bots/poll.test.contract screens/chat/*.test.contract screens/materials/*.test.contract screens/me/*.test.contract \
+            components/*/*.test.contract 2>&1 | tee test-linux.log
+        shell: bash
+      # Each of these files has a test the Linux host runs differently from the web: a list's pull to refresh is not a
+      # drag there, a context menu shows no preview, and three Bot writes miss what follows their reply. They run for the
+      # record and do not fail the job; test:web still covers them (docs/rust-cutover.md).
+      - continue-on-error: true
+        run: |
+          bun scripts/exact.ts test linux screens/applications/applications.test.contract screens/bots/bots.test.contract \
+            screens/bots/optimistic.test.contract screens/bots/profile.test.contract 2>&1 | tee test-linux-known.log
+        shell: bash
+      # The Rust preview on a host that parks Held sources and wakes them with Again, with a clock: the paths test:preview
+      # cannot reach on the web.
+      - env:
+          PUSH_BOT_RUST_PREVIEW: "1"
+        run: |
+          bun scripts/exact.ts linux 2>&1 | tee linux-preview-build.log
+          bun scripts/exact.ts test linux app.test.contract screens/auth/auth.test.contract components/push/push.test.contract \
+            screens/bots/new-bot.test.contract screens/bots/poll.test.contract screens/me/*.test.contract 2>&1 | tee test-linux-preview.log
+        shell: bash
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux-logs
+          path: "*.log"
+          if-no-files-found: ignore
+
   secrets:
     runs-on: ubuntu-latest
     steps:

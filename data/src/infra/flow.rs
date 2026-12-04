@@ -14,6 +14,9 @@ pub enum Got {
     Storage(Result<Value, String>),
     Token(Result<String, String>),
     Native(exact_runner::Outcome),
+    Access(Option<String>),
+    Message(exact_runner::Message),
+    Ended(exact_runner::Outcome),
     Settled,
 }
 
@@ -24,7 +27,10 @@ pub enum Need {
     Storage(&'static str, Value),
     ExpoToken(Value),
     Native(exact_runner::Request),
+    Token(bool),
+    Stream(exact_runner::Request),
     Await(u64),
+    Read(u64),
     Freeze,
     Retry,
     Turn(u64),
@@ -55,10 +61,11 @@ pub enum Reply {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Next {
     Need(Need),
+    Emit(Reply),
     Done(Reply),
 }
 
-pub trait Flow {
+pub trait Flow: Send {
     fn step(&mut self, app: &mut App, store: &mut exact_runner::Store, now: f64, got: Got) -> Next;
 
     fn cancel(&mut self, _app: &mut App) {}

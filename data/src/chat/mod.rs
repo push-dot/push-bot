@@ -1,0 +1,54 @@
+mod constants;
+#[cfg(test)]
+mod parity;
+mod sources;
+#[cfg(test)]
+mod tests;
+mod wire;
+
+use std::collections::HashMap;
+
+use crate::domain::chat::ReviewLine;
+use crate::domain::me::BillingLike;
+use crate::domain::quick_start::{MentionGroup, QsData};
+
+pub use sources::{shape, start, SOURCES};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Copied {
+    Reading(u64),
+    Read(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Mentionable {
+    Reading { at: f64, id: u64 },
+    Ready { at: f64, groups: Vec<MentionGroup> },
+    Failed { id: u64 },
+}
+
+#[derive(Debug, Default)]
+pub struct Chat {
+    sign_in: u64,
+    reviews: HashMap<String, Vec<ReviewLine>>,
+    changing: HashMap<String, String>,
+    refused_at: HashMap<String, BillingLike>,
+    drafts: HashMap<String, Vec<String>>,
+    copied: HashMap<String, Copied>,
+    quick: HashMap<String, QsData>,
+    mentions: Option<Mentionable>,
+    reads: u64,
+}
+
+impl Chat {
+    pub fn read_settled(&self, read: u64) -> bool {
+        let mentions = matches!(self.mentions, Some(Mentionable::Reading { id, .. }) if id == read);
+        !mentions && !self.copied.values().any(|c| *c == Copied::Reading(read))
+    }
+
+    pub fn sync(&mut self, sign_in: u64) {
+        if self.sign_in != sign_in {
+            *self = Chat { sign_in, ..Chat::default() };
+        }
+    }
+}
