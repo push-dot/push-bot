@@ -25,6 +25,10 @@ fn every_bots_source_answers_and_asks_as_the_typescript_one_did() {
         let mut answers = vec![];
         for call in scenario["calls"].as_array().unwrap() {
             let source = call["source"].as_str().unwrap();
+            if source == "@clearSession" {
+                world.app.auth.sessions.clear(&mut world.store).unwrap();
+                continue;
+            }
             let args: Vec<Value> = call["args"].as_array().unwrap().iter().map(fixture_arg).collect();
             let answer = match start(&mut world.app, &mut world.store, source, &args).expect("a bots source") {
                 Ok(Start::Now(value)) => Ok(value),

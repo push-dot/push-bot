@@ -234,13 +234,77 @@ export const botScenarios: Scenario[] = [
   },
 ]
 
+const offline = (method: string, path: string): Route => ({ method, path, status: 0, body: null, offline: true })
+
+botScenarios.push(
+  {
+    name: 'sign-out-forgets-revisions',
+    secrets: session,
+    routes: [ok('PATCH', '/bots/b1', bot({ revision: 9 }))],
+    calls: [
+      { source: 'patchBot', args: ['b1', 3, 'true', ''] },
+      { source: 'patchBot', args: ['b1', 3, 'true', ''] },
+      { source: '@clearSession', args: [] },
+      { source: 'patchBot', args: ['b1', 3, 'true', ''] },
+    ],
+  },
+  {
+    name: 'network-failure-writes',
+    secrets: session,
+    routes: [offline('PATCH', '/bots/b1'), offline('POST', '/bots/b1/schedules'), offline('POST', '/bots')],
+    calls: [
+      { source: 'patchBot', args: ['b1', 3, 'true', ''] },
+      { source: 'createSchedule', args: ['b1', '알려줘', 'DAILY', 9, 0] },
+      { source: 'createBot', args: ['p1', 'teal'] },
+    ],
+  },
+  {
+    name: 'consent-settings-fail',
+    secrets: session,
+    routes: [ok('PUT', '/me/consents', { referenceData: true }), refused('PATCH', '/me/settings', 500, 'X')],
+    calls: [{ source: 'createBotConsented', args: ['p1', 'teal'] }],
+  },
+  {
+    name: 'partial-reads',
+    secrets: session,
+    routes: [
+      ok('GET', '/bots/push', { ...push, posting: null, fit: null }),
+      refused('GET', '/bots/push/schedules', 500, 'X'),
+      refused('GET', '/bots', 500, 'X'),
+      refused('GET', '/bots/b9', 500, 'X'),
+    ],
+    calls: [
+      { source: 'botProfile', args: ['push'] },
+      { source: 'botLimitTitles', args: ['b9'] },
+    ],
+  },
+  {
+    name: 'path-escaping',
+    secrets: session,
+    routes: [
+      ok('GET', '/bots/a%20b%2Fc', { ...detail, id: 'a b/c' }),
+      ok('GET', '/bots/a%20b%2Fc/schedules', []),
+      ok('DELETE', '/bots/b1/site-grants/x%2Fy%3Fz', undefined, 204),
+      ok('DELETE', '/bots/b1/schedules/s%2F1', undefined, 204),
+    ],
+    calls: [
+      { source: 'botProfile', args: ['a b/c'] },
+      { source: 'revokeSite', args: ['b1', 'x/y?z'] },
+      { source: 'deleteSchedule', args: ['b1', 's/1'] },
+    ],
+  },
+)
+
 export const recordBots = async (scenario: Scenario): Promise<Recorded> => {
   const store = memoryStore(scenario.secrets)
   const server = fakeServer(routeOf(scenario.routes))
   const services = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => BOTS_NOW, uuid: () => 'key' })
   const sources = createBotSources(services, () => new Date(BOTS_NOW)) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>
   const answers: unknown[] = []
-  for (const call of scenario.calls) answers.push(await Promise.resolve(sources[call.source]?.(...call.args)).catch(errorOf))
+  for (const call of scenario.calls) {
+    if (call.source === '@clearSession') services.sessions.clear()
+    else answers.push(await Promise.resolve(sources[call.source]?.(...call.args)).catch(errorOf))
+  }
   return {
     ...scenario,
     requests: server.calls.map((c) => ({
