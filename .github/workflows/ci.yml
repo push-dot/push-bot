@@ -215,7 +215,7 @@ jobs:
         # A first launch can miss Exact's 20 s wait for the app's agent socket (scripts/agent-ios.mjs) before any test runs;
         # only that failure is retried, once, on a rebooted simulator (docs/exact-issues/ios-agent-socket-first-launch.md).
         run: |
-          files="screens/bots/bots.test.contract screens/applications/applications.test.contract"
+          files="src/screens/bots/bots.test.contract src/screens/applications/applications.test.contract"
           log="$RUNNER_TEMP/test-ios.log"
           set +e
           bun run xtask exact test ios $files --sim "$SIM" 2>&1 | tee "$log"
