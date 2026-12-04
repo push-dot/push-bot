@@ -160,6 +160,65 @@ jobs:
           path: "*.log"
           if-no-files-found: ignore
 
+  ios:
+    # The ship host's own screen tests on a simulator: the iOS-only paths (UIKit's push and bars, the floating sheet) that
+    # web and linux lay out differently, such as the empty note's place after the bell's push (#113). It runs for the
+    # record while its time and stability are measured; it does not fail the run.
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      # Exact's iOS build needs Xcode 27.1 or later (Exact docs/reference.md, "native CI"); the image's default is 27.1.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      CARGO_TARGET_DIR: /Users/runner/ios-target
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+      - id: cache
+        uses: actions/cache/restore@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.rustup
+            ~/.cargo
+            ~/ios-target
+          key: exact-ios-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      - run: bun run setup --frozen-lockfile
+      - run: bun .exact/checkout/scripts/exact.mjs setup
+      - name: Simulator
+        run: |
+          udid=$(xcrun simctl create push-bot-ci "iPhone 17" com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+          xcrun simctl boot "$udid"
+          echo "SIM=$udid" >> "$GITHUB_ENV"
+      - continue-on-error: true
+        run: bun run xtask exact test ios screens/bots/bots.test.contract --sim "$SIM" 2>&1 | tee test-ios.log
+        shell: bash
+      - if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.rustup
+            ~/.cargo
+            ~/ios-target
+          key: exact-ios-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      - name: Disk and cache size
+        if: always()
+        run: |
+          df -h /
+          du -sh ~/.cache/push-bot/exact ~/.cache/exact ~/.rustup ~/.cargo "$CARGO_TARGET_DIR" 2>/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-logs
+          path: |
+            *.log
+            .exact/ios-build.log
+          if-no-files-found: ignore
+
   secrets:
     runs-on: ubuntu-latest
     steps:
