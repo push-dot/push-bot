@@ -457,15 +457,18 @@ impl Flow for FakeBuy {
 
 pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     match source {
-        "meHome" => flow(Steps::new(
-            vec![
-                Fetch::new(Method::Get, "me/profile"),
-                Fetch::new(Method::Get, "billing"),
-                Fetch::new(Method::Get, "me/settings"),
-                Fetch::new(Method::Get, "me/memories"),
-            ],
-            |app, store, _, got| home(app, store, got),
-        )),
+        "meHome" => flow(
+            Steps::new(
+                vec![
+                    Fetch::new(Method::Get, "me/profile"),
+                    Fetch::new(Method::Get, "billing"),
+                    Fetch::new(Method::Get, "me/settings"),
+                    Fetch::new(Method::Get, "me/memories"),
+                ],
+                |app, store, _, got| home(app, store, got),
+            )
+            .parallel(),
+        ),
         "meSetTalk" => flow(write(
             Fetch::new(Method::Patch, "me/settings").body(json!({ text(args, 0): text(args, 1) })),
             None,
@@ -618,14 +621,17 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             }
             .to_value())
         })),
-        "meSettings" => flow(Steps::new(
-            vec![
-                Fetch::new(Method::Get, "me/settings").or_stop(),
-                Fetch::new(Method::Get, "me/consents"),
-                Fetch::new(Method::Get, "me/profile"),
-            ],
-            |_, _, _, got| settings_value(got),
-        )),
+        "meSettings" => flow(
+            Steps::new(
+                vec![
+                    Fetch::new(Method::Get, "me/settings").or_stop(),
+                    Fetch::new(Method::Get, "me/consents"),
+                    Fetch::new(Method::Get, "me/profile"),
+                ],
+                |_, _, _, got| settings_value(got),
+            )
+            .parallel(),
+        ),
         "meSetReference" => flow(write(
             Fetch::new(Method::Put, "me/consents").body(json!({ "referenceData": flag(args, 0) })),
             Some(FAILED_REFERENCE),
