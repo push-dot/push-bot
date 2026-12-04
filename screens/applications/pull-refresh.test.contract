@@ -1,0 +1,13 @@
+// Pull to refresh is a drag on the list. The headless Linux host loses a list drag's contact on its first move
+// (Exact QUEUE.md, "Keep a headless Linux list drag through lift"), so this file runs there for the record only.
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+test "a refresh that fails keeps the list on screen"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source applications with {"epoch": 1, "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "push://postings/pa1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/pa1"}]}
+  tap "tab-applications"
+  clock data
+  fail source applications
+  tap "applications" drag 0 400 over 400
+  clock data
+  expect tree has "application-a1"
+  expect tree missing "applications-error"

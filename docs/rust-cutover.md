@@ -83,11 +83,10 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 
 - `app.json`의 `host.linux`와 `deploy.store.linux: "0"`은 화면 테스트용이다. 출시 대상은 iOS뿐이고, linux 바이너리는 배포하지 않는다.
 - `bun run xtask exact linux`로 headless 호스트를 빌드하고, `bun run xtask exact test linux <파일>`로 돌린다. macOS에서도 화면 없이 돈다.
-- ubuntu CI에서 TS가 답하는 화면 테스트 360개 중 356개가 통과한다(실패하면 job을 멈추는 16개 파일 319개 전부, 기록용 3개 파일 41개 중 37개). 실패 4개는 모두 test:web에서는 통과한다. 2개는 호스트 기능 차이고, 2개는 원인을 아직 모른다.
-  - 목록의 당겨서 새로고침이 linux에서는 drag가 아니다(`applications`, 1개).
-  - context menu가 미리보기(`row-preview`)를 그리지 않는다(`bots`, 1개).
-  - Bot 쓰기 2개가 답 뒤에 오는 일을 놓친다. 거절 토스트가 안 뜨고, 마지막 사이트를 지워도 시트가 안 닫힌다(`profile`). 둘 다 mutation의 `then`이나 `after` 타이머가 답 뒤에 돌아야 하는 경로다. 웹과 순서가 다른 까닭이 Exact 호스트인지, 웹의 순서에 기대는 앱인지 아직 가르지 못했다.
-  - 그래서 CI는 이 3개 파일을 기록용(`continue-on-error`)으로 돌리고, 나머지 16개 파일은 실패하면 job을 멈춘다.
+- ubuntu CI에서 TS가 답하는 화면 테스트 360개 중 358개가 통과한다(실패하면 job을 멈추는 19개 파일 358개 전부, 기록용 2개 파일 2개는 실패). 실패 2개는 모두 test:web과 iOS 시뮬레이터에서는 통과하는 호스트 한계다.
+  - `applications/pull-refresh`: 당겨서 새로고침은 목록 drag다. headless linux 호스트는 목록 drag의 contact를 첫 move에서 잃는다("no contact is down"). Exact가 이미 알고 있는 일이다(QUEUE.md, "Keep a headless Linux list drag through lift"). 이 테스트만 파일로 나눠 `applications`는 게이트로 돈다.
+  - `bots/row-preview`: linux 호스트는 context menu를 그릴 때 `contextPreview` 행을 빼고 만든다(Exact `host/painted/src/presenter/top/shape.rs`의 `menu`). 그래서 눌러 볼 미리보기가 없다. 이것도 파일로 나눠 `bots`는 게이트로 돈다.
+  - `profile`의 2개(거절 토스트, 마지막 사이트를 지우면 시트 닫힘)는 테스트 순서 문제였다(#102와 같은 원인). 네이티브 호스트는 쓰기의 답과 `refreshes` 다시 읽기를 입력 단계 안에서 끝낸다. 그래서 고정된 `answer source botProfile`이 쓰기 전 프로필을 다시 답했다. 앞의 것은 스위치가 켜진 채로 돌아가 두 번째 `type`이 아무 쓰기도 보내지 않았고, 뒤의 것은 사이트가 되살아나 `closeEmpty`가 돌지 않았다. 쓰기 뒤 서버 상태를 그 입력 바로 뒤에 걸어 고쳤다. `answer source`는 걸자마자 살아 있는 resource에 다시 답하므로 입력 앞에 걸면 안 된다.
   - `optimistic`은 앱 결함이 아니라 테스트 순서 문제였다. 네이티브 호스트는 쓰기의 답과 그 답이 부르는 `refreshes` 다시 읽기를 tap 안에서 끝낸다. 그런데 테스트는 쓰기 뒤의 서버 상태(목록)를 tap 뒤에 걸었다. 그래서 다시 읽기가 쓰기 전 목록을 받았고, 답이 온 쓰기는 overlay에서 빠졌다(`contract-for-humans.md`: 쓰기는 "its own reply and the answer asked after it"까지만 보인다). 네이티브에서도 overlay는 불린다(쓰기 대기 중과 답 뒤 두 번). 쓰기 뒤 목록을 tap 전에 걸어 고쳤다. 네이티브에서는 `answer fetch … after <ms>`가 쓰기의 답도 다시 읽기도 늦추지 못해(iOS 시뮬레이터, `after 600000`) 답 전 순간을 볼 수 없다(Exact 피드백 초안은 `.exact/diary`). 그래서 답 전 단언(overlay를 끄면 실패하는 것)은 `optimistic-before-reply.test.contract`로 나눠 웹(test:web, test:preview)에서만 돌린다.
 - macOS에서 돌린 linux 호스트는 popover를 띄우지 못한다("Linux does not support popover presentation"). 그래서 로컬 macOS에서는 42개가 실패한다. 판정은 ubuntu CI 결과로 한다.
 - Exact의 네이티브 호스트는 data 타입에 `Send`를 요구한다(`Placed<D: DataSource + Send>`). `Box<dyn Flow>`, `Box<dyn FnMut(&Store) -> String>`, `steps::Finish`의 `Box<dyn FnOnce>`를 들고 있으면 웹은 빌드되지만 linux 빌드는 `E0277`로 멈춘다(같은 `Placed`를 쓰는 iOS도 같을 것이다). `Flow: Send`처럼 경계를 붙여라. #80 뒤 develop이 이 이유로 linux에서 빌드되지 않았고, 이 PR에서 고쳤다. `data/tests/send.rs`가 `PushBot: Send`를 cargo test로 지킨다.
