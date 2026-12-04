@@ -1,6 +1,7 @@
 use exact_runner::{Native, Store};
 
 use crate::auth::Auth;
+use crate::bots::Bots;
 use crate::domain::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::infra::expo::Expo;
 use crate::materials::Library;
@@ -9,6 +10,7 @@ pub const ZONE_TOPIC: &str = "pushbot:zone";
 
 pub struct App {
     pub auth: Auth,
+    pub bots: Bots,
     pub expo: Expo,
     pub zone: Zone,
     pub library: Library,
@@ -18,6 +20,7 @@ impl App {
     pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + 'static, expo: Expo) -> App {
         App {
             auth: Auth::new(base, keys),
+            bots: Bots::default(),
             expo,
             zone: KOREA,
             library: Library::default(),
