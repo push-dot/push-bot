@@ -503,17 +503,6 @@ fn a_sign_out_while_the_token_renews_for_a_resend_posts_nothing() {
 }
 
 #[test]
-fn a_renewal_that_fails_before_the_resend_ends_the_run_with_an_error_and_posts_nothing_more() {
-    let (mut w, open, fail) = refused_once(|_| empty());
-    *open.borrow_mut() = true;
-    *fail.borrow_mut() = true;
-    let ended = thread(&mut w, "b1", 2.0);
-    let v = answered(&w, ended);
-    assert_eq!(streams(&w).len(), 1);
-    assert_eq!((v.link.as_str(), v.running, v.rows.last().unwrap().kind.as_str()), ("closed", false, "notice"));
-}
-
-#[test]
 fn a_401_after_a_frame_without_a_seq_is_not_a_refused_send_and_ends_without_posting_again() {
     let mut w = world(|_| empty());
     thread(&mut w, "b1", 0.0);
@@ -655,52 +644,6 @@ fn a_stream_let_go_by_a_stop_no_longer_changes_the_chat() {
     ask::<shapes::ChatView>(&mut w, "chatStop", &[s("b1")]);
     let late = push(&mut w, id, token("늦은 토큰", 1.0));
     assert!(!late.rows.iter().any(|r| r.text == "늦은 토큰"));
-}
-
-#[test]
-fn a_token_renewal_that_fails_ends_the_run_with_an_error_never_a_run_stuck_thinking() {
-    let open = Rc::new(RefCell::new(true));
-    let mut w = gated(open, Rc::new(RefCell::new(true)), |_| empty());
-    thread(&mut w, "b1", 0.0);
-    w.now = NOW + 600_000.0;
-    send(&mut w, "b1", "해 줘");
-    let id = thread(&mut w, "b1", 1.0);
-    let v = answered(&w, id);
-    assert_eq!((v.running, v.link.as_str()), (false, "closed"));
-    let last = v.rows.last().unwrap();
-    assert_eq!(
-        (last.kind.as_str(), last.text.as_str()),
-        ("notice", "작업 중 문제가 생겼어요. 연결이 끊겼어요. 다시 해 볼까요?")
-    );
-}
-
-#[test]
-fn a_renewal_that_fails_while_resuming_counts_as_another_cut_and_a_failed_reread_ends_with_an_error() {
-    let (open, fail, down) = (Rc::new(RefCell::new(true)), Rc::new(RefCell::new(false)), Rc::new(RefCell::new(false)));
-    let failing = down.clone();
-    let mut w = gated(open, fail.clone(), move |_| {
-        if *failing.borrow() {
-            reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } }))
-        } else {
-            empty()
-        }
-    });
-    thread(&mut w, "b1", 0.0);
-    send(&mut w, "b1", "해 줘");
-    let id = thread(&mut w, "b1", 1.0);
-    push(&mut w, id, token("반", 1.0));
-    push(&mut w, id, status(401));
-    *fail.borrow_mut() = true;
-    let retried = thread(&mut w, "b1", 2.0);
-    let v = answered(&w, retried);
-    assert_eq!((v.link.as_str(), v.delay_ms, v.running), ("resume", 2000.0, true));
-    *fail.borrow_mut() = false;
-    let again = thread(&mut w, "b1", 3.0);
-    assert_eq!(push(&mut w, again, status(204)).link, "reload");
-    *down.borrow_mut() = true;
-    let reread = thread(&mut w, "b1", 4.0);
-    let v = answered(&w, reread);
-    assert_eq!((v.link.as_str(), v.running, v.rows.last().unwrap().kind.as_str()), ("closed", false, "notice"));
 }
 
 #[test]
@@ -1372,4 +1315,75 @@ fn a_clear_while_the_answer_is_out_keeps_the_cleared_chat_and_the_late_reply_cha
         let next = answered(&t.w, next);
         assert!(next.rows.is_empty() && !next.running);
     }
+}
+
+#[test]
+fn a_renewal_that_fails_before_the_resend_still_sends_it_once_more_with_the_stored_token_and_its_key() {
+    let (mut w, open, fail) = refused_once(|_| empty());
+    *open.borrow_mut() = true;
+    *fail.borrow_mut() = true;
+    thread(&mut w, "b1", 2.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(header(calls[1], "Authorization").as_deref(), Some("Bearer old"));
+    assert_eq!(header(calls[1], "Idempotency-Key"), header(calls[0], "Idempotency-Key"));
+}
+
+#[test]
+fn a_token_renewal_that_fails_still_sends_with_the_stored_token_never_a_run_stuck_thinking() {
+    let mut w = gated(Rc::new(RefCell::new(true)), Rc::new(RefCell::new(true)), |_| empty());
+    thread(&mut w, "b1", 0.0);
+    w.now = NOW + 600_000.0;
+    send(&mut w, "b1", "해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    assert!(w.streaming(id));
+    assert_eq!(header(streams(&w)[0], "Authorization").as_deref(), Some("Bearer old"));
+    let v = push(&mut w, id, status(401));
+    assert_eq!((v.link.as_str(), v.running), ("resend", true));
+}
+
+#[test]
+fn a_renewal_refused_by_the_server_signs_out_so_the_send_posts_nothing_into_the_next_session() {
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], |r| {
+        Some(if r.url.ends_with("/auth/refresh") {
+            reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "no" } }))
+        } else {
+            empty()
+        })
+    });
+    thread(&mut w, "b1", 0.0);
+    w.now = NOW + 600_000.0;
+    send(&mut w, "b1", "해 줘");
+    thread(&mut w, "b1", 1.0);
+    assert!(streams(&w).is_empty());
+    assert_eq!(w.paths().last().unwrap(), "POST /auth/refresh");
+}
+
+#[test]
+fn a_renewal_that_fails_while_resuming_reattaches_with_the_stored_token_and_a_failed_reread_ends_with_an_error() {
+    let (open, fail, down) = (Rc::new(RefCell::new(true)), Rc::new(RefCell::new(false)), Rc::new(RefCell::new(false)));
+    let failing = down.clone();
+    let mut w = gated(open, fail.clone(), move |_| {
+        if *failing.borrow() {
+            reply(500, json!({ "error": { "code": "INTERNAL", "message": "down" } }))
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "해 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    push(&mut w, id, token("반", 1.0));
+    push(&mut w, id, status(401));
+    *fail.borrow_mut() = true;
+    let again = thread(&mut w, "b1", 2.0);
+    let calls = streams(&w);
+    assert_eq!((calls.len(), calls[1].path.as_str()), (2, "/bots/b1/stream?after=1"));
+    assert_eq!(header(calls[1], "Authorization").as_deref(), Some("Bearer old"));
+    assert_eq!(push(&mut w, again, status(204)).link, "reload");
+    *down.borrow_mut() = true;
+    let reread = thread(&mut w, "b1", 3.0);
+    let v = answered(&w, reread);
+    assert_eq!((v.link.as_str(), v.running, v.rows.last().unwrap().kind.as_str()), ("closed", false, "notice"));
 }
