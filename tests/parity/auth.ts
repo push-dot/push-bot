@@ -4,7 +4,7 @@ import { fakeServer, json, memoryFs, memoryStore } from '../fakes'
 export const BASE = 'https://api.test/api/v1'
 export const NOW = 1_000_000
 
-export type Route = { method: string; path: string; authorization?: string; status: number; body: unknown }
+export type Route = { method: string; path: string; authorization?: string; status: number; body: unknown; offline?: boolean }
 type Call = { source: string; args: unknown[] }
 export type Scenario = { name: string; secrets: Record<string, string>; routes: Route[]; calls: Call[] }
 export type Recorded = Scenario & {
@@ -140,6 +140,7 @@ export const routeOf = (routes: Route[]) => (call: { url: string; method: string
   const route =
     routes.find((r) => r.method === call.method && r.path === path && r.authorization === call.headers.Authorization) ??
     routes.find((r) => r.method === call.method && r.path === path && r.authorization === undefined)
+  if (route?.offline) throw new TypeError('offline')
   return route ? json(route.status, route.body ?? undefined) : json(404, { error: { code: 'NOT_FOUND', message: 'NOT_FOUND' } })
 }
 

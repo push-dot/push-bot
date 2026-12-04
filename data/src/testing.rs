@@ -132,6 +132,7 @@ pub fn fixture_route(routes: Vec<serde_json::Value>, base: &'static str) -> impl
         };
         let found = routes.iter().find(|x| matches(x, true)).or_else(|| routes.iter().find(|x| matches(x, false)));
         Some(match found {
+            Some(x) if x["offline"] == true => offline("offline"),
             Some(x) => reply(x["status"].as_u64().unwrap_or(200) as u16, x["body"].clone()),
             None => reply(404, serde_json::json!({ "error": { "code": "NOT_FOUND", "message": "NOT_FOUND" } })),
         })

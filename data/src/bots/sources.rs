@@ -141,12 +141,19 @@ fn bots_of(app: &App, data: Option<&Json>) -> Vec<Bot> {
     to_bots(&dtos, zone(app))
 }
 
+fn listed(data: Option<&Json>) -> bool {
+    data.is_some_and(Json::is_array)
+}
+
 fn bots_data(app: &App, now: &Local, got: Fetched) -> Result<Value, ApiFailure> {
     let envelope = match got {
         Ok(Some(envelope)) => envelope,
         Ok(None) => return Ok(bots_failed(true)),
         Err(failure) => return rethrown(failure).map(bots_failed),
     };
+    if !listed(envelope.get("data")) {
+        return Ok(bots_failed(true));
+    }
     let all = bots_of(app, envelope.get("data"));
     let view = home_view(&all, now);
     let limit = envelope.get("limit").and_then(read::bot_limit).map(|l| limit_copy(&l));
@@ -204,7 +211,19 @@ fn search_data(app: &App, now: &Local, search: Fetched, home: Fetched) -> Result
             return rethrown(failure).map(|failed| shapes::SearchData { failed, ..Default::default() }.to_value());
         }
     };
-    let home = home.ok().flatten().map(|e| bots_of(app, e.get("data"))).unwrap_or_default();
+    if !listed(data.get("bots")) || !listed(data.get("messages")) {
+        return Ok(shapes::SearchData {
+            failed: true,
+            ..Default::default()
+        }
+        .to_value());
+    }
+    let home = home
+        .ok()
+        .flatten()
+        .filter(|e| listed(e.get("data")))
+        .map(|e| bots_of(app, e.get("data")))
+        .unwrap_or_default();
     let bots: Vec<shapes::SearchBotView> = list(data.get("bots"), |row| {
         let dto = read::bot(row)?;
         let bot = to_bots(&[dto], zone(app)).pop()?;
@@ -341,6 +360,11 @@ fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: 
 
 fn schedules_data(got: Fetched) -> Result<Value, ApiFailure> {
     match got {
+        Ok(rows) if !listed(rows.as_ref()) => Ok(shapes::SchedulesData {
+            failed: true,
+            ..Default::default()
+        }
+        .to_value()),
         Ok(rows) => Ok(shapes::SchedulesData {
             loaded: true,
             failed: false,
@@ -408,6 +432,14 @@ fn new_search_data(app: &App, link: bool, got: Fetched) -> Result<Value, ApiFail
         }
         .to_value());
     }
+    if !listed(value.get("data")) {
+        return Ok(shapes::NewSearchData {
+            loaded: false,
+            failed: true,
+            ..no_search()
+        }
+        .to_value());
+    }
     let rows: Vec<shapes::PostingRowView> = list(value.get("data"), read::posting)
         .iter()
         .map(|p| posting_view(posting_row(p, zone(app))))
@@ -433,6 +465,14 @@ fn notifications_data(now: &Local, got: Fetched) -> Result<Value, ApiFailure> {
             .to_value());
         }
     };
+    if !listed(envelope.get("data")) {
+        return Ok(shapes::NotificationsData {
+            failed: true,
+            label: bell_label(0),
+            ..Default::default()
+        }
+        .to_value());
+    }
     let items = list(envelope.get("data"), read::notification);
     let unread = unread_count(&items);
     Ok(shapes::NotificationsData {
@@ -552,7 +592,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     Fetch::new(Method::Get, "bots").whole(),
                 ],
                 |app, store, now, mut got| {
-                    let home = got.remove(1);
+                    let home = if got.len() > 1 { got.remove(1) } else { Ok(None) };
                     search_data(app, &local(app, store, now), got.remove(0), home)
                 },
             ))
@@ -571,7 +611,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             flow(Steps::new(fetches, move |app, store, _, mut got| {
                 let _ = app.time_zone(store);
                 let home = (got.len() > 2).then(|| got.remove(2));
-                let schedules = got.remove(1);
+                let schedules = if got.len() > 1 { got.remove(1) } else { Ok(None) };
                 profile_data(app, &id, got.remove(0), schedules, home)
             }))
         }

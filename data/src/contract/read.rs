@@ -69,6 +69,10 @@ fn activity(v: &Json) -> Option<BotActivity> {
 
 pub fn bot(v: &Json) -> Option<Bot> {
     v.as_object()?;
+    let activity = match v.get("activity") {
+        Some(a) if a.is_object() => Some(activity(a)?),
+        _ => None,
+    };
     Some(Bot {
         id: text(v, "id"),
         kind: kind(v),
@@ -86,7 +90,7 @@ pub fn bot(v: &Json) -> Option<Bot> {
             from_bot: flag(m, "fromBot"),
         }),
         unread: flag(v, "unread"),
-        activity: v.get("activity").and_then(activity),
+        activity,
         outcome: v.get("outcome").filter(|o| o.is_object()).map(|o| BotOutcome {
             kind: text(o, "kind"),
             at: text(o, "at"),
