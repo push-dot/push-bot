@@ -15,7 +15,7 @@
     "tokens:sync": "bun scripts/sync-tokens.ts",
     "parity": "bun scripts/parity/run.ts",
     "test:web": "bun scripts/exact.ts test web app.test.contract screens/*/*.test.contract components/*/*.test.contract",
-    "test:preview": "PUSH_BOT_RUST_PREVIEW=1 bun scripts/exact.ts test web screens/auth/auth.test.contract screens/bots/*.test.contract screens/me/me.test.contract screens/me/settings-refresh.test.contract",
+    "test:preview": "PUSH_BOT_RUST_PREVIEW=1 bun scripts/exact.ts test web screens/auth/auth.test.contract screens/bots/*.test.contract screens/me/me.test.contract screens/me/settings-refresh.test.contract screens/materials/materials.test.contract screens/materials/docs.test.contract screens/applications/applications.test.contract",
     "types:check": "bun scripts/exact.ts contract types --check app.contract"
   },
   "devDependencies": {
