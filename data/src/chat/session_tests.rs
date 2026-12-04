@@ -14,8 +14,6 @@ use crate::testing::reply;
 
 const AT: &str = "2026-11-25T21:00:00Z";
 
-pub type Route = Rc<dyn Fn(&Request) -> Outcome>;
-
 pub fn world(route: impl Fn(&Request) -> Outcome + 'static) -> World {
     let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
     World::new(&[("session", session)], move |r| Some(route(r)))
@@ -168,14 +166,6 @@ pub fn stage_file(w: &mut World, bot: &str) {
             file: Some(file),
         },
     );
-}
-
-pub fn routed(routes: Rc<RefCell<Vec<(String, Outcome)>>>) -> impl Fn(&Request) -> Outcome {
-    move |r| {
-        let path = r.url.replace(BASE, "");
-        let key = format!("{} {}", r.method, path.split('?').next().unwrap_or_default());
-        routes.borrow().iter().find(|(k, _)| *k == key).map(|(_, o)| o.clone()).unwrap_or_else(empty)
-    }
 }
 
 #[test]

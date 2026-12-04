@@ -130,14 +130,8 @@ fn upload_code(f: &ApiFailure) -> &'static str {
     }
 }
 
-enum From {
-    Resume,
-    Open { reload: bool },
-    Answer { surface_id: String },
-}
-
 enum Then {
-    Follow { turn: Option<String>, after: Option<f64>, from: From },
+    Follow { turn: Option<String>, after: Option<f64> },
     Resend,
     Send { body: Outgoing, mine: u64, epoch: u64 },
 }
@@ -232,14 +226,7 @@ impl Thread {
             };
         }
         if let Link::Resume { turn, seq, refresh, .. } = s.state.link.clone() {
-            return self.token(
-                refresh,
-                Then::Follow {
-                    turn,
-                    after: Some(seq),
-                    from: From::Resume,
-                },
-            );
+            return self.token(refresh, Then::Follow { turn, after: Some(seq) });
         }
         self.done(app, now)
     }
@@ -308,7 +295,6 @@ impl Flow for Thread {
                                 Then::Follow {
                                     turn: Some(live.turn_id),
                                     after: Some(live.last_seq),
-                                    from: From::Open { reload },
                                 },
                             ),
                             None => self.done(app, now),
@@ -321,28 +307,7 @@ impl Flow for Thread {
                     Err(f) => Next::Done(Reply::Answer(Err(f))),
                 }
             }
-            (Step::Token(then), Got::Access(Ok(token))) => self.after_token(app, store, now, then, token),
-            (Step::Token(then), Got::Access(Err(message))) => {
-                let lost = ServerError {
-                    code: crate::domain::chat::STREAM_LOST.into(),
-                    message,
-                    details: None,
-                };
-                let s = app.chat().sessions.of(&bot);
-                match then {
-                    Then::Follow { from: From::Resume, .. } => s.on_action(ChatAction::Closed(CloseReason::Ended)),
-                    Then::Follow {
-                        from: From::Open { reload: false },
-                        ..
-                    } => return Next::Done(Reply::Answer(Err(crate::domain::errors::network_failure(&lost.message)))),
-                    Then::Follow {
-                        from: From::Answer { surface_id },
-                        ..
-                    } => s.dispatch(&ChatAction::Reopen { surface_id, error: lost }),
-                    _ => s.fail_with(lost),
-                }
-                self.done(app, now)
-            }
+            (Step::Token(then), Got::Access(token)) => self.after_token(app, store, now, then, token),
             (Step::Streaming { mine, epoch }, got) => {
                 let current = {
                     let sessions = &mut app.chat().sessions;
@@ -376,13 +341,11 @@ impl Flow for Thread {
                 match result.and_then(|r| with_status(&r)) {
                     Ok((HTTP_ACCEPTED, _)) => {
                         let seen = app.chat().sessions.of(&bot).seen;
-                        let surface_id = pick.surface_id.clone();
                         self.token(
                             false,
                             Then::Follow {
                                 turn: None,
                                 after: (seen > 0.0).then_some(seen),
-                                from: From::Answer { surface_id },
                             },
                         )
                     }
