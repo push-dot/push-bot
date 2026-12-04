@@ -580,3 +580,19 @@ fn the_refresh_exchange_does_not_queue_behind_the_ordered_lane() {
     let request = crate::auth::refresher::exchange_request(BASE, "r");
     assert_ne!(request.http, exact_runner::HttpScheduling::Ordered);
 }
+
+#[test]
+fn a_sign_out_let_go_after_it_froze_refreshing_leaves_later_reads_able_to_refresh() {
+    let (mut world, open) = hung_refresh(Lane::Ordered);
+    open.set(true);
+    world.hold = Box::new(|call| call == 0);
+    let out = world.spawn(SignOut::default());
+    world.settle();
+    assert!(!world.done.contains_key(&out));
+    world.abandon(out);
+    world.hold = Box::new(|_| false);
+    let read = world.spawn(AccessFlow::default());
+    world.settle();
+    assert_eq!(access_of_reply(world.done.remove(&read).unwrap()).unwrap().kind, AccessKind::Admitted);
+    assert!(world.paths().contains(&"POST /auth/refresh".to_string()));
+}

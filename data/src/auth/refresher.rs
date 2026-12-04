@@ -151,6 +151,11 @@ impl Refresher {
         self.flights.remove(index).waiters.into_iter().filter(|w| *w != owner).collect()
     }
 
+    pub fn thaw(&mut self, sessions: &Sessions) {
+        self.sync(sessions);
+        self.generation.frozen = false;
+    }
+
     pub fn leave(&mut self, waiter: Waiter) {
         self.flights.iter_mut().for_each(|f| f.waiters.retain(|w| *w != waiter));
     }
@@ -168,9 +173,11 @@ impl Refresher {
         if own.in_flight == Some(flight.id) {
             own.in_flight = None;
         }
-        let still_current = own.sign_in == flight.sign_in && Sessions::load(store).is_some_and(|s| s.refresh_token == flight.refresh_token);
+        let same_sign_in = own.sign_in == flight.sign_in;
+        let stored = Sessions::read(store).map(|s| s.is_some_and(|s| s.refresh_token == flight.refresh_token));
+        let still_current = same_sign_in && stored == Ok(true);
         let renewed = match exchange_reply(outcome) {
-            Ok(grant) if still_current => {
+            Ok(grant) if same_sign_in && stored != Ok(false) => {
                 own.rotated.insert(flight.access_token);
                 sessions.save(store, &session_from_grant(&grant, now)).is_ok()
             }

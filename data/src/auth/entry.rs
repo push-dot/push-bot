@@ -345,6 +345,12 @@ impl SignOut {
 }
 
 impl Flow for SignOut {
+    fn cancel(&mut self, auth: &mut Auth) {
+        if matches!(self.0, SignOutStep::Freezing | SignOutStep::Releasing(_) | SignOutStep::LoggingOut) {
+            auth.refresher.thaw(&auth.sessions);
+        }
+    }
+
     fn step(&mut self, auth: &mut Auth, store: &mut Store, now: f64, got: Got) -> Next {
         match (std::mem::take(&mut self.0), got) {
             (SignOutStep::Start, _) => {

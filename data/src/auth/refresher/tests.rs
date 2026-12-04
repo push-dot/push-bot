@@ -363,3 +363,26 @@ fn the_exchange_sends_only_json_headers_and_reads_the_grant_inside_data() {
     let failure = exchange_reply(reply(500, json!("x"))).unwrap_err();
     assert_eq!((failure.kind, failure.message.as_str()), (ErrorKind::Server, "refresh failed"));
 }
+
+#[test]
+fn a_rotation_answered_while_the_keychain_is_unreadable_is_kept_and_a_refusal_then_signs_no_one_out() {
+    let mut s = Setup::new();
+    let (flight, _) = s.start("a1");
+    s.store = store(&[("exact.unavailable.session", "")]);
+    assert!(s.answer(flight, grant(2)));
+    assert_eq!(s.refresh_token().as_deref(), Some("r2"));
+    let mut refused = Setup::new();
+    let (flight, _) = refused.start("a1");
+    refused.store = store(&[("exact.unavailable.session", "")]);
+    assert!(!refused.answer(flight, reply(401, json!({ "error": { "code": "INVALID_GRANT" } }))));
+    assert!(Sessions::read(&refused.store).is_err());
+}
+
+#[test]
+fn a_thaw_lets_the_sign_in_refresh_again() {
+    let mut s = Setup::new();
+    assert!(s.refresh.freeze(&s.sessions, 9));
+    assert_eq!(s.ask("a1"), Ask::Now(false));
+    s.refresh.thaw(&s.sessions);
+    assert_eq!(s.start("a1").1, "r1");
+}
