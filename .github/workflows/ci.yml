@@ -139,10 +139,10 @@ jobs:
           du -sh ~/.cache/push-bot/exact ~/.cache/exact ~/.rustup ~/.cargo "$CARGO_TARGET_DIR" 2>/dev/null || true
       # Every test in these files passes on the Linux host, auth's session refresh and sign-out and push's registration among them.
       - run: |
-          bun run xtask exact test linux app.test.contract src/screens/applications/applications.test.contract screens/auth/*.test.contract \
+          bun run xtask exact test linux app.test.contract src/screens/applications/applications.test.contract src/screens/auth/*.test.contract \
             src/screens/bots/bots.test.contract src/screens/bots/new_bot.test.contract src/screens/bots/optimistic.test.contract \
             src/screens/bots/poll.test.contract src/screens/bots/profile.test.contract screens/chat/*.test.contract src/screens/materials/*.test.contract src/screens/me/*.test.contract \
-            components/*/*.test.contract 2>&1 | tee test-linux.log
+            src/screens/a2ui/*.test.contract 2>&1 | tee test-linux.log
         shell: bash
       # These run for the record and do not fail the job; test:web and test ios cover them (docs/rust-cutover.md).
       # pull-refresh: the headless Linux host loses a list drag's contact on its first move (Exact QUEUE.md, "Keep a
