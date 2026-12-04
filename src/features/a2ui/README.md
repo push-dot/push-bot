@@ -7,7 +7,7 @@ Bot 카드(A2UI 표면)를 그리는 Contract 렌더러예요. 채팅 화면이 
 `A2uiSurface` 는 상태도 요청도 없어요. Contract 는 `for` 행마다 자기 resource 를 가진 컴포넌트를 거절해서(`type-child-resource`), 카드의 뷰 모델은 채팅 세션이 만들어 행에 실어 보내요.
 
 ```contract
-// screens/chat/bubbles.contract SurfaceRow
+// src/features/chat/components/bubbles.contract SurfaceRow
 for c in row.card key=row.id
   A2uiSurface(view=c, answered=answered, edit=edit, local=local)
 ```
@@ -44,7 +44,7 @@ for c in row.card key=row.id
 | `convert` | `documentId` | `POST documents/{documentId}/profile` 뒤 만든 서류 열기(fo-mobile `useConvertDocument`) |
 | `send` | `text` | 이 문장을 채팅 메시지로 보내기(`apply`, `retry_save`) |
 
-채팅(`screens/chat/chat.contract` `onCardEffect`)이 여덟 가지를 모두 처리해요.
+채팅(`src/features/chat/components/chat.contract` `onCardEffect`)이 여덟 가지를 모두 처리해요.
 
 ## 렌더러가 스스로 하는 것
 
@@ -79,5 +79,5 @@ Contract 는 컴포넌트가 자기 자신을 쓰는 것을 거절해요(`syntax
 ## 테스트
 
 - `fixtures.test.contract`(생성): `src/features/a2ui/fixtures` 23개 × 두 버전(46개)을 `A2uiTestHarness` 로 그리고, 노드마다 testId 와 글자를 확인해요. 열린 카드 5종(× 두 버전)은 누른 뒤 보낸 id 가 `-answered` 픽스처의 `/picked` 와 같은지, 카드가 그 값으로 닫히는지 확인해요. 로컬 액션, 질문 단계, 제출 문구도 있어요.
-- 답 흐름은 채팅 쪽에서 확인해요. `screens/chat/chat.test.contract` 가 누르는 즉시 닫힘 → 202 따라가기, 거절 → 다시 열림 + 오류 문구를, `data/chat-session.test.ts` 가 200, 거절 코드별 문구, 기다리는 중에 보낸 메시지, POST 중 중지·지우기를 확인해요.
+- 답 흐름은 채팅 쪽에서 확인해요. `src/screens/chat/chat.test.contract` 가 누르는 즉시 닫힘 → 202 따라가기, 거절 → 다시 열림 + 오류 문구를, `data/chat-session.test.ts` 가 200, 거절 코드별 문구, 기다리는 중에 보낸 메시지, POST 중 중지·지우기를 확인해요.
 - `bun exact.mjs test web src/screens/a2ui/fixtures.test.contract`

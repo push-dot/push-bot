@@ -7,11 +7,11 @@ use super::wire;
 use crate::app::App;
 use crate::contract::read::{list, number, text as read_text};
 use crate::contract::BotKind;
-use crate::domain::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
+use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
 use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::domain::links::posting_links;
 use crate::domain::names::display_name;
-use crate::domain::quick_start::{
+use crate::features::chat::{
     change_view, copied_link, doc_choices, filter_mentions, first_mention, insert_mention, items_of, mention_empty, mention_groups, mention_query,
     pick_sections, picked_of, quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources,
     HUB_DOC_ID, NEEDS,
@@ -232,7 +232,7 @@ fn groups_of(groups: &[shapes::MentionGroup]) -> Vec<MentionGroup> {
             items: g
                 .items
                 .iter()
-                .map(|m| crate::domain::quick_start::MentionItem {
+                .map(|m| crate::features::chat::MentionItem {
                     id: m.id.clone(),
                     kind: match m.kind.as_str() {
                         "file" => MentionKind::File,
@@ -790,7 +790,7 @@ impl ChatFlow for CopiedLink {
             Some(super::Copied::Read(url)) => url.clone(),
             None => String::new(),
         };
-        let label = crate::domain::quick_start::without_scheme(&url).to_string();
+        let label = crate::features::chat::without_scheme(&url).to_string();
         Next::Done(Reply::Answer(answer(shapes::CopiedLink { url, label })))
     }
 }
@@ -924,7 +924,7 @@ impl ChatFlow for QuickStartSend {
                         .and_then(|d| d.clone().ok().flatten())
                         .and_then(|v| v.get(0).and_then(|d| d.get("id")).and_then(Json::as_str).map(str::to_string))
                         .unwrap_or_default();
-                    input.doc = crate::domain::quick_start::HUB_DOC.into();
+                    input.doc = crate::features::chat::HUB_DOC.into();
                 } else if !doc_id.is_empty() {
                     let Ok(listed) = docs.first().cloned().unwrap_or(Ok(None)) else {
                         return refused();

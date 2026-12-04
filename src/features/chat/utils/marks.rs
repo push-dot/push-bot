@@ -149,7 +149,7 @@ pub fn mark_row(row: &ChatRow, query: &str, current: i64) -> ChatRow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::chat::split_bot_text;
+    use crate::features::chat::split_bot_text;
 
     fn piece(text: &str, hit: bool) -> Piece {
         Piece { text: text.into(), hit }

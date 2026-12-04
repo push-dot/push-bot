@@ -127,7 +127,7 @@ pub fn column_percents(head: &[String], rows: &[Vec<String>]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::chat::split_bot_text;
+    use crate::features::chat::split_bot_text;
 
     fn strings(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| s.to_string()).collect()

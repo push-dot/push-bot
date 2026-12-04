@@ -14,7 +14,7 @@ test "서류 올리기 on an empty list uploads the picked file and the list rea
   expect text "import-title" == "서류 가져오기"
   tap "import-file"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
-  pick "material-input" "../../../screens/chat/fixtures/resume.pdf"
+  pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
   clock settle
   expect tree has "open-file-s9"
@@ -30,17 +30,17 @@ test "a file picked while another uploads waits with the others picked after it 
   tap "materials-empty-action"
   clock settle
   tap "import-file"
-  pick "material-input" "../../../screens/chat/fixtures/resume.pdf"
+  pick "material-input" "../chat/fixtures/resume.pdf"
   expect tree has "upload-toast"
   tap "materials-empty-action"
   clock +300
   tap "import-file"
-  pick "material-input" "../../../screens/chat/fixtures/photo.png"
+  pick "material-input" "../chat/fixtures/photo.png"
   expect text "toast" == "올리는 중"
   tap "materials-empty-action"
   clock +300
   tap "import-file"
-  pick "material-input" "../../../screens/chat/fixtures/resume.pdf"
+  pick "material-input" "../chat/fixtures/resume.pdf"
   clock +60000
   clock data
   clock settle
@@ -63,7 +63,7 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   tap "materials-empty-action"
   clock settle
   tap "import-file"
-  pick "material-input" "../../../screens/chat/fixtures/photo.png"
+  pick "material-input" "../chat/fixtures/photo.png"
   clock data
   expect text "upload-alert-title" == "올릴 수 없는 파일이에요"
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."
@@ -72,7 +72,7 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   tap "materials-empty-action"
   clock settle
   tap "import-file"
-  pick "material-input" "../../../screens/chat/fixtures/resume.pdf"
+  pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
   expect text "upload-alert-title" == "16MB까지 올릴 수 있어요"
 
@@ -109,7 +109,7 @@ test "the + menu offers 서류 올리기 on a list that has materials; a type pu
   clock settle
   expect tree has "import-bot"
   tap "import-file"
-  pick "material-input" "../../../screens/chat/fixtures/resume.pdf"
+  pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
   expect text "upload-alert-title" == "올릴 수 없는 파일이에요"
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."

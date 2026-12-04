@@ -5,7 +5,7 @@ use serde_json::{json, Value as Json};
 use super::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use super::view::{chat_view, Extra};
 use crate::contract::Turn;
-use crate::domain::chat::{
+use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatRow, ChatState, CloseReason, Edits,
     RowKind, Run, ServerError, ThreadView,
 };
@@ -303,7 +303,7 @@ impl Sessions {
 pub fn error_of(f: &ApiFailure) -> ServerError {
     if f.kind == ErrorKind::Network {
         ServerError {
-            code: crate::domain::chat::STREAM_LOST.into(),
+            code: crate::features::chat::STREAM_LOST.into(),
             message: f.message.clone(),
             details: None,
         }

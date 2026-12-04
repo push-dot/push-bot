@@ -220,7 +220,7 @@ fn a_picked_file_waits_as_the_drafts_one_file_and_a_refused_one_is_not_staged() 
 fn a_mentioned_posting_is_staged_and_only_its_title_takes_the_typed_query() {
     let (mut w, _) = world(|_, _| down());
     let m: shapes::Mentioned = ask(&mut w, "chatMention", &[s("b1"), s("posting"), s("p1"), s("토스 백엔드"), s("이거 봐줘 @토")]);
-    assert_eq!(m.draft, crate::domain::quick_start::insert_mention("이거 봐줘 @토", "토스 백엔드"));
+    assert_eq!(m.draft, crate::features::chat::insert_mention("이거 봐줘 @토", "토스 백엔드"));
     ask::<shapes::Mentioned>(&mut w, "chatMention", &[s("b1"), s("file"), s("d1"), s("이력서"), s("@")]);
     assert_eq!(w.app.library().stage.peek("b1").len(), 1);
 }
@@ -231,7 +231,7 @@ fn texts_a_sheet_adds_are_taken_once_into_the_draft() {
     ask::<shapes::Mentioned>(&mut w, "chatDraftAdd", &[s("b1"), s("첫째")]);
     ask::<shapes::Mentioned>(&mut w, "chatDraftAdd", &[s("b1"), s("둘째")]);
     let taken: shapes::Mentioned = ask(&mut w, "chatDraftTake", &[s("b1"), s("")]);
-    let expected = crate::domain::quick_start::with_material(&crate::domain::quick_start::with_material("", "첫째"), "둘째");
+    let expected = crate::features::chat::with_material(&crate::features::chat::with_material("", "첫째"), "둘째");
     assert_eq!(taken.draft, expected);
     let again: shapes::Mentioned = ask(&mut w, "chatDraftTake", &[s("b1"), s("x")]);
     assert_eq!(again.draft, "x");
@@ -255,12 +255,12 @@ fn the_review_sheet_shows_the_lines_the_chat_put_there() {
     assert_eq!(page.title, "Push 프로필");
     assert_eq!(
         page.rows.len(),
-        crate::domain::chat::review_view(&[
-            crate::domain::chat::ReviewLine {
+        crate::features::chat::review_view(&[
+            crate::features::chat::ReviewLine {
                 sign: "+".into(),
                 text: "## 경력".into()
             },
-            crate::domain::chat::ReviewLine {
+            crate::features::chat::ReviewLine {
                 sign: "-".into(),
                 text: "옛 줄".into()
             },
@@ -344,14 +344,14 @@ fn the_pick_list_and_the_change_sheet_leave_out_a_list_that_fails() {
 
 fn docs_free_title(w: &mut World) -> String {
     let local = w.app.zone.at(w.now);
-    crate::domain::quick_start::change_view("menu", "이력서", &[], &[], &local).title
+    crate::features::chat::change_view("menu", "이력서", &[], &[], &local).title
 }
 
 #[test]
 fn chips_and_posting_links_answer_without_a_request() {
     let (mut w, calls) = world(|_, _| down());
     let chips: shapes::Chips = ask(&mut w, "chatChips", &[s("push")]);
-    assert_eq!(chips.items.len(), crate::domain::quick_start::quick_starts_for("push").len());
+    assert_eq!(chips.items.len(), crate::features::chat::quick_starts_for("push").len());
     let link: shapes::PostingLink = ask(&mut w, "chatPostingLink", &[s("p 1")]);
     assert_eq!(link.app_url, "push://postings/p%201");
     let copied: shapes::CopiedLink = ask(&mut w, "chatCopiedLink", &[s("b1")]);
@@ -560,5 +560,5 @@ fn keys_typed_while_the_at_lists_are_out_ask_nothing_more_since_the_lists_keep_t
     let typed: shapes::MentionView = ask(&mut w, "chatMentions", &[s("토스"), read.to_value()]);
     assert_eq!(typed.first_id, "p1");
     let none: shapes::MentionView = ask(&mut w, "chatMentions", &[s("없는말"), read.to_value()]);
-    assert_eq!(none.empty, crate::domain::quick_start::mention_empty("없는말"));
+    assert_eq!(none.empty, crate::features::chat::mention_empty("없는말"));
 }

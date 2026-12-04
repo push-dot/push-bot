@@ -222,7 +222,7 @@ fo-mobile `features/notifications` 와 같은 흐름이에요. iOS 에서만 동
 
 ### SSE
 
-SSE 프레임 해석과 이어받기 정책의 정본은 `src/domain/chat` 이에요. `sse.rs` 의 `parse_data` 가 프레임 하나를 검증하고, `reducer.rs` 의 `reduce(state, action)` 가 상태를 바꾸고, `resume.rs` 가 끊겼을 때 할 일을 정해요. 스트림은 `src/chat/thread.rs` 의 흐름이 `Need::Stream` 으로 열고, 메시지마다 `frame`, 끝은 `closed` 액션으로 바꿔요. 끝의 이유는 204 면 `idle`, 401 이면 `unauthorized`, 그 밖의 응답과 `Refused` 면 `rejected`(push-be 오류와 `Retry-After`), 끊김이면 `ended` 예요.
+SSE 프레임 해석과 이어받기 정책의 정본은 `src/domain/chat` 이에요. `sse.rs` 의 `parse_data` 가 프레임 하나를 검증하고, `reducer.rs` 의 `reduce(state, action)` 가 상태를 바꾸고, `resume.rs` 가 끊겼을 때 할 일을 정해요. 스트림은 `src/features/chat/sources/thread.rs` 의 흐름이 `Need::Stream` 으로 열고, 메시지마다 `frame`, 끝은 `closed` 액션으로 바꿔요. 끝의 이유는 204 면 `idle`, 401 이면 `unauthorized`, 그 밖의 응답과 `Refused` 면 `rejected`(push-be 오류와 `Retry-After`), 끊김이면 `ended` 예요.
 
 스트림을 여닫는 액션은 여섯 가지예요.
 

@@ -1,5 +1,5 @@
 use Reply, CreateReply from "./shapes.contract"
-use ConsentView from "../../../../screens/chat/consent-sheet.contract"
+use ConsentView from "../../chat/index.contract"
 
 component NewBotConsent
   props

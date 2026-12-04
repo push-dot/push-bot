@@ -1,4 +1,4 @@
-use h2, h3, b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../src/theme/tokens.contract"
+use h2, h3, b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../../theme/tokens.contract"
 use Chip, Chips, QsItem, QsDoc, QuickView, Done, CopiedLink from "./shapes.contract"
 
 

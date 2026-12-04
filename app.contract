@@ -1,6 +1,6 @@
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent, botsGrabber from "./src/screens/bots/stack.contract"
-use ChatScreens, isChatSheet, ownsChat, chatDetent, chatGrabber from "./screens/chat/stack.contract"
+use ChatScreens, isChatSheet, ownsChat, chatDetent, chatGrabber from "./src/screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./src/screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
 use MeScreens, ownsMe, hasOwnHeader from "./src/screens/me/stack.contract"

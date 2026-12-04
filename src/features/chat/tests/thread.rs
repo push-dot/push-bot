@@ -3,7 +3,7 @@ use std::sync::Arc;
 use serde_json::{json, Value as Json};
 
 use crate::contract::{Attachment, Turn, TurnAssistant, TurnUser};
-use crate::domain::chat::{
+use crate::features::chat::{
     elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits, Mascot,
     RowKind, ServerError, SourceLink, ToolItem, ToolState, READ_OFF_TEXT,
 };
@@ -31,7 +31,7 @@ fn send(id: &str, text: &str, at: f64) -> ChatAction {
     }
 }
 
-fn view(s: &ChatState) -> crate::domain::chat::ThreadView {
+fn view(s: &ChatState) -> crate::features::chat::ThreadView {
     thread_of(s, 0.0, &Edits::new(), false)
 }
 
@@ -112,7 +112,7 @@ fn stored_frames_replay_into_the_same_rows_the_stream_drew_with_the_reply_source
             path: "/materials/file/f1".into()
         }]
     );
-    assert!(matches!(s.run, crate::domain::chat::Run::Idle { .. }));
+    assert!(matches!(s.run, crate::features::chat::Run::Idle { .. }));
 }
 
 #[test]
@@ -241,7 +241,7 @@ fn with_frame(body: Json) -> ChatState {
     reduce(&running(), &frame(body, 1.0, "j"))
 }
 
-fn status(text: &str, phase: &str, extra: Json) -> crate::domain::chat::ThreadView {
+fn status(text: &str, phase: &str, extra: Json) -> crate::features::chat::ThreadView {
     let mut body = json!({ "type": "status", "text": text, "phase": phase, "since": AT });
     body.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
     view(&with_frame(body))

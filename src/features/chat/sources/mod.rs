@@ -18,8 +18,8 @@ mod wire;
 
 use std::collections::HashMap;
 
-use crate::domain::chat::ReviewLine;
-use crate::domain::quick_start::{MentionGroup, QsData};
+use crate::features::chat::ReviewLine;
+use crate::features::chat::{MentionGroup, QsData};
 use crate::features::me::BillingLike;
 
 pub use sources::{shape, SOURCES};

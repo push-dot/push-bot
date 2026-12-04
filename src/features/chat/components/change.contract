@@ -1,6 +1,6 @@
-use h3, b1, b2, c1 from "../../src/theme/tokens.contract"
+use h3, b1, b2, c1 from "../../../theme/tokens.contract"
 use ChangeSheetView, Mentioned from "./shapes.contract"
-use Uploaded from "../../src/features/files/index.contract"
+use Uploaded from "../../files/index.contract"
 
 component ChangeSheet
   props

@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::reducer::{ev_in, run, texts};
-use crate::domain::chat::{
+use crate::features::chat::{
     empty_chat, reduce, ChatAction, ChatItem, ChatState, CloseReason, Link, Run, ServerError, RESUME_DELAYS_MS, STREAM_LOST, STREAM_UNAUTHORIZED,
 };
 

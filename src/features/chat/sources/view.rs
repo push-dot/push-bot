@@ -1,5 +1,5 @@
 use super::card;
-use crate::domain::chat::{Block, BlockKind, ChatRow, Line, Mascot, RowKind, ThreadView};
+use crate::features::chat::{Block, BlockKind, ChatRow, Line, Mascot, RowKind, ThreadView};
 use crate::shapes;
 
 fn row_kind(kind: RowKind) -> &'static str {
