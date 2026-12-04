@@ -79,7 +79,7 @@ CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화�
 - `screens/chat/attach.test.contract`: "a result card's share reads the document and exports its PDF; a failed export says so" 1개. `saveFile`이 `body_to`로 디스크에 쓰는데, 웹 JS 호스트가 이것을 Rust 모듈로 넘기지 못한다(`exactBodyTo cannot cross the Rust module seam`).
 - `screens/me/purchase.test.contract`: 구매·복원 9개. 정산이 `@exact/purchases` 모듈 호출과 정산 합류(대기)를 쓰는데, 웹 JS 호스트의 Rust 모듈에서는 둘 다 TS처럼 되지 않는다.
 
-Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게시는 owner 결정).
+Exact 팀에 보낼 요청은 `docs/exact-issues/web-js-rust-module-limits.md`에 초안만 남겼다(외부 게시는 owner 결정).
 
 ## 화면 테스트 호스트: linux
 

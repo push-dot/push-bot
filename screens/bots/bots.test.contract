@@ -168,7 +168,9 @@ test "an empty notification list offers 알림 설정 while notifications are no
   clock data
   tap "bell"
   clock settle
+  clock +150
   expect tree has "notifications-empty"
+  expect layout "notifications-empty-note" y == 276
   expect text "notifications-settings" == "알림 설정"
   tap "notifications-settings"
   answer source pushPermissionState with {"available": true, "state": "granted"}
