@@ -19,6 +19,42 @@ pub enum BotColor {
     Gray,
 }
 
+impl BotColor {
+    pub const ALL: [BotColor; 11] = [
+        BotColor::Teal,
+        BotColor::Sky,
+        BotColor::Blue,
+        BotColor::Violet,
+        BotColor::Pink,
+        BotColor::Red,
+        BotColor::Coral,
+        BotColor::Amber,
+        BotColor::Green,
+        BotColor::Brown,
+        BotColor::Gray,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BotColor::Teal => "teal",
+            BotColor::Sky => "sky",
+            BotColor::Blue => "blue",
+            BotColor::Violet => "violet",
+            BotColor::Pink => "pink",
+            BotColor::Red => "red",
+            BotColor::Coral => "coral",
+            BotColor::Amber => "amber",
+            BotColor::Green => "green",
+            BotColor::Brown => "brown",
+            BotColor::Gray => "gray",
+        }
+    }
+
+    pub fn of(value: &str) -> Option<BotColor> {
+        BotColor::ALL.into_iter().find(|c| c.as_str() == value)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct BotRef {
     pub id: String,
@@ -275,4 +311,44 @@ pub struct BotDetail {
     pub fit: Option<f64>,
     pub material_count: Option<f64>,
     pub allowed_sites: Option<Vec<AllowedSite>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LimitTable {
+    pub free: f64,
+    pub pro: f64,
+    pub ultra: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BotLimit {
+    pub plan: String,
+    pub max: Option<f64>,
+    pub used: f64,
+    pub table: LimitTable,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum LinkPreview {
+    Found {
+        posting_id: String,
+        company: String,
+        title: String,
+        deadline: Option<String>,
+        career_min: Option<f64>,
+        career_max: Option<f64>,
+        location: Option<String>,
+        host: String,
+    },
+    NotAPosting,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PostingWire {
+    pub id: String,
+    pub company: String,
+    pub title: String,
+    pub deadline: Option<String>,
+    pub career_min: f64,
+    pub career_max: Option<f64>,
 }
