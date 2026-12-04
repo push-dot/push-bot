@@ -7,7 +7,6 @@ pub mod js_literal;
 pub mod json_out;
 pub mod lint;
 pub mod lock;
-pub mod restructure;
 pub mod rustup;
 pub mod setup;
 pub mod sync_legal;

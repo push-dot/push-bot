@@ -173,10 +173,11 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: branch and title follow feat|fix|refactor|chore|docs|test
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: branch follows feat|fix|refactor|chore|docs|test/<kebab>
+        run: cargo run -q --manifest-path .xtask/Cargo.toml -- lint branch
+      - name: title follows <type>(<scope>): <summary>
         env:
-          BRANCH: ${{ github.head_ref }}
           TITLE: ${{ github.event.pull_request.title }}
         run: |
-          [[ "$BRANCH" =~ ^(feat|fix|refactor|chore|docs|test)/[a-z0-9-]+$ ]] || { echo "branch '$BRANCH' is not <type>/<kebab-summary>"; exit 1; }
           [[ "$TITLE" =~ ^(feat|fix|refactor|chore|docs|test)\([a-z0-9-]+\):\ .+ ]] || { echo "title '$TITLE' is not <type>(<scope>): <summary>"; exit 1; }

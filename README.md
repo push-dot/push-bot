@@ -14,7 +14,7 @@ iPhone 전용 앱이에요. web 호스트는 개발과 화면 테스트에만 �
 curl -fsSL https://bun.sh/install | BUN_INSTALL=~/.bun-1.4.2 bash -s bun-v1.4.2
 export PATH=~/.bun-1.4.2/bin:$PATH
 bun run setup                           # ~/.cache/push-bot/exact/<커밋> 에 고정 커밋을 받고 web setup, .exact/checkout 링크, bun install 까지 순서대로
-bun run test:web                        # app.test.contract 와 screens/*/*.test.contract 를 web 호스트에서 실행
+bun run test:web                        # app.test.contract 와 src/screens/*/*.test.contract 를 web 호스트에서 실행
 bun exact.mjs web                       # 개발 서버 http://127.0.0.1:8765/
 bun run check                           # app.contract.d.ts 만들기, 린트, Contract 검사, TS 0줄, Rust 테스트
 ```
@@ -28,94 +28,70 @@ bun run check                           # app.contract.d.ts 만들기, 린트, C
 
 ## 구조
 
-세 계층으로 나눠요. 뷰는 데이터 계층을 거쳐서만 서버에 닿아요.
-
-| 계층 | 위치 | 하는 일 | 하지 않는 일 |
-|---|---|---|---|
-| 뷰 | `app.contract`, `screens/**`, `components/**`, `theme/**` | 화면, 상태 바인딩, 액션 | `fetch`, 저장소, 업무 규칙 |
-| 도메인·데이터 | `src/**`(Rust data crate `push-bot-data`) | 순수 규칙(`domain/`), API 호출·세션·토큰 갱신(`infra/`, `auth/`), 기능별 소스 답, grants(`PushBot::grants`), 먼저 보여 주기(`overlay`) | 화면 배치 |
-
-TS·JS 는 0줄이에요. Contract 의 모든 소스는 Rust data crate 가 답해요. `src/lib.rs` 의 `RUST_SOURCES` 가 그 목록이고, 계약의 `SourceMap` 과 같은지 cargo test(`every_source_the_contract_declares_is_answered_from_rust`)가, TS 0줄은 `bun run xtask ts-zero --strict` 가 지켜요.
-
-| Rust 모듈 | 하는 일 | 모르는 것 |
-|---|---|---|
-| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 서류 보기 `docs/`, 파일 올리기·공유 `files/`, 설정 문구 `settings/`, 파일 이름 규칙 `names.rs`, Bot 카드 `a2ui/`(프레임 파싱·답·로컬 동작·뷰), 대화 `chat/`(스트림 프레임, reducer, 이어받기, 기록 복원, 답 글 나누기, 찾기 표시, 리뷰 시트, thread 뷰), Bot 목록·만들기·프로필·먼저 보여 주기·오류·예약·알림 `bots/`, 나 화면 `me/`, 결제 `billing/`, 빠른 시작 `quick_start/` | `infra`, Exact 요청 |
-| `contract/` | push-be 계약 타입(`data/api/contract` 의 Rust 판). domain 과 기능 모듈이 함께 읽어요 | domain 규칙, I/O |
-| `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환은 `domain/errors.rs`, 401이면 갱신 요청 후 한 번 재시도, 세션 읽기·만료는 `domain/session.rs`), `envelope.rs` `{data}` 꺼내기, `secret.rs` secret.keep(세션은 로그인·로그아웃마다 세대가 바뀌고, Keychain 이 아직 잠겨 있으면 로그아웃과 구분해 `read` 가 에러를 내요), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
-| `auth/` | 로그인·입장·로그아웃·푸시 기기. 규칙은 `domain/` 의 `access.rs`·`bot_access.rs`·`consent.rs`(입장), `phone.rs`(전화 인증 에러), `routing.rs`(링크). `refresher.rs` 토큰 갱신(세대, 단일 비행, 로그아웃 동결), `entry.rs`·`push_devices.rs` 흐름. 흐름마다 `infra/flow.rs` 의 `Flow` 상태 기계이고 `infra/task.rs` 의 `Task` 가 요청·갱신 합류·대기를 맡아요. 대기(`Want::Hold`)는 Exact 에 `Dispatch::Held` 로 넘겨 ordered lane 을 차지하지 않게 하고, 풀릴 때는 `Task::release`(Store 없이) 뒤 `Dispatch::Again` 이 ordered 순서 끝에 정착하면 `Task::again` 으로 재개해요. 토큰 갱신 교환은 `Independent` 라 ordered lane 뒤에 서지 않아요. 갱신을 띄운 task 를 버리면(`Task::cancel`) 비행을 풀고 기다리던 쪽은 401 로 끝나요(`infra/world.rs` 의 lane 모델 테스트) | 화면 |
-| `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`). 서버를 부르는 소스는 `infra::flow::Flow` 를 구현하고(`Reply::Answer` 로 shape 값을 돌려줘요), 기능의 메모리 상태는 `app.rs` 의 `App` 에 필드 하나로 둬요. `chat/` 은 예외예요. 흐름은 `owned.rs` 의 `ChatFlow` 를 구현하고, 소스 답 `owned::Started` 는 `owned()`·`now()` 만 만들 수 있어요. 흐름이 시작할 때 `owned()` 가 로그인 세대를 적어 둬요. `bot()` 으로 Bot 을 알려 주는 흐름(Thread·Stop·Clear·Grant·PageBack·QuickStartSend)은 그 Bot 세션의 epoch 도 적어 둬요. 그 뒤에 온 답은 로그인이 바뀌었거나, Bot 을 알려 준 흐름이면 그 Bot 세션이 새로 만들어졌을 때 `step` 대신 `stale` 로 가서 채팅 상태에 쓰이지 않아요. `bot()` 이 없는 흐름은 로그인이 바뀐 것만 막아요. `stale` 의 기본 답은 401 종류의 실패예요. Thread·Stop·Clear 는 지금 화면을, PageBack 은 지금의 이전 대화 답을, Grant·QuickStartSend 는 `ok: false` 를 돌려줘요 | 다른 기능 |
-
-- `src/build.rs` 가 `app.contract` 의 shape 를 Rust 구조체(`contract::build_rust`)로, 계획에 있는 네이티브 모듈 호출을 Rust 함수(`contract::build_module_rust`)로 만들어요. Rust 에서만 부르는 모듈은 `app.json` 의 `rust.data.packages` 에 적어야 런타임이 받아 줘요. 적지 않으면 호출마다 `NotSupportedError` 예요(`src/tests/native.rs` 가 두 경우를 다 확인해요).
-- 날짜: Rust data 에는 시간대가 없어서(`Store` 는 epoch 만 줘요) `domain/time.rs` 의 `Zone { offset_min }` 을 받아 RFC 3339/ISO 8601 시각과 날짜만 읽어요: `YYYY-MM-DD`(UTC 자정), 그 뒤에 `T`·`t`·공백과 `HH:MM[:SS[.소수]]`, `Z`·`z`·`±hh:mm`·`±hhmm`(없으면 그 Zone 의 시각). 그 밖의 형식(`2026/11/25`, RFC 1123, 두 자리 연도 등)은 읽지 않아요. 이 범위에서 bun `Date.parse` 와 같은지를 `src/shared/utils/fixtures/dates.json`(965건)으로 확인해요. 마감일 같은 `YYYY-MM-DD` 는 `day_of` 가 그 Zone 의 하루로 읽어요(TS `dayOf` 처럼 넘치는 월·일은 넘겨요). `Local` 이 자기 Zone 을 들고 다녀요. 어느 offset 을 쓸지는 소스를 옮기는 PR 에서 정해요.
-- 정규식 crate 는 쓰지 않아요. TS 정규식은 손으로 옮기고 경계마다 테스트를 하나 둬요. TS 와 결과를 맞춘 골든 픽스처는 `src/shared/utils/fixtures/` 에 있어요: `es_hangul.json`(es-hangul 2.4.0 으로 돌린 `matchHangul` 순위, 텍스트 18 × 쿼리 329), `graphemes.json`(`Intl.Segmenter` 의 글자 경계. U+2060 이 글자 안에 들어가지 않는지 봐요), `dates.json`(bun `Date.parse` 결과).
-- 파일명은 snake_case, 주석은 쓰지 않아요. 테스트는 같은 파일의 `#[cfg(test)] mod tests`, Exact 런타임까지 도는 테스트는 `src/tests/`, 가짜 `Store` 는 `src/shared/testing.rs` 의 `store(&[(이름, 값)])` 예요.
-- 서버 주소: `src/build.rs` 가 빌드할 때 `PUSH_BOT_API_ORIGIN` 을 환경, `.env.local`, `.env` 순서로 찾아 `infra/http.rs` 의 `API_ORIGIN` 에 넣어요. 없으면 개발 빌드는 staging, `EXACT_UPDATE_TRUST=production` 빌드(출시)는 빌드가 멈춰요. `https://host` 꼴이 아니어도 멈춰요. Rust 쪽 grant `net.fetch <origin>` 도 이 값으로 만들어요(`PushBot::grants`). `--release`·`deploy` 같은 출시 명령은 지금처럼 ``bun run xtask exact`` 가 먼저 막아요.
-- 운영자 정보(사업자·개인)는 `src/features/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제·설정 사업자 줄(`domain/settings`)이 같은 파일을 읽어요.
-- `bun run test:rust` 가 `bun exact.mjs lock`(`.exact/shells` 생성), `cargo fmt --check`, `cargo test` 를 차례로 돌려요. `bun run check` 와 CI `check` job 이 이걸 포함해요.
-- `CARGO_TARGET_DIR` 은 worktree 마다 따로 줘요. Exact 는 같은 이름의 앱 crate(`push-bot-*`)를 가진 다른 앱 경로가 이미 쓰는 target 을 거절해요("each build would overwrite the other's").
+fo-mobile 처럼 `src/` 아래 기능 폴더 하나에 화면(`.contract`)과 데이터(`.rs`)를 모아요. 자세한 규칙과 Exact 때문에 루트에 남는 파일은 [docs/structure.md](docs/structure.md) 예요. `bun run xtask lint` 가 이름·자리·import 규칙을 검사해요.
 
 ```
 app.contract            루트: 글꼴, 라우트 선언, 로그인 게이트, 하단 탭, 기능별 화면 묶음 연결
-src/theme/app.forma               색·간격·그림자 토큰 (`bun run xtask sync tokens` 가 생성)
 app.test.contract       게이트·탭 전환·세션 종료 테스트
-app.contract.d.ts       Contract 가 만든 소스 타입. 생성물이라 커밋하지 않아요(.gitignore). `bun run types` 가 만들어요
-assets/fonts/           Noto Sans KR (fo-mobile 과 같은 파일, OFL)
-assets/icon-1024*.png   앱 아이콘 (밝음, 다크, 틴트). Push 앱 아이콘과 같은 파일
+assets/  strings/       글꼴·아이콘·권한 문구 (Exact 가 루트에서 읽어요)
+src/
+  lib.rs                PushBot(DataSource): grants, overlay, RUST_SOURCES(계약의 모든 소스) → 기능의 start
+  app/                  App(소스들이 함께 쓰는 메모리 상태), Library, 흐름 실행기(flow, task, runtime, steps, seq, world)
+  screens/<기능>/       stack.contract(라우트 → 기능 화면), 화면 테스트 *.test.contract
+  features/<기능>/      index.contract·mod.rs(밖에 내보내는 이름), api/(요청), components/(화면), utils/(순수 규칙),
+                        constants.rs, types.rs, sources(소스 답), tests·fixtures
+  shared/               components/(chevron, text keepWords, toast, mascot, empty_area), infra/(http, secret, native, expo),
+                        api/(push-be 계약 타입, 에러 봉투, 세션), utils/(한글 단어, 시간, JS 숫자, 한글 검색), testing.rs
+  theme/                tokens.contract, app.forma (`bun run xtask sync tokens` 가 생성)
+  tests/                Exact 런타임까지 도는 cargo 통합 테스트
 docs/release/           출시 문서: 심사 메모, 개인정보 라벨 초안, 체크리스트
 docs/exact-issues/      Exact 버그: 원인, 재현 앱, Exact 수정 패치, 이슈 초안, push-bot 우회
-screens/<기능>/
-  stack.contract        owns<기능>(route) 와 <기능>Screens: 이 기능의 라우트를 화면에 연결
-  <기능>.test.contract  이 기능의 화면 테스트
-  *.contract            화면들
-components/             여러 화면이 쓰는 뷰 (chevron.contract 줄 끝 화살표, text.contract keepWords)
-  files/                파일 받기·공유 화면 테스트. saveFile·uploadFile 소스는 Rust(src/files)
-  push/                 푸시 기기 등록(PushDevice)과 화면 테스트. pushRegister 소스는 Rust(src/auth)
-  terms/                약관 본문(documents.json), 운영자 정보(operator.json), TermsDocument·TermsBody 뷰. termsDocument 소스는 Rust(src/terms)
-  a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (src/features/a2ui/README.md)
-src/theme/tokens.contract   글자·큰 글자·모서리 스타일 (`bun run xtask sync tokens` 가 생성)
-src/features/a2ui/fixtures/   A2UI 카드 JSON 픽스처(Rust a2ui 테스트와 a2ui-gen 이 읽어요)
-data/
-  Cargo.toml, build.rs  Rust data crate push-bot-data (workspace ../.exact/shells). app.json rust.data 가 이 crate 의 PushBot 을 가리켜요
-  src/lib.rs            PushBot(DataSource): grants, overlay, RUST_SOURCES(계약의 모든 소스)
-  src/app/mod.rs            App: 소스들이 함께 쓰는 메모리 상태(auth, 기능별 캐시)
-  src/shared/api/contract/         push-be 계약 타입(Material, BotRef 등)
-  src/shared/utils/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), hangul/(한글 검색),
-                        time.rs(Zone·Local), number.rs(Math.round·toFixed·Number), materials/, applications/, docs/, files/, settings/, names.rs,
-                        a2ui/(Bot 카드, 테스트는 src/features/a2ui/fixtures 의 JSON 을 그대로 읽어요),
-                        chat/(답 500개·카드 500개 캐시는 thread_local), bots/, fixtures/(골든 픽스처)
-  src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도, domain/errors.rs·session.rs 를 읽어요), envelope.rs, secret.rs, flow.rs·task.rs(await 흐름 상태 기계와 실행기), world.rs(테스트용 스케줄러), origin.rs, native.rs(모듈 바인딩)
-  src/auth/             로그인·세션 흐름(refresher, entry, push_devices, 규칙은 domain/access·bot_access·consent·phone·routing)
-  src/terms/            termsDocument 소스
-  src/chat/             채팅 소스 37개와 App.chat. 세션 소스(chatThread 스트림, chatSend·chatAnswer·chatStop·chatClear·chatGrant·chatOlder·chatMarked 등)는 session.rs·thread.rs, 단순 소스(chatBot, chatQuick, chatMentions 등)는 sources.rs 에 있어요. 모든 채팅 흐름은 owned.rs 의 ChatFlow 로만 만들어요. 시작한 뒤 로그인이 바뀌었거나 Bot 세션이 새로 만들어졌으면, 그 뒤에 온 답은 채팅 상태에 쓰지 않고 버려요
-  src/materials/        자료함·서류 소스(materials, moreMaterials, materialDetail, docView 등 17개)와 App.library(목록 캐시, 첨부 stage).
-  src/applications/     지원 현황 소스 applications, moreApplications
-  src/files/            saveFile(exactBodyTo 로 받기), uploadFile(고른 파일을 그대로 POST sources?kind=RESUME 본문으로, 이름은 NFC 로 X-File-Name)
-  src/*/fixtures/parity/ 지운 TS 소스가 하던 요청·답을 Rust 가 재생하는 픽스처. TS 와 마지막으로 맞춘 기록이라 손으로 고치지 않아요
-  src/shared/testing.rs        테스트용 가짜 Store
-  tests/native.rs       purchases·push·clipboard 를 Rust 에서 불러 런타임이 받아 주는지, 인자가 플랫폼까지 가는지 (tests/fixtures/native)
-.xtask/                 Rust 도구: Exact 고정·갱신(bump), 토큰·약관 동기화(sync), ts-zero(TS 0줄), lint(배경 레이어 아래 늦은 자식, 화면 테스트 settle), gate-proxy, a2ui-gen
+.xtask/                 Rust 도구: Exact 고정·갱신(bump), 토큰·약관 동기화(sync), ts-zero(TS 0줄), lint(구조, 브랜치, 늦은 자식, 화면 테스트 settle), gate-proxy, a2ui-gen
 ```
+
+| 계층 | 위치 | 하는 일 | 하지 않는 일 |
+|---|---|---|---|
+| 뷰 | `app.contract`, `src/screens/**`, `src/features/*/components/**`, `src/shared/components/**`, `src/theme/**` | 화면, 상태 바인딩, 액션 | `fetch`, 저장소, 업무 규칙 |
+| 소스 답 | `src/features/*/sources*`, `src/app/` | 소스 답, 흐름 조합, 먼저 보여 주기(`overlay`) | 화면 배치 |
+| 순수 규칙 | `src/features/*/utils/**`, `types.rs`, `constants.rs`, `src/shared/utils/**` | 계산, 문구, 파싱 | I/O, Exact 요청 |
+| I/O | `src/features/*/api/**`, `src/shared/infra/**` | push-be 요청·응답, 세션, 네이티브 모듈 | 기능 규칙 |
+
+TS·JS 는 0줄이에요. Contract 의 모든 소스는 Rust data crate 가 답해요. `src/lib.rs` 의 `RUST_SOURCES` 가 그 목록이고, 계약의 `SourceMap` 과 같은지 cargo test(`every_source_the_contract_declares_is_answered_from_rust`)가, TS 0줄은 `bun run xtask ts-zero --strict` 가 지켜요.
+
+- 흐름: 서버를 부르는 소스는 `src/app/flow.rs` 의 `Flow` 상태 기계를 구현하고(`Reply::Answer` 로 shape 값을 돌려줘요), `src/app/task.rs` 의 `Task` 가 요청·토큰 갱신 합류·대기를 맡아요. 대기(`Want::Hold`)는 Exact 에 `Dispatch::Held` 로 넘겨 ordered lane 을 차지하지 않게 하고, 풀릴 때는 `Task::release`(Store 없이) 뒤 `Dispatch::Again` 이 ordered 순서 끝에 정착하면 `Task::again` 으로 재개해요. 토큰 갱신(`src/features/auth/api/refresher.rs`: 세대, 단일 비행, 로그아웃 동결) 교환은 `Independent` 라 ordered lane 뒤에 서지 않아요. 갱신을 띄운 task 를 버리면(`Task::cancel`) 비행을 풀고 기다리던 쪽은 401 로 끝나요(`src/app/world.rs` 의 lane 모델 테스트). 기능의 메모리 상태는 `App` 에 필드 하나로 둬요.
+- 채팅(`src/features/chat`)은 흐름이 `sources/owned.rs` 의 `ChatFlow` 를 구현하고, 소스 답 `owned::Started` 는 `owned()`·`now()` 만 만들 수 있어요. 흐름이 시작할 때 `owned()` 가 로그인 세대를 적어 둬요. `bot()` 으로 Bot 을 알려 주는 흐름(Thread·Stop·Clear·Grant·PageBack·QuickStartSend)은 그 Bot 세션의 epoch 도 적어 둬요. 그 뒤에 온 답은 로그인이 바뀌었거나, Bot 을 알려 준 흐름이면 그 Bot 세션이 새로 만들어졌을 때 `step` 대신 `stale` 로 가서 채팅 상태에 쓰이지 않아요. `bot()` 이 없는 흐름은 로그인이 바뀐 것만 막아요. `stale` 의 기본 답은 401 종류의 실패예요. Thread·Stop·Clear 는 지금 화면을, PageBack 은 지금의 이전 대화 답을, Grant·QuickStartSend 는 `ok: false` 를 돌려줘요.
+- I/O 경계 `src/shared/infra/`: `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환은 `src/shared/api/errors.rs`, 401이면 갱신 요청 후 한 번 재시도, 세션 읽기·만료는 `src/shared/api/session.rs`), `envelope.rs` `{data}` 꺼내기, `secret.rs` secret.keep(세션은 로그인·로그아웃마다 세대가 바뀌고, Keychain 이 아직 잠겨 있으면 로그아웃과 구분해 `read` 가 에러를 내요), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`).
+- `src/build.rs` 가 `app.contract` 의 shape 를 Rust 구조체(`contract::build_rust`)로, 계획에 있는 네이티브 모듈 호출을 Rust 함수(`contract::build_module_rust`)로 만들어요. Rust 에서만 부르는 모듈은 `app.json` 의 `rust.data.packages` 에 적어야 런타임이 받아 줘요. 적지 않으면 호출마다 `NotSupportedError` 예요(`src/tests/native.rs` 가 두 경우를 다 확인해요).
+- 날짜: Rust data 에는 시간대가 없어서(`Store` 는 epoch 만 줘요) `src/shared/utils/time.rs` 의 `Zone { offset_min }` 을 받아 RFC 3339/ISO 8601 시각과 날짜만 읽어요: `YYYY-MM-DD`(UTC 자정), 그 뒤에 `T`·`t`·공백과 `HH:MM[:SS[.소수]]`, `Z`·`z`·`±hh:mm`·`±hhmm`(없으면 그 Zone 의 시각). 그 밖의 형식(`2026/11/25`, RFC 1123, 두 자리 연도 등)은 읽지 않아요. 이 범위에서 bun `Date.parse` 와 같은지를 `src/shared/utils/fixtures/dates.json`(965건)으로 확인해요. 마감일 같은 `YYYY-MM-DD` 는 `day_of` 가 그 Zone 의 하루로 읽어요(TS `dayOf` 처럼 넘치는 월·일은 넘겨요). `Local` 이 자기 Zone 을 들고 다녀요. 어느 offset 을 쓸지는 소스를 옮기는 PR 에서 정해요.
+- 정규식 crate 는 쓰지 않아요. TS 정규식은 손으로 옮기고 경계마다 테스트를 하나 둬요. TS 와 결과를 맞춘 골든 픽스처는 `src/shared/utils/fixtures/` 에 있어요: `es_hangul.json`(es-hangul 2.4.0 으로 돌린 `matchHangul` 순위, 텍스트 18 × 쿼리 329), `graphemes.json`(`Intl.Segmenter` 의 글자 경계. U+2060 이 글자 안에 들어가지 않는지 봐요), `dates.json`(bun `Date.parse` 결과).
+- 파일명은 snake_case, 주석은 쓰지 않아요. 테스트는 같은 파일의 `#[cfg(test)] mod tests`, Exact 런타임까지 도는 테스트는 `src/tests/`, 가짜 `Store` 는 `src/shared/testing.rs` 의 `store(&[(이름, 값)])` 예요.
+- 서버 주소: `src/build.rs` 가 빌드할 때 `PUSH_BOT_API_ORIGIN` 을 환경, `.env.local`, `.env` 순서로 찾아 `src/shared/infra/http.rs` 의 `API_ORIGIN` 에 넣어요. 없으면 개발 빌드는 staging, `EXACT_UPDATE_TRUST=production` 빌드(출시)는 빌드가 멈춰요. `https://host` 꼴이 아니어도 멈춰요. Rust 쪽 grant `net.fetch <origin>` 도 이 값으로 만들어요(`PushBot::grants`). `--release`·`deploy` 같은 출시 명령은 지금처럼 ``bun run xtask exact`` 가 먼저 막아요.
+- 운영자 정보(사업자·개인)는 `src/features/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제·설정 사업자 줄(`src/features/me/utils/settings.rs`)이 같은 파일을 읽어요.
+- `bun run test:rust` 가 `bun exact.mjs lock`(`.exact/shells` 생성), `cargo fmt --check`, `cargo test` 를 차례로 돌려요. `bun run check` 와 CI `check` job 이 이걸 포함해요.
+- `CARGO_TARGET_DIR` 은 worktree 마다 따로 줘요. Exact 는 같은 이름의 앱 crate(`push-bot-*`)를 가진 다른 앱 경로가 이미 쓰는 target 을 거절해요("each build would overwrite the other's").
 
 ### 화면 하나를 추가하는 법
 
-화면 폴더는 기능별로 나눠 두었어요. 병렬로 일하는 worker는 자기 폴더만 고치면 서로 부딪히지 않아요.
+기능 폴더는 기능별로 나눠 두었어요. 병렬로 일하는 worker는 자기 기능 폴더(`src/features/<기능>`, `src/screens/<기능>`)만 고치면 서로 부딪히지 않아요.
 
-| 폴더 | 담당 |
+| 기능 | 담당 |
 |---|---|
-| `screens/auth` | 전화번호 로그인, 약관 동의, 입장 대기 |
-| `screens/bots` | Bot 홈, 새 Bot, Bot 프로필 |
-| `screens/chat` | 채팅 |
-| `screens/materials` | 자료함, 서류 보기 |
-| `screens/applications` | 지원함 |
-| `screens/me` | 나, 설정, 플랜 |
+| `auth` | 전화번호 로그인, 약관 동의, 입장 대기, 푸시 기기 |
+| `bots` | Bot 홈, 새 Bot, Bot 프로필, 알림 |
+| `chat` | 채팅, 빠른 시작 |
+| `a2ui` | Bot 카드(A2UI 표면) |
+| `materials`, `files` | 자료함, 서류 보기, 파일 받기·올리기 |
+| `applications` | 지원함 |
+| `me`, `billing` | 나, 설정, 플랜, 앱 내 구매 |
+| `terms` | 약관 본문 |
 
 기능 폴더마다 자기 라우트·소스·테스트를 등록하는 파일이 있어요. 루트 파일(`app.contract`, `app.test.contract`)은 그 목록을 모으기만 해서, 화면을 더해도 루트의 같은 줄을 두 worker가 고치지 않아요.
 
-1. `screens/<기능>/<화면>.contract` 에 컴포넌트를 하나 만들어요. 파일 이름은 kebab-case, 컴포넌트 이름은 PascalCase예요.
-2. `screens/<기능>/stack.contract` 의 `<기능>Screens` 에서 `if route == "<라우트>"` 로 그 화면을 그려요. 새 라우트면 같은 파일의 `owns<기능>` 목록에도 넣어요.
+1. `src/features/<기능>/components/<화면>.contract` 에 컴포넌트를 하나 만들고 `src/features/<기능>/index.contract` 에 `use` 줄로 내보내요. 파일·폴더 이름은 snake_case, 컴포넌트 이름은 PascalCase예요.
+2. `src/screens/<기능>/stack.contract` 의 `<기능>Screens` 에서 `if route == "<라우트>"` 로 그 화면을 그려요. 기능 밖에서는 `index.contract` 만 `use` 해요. 새 라우트면 같은 파일의 `owns<기능>` 목록에도 넣어요.
 3. 라우트가 아직 없으면 `app.contract` 의 `routes nav` 에서 자기 기능 탭 아래에 한 줄 더해요. 라우트(`chat`, `botProfile`, `newBot`, `companies`, `notifications`, `material`, `profileSection`, `plan`, `usage`, `memory`, `settings`)는 이미 있어요. 매개변수 이름은 `botId`, `kind`, `id`, `section` 만 루트가 넘겨요. 다른 매개변수가 필요하면 루트를 고치기 전에 먼저 알려 주세요.
-4. 서버 데이터가 필요하면 Rust data crate 에 더해요. 순수 규칙은 `src/shared/utils/<기능>/`, 소스 답은 `src/<기능>/sources.rs`(서버를 부르면 `infra::flow::Flow`)에 두고 같은 모듈의 `#[cfg(test)]` 로 테스트해요. 새 소스 이름은 `src/lib.rs` 의 `RUST_SOURCES` 에 넣고 `PushBot::answer_for` 에서 그 기능의 `start` 로 이어요. 쓰기를 답보다 먼저 보여 주려면 기능 모듈의 `overlay` 를 `PushBot::overlay` 가 이어요.
-5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun run xtask exact test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요. 화면 테스트 파일은 첫 줄에 `fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"` 를 두어요. `answer fetch` 로 답하지 않은 요청이 실제 네트워크로 나가 부하에 따라 늦게 답하거나 `unarranged` 로 흔들리지 않게, 답이 없는 요청은 늘 같은 거절로 끝나요(`answer fetch` 로 답한 요청은 그대로 답을 받아요). 응답이 아직 오지 않은 상태(로딩)를 보려면 `answer fetch … after 5000` 으로 늦게 오는 답을 줘요. 시트·메뉴·알림·라우트를 여는 탭(`*-more`, `menu-*`, `contextmenu` 롱프레스 등) 바로 뒤에 `clock settle`(또는 `clock +300` 이상) 없이 다음 `tap`·`type` 을 두면 부하에서 '화면 밖'·'전환 중'으로 흔들려요. `clock data` 는 답만 넣고 움직임을 끝내지 않아요. `bun run check` 의 `bun run xtask lint` 가 이 실수를 막아요(열기 탭 목록은 `.xtask/src/lint/settle.rs` 의 `OPENER_*`).
+4. 서버 데이터가 필요하면 그 기능 폴더에 더해요. 요청은 `api/fetchers.rs`, 순수 규칙은 `utils/`, 소스 답은 `sources`(서버를 부르면 `crate::app::flow::Flow`)에 두고 `#[cfg(test)]` 로 테스트해요. 밖에 쓸 이름은 기능 `mod.rs` 에서 `pub use` 해요. 새 소스 이름은 `src/lib.rs` 의 `RUST_SOURCES` 에 넣고 `PushBot::answer_for` 에서 그 기능의 `start` 로 이어요. 쓰기를 답보다 먼저 보여 주려면 기능의 `overlay` 를 `PushBot::overlay` 가 이어요.
+5. 화면 테스트는 `src/screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun run xtask exact test web src/screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요. 화면 테스트 파일은 첫 줄에 `fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"` 를 두어요. `answer fetch` 로 답하지 않은 요청이 실제 네트워크로 나가 부하에 따라 늦게 답하거나 `unarranged` 로 흔들리지 않게, 답이 없는 요청은 늘 같은 거절로 끝나요(`answer fetch` 로 답한 요청은 그대로 답을 받아요). 응답이 아직 오지 않은 상태(로딩)를 보려면 `answer fetch … after 5000` 으로 늦게 오는 답을 줘요. 시트·메뉴·알림·라우트를 여는 탭(`*-more`, `menu-*`, `contextmenu` 롱프레스 등) 바로 뒤에 `clock settle`(또는 `clock +300` 이상) 없이 다음 `tap`·`type` 을 두면 부하에서 '화면 밖'·'전환 중'으로 흔들려요. `clock data` 는 답만 넣고 움직임을 끝내지 않아요. `bun run check` 의 `bun run xtask lint` 가 이 실수를 막아요(열기 탭 목록은 `.xtask/src/lint/settle.rs` 의 `OPENER_*`).
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
 로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}` 로 입장 상태를 정해요(세 필드가 모두 필요해요).
@@ -172,7 +148,7 @@ PUSH_FE=<push-fe 경로> bun run xtask sync tokens --write   # src/theme/app.for
 - `access` 가 `admitted` 가 아니게 되면 탭 화면 전체가 내려가서 화면 상태와 리소스가 모두 사라지고, 내비게이션은 `/` 로 돌아가요. 다시 입장하면 모든 화면이 새로 만들어져 처음부터 다시 읽어요.
 - 데이터 계층에 사용자별 캐시를 둔다면 `servicesFor(store).sessions.onSignInOrOut(() => cache.clear())` 로 비워요. 이 알림은 로그인(세션 없음 → 있음)과 로그아웃(있음 → 없음)에만 오고, 토큰 refresh 에는 오지 않아요.
 
-### 로그인과 입장 (`screens/auth`)
+### 로그인과 입장 (`src/features/auth`)
 
 루트 `access` 가 `{kind, step, inviteFailed}` 를 돌려줘요(`src/features/auth/sources/entry.rs`). 화면은 `sessionChanged` 로만 다시 읽혀요.
 
@@ -189,21 +165,21 @@ PUSH_FE=<push-fe 경로> bun run xtask sync tokens --write   # src/theme/app.for
 - `.../stream` 이 아닌 모든 POST 에는 `src/shared/infra/http.rs` 가 새 UUID 를 `Idempotency-Key` 로 붙여요. 없으면 push-be 가 400 으로 거절해요. 401 뒤 토큰을 갱신하고 다시 보낼 때는 같은 키를 써요. 메시지 보내기(`POST bots/:id/messages/stream`)에도 보낼 때마다 새 키를 붙여요. 서버는 키 하나에 작업 하나만 넣어서, 전송 계층이 같은 요청을 그대로 다시 보낸 경우만 막아요. 앱은 같은 키로 다시 보내지 않아서, 사람이 다시 보내면 새 실행이 생겨요.
 - Bot 카드가 오는 요청(대화 기록, 두 스트림)에는 `A2UI-Version: 1.0` 을 붙여요. fo-mobile iOS 와 같아요. 헤더가 없으면 서버는 v0.9.1 로 보내요.
 - `pushbot://invite/<code>` 로 열면 코드를 `secret.keep invite` 에 저장하고, 다음 `access` 읽기에서 신청보다 먼저 `POST me/bot-access/redeem` 을 해요. 쓸 수 없는 코드는 버리고 대기 화면에 알려요.
-- 약관 본문은 `src/features/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun run xtask sync legal --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 본문 위에 떠서 위로 흐려지는 `동의하기` 막대가 있고 `agree` 를 불러요. 본문은 `src/shared/utils/terms` 가 조·문단·목록·표로 나누고, 한글 단어 가운데서 줄이 바뀌지 않게 `src/shared/utils/text.rs` 가 글자 사이에 U+2060 을 넣어요(TS 화면 소스는 아직 `src/shared/utils/text.rs` 의 같은 규칙을 써요). 화면에 적은 긴 문장은 `src/shared/components/text.contract` 의 `keepWords` 로 같은 일을 해요) 로 열어요. 마스코트는 `src/shared/components/mascot.contract` 예요.
+- 약관 본문은 `src/features/terms/documents.json` 에 들어 있어요(`PUSH_FE=<경로> bun run xtask sync legal --write`). 어느 화면에서든 `TermsDocument(kind=…, canAgree=…, close=…, agree=…)`(`canAgree` 가 참이면 본문 위에 떠서 위로 흐려지는 `동의하기` 막대가 있고 `agree` 를 불러요. 본문은 `src/features/terms/utils` 가 조·문단·목록·표로 나누고, 한글 단어 가운데서 줄이 바뀌지 않게 `src/shared/utils/text.rs` 가 글자 사이에 U+2060 을 넣어요(TS 화면 소스는 아직 `src/shared/utils/text.rs` 의 같은 규칙을 써요). 화면에 적은 긴 문장은 `src/shared/components/text.contract` 의 `keepWords` 로 같은 일을 해요) 로 열어요. 마스코트는 `src/shared/components/mascot.contract` 예요.
 
-### 앱 내 구매 (`src/features/billing/components/billing.contract`)
+### 앱 내 구매 (`src/features/me/components/billing.contract`, `src/features/billing`)
 
-fo-mobile `features/billing` 과 같은 흐름이에요. 상품은 push-bot 전용(`push.bot.pro.monthly`, `push.bot.ultra.monthly`, `push.bot.credits.topup`, `src/shared/utils/billing` 의 `PRODUCTS`)이고, push-be #489 가 번들 `app.push.bot` 의 거래로 검증해요.
+fo-mobile `features/billing` 과 같은 흐름이에요. 상품은 push-bot 전용(`push.bot.pro.monthly`, `push.bot.ultra.monthly`, `push.bot.credits.topup`, `src/features/billing/utils/plans.rs` 의 `PRODUCTS`)이고, push-be #489 가 번들 `app.push.bot` 의 거래로 검증해요.
 
 1. 버튼마다 `MeCheckout` 이 감싸요(플랜 카드, ULTRA로 업그레이드, 크레딧 구매, 사용량의 크레딧 구매, 설정의 구매 복원). `paymentsEnabled: false` 면 누를 때 결제 시트 대신 "지금은 결제할 수 없어요."를 띄워요.
 2. iOS 는 먼저 `meAccount` 로 로그인한 계정의 user id 를 읽고, `@exact/purchases` 의 `purchase(itemId, accountToken)`(복원은 `restorePurchases()`)로 App Store 시트를 열어요. user id 는 Apple 의 `appAccountToken` 으로 거래에 남아요. 읽지 못하면 시트를 열지 않고 "결제하지 못했어요."를 띄워요. 취소(`AbortError`)와 승인 대기(`pending`)는 아무것도 띄우지 않아요.
-3. 그다음 `meSettle` 이 `src/features/billing/sources/purchases.rs` 의 `Settle` 로 스토어가 넘긴 거래(`unfinishedPurchases`, 복원은 `listPurchases` 도)를 하나씩 `POST billing/iap/verify` 에 `{platform: "APP_STORE", productId, signedTransaction}` 로 보내고, 성공한 것은 `acknowledge`(구독)·`consume`(충전)으로 끝내요. 다시 해도 바뀌지 않는 거절만 끝내서 더 오지 않게 해요(`src/shared/utils/billing` `refusalOf`): 다른 계정의 구매(`409 CONFLICT`)와, 구독 상품의 `400 purchase is not valid`(만료·REPLACED·샌드박스) 예요. `409 ALREADY_SUBSCRIBED` 는 push-be가 이미 반영한 갱신에도 답하므로 `GET billing` 을 다시 읽어서, 같은 플랜이 이 앱(`app.push.bot`)의 App Store 구독으로 들어 있으면 조용히 끝내고 아니면 남겨요. 그 밖의 거절(5xx, `PAYMENTS_DISABLED`, 요청 필드·서명·설정 오류, 충전 상품의 `purchase is not valid`)은 끝내지 않아서 다음 실행 때 Apple 이 다시 넘겨요. 돈을 받고 권한을 못 주는 쪽으로 틀리지 않으려고 모르는 거절은 남겨요. 세션마다 한 번 탭이 열린 뒤(`src/features/billing/components/billing.contract` 의 `PurchaseRecovery` 가 자기 `meRecover` 로, fo-mobile `useRecoverPurchases`)와 플랜·사용량 화면을 열 때 다시 검증해요. 탭은 `access` 답만 기다리고 이 검증을 기다리지 않아요. `appAccountToken` 이 지금 계정이 아닌 거래(이 폰에서 먼저 로그인했던 계정이 산 것)는 보내지 않고 남겨요. 정산 도중 계정이 바뀔 수 있어서 계정은 그런 거래마다 `GET me/profile` 로 다시 읽고, 읽지 못하면 그 거래만 남겨요. push-be 는 거래를 먼저 검증한 계정에 붙이므로, 보내면 그 구매가 다음 계정 것이 돼요. 복원에서는 "다른 계정에 연결된 구독이에요."를 띄워요. 정산은 한 번에 하나만 돌고, 도는 중에 들어온 정산은 그 정산이 스토어를 다시 읽은 결과를 같이 받아요.
+3. 그다음 `meSettle` 이 `src/features/billing/sources/settle.rs` 의 `Settle` 로 스토어가 넘긴 거래(`unfinishedPurchases`, 복원은 `listPurchases` 도)를 하나씩 `POST billing/iap/verify` 에 `{platform: "APP_STORE", productId, signedTransaction}` 로 보내고, 성공한 것은 `acknowledge`(구독)·`consume`(충전)으로 끝내요. 다시 해도 바뀌지 않는 거절만 끝내서 더 오지 않게 해요(`src/features/billing/utils/plans.rs` `refusal_of`): 다른 계정의 구매(`409 CONFLICT`)와, 구독 상품의 `400 purchase is not valid`(만료·REPLACED·샌드박스) 예요. `409 ALREADY_SUBSCRIBED` 는 push-be가 이미 반영한 갱신에도 답하므로 `GET billing` 을 다시 읽어서, 같은 플랜이 이 앱(`app.push.bot`)의 App Store 구독으로 들어 있으면 조용히 끝내고 아니면 남겨요. 그 밖의 거절(5xx, `PAYMENTS_DISABLED`, 요청 필드·서명·설정 오류, 충전 상품의 `purchase is not valid`)은 끝내지 않아서 다음 실행 때 Apple 이 다시 넘겨요. 돈을 받고 권한을 못 주는 쪽으로 틀리지 않으려고 모르는 거절은 남겨요. 세션마다 한 번 탭이 열린 뒤(`src/features/me/components/billing.contract` 의 `PurchaseRecovery` 가 자기 `meRecover` 로, fo-mobile `useRecoverPurchases`)와 플랜·사용량 화면을 열 때 다시 검증해요. 탭은 `access` 답만 기다리고 이 검증을 기다리지 않아요. `appAccountToken` 이 지금 계정이 아닌 거래(이 폰에서 먼저 로그인했던 계정이 산 것)는 보내지 않고 남겨요. 정산 도중 계정이 바뀔 수 있어서 계정은 그런 거래마다 `GET me/profile` 로 다시 읽고, 읽지 못하면 그 거래만 남겨요. push-be 는 거래를 먼저 검증한 계정에 붙이므로, 보내면 그 구매가 다음 계정 것이 돼요. 복원에서는 "다른 계정에 연결된 구독이에요."를 띄워요. 정산은 한 번에 하나만 돌고, 도는 중에 들어온 정산은 그 정산이 스토어를 다시 읽은 결과를 같이 받아요.
 4. 거절 문구는 fo-mobile 과 같아요: `PAYMENTS_DISABLED` 는 결제 닫힘, `CONFLICT` 는 다른 계정, 나머지는 "결제하지 못했어요.". 다른 앱 안내는 플랜이 FREE 가 아닐 때만 보여요(만료됐는데 ACTIVE 로 남은 행). ULTRA 에서 PRO 를 사면 "다음 결제일부터 PRO로 바뀌어요."예요.
 5. `GET billing` 의 `source`·`sourceBundleId` 가 다른 앱(`app.push.mobile`) 의 App Store 구독이면 플랜 구매 버튼 대신 "Push 앱에서 구독 중이에요"와 구독 관리 열기를 보여 줘요. 웹·Google Play 구독이면 링크 없이 안내만 해요. 크레딧 구매는 그대로 둬요.
 
 web 호스트에는 스토어가 없어서(`purchasesStatus().store` 가 `none`) `createFakeStore` 가 대신해요. 가짜 스토어는 데이터 코드가 읽은 상태가 `none` 일 때만 써요. 상태를 읽지 못하면 결제 실패예요. 사면 바로 `fake.<itemId>.<n>` 서명의 거래를 큐에 넣고, 나머지 흐름(`meSettle`, verify, 화면 갱신)은 iOS 와 같아요. 화면 테스트는 `src/screens/me/purchase.test.contract` 이고 push-be 응답은 `answer fetch` 로 줘요. 가짜 서명은 실제 push-be 가 400 으로 거절해요.
 
-### 푸시 알림 (`components/push`, `src/features/auth/sources/push_devices.rs`)
+### 푸시 알림 (`src/features/auth/components/push_device.contract`, `src/features/auth/sources/push_devices.rs`)
 
 fo-mobile `features/notifications` 와 같은 흐름이에요. iOS 에서만 동작하고, web 호스트에서는 `@exact/push` 가 아무것도 주지 않아요.
 
@@ -222,7 +198,7 @@ fo-mobile `features/notifications` 와 같은 흐름이에요. iOS 에서만 동
 
 ### SSE
 
-SSE 프레임 해석과 이어받기 정책의 정본은 `src/shared/utils/chat` 이에요. `sse.rs` 의 `parse_data` 가 프레임 하나를 검증하고, `reducer.rs` 의 `reduce(state, action)` 가 상태를 바꾸고, `resume.rs` 가 끊겼을 때 할 일을 정해요. 스트림은 `src/features/chat/sources/thread.rs` 의 흐름이 `Need::Stream` 으로 열고, 메시지마다 `frame`, 끝은 `closed` 액션으로 바꿔요. 끝의 이유는 204 면 `idle`, 401 이면 `unauthorized`, 그 밖의 응답과 `Refused` 면 `rejected`(push-be 오류와 `Retry-After`), 끊김이면 `ended` 예요.
+SSE 프레임 해석과 이어받기 정책의 정본은 `src/features/chat/utils` 예요. `sse.rs` 의 `parse_data` 가 프레임 하나를 검증하고, `reducer.rs` 의 `reduce(state, action)` 가 상태를 바꾸고, `resume.rs` 가 끊겼을 때 할 일을 정해요. 스트림은 `src/features/chat/sources/thread.rs` 의 흐름이 `Need::Stream` 으로 열고, 메시지마다 `frame`, 끝은 `closed` 액션으로 바꿔요. 끝의 이유는 204 면 `idle`, 401 이면 `unauthorized`, 그 밖의 응답과 `Refused` 면 `rejected`(push-be 오류와 `Retry-After`), 끊김이면 `ended` 예요.
 
 스트림을 여닫는 액션은 여섯 가지예요.
 
@@ -276,7 +252,7 @@ bun run xtask bump <commit>    # 특정 커밋으로
 | 시크릿 검사 (gitleaks) | CI | `.github/workflows/ci.yml` |
 | 브랜치·PR 제목 형식 | CI | `.github/workflows/ci.yml` |
 | Contract 컴파일 | 로컬 | `bun exact.mjs contract build app.contract --json --errors-only` |
-| 화면 테스트 (`*.test.contract`, `components/*/*.test.contract` 포함) | 로컬, CI(`web` job. 웹 JS 호스트에서 안 되는 5개 파일은 기록용이고 `linux` job 이 막아요) | `bun run test:web` |
+| 화면 테스트 (`app.test.contract`, `src/screens/*/*.test.contract`) | 로컬, CI(`web` job. 웹 JS 호스트에서 안 되는 5개 파일은 기록용이고 `linux` job 이 막아요) | `bun run test:web` |
 | A2UI 레벨·픽스처 테스트 생성 파일이 최신인지 | 로컬, CI | `bun run test:rust` (`bun run xtask a2ui-gen --write` 로 다시 만들어요) |
 
 CI에 넣지 않은 것과 이유:
