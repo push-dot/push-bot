@@ -19,7 +19,7 @@
 | PR | 내용 | 앱이 온전한 이유 | 증명 |
 |---|---|---|---|
 | 3c-0 (이 문서) | 전환 설계 | 코드 변경 없음 | — |
-| 3c-1 runtime + auth + push + clipboard | `PushBot`에 `answer`/`parse`/`dispatch`/`release`/`discard`(+`forgotten`) 연결. 소스 하나에 `Task` 하나를 둔다. `Want::Send`는 `Answer::Later`, `Want::Hold`는 continuation + `Dispatch::Held`, 시한은 `Request::wake`, 해제는 `Dispatch::Again` 뒤 `Task::again`, 답을 놓으면 `Task::cancel`. `now`는 Store의 clock+epoch, Idempotency-Key UUID는 Exact 엔트로피. grants 전부. auth 소스 7개(`access`…`openLink`), `pushRegister`(Expo 토큰 교환은 `@exact/push/expo`와 같은 `exp.host` 요청을 Rust로), `chatReadClipboard`의 클립보드 읽기 도우미 | `RUST_SOURCES` 그대로라 TS가 답한다 | cargo test. TS `entry`/`push-devices` 테스트는 이미 옮겼다. 새로 shape 직렬화, 부팅 시 `access`가 `Err`를 내지 않음(QUEUE.md:1050), 소스별 `World` 시나리오 |
+| 3c-1 runtime + auth + push | `PushBot`에 `answer`/`parse`/`dispatch`/`release`/`discard`(+`forgotten`) 연결. 소스 하나에 `Task` 하나를 둔다. `Want::Send`는 `Answer::Later`, `Want::Hold`는 continuation + `Dispatch::Held`, 시한은 `Request::wake`, 해제는 `Dispatch::Again` 뒤 `Task::again`, 답을 놓으면 `Task::cancel`. `now`는 Store의 clock+epoch. Idempotency-Key는 네이티브(iOS)에서 `exact_data::crypto::random_uuid`, 웹(wasm32)에서는 시계·카운터·세션 해시(웹 JS 대상의 Rust 모듈은 엔트로피를 못 뽑는다, `data/src/crypto.rs:221`). grants 전부. auth 소스 7개(`access`…`openLink`), `pushRegister`(Expo 토큰 교환은 `@exact/push/expo`와 같은 `exp.host` 요청을 Rust로) | `RUST_SOURCES` 그대로라 TS가 답한다 | cargo test. TS `entry`/`push-devices` 테스트는 이미 옮겼다. 새로 shape 직렬화, 부팅 시 `access`가 `Err`를 내지 않음(QUEUE.md:1050), 소스별 `World` 시나리오 |
 | 3c-2 bots | `bots`·`botSearch`·`botNotifications`·`patchBot`…`readAllNotifications`(23개) + `botsOverlay` | dark | `tests/bots-sources.test.ts`, `bots-overlay.test.ts`, `data/api/bots.test.ts`를 cargo test로 |
 | 3c-3 materials·docs·applications·files | materials 17개, applications 2개, `saveFile`·`uploadFile`(multipart 조립, 4 MiB 넘으면 `body_from`, 다운로드는 `body_to`) | dark | `materials-feed`, `docs-sources`, `files`, `upload/source`, `applications-feed` 테스트 이전 |
 | 3c-4 me + purchases | me 24개 + `meOverlay`. StoreKit은 `infra/native` purchases 바인딩(#67 `tests/native.rs`에서 실증)으로. 정산 단일 비행, 계정 확인 | dark | `purchases.test.ts`(389줄), `purchases-runtime`, `api/me`, `profile-changes` 테스트 이전 |
@@ -31,14 +31,14 @@
 
 ## 전환 PR의 위험을 미리 줄이는 방법
 
-- 3c-1부터 `build.rs`가 `PUSH_BOT_RUST_PREVIEW=1`을 읽어 `cfg(push_bot_preview)`를 켠다. 이 cfg가 켜지면 `RUST_SOURCES`에 그때까지 만든 dark 소스가 모두 들어간다.
+- 3c-1부터 `build.rs`가 `PUSH_BOT_RUST_PREVIEW=1`을 읽어 `cfg(push_bot_preview)`를 켠다. wasm32(웹 테스트) 빌드에서만 받고, 출시·share·ios(기기) 같은 네이티브 빌드는 멈춘다. 이 cfg가 켜지면 `RUST_SOURCES`에 그때까지 만든 dark 소스가 모두 들어간다.
 - 각 dark PR은 로컬에서 이 플래그로 자기 화면의 `*.test.contract`를 돌리고, 결과를 PR에 적는다. 이 미리보기에서는 TS와 Rust 갱신기가 함께 돌지만, 가짜 서버로 하는 테스트일 뿐이고 출시 빌드에는 들어가지 않는다.
 - 3c-6은 `RUST_SOURCES`를 바꾸고 TS를 지우기만 한다. 그래서 그 PR의 test:web 실패는 미리보기에서 이미 본 것이어야 한다.
 
 ## 시점
 
 - chat 스트림·업로드·purchases·push·clipboard
-  - push·clipboard: 3c-1. 모듈 바인딩은 #67에서 실증했다.
+  - push: 3c-1. clipboard(`chatReadClipboard`): 3c-5(chat 소스). 모듈 바인딩은 #67에서 실증했다.
   - 업로드: 3c-3.
   - purchases: 3c-4.
   - chat 스트림: 3c-5. 가장 크고, 미리보기로 가장 오래 검증한다.

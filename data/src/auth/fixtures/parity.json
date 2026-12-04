@@ -1,0 +1,819 @@
+[
+  {
+    "name": "access-signed-out",
+    "secrets": {},
+    "routes": [],
+    "calls": [
+      {
+        "source": "access",
+        "args": []
+      }
+    ],
+    "requests": [],
+    "answers": [
+      {
+        "kind": "signedOut",
+        "step": "phone",
+        "inviteFailed": false
+      }
+    ],
+    "secretsAfter": {}
+  },
+  {
+    "name": "access-admitted-then-cached",
+    "secrets": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "referenceData": false,
+            "terms": {
+              "version": "1.0",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": false,
+              "marketingAt": null
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "status": 200,
+        "body": {
+          "data": {
+            "status": "ADMITTED"
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "access",
+        "args": []
+      },
+      {
+        "source": "access",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "authorization": "Bearer a",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "kind": "admitted",
+        "step": "",
+        "inviteFailed": false
+      },
+      {
+        "kind": "admitted",
+        "step": "",
+        "inviteFailed": false
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    }
+  },
+  {
+    "name": "access-old-terms",
+    "secrets": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "terms": {
+              "version": "0.9",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": false,
+              "marketingAt": null
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "access",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer a",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "kind": "signedOut",
+        "step": "terms",
+        "inviteFailed": false
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    }
+  },
+  {
+    "name": "access-invite-used-then-waitlisted",
+    "secrets": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}",
+      "invite": "ABCD1234"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "terms": {
+              "version": "1.0",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": false,
+              "marketingAt": null
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "status": 200,
+        "body": {
+          "data": {
+            "status": "NONE"
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/me/bot-access/redeem",
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "INVITE_USED",
+            "message": "INVITE_USED",
+            "details": null
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/me/bot-access",
+        "status": 200,
+        "body": {
+          "data": {
+            "status": "WAITLISTED"
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "access",
+        "args": []
+      },
+      {
+        "source": "recheck",
+        "args": []
+      },
+      {
+        "source": "access",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/me/bot-access/redeem",
+        "authorization": "Bearer a",
+        "body": {
+          "code": "ABCD1234"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/me/bot-access",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/me/bot-access",
+        "authorization": "Bearer a",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "kind": "waiting",
+        "step": "",
+        "inviteFailed": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "kind": "waiting",
+        "step": "",
+        "inviteFailed": false
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    }
+  },
+  {
+    "name": "access-refreshes-on-401",
+    "secrets": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "UNAUTHORIZED",
+            "details": null
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/auth/refresh",
+        "status": 200,
+        "body": {
+          "data": {
+            "accessToken": "a2",
+            "refreshToken": "r2",
+            "expiresIn": 900
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "terms": {
+              "version": "1.0",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": false,
+              "marketingAt": null
+            }
+          }
+        },
+        "authorization": "Bearer a2"
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "status": 200,
+        "body": {
+          "data": {
+            "status": "ADMITTED"
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "access",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/refresh",
+        "authorization": null,
+        "body": {
+          "refreshToken": "r"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer a2",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "authorization": "Bearer a2",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "kind": "admitted",
+        "step": "",
+        "inviteFailed": false
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"a2\",\"refreshToken\":\"r2\",\"accessExpiresAt\":1900000}"
+    }
+  },
+  {
+    "name": "access-server-down",
+    "secrets": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 503,
+        "body": {
+          "error": {
+            "code": "DOWN",
+            "message": "down",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "access",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer a",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "error": "down"
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    }
+  },
+  {
+    "name": "phone-send-and-verify",
+    "secrets": {},
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/auth/phone/send",
+        "status": 200,
+        "body": {
+          "data": {
+            "cooldownSeconds": 60,
+            "expiresAt": "x"
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/verify",
+        "status": 200,
+        "body": {
+          "data": {
+            "accessToken": "A",
+            "refreshToken": "R",
+            "expiresIn": 900,
+            "created": true
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "sendCode",
+        "args": ["+821012345678"]
+      },
+      {
+        "source": "verifyCode",
+        "args": ["+821012345678", "123456"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/auth/phone/send",
+        "authorization": null,
+        "body": {
+          "phone": "+821012345678"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/verify",
+        "authorization": null,
+        "body": {
+          "phone": "+821012345678",
+          "code": "123456"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": true,
+        "kind": "ok",
+        "message": "",
+        "retryAfterSec": 60
+      },
+      {
+        "ok": true,
+        "kind": "ok",
+        "message": "",
+        "retryAfterSec": 0
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"A\",\"refreshToken\":\"R\",\"accessExpiresAt\":1900000}"
+    }
+  },
+  {
+    "name": "phone-refusals",
+    "secrets": {},
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/auth/phone/send",
+        "status": 429,
+        "body": {
+          "error": {
+            "code": "RATE_LIMITED",
+            "message": "slow down",
+            "details": {
+              "retryAfterSec": 30
+            }
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/verify",
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "PHONE_CODE_INVALID",
+            "message": "PHONE_CODE_INVALID",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "sendCode",
+        "args": ["+821012345678"]
+      },
+      {
+        "source": "verifyCode",
+        "args": ["+821012345678", "000000"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/auth/phone/send",
+        "authorization": null,
+        "body": {
+          "phone": "+821012345678"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/verify",
+        "authorization": null,
+        "body": {
+          "phone": "+821012345678",
+          "code": "000000"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": false,
+        "kind": "cooldown",
+        "message": "잠시 후 다시 시도해 주세요.",
+        "retryAfterSec": 30
+      },
+      {
+        "ok": false,
+        "kind": "invalid",
+        "message": "인증번호가 맞지 않아요. 다시 확인해 주세요.",
+        "retryAfterSec": 0
+      }
+    ],
+    "secretsAfter": {}
+  },
+  {
+    "name": "agree-terms",
+    "secrets": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    },
+    "routes": [
+      {
+        "method": "PUT",
+        "path": "/me/consents/terms",
+        "status": 200,
+        "body": {
+          "data": {
+            "terms": {
+              "version": "1.0",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": false,
+              "marketingAt": null
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "agreeTerms",
+        "args": [true]
+      },
+      {
+        "source": "agreeTerms",
+        "args": [false]
+      }
+    ],
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/me/consents/terms",
+        "authorization": "Bearer a",
+        "body": {
+          "age14": true,
+          "serviceTerms": true,
+          "privacy": true,
+          "marketing": true,
+          "termsVersion": "1.0"
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/me/consents/terms",
+        "authorization": "Bearer a",
+        "body": {
+          "age14": true,
+          "serviceTerms": true,
+          "privacy": true,
+          "marketing": false,
+          "termsVersion": "1.0"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": true,
+        "message": ""
+      },
+      {
+        "ok": true,
+        "message": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    }
+  },
+  {
+    "name": "sign-out-with-push-token-and-invite",
+    "secrets": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}",
+      "invite": "ABCD1234",
+      "push-token": "tok-1"
+    },
+    "routes": [
+      {
+        "method": "DELETE",
+        "path": "/me/devices/tok-1",
+        "status": 204,
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/logout",
+        "status": 204,
+        "body": null
+      }
+    ],
+    "calls": [
+      {
+        "source": "signOut",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/me/devices/tok-1",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/logout",
+        "authorization": "Bearer a",
+        "body": {
+          "refreshToken": "r",
+          "app": "push-bot",
+          "pushToken": "tok-1"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": true
+      }
+    ],
+    "secretsAfter": {}
+  },
+  {
+    "name": "open-links",
+    "secrets": {},
+    "routes": [],
+    "calls": [
+      {
+        "source": "openLink",
+        "args": ["pushbot://invite/abcd1234"]
+      },
+      {
+        "source": "openLink",
+        "args": ["pushbot://bots/b1?at=a1"]
+      },
+      {
+        "source": "openLink",
+        "args": ["/notification/posting/p1"]
+      },
+      {
+        "source": "openLink",
+        "args": ["/me/usage"]
+      }
+    ],
+    "requests": [],
+    "answers": [
+      {
+        "path": "/"
+      },
+      {
+        "path": "/bots/b1?at=a1"
+      },
+      {
+        "path": "/notifications"
+      },
+      {
+        "path": "/me/usage"
+      }
+    ],
+    "secretsAfter": {
+      "invite": "ABCD1234"
+    }
+  },
+  {
+    "name": "push-register-rotates",
+    "secrets": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}",
+      "push-token": "ExponentPushToken[old]"
+    },
+    "routes": [
+      {
+        "method": "DELETE",
+        "path": "/me/devices/ExponentPushToken%5Bold%5D",
+        "status": 204,
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/me/devices",
+        "status": 201,
+        "body": {
+          "data": {}
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "pushRegister",
+        "args": [
+          {
+            "apple": {
+              "deviceToken": "new",
+              "appId": "app.push.bot",
+              "installationId": "i1"
+            },
+            "android": null
+          }
+        ]
+      },
+      {
+        "source": "pushRegister",
+        "args": [null]
+      }
+    ],
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/me/devices/ExponentPushToken%5Bold%5D",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/me/devices",
+        "authorization": "Bearer a",
+        "body": {
+          "token": "ExponentPushToken[new]",
+          "platform": "ios",
+          "app": "push-bot"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "token": "ExponentPushToken[new]"
+      },
+      {
+        "token": ""
+      }
+    ],
+    "secretsAfter": {
+      "push-token": "ExponentPushToken[new]",
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    }
+  }
+]
