@@ -1,4 +1,4 @@
-use exact_runner::{DataError, Store};
+use exact_runner::{DataError, Store, Value};
 
 use super::constants::ACCOUNT_CHANGED;
 use crate::app::App;
@@ -62,6 +62,18 @@ impl<F: ChatFlow> Flow for Owned<F> {
     }
 }
 
-pub fn owned(flow: impl ChatFlow + 'static) -> Option<Result<Start, DataError>> {
-    Some(Ok(Start::Flow(Box::new(Owned { sign_in: 0, epoch: None, flow }))))
+pub struct Started(Start);
+
+impl From<Started> for Start {
+    fn from(started: Started) -> Start {
+        started.0
+    }
+}
+
+pub fn owned(flow: impl ChatFlow + 'static) -> Option<Result<Started, DataError>> {
+    Some(Ok(Started(Start::Flow(Box::new(Owned { sign_in: 0, epoch: None, flow })))))
+}
+
+pub fn now(value: Value) -> Option<Result<Started, DataError>> {
+    Some(Ok(Started(Start::Now(value))))
 }

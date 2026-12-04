@@ -140,3 +140,4 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 6. **iOS 시뮬레이터**: 시뮬레이터 하나만 만든다. `bun exact.mjs verify ios`로 빌드하고 로그인(전화번호 → 인증 코드) → Bot 홈이 뜨는지 본다. 끝나면 시뮬레이터와 `CARGO_TARGET_DIR`를 지운다. 실제 기기·푸시·구매는 이 PR에서 확인하지 못하면 "iOS 확인 필요"로 적는다.
 7. **갱신기 하나**: TS `client.ts`·`refresher.ts`가 지워졌고 Rust `auth::refresher`만 `secret.keep session`을 쓰는지 `rg "keep session"`으로 확인한다(#58 경합).
 8. **되돌리기**: PR 하나를 되돌리면 TS 경로로 돌아가는지(커밋이 전환만 담는지) 본다.
+9. **계정이 바뀐 뒤 온 채팅 답**: 채팅 흐름이 시작한 뒤 로그인이 바뀌면, 그 뒤에 온 답은 `data/src/chat/owned.rs` 의 `ChatFlow::stale` 로 간다. 기본값은 401 종류의 실패(`ACCOUNT_CHANGED`)이고, 세션 흐름은 지금 화면을 돌려준다. 3c-6 연결 뒤 linux 화면 테스트나 시뮬레이터에서 확인한다. `chatBot`·`chatQuick`·`chatMentionLists` 같은 읽기가 진행 중일 때 로그아웃하고 다른 계정으로 들어가, 화면이 이 실패를 빈 값, 오류 문구, 다시 읽기 중 무엇으로 그리는지 본다. 이전 계정의 오류 문구가 다음 계정 화면에 남으면 resource 의 `else` 나 그 흐름의 `stale` 답을 고친다.
