@@ -1,0 +1,10 @@
+[package]
+name = "contract-comments"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dev-dependencies]
+contract-syntax = { path = "../.exact/checkout/contract/syntax" }
+
+[workspace]
