@@ -1,7 +1,7 @@
 // A Bot write shows before its reply the way fo-mobile's optimistic hooks do (src/features/bots/api/hooks.ts): the
 // data module's overlay. A fetch answer lands at `clock data` on the web, so `clock settle` is the moment between the send
 // and its reply. A native host lands the reply and its re-read within the tap, even with `answer fetch … after`, so this
-// file runs on the web only (test:web, test:preview); optimistic.test.contract covers the native hosts.
+// file runs on the web only (test:web); optimistic.test.contract covers the native hosts.
 
 test "mute shows on the home before the reply and stays once the server has it"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
