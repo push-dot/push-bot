@@ -62,6 +62,7 @@
 | continuation(대기) | `logic/abi/src/lib.rs:688`이 거절 | 401 동시 합류, 로그아웃 동결·기기 대기, 등록 순서, 구매 정산 합류 |
 | 시계 | `Store::module_mirror`가 시계를 넣지 않음(0) | 만료 판단, 대기 시한, 세션 `accessExpiresAt` |
 | 한 답의 여러 요청(`more_for`)과 요청별 답(`parse_fetch_for`) | logic seam이 `parse_for`만 부르고, `rust-data.js`는 호출마다 요청 하나 | 병렬 읽기가 차례 읽기가 됨(`Task`가 wasm32에서 `Need::All`을 한 번에 하나씩 보낸다. 흐름은 `Need::All`만 내면 되고 `cfg`를 따로 보지 않는다), 다시 물은 호출의 답 짝짓기(웹은 FIFO) |
+| exact-native 요청(`Need::Native`) | 웹 호스트에서 Rust 모듈의 native 요청이 그 press를 막는다 | 채팅 링크 시트의 클립보드 읽기 |
 | `forgotten` | 웹 runner가 넘기지 않음 | 놓아 준 호출을 정리하지 못함. 표시 없는 답은 같은 대상의 가장 오래된 호출로 가므로, 열린 채팅 스트림을 새 호출이 바꾸면 새 스트림의 메시지가 옛 호출로 갈 수 있다(네이티브는 fetch로 짝짓는다) |
 | 디스크에서 흘려 보내는 본문(`body_from`) | 웹 runner가 `exactBodyFrom cannot cross the Rust module seam`으로 거절 | 파일 올리기(`uploadFile`, 채팅 전송의 파일), 파일 공유(`saveFile`의 `body_to`) |
 | 엔트로피 | `data/src/crypto.rs:221` | 웹에서는 Idempotency-Key를 시계·카운터·세션 해시로 만듦 |
@@ -72,6 +73,8 @@ CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화�
 - `screens/me/me-data.test.contract`: "the 나 tab says it is loading until the profile arrives", "a failed billing read leaves the plan row out …", "memories: 모두 지우기 is not there while the list is still loading", "the profile page says it is loading, and an editor whose read failed retries it". 네 읽기를 한 번에 보내지 못해, 테스트가 정한 한 번의 `clock` 안에 끝나지 않는다.
 - `screens/materials/upload.test.contract`: 올리기 4개. Rust `uploadFile`은 파일을 `body_from`으로 디스크에서 흘려 보내는데, 웹 JS 호스트는 이것을 Rust 모듈로 넘기지 못한다(`exactBodyFrom cannot cross the Rust module seam`). 공유(`saveFile`) 1개는 통과한다.
 - `screens/chat/chat.test.contract`: "spent credits show the banner when the chat opens, and ULTRA offers credits …" 1개. 크레딧 구매 정산이 `purchase`와 같은 이유로 웹에서 되지 않는다.
+- `screens/chat/chat.test.contract`: "an @ opened again after its lists went stale …" 1개. @ 목록의 30초 캐시가 `now`(`store.epoch_at_zero()+store.clock_ms()`)로 만료를 보는데, 웹 JS 호스트의 Rust 모듈은 테스트의 `clock +31000`을 받지 못해 캐시가 계속 신선하다. 네이티브 World 테스트와 parity는 통과한다.
+- `screens/chat/chat.test.contract`: "the link sheet takes an address and sends it with the hub profile" 1개. Rust `chatReadClipboard`는 `Need::Native`(exact-native 요청)로 읽는데, 웹 호스트에서는 이 요청이 press 전체를 막아 시트가 열리지 않는다. TS는 `@exact/clipboard`를 모듈 seam으로 불러 통과한다.
 - `screens/chat/attach.test.contract`: "파일에서 고르기 keeps the picked file as the draft's one file …", "a file push-be will not take ends the send with its words …" 2개. 채팅 전송의 파일 올리기가 `body_from`을 쓰는데, 웹 JS 호스트가 이것을 Rust 모듈로 넘기지 못한다(`exactBodyFrom cannot cross the Rust module seam`).
 - `screens/chat/attach.test.contract`: "a result card's share reads the document and exports its PDF; a failed export says so" 1개. `saveFile`이 `body_to`로 디스크에 쓰는데, 웹 JS 호스트가 이것을 Rust 모듈로 넘기지 못한다(`exactBodyTo cannot cross the Rust module seam`).
 - `screens/me/purchase.test.contract`: 구매·복원 9개. 정산이 `@exact/purchases` 모듈 호출과 정산 합류(대기)를 쓰는데, 웹 JS 호스트의 Rust 모듈에서는 둘 다 TS처럼 되지 않는다.
