@@ -32,13 +32,18 @@ pub struct HomeShown {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Site {
+    pub host: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct ProfileShown {
     pub id: String,
     pub push: bool,
     pub muted: bool,
     pub color_name: String,
     pub palette: Palette,
-    pub sites: Vec<String>,
+    pub sites: Vec<Site>,
 }
 
 fn edit_row(row: &BotRow, edit: &BotEdit) -> BotRow {
@@ -110,7 +115,7 @@ pub fn edit_profile(profile: &ProfileShown, edits: &[BotEdit]) -> ProfileShown {
 
 pub fn without_site(profile: &ProfileShown, host: &str) -> ProfileShown {
     ProfileShown {
-        sites: profile.sites.iter().filter(|s| *s != host).cloned().collect(),
+        sites: profile.sites.iter().filter(|s| s.host != host).cloned().collect(),
         ..profile.clone()
     }
 }

@@ -304,11 +304,16 @@ pub struct AllowedSite {
     pub kind: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BotFit {
+    pub score: f64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct BotDetail {
     pub bot: Bot,
     pub posting: Option<BotPosting>,
-    pub fit: Option<f64>,
+    pub fit: Option<BotFit>,
     pub material_count: Option<f64>,
     pub allowed_sites: Option<Vec<AllowedSite>>,
 }

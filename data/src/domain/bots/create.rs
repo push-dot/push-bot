@@ -3,6 +3,7 @@ use super::copy::{
     LIMIT_UNLIMITED_TITLE, MONTH, NEWCOMER, PLAN_ORDER, UNLIMITED, YEARS, YEARS_OR_MORE,
 };
 use crate::contract::{BotLimit, LinkPreview, PostingWire};
+use crate::domain::text::is_js_space;
 use crate::domain::text::keep_hangul_words;
 use crate::domain::time::{Local, Zone};
 
@@ -42,10 +43,6 @@ pub struct LimitCopy {
     pub title: String,
     pub body: String,
     pub rows: Vec<LimitRow>,
-}
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
 }
 
 fn deadline_line(deadline: Option<&Local>) -> String {

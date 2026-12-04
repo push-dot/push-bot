@@ -125,6 +125,17 @@ fn a_profile_change_line_offers_its_undo_and_the_next_tokens_start_a_new_line() 
         empty_chat(),
     );
     assert!(!failed.items.iter().any(|i| matches!(i, ChatItem::AgentText { .. })));
+    let blank = run(
+        &[
+            send(),
+            ev(
+                1.0,
+                json!({ "type": "tool", "name": "update_my_profile", "state": "ok", "summary": "x", "result": { "changeId": "" } }),
+            ),
+        ],
+        empty_chat(),
+    );
+    assert!(!blank.items.iter().any(|i| matches!(i, ChatItem::AgentText { .. })));
 }
 
 #[test]

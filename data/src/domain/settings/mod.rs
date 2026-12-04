@@ -50,8 +50,8 @@ pub fn business_lines(op: &LegalOperator) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::terms::Business;
     use crate::domain::time::Zone;
-    use crate::terms::operator;
 
     const KST: Zone = Zone::new(540);
 
@@ -92,7 +92,11 @@ mod tests {
 
     #[test]
     fn business_lines_list_a_business_operator_and_none_for_an_individual() {
-        assert_eq!(business_lines(operator())[0], "상호 데브씨와이준");
+        let business = LegalOperator::Business(Business {
+            trade_name: "데브씨와이준".into(),
+            ..Business::default()
+        });
+        assert_eq!(business_lines(&business)[0], "상호 데브씨와이준");
         let person = LegalOperator::Individual {
             display_name: "홍길동".into(),
             contact_email: "a@b.c".into(),

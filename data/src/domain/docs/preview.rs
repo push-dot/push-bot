@@ -1,4 +1,5 @@
 use super::constants::{CONTACT_LINK_KINDS, JOINER, PRESENT, PREVIEW_SUFFIX};
+use crate::domain::text::is_js_space;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreviewCareer {
@@ -117,10 +118,6 @@ fn bare_url(url: &str) -> &str {
         .unwrap_or(url);
     let url = strip_prefix_ignore_case(url, "www.").unwrap_or(url);
     url.trim_end_matches('/')
-}
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
 }
 
 pub fn paper_contact(contact: Option<&str>, links: &[ProfileLink]) -> String {

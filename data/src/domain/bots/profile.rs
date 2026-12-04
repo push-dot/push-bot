@@ -79,7 +79,7 @@ pub fn to_profile(dto: &BotDetail, zone: Zone) -> Option<Profile> {
             title: p.title.clone(),
             deadline: p.deadline.as_deref().and_then(|d| zone.day_of(d)),
         }),
-        fit_score: dto.fit,
+        fit_score: dto.fit.map(|f| f.score),
         material_count: dto.material_count,
         allowed_sites: dto.allowed_sites.as_ref().map(|sites| {
             sites

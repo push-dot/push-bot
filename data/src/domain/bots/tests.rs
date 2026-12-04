@@ -379,7 +379,7 @@ fn detail(edit: impl FnOnce(&mut c::BotDetail)) -> c::BotDetail {
             deadline: Some("2026-12-25".into()),
             closed: false,
         }),
-        fit: Some(82.0),
+        fit: Some(c::BotFit { score: 82.0 }),
         material_count: None,
         allowed_sites: None,
     };
@@ -519,7 +519,7 @@ fn a_write_shows_on_the_profile_before_its_reply() {
         muted: false,
         color_name: "teal".into(),
         palette: palette_of(Some(BotColor::Teal)),
-        sites: vec!["a.io".into(), "toss.im".into()],
+        sites: vec![Site { host: "a.io".into() }, Site { host: "toss.im".into() }],
     };
     let edited = edit_profile(
         &profile,
@@ -533,6 +533,6 @@ fn a_write_shows_on_the_profile_before_its_reply() {
         ],
     );
     assert_eq!((edited.muted, edited.color_name.as_str(), edited.palette.body), (true, "blue", "#3B82F6"));
-    assert_eq!(without_site(&profile, "a.io").sites, ["toss.im"]);
+    assert_eq!(without_site(&profile, "a.io").sites, [Site { host: "toss.im".into() }]);
     assert_eq!(color_a11y(0), "색 1");
 }

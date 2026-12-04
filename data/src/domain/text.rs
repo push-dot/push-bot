@@ -8,12 +8,16 @@ const fn continues(c: char) -> bool {
     matches!(c, '\u{1160}'..='\u{11FF}' | '\u{D7B0}'..='\u{D7FF}' | '\u{0300}'..='\u{036F}' | ZERO_WIDTH_JOINER)
 }
 
-fn is_space(c: char) -> bool {
+pub fn is_js_space(c: char) -> bool {
     c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
 }
 
+pub fn js_trim(s: &str) -> &str {
+    s.trim_matches(is_js_space)
+}
+
 fn is_letter(c: char) -> bool {
-    !is_space(c) && c != WORD_JOINER
+    !is_js_space(c) && c != WORD_JOINER
 }
 
 fn joins(a: char, b: char) -> bool {
