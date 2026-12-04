@@ -83,6 +83,68 @@ fn a_failed_read_after_a_list_fails_the_home_so_it_keeps_the_list_as_fo_mobile_d
 }
 
 #[test]
+fn a_list_answered_across_a_sign_out_and_in_does_not_count_for_the_new_session() {
+    let down = Rc::new(Cell::new(false));
+    let failing = down.clone();
+    let mut world = World::new(&signed_in(), move |_: &exact_runner::Request| {
+        Some(if failing.get() {
+            reply(500, json!({ "error": { "code": "X", "message": "x" } }))
+        } else {
+            reply(200, json!({ "data": [] }))
+        })
+    });
+    let first = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(
+        shapes::BotsData::from_value(&shape(world.done.remove(&first).unwrap()).unwrap())
+            .unwrap()
+            .loaded
+    );
+    let late = run(&mut world, "bots", &[]).unwrap();
+    let session = crate::infra::secret::Sessions::read(&world.store).unwrap().unwrap();
+    world.app.auth.sessions.clear(&mut world.store).unwrap();
+    world.app.auth.sessions.save(&mut world.store, &session).unwrap();
+    world.settle();
+    world.done.remove(&late);
+    down.set(true);
+    let next = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&next).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, true));
+}
+
+#[test]
+fn a_sign_out_forgets_that_a_list_was_shown() {
+    let down = Rc::new(Cell::new(false));
+    let failing = down.clone();
+    let mut world = World::new(&signed_in(), move |_: &exact_runner::Request| {
+        Some(if failing.get() {
+            reply(500, json!({ "error": { "code": "X", "message": "x" } }))
+        } else {
+            reply(200, json!({ "data": [] }))
+        })
+    });
+    let first = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(
+        shapes::BotsData::from_value(&shape(world.done.remove(&first).unwrap()).unwrap())
+            .unwrap()
+            .loaded
+    );
+    down.set(true);
+    let kept = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(shape(world.done.remove(&kept).unwrap()).is_err());
+    let session = crate::infra::secret::Sessions::read(&world.store).unwrap().unwrap();
+    world.app.auth.sessions.clear(&mut world.store).unwrap();
+    world.app.auth.sessions.save(&mut world.store, &session).unwrap();
+    let next = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&next).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, true));
+}
+
+#[test]
 fn a_bot_in_a_phase_this_app_does_not_know_is_left_out() {
     let bot = |phase: &str| json!({ "id": "b1", "kind": "company", "displayName": "토스", "lastActivityAt": "2026-12-03T00:00:00Z", "activity": { "phase": phase, "since": "2026-12-03T00:00:00Z" } });
     assert!(crate::contract::read::bot(&bot("dreaming")).is_none());
