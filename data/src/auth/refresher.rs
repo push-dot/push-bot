@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use exact_runner::{Outcome, Request, Store};
 use serde_json::json;
 
-use super::constants::{REFRESH_FAILED, REFRESH_PATH};
+use super::constants::{REFRESH_FAILED, REFRESH_MAX_BYTES, REFRESH_PATH};
 use crate::domain::errors::{failure_from, malformed_failure, network_failure, ApiFailure, ErrorKind};
 use crate::domain::session::{is_access_expiring, parse_grant, session_from_grant, SessionGrant};
 use crate::infra::constants::{ACCEPT_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE};
@@ -51,12 +51,13 @@ pub struct Refresher {
 }
 
 pub fn exchange_request(base: &str, refresh_token: &str) -> Request {
-    Request {
+    let request = Request {
         method: "POST".into(),
         headers: vec![(ACCEPT_HEADER.into(), JSON_TYPE.into()), (CONTENT_TYPE_HEADER.into(), JSON_TYPE.into())],
         body: json!({ "refreshToken": refresh_token }).to_string().into_bytes(),
         ..Request::get(&url_of(base, REFRESH_PATH, &[]))
-    }
+    };
+    request.independent_http(REFRESH_MAX_BYTES)
 }
 
 pub fn exchange_reply(outcome: Outcome) -> Result<SessionGrant, ApiFailure> {
@@ -138,6 +139,20 @@ impl Refresher {
             }
             None => true,
         }
+    }
+
+    pub fn abandon(&mut self, flight: u64, owner: Waiter) -> Vec<Waiter> {
+        if self.generation.in_flight == Some(flight) {
+            self.generation.in_flight = None;
+        }
+        let Some(index) = self.flights.iter().position(|f| f.id == flight) else {
+            return vec![];
+        };
+        self.flights.remove(index).waiters.into_iter().filter(|w| *w != owner).collect()
+    }
+
+    pub fn leave(&mut self, waiter: Waiter) {
+        self.flights.iter_mut().for_each(|f| f.waiters.retain(|w| *w != waiter));
     }
 
     pub fn landed(&mut self, store: &mut Store, sessions: &mut Sessions, flight: u64, outcome: Outcome, now: f64) -> Landed {

@@ -22,6 +22,7 @@ enum Wait {
     Call(Exchange),
     Flight(u64, Exchange),
     Join(Exchange),
+    Joined(Exchange, bool),
     Storage,
     Expo,
     Hold(Need, f64),
@@ -74,7 +75,11 @@ impl Task {
             hold => {
                 let wait = if hold == Need::Retry { STORE_RETRY_MS } else { SETTLE_TIMEOUT_MS };
                 self.wait = Wait::Hold(hold, now + wait);
-                self.poll(auth, store, now)
+                if self.ready(auth, now) {
+                    self.resume(auth, store, now, Got::Settled)
+                } else {
+                    Want::Hold
+                }
             }
         }
     }
@@ -130,40 +135,51 @@ impl Task {
         self.resume(auth, store, now, Got::Token(token))
     }
 
-    pub fn released(&mut self, auth: &mut Auth, store: &mut Store, now: f64, renewed: bool) -> Want {
-        match std::mem::replace(&mut self.wait, Wait::Idle) {
-            Wait::Join(mut exchange) => {
-                let step = exchange.refreshed(&auth.base, renewed, access_token(store).as_deref());
-                self.exchanged(auth, store, now, exchange, step)
-            }
-            Wait::Hold(Need::Freeze, _) => self.resume(auth, store, now, Got::Settled),
-            wait => {
-                self.wait = wait;
-                Want::Hold
-            }
-        }
+    pub fn release(&mut self, renewed: bool) {
+        self.wait = match std::mem::replace(&mut self.wait, Wait::Idle) {
+            Wait::Join(exchange) => Wait::Joined(exchange, renewed),
+            Wait::Hold(Need::Freeze, _) => Wait::Hold(Need::Freeze, f64::NEG_INFINITY),
+            wait => wait,
+        };
     }
 
-    pub fn poll(&mut self, auth: &mut Auth, store: &mut Store, now: f64) -> Want {
-        let settled = match &self.wait {
+    pub fn ready(&self, auth: &Auth, now: f64) -> bool {
+        match &self.wait {
+            Wait::Joined(..) => true,
             Wait::Hold(Need::Turn(id), _) => auth.push.turn(*id),
             Wait::Hold(Need::Drained(before), until) => auth.push.drained(*before) || now >= *until,
             Wait::Hold(_, until) => now >= *until,
             _ => false,
-        };
-        if settled {
-            self.resume(auth, store, now, Got::Settled)
-        } else {
-            Want::Hold
+        }
+    }
+
+    pub fn again(&mut self, auth: &mut Auth, store: &mut Store, now: f64) -> Want {
+        if !self.ready(auth, now) {
+            return Want::Hold;
+        }
+        match std::mem::replace(&mut self.wait, Wait::Idle) {
+            Wait::Joined(mut exchange, renewed) => {
+                let step = exchange.refreshed(&auth.base, renewed, access_token(store).as_deref());
+                self.exchanged(auth, store, now, exchange, step)
+            }
+            _ => self.resume(auth, store, now, Got::Settled),
         }
     }
 
     pub fn holding(&self) -> bool {
-        matches!(self.wait, Wait::Hold(..) | Wait::Join(_))
+        matches!(self.wait, Wait::Hold(..) | Wait::Join(_) | Wait::Joined(..))
     }
 
-    pub fn cancel(&mut self, auth: &mut Auth) {
+    pub fn cancel(&mut self, auth: &mut Auth) -> Vec<u64> {
         self.flow.cancel(auth);
+        match std::mem::replace(&mut self.wait, Wait::Idle) {
+            Wait::Flight(flight, _) => auth.refresher.abandon(flight, self.id),
+            Wait::Join(_) | Wait::Hold(Need::Freeze, _) => {
+                auth.refresher.leave(self.id);
+                vec![]
+            }
+            _ => vec![],
+        }
     }
 
     pub fn deadline(&self) -> Option<f64> {

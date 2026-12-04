@@ -27,6 +27,7 @@ enum Work {
     Http(Request),
     Expo(Value),
     Hold,
+    Again,
 }
 
 pub struct Call {
@@ -144,15 +145,24 @@ impl World {
 
     pub fn abandon(&mut self, id: u64) {
         if let Some(mut task) = self.tasks[id as usize].take() {
-            task.cancel(&mut self.auth);
+            for waiter in task.cancel(&mut self.auth) {
+                self.release(waiter, false);
+            }
         }
         self.sent.retain(|(t, _, _)| *t != id);
+    }
+
+    fn release(&mut self, id: u64, renewed: bool) {
+        if let Some(task) = self.tasks[id as usize].as_mut() {
+            task.release(renewed);
+        }
     }
 
     fn outcome(&mut self, i: usize) -> Option<Result<Outcome, Result<String, String>>> {
         let (id, work, seen) = self.sent[i].clone();
         match work {
             Work::Hold => None,
+            Work::Again => Some(Ok(exact_runner::Dispatch::again_outcome())),
             Work::Expo(subscription) => (self.expo)(&subscription).map(Err),
             Work::Http(request) if request.storage.is_some() => Some(Ok(self.storage(&request))),
             Work::Http(request) => {
@@ -173,17 +183,39 @@ impl World {
         }
     }
 
+    fn in_lane(work: &Work) -> bool {
+        !matches!(work, Work::Http(r) if r.http != exact_runner::HttpScheduling::Ordered)
+    }
+
+    fn open(&self) -> Vec<usize> {
+        let mut open = vec![];
+        let mut lane_taken = false;
+        for (i, (_, work, _)) in self.sent.iter().enumerate() {
+            if self.lane == Lane::Free || !World::in_lane(work) {
+                open.push(i);
+            } else if !lane_taken {
+                open.push(i);
+                lane_taken = true;
+            }
+        }
+        open
+    }
+
     fn step(&mut self) -> bool {
         self.sent
             .retain(|(id, work, _)| !matches!(work, Work::Hold) || self.tasks[*id as usize].as_ref().is_some_and(Task::holding));
-        let open = if self.lane == Lane::Free { self.sent.len() } else { self.sent.len().min(1) };
-        for i in 0..open {
-            let id = self.sent[i].0;
+        for i in self.open() {
+            let (id, work, _) = self.sent[i].clone();
             match self.outcome(i) {
                 None => {}
                 Some(Err(token)) => {
                     self.sent.remove(i);
                     self.with(id, |task, auth, store, now| task.token(auth, store, now, token));
+                    return true;
+                }
+                Some(Ok(_)) if matches!(work, Work::Again) => {
+                    self.sent.remove(i);
+                    self.with(id, |task, auth, store, now| task.again(auth, store, now));
                     return true;
                 }
                 Some(Ok(outcome)) => {
@@ -195,17 +227,21 @@ impl World {
                         want
                     });
                     for other in others.waiters {
-                        self.with(other, |task, auth, store, now| task.released(auth, store, now, others.renewed));
+                        self.release(other, others.renewed);
                     }
                     return true;
                 }
             }
         }
-        let before = self.done.len() + self.sent.len();
+        let mut queued = false;
         for id in 0..self.tasks.len() as u64 {
-            self.with(id, |task, auth, store, now| task.poll(auth, store, now));
+            let ready = self.tasks[id as usize].as_ref().is_some_and(|t| t.ready(&self.auth, self.now));
+            if ready && !self.sent.iter().any(|(t, w, _)| *t == id && matches!(w, Work::Again)) {
+                self.sent.push((id, Work::Again, None));
+                queued = true;
+            }
         }
-        self.done.len() + self.sent.len() != before
+        queued
     }
 
     pub fn settle(&mut self) {

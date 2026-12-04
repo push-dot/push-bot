@@ -527,3 +527,56 @@ fn on_the_ordered_lane_a_sign_out_and_a_read_waiting_on_a_refresh_are_parked_and
         json!({ "refreshToken": "r2", "app": "push-bot" })
     );
 }
+
+fn hung_refresh(world_lane: Lane) -> (World, Rc<Cell<bool>>) {
+    let open = Rc::new(Cell::new(false));
+    let gate = open.clone();
+    let mut world = World::new(&signed_in(), move |r: &Request| match r.url.rsplit('/').next() {
+        Some("refresh") => gate
+            .get()
+            .then(|| reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } }))),
+        Some("consents") if header(r, "Authorization") == Some("Bearer a") => Some(error(401, "UNAUTHORIZED")),
+        Some("consents") => Some(consent(terms())),
+        Some("bot-access") => Some(access("ADMITTED")),
+        _ => Some(empty()),
+    });
+    world.lane = world_lane;
+    (world, open)
+}
+
+#[test]
+fn on_the_ordered_lane_a_sign_out_still_goes_out_five_seconds_after_a_refresh_that_hangs() {
+    let (mut world, _) = hung_refresh(Lane::Ordered);
+    world.spawn(AccessFlow::default());
+    world.settle();
+    let out = world.spawn(SignOut::default());
+    world.advance(4_999.0);
+    assert!(!world.done.contains_key(&out));
+    world.advance(1.0);
+    assert_eq!(world.done.get(&out), Some(&Reply::SignedOut));
+    assert_eq!(world.paths(), ["GET /me/consents", "POST /auth/refresh", "POST /auth/logout"]);
+}
+
+#[test]
+fn a_read_that_owned_a_refresh_and_was_let_go_frees_it_so_later_reads_do_not_wait_on_it_forever() {
+    let (mut world, open) = hung_refresh(Lane::Ordered);
+    let owner = world.spawn(AccessFlow::default());
+    world.settle();
+    let joined = world.spawn(AccessFlow::default());
+    world.settle();
+    world.abandon(owner);
+    world.settle();
+    assert_eq!(access_of_reply(world.done.remove(&joined).unwrap()).unwrap_err().kind.as_str(), "unauthorized");
+    let later = world.spawn(AccessFlow::default());
+    world.settle();
+    assert_eq!(world.paths().iter().filter(|p| *p == "POST /auth/refresh").count(), 2);
+    open.set(true);
+    world.settle();
+    assert_eq!(access_of_reply(world.done.remove(&later).unwrap()).unwrap().kind, AccessKind::Admitted);
+}
+
+#[test]
+fn the_refresh_exchange_does_not_queue_behind_the_ordered_lane() {
+    let request = crate::auth::refresher::exchange_request(BASE, "r");
+    assert_ne!(request.http, exact_runner::HttpScheduling::Ordered);
+}
