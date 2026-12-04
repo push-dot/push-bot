@@ -14,7 +14,7 @@ pub enum Got {
     Storage(Result<Value, String>),
     Token(Result<String, String>),
     Native(exact_runner::Outcome),
-    Access(Result<Option<String>, String>),
+    Access(Option<String>),
     Message(exact_runner::Message),
     Ended(exact_runner::Outcome),
     Settled,

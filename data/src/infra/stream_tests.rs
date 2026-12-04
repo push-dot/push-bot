@@ -25,7 +25,6 @@ impl Flow for Echo {
         match got {
             Got::Start => Next::Need(Need::Token(self.renew)),
             Got::Access(token) if !self.asked => {
-                let token = token.ok().flatten();
                 self.asked = true;
                 let mut request = Request::get(&format!("{BASE}/bots/b1/stream"));
                 request.headers.push(("Authorization".into(), format!("Bearer {}", token.unwrap_or_default())));
@@ -177,33 +176,132 @@ fn a_message_for_a_stream_whose_call_was_dropped_is_refused() {
     assert!(answered(runtime.parse(target, Some(fetch), &mut store, message("late"), shape)).starts_with("err"));
 }
 
-struct Asks(Option<Result<Option<String>, String>>);
+struct Asks;
 
 impl Flow for Asks {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
             Got::Start => Next::Need(Need::Token(true)),
-            Got::Access(token) => {
-                self.0 = Some(token.clone());
-                Next::Done(text(&format!("{token:?}")))
-            }
+            Got::Access(token) => Next::Done(text(&format!("{token:?}"))),
             other => Next::Done(text(&format!("{other:?}"))),
         }
     }
 }
 
+fn renewals(refresh: impl Fn() -> Outcome + 'static) -> (String, String, Vec<String>) {
+    let mut w = World::new(&signed_in(), move |r| r.url.ends_with("/auth/refresh").then(&refresh));
+    let (a, b) = (w.spawn(Asks), w.spawn(Asks));
+    w.settle();
+    (value(&w.done[&a]), value(&w.done[&b]), w.paths())
+}
+
 #[test]
-fn two_renewals_at_once_share_one_exchange_and_a_failed_exchange_is_an_error_for_both() {
-    let mut w = World::new(&signed_in(), |r| r.url.ends_with("/auth/refresh").then(refreshed));
-    let (a, b) = (w.spawn(Asks(None)), w.spawn(Asks(None)));
-    w.settle();
-    assert_eq!(w.paths(), ["POST /auth/refresh"]);
+fn two_renewals_at_once_share_one_exchange_and_a_failed_one_keeps_the_stored_token_as_typescript_does() {
+    let some = |t: &str| format!("Some({t:?})");
+    assert_eq!(renewals(refreshed), (some("a2"), some("a2"), vec!["POST /auth/refresh".to_string()]));
+    let (a, b, _) = renewals(|| crate::testing::offline("offline"));
+    assert_eq!((a, b), (some("a"), some("a")));
+    let (a, b, _) = renewals(|| reply(500, json!({ "error": { "code": "X", "message": "down" } })));
+    assert_eq!((a, b), (some("a"), some("a")));
+    let (a, b, _) = renewals(|| reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "no" } })));
+    assert_eq!((a, b), ("None".to_string(), "None".to_string()));
+}
+
+fn refresh_of(answer: Result<Option<Answer>, DataError>) -> u64 {
+    match answer {
+        Ok(Some(Answer::Later(r))) if r.url.ends_with("/auth/refresh") => r.fetch.unwrap_or_default(),
+        other => panic!("not a refresh: {other:?}"),
+    }
+}
+
+#[test]
+fn a_let_go_streams_late_message_and_end_never_reach_a_new_call_still_renewing_its_token() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let target = Target::Resource(2);
+    let old = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    let renewing = runtime
+        .start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(true))), shape)
+        .map(Some);
+    let refresh = refresh_of(renewing);
+    let args = [Value::str("b1"), Value::Number(1.0)];
+    let listed = [InFlight {
+        target: target.clone(),
+        source: "chatThread",
+        args: &args,
+        fetch: Some(refresh),
+        continuation: None,
+    }];
+    runtime.forgotten(&listed, |_| false);
+    assert!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)).starts_with("err"));
+    assert!(answered(runtime.parse(target.clone(), Some(old), &mut store, cut(), shape)).starts_with("err"));
+    let opened = runtime.parse(target.clone(), Some(refresh), &mut store, refreshed(), shape);
+    match opened {
+        Ok(Some(Answer::Later(r))) => {
+            assert!(r.stream);
+            assert!(r.headers.iter().any(|(n, v)| n == "Authorization" && v == "Bearer a2"));
+        }
+        other => panic!("the renewed call opens its stream: {other:?}"),
+    }
+}
+
+fn cut() -> Outcome {
+    Outcome::Failed {
+        kind: exact_runner::FailureKind::Network,
+        message: "the event stream ended".into(),
+    }
+}
+
+#[test]
+fn a_reply_without_a_fetch_never_ends_a_stream() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let target = Target::Resource(4);
+    let fetch = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    assert!(answered(runtime.parse(target.clone(), None, &mut store, exact_runner::Dispatch::again_outcome(), shape)).starts_with("err"));
     assert_eq!(
-        (value(&w.done[&a]), value(&w.done[&b])),
-        (r#"Ok(Some("a2"))"#.to_string(), r#"Ok(Some("a2"))"#.to_string())
+        answered(runtime.parse(target, Some(fetch), &mut store, message("still open"), shape)),
+        "still open"
     );
-    let mut w = World::new(&signed_in(), |r| r.url.ends_with("/auth/refresh").then(|| crate::testing::offline("offline")));
-    let (a, b) = (w.spawn(Asks(None)), w.spawn(Asks(None)));
+}
+
+struct Rule(&'static str);
+
+impl Flow for Rule {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        match (self.0, got) {
+            (_, Got::Start) => Next::Need(Need::Stream(Request::get(&format!("{BASE}/bots/b1/stream")))),
+            ("done", Got::Message(m)) => Next::Done(text(&m.data)),
+            ("need", Got::Message(_)) => Next::Need(Need::Token(true)),
+            (_, Got::Ended(_)) => Next::Done(text("ended")),
+            (_, other) => Next::Done(text(&format!("{other:?}"))),
+        }
+    }
+}
+
+#[test]
+fn a_message_always_answers_now_and_keeps_its_stream_until_the_stream_ends() {
+    let mut w = World::new(&signed_in(), |_| None);
+    let done = w.spawn(Rule("done"));
+    let need = w.spawn(Rule("need"));
     w.settle();
-    assert!(value(&w.done[&a]).starts_with("Err") && value(&w.done[&b]).starts_with("Err"));
+    for id in [done, need] {
+        w.deliver(id, message("one"));
+    }
+    w.settle();
+    assert_eq!(value(w.emitted[&done].last().unwrap()), "one");
+    assert!(matches!(w.emitted[&need].last(), Some(Reply::Answer(Err(_)))));
+    assert!(w.streaming(done) && w.streaming(need));
+    assert!(!w.paths().iter().any(|p| p.contains("/auth/refresh")));
+    for id in [done, need] {
+        w.deliver(id, status(204));
+    }
+    w.settle();
+    assert_eq!((value(&w.done[&done]), value(&w.done[&need])), ("ended".to_string(), "ended".to_string()));
+}
+
+fn status(code: u16) -> Outcome {
+    reply(code, json!(null))
 }
