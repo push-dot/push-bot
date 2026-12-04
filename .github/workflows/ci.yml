@@ -141,7 +141,7 @@ jobs:
       - run: |
           bun run xtask exact test linux app.test.contract src/screens/applications/applications.test.contract screens/auth/*.test.contract \
             screens/bots/bots.test.contract screens/bots/new-bot.test.contract screens/bots/optimistic.test.contract \
-            screens/bots/poll.test.contract screens/bots/profile.test.contract screens/chat/*.test.contract screens/materials/*.test.contract screens/me/*.test.contract \
+            screens/bots/poll.test.contract screens/bots/profile.test.contract screens/chat/*.test.contract screens/materials/*.test.contract src/screens/me/*.test.contract \
             components/*/*.test.contract 2>&1 | tee test-linux.log
         shell: bash
       # These run for the record and do not fail the job; test:web and test ios cover them (docs/rust-cutover.md).
