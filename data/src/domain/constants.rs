@@ -26,3 +26,4 @@ pub const BOT_HOME_PATH: &str = "/";
 pub const NOTIFICATIONS_PATH: &str = "/notifications";
 pub const LINK_SCHEME: &str = "pushbot://";
 pub const INVITE_CODE_LENGTH: usize = 8;
+pub const PUSH_WEB_URL: &str = "https://push-fo-web.youngjoon568.workers.dev";

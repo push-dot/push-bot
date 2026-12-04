@@ -1,8 +1,11 @@
 pub mod app;
+pub mod applications;
 pub mod auth;
 pub mod contract;
 pub mod domain;
+pub mod files;
 pub mod infra;
+pub mod materials;
 pub mod terms;
 #[cfg(test)]
 mod testing;

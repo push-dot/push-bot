@@ -2,12 +2,14 @@ use exact_runner::{Native, Store};
 
 use crate::auth::Auth;
 use crate::domain::time::{Zone, KOREA, MAX_OFFSET_MIN};
+use crate::materials::Library;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
 
 pub struct App {
     pub auth: Auth,
     pub zone: Zone,
+    pub library: Library,
 }
 
 impl App {
@@ -15,7 +17,13 @@ impl App {
         App {
             auth: Auth::new(base, keys),
             zone: KOREA,
+            library: Library::default(),
         }
+    }
+
+    pub fn library(&mut self) -> &mut Library {
+        self.library.sync(self.auth.sessions.sign_in());
+        &mut self.library
     }
 
     pub fn time_zone(&self, store: &Store) -> Zone {

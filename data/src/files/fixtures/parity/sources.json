@@ -1,0 +1,220 @@
+[
+  {
+    "name": "save-files",
+    "feature": "files",
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/conversations/c1/artifacts/r.pdf?v=2",
+        "status": 200,
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/sources/s%201/content",
+        "status": 200,
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/profile/pdf?photo=1",
+        "status": 200,
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d1",
+        "status": 200,
+        "body": {
+          "data": {
+            "title": "경력기술서",
+            "finalizedVersionId": null,
+            "latestVersionId": "v3"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d1/versions/v3/export?format=PDF",
+        "status": 200,
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d2",
+        "status": 200,
+        "body": {
+          "data": {
+            "title": "t",
+            "finalizedVersionId": "v1",
+            "latestVersionId": "v2"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d2/versions/v1/export?format=PDF",
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "DOCUMENT_NOT_FINALIZED",
+            "message": "DOCUMENT_NOT_FINALIZED",
+            "details": null
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d3",
+        "status": 200,
+        "body": {
+          "data": {
+            "title": "t",
+            "finalizedVersionId": null,
+            "latestVersionId": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "saveFile",
+        "args": ["artifact", "/conversations/c1/artifacts/r.pdf?v=2", "r.pdf", false]
+      },
+      {
+        "source": "saveFile",
+        "args": ["source", "s 1", "이력서/최종.docx", false]
+      },
+      {
+        "source": "saveFile",
+        "args": ["profile", "", "채영", true]
+      },
+      {
+        "source": "saveFile",
+        "args": ["document", "d1", "", false]
+      },
+      {
+        "source": "saveFile",
+        "args": ["document", "d2", "a", false]
+      },
+      {
+        "source": "saveFile",
+        "args": ["document", "d3", "a", false]
+      },
+      {
+        "source": "saveFile",
+        "args": ["artifact", "https://cdn.example/a.pdf", "a.pdf", false]
+      }
+    ],
+    "now": 1794193200000,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/conversations/c1/artifacts/r.pdf?v=2",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": "app:/cache/share/mw8ob1c00/r.pdf"
+      },
+      {
+        "method": "GET",
+        "path": "/sources/s%201/content",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": "app:/cache/share/mw8ob1c01/이력서_최종.docx"
+      },
+      {
+        "method": "GET",
+        "path": "/me/profile/pdf?photo=1",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": "app:/cache/share/mw8ob1c02/채영.pdf"
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d1",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d1/versions/v3/export?format=PDF",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": "app:/cache/share/mw8ob1c03/경력기술서.pdf"
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d2",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d2/versions/v1/export?format=PDF",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": "app:/cache/share/mw8ob1c04/a.pdf"
+      },
+      {
+        "method": "GET",
+        "path": "/documents/d3",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      }
+    ],
+    "answers": [
+      {
+        "ok": true,
+        "path": "app:/cache/share/mw8ob1c00/r.pdf",
+        "name": "r.pdf",
+        "errorTitle": "",
+        "errorBody": ""
+      },
+      {
+        "ok": true,
+        "path": "app:/cache/share/mw8ob1c01/이력서_최종.docx",
+        "name": "이력서_최종.docx",
+        "errorTitle": "",
+        "errorBody": ""
+      },
+      {
+        "ok": true,
+        "path": "app:/cache/share/mw8ob1c02/채영.pdf",
+        "name": "채영.pdf",
+        "errorTitle": "",
+        "errorBody": ""
+      },
+      {
+        "ok": true,
+        "path": "app:/cache/share/mw8ob1c03/경력기술서.pdf",
+        "name": "경력기술서.pdf",
+        "errorTitle": "",
+        "errorBody": ""
+      },
+      {
+        "ok": false,
+        "path": "",
+        "name": "a",
+        "errorTitle": "",
+        "errorBody": "아직 마무리되지 않은 서류라 공유할 수 없어요."
+      },
+      {
+        "ok": false,
+        "path": "",
+        "name": "a",
+        "errorTitle": "",
+        "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+      },
+      {
+        "ok": false,
+        "path": "",
+        "name": "a.pdf",
+        "errorTitle": "파일을 열지 못했어요",
+        "errorBody": "잠시 뒤에 다시 해 주세요."
+      }
+    ]
+  }
+]
