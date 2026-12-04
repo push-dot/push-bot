@@ -294,7 +294,11 @@ fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: 
         .and_then(|h| h.ok().flatten())
         .map(|e| company_names(&bots_of(app, e.get("data"))))
         .unwrap_or_default();
-    let schedules = schedules.ok().map(|s| list(s.as_ref(), read::schedule).len() as f64);
+    let schedules = schedules
+        .ok()
+        .flatten()
+        .filter(|s| !s.is_null())
+        .map(|s| list(Some(&s), read::schedule).len() as f64);
     let bot = &profile.bot;
     let posting = profile.posting.as_ref();
     let groups = profile_groups(&ProfileGroupsInput {
@@ -605,7 +609,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 return now_value(shapes::ProfileData::default().to_value());
             }
             let mut fetches = vec![
-                Fetch::new(Method::Get, bot_path(&id)),
+                Fetch::new(Method::Get, bot_path(&id)).or_stop(),
                 Fetch::new(Method::Get, format!("{}/schedules", bot_path(&id))),
             ];
             if id == "push" {

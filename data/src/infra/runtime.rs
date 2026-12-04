@@ -18,7 +18,6 @@ struct Running {
     task: Task,
     source: String,
     held: Option<bool>,
-    fresh: bool,
     more: Vec<Request>,
 }
 
@@ -73,7 +72,6 @@ impl Runtime {
                     task,
                     source: source.into(),
                     held: None,
-                    fresh: true,
                     more: vec![],
                 });
                 self.answer(id, store, want, shape)?
@@ -90,12 +88,10 @@ impl Runtime {
         match want {
             Want::Send(request) => {
                 running.held = None;
-                running.fresh = true;
                 Ok(Some(Answer::Later(Request { fetch: Some(id), ..request })))
             }
             Want::Many(mut requests) => {
                 running.held = None;
-                running.fresh = true;
                 let first = requests.remove(0);
                 running.more = requests;
                 Ok(Some(Answer::Later(first)))
@@ -103,7 +99,6 @@ impl Runtime {
             Want::Pending => Ok(None),
             Want::Hold => {
                 running.held = Some(false);
-                running.fresh = true;
                 let request = Request::continuation::<Holds>(id);
                 Ok(Some(Answer::Later(match running.task.deadline() {
                     Some(until) => request.wake((until - store.epoch_at_zero()).max(0.0) as u64),
@@ -182,9 +177,8 @@ impl Runtime {
 
     pub fn forgotten(&mut self, in_flight: &[InFlight<'_>], kept: impl Fn(&Target) -> bool) {
         let asked = |r: &Running, f: &InFlight<'_>| f.target == r.target && (f.fetch.is_some_and(|x| r.task.owns(x)) || f.continuation == Some(r.task.id()));
-        let live = |r: &Running| r.fresh || kept(&r.target) || in_flight.iter().any(|f| asked(r, f));
+        let live = |r: &Running| kept(&r.target) || in_flight.iter().any(|f| asked(r, f));
         let gone: Vec<u64> = self.running.iter().filter(|r| !live(r)).map(|r| r.task.id()).collect();
-        self.running.iter_mut().for_each(|r| r.fresh = false);
         self.cancel_where(|r| gone.contains(&r.task.id()));
     }
 }
