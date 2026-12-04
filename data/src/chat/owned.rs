@@ -1,35 +1,57 @@
-use exact_runner::Store;
+use exact_runner::{DataError, Store};
 
+use super::constants::ACCOUNT_CHANGED;
 use crate::app::App;
-use crate::infra::flow::{Flow, Got, Next};
+use crate::domain::errors::failure_from;
+use crate::infra::flow::{Flow, Got, Next, Reply};
+use crate::infra::runtime::Start;
+use crate::infra::steps::Steps;
 
-pub trait SessionFlow: Send {
-    fn bot(&self) -> &str;
+pub trait ChatFlow: Send {
+    fn bot(&self) -> Option<&str> {
+        None
+    }
 
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next;
 
-    fn stale(&mut self, app: &mut App, now: f64) -> Next;
+    fn stale(&mut self, _app: &mut App, _now: f64) -> Next {
+        Next::Done(Reply::Answer(Err(failure_from(401, None, ACCOUNT_CHANGED))))
+    }
 
     fn cancel(&mut self, _app: &mut App) {}
 }
 
-pub struct Owned<F> {
-    epoch: u64,
-    flow: F,
-}
+impl ChatFlow for Steps {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        Flow::step(self, app, store, now, got)
+    }
 
-impl<F: SessionFlow> Owned<F> {
-    pub fn new(flow: F) -> Owned<F> {
-        Owned { epoch: 0, flow }
+    fn cancel(&mut self, app: &mut App) {
+        Flow::cancel(self, app)
     }
 }
 
-impl<F: SessionFlow> Flow for Owned<F> {
+struct Owned<F> {
+    sign_in: u64,
+    epoch: Option<u64>,
+    flow: F,
+}
+
+impl<F: ChatFlow> Owned<F> {
+    fn current(&self, app: &mut App) -> bool {
+        let sign_in = app.auth.sessions.sign_in();
+        let chat = app.chat();
+        sign_in == self.sign_in && self.epoch.zip(self.flow.bot()).is_none_or(|(epoch, bot)| chat.sessions.is(bot, epoch))
+    }
+}
+
+impl<F: ChatFlow> Flow for Owned<F> {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
-        let sessions = &mut app.chat().sessions;
         if got == Got::Start {
-            self.epoch = sessions.of(self.flow.bot()).epoch;
-        } else if !sessions.is(self.flow.bot(), self.epoch) {
+            self.sign_in = app.auth.sessions.sign_in();
+            let chat = app.chat();
+            self.epoch = self.flow.bot().map(|bot| chat.sessions.of(bot).epoch);
+        } else if !self.current(app) {
             return self.flow.stale(app, now);
         }
         self.flow.step(app, store, now, got)
@@ -38,4 +60,8 @@ impl<F: SessionFlow> Flow for Owned<F> {
     fn cancel(&mut self, app: &mut App) {
         self.flow.cancel(app)
     }
+}
+
+pub fn owned(flow: impl ChatFlow + 'static) -> Option<Result<Start, DataError>> {
+    Some(Ok(Start::Flow(Box::new(Owned { sign_in: 0, epoch: None, flow }))))
 }

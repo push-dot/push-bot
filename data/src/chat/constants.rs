@@ -15,3 +15,4 @@ pub const A2UI_VERSION_HEADER: &str = "A2UI-Version";
 pub const A2UI_VERSION: &str = "1.0";
 pub const EVENT_STREAM: &str = "text/event-stream";
 pub const HUB_PROFILE_KIND: &str = "HUB_PROFILE";
+pub const ACCOUNT_CHANGED: &str = "the account changed before this answer came back";
