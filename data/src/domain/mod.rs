@@ -1,3 +1,4 @@
+pub mod a2ui;
 pub mod applications;
 pub mod constants;
 pub mod docs;
