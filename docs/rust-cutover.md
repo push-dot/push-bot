@@ -95,8 +95,8 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 | `sync-contract.ts` | push-fe API 타입을 `data/api/contract/*.ts`로 복사 | 3c-6에서 지움 | 복사 대상이 TS 폴더다. Rust 계약 타입(`data/src/contract/`)은 직접 고친다 |
 | `cutover.ts`, `cutover.test.ts` | 이 전환 도구 | 3c-6에서 지움 | 한 번 쓰고 끝난다. `--write`가 자기 자신도 지운다 |
 | `exact-checkout.ts` | `setup`·`preinstall`: Exact 체크아웃 고정 | xtask `setup`으로 | `bun run setup`의 핵심 |
-| `exact.ts`, `lib/rustup.ts`, `lib/api-origin.ts`(+테스트) | `exact.mjs`를 rustup PATH와 스테이징 주소로 감싼다 | xtask `exact`로 | 모든 Exact 명령(`types`, `test:web`)이 지난다 |
-| `cargo-test.ts` | `exact.mjs lock`, `cargo fmt --check`, `cargo test` | xtask `test`로 | `check`의 마지막 단계 |
+| ~~`exact.ts`, `lib/api-origin.ts`(+테스트)~~ | `exact.mjs`를 rustup PATH와 스테이징 주소로 감싼다 | 옮김: xtask `exact`(`lib/rustup.ts`는 `exact-checkout.ts`가 쓰는 동안 남는다) | 모든 Exact 명령(`types`, `test:web`)이 지난다 |
+| ~~`cargo-test.ts`~~ | `exact.mjs lock`, `cargo fmt --check`, `cargo test` | 옮김: xtask `test` | `check`의 마지막 단계 |
 | `a2ui-gen.ts`(+테스트) | A2UI 레벨 Contract와 렌더 테스트 생성 | xtask `a2ui-gen`으로 | `domain/a2ui`(TS)를 읽는다. 3c-6 전에 Rust `domain::a2ui`를 읽도록 바꿔야 한다 |
 | ~~`check-late-children.ts`, `settle-lint.ts`(+테스트)~~ | `.contract`·`.test.contract` 정적 검사 | 옮김: xtask `lint`(#95) | 읽는 것이 Contract 파일이라 언어만 바꾸면 된다 |
 | `sync-tokens.ts`, `sync-legal.ts`, `lib/upstream.ts` | push-fe에서 토큰·약관 가져오기 | xtask `sync`로 | `app.forma`·`documents.json`을 만든다 |
