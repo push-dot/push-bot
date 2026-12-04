@@ -2,6 +2,8 @@ name: ci
 
 on:
   pull_request:
+    # labeled too, so adding the `ios` label runs the iOS job.
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [develop, main]
   workflow_dispatch:
@@ -197,7 +199,7 @@ jobs:
         run: |
           ls -li ~/.cargo/bin/cargo ~/.cargo/bin/rustup 2>/dev/null || true
           which -a rustup cargo || true
-          if [ "$(stat -f %i ~/.cargo/bin/cargo 2>/dev/null)" != "$(stat -f %i ~/.cargo/bin/rustup 2>/dev/null)" ] || [ ! -e ~/.cargo/bin/rustup ]; then
+          if [ "$(stat -L -f %i ~/.cargo/bin/cargo 2>/dev/null)" != "$(stat -L -f %i ~/.cargo/bin/rustup 2>/dev/null)" ] || [ ! -e ~/.cargo/bin/rustup ]; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | RUSTUP_INIT_SKIP_PATH_CHECK=yes sh -s -- -y --no-modify-path --default-toolchain none
           fi
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
@@ -210,9 +212,22 @@ jobs:
           echo "SIM=$udid" >> "$GITHUB_ENV"
       - id: test
         # The log stays outside the checkout: a file written there changes the app and makes the build stale.
+        # A first launch can miss Exact's 20 s wait for the app's agent socket (scripts/agent-ios.mjs) before any test runs;
+        # only that failure is retried, once, on a rebooted simulator (docs/exact-issues/ios-agent-socket-first-launch.md).
         run: |
-          bun run xtask exact test ios screens/bots/bots.test.contract screens/applications/applications.test.contract \
-            --sim "$SIM" 2>&1 | tee "$RUNNER_TEMP/test-ios.log"
+          files="screens/bots/bots.test.contract screens/applications/applications.test.contract"
+          log="$RUNNER_TEMP/test-ios.log"
+          set +e
+          bun run xtask exact test ios $files --sim "$SIM" 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ] && grep -q "never opened its agent socket" "$log"; then
+            echo "::warning::the app never opened its agent socket; rebooting the simulator and running once more"
+            xcrun simctl shutdown "$SIM"
+            xcrun simctl boot "$SIM"
+            bun run xtask exact test ios $files --sim "$SIM" 2>&1 | tee -a "$log"
+            status=${PIPESTATUS[0]}
+          fi
+          exit "$status"
         shell: bash
       # Saved once the build has run, even if a test failed, so the next run starts warm. A test run builds the app under
       # native-runs/test-<random>, which no later run reuses, so it is left out.

@@ -278,9 +278,7 @@ bun run xtask bump <commit>    # 특정 커밋으로
 | Contract 컴파일 | 로컬 | `bun exact.mjs contract build app.contract --json --errors-only` |
 | 화면 테스트 (`*.test.contract`, `components/*/*.test.contract` 포함) | 로컬, CI(`web` job. 웹 JS 호스트에서 안 되는 5개 파일은 기록용이고 `linux` job 이 막아요) | `bun run test:web` |
 | A2UI 레벨·픽스처 테스트 생성 파일이 최신인지 | 로컬, CI | `bun run test:rust` (`bun run xtask a2ui-gen --write` 로 다시 만들어요) |
-
-CI에 넣지 않은 것과 이유:
-- iOS 빌드는 macOS 러너와 iOS 27.1 SDK(Xcode 27.1 이상)가 필요해요. 지금 GitHub macOS 러너에는 그 SDK가 없어요. 이 맥에는 Xcode 27.2가 있지만 라이선스 동의 전이라 `xcodebuild`·`xcrun` 이 거부돼요. 동의 후 `bun exact.mjs verify ios` 로 확인해요.
+| iOS 시뮬레이터 화면 테스트(`bots`, `applications`) | CI(`ios` job. develop·main push, 손으로 실행, `ios` 라벨을 단 PR에서만 돌아요. 실패하면 job이 실패해요. 필수 검사는 아니에요) | `bun run xtask exact test ios <파일> --sim <udid>` |
 
 ### iPhone 빌드 (Exact Build + AppDrop)
 
