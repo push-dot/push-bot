@@ -161,7 +161,7 @@ fn freeze_over_a_hung_exchange_is_left_to_the_callers_timeout() {
     let mut s = Setup::new();
     s.start("a1");
     assert!(!s.refresh.freeze(&s.sessions, 9));
-    assert_eq!(SETTLE_TIMEOUT_MS, 5_000);
+    assert_eq!(SETTLE_TIMEOUT_MS, 5_000.0);
 }
 
 #[test]

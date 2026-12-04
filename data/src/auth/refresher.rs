@@ -20,7 +20,7 @@ pub enum Ask {
     Wait,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Landed {
     pub renewed: bool,
     pub waiters: Vec<Waiter>,
