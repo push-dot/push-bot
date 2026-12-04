@@ -19,7 +19,7 @@ bun exact.mjs web                       # 개발 서버 http://127.0.0.1:8765/
 bun run check                           # app.contract.d.ts 만들기, 타입 검사, 린트, iOS 배경 가림 검사, 단위 테스트
 ```
 
-- `bun install` 만 먼저 하면 `@exact/clipboard` 를 못 찾으니, `preinstall` 이 `bun run setup` 을 쓰라는 안내와 함께 멈춰요. CI와 `scripts/smoke` 도 같은 확인을 거쳐요. 체크아웃만 받으려면 `bun scripts/exact-checkout.ts install` 이에요.
+- `bun install` 만 먼저 하면 `@exact/clipboard` 를 못 찾으니, `preinstall` 이 `bun run setup` 을 쓰라는 안내와 함께 멈춰요. CI와 `scripts/smoke` 도 같은 확인을 거쳐요. 체크아웃만 받으려면 `bun run xtask install` 이에요.
 - Exact는 커밋마다 따로 받아요(`~/.cache/push-bot/exact/<커밋>`). 같은 커밋을 쓰는 worktree는 한 디렉터리를 같이 쓰고, 다른 커밋은 다른 디렉터리를 써요. 받는 동안에는 `~/.cache/push-bot/exact/.lock` 잠금을 걸어서 여러 worktree가 동시에 `install` 해도 한 번만 받아요. 한 worktree가 `bump` 해도 다른 worktree의 링크는 그대로예요.
 - `EXACT_HOME` 으로 받을 위치를, `EXACT_REPO` 로 받아 올 저장소(로컬 미러 등)를 바꿀 수 있어요. 고정 커밋이 바뀐 브랜치로 옮겼으면 `install` 을 다시 실행하세요.
 - macOS에서 `contract` 명령이 처음 컴파일러를 빌드할 때 Xcode 라이선스 동의가 없으면 링크 단계에서 멈춰요. `sudo xcodebuild -license accept` 를 한 번 실행하세요.
@@ -298,8 +298,8 @@ PUSH_FE=<push-fe 경로> bun scripts/sync-contract.ts --write   # 다시 복사
 갱신은 2주에 한 번, 갱신만 담은 PR로 해요.
 
 ```sh
-bun scripts/exact-checkout.ts bump             # origin/main 최신으로
-bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
+bun run xtask bump             # origin/main 최신으로
+bun run xtask bump <commit>    # 특정 커밋으로
 ```
 
 `bump` 는 새 커밋 디렉터리를 따로 만들고 이 worktree만 그쪽으로 링크해요. 그다음 `bun exact.mjs update` 와 `contract migrate` 를 실행하고, `exact.mjs` 가 새 커밋을 고정했는지 확인해요. `bun run test:web` 과 `bun run check` 가 통과해야 머지해요. 막히면 `exact.mjs` 를 이전 커밋으로 되돌려요.

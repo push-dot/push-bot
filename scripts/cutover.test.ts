@@ -54,7 +54,7 @@ test('every file in scripts/ has a plan, and only deletable ones do not block', 
   const scripts = tsList().filter((f) => f.startsWith('scripts/'))
   expect(scripts.length).toBeGreaterThan(0)
   expect(scripts.filter((f) => !(f in SCRIPT_PLAN))).toEqual([])
-  expect(unported(['scripts/parity/run.ts', 'scripts/exact-checkout.ts'])).toEqual(['scripts/exact-checkout.ts'])
+  expect(unported(['scripts/parity/run.ts', 'scripts/sync-tokens.ts'])).toEqual(['scripts/sync-tokens.ts'])
 })
 
 test('the list xtask prints parses back to its files', () => {

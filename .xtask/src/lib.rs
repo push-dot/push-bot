@@ -1,7 +1,9 @@
 pub mod api_origin;
 pub mod exact;
 pub mod lint;
+pub mod lock;
 pub mod rustup;
+pub mod setup;
 pub mod test;
 pub mod ts_zero;
 pub mod walk;
