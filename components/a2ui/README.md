@@ -56,7 +56,7 @@ for c in row.card key=row.id
 | 파일 | 하는 일 |
 |---|---|
 | `surface.contract` | `A2uiSurface`: 누름을 `answered`·`edit`·`local` 로 나눠요 |
-| `levels.contract` | `A2uiLevel1`…`A2uiLevel4`. `scripts/a2ui-gen.ts` 가 만들어요 |
+| `levels.contract` | `A2uiLevel1`…`A2uiLevel4`. `bun run xtask a2ui-gen`(`data/src/domain/a2ui/tests/gen.rs`)이 만들어요 |
 | `box.contract` | 컨테이너(Row, Column, List, Card, Button, Tabs, Modal) |
 | `leaf.contract` | 자식이 없는 노드를 종류별 컴포넌트로 보내요 |
 | `basic.contract` | 기본 카탈로그: Text, Image, Icon, Video, AudioPlayer, Divider, TextField, DateTimeInput, CheckBox, ChoicePicker, Slider, 그리고 지원하지 않는 카드 대체 뷰 |
@@ -74,7 +74,7 @@ Contract 는 컴포넌트가 자기 자신을 쓰는 것을 거절해요(`syntax
 2. `A2uiLevelK` 가 깊이 K 의 노드를 그리고 자식을 `A2uiLevel(K+1)` 에 넘겨요. 깊이 4 에서 자식이 있는 컨테이너는 `flatten` 이 Unsupported 로 바꿔요. 지금 서버 카드는 깊이 2 까지예요.
 3. 레벨마다 다음 레벨을 한 곳에서만 불러요. 컴포넌트는 펼쳐서 컴파일되기 때문에, 부르는 곳이 둘이면 그 아래 레벨이 두 배가 돼요(처음 시도에서 컴파일이 3GB·2분을 넘겼어요).
 
-레벨이나 픽스처 테스트를 바꿀 때는 `bun scripts/a2ui-gen.ts --write` 로 다시 만들어요. `bun test` 가 최신인지 확인해요.
+레벨이나 픽스처 테스트를 바꿀 때는 `bun run xtask a2ui-gen --write` 로 다시 만들어요. `bun run test:rust` 가 최신인지 확인해요.
 
 ## 테스트
 
