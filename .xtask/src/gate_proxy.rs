@@ -11,8 +11,7 @@ use crate::json_out::string;
 
 const FIRST_SEQ: u64 = 1000;
 
-// macOS has no pipe2, so std makes a pipe and then sets CLOEXEC: a curl spawned in that gap would inherit the write end and the body would never end.
-static SPAWN: Mutex<()> = Mutex::new(());
+static CLOEXEC_GAP_GUARD: Mutex<()> = Mutex::new(());
 
 pub const ANSWER: &str = "## 마크다운 확인\n\n**굵은 글씨**와 `인라인 코드`를 한 줄에 써요. 이 답은 초당 20번 조금씩 늘어나요.\n\n- 첫째 항목\n- 둘째 항목\n- 셋째 항목\n- 넷째 항목\n- 다섯째 항목\n\n| 항목 | 값 |\n|---|---|\n| 플랜 | PRO |\n| 크레딧 | 120 |\n\n> 인용 한 줄로 끝나요.";
 
@@ -172,10 +171,9 @@ fn has_control(text: &str, allow_tab: bool) -> bool {
         .any(|b| (b < 0x20 && !(allow_tab && b == b'\t')) || b == 0x7f)
 }
 
-type Reject = Option<(&'static str, &'static str)>;
+type DropOrAnswer = Option<(&'static str, &'static str)>;
 
-/// Err(None): drop the connection. Err(Some): answer with that status and text.
-fn read_request(stream: &TcpStream) -> Result<Request, Reject> {
+fn read_request(stream: &TcpStream) -> Result<Request, DropOrAnswer> {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
     reader.read_line(&mut line).map_err(|_| None)?;
@@ -256,8 +254,7 @@ fn read_request(stream: &TcpStream) -> Result<Request, Reject> {
     })
 }
 
-/// Answer and close, but first read what the client is still sending: closing on unread data resets the connection and the client never sees the status.
-fn reject(stream: &mut TcpStream, status: &str, text: &str) {
+fn reject_after_draining(stream: &mut TcpStream, status: &str, text: &str) {
     respond(stream, status, "text/plain", text);
     let _ = stream.shutdown(std::net::Shutdown::Write);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
@@ -355,8 +352,7 @@ pub fn curl_args(request: &Request) -> Vec<String> {
     args
 }
 
-/// The curl config read from stdin: the url, the method and every forwarded header, so no argument and no file holds them.
-pub fn curl_config(request: &Request, upstream: &str) -> String {
+pub fn curl_stdin_config(request: &Request, upstream: &str) -> String {
     let query = if request.query.is_empty() {
         String::new()
     } else {
@@ -377,7 +373,6 @@ pub fn curl_config(request: &Request, upstream: &str) -> String {
     lines.join("\n") + "\n"
 }
 
-/// What a curl that gave no HTTP response says by its exit code (curl's own list, the ones a gate run meets).
 pub fn curl_failure(code: Option<i32>) -> String {
     let reason = match code {
         Some(3) => "the URL is malformed",
@@ -398,11 +393,10 @@ pub fn curl_failure(code: Option<i32>) -> String {
 }
 
 fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String {
-    let setup = curl_config(request, &config.upstream);
+    let setup = curl_stdin_config(request, &config.upstream);
     let mut curl = Command::new("curl");
     curl.args(curl_args(request));
-    // The body travels on a pipe that curl sees as fd 2 (`--data-binary @/dev/fd/2`): bytes as they are, no file, no argument.
-    let spawn_guard = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
+    let spawn_guard = CLOEXEC_GAP_GUARD.lock().unwrap_or_else(|e| e.into_inner());
     let (body_reader, body_writer) = match (!request.body.is_empty()).then(std::io::pipe) {
         Some(Ok((reader, writer))) => (Some(reader), Some(writer)),
         Some(Err(_)) => {
@@ -506,7 +500,7 @@ fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String
 fn handle(mut stream: TcpStream, config: Arc<Config>, state: Arc<Mutex<State>>) {
     let request = match read_request(&stream) {
         Ok(request) => request,
-        Err(Some((status, text))) => return reject(&mut stream, status, text),
+        Err(Some((status, text))) => return reject_after_draining(&mut stream, status, text),
         Err(None) => return,
     };
     let auth = if request.header("authorization").is_some() {
@@ -727,7 +721,7 @@ mod tests {
         let args = curl_args(&req);
         assert_eq!(args[0], "-q");
         assert!(args.contains(&"--globoff".to_string()));
-        let config = curl_config(&req, "https://up");
+        let config = curl_stdin_config(&req, "https://up");
         assert!(config.contains("url = \"https://up/api/v1/x[1-200]?ids[]=1&a={b}\""));
     }
 
@@ -749,7 +743,7 @@ mod tests {
         assert!(args
             .windows(2)
             .any(|w| w == ["--data-binary", "@/dev/fd/2"]));
-        let config = curl_config(&req, "https://up");
+        let config = curl_stdin_config(&req, "https://up");
         assert!(config.contains("header = \"Authorization: Bearer secret\"\n"));
         assert!(!config.contains("Host") && !config.contains("passwd"));
         assert!(config.contains("request = \"POST\"\n"));
@@ -773,7 +767,7 @@ mod tests {
     fn a_head_request_asks_for_headers_only() {
         let req = request("HEAD", "/p", "", &[], "");
         assert!(curl_args(&req).contains(&"-I".to_string()));
-        assert!(!curl_config(&req, "https://up").contains("request ="));
+        assert!(!curl_stdin_config(&req, "https://up").contains("request ="));
     }
 
     #[test]

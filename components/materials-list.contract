@@ -28,9 +28,6 @@ shape MaterialsView
 keyframes breathe
   50% opacity=0.4
 
-// The body of the materials list, shared by the materials tab and the chat's material picker.
-// `act` runs the empty state's button; `retry` reads the list again; `more` reads the next page.
-// `fault` is a first load that failed (nothing to show); `notice` is a refresh that failed over a list that stays.
 component MaterialsList
   props
     view: MaterialsView
@@ -80,7 +77,6 @@ component MaterialsList
                   text "다시 시도" class=c1 font-weight=700 color="push.acText"
           section
             for r in view.rows key=r.key
-              // fo-mobile GroupTitle and MaterialItem: the count beside its label, rows of 68 at 20/16 with no separators.
               if r.type == "section"
                 row padding="18px 20px 6px" border-bottom="none" testId=`section-${r.section}`
                   row gap=6

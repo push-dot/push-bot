@@ -16,8 +16,6 @@ shape MaterialDetailView
   openAppUrl: string
   facts: Fact[]
 
-// A material's detail sheet (fo-mobile MaterialDetailPage): a half-height sheet of its title, its facts,
-// a way into it (the doc viewer, a posting's page, a link's address) and a button to send it to a Bot. A swipe down closes it.
 component MaterialSheet
   props
     kind: string
@@ -29,7 +27,6 @@ component MaterialSheet
   state webUrl = ""
   action retry
     refresh detail
-  // A posting opens in the Push app and falls back to the web page; a link is only an address.
   action openIt
     webUrl = detail.openUrl
     if detail.openAppUrl != ""
@@ -42,20 +39,17 @@ component MaterialSheet
   view
     column padding="8px 16px 16px" gap=12 color="push.t1" testId="material-sheet"
       column id="opener" change=opened display="none"
-      // fo-mobile's sheet has no close button: the swipe down and Back press this one (the root's navigationBack).
       button id="close" press=back aria-label="닫기" display="none"
         text "닫기"
       if detail.found
         row min-height=52 align-items="center" justify-content="center" padding="4px 0 8px"
           text detail.title role="heading" aria-level=2 class=h3 font-weight=600 text-align="center" testId="material-title"
-        // fo-mobile MaterialFacts: every label as wide as the widest one (onLayout), 12 from its value, rows 8 apart.
         column display="grid" grid-template-columns="max-content minmax(0, 1fr)" row-gap=8 column-gap=12 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
           for f in detail.facts key=f.label
             text f.label class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 color="push.t3"
             text keepWords(f.value) class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 min-width=0
         row gap=8
           if kind == "file" or kind == "document"
-            // The doc opens in the viewer in place of this sheet (fo-mobile OPEN_LABEL, 서류로 들어가기).
             button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.iosSheetButtonFill" class=radiusPill testId="material-open"
               text detail.openLabel class=h3 text-align="center"
           else if detail.openUrl != ""
@@ -66,7 +60,6 @@ component MaterialSheet
       else if pending(detail)
         progress aria-label="불러오는 중" testId="material-loading"
       else
-        // fo-mobile MaterialDetailPage LOAD_ERROR: the words and 다시 시도, which reads the material again.
         column align-items="center" gap=12 padding="16px 0" role="alert" testId="material-error"
           text "자료를 불러오지 못했어요" class=b2 color="push.t3"
           button press=retry padding="8px 16px" background-color="push.fill" class=radiusPill testId="material-retry"

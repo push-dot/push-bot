@@ -2,7 +2,6 @@ use A2uiDiff from "./shapes.contract"
 use A2uiTitle, A2uiCaption, A2uiPushLink from "./parts.contract"
 use radiusSm from "../../theme/tokens.contract"
 
-// PushDiff as PushDiffView draws it: caption, title, the lines on green or red, and 전체 보기.
 component A2uiPushDiff
   props
     id: string

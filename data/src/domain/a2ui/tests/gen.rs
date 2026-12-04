@@ -62,10 +62,6 @@ pub fn levels_source() -> String {
         "use A2uiLeaf from \"./leaf.contract\"",
         "use A2uiUnsupportedView from \"./basic.contract\"",
         "",
-        "// Contract has no recursive components, so the tree is drawn to a fixed depth: level k draws the node at",
-        "// depth k and hands its children to level k + 1. domain/a2ui flattens a deeper container to Unsupported.",
-        "// Each level names the next once: components inline, so a second call site would double every deeper level.",
-        "",
         &level(1, false),
         &level(2, false),
         &level(3, false),
@@ -479,11 +475,7 @@ fn interaction_test(title: &str, fixture: &str, steps: &[String], version: A2uiV
 }
 
 pub fn tests_source() -> String {
-    let mut parts = vec![
-        HEADER.to_string(),
-        "// Each fixture of domain/a2ui/fixtures, in both versions, drawn through the real a2uiView source on the preview route.".to_string(),
-        String::new(),
-    ];
+    let mut parts = vec![HEADER.to_string(), String::new()];
     let names = fixture_names();
     for version in A2uiVersion::ALL {
         parts.extend(names.iter().map(|n| render_test(n, version)));

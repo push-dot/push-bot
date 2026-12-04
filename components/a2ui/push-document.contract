@@ -2,8 +2,6 @@ use A2uiDocument from "./shapes.contract"
 use A2uiPushButton, A2uiTitle, A2uiCaption from "./parts.contract"
 use b2, radiusSm from "../../theme/tokens.contract"
 
-// PushDocument as PushDocumentView draws it: title, draft lines, the file row (opens the review,
-// share at its end) and the result actions, the first primary; none while writing.
 component A2uiPushDocument
   props
     id: string

@@ -7,8 +7,6 @@ use ChangeSheet from "./change.contract"
 
 fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
 fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
-// fo-mobile sheetOptions: consent, quick-start/[key], material-picker and choice (the change menu) are formSheets fitted
-// to their content, with the grabber; quick-start/[key]/all and review are modalOptions, full height.
 fn fitsContent(route: string): bool = ["chatConsent", "quickStart", "chatPick", "chatChange"].includes(route)
 fn chatDetent(route: string): string = fitsContent(route) ? "fit-content" : ""
 fn chatGrabber(route: string): string = fitsContent(route) ? "visible" : "auto"
@@ -24,7 +22,6 @@ component ChatScreens
     open: action
     swap: action
     active: bool
-    // The root asks notifications' permission at the first Bot send (fo-mobile onBotSend).
     botSent: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"

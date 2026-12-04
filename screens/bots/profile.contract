@@ -12,11 +12,9 @@ component BotProfile
     back: action
     open: action
   state toast = ""
-  // Counts every toast shown so the same words again restart the 2.5 s timer, as fo-mobile's toast-host does with a new id.
   state toastSeq = 0
   state webUrl = ""
   resource p = botProfile(id) as shape ProfileData else empty()
-  // The switch and the color show the write at once (the data module's overlay); a failure shows the server's Bot and says why.
   mutation patched as shape Reply queue refreshes p then afterPatch
   mutation removed as shape Reply then afterRemove
   task showRefresh when active key=active
@@ -45,7 +43,6 @@ component BotProfile
     after(2500, hideToast)
   action askDelete
     showModal("profile-delete")
-  // The dialog closes on the press, so a second delete can be asked and confirmed before the first answers.
   action confirmDelete
     if not pending(removed)
       send removed = deleteBot(p.id)
@@ -53,7 +50,6 @@ component BotProfile
     match removed
       case some(r)
         if r.ok
-          // Back would land on the chat of the Bot just deleted when the profile was opened from it; the Bot list is where a deleted Bot leaves to.
           open(path("bots"))
         else
           toast = r.title
@@ -63,7 +59,6 @@ component BotProfile
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       column id="opener" change=opened display="none"
-      // fo-mobile BotProfileView: a round back button over the page and no title; the name is the head's alone.
       scroll flex=1 min-height=0 testId="profile-scroll"
         if p.failed
           column align-items="center" gap=8 padding="48px 36px" role="alert" testId="profile-error-state"
@@ -75,14 +70,12 @@ component BotProfile
           column align-items="center" padding="48px 32px" testId="profile-loading"
             progress aria-label="Bot 프로필을 불러오는 중이에요"
         else
-          // fo-mobile BotProfileHead: the mascot 6 above the name, the name at most two lines in 330.
           column align-items="center" gap=4 padding="4px 28px 20px"
             column margin-bottom=6
               Mascot(size=104, state="idle", body=p.body, foldDark=p.foldDark, foldLight=p.foldLight, unread=false, move=false, delay=0)
             text p.name font-size="1.375rem" line-height="1.875rem" font-weight=800 letter-spacing=-0.44 text-align="center" max-width=330 line-clamp=2 testId="profile-name"
             if p.sub != ""
               text p.sub color="push.t3" font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 text-align="center" white-space="nowrap" text-overflow="ellipsis" max-width="100%" testId="profile-sub"
-          // fo-mobile SettingsGroup: groups 12 apart, a line above every row but the first.
           for g, i in p.groups key=g.key
             column margin=(i > 0 ? "12px 20px 0" : "0 20px") background-color="push.bg2" border-radius=20 padding="0 16px"
               for r, j in g.rows key=r.id
@@ -126,7 +119,6 @@ component BotProfile
                 else
                   row min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" testId=`row-${r.id}`
                     text r.label class=b1 line-height="1.375rem" flex=1
-                    // fo-mobile BotProfileRow: a row with a value keeps its chevron even when it cannot open (chevron={dead}).
                     row align-items="center" gap=2
                       text r.value class=b2 color="push.t3"
                       Chevron(size=16, color="push.t3")
