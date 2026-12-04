@@ -84,8 +84,9 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 - ubuntu CI에서 TS가 답하는 화면 테스트 357개 중 352개가 통과한다(실패하면 job을 멈추는 15개 파일 307개 전부, 기록용 4개 파일 50개 중 45개). 실패 5개는 모두 test:web에서는 통과한다. 2개는 호스트 기능 차이고, 3개는 원인을 아직 모른다.
   - 목록의 당겨서 새로고침이 linux에서는 drag가 아니다(`applications`, 1개).
   - context menu가 미리보기(`row-preview`)를 그리지 않는다(`bots`, 1개).
-  - Bot 쓰기 3개가 답 뒤에 오는 일을 놓친다. 낙관적 음소거가 메뉴에 안 보이고(`optimistic`), 거절 토스트가 안 뜨고, 마지막 사이트를 지워도 시트가 안 닫힌다(`profile`). 셋 다 mutation의 `then`이나 `after` 타이머가 답 뒤에 돌아야 하는 경로다. 웹과 순서가 다른 까닭이 Exact 호스트인지, 웹의 순서에 기대는 앱인지 아직 가르지 못했다.
-  - 그래서 CI는 이 4개 파일을 기록용(`continue-on-error`)으로 돌리고, 나머지 15개 파일은 실패하면 job을 멈춘다.
+  - Bot 쓰기 2개가 답 뒤에 오는 일을 놓친다. 거절 토스트가 안 뜨고, 마지막 사이트를 지워도 시트가 안 닫힌다(`profile`). 둘 다 mutation의 `then`이나 `after` 타이머가 답 뒤에 돌아야 하는 경로다. 웹과 순서가 다른 까닭이 Exact 호스트인지, 웹의 순서에 기대는 앱인지 아직 가르지 못했다.
+  - 그래서 CI는 이 3개 파일을 기록용(`continue-on-error`)으로 돌리고, 나머지 16개 파일은 실패하면 job을 멈춘다.
+  - `optimistic`은 앱 결함이 아니라 테스트 순서 문제였다. 네이티브 호스트는 쓰기의 답과 그 답이 부르는 `refreshes` 다시 읽기를 tap 안에서 끝낸다. 그런데 테스트는 쓰기 뒤의 서버 상태(목록)를 tap 뒤에 걸었다. 그래서 다시 읽기가 쓰기 전 목록을 받았고, 답이 온 쓰기는 overlay에서 빠졌다(`contract-for-humans.md`: 쓰기는 "its own reply and the answer asked after it"까지만 보인다). 네이티브에서도 overlay는 불린다(쓰기 대기 중과 답 뒤 두 번). 쓰기 뒤 목록을 tap 전에 걸어 고쳤다. 네이티브에서는 `answer fetch … after <ms>`가 이 쓰기의 답을 늦추지 못해 답 전 순간을 따로 볼 수 없다(Exact 피드백 초안은 `.exact/diary`).
 - macOS에서 돌린 linux 호스트는 popover를 띄우지 못한다("Linux does not support popover presentation"). 그래서 로컬 macOS에서는 42개가 실패한다. 판정은 ubuntu CI 결과로 한다.
 - Exact의 네이티브 호스트는 data 타입에 `Send`를 요구한다(`Placed<D: DataSource + Send>`). `Box<dyn Flow>`, `Box<dyn FnMut(&Store) -> String>`, `steps::Finish`의 `Box<dyn FnOnce>`를 들고 있으면 웹은 빌드되지만 linux 빌드는 `E0277`로 멈춘다(같은 `Placed`를 쓰는 iOS도 같을 것이다). `Flow: Send`처럼 경계를 붙여라. #80 뒤 develop이 이 이유로 linux에서 빌드되지 않았고, 이 PR에서 고쳤다. `data/tests/send.rs`가 `PushBot: Send`를 cargo test로 지킨다.
 - linux job은 마지막에 preview(`PUSH_BOT_RUST_PREVIEW=1`)로 다시 빌드해 Rust가 답하는 화면(app, auth, push, bots 중 linux에서 다 통과하는 new-bot·poll, me 4개)을 돌린다. 119개가 통과한다. 웹 preview에서만 실패하는 `me-data`(5개)·`purchase`(19개)도 linux에서는 통과한다. 다만 auth·push 화면 테스트에는 `Held`를 일부러 만드는 시나리오(401 갱신 대기)가 아직 없다.
