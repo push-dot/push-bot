@@ -772,19 +772,19 @@
     ],
     "calls": [
       {
-        "source": "chatMentions",
+        "source": "@mentions",
         "args": ["안녕"]
       },
       {
-        "source": "chatMentions",
+        "source": "@mentions",
         "args": ["안녕 @"]
       },
       {
-        "source": "chatMentions",
+        "source": "@mentions",
         "args": ["안녕 @토"]
       },
       {
-        "source": "chatMentions",
+        "source": "@mentions",
         "args": ["안녕 @없는"]
       }
     ],
@@ -1405,16 +1405,16 @@
         "source": "@together",
         "args": [
           {
-            "source": "chatMentions",
-            "args": ["@"]
+            "source": "chatMentionLists",
+            "args": ["b1"]
           },
           {
-            "source": "chatMentions",
-            "args": ["@토"]
+            "source": "chatMentionLists",
+            "args": ["b1"]
           },
           {
-            "source": "chatMentions",
-            "args": ["@토스"]
+            "source": "chatMentionLists",
+            "args": ["b1"]
           }
         ]
       },
@@ -1423,7 +1423,7 @@
         "args": [30000]
       },
       {
-        "source": "chatMentions",
+        "source": "@mentions",
         "args": ["@토"]
       },
       {
@@ -1431,7 +1431,7 @@
         "args": [1]
       },
       {
-        "source": "chatMentions",
+        "source": "@mentions",
         "args": ["@"]
       }
     ],
@@ -1536,9 +1536,35 @@
                 "color": "#1864AB"
               }
             ]
+          },
+          {
+            "title": "마이 › 서류",
+            "items": [
+              {
+                "id": "d1",
+                "kind": "file",
+                "title": "이력서",
+                "sub": "12월 1일 · 123KB",
+                "mark": "",
+                "color": ""
+              }
+            ]
+          },
+          {
+            "title": "내 링크",
+            "items": [
+              {
+                "id": "l1",
+                "kind": "link",
+                "title": "깃허브",
+                "sub": "GitHub · github.com/seojun",
+                "mark": "",
+                "color": ""
+              }
+            ]
           }
         ],
-        "firstId": "p1"
+        "firstId": ""
       },
       {
         "open": true,
@@ -1556,9 +1582,35 @@
                 "color": "#1864AB"
               }
             ]
+          },
+          {
+            "title": "마이 › 서류",
+            "items": [
+              {
+                "id": "d1",
+                "kind": "file",
+                "title": "이력서",
+                "sub": "12월 1일 · 123KB",
+                "mark": "",
+                "color": ""
+              }
+            ]
+          },
+          {
+            "title": "내 링크",
+            "items": [
+              {
+                "id": "l1",
+                "kind": "link",
+                "title": "깃허브",
+                "sub": "GitHub · github.com/seojun",
+                "mark": "",
+                "color": ""
+              }
+            ]
           }
         ],
-        "firstId": "p1"
+        "firstId": ""
       },
       {
         "open": true,
@@ -1718,7 +1770,7 @@
         ]
       },
       {
-        "source": "chatMentions",
+        "source": "@mentions",
         "args": ["@"]
       },
       {
@@ -1734,7 +1786,7 @@
         "args": ["b1"]
       },
       {
-        "source": "chatMentions",
+        "source": "@mentions",
         "args": ["@"]
       }
     ],

@@ -138,7 +138,7 @@ export const chatScenarios: ChatScenario[] = [
       refused('GET', '/sources?kind=UPLOAD&limit=100', 503, 'DOWN'),
       list('/me/links?limit=100', [link]),
     ],
-    calls: [call('chatMentions', '안녕'), call('chatMentions', '안녕 @'), call('chatMentions', '안녕 @토'), call('chatMentions', '안녕 @없는')],
+    calls: [call('@mentions', '안녕'), call('@mentions', '안녕 @'), call('@mentions', '안녕 @토'), call('@mentions', '안녕 @없는')],
   },
   {
     name: 'chat-staging-and-drafts',
@@ -203,11 +203,11 @@ export const chatScenarios: ChatScenario[] = [
       list('/me/links?limit=100', [link]),
     ],
     calls: [
-      call('@together', call('chatMentions', '@'), call('chatMentions', '@토'), call('chatMentions', '@토스')),
+      call('@together', call('chatMentionLists', 'b1'), call('chatMentionLists', 'b1'), call('chatMentionLists', 'b1')),
       call('@advance', 30_000),
-      call('chatMentions', '@토'),
+      call('@mentions', '@토'),
       call('@advance', 1),
-      call('chatMentions', '@'),
+      call('@mentions', '@'),
     ],
   },
   {
@@ -223,11 +223,11 @@ export const chatScenarios: ChatScenario[] = [
       call('chatConsent', 'b1', 0),
       call('chatDraftAdd', 'b1', '첫째 자료'),
       call('chatOpenReview', 'b1', [{ sign: '+', text: '## 경력' }]),
-      call('chatMentions', '@'),
+      call('@mentions', '@'),
       call('@clearSession'),
       call('chatDraftTake', 'b1', ''),
       call('chatReview', 'b1'),
-      call('chatMentions', '@'),
+      call('@mentions', '@'),
     ],
   },
   {
@@ -378,7 +378,11 @@ export const recordChat = async (scenario: ChatScenario): Promise<Recorded> => {
   for (const c of scenario.calls) {
     if (c.source === '@clearSession') services.sessions.clear()
     else if (c.source === '@advance') clock += Number(c.args[0])
-    else if (c.source === '@together') {
+    else if (c.source === '@mentions') {
+      const at = (await sources.chatMentionAt?.([c.args[0]], store)) as { open: boolean; query: string }
+      if (!at.open) answers.push({ open: false, empty: '', groups: [], firstId: '' })
+      else answers.push(await sources.chatMentions?.([at.query, await sources.chatMentionLists?.(['b1'], store)], store))
+    } else if (c.source === '@together') {
       const asked = (c.args as Call[]).map((t) => Promise.resolve(sources[t.source]?.(t.args, store)).catch(errorOf))
       answers.push(...(await Promise.all(asked)))
     } else if (c.source === '@push') answers.push(streams.at(-1)?.(c.args[0] as Event))

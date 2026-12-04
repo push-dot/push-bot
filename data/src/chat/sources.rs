@@ -25,7 +25,9 @@ use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::materials::Staged;
 use crate::shapes::{self, ContractValue};
 
-pub const SOURCES: [&str; 35] = [
+pub const SOURCES: [&str; 37] = [
+    "chatMentionAt",
+    "chatMentionLists",
     "chatQuickStart",
     "chatThread",
     "chatSend",
@@ -201,30 +203,67 @@ fn mention_kind(kind: MentionKind) -> &'static str {
     }
 }
 
+fn groups_shape(groups: &[MentionGroup]) -> Vec<shapes::MentionGroup> {
+    groups
+        .iter()
+        .map(|g| shapes::MentionGroup {
+            title: g.title.clone(),
+            items: g
+                .items
+                .iter()
+                .map(|m| shapes::MentionItem {
+                    id: m.id.clone(),
+                    kind: mention_kind(m.kind).into(),
+                    title: m.title.clone(),
+                    sub: m.sub.clone(),
+                    mark: m.mark.clone(),
+                    color: m.color.clone(),
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+fn groups_of(groups: &[shapes::MentionGroup]) -> Vec<MentionGroup> {
+    groups
+        .iter()
+        .map(|g| MentionGroup {
+            title: g.title.clone(),
+            items: g
+                .items
+                .iter()
+                .map(|m| crate::domain::quick_start::MentionItem {
+                    id: m.id.clone(),
+                    kind: match m.kind.as_str() {
+                        "file" => MentionKind::File,
+                        "link" => MentionKind::Link,
+                        _ => MentionKind::Posting,
+                    },
+                    title: m.title.clone(),
+                    sub: m.sub.clone(),
+                    mark: m.mark.clone(),
+                    color: m.color.clone(),
+                })
+                .collect(),
+        })
+        .collect()
+}
+
 fn mention_view(groups: &[MentionGroup], query: &str) -> shapes::MentionView {
     let groups = filter_mentions(groups, query);
     shapes::MentionView {
         open: true,
         empty: if groups.is_empty() { mention_empty(query) } else { String::new() },
         first_id: first_mention(&groups, query).map(|m| m.id).unwrap_or_default(),
-        groups: groups
-            .iter()
-            .map(|g| shapes::MentionGroup {
-                title: g.title.clone(),
-                items: g
-                    .items
-                    .iter()
-                    .map(|m| shapes::MentionItem {
-                        id: m.id.clone(),
-                        kind: mention_kind(m.kind).into(),
-                        title: m.title.clone(),
-                        sub: m.sub.clone(),
-                        mark: m.mark.clone(),
-                        color: m.color.clone(),
-                    })
-                    .collect(),
-            })
-            .collect(),
+        groups: groups_shape(&groups),
+    }
+}
+
+fn lists_view(groups: &[MentionGroup]) -> shapes::MentionView {
+    shapes::MentionView {
+        open: true,
+        groups: groups_shape(groups),
+        ..shapes::MentionView::default()
     }
 }
 
@@ -421,15 +460,26 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             id: 0,
         })))),
         "chatCopiedLink" => Some(Ok(Start::Flow(Box::new(CopiedLink { bot })))),
-        "chatMentions" => match mention_query(&bot) {
-            None => now_value(closed_mentions()),
-            Some(query) => Some(Ok(Start::Flow(Box::new(Mentions {
-                query,
-                steps: None,
-                waiting: None,
-                reading: None,
-            })))),
-        },
+        "chatMentionAt" => {
+            let query = mention_query(&bot);
+            now_value(shapes::MentionAt {
+                open: query.is_some(),
+                query: query.unwrap_or_default(),
+            })
+        }
+        "chatMentionLists" => Some(Ok(Start::Flow(Box::new(Mentions {
+            steps: None,
+            waiting: None,
+            reading: None,
+        })))),
+        "chatMentions" => {
+            let lists = args.get(1).and_then(shapes::MentionView::from_value).unwrap_or_default();
+            now_value(if lists.open {
+                mention_view(&groups_of(&lists.groups), &bot)
+            } else {
+                closed_mentions()
+            })
+        }
         "chatMention" => {
             let (kind, id, title) = (text(args, 1), text(args, 2), text(args, 3));
             if kind == "posting" {
@@ -611,18 +661,17 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
 }
 
 pub struct Mentions {
-    query: String,
     steps: Option<Steps>,
     waiting: Option<u64>,
     reading: Option<u64>,
 }
 
-fn reading_answer(query: &str, now: f64, mentions: &Option<super::Mentionable>, waiting: Option<u64>) -> Option<crate::infra::flow::Next> {
+fn reading_answer(now: f64, mentions: &Option<super::Mentionable>, waiting: Option<u64>) -> Option<crate::infra::flow::Next> {
     use super::Mentionable::{Failed, Reading, Ready};
     use crate::infra::flow::{Need, Next};
     let fresh = |at: f64| now - at <= MENTION_FRESH_MS;
     match (mentions, waiting) {
-        (Some(Ready { at, groups }), _) if waiting.is_some() || fresh(*at) => Some(Next::Done(Reply::Answer(answer(mention_view(groups, query))))),
+        (Some(Ready { at, groups }), _) if waiting.is_some() || fresh(*at) => Some(Next::Done(Reply::Answer(answer(lists_view(groups))))),
         (Some(Reading { at, id }), _) if fresh(*at) && waiting.is_none_or(|w| w == *id) => Some(Next::Need(Need::Read(*id))),
         (Some(Failed { id }), Some(w)) if w == *id => Some(Next::Done(Reply::Answer(answer(closed_mentions())))),
         _ => None,
@@ -634,7 +683,7 @@ impl Flow for Mentions {
         use crate::infra::flow::Next;
         if self.steps.is_none() {
             let chat = app.chat();
-            if let Some(next) = reading_answer(&self.query, now, &chat.mentions, self.waiting) {
+            if let Some(next) = reading_answer(now, &chat.mentions, self.waiting) {
                 if let (Next::Need(_), Some(super::Mentionable::Reading { id, .. })) = (&next, &chat.mentions) {
                     self.waiting = Some(*id);
                 }
@@ -644,7 +693,7 @@ impl Flow for Mentions {
             let id = chat.reads;
             chat.mentions = Some(super::Mentionable::Reading { at: now, id });
             self.reading = Some(id);
-            let (query, sign_in, started) = (self.query.clone(), app.auth.sessions.sign_in(), now);
+            let (sign_in, started) = (app.auth.sessions.sign_in(), now);
             self.steps = Some(
                 Steps::new(
                     vec![bookmarks(MENTION_BOOKMARK_LIMIT), documents(), listed("me/links", &[], LINK_LIMIT)],
@@ -669,7 +718,7 @@ impl Flow for Mentions {
                                 groups: groups.clone(),
                             });
                         }
-                        answer(mention_view(&groups, &query))
+                        answer(lists_view(&groups))
                     },
                 )
                 .parallel(),

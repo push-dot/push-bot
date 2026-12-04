@@ -71,6 +71,28 @@ fn every_chat_source_answers_and_asks_as_the_typescript_one_did() {
                 world.app.auth.sessions.clear(&mut world.store).unwrap();
                 continue;
             }
+            if source == "@mentions" {
+                let ask = |world: &mut World, source: &str, args: &[Value]| -> Value {
+                    match start(&mut world.app, &mut world.store, source, args).unwrap().unwrap() {
+                        Start::Now(value) => value,
+                        Start::Flow(flow) => {
+                            let id = world.spawn_boxed(flow);
+                            world.settle();
+                            shape(world.done.remove(&id).expect("finished")).expect("an answer")
+                        }
+                    }
+                };
+                let at = ask(&mut world, "chatMentionAt", &[arg(&call["args"][0])]);
+                let at = shapes::MentionAt::from_value(&at).unwrap();
+                let view = if at.open {
+                    let lists = ask(&mut world, "chatMentionLists", &[Value::str("b1")]);
+                    ask(&mut world, "chatMentions", &[Value::str(&at.query), lists])
+                } else {
+                    shapes::MentionView::default().to_value()
+                };
+                answers.push(shape_json("MentionView", &view));
+                continue;
+            }
             if source == "@together" {
                 let ids: Vec<u64> = call["args"]
                     .as_array()
