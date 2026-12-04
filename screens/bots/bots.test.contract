@@ -156,6 +156,7 @@ test "an empty and a failed notification list"
   clock data
   tap "bell"
   clock settle
+  clock +150
   expect tree has "notifications-empty"
 
 test "an empty notification list offers 알림 설정 while notifications are not allowed, as fo-mobile's NotificationsEmpty"
@@ -291,6 +292,7 @@ test "알림 설정 asks iOS while it has not been asked"
   clock data
   tap "bell"
   clock settle
+  clock +150
   expect text "notifications-settings" == "알림 설정"
   tap "notifications-settings"
   clock data
