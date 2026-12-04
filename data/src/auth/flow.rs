@@ -1,0 +1,68 @@
+use exact_runner::Response;
+use serde_json::Value;
+
+use crate::domain::access::Access;
+use crate::domain::errors::ApiFailure;
+use crate::infra::http::{Method, Options};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Got {
+    Start,
+    Api(Result<Response, ApiFailure>),
+    Storage(Result<Value, String>),
+    Token(Result<String, String>),
+    Settled,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Need {
+    Api(Method, String, Options),
+    Storage(&'static str, Value),
+    ExpoToken(Value),
+    Freeze,
+    Retry,
+    Turn(u64),
+    Drained(u64),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PhoneReply {
+    pub ok: bool,
+    pub kind: &'static str,
+    pub message: String,
+    pub retry_after_sec: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Reply {
+    Access(Result<Access, ApiFailure>),
+    Phone(PhoneReply),
+    Agreed { ok: bool, message: String },
+    SignedOut,
+    Registered(Result<String, ApiFailure>),
+    Released(Option<String>),
+    Granted(Result<Option<Value>, ApiFailure>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Next {
+    Need(Need),
+    Done(Reply),
+}
+
+pub trait Flow {
+    fn step(&mut self, auth: &mut super::Auth, store: &mut exact_runner::Store, now: f64, got: Got) -> Next;
+
+    fn cancel(&mut self, _auth: &mut super::Auth) {}
+}
+
+pub fn api(method: Method, path: impl Into<String>, body: Option<Value>) -> Next {
+    Next::Need(Need::Api(method, path.into(), Options { body, ..Options::default() }))
+}
+
+pub fn data_of(got: Got) -> Result<Option<Value>, ApiFailure> {
+    match got {
+        Got::Api(result) => result.and_then(|r| crate::infra::http::data(&r)),
+        _ => Ok(None),
+    }
+}

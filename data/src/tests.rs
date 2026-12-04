@@ -17,3 +17,19 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
     assert_eq!(resolve_origin(set.as_deref(), &files, trust.as_deref()).unwrap(), API_ORIGIN);
     assert_eq!(PushBot.grants(), format!("net.fetch {API_ORIGIN}"));
 }
+
+#[test]
+fn the_legal_version_the_terms_are_signed_under_is_the_one_every_shipped_document_names() {
+    let named: std::collections::BTreeSet<String> = crate::terms::documents()
+        .iter()
+        .map(|d| {
+            d.effective
+                .split("버전")
+                .nth(1)
+                .and_then(|v| v.split_whitespace().next())
+                .unwrap_or("none")
+                .to_string()
+        })
+        .collect();
+    assert_eq!(named.into_iter().collect::<Vec<_>>(), [crate::domain::constants::LEGAL_VERSION]);
+}

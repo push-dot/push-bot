@@ -1,0 +1,192 @@
+use exact_data::storage;
+use exact_runner::{Outcome, Request, Store};
+use serde_json::Value;
+
+use super::constants::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
+use super::flow::{Flow, Got, Need, Next, Reply};
+use super::refresher::{access_token, Ask, Landed};
+use super::Auth;
+use crate::infra::http::{Exchange, Step};
+
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Want {
+    Send(Request),
+    ExpoToken(Value),
+    Hold,
+    Done(Reply),
+}
+
+enum Wait {
+    Idle,
+    Call(Exchange),
+    Flight(u64, Exchange),
+    Join(Exchange),
+    Joined(Exchange, bool),
+    Storage,
+    Expo,
+    Hold(Need, f64),
+}
+
+pub struct Task {
+    id: u64,
+    flow: Box<dyn Flow>,
+    wait: Wait,
+}
+
+impl Task {
+    pub fn new(id: u64, flow: impl Flow + 'static) -> Task {
+        Task {
+            id,
+            flow: Box::new(flow),
+            wait: Wait::Idle,
+        }
+    }
+
+    pub fn start(&mut self, auth: &mut Auth, store: &mut Store, now: f64) -> Want {
+        self.resume(auth, store, now, Got::Start)
+    }
+
+    fn resume(&mut self, auth: &mut Auth, store: &mut Store, now: f64, got: Got) -> Want {
+        self.wait = Wait::Idle;
+        match self.flow.step(auth, store, now, got) {
+            Next::Done(reply) => Want::Done(reply),
+            Next::Need(need) => self.need(auth, store, now, need),
+        }
+    }
+
+    fn need(&mut self, auth: &mut Auth, store: &mut Store, now: f64, need: Need) -> Want {
+        match need {
+            Need::Api(method, path, options) => {
+                let mut exchange = Exchange::new(method, &path, options, || auth.key());
+                let request = exchange.send(&auth.base, access_token(store).as_deref());
+                self.wait = Wait::Call(exchange);
+                Want::Send(request)
+            }
+            Need::Storage(op, args) => {
+                self.wait = Wait::Storage;
+                Want::Send(storage::request(op, args))
+            }
+            Need::ExpoToken(subscription) => {
+                self.wait = Wait::Expo;
+                Want::ExpoToken(subscription)
+            }
+            Need::Freeze if auth.refresher.freeze(&auth.sessions, self.id) => self.resume(auth, store, now, Got::Settled),
+            hold => {
+                let wait = if hold == Need::Retry { STORE_RETRY_MS } else { SETTLE_TIMEOUT_MS };
+                self.wait = Wait::Hold(hold, now + wait);
+                if self.ready(auth, now) {
+                    self.resume(auth, store, now, Got::Settled)
+                } else {
+                    Want::Hold
+                }
+            }
+        }
+    }
+
+    fn exchanged(&mut self, auth: &mut Auth, store: &mut Store, now: f64, mut exchange: Exchange, step: Step) -> Want {
+        match step {
+            Step::Send(request) => {
+                self.wait = Wait::Call(exchange);
+                Want::Send(request)
+            }
+            Step::Done(result) => self.resume(auth, store, now, Got::Api(result)),
+            Step::Refresh(sent) => match auth.refresher.refresh(store, &auth.sessions, &auth.base, Some(&sent), self.id) {
+                Ask::Now(renewed) => {
+                    let step = exchange.refreshed(&auth.base, renewed, access_token(store).as_deref());
+                    self.exchanged(auth, store, now, exchange, step)
+                }
+                Ask::Start(flight, request) => {
+                    self.wait = Wait::Flight(flight, exchange);
+                    Want::Send(request)
+                }
+                Ask::Wait => {
+                    self.wait = Wait::Join(exchange);
+                    Want::Hold
+                }
+            },
+        }
+    }
+
+    pub fn landed(&mut self, auth: &mut Auth, store: &mut Store, now: f64, outcome: Outcome) -> (Want, Landed) {
+        match std::mem::replace(&mut self.wait, Wait::Idle) {
+            Wait::Call(mut exchange) => {
+                let step = exchange.landed(outcome);
+                (self.exchanged(auth, store, now, exchange, step), Landed::default())
+            }
+            Wait::Flight(flight, mut exchange) => {
+                let landed = auth.refresher.landed(store, &mut auth.sessions, flight, outcome, now);
+                let step = exchange.refreshed(&auth.base, landed.renewed, access_token(store).as_deref());
+                let others = Landed {
+                    renewed: landed.renewed,
+                    waiters: landed.waiters.into_iter().filter(|w| *w != self.id).collect(),
+                };
+                (self.exchanged(auth, store, now, exchange, step), others)
+            }
+            Wait::Storage => (self.resume(auth, store, now, Got::Storage(storage::response(outcome))), Landed::default()),
+            wait => {
+                self.wait = wait;
+                (Want::Hold, Landed::default())
+            }
+        }
+    }
+
+    pub fn token(&mut self, auth: &mut Auth, store: &mut Store, now: f64, token: Result<String, String>) -> Want {
+        self.resume(auth, store, now, Got::Token(token))
+    }
+
+    pub fn release(&mut self, renewed: bool) {
+        self.wait = match std::mem::replace(&mut self.wait, Wait::Idle) {
+            Wait::Join(exchange) => Wait::Joined(exchange, renewed),
+            Wait::Hold(Need::Freeze, _) => Wait::Hold(Need::Freeze, f64::NEG_INFINITY),
+            wait => wait,
+        };
+    }
+
+    pub fn ready(&self, auth: &Auth, now: f64) -> bool {
+        match &self.wait {
+            Wait::Joined(..) => true,
+            Wait::Hold(Need::Turn(id), _) => auth.push.turn(*id),
+            Wait::Hold(Need::Drained(before), until) => auth.push.drained(*before) || now >= *until,
+            Wait::Hold(_, until) => now >= *until,
+            _ => false,
+        }
+    }
+
+    pub fn again(&mut self, auth: &mut Auth, store: &mut Store, now: f64) -> Want {
+        if !self.ready(auth, now) {
+            return Want::Hold;
+        }
+        match std::mem::replace(&mut self.wait, Wait::Idle) {
+            Wait::Joined(mut exchange, renewed) => {
+                let step = exchange.refreshed(&auth.base, renewed, access_token(store).as_deref());
+                self.exchanged(auth, store, now, exchange, step)
+            }
+            _ => self.resume(auth, store, now, Got::Settled),
+        }
+    }
+
+    pub fn holding(&self) -> bool {
+        matches!(self.wait, Wait::Hold(..) | Wait::Join(_) | Wait::Joined(..))
+    }
+
+    pub fn cancel(&mut self, auth: &mut Auth) -> Vec<u64> {
+        self.flow.cancel(auth);
+        match std::mem::replace(&mut self.wait, Wait::Idle) {
+            Wait::Flight(flight, _) => auth.refresher.abandon(flight, self.id),
+            Wait::Join(_) | Wait::Hold(Need::Freeze, _) => {
+                auth.refresher.leave(self.id);
+                vec![]
+            }
+            _ => vec![],
+        }
+    }
+
+    pub fn deadline(&self) -> Option<f64> {
+        match &self.wait {
+            Wait::Hold(Need::Turn(_), _) => None,
+            Wait::Hold(_, until) => Some(*until),
+            _ => None,
+        }
+    }
+}
