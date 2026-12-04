@@ -132,7 +132,25 @@ impl DataSource for PushBot {
     }
 
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
-        self.0.parse(target, store, outcome, shape)
+        self.0
+            .parse(target, None, store, outcome, shape)?
+            .ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
+    }
+
+    fn parse_fetch_for(
+        &mut self,
+        target: Target,
+        fetch: Option<u64>,
+        store: &mut Store,
+        _source: &str,
+        _args: &[Value],
+        outcome: Outcome,
+    ) -> Result<Option<Answer>, DataError> {
+        self.0.parse(target, fetch, store, outcome, shape)
+    }
+
+    fn more_for(&mut self, target: Target) -> Vec<exact_runner::Request> {
+        self.0.more(target)
     }
 
     fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {

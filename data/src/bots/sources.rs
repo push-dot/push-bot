@@ -586,16 +586,19 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     .to_value(),
                 );
             }
-            flow(Steps::new(
-                vec![
-                    Fetch::new(Method::Get, "bots/search").query("q", &query).whole(),
-                    Fetch::new(Method::Get, "bots").whole(),
-                ],
-                |app, store, now, mut got| {
-                    let home = if got.len() > 1 { got.remove(1) } else { Ok(None) };
-                    search_data(app, &local(app, store, now), got.remove(0), home)
-                },
-            ))
+            flow(
+                Steps::new(
+                    vec![
+                        Fetch::new(Method::Get, "bots/search").query("q", &query).whole(),
+                        Fetch::new(Method::Get, "bots").whole(),
+                    ],
+                    |app, store, now, mut got| {
+                        let home = if got.len() > 1 { got.remove(1) } else { Ok(None) };
+                        search_data(app, &local(app, store, now), got.remove(0), home)
+                    },
+                )
+                .parallel(),
+            )
         }
         "botProfile" => {
             if id.is_empty() {
@@ -608,34 +611,40 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             if id == "push" {
                 fetches.push(Fetch::new(Method::Get, "bots").whole());
             }
-            flow(Steps::new(fetches, move |app, store, _, mut got| {
-                let _ = app.time_zone(store);
-                let home = (got.len() > 2).then(|| got.remove(2));
-                let schedules = if got.len() > 1 { got.remove(1) } else { Ok(None) };
-                profile_data(app, &id, got.remove(0), schedules, home)
-            }))
+            flow(
+                Steps::new(fetches, move |app, store, _, mut got| {
+                    let _ = app.time_zone(store);
+                    let home = (got.len() > 2).then(|| got.remove(2));
+                    let schedules = if got.len() > 1 { got.remove(1) } else { Ok(None) };
+                    profile_data(app, &id, got.remove(0), schedules, home)
+                })
+                .parallel(),
+            )
         }
         "botLimitTitles" => {
             let ids: Vec<String> = id.split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
             let fetches = ids.iter().map(|i| Fetch::new(Method::Get, bot_path(i))).collect();
-            flow(Steps::new(fetches, move |app, store, _, got| {
-                let _ = app.time_zone(store);
-                let rows = ids
-                    .into_iter()
-                    .zip(got)
-                    .map(|(id, got)| shapes::LimitTitle {
-                        id,
-                        title: got
-                            .ok()
-                            .flatten()
-                            .and_then(|d| read::bot_detail(&d))
-                            .and_then(|d| to_profile(&d, zone(app)))
-                            .and_then(|p| p.posting.map(|p| p.title))
-                            .unwrap_or_default(),
-                    })
-                    .collect();
-                Ok(shapes::LimitTitles { rows }.to_value())
-            }))
+            flow(
+                Steps::new(fetches, move |app, store, _, got| {
+                    let _ = app.time_zone(store);
+                    let rows = ids
+                        .into_iter()
+                        .zip(got)
+                        .map(|(id, got)| shapes::LimitTitle {
+                            id,
+                            title: got
+                                .ok()
+                                .flatten()
+                                .and_then(|d| read::bot_detail(&d))
+                                .and_then(|d| to_profile(&d, zone(app)))
+                                .and_then(|p| p.posting.map(|p| p.title))
+                                .unwrap_or_default(),
+                        })
+                        .collect();
+                    Ok(shapes::LimitTitles { rows }.to_value())
+                })
+                .parallel(),
+            )
         }
         "botSchedules" => {
             if id.is_empty() {
