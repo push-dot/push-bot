@@ -298,6 +298,8 @@ fn text(args: &[Value], i: usize) -> String {
     args.get(i).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
+pub const SOURCES: [&str; 2] = ["saveFile", "uploadFile"];
+
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     Some(match source {
         "saveFile" => Box::new(Save::new(

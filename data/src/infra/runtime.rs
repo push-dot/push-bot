@@ -138,8 +138,10 @@ impl Runtime {
     ) -> Result<Option<Answer>, DataError> {
         let owner = |r: &Running| r.target == target && fetch.map_or(r.held.is_some(), |f| r.task.owns(f));
         let found = self.running.iter_mut().position(|r| owner(r)).or_else(|| {
-            let streamed = fetch.is_some_and(super::task::stream_fetch);
-            self.running.iter().position(|r| !streamed && r.target == target && !r.task.streaming())
+            fetch
+                .is_none()
+                .then(|| self.running.iter().position(|r| r.target == target && !r.task.streaming()))
+                .flatten()
         });
         let Some(running) = found.map(|at| &mut self.running[at]) else {
             return Err(DataError::Unavailable("no call in flight".into()));

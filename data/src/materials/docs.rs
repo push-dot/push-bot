@@ -216,7 +216,7 @@ impl Flow for View {
                     if let Some(application_id) = &application_id {
                         asks.push(get(format!("applications/{application_id}")));
                     }
-                    let mut reads = Reads::new(asks);
+                    let mut reads = Reads::new(asks).parallel();
                     let next = reads.step(None).expect("the version is read");
                     self.step = ViewStep::Parts {
                         doc,
@@ -381,6 +381,7 @@ impl Flow for Paper {
                 get("me/profile"),
                 get("me/links"),
             ])
+            .parallel()
         });
         if let Some(next) = reads.step((got != Got::Start).then_some(got)) {
             return next;

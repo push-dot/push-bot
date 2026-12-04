@@ -40,6 +40,9 @@ fn the_preview_lists_the_terms_and_every_source_moved_so_far() {
     expected.push("setTimeOffset");
     expected.extend(crate::bots::SOURCES);
     expected.extend(crate::me::SOURCES);
+    expected.extend(crate::materials::SOURCES);
+    expected.extend(crate::applications::SOURCES);
+    expected.extend(crate::files::SOURCES);
     assert_eq!(PREVIEW_SOURCES, expected.as_slice());
 }
 

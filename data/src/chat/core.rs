@@ -67,7 +67,7 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
     }
 }
 
-pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Started {
+pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Started {
     let bot = text(args, 0);
     match source {
         "chatThread" => flow(Thread::new(&bot, number(args, 1))),
