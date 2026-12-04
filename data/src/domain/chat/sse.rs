@@ -237,36 +237,121 @@ mod tests {
 
     #[test]
     fn parses_every_frame_type_of_the_bot_contract() {
-        let events = [
-            json!({ "type": "token", "text": "안녕" }),
-            json!({ "type": "tool", "name": "draft_posting", "state": "ok", "summary": "공고 초안을 저장해요", "result": { "draft": { "id": "p1" } } }),
-            json!({ "type": "a2ui", "kind": "approval", "surfaceId": "a1", "messages": [{ "version": "v0.9.1", "createSurface": { "surfaceId": "a1" } }] }),
-            json!({ "type": "status", "text": "대기 중", "phase": "queued", "since": "2026-11-25T21:26:30Z", "ahead": 2 }),
-            json!({ "type": "status", "text": "답을 기다려요", "phase": "waiting", "since": "2026-11-25T21:26:30Z", "for": "answer", "cardId": "a1" }),
-            json!({ "type": "think", "seconds": 3, "phase": "plan" }),
-            json!({ "type": "file", "name": "05_final_resume.md", "mime": "text/markdown", "fileId": "f1", "documentId": "d1", "downloadUrl": "/files/f1" }),
-            json!({ "type": "notice", "text": "사이트를 읽지 못했어요" }),
-            json!({ "type": "cancelled", "resumable": true }),
-            json!({ "type": "done", "operation": null, "awaiting": "approval" }),
-        ];
-        for (i, body) in events.into_iter().enumerate() {
-            let event = with_stamp(i as f64 + 1.0, body);
-            let parsed = parse(&event).unwrap();
-            assert_eq!(parsed, event_of(&event).unwrap());
-            assert_eq!(parsed.frame.type_name(), event["type"]);
-            assert_eq!((parsed.seq, parsed.turn.as_deref()), (Some(i as f64 + 1.0), Some("turn-1")));
-        }
-        let Some(StreamEvent {
-            frame: Frame::Status { phase, .. },
-            ..
-        }) = parse(&with_stamp(
-            1.0,
-            json!({ "type": "status", "text": "x", "phase": "queued", "since": "2026-11-25T21:26:30Z", "ahead": 2 }),
-        ))
-        else {
-            panic!()
+        let since = "2026-11-25T21:26:30Z".to_string();
+        let stamped = |seq: f64, frame: Frame| StreamEvent {
+            seq: Some(seq),
+            at: Some("2026-11-25T21:26:38Z".into()),
+            turn: Some("turn-1".into()),
+            frame,
         };
-        assert_eq!(phase, StatusPhase::Queued { ahead: 2.0 });
+        let cases = [
+            (json!({ "type": "token", "text": "안녕" }), Frame::Token { text: "안녕".into() }),
+            (
+                json!({ "type": "tool", "name": "draft_posting", "state": "ok", "summary": "공고 초안을 저장해요", "result": { "draft": { "id": "p1" } } }),
+                Frame::Tool(ToolFrame {
+                    name: "draft_posting".into(),
+                    state: ToolState::Ok,
+                    summary: "공고 초안을 저장해요".into(),
+                    target: None,
+                    result_line: None,
+                    extra: None,
+                    warning: None,
+                    result: json!({ "draft": { "id": "p1" } }).as_object().cloned(),
+                }),
+            ),
+            (
+                json!({ "type": "a2ui", "kind": "approval", "surfaceId": "a1", "messages": [{ "version": "v0.9.1", "createSurface": { "surfaceId": "a1" } }] }),
+                Frame::A2ui {
+                    kind: "approval".into(),
+                    surface_id: "a1".into(),
+                    messages: vec![json!({ "version": "v0.9.1", "createSurface": { "surfaceId": "a1" } })],
+                },
+            ),
+            (
+                json!({ "type": "status", "text": "대기 중", "phase": "queued", "since": since, "ahead": 2 }),
+                Frame::Status {
+                    text: "대기 중".into(),
+                    phase: StatusPhase::Queued { ahead: 2.0 },
+                    since: since.clone(),
+                },
+            ),
+            (
+                json!({ "type": "status", "text": "답을 기다려요", "phase": "waiting", "since": since, "for": "answer", "cardId": "a1" }),
+                Frame::Status {
+                    text: "답을 기다려요".into(),
+                    phase: StatusPhase::Waiting {
+                        card_id: "a1".into(),
+                        waiting_for: "answer".into(),
+                    },
+                    since: since.clone(),
+                },
+            ),
+            (
+                json!({ "type": "think", "seconds": 3, "phase": "plan" }),
+                Frame::Think {
+                    seconds: 3.0,
+                    phase: "plan".into(),
+                },
+            ),
+            (
+                json!({ "type": "file", "name": "05_final_resume.md", "mime": "text/markdown", "fileId": "f1", "documentId": "d1", "downloadUrl": "/files/f1" }),
+                Frame::File {
+                    name: "05_final_resume.md".into(),
+                    mime: "text/markdown".into(),
+                    file_id: "f1".into(),
+                    document_id: Some("d1".into()),
+                    download_url: "/files/f1".into(),
+                },
+            ),
+            (
+                json!({ "type": "notice", "text": "사이트를 읽지 못했어요" }),
+                Frame::Notice {
+                    text: "사이트를 읽지 못했어요".into(),
+                },
+            ),
+            (json!({ "type": "cancelled", "resumable": true }), Frame::Cancelled { resumable: true }),
+            (
+                json!({ "type": "done", "operation": null, "awaiting": "approval" }),
+                Frame::Done {
+                    operation: Json::Null,
+                    awaiting: Some(Awaiting::Approval),
+                    sources: None,
+                },
+            ),
+        ];
+        for (i, (body, frame)) in cases.into_iter().enumerate() {
+            let seq = i as f64 + 1.0;
+            assert_eq!(parse(&with_stamp(seq, body)), Some(stamped(seq, frame)));
+        }
+    }
+
+    #[test]
+    fn a_date_is_an_rfc_3339_time_or_day_and_nothing_else() {
+        let token = |at: &str| {
+            let mut event = with_stamp(1.0, json!({ "type": "token", "text": "a" }));
+            event["at"] = json!(at);
+            parse(&event)
+        };
+        for at in [
+            "2026-11-25T21:26:38+0900",
+            "2026-11-25t21:26:38z",
+            "2026-11-25 21:26:38.5Z",
+            "2026-11-25 21:26:38-05:30",
+            "2026-11-25",
+            "2026-02-30T00:00:00Z",
+        ] {
+            assert!(!is_parse_error(token(at)), "{at}");
+        }
+        for at in [
+            "2026-11-25T21:26:38+09",
+            "Tue, 25 Nov 2026 21:26:38 GMT",
+            "2026/11/25",
+            "26-11-25",
+            "2026-11-25 21",
+            "2026-13-01",
+        ] {
+            assert!(is_parse_error(token(at)), "{at}");
+        }
     }
 
     #[test]

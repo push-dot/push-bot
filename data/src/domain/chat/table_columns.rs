@@ -1,4 +1,5 @@
 use crate::domain::number::js_round;
+use crate::domain::text::is_js_space;
 
 pub const CELL_PAD_RIGHT: f64 = 14.0;
 pub const CELL_BODY: f64 = 14.0;
@@ -56,10 +57,6 @@ pub fn text_width(text: &str, size: f64, weight: Weight, tracking: f64) -> f64 {
 fn cell_width(text: &str, head: bool) -> f64 {
     let size = if head { CELL_HEAD } else { CELL_BODY };
     text_width(text, size, if head { Weight::Semibold } else { Weight::Regular }, CELL_TRACKING * size)
-}
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
 }
 
 fn longest_word(text: &str) -> &str {

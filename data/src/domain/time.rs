@@ -39,15 +39,6 @@ const fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (if month <= 2 { yoe + era * 400 + 1 } else { yoe + era * 400 }, month, day)
 }
 
-const fn days_in_month(year: i64, month: u32) -> u32 {
-    match month {
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
-}
-
 impl Zone {
     pub const fn new(offset_min: i32) -> Zone {
         Zone { offset_min }
@@ -75,7 +66,8 @@ impl Zone {
     }
 
     pub fn date(self, year: i64, month: u32, day: u32) -> Local {
-        let (year, month) = (year + i64::from(month.saturating_sub(1) / 12), (month.max(1) - 1) % 12 + 1);
+        let months = i64::from(month) - 1;
+        let (year, month) = (year + months.div_euclid(12), months.rem_euclid(12) as u32 + 1);
         let days = days_from_civil(year, month, 1) + i64::from(day) - 1;
         self.at(days as f64 * DAY_MS - self.offset_ms())
     }
@@ -94,7 +86,7 @@ impl Zone {
 
     pub fn day_of(self, value: &str) -> Option<Local> {
         match date_only(value) {
-            Some((y, m, d)) => Some(self.date(y, m, d)),
+            Some((y, m, d)) => Some(self.date(if (0..=99).contains(&y) { y + 1900 } else { y }, m, d)),
             None => self.parse(value),
         }
     }
@@ -113,55 +105,69 @@ fn date_only(value: &str) -> Option<(i64, u32, u32)> {
     Some((i64::from(digits(y, 4)?), digits(m, 2)?, digits(d, 2)?))
 }
 
-fn offset_of(zone: &str) -> Option<Option<i32>> {
-    if zone.is_empty() {
-        return Some(None);
+fn civil_ms(year: i64, month: u32, day: u32, clock: (u32, u32, u32, u32)) -> Option<f64> {
+    let (hour, minute, second, ms) = clock;
+    let valid = (1..=12).contains(&month) && (1..=31).contains(&day) && minute <= 59 && second <= 59;
+    if !valid || hour > 24 || (hour == 24 && (minute, second, ms) != (0, 0, 0)) {
+        return None;
     }
-    if zone == "Z" {
-        return Some(Some(0));
+    let days = (days_from_civil(year, month, 1) + i64::from(day) - 1) as f64;
+    Some(days * DAY_MS + f64::from(((hour * 60 + minute) * 60 + second) * 1000 + ms))
+}
+
+fn iso_offset(zone: &str) -> Option<Option<i32>> {
+    match zone {
+        "" => return Some(None),
+        "Z" | "z" => return Some(Some(0)),
+        _ => {}
     }
     let sign = match zone.as_bytes()[0] {
         b'+' => 1,
         b'-' => -1,
         _ => return None,
     };
-    let (h, m) = zone[1..].split_once(':')?;
-    let (h, m) = (digits(h, 2)?, digits(m, 2)?);
+    let rest = &zone[1..];
+    let (h, m) = match rest.split_once(':') {
+        Some((h, m)) => (digits(h, 2)?, digits(m, 2)?),
+        None => (digits(rest.get(..2)?, 2)?, digits(rest.get(2..)?, 2)?),
+    };
     (h <= 23 && m <= 59).then_some(Some(sign * (h * 60 + m) as i32))
 }
 
-fn parse_ms(iso: &str, zone: Zone) -> Option<f64> {
-    let (date, time) = match iso.find(['T', ' ']) {
-        Some(at) => (&iso[..at], Some(&iso[at + 1..])),
-        None => (iso, None),
-    };
-    let mut fields = date.split('-');
-    let year = i64::from(digits(fields.next()?, 4)?);
-    let month = fields.next().map_or(Some(1), |m| digits(m, 2))?;
-    let day = fields.next().map_or(Some(1), |d| digits(d, 2))?;
-    if fields.next().is_some() || !(1..=12).contains(&month) || day < 1 || day > days_in_month(year, month) {
-        return None;
-    }
-    let days = days_from_civil(year, month, day) as f64 * DAY_MS;
-    let Some(time) = time else { return Some(days) };
-    let split = time.find(['Z', '+', '-']).unwrap_or(time.len());
-    let offset = offset_of(&time[split..])?;
-    let (clock, fraction) = time[..split].split_once('.').map_or((&time[..split], None), |(c, f)| (c, Some(f)));
-    let mut hms = clock.split(':');
-    let hour = digits(hms.next()?, 2)?;
-    let minute = digits(hms.next()?, 2)?;
-    let second = hms.next().map_or(Some(0), |s| digits(s, 2))?;
+fn iso_clock(clock: &str) -> Option<(u32, u32, u32, u32)> {
+    let (hms, fraction) = clock.split_once('.').map_or((clock, None), |(c, f)| (c, Some(f)));
+    let mut parts = hms.split(':');
+    let hour = digits(parts.next()?, 2)?;
+    let minute = digits(parts.next()?, 2)?;
+    let second = parts.next().map_or(Some(0), |s| digits(s, 2))?;
     let ms = match fraction {
-        Some(f) if !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()) => format!("{f:0<3}")[..3].parse::<u32>().ok()?,
+        Some(f) if !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()) => format!("{f:0<3}")[..3].parse().ok()?,
         Some(_) => return None,
         None => 0,
     };
-    if hms.next().is_some() || hour > 24 || minute > 59 || second > 59 || (hour == 24 && (minute, second, ms) != (0, 0, 0)) {
+    parts.next().is_none().then_some((hour, minute, second, ms))
+}
+
+fn iso_ms(text: &str, zone: Zone) -> Option<f64> {
+    let date = text.get(..10)?;
+    let bytes = date.as_bytes();
+    if bytes[4] != b'-' || bytes[7] != b'-' {
         return None;
     }
-    let in_day = f64::from(((hour * 60 + minute) * 60 + second) * 1000 + ms);
-    let offset_min = offset.unwrap_or(zone.offset_min);
-    Some(days + in_day - f64::from(offset_min) * MINUTE_MS)
+    let (year, month, day) = (i64::from(digits(&date[..4], 4)?), digits(&date[5..7], 2)?, digits(&date[8..], 2)?);
+    let rest = &text[10..];
+    if rest.is_empty() {
+        return civil_ms(year, month, day, (0, 0, 0, 0));
+    }
+    let time = rest.strip_prefix(['T', 't', ' '])?;
+    let split = time.find(['Z', 'z', '+', '-']).unwrap_or(time.len());
+    let offset = iso_offset(&time[split..])?;
+    let local = civil_ms(year, month, day, iso_clock(&time[..split])?)?;
+    Some(local - f64::from(offset.unwrap_or(zone.offset_min)) * MINUTE_MS)
+}
+
+fn parse_ms(text: &str, zone: Zone) -> Option<f64> {
+    iso_ms(text, zone)
 }
 
 pub fn iso_string(ms: f64) -> String {
@@ -224,9 +230,67 @@ mod tests {
 
     #[test]
     fn what_is_not_a_date_reads_as_none() {
-        for bad in ["", "soon", "2026-13-01", "2026-02-30", "2026-11-09T25:00Z", "2026-11-09T12:00+9"] {
+        for bad in ["", "soon", "2026-13-01", "2026-11-09T25:00Z", "2026-11-09T12:00+9"] {
             assert_eq!(KST.parse(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn an_rfc_3339_string_reads_as_bun_date_parse_reads_it_under_seoul_time() {
+        let golden: serde_json::Value = serde_json::from_str(include_str!("fixtures/dates.json")).unwrap();
+        let cases = golden["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 965);
+        for case in cases {
+            let text = case[0].as_str().unwrap();
+            assert_eq!(KST.parse(text).map(|at| at.ms), case[1].as_f64(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_space_separated_time_keeps_its_zone_and_fraction() {
+        let ms = |t: &str| KST.parse(t).map(|at| at.ms);
+        assert_eq!(ms("2026-11-25 21:26:38Z"), ms("2026-11-25T21:26:38Z"));
+        assert_eq!(ms("2026-11-25 21:26:38+09:00"), ms("2026-11-25T12:26:38Z"));
+        assert_eq!(ms("2026-11-25 21:26:38.123Z").map(|m| m % 1000.0), Some(123.0));
+    }
+
+    #[test]
+    fn anything_outside_rfc_3339_is_refused() {
+        for text in [
+            "",
+            "now",
+            "26-11-25",
+            "2026",
+            "2026-11",
+            "2026-11-25 21",
+            "2026-11-25T21",
+            "2026-1-5",
+            "2026/11/25",
+            "12/25/2026",
+            "Nov 25 2026",
+            "Tue, 25 Nov 2026 21:26:38 GMT",
+            "+002026-11-25T00:00:00Z",
+            "2026-13-01",
+            "2026-11-32",
+            "2026-11-25T25:00:00Z",
+            "2026-11-25T21:60:00Z",
+            "2026-11-25T21:26:38+09",
+            "2026-11-25T21:26:38 GMT",
+            "2026-11-25T21:26:38,5Z",
+            "2026-11-25T21:26:38.Z",
+            "  2026-11-25  ",
+        ] {
+            assert_eq!(KST.parse(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_date_only_value_rolls_as_the_js_date_constructor_does() {
+        let day = |v: &str| KST.day_of(v).map(|d| (d.year, d.month, d.day));
+        assert_eq!(day("2026-00-10"), Some((2025, 12, 10)));
+        assert_eq!(day("2026-02-30"), Some((2026, 3, 2)));
+        assert_eq!(day("0001-01-01"), Some((1901, 1, 1)));
+        assert_eq!(day("2026-1-4"), None);
     }
 
     #[test]

@@ -1,3 +1,4 @@
+use crate::domain::text::is_js_space;
 use std::collections::HashSet;
 
 pub const REVIEW_TITLE: &str = "Push 프로필";
@@ -51,10 +52,6 @@ pub struct ReviewRowView {
     pub text: String,
     pub pull: bool,
     pub label: String,
-}
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
 }
 
 fn skip_ws(s: &str) -> &str {

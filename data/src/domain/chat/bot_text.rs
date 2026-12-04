@@ -1,4 +1,5 @@
 use super::table_columns::column_percents;
+use crate::domain::text::{is_js_space, js_trim};
 use crate::domain::text::{keep_hangul_words, keep_parts_whole};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -43,14 +44,6 @@ pub struct Block {
 }
 
 const MINOR_HEADING_FROM: usize = 3;
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
-}
-
-fn js_trim(s: &str) -> &str {
-    s.trim_matches(is_js_space)
-}
 
 fn is_line_end(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')

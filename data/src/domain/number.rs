@@ -1,3 +1,5 @@
+use crate::domain::text::is_js_space;
+
 pub fn js_round(x: f64) -> f64 {
     let floor = x.floor();
     if x - floor >= 0.5 {
@@ -43,10 +45,6 @@ pub fn json_number(n: f64) -> serde_json::Value {
     } else {
         serde_json::Value::from(n)
     }
-}
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
 }
 
 pub fn js_number(text: &str) -> f64 {

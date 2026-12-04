@@ -1,3 +1,5 @@
+use crate::domain::push_be::{PUSH_BE_PRODUCTION, PUSH_BE_STAGING};
+
 pub const ROOT_ID: &str = "root";
 pub const MODEL_SELECTED: &str = "/selected";
 pub const SUBMIT_OPTION_ID: &str = "submit";
@@ -13,7 +15,7 @@ pub const MINUS_SIGN: &str = "−";
 pub const MISSING_PREFIX: &str = "부족한 키워드";
 pub const FIT_EXAMPLES: [(&str, f64); 3] = [("기술 스택", 8.0), ("경력", 6.5), ("도메인", 5.0)];
 pub const UNKNOWN_ICON: &str = "questionmark.circle";
-pub const MEDIA_ORIGINS: [&str; 2] = ["https://push-be.youngjoon568.workers.dev", "https://push-be-staging.youngjoon568.workers.dev"];
+pub const MEDIA_ORIGINS: [&str; 2] = [PUSH_BE_PRODUCTION, PUSH_BE_STAGING];
 pub const LOCAL_NAMES: [&str; 6] = ["open_review", "share", "result_action", "open_plan", "change", "open_posting"];
 pub const JUSTIFY: [&str; 7] = ["start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly", "stretch"];
 pub const ALIGN: [&str; 4] = ["start", "center", "end", "stretch"];

@@ -14,6 +14,7 @@ pub mod materials;
 pub mod names;
 pub mod number;
 pub mod phone;
+pub mod push_be;
 pub mod routing;
 pub mod session;
 pub mod settings;

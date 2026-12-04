@@ -1,12 +1,9 @@
 use super::jamo::{choseong, disassemble, qwerty_to_hangul};
+use crate::domain::text::is_js_space;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Match {
     pub rank: u8,
-}
-
-fn is_js_space(c: char) -> bool {
-    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
 }
 
 fn normalize(value: &str) -> String {
