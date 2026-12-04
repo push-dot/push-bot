@@ -5,17 +5,13 @@
     "setup": "bun run xtask setup",
     "preinstall": "[ -d .exact/checkout/packages/clipboard ] || { echo 'The Exact checkout is missing, and package.json links @exact/clipboard from it. Run `bun run setup` (checkout, then bun install) instead of a bare `bun install`.' >&2; exit 1; }",
     "types": "bun run xtask exact contract types app.contract -o app.contract.d.ts",
-    "typecheck": "bun scripts/typecheck.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "test": "bun test",
     "xtask": "PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:$PATH\" cargo run -q --manifest-path .xtask/Cargo.toml --",
     "test:rust": "bun run xtask test",
-    "check": "bun run types && bun run typecheck && bun run lint && bun run xtask lint && bun run xtask ts-zero && bun run test && bun run test:rust",
+    "check": "bun run types && bun run lint && bun run xtask lint && bun run xtask ts-zero --strict && bun run test:rust",
     "tokens:sync": "bun run xtask sync tokens",
-    "parity": "bun scripts/parity/run.ts",
     "test:web": "bun run xtask exact test web app.test.contract screens/*/*.test.contract components/*/*.test.contract",
-    "test:preview": "PUSH_BOT_RUST_PREVIEW=1 bun run xtask exact test web screens/auth/auth.test.contract screens/bots/*.test.contract screens/me/me.test.contract screens/me/settings-refresh.test.contract screens/materials/materials.test.contract screens/materials/docs.test.contract screens/applications/applications.test.contract screens/applications/pull-refresh.test.contract components/a2ui/fixtures.test.contract",
     "types:check": "bun run xtask exact contract types --check app.contract"
   },
   "devDependencies": {
@@ -25,7 +21,6 @@
   },
   "dependencies": {
     "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
-    "es-hangul": "2.4.0",
     "@exact/purchases": "file:.exact/checkout/packages/purchases",
     "@exact/push": "file:.exact/checkout/packages/push"
   }

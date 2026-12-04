@@ -2,7 +2,7 @@ use exact_runner::{Answer, DataSource, Dispatch, Outcome, Request, Store, Target
 use serde_json::{json, Value as Json};
 
 use crate::testing::{reply, store};
-use crate::{PushBot, PREVIEW_SOURCES};
+use crate::{PushBot, RUST_SOURCES};
 
 const NOW: f64 = 1_000_000.0;
 
@@ -45,7 +45,7 @@ fn the_preview_lists_the_terms_and_every_source_moved_so_far() {
     expected.extend(crate::files::SOURCES);
     expected.extend(crate::a2ui::SOURCES);
     expected.extend(crate::chat::SOURCES);
-    assert_eq!(PREVIEW_SOURCES, expected.as_slice());
+    assert_eq!(RUST_SOURCES, expected.as_slice());
 }
 
 #[test]

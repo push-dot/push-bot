@@ -28,9 +28,7 @@ use crate::infra::expo::Expo;
 use crate::infra::http::{base_url, API_ORIGIN};
 use crate::infra::runtime::Runtime;
 
-#[cfg(not(push_bot_preview))]
-pub const RUST_SOURCES: &[&str] = &["termsDocument"];
-pub const PREVIEW_SOURCES: &[&str] = &[
+pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
     "access",
     "sendCode",
@@ -148,8 +146,6 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "profileChanges",
     "undoProfileChange",
 ];
-#[cfg(push_bot_preview)]
-pub const RUST_SOURCES: &[&str] = PREVIEW_SOURCES;
 
 pub struct PushBot(Runtime, Native);
 
