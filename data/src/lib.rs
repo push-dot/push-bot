@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod contract;
 pub mod domain;
 pub mod infra;
 pub mod terms;

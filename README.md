@@ -40,12 +40,15 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 
 | Rust 모듈 | 하는 일 | 모르는 것 |
 |---|---|---|
-| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 에러 분류 `errors.rs`, 세션 읽기·만료 `session.rs`, 입장 `access.rs`·`bot_access.rs`·`consent.rs`, 전화 인증 에러 `phone.rs`, 링크 `routing.rs` | `infra`, Exact 요청 |
+| `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 에러 분류 `errors.rs`, 세션 읽기·만료 `session.rs`, 입장 `access.rs`·`bot_access.rs`·`consent.rs`, 전화 인증 에러 `phone.rs`, 링크 `routing.rs` | `infra`, Exact 요청 |
+| `contract/` | push-be 계약 타입(`data/api/contract` 의 Rust 판). domain 과 기능 모듈이 함께 읽어요 | domain 규칙, I/O |
 | `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환, 401이면 갱신 요청 후 한 번 재시도), `envelope.rs` `{data}` 꺼내기, `secret.rs` secret.keep(세션은 로그인·로그아웃마다 세대가 바뀌고, Keychain 이 아직 잠겨 있으면 로그아웃과 구분해 `read` 가 에러를 내요), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
 | `auth/` | 로그인·입장·로그아웃·푸시 기기. `refresher.rs` 토큰 갱신(세대, 단일 비행, 로그아웃 동결), `entry.rs`·`push_devices.rs` 흐름. 흐름마다 `Flow` 상태 기계이고 `task.rs` 의 `Task` 가 요청·갱신 합류·대기를 맡아요. 대기(`Want::Hold`)는 Exact 에 `Dispatch::Held` 로 넘겨 ordered lane 을 차지하지 않게 해요(`auth/world.rs` 의 lane 모델 테스트) | 화면 |
 | `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`) | 다른 기능 |
 
 - `data/build.rs` 가 `app.contract` 의 shape 를 Rust 구조체(`contract::build_rust`)로, 계획에 있는 네이티브 모듈 호출을 Rust 함수(`contract::build_module_rust`)로 만들어요. Rust 에서만 부르는 모듈은 `app.json` 의 `rust.data.packages` 에 적어야 런타임이 받아 줘요. 적지 않으면 호출마다 `NotSupportedError` 예요(`data/tests/native.rs` 가 두 경우를 다 확인해요).
+- 날짜: Rust data 에는 시간대가 없어서(`Store` 는 epoch 만 줘요) `domain/time.rs` 의 `Zone { offset_min }` 을 받아 ISO 시각과 날짜를 JS `Date` 처럼 읽어요(날짜만 있는 값은 그 Zone 의 하루, 시각에 `Z`·오프셋이 없으면 그 Zone 의 시각). `Local` 이 자기 Zone 을 들고 다녀요. 어느 offset 을 쓸지는 소스를 옮기는 PR 에서 정해요.
+- 정규식 crate 는 쓰지 않아요. TS 정규식은 손으로 옮기고 경계마다 테스트를 하나 둬요. TS 와 결과를 맞춘 골든 픽스처는 `data/src/domain/fixtures/` 에 있어요: `es_hangul.json`(es-hangul 2.4.0 으로 돌린 `matchHangul` 순위, 텍스트 18 × 쿼리 329), `graphemes.json`(`Intl.Segmenter` 의 글자 경계. U+2060 이 글자 안에 들어가지 않는지 봐요).
 - 파일명은 snake_case, 주석은 쓰지 않아요. 테스트는 같은 파일의 `#[cfg(test)] mod tests`, Exact 런타임까지 도는 테스트는 `data/tests/`, 가짜 `Store` 는 `data/src/testing.rs` 의 `store(&[(이름, 값)])` 예요.
 - 서버 주소: `data/build.rs` 가 빌드할 때 `PUSH_BOT_API_ORIGIN` 을 환경, `.env.local`, `.env` 순서로 찾아 `infra/http.rs` 의 `API_ORIGIN` 에 넣어요. 없으면 개발 빌드는 staging, `EXACT_UPDATE_TRUST=production` 빌드(출시)는 빌드가 멈춰요. `https://host` 꼴이 아니어도 멈춰요. Rust 쪽 grant `net.fetch <origin>` 도 이 값으로 만들어요(`PushBot::grants`). `--release`·`deploy` 같은 출시 명령은 지금처럼 `scripts/exact.ts` 가 먼저 막아요.
 - 운영자 정보(사업자·개인)는 `components/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제가 같은 파일을 읽어요.
@@ -77,7 +80,9 @@ domain/                 순수 TS + *.test.ts
 data/
   Cargo.toml, build.rs  Rust data crate push-bot-data (workspace ../.exact/shells). app.json rust.data 가 이 crate 의 PushBot 을 가리켜요
   src/lib.rs            PushBot(DataSource), RUST_SOURCES: Rust 가 답하는 소스 목록
-  src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), errors.rs, session.rs
+  src/contract/         push-be 계약 타입(Material, BotRef 등)
+  src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), hangul/(한글 검색),
+                        time.rs(Zone·Local), number.rs(Math.round·toFixed·Number), materials/, applications/, fixtures/(골든 픽스처), errors.rs, session.rs
   src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도), envelope.rs, secret.rs, origin.rs, native.rs(모듈 바인딩)
   src/auth/             로그인·세션 흐름(refresher, entry, push_devices, task), world.rs 는 테스트용 스케줄러
   src/terms/            termsDocument 소스
