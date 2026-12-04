@@ -24,7 +24,10 @@ fn main() -> ExitCode {
             let late = lint::late_children::run(&root());
             let settle = lint::settle::run(&root());
             let comments = lint::comments::run(&root());
-            if [late, settle, comments].iter().all(|c| *c == ExitCode::SUCCESS) {
+            if [late, settle, comments]
+                .iter()
+                .all(|c| *c == ExitCode::SUCCESS)
+            {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
