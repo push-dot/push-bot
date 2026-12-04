@@ -1,0 +1,18 @@
+data/Cargo.toml src/Cargo.toml
+data/build.rs src/build.rs
+data/rustfmt.toml src/rustfmt.toml
+data/src src
+data/tests src/tests
+theme/tokens.contract src/theme/tokens.contract
+app.forma src/theme/app.forma
+components/chevron.contract src/shared/components/chevron.contract
+components/empty-area.contract src/shared/components/empty_area.contract
+components/mascot.contract src/shared/components/mascot.contract
+components/text.contract src/shared/components/text.contract
+components/toast.contract src/shared/components/toast.contract
+edit	src/Cargo.toml	name = "push_bot_data"\n	name = "push_bot_data"\npath = "lib.rs"\n
+edit	.xtask/src/test.rs	root.join("data")	root.join("src")
+edit	.xtask/src/a2ui_gen.rs	root.join("data")	root.join("src")
+edit	.xtask/src/ts_zero.rs	    "data/",	    "src/",
+edit	.xtask/src/ts_zero.rs	file.starts_with("data/")	file.starts_with("src/")
+edit	app.json	  "display": "standalone",\n	  "display": "standalone",\n  "forma": "src/theme/app.forma",\n
