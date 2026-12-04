@@ -1,3 +1,4 @@
+pub mod a2ui;
 pub mod app;
 pub mod applications;
 pub mod auth;
@@ -105,6 +106,9 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "moreApplications",
     "saveFile",
     "uploadFile",
+    "a2uiView",
+    "a2uiPreviewFrame",
+    "a2uiPreviewAnswered",
 ];
 #[cfg(push_bot_preview)]
 pub const RUST_SOURCES: &[&str] = PREVIEW_SOURCES;
@@ -170,7 +174,7 @@ impl DataSource for PushBot {
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
         match source {
             "termsDocument" => Ok(terms::terms_document(args)),
-            _ => Err(DataError::UnknownSource(source.into())),
+            _ => a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
         }
     }
 

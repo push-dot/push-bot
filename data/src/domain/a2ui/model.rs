@@ -53,7 +53,7 @@ fn write_at(target: Option<&Json>, tokens: &[String], value: Option<&Json>) -> O
     };
     match write_at(record.get(token), rest, value) {
         Some(next) => record.insert(token.clone(), next),
-        None => record.remove(token),
+        None => record.shift_remove(token),
     };
     Some(Json::Object(record))
 }
