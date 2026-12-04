@@ -10,6 +10,24 @@ use crate::testing::{fixture_arg, fixture_route, normal, shape_json, source_resu
 const FIXTURE: &str = include_str!("fixtures/parity.json");
 const NOW: f64 = 1_796_266_800_000.0;
 
+fn event(e: &Json) -> exact_runner::Outcome {
+    match (e["type"].as_str(), e["kind"].as_str()) {
+        (Some("message"), _) => exact_runner::Outcome::Message(exact_runner::Message {
+            event: "message".into(),
+            data: e["data"].as_str().unwrap_or_default().into(),
+            ..exact_runner::Message::default()
+        }),
+        (_, Some("Response")) => {
+            let body = e["data"].as_str().map(|d| serde_json::from_str(d).unwrap_or_default()).unwrap_or(Json::Null);
+            crate::testing::reply(e["status"].as_u64().unwrap_or_default() as u16, body)
+        }
+        _ => exact_runner::Outcome::Failed {
+            kind: exact_runner::FailureKind::Network,
+            message: e["message"].as_str().unwrap_or_default().into(),
+        },
+    }
+}
+
 fn arg(value: &Json) -> Value {
     match value {
         Json::Array(items) if items.iter().all(Json::is_string) => Value::list(items.iter().map(fixture_arg).collect()),
@@ -30,7 +48,7 @@ fn arg(value: &Json) -> Value {
 }
 
 #[test]
-fn every_simple_chat_source_answers_and_asks_as_the_typescript_one_did() {
+fn every_chat_source_answers_and_asks_as_the_typescript_one_did() {
     let scenarios: Vec<Json> = serde_json::from_str(FIXTURE).unwrap();
     for scenario in scenarios {
         let name = scenario["name"].as_str().unwrap();
@@ -46,6 +64,7 @@ fn every_simple_chat_source_answers_and_asks_as_the_typescript_one_did() {
             world.native = Box::new(move |_| Some(crate::testing::reply(200, json!(text))));
         }
         let mut answers = vec![];
+        let mut stream = None;
         for call in scenario["calls"].as_array().unwrap() {
             let source = call["source"].as_str().unwrap();
             if source == "@clearSession" {
@@ -56,13 +75,33 @@ fn every_simple_chat_source_answers_and_asks_as_the_typescript_one_did() {
                 world.now += call["args"][0].as_f64().unwrap_or_default();
                 continue;
             }
+            if source == "@push" {
+                let id = stream.expect("a stream is open");
+                world.deliver(id, event(&call["args"][0]));
+                world.settle();
+                let reply = world
+                    .done
+                    .get(&id)
+                    .or_else(|| world.emitted.get(&id).and_then(|e| e.last()))
+                    .expect("the stream answered")
+                    .clone();
+                answers.push(shape_json("ChatView", &shape(reply).expect("a view")));
+                continue;
+            }
             let args: Vec<Value> = call["args"].as_array().unwrap().iter().map(arg).collect();
             let answer = match start(&mut world.app, &mut world.store, source, &args).expect("a chat source") {
                 Ok(Start::Now(value)) => Ok(value),
                 Ok(Start::Flow(flow)) => {
                     let id = world.spawn_boxed(flow);
                     world.settle();
-                    shape(world.done.remove(&id).expect("the flow finished"))
+                    match world.done.remove(&id) {
+                        Some(reply) => shape(reply),
+                        None => {
+                            stream = Some(id);
+                            answers.push(json!({ "pending": true }));
+                            continue;
+                        }
+                    }
                 }
                 Err(error) => Err(error),
             };

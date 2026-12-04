@@ -5,7 +5,7 @@ use super::session::{refs_of, Outgoing, Pick};
 use super::thread::{Clear, Grant, PageBack, Paged, Stop, Thread};
 use crate::app::App;
 use crate::infra::flow::Flow;
-use crate::infra::runtime::{now, Start};
+use crate::infra::runtime::Start;
 use crate::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
 
@@ -23,8 +23,26 @@ fn flow(f: impl Flow + 'static) -> Started {
     Some(Ok(Start::Flow(Box::new(f))))
 }
 
-fn view(app: &mut App, bot: &str, at: f64) -> Started {
-    Some(Ok(Start::Now(app.chat().sessions.of(bot).view(at, "").to_value())))
+struct Change {
+    bot: String,
+    change: Option<Box<dyn FnOnce(&mut App, &str, f64)>>,
+}
+
+impl Flow for Change {
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, _got: crate::infra::flow::Got) -> crate::infra::flow::Next {
+        if let Some(change) = self.change.take() {
+            change(app, &self.bot, now);
+        }
+        let view = app.chat().sessions.of(&self.bot).view(now, "");
+        crate::infra::flow::Next::Done(crate::infra::flow::Reply::Answer(Ok(view.to_value())))
+    }
+}
+
+fn now_flow(bot: String, change: impl FnOnce(&mut App, &str, f64) + 'static) -> Started {
+    flow(Change {
+        bot,
+        change: Some(Box::new(change)),
+    })
 }
 
 pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, String)>) -> Outgoing {
@@ -51,13 +69,14 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
 
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Started {
     let bot = text(args, 0);
-    let at = now(store);
     match source {
         "chatThread" => flow(Thread::new(&bot, number(args, 1))),
         "chatSend" => {
-            let body = outgoing(app, &bot, &text(args, 1), None);
-            app.chat().sessions.of(&bot).send(body, at);
-            view(app, &bot, at)
+            let text = text(args, 1);
+            now_flow(bot, move |app, bot, at| {
+                let body = outgoing(app, bot, &text, None);
+                app.chat().sessions.of(bot).send(body, at);
+            })
         }
         "chatAnswer" => {
             let pick = Pick {
@@ -65,18 +84,20 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 option_id: text(args, 2),
                 option_ids: args.get(3).and_then(Vec::<String>::from_value).unwrap_or_default(),
             };
-            app.chat().sessions.of(&bot).answer(pick, at);
-            view(app, &bot, at)
+            now_flow(bot, move |app, bot, at| app.chat().sessions.of(bot).answer(pick, at))
         }
         "chatCardEdit" => {
-            let edits = args.get(2).and_then(Vec::<shapes::A2uiEdit>::from_value).unwrap_or_default();
-            app.chat().sessions.of(&bot).edit(&text(args, 1), edits.iter().map(edit_of).collect());
-            view(app, &bot, at)
+            let edits: Vec<_> = args
+                .get(2)
+                .and_then(Vec::<shapes::A2uiEdit>::from_value)
+                .unwrap_or_default()
+                .iter()
+                .map(edit_of)
+                .collect();
+            let surface = text(args, 1);
+            now_flow(bot, move |app, bot, _| app.chat().sessions.of(bot).edit(&surface, edits))
         }
-        "chatFlush" => {
-            app.chat().sessions.of(&bot).flush(at);
-            view(app, &bot, at)
-        }
+        "chatFlush" => now_flow(bot, |app, bot, at| app.chat().sessions.of(bot).flush(at)),
         "chatStop" => flow(Stop::new(&bot)),
         "chatClear" => flow(Clear::new(&bot)),
         "chatGrant" => flow(Grant::new(&bot)),

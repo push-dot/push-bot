@@ -5,7 +5,7 @@ import { createDocsApi } from '../../data/api/docs'
 import { changeState, undoChange } from '../../data/api/profile-changes'
 import { createQuickStartApi } from '../../data/api/quick-start'
 import { attachmentStage, draftInbox } from '../../data/attachments'
-import { createChatSessions } from '../../data/chat-session'
+import { createChatSessions, type StreamFetch } from '../../data/chat-session'
 import { createCopiedLinks } from '../../data/clipboard'
 import { postingLinks } from '../../data/links'
 import { createQuickStarts, loadMentionGroups } from '../../data/quick-start'
@@ -37,9 +37,10 @@ export type ChatDeps = {
   now: () => number
   readClipboard: () => Promise<string>
   upload: (store: Store, fs: UploadFs, file: Picked) => Promise<string>
+  streamFetch: StreamFetch
 }
 
-export const createChatSources = ({ servicesOf, now, readClipboard, upload }: ChatDeps) => {
+export const createChatSources = ({ servicesOf, now, readClipboard, upload, streamFetch }: ChatDeps) => {
   let chats: ReturnType<typeof createChatSessions> | null = null
 
   // The lines the review sheet shows, per bot: the chat puts them here and opens /bots/:botId/review (fo-mobile useReviewPage).
@@ -55,7 +56,7 @@ export const createChatSources = ({ servicesOf, now, readClipboard, upload }: Ch
       const created = createChatSessions({
         api,
         stage: attachmentStage,
-        fetch: (url, init) => fetch(url, init),
+        fetch: streamFetch,
         now,
         upload: (fs, file) => upload(store, fs, file),
       })
