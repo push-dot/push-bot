@@ -1,4 +1,6 @@
 mod overlay;
+#[cfg(test)]
+mod parity;
 mod purchases;
 mod read;
 mod sources;
