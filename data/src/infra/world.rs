@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 use super::flow::{Flow, Reply};
 use super::task::{Task, Want};
-use super::Auth;
+use crate::app::App;
 use crate::testing::{body_of, store};
 
 pub const BASE: &str = "https://api.test/api/v1";
@@ -38,7 +38,7 @@ pub struct Call {
 }
 
 pub struct World {
-    pub auth: Auth,
+    pub app: App,
     pub store: Store,
     pub files: BTreeMap<String, ()>,
     pub calls: Vec<Call>,
@@ -64,7 +64,7 @@ impl World {
         let kept: Vec<(&str, &str)> = secrets.iter().map(|(n, v)| (*n, v.as_str())).collect();
         let mut keys = 0;
         World {
-            auth: Auth::new(BASE, move || {
+            app: App::new(BASE, move || {
                 keys += 1;
                 format!("key-{keys}")
             }),
@@ -89,7 +89,7 @@ impl World {
     pub fn spawn(&mut self, flow: impl Flow + 'static) -> u64 {
         let id = self.tasks.len() as u64;
         self.tasks.push(Some(Task::new(id, flow)));
-        self.with(id, |task, auth, store, now| task.start(auth, store, now));
+        self.with(id, |task, app, store, now| task.start(app, store, now));
         id
     }
 
@@ -111,9 +111,9 @@ impl World {
         }
     }
 
-    fn with(&mut self, id: u64, call: impl FnOnce(&mut Task, &mut Auth, &mut Store, f64) -> Want) {
+    fn with(&mut self, id: u64, call: impl FnOnce(&mut Task, &mut App, &mut Store, f64) -> Want) {
         if let Some(mut task) = self.tasks[id as usize].take() {
-            let want = call(&mut task, &mut self.auth, &mut self.store, self.now);
+            let want = call(&mut task, &mut self.app, &mut self.store, self.now);
             if self.lane == Lane::HoldsInLane && task.holding() && !self.sent.iter().any(|(t, w, _)| *t == id && matches!(w, Work::Hold)) {
                 self.sent.push((id, Work::Hold, None));
             }
@@ -145,7 +145,7 @@ impl World {
 
     pub fn abandon(&mut self, id: u64) {
         if let Some(mut task) = self.tasks[id as usize].take() {
-            for waiter in task.cancel(&mut self.auth) {
+            for waiter in task.cancel(&mut self.app) {
                 self.release(waiter, false);
             }
         }
@@ -210,19 +210,19 @@ impl World {
                 None => {}
                 Some(Err(token)) => {
                     self.sent.remove(i);
-                    self.with(id, |task, auth, store, now| task.token(auth, store, now, token));
+                    self.with(id, |task, app, store, now| task.token(app, store, now, token));
                     return true;
                 }
                 Some(Ok(_)) if matches!(work, Work::Again) => {
                     self.sent.remove(i);
-                    self.with(id, |task, auth, store, now| task.again(auth, store, now));
+                    self.with(id, |task, app, store, now| task.again(app, store, now));
                     return true;
                 }
                 Some(Ok(outcome)) => {
                     self.sent.remove(i);
                     let mut others = crate::auth::refresher::Landed::default();
-                    self.with(id, |task, auth, store, now| {
-                        let (want, landed) = task.landed(auth, store, now, outcome);
+                    self.with(id, |task, app, store, now| {
+                        let (want, landed) = task.landed(app, store, now, outcome);
                         others = landed;
                         want
                     });
@@ -235,7 +235,7 @@ impl World {
         }
         let mut queued = false;
         for id in 0..self.tasks.len() as u64 {
-            let ready = self.tasks[id as usize].as_ref().is_some_and(|t| t.ready(&self.auth, self.now));
+            let ready = self.tasks[id as usize].as_ref().is_some_and(|t| t.ready(&self.app, self.now));
             if ready && !self.sent.iter().any(|(t, w, _)| *t == id && matches!(w, Work::Again)) {
                 self.sent.push((id, Work::Again, None));
                 queued = true;

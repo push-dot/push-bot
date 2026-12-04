@@ -2,9 +2,9 @@ use exact_runner::Store;
 use serde_json::{json, Value};
 
 use super::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
-use super::flow::{api, data_of, Flow, Got, Need, Next, PhoneReply, Reply};
 use super::push_devices::Release;
 use super::Auth;
+use crate::app::App;
 use crate::domain::access::{access_of, needs_consent, needs_phone, Access, AccessKind};
 use crate::domain::bot_access::{status_of, BotAccessStatus};
 use crate::domain::consent::needs_terms;
@@ -14,6 +14,7 @@ use crate::domain::phone::{map_phone_auth_error, phone_failure_line, PhoneAuthFa
 use crate::domain::routing::{link_destination, link_path, Destination};
 use crate::domain::session::session_of;
 use crate::infra::constants::INVITE_SECRET;
+use crate::infra::flow::{api, data_of, Flow, Got, Need, Next, PhoneReply, Reply};
 use crate::infra::http::Method;
 use crate::infra::secret::{kept, Sessions};
 
@@ -114,7 +115,8 @@ impl AccessFlow {
 }
 
 impl Flow for AccessFlow {
-    fn step(&mut self, auth: &mut Auth, store: &mut Store, now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let auth = &mut app.auth;
         if self.0 == AccessStep::Start {
             let (Ok(session), Ok(_)) = (Sessions::read(store), store.read(INVITE_SECRET)) else {
                 return Next::Need(Need::Retry);
@@ -170,7 +172,7 @@ impl Flow for AccessFlow {
 pub struct SendCode(pub String);
 
 impl Flow for SendCode {
-    fn step(&mut self, _auth: &mut Auth, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
             Got::Start => api(Method::Post, "auth/phone/send", Some(json!({ "phone": self.0 }))),
             got => Next::Done(Reply::Phone(match data_of(got) {
@@ -187,7 +189,8 @@ pub struct VerifyCode {
 }
 
 impl Flow for VerifyCode {
-    fn step(&mut self, auth: &mut Auth, store: &mut Store, now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let auth = &mut app.auth;
         if got == Got::Start {
             return api(Method::Post, "auth/phone/verify", Some(json!({ "phone": self.phone, "code": self.code })));
         }
@@ -204,7 +207,7 @@ impl Flow for VerifyCode {
 pub struct AgreeTerms(pub bool);
 
 impl Flow for AgreeTerms {
-    fn step(&mut self, _auth: &mut Auth, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
             Got::Start => api(
                 Method::Put,
@@ -230,7 +233,7 @@ impl Flow for AgreeTerms {
 pub struct GrantReference(Option<Result<Option<Value>, ApiFailure>>);
 
 impl Flow for GrantReference {
-    fn step(&mut self, _auth: &mut Auth, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match (&self.0, got) {
             (None, Got::Start) => api(Method::Put, "me/consents", Some(json!({ "referenceData": true }))),
             (None, got) => match data_of(got) {
@@ -345,13 +348,14 @@ impl SignOut {
 }
 
 impl Flow for SignOut {
-    fn cancel(&mut self, auth: &mut Auth) {
+    fn cancel(&mut self, app: &mut App) {
+        let auth = &mut app.auth;
         if matches!(self.0, SignOutStep::Freezing | SignOutStep::Releasing(_) | SignOutStep::LoggingOut) {
             auth.refresher.thaw(&auth.sessions);
         }
     }
 
-    fn step(&mut self, auth: &mut Auth, store: &mut Store, now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         match (std::mem::take(&mut self.0), got) {
             (SignOutStep::Start, _) => {
                 self.0 = SignOutStep::Freezing;
@@ -359,19 +363,19 @@ impl Flow for SignOut {
             }
             (SignOutStep::Freezing, _) => {
                 let mut release = Release::default();
-                let next = release.step(auth, store, now, Got::Start);
+                let next = release.step(app, store, now, Got::Start);
                 self.0 = SignOutStep::Releasing(release);
                 next
             }
-            (SignOutStep::Releasing(mut release), got) => match release.step(auth, store, now, got) {
-                Next::Done(Reply::Released(token)) => self.log_out(auth, store, token),
-                Next::Done(_) => self.log_out(auth, store, None),
+            (SignOutStep::Releasing(mut release), got) => match release.step(app, store, now, got) {
+                Next::Done(Reply::Released(token)) => self.log_out(&mut app.auth, store, token),
+                Next::Done(_) => self.log_out(&mut app.auth, store, None),
                 need => {
                     self.0 = SignOutStep::Releasing(release);
                     need
                 }
             },
-            (SignOutStep::LoggingOut, _) => self.clear(auth, store),
+            (SignOutStep::LoggingOut, _) => self.clear(&mut app.auth, store),
             (SignOutStep::Clearing(mut clearing), got) => match clearing.step(got) {
                 Some(need) => {
                     self.0 = SignOutStep::Clearing(clearing);
@@ -387,7 +391,8 @@ impl Flow for SignOut {
 pub struct AccountDeleted(Option<ClearShared>);
 
 impl Flow for AccountDeleted {
-    fn step(&mut self, auth: &mut Auth, store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+        let auth = &mut app.auth;
         if self.0.is_none() {
             forget(auth, store);
         }

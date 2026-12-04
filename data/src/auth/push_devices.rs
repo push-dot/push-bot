@@ -4,10 +4,11 @@ use exact_runner::Store;
 use serde_json::{json, Value};
 
 use super::constants::PUSH_APP;
-use super::flow::{api, data_of, Flow, Got, Need, Next, Reply};
 use super::Auth;
+use crate::app::App;
 use crate::domain::errors::network_failure;
 use crate::infra::constants::{NETWORK_ERROR_MESSAGE, PUSH_TOKEN_SECRET};
+use crate::infra::flow::{api, data_of, Flow, Got, Need, Next, Reply};
 use crate::infra::http::Method;
 use crate::infra::secret::kept;
 
@@ -119,11 +120,13 @@ impl Register {
 }
 
 impl Flow for Register {
-    fn cancel(&mut self, auth: &mut Auth) {
+    fn cancel(&mut self, app: &mut App) {
+        let auth = &mut app.auth;
         auth.push.queue.retain(|id| *id != self.id);
     }
 
-    fn step(&mut self, auth: &mut Auth, store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+        let auth = &mut app.auth;
         let current = |auth: &Auth, own: u64| auth.push.sign_in == own;
         match (&self.step, got) {
             (RegisterStep::Start, _) => {
@@ -179,7 +182,8 @@ pub struct Release {
 }
 
 impl Flow for Release {
-    fn step(&mut self, auth: &mut Auth, store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+        let auth = &mut app.auth;
         match (self.started, &self.token, got) {
             (false, _, _) => {
                 self.started = true;

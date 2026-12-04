@@ -43,8 +43,8 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 | `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/`, 한글 검색 `hangul/`(es-hangul 없이), 날짜 `time.rs`, JS 숫자 규칙 `number.rs`, 자료함 `materials/`, 지원함 `applications/`, 서류 보기 `docs/`, 파일 올리기·공유 `files/`, 설정 문구 `settings/`, 파일 이름 규칙 `names.rs`, Bot 카드 `a2ui/`(프레임 파싱·답·로컬 동작·뷰), 대화 `chat/`(스트림 프레임, reducer, 이어받기, 기록 복원, 답 글 나누기, 찾기 표시, 리뷰 시트, thread 뷰), Bot 목록·만들기·프로필·먼저 보여 주기·오류·예약·알림 `bots/`, 나 화면 `me/`, 결제 `billing/`, 빠른 시작 `quick_start/` | `infra`, Exact 요청 |
 | `contract/` | push-be 계약 타입(`data/api/contract` 의 Rust 판). domain 과 기능 모듈이 함께 읽어요 | domain 규칙, I/O |
 | `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` API 호출 상태 기계 `Exchange`(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, 에러 변환은 `domain/errors.rs`, 401이면 갱신 요청 후 한 번 재시도, 세션 읽기·만료는 `domain/session.rs`), `envelope.rs` `{data}` 꺼내기, `secret.rs` secret.keep(세션은 로그인·로그아웃마다 세대가 바뀌고, Keychain 이 아직 잠겨 있으면 로그아웃과 구분해 `read` 가 에러를 내요), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
-| `auth/` | 로그인·입장·로그아웃·푸시 기기. 규칙은 `domain/` 의 `access.rs`·`bot_access.rs`·`consent.rs`(입장), `phone.rs`(전화 인증 에러), `routing.rs`(링크). `refresher.rs` 토큰 갱신(세대, 단일 비행, 로그아웃 동결), `entry.rs`·`push_devices.rs` 흐름. 흐름마다 `Flow` 상태 기계이고 `task.rs` 의 `Task` 가 요청·갱신 합류·대기를 맡아요. 대기(`Want::Hold`)는 Exact 에 `Dispatch::Held` 로 넘겨 ordered lane 을 차지하지 않게 하고, 풀릴 때는 `Task::release`(Store 없이) 뒤 `Dispatch::Again` 이 ordered 순서 끝에 정착하면 `Task::again` 으로 재개해요. 토큰 갱신 교환은 `Independent` 라 ordered lane 뒤에 서지 않아요. 갱신을 띄운 task 를 버리면(`Task::cancel`) 비행을 풀고 기다리던 쪽은 401 로 끝나요(`auth/world.rs` 의 lane 모델 테스트) | 화면 |
-| `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`) | 다른 기능 |
+| `auth/` | 로그인·입장·로그아웃·푸시 기기. 규칙은 `domain/` 의 `access.rs`·`bot_access.rs`·`consent.rs`(입장), `phone.rs`(전화 인증 에러), `routing.rs`(링크). `refresher.rs` 토큰 갱신(세대, 단일 비행, 로그아웃 동결), `entry.rs`·`push_devices.rs` 흐름. 흐름마다 `infra/flow.rs` 의 `Flow` 상태 기계이고 `infra/task.rs` 의 `Task` 가 요청·갱신 합류·대기를 맡아요. 대기(`Want::Hold`)는 Exact 에 `Dispatch::Held` 로 넘겨 ordered lane 을 차지하지 않게 하고, 풀릴 때는 `Task::release`(Store 없이) 뒤 `Dispatch::Again` 이 ordered 순서 끝에 정착하면 `Task::again` 으로 재개해요. 토큰 갱신 교환은 `Independent` 라 ordered lane 뒤에 서지 않아요. 갱신을 띄운 task 를 버리면(`Task::cancel`) 비행을 풀고 기다리던 쪽은 401 로 끝나요(`infra/world.rs` 의 lane 모델 테스트) | 화면 |
+| `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`). 서버를 부르는 소스는 `infra::flow::Flow` 를 구현하고(`Reply::Answer` 로 shape 값을 돌려줘요), 기능의 메모리 상태는 `app.rs` 의 `App` 에 필드 하나로 둬요 | 다른 기능 |
 
 - `data/build.rs` 가 `app.contract` 의 shape 를 Rust 구조체(`contract::build_rust`)로, 계획에 있는 네이티브 모듈 호출을 Rust 함수(`contract::build_module_rust`)로 만들어요. Rust 에서만 부르는 모듈은 `app.json` 의 `rust.data.packages` 에 적어야 런타임이 받아 줘요. 적지 않으면 호출마다 `NotSupportedError` 예요(`data/tests/native.rs` 가 두 경우를 다 확인해요).
 - 날짜: Rust data 에는 시간대가 없어서(`Store` 는 epoch 만 줘요) `domain/time.rs` 의 `Zone { offset_min }` 을 받아 RFC 3339/ISO 8601 시각과 날짜만 읽어요: `YYYY-MM-DD`(UTC 자정), 그 뒤에 `T`·`t`·공백과 `HH:MM[:SS[.소수]]`, `Z`·`z`·`±hh:mm`·`±hhmm`(없으면 그 Zone 의 시각). 그 밖의 형식(`2026/11/25`, RFC 1123, 두 자리 연도 등)은 읽지 않아요. 이 범위에서 bun `Date.parse` 와 같은지를 `data/src/domain/fixtures/dates.json`(965건)으로 확인해요. 마감일 같은 `YYYY-MM-DD` 는 `day_of` 가 그 Zone 의 하루로 읽어요(TS `dayOf` 처럼 넘치는 월·일은 넘겨요). `Local` 이 자기 Zone 을 들고 다녀요. 어느 offset 을 쓸지는 소스를 옮기는 PR 에서 정해요.
@@ -80,13 +80,14 @@ domain/                 순수 TS + *.test.ts
 data/
   Cargo.toml, build.rs  Rust data crate push-bot-data (workspace ../.exact/shells). app.json rust.data 가 이 crate 의 PushBot 을 가리켜요
   src/lib.rs            PushBot(DataSource), RUST_SOURCES: Rust 가 답하는 소스 목록
+  src/app.rs            App: 소스들이 함께 쓰는 메모리 상태(auth, 기능별 캐시)
   src/contract/         push-be 계약 타입(Material, BotRef 등)
   src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), hangul/(한글 검색),
                         time.rs(Zone·Local), number.rs(Math.round·toFixed·Number), materials/, applications/, docs/, files/, settings/, names.rs,
                         a2ui/(Bot 카드, 테스트는 domain/a2ui/fixtures 의 JSON 을 그대로 읽어요),
                         chat/(답 500개·카드 500개 캐시는 thread_local), bots/, fixtures/(골든 픽스처)
-  src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도, domain/errors.rs·session.rs 를 읽어요), envelope.rs, secret.rs, origin.rs, native.rs(모듈 바인딩)
-  src/auth/             로그인·세션 흐름(refresher, entry, push_devices, task, 규칙은 domain/access·bot_access·consent·phone·routing), world.rs 는 테스트용 스케줄러
+  src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도, domain/errors.rs·session.rs 를 읽어요), envelope.rs, secret.rs, flow.rs·task.rs(await 흐름 상태 기계와 실행기), world.rs(테스트용 스케줄러), origin.rs, native.rs(모듈 바인딩)
+  src/auth/             로그인·세션 흐름(refresher, entry, push_devices, 규칙은 domain/access·bot_access·consent·phone·routing)
   src/terms/            termsDocument 소스
   src/testing.rs        테스트용 가짜 Store
   tests/native.rs       purchases·push·clipboard 를 Rust 에서 불러 런타임이 받아 주는지, 인자가 플랫폼까지 가는지 (tests/fixtures/native)

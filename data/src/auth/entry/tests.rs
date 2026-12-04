@@ -5,8 +5,8 @@ use exact_runner::{Outcome, Request};
 use serde_json::{json, Value};
 
 use super::*;
-use crate::auth::world::{signed_in, Lane, World, BASE};
 use crate::domain::access::Step;
+use crate::infra::world::{signed_in, Lane, World, BASE};
 use crate::testing::{header, reply};
 
 fn terms() -> Value {
@@ -332,7 +332,7 @@ fn a_waiting_person_is_re_read_only_after_the_wait_a_recheck_or_a_new_invite() {
     read_access(&mut world).unwrap();
     read_access(&mut world).unwrap();
     assert_eq!(world.calls.len(), 2);
-    recheck(&mut world.auth);
+    recheck(&mut world.app.auth);
     read_access(&mut world).unwrap();
     assert_eq!(world.calls.len(), 4);
     world.now += 29_999.0;
@@ -341,7 +341,10 @@ fn a_waiting_person_is_re_read_only_after_the_wait_a_recheck_or_a_new_invite() {
     world.now += 1.0;
     read_access(&mut world).unwrap();
     assert_eq!(world.calls.len(), 6);
-    assert_eq!(open_link(&mut world.auth, &mut world.store, "pushbot://invite/abcd1234").as_deref(), Some("/"));
+    assert_eq!(
+        open_link(&mut world.app.auth, &mut world.store, "pushbot://invite/abcd1234").as_deref(),
+        Some("/")
+    );
     read_access(&mut world).unwrap();
     assert_eq!(world.calls.len(), 9);
 }
@@ -470,7 +473,7 @@ fn granting_reference_saves_the_consent_then_lets_the_bot_read_files() {
 #[test]
 fn an_invite_link_is_kept_as_its_code_upper_cased_and_opens_bot_home_and_other_links_name_their_path() {
     let mut world = World::new(&[], router(vec![]));
-    let mut open = |link: &str| open_link(&mut world.auth, &mut world.store, link);
+    let mut open = |link: &str| open_link(&mut world.app.auth, &mut world.store, link);
     assert_eq!(open("pushbot://invite/abcd1234").as_deref(), Some("/"));
     assert_eq!(open("pushbot://bots/b1").as_deref(), Some("/bots/b1"));
     assert_eq!(open("pushbot://").as_deref(), Some("/"));

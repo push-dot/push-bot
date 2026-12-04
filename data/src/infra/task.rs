@@ -2,11 +2,11 @@ use exact_data::storage;
 use exact_runner::{Outcome, Request, Store};
 use serde_json::Value;
 
-use super::constants::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
 use super::flow::{Flow, Got, Need, Next, Reply};
-use super::refresher::{access_token, Ask, Landed};
-use super::Auth;
-use crate::infra::http::{Exchange, Step};
+use super::http::{Exchange, Step};
+use crate::app::App;
+use crate::auth::constants::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
+use crate::auth::refresher::{access_token, Ask, Landed};
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
@@ -43,23 +43,23 @@ impl Task {
         }
     }
 
-    pub fn start(&mut self, auth: &mut Auth, store: &mut Store, now: f64) -> Want {
-        self.resume(auth, store, now, Got::Start)
+    pub fn start(&mut self, app: &mut App, store: &mut Store, now: f64) -> Want {
+        self.resume(app, store, now, Got::Start)
     }
 
-    fn resume(&mut self, auth: &mut Auth, store: &mut Store, now: f64, got: Got) -> Want {
+    fn resume(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Want {
         self.wait = Wait::Idle;
-        match self.flow.step(auth, store, now, got) {
+        match self.flow.step(app, store, now, got) {
             Next::Done(reply) => Want::Done(reply),
-            Next::Need(need) => self.need(auth, store, now, need),
+            Next::Need(need) => self.need(app, store, now, need),
         }
     }
 
-    fn need(&mut self, auth: &mut Auth, store: &mut Store, now: f64, need: Need) -> Want {
+    fn need(&mut self, app: &mut App, store: &mut Store, now: f64, need: Need) -> Want {
         match need {
             Need::Api(method, path, options) => {
-                let mut exchange = Exchange::new(method, &path, options, || auth.key());
-                let request = exchange.send(&auth.base, access_token(store).as_deref());
+                let mut exchange = Exchange::new(method, &path, options, || app.auth.key());
+                let request = exchange.send(&app.auth.base, access_token(store).as_deref());
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
             }
@@ -71,12 +71,12 @@ impl Task {
                 self.wait = Wait::Expo;
                 Want::ExpoToken(subscription)
             }
-            Need::Freeze if auth.refresher.freeze(&auth.sessions, self.id) => self.resume(auth, store, now, Got::Settled),
+            Need::Freeze if app.auth.refresher.freeze(&app.auth.sessions, self.id) => self.resume(app, store, now, Got::Settled),
             hold => {
                 let wait = if hold == Need::Retry { STORE_RETRY_MS } else { SETTLE_TIMEOUT_MS };
                 self.wait = Wait::Hold(hold, now + wait);
-                if self.ready(auth, now) {
-                    self.resume(auth, store, now, Got::Settled)
+                if self.ready(app, now) {
+                    self.resume(app, store, now, Got::Settled)
                 } else {
                     Want::Hold
                 }
@@ -84,17 +84,17 @@ impl Task {
         }
     }
 
-    fn exchanged(&mut self, auth: &mut Auth, store: &mut Store, now: f64, mut exchange: Exchange, step: Step) -> Want {
+    fn exchanged(&mut self, app: &mut App, store: &mut Store, now: f64, mut exchange: Exchange, step: Step) -> Want {
         match step {
             Step::Send(request) => {
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
             }
-            Step::Done(result) => self.resume(auth, store, now, Got::Api(result)),
-            Step::Refresh(sent) => match auth.refresher.refresh(store, &auth.sessions, &auth.base, Some(&sent), self.id) {
+            Step::Done(result) => self.resume(app, store, now, Got::Api(result)),
+            Step::Refresh(sent) => match app.auth.refresher.refresh(store, &app.auth.sessions, &app.auth.base, Some(&sent), self.id) {
                 Ask::Now(renewed) => {
-                    let step = exchange.refreshed(&auth.base, renewed, access_token(store).as_deref());
-                    self.exchanged(auth, store, now, exchange, step)
+                    let step = exchange.refreshed(&app.auth.base, renewed, access_token(store).as_deref());
+                    self.exchanged(app, store, now, exchange, step)
                 }
                 Ask::Start(flight, request) => {
                     self.wait = Wait::Flight(flight, exchange);
@@ -108,22 +108,22 @@ impl Task {
         }
     }
 
-    pub fn landed(&mut self, auth: &mut Auth, store: &mut Store, now: f64, outcome: Outcome) -> (Want, Landed) {
+    pub fn landed(&mut self, app: &mut App, store: &mut Store, now: f64, outcome: Outcome) -> (Want, Landed) {
         match std::mem::replace(&mut self.wait, Wait::Idle) {
             Wait::Call(mut exchange) => {
                 let step = exchange.landed(outcome);
-                (self.exchanged(auth, store, now, exchange, step), Landed::default())
+                (self.exchanged(app, store, now, exchange, step), Landed::default())
             }
             Wait::Flight(flight, mut exchange) => {
-                let landed = auth.refresher.landed(store, &mut auth.sessions, flight, outcome, now);
-                let step = exchange.refreshed(&auth.base, landed.renewed, access_token(store).as_deref());
+                let landed = app.auth.refresher.landed(store, &mut app.auth.sessions, flight, outcome, now);
+                let step = exchange.refreshed(&app.auth.base, landed.renewed, access_token(store).as_deref());
                 let others = Landed {
                     renewed: landed.renewed,
                     waiters: landed.waiters.into_iter().filter(|w| *w != self.id).collect(),
                 };
-                (self.exchanged(auth, store, now, exchange, step), others)
+                (self.exchanged(app, store, now, exchange, step), others)
             }
-            Wait::Storage => (self.resume(auth, store, now, Got::Storage(storage::response(outcome))), Landed::default()),
+            Wait::Storage => (self.resume(app, store, now, Got::Storage(storage::response(outcome))), Landed::default()),
             wait => {
                 self.wait = wait;
                 (Want::Hold, Landed::default())
@@ -131,8 +131,8 @@ impl Task {
         }
     }
 
-    pub fn token(&mut self, auth: &mut Auth, store: &mut Store, now: f64, token: Result<String, String>) -> Want {
-        self.resume(auth, store, now, Got::Token(token))
+    pub fn token(&mut self, app: &mut App, store: &mut Store, now: f64, token: Result<String, String>) -> Want {
+        self.resume(app, store, now, Got::Token(token))
     }
 
     pub fn release(&mut self, renewed: bool) {
@@ -143,26 +143,26 @@ impl Task {
         };
     }
 
-    pub fn ready(&self, auth: &Auth, now: f64) -> bool {
+    pub fn ready(&self, app: &App, now: f64) -> bool {
         match &self.wait {
             Wait::Joined(..) => true,
-            Wait::Hold(Need::Turn(id), _) => auth.push.turn(*id),
-            Wait::Hold(Need::Drained(before), until) => auth.push.drained(*before) || now >= *until,
+            Wait::Hold(Need::Turn(id), _) => app.auth.push.turn(*id),
+            Wait::Hold(Need::Drained(before), until) => app.auth.push.drained(*before) || now >= *until,
             Wait::Hold(_, until) => now >= *until,
             _ => false,
         }
     }
 
-    pub fn again(&mut self, auth: &mut Auth, store: &mut Store, now: f64) -> Want {
-        if !self.ready(auth, now) {
+    pub fn again(&mut self, app: &mut App, store: &mut Store, now: f64) -> Want {
+        if !self.ready(app, now) {
             return Want::Hold;
         }
         match std::mem::replace(&mut self.wait, Wait::Idle) {
             Wait::Joined(mut exchange, renewed) => {
-                let step = exchange.refreshed(&auth.base, renewed, access_token(store).as_deref());
-                self.exchanged(auth, store, now, exchange, step)
+                let step = exchange.refreshed(&app.auth.base, renewed, access_token(store).as_deref());
+                self.exchanged(app, store, now, exchange, step)
             }
-            _ => self.resume(auth, store, now, Got::Settled),
+            _ => self.resume(app, store, now, Got::Settled),
         }
     }
 
@@ -170,12 +170,12 @@ impl Task {
         matches!(self.wait, Wait::Hold(..) | Wait::Join(_) | Wait::Joined(..))
     }
 
-    pub fn cancel(&mut self, auth: &mut Auth) -> Vec<u64> {
-        self.flow.cancel(auth);
+    pub fn cancel(&mut self, app: &mut App) -> Vec<u64> {
+        self.flow.cancel(app);
         match std::mem::replace(&mut self.wait, Wait::Idle) {
-            Wait::Flight(flight, _) => auth.refresher.abandon(flight, self.id),
+            Wait::Flight(flight, _) => app.auth.refresher.abandon(flight, self.id),
             Wait::Join(_) | Wait::Hold(Need::Freeze, _) => {
-                auth.refresher.leave(self.id);
+                app.auth.refresher.leave(self.id);
                 vec![]
             }
             _ => vec![],
