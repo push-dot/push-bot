@@ -2,6 +2,7 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::constants::{HUB_PROFILE_KIND, LINK_LIMIT, LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, UPLOAD_KIND, UPLOAD_LIMIT};
+use super::owned::{Owned, SessionFlow};
 use super::wire;
 use crate::app::App;
 use crate::auth::sources::failed as data_failed;
@@ -865,14 +866,14 @@ fn split_list(text: &str) -> Vec<String> {
     }
 }
 
-fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
+fn quick_start_send(app: &mut App, args: &[Value]) -> Owned<QuickStartSend> {
     let (bot, key) = (text(args, 0), text(args, 1));
     let reads_hub = quick_start_of(&key).is_some_and(|q| q.reads_hub);
     let doc_id = Some(text(args, 6))
         .filter(|d| !d.is_empty())
         .unwrap_or_else(|| if reads_hub { HUB_DOC_ID.into() } else { String::new() });
     let known = app.chat().quick.contains_key(&format!("{bot}/{key}"));
-    QuickStartSend {
+    Owned::new(QuickStartSend {
         ids: split_list(&text(args, 2)),
         input: QsInput {
             url: text(args, 3),
@@ -887,10 +888,18 @@ fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
         doc_id,
         known,
         steps: None,
-    }
+    })
 }
 
-impl Flow for QuickStartSend {
+impl SessionFlow for QuickStartSend {
+    fn bot(&self) -> &str {
+        &self.bot
+    }
+
+    fn stale(&mut self, _app: &mut App, _now: f64) -> crate::infra::flow::Next {
+        crate::infra::flow::Next::Done(Reply::Answer(answer(shapes::DoneShapes { ok: false })))
+    }
+
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         if self.steps.is_none() {
             let mut fetches = if self.known { vec![] } else { quick_fetches(&self.key, false) };

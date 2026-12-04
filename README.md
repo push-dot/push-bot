@@ -89,7 +89,7 @@ data/
   src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도, domain/errors.rs·session.rs 를 읽어요), envelope.rs, secret.rs, flow.rs·task.rs(await 흐름 상태 기계와 실행기), world.rs(테스트용 스케줄러), origin.rs, native.rs(모듈 바인딩)
   src/auth/             로그인·세션 흐름(refresher, entry, push_devices, 규칙은 domain/access·bot_access·consent·phone·routing)
   src/terms/            termsDocument 소스
-  src/chat/             채팅 소스 37개: 세션(chatThread 스트림, chatSend·chatAnswer·chatStop·chatClear·chatGrant·chatOlder·chatMarked 등, session.rs·thread.rs)과 단순 소스(chatBot, chatQuick, chatMentions 등), App.chat. 아직 RUST_SOURCES 에 넣지 않았어요
+  src/chat/             채팅 소스 37개: 세션(chatThread 스트림, chatSend·chatAnswer·chatStop·chatClear·chatGrant·chatOlder·chatMarked 등, session.rs·thread.rs. 채팅 상태에 쓰는 답은 owned.rs 한 곳을 지나며 요청을 시작할 때의 세션 epoch와 다르면 버려요)과 단순 소스(chatBot, chatQuick, chatMentions 등), App.chat. 아직 RUST_SOURCES 에 넣지 않았어요
   src/materials/        자료함·서류 소스(materials, moreMaterials, materialDetail, docView 등 17개)와 App.library(목록 캐시, 첨부 stage). 아직 RUST_SOURCES 에 넣지 않았어요
   src/applications/     지원 현황 소스 applications, moreApplications
   src/files/            saveFile(exactBodyTo 로 받기), uploadFile(고른 파일을 그대로 POST sources?kind=RESUME 본문으로, 이름은 NFC 로 X-File-Name)
@@ -319,7 +319,7 @@ bun run xtask bump <commit>    # 특정 커밋으로
 | 브랜치·PR 제목 형식 | CI | `.github/workflows/ci.yml` |
 | Contract 컴파일, `app.ts` 타입 검사 | 로컬 | `bun exact.mjs contract build app.contract --json --errors-only` |
 | 화면 테스트 (`*.test.contract`, `components/*/*.test.contract` 포함) | 로컬, CI(`web` job) | `bun run test:web` |
-| A2UI 레벨·픽스처 테스트 생성 파일이 최신인지 | 로컬, CI | `bun test` (`bun scripts/a2ui-gen.ts --write` 로 다시 만들어요) |
+| A2UI 레벨·픽스처 테스트 생성 파일이 최신인지 | 로컬, CI | `bun run test:rust` (`bun run xtask a2ui-gen --write` 로 다시 만들어요) |
 
 CI에 넣지 않은 것과 이유:
 - iOS 빌드는 macOS 러너와 iOS 27.1 SDK(Xcode 27.1 이상)가 필요해요. 지금 GitHub macOS 러너에는 그 SDK가 없어요. 이 맥에는 Xcode 27.2가 있지만 라이선스 동의 전이라 `xcodebuild`·`xcrun` 이 거부돼요. 동의 후 `bun exact.mjs verify ios` 로 확인해요.

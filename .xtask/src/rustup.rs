@@ -85,7 +85,6 @@ fn delimiter() -> char {
 const CARGO_RUN_VARS: &[&str] = &[
     "RUSTUP_TOOLCHAIN",
     "DYLD_FALLBACK_LIBRARY_PATH",
-    "LD_LIBRARY_PATH",
     "EXACT_STRICT_LOCAL_INSETS",
     "CARGO",
     "CARGO_MANIFEST_DIR",
@@ -175,7 +174,6 @@ mod tests {
         let env = env_of(&[
             ("RUSTUP_TOOLCHAIN", "nightly"),
             ("DYLD_FALLBACK_LIBRARY_PATH", "/x"),
-            ("LD_LIBRARY_PATH", "/y"),
             ("EXACT_STRICT_LOCAL_INSETS", "1"),
             ("CARGO", "/c"),
             ("CARGO_MANIFEST_DIR", "/m"),
@@ -183,11 +181,15 @@ mod tests {
             ("CARGO_BIN_NAME", "xtask"),
             ("CARGO_HOME", "/h/.cargo"),
             ("CARGO_TARGET_DIR", "/t"),
+            ("LD_LIBRARY_PATH", "/user"),
             ("PATH", "/usr/bin"),
         ]);
         let mut kept: Vec<String> = without_cargo_run_vars(env).into_keys().collect();
         kept.sort();
-        assert_eq!(kept, ["CARGO_HOME", "CARGO_TARGET_DIR", "PATH"]);
+        assert_eq!(
+            kept,
+            ["CARGO_HOME", "CARGO_TARGET_DIR", "LD_LIBRARY_PATH", "PATH"]
+        );
     }
 
     #[test]
