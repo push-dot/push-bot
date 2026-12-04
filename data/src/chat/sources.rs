@@ -21,7 +21,6 @@ use crate::domain::quick_start::{
 use crate::domain::text::encode_uri_component;
 use crate::infra::flow::Reply;
 use crate::infra::http::Method;
-use crate::infra::runtime::Start;
 use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::materials::Staged;
 use crate::shapes::{self, ContractValue};
@@ -66,7 +65,7 @@ pub const SOURCES: [&str; 37] = [
     "undoProfileChange",
 ];
 
-type Started = Option<Result<Start, DataError>>;
+type Started = Option<Result<super::owned::Started, DataError>>;
 
 fn text(args: &[Value], at: usize) -> String {
     args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
@@ -77,7 +76,7 @@ fn flag(args: &[Value], at: usize) -> bool {
 }
 
 fn now_value(value: impl ContractValue) -> Started {
-    Some(Ok(Start::Now(value.to_value())))
+    super::owned::now(value.to_value())
 }
 
 fn flow(f: impl ChatFlow + 'static) -> Started {

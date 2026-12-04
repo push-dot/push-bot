@@ -1,4 +1,4 @@
-use super::constants::{ORIGIN_SETTING, PREVIEW_OSES, PREVIEW_SETTING, PRODUCTION_TRUST, STAGING_ORIGIN, TRUST_SETTING};
+use super::constants::{ORIGIN_SETTING, PRODUCTION_TRUST, STAGING_ORIGIN, TRUST_SETTING};
 
 fn named_in(env_file: &str) -> Option<&str> {
     setting_in(env_file, ORIGIN_SETTING)
@@ -9,23 +9,6 @@ pub fn setting_in<'a>(env_file: &'a str, name: &str) -> Option<&'a str> {
         let value = line.trim_start().strip_prefix(name)?.trim_start().strip_prefix('=')?;
         let value = value.trim_start().split(|c: char| c.is_whitespace() || c == '#').next()?;
         Some(value.trim_matches(|c| c == '"' || c == '\'')).filter(|v| !v.is_empty())
-    })
-}
-
-pub fn preview_refusal(preview: Option<&str>, trust: Option<&str>, os: Option<&str>) -> Option<String> {
-    if preview != Some("1") {
-        return None;
-    }
-    if trust == Some(PRODUCTION_TRUST) {
-        return Some(format!(
-            "{PREVIEW_SETTING}=1 is a local preview of the Rust sources: a release build ({TRUST_SETTING}={PRODUCTION_TRUST}) never takes it."
-        ));
-    }
-    (!os.is_some_and(|os| PREVIEW_OSES.contains(&os))).then(|| {
-        format!(
-            "{PREVIEW_SETTING}=1 is for the web and Linux screen tests only (a Linux host built on a Mac is a macos build): a {} build (share, ios, a device) never takes it.",
-            os.unwrap_or("native")
-        )
     })
 }
 
@@ -83,19 +66,6 @@ mod tests {
     fn a_value_that_is_not_an_origin_fails() {
         assert!(resolve_origin(Some("push-be.youngjoon568.workers.dev"), &[], None).is_err());
         assert!(resolve_origin(Some("https://push-be.youngjoon568.workers.dev/api/v1"), &[], None).is_err());
-    }
-
-    #[test]
-    fn only_a_screen_test_build_outside_a_release_takes_the_rust_preview() {
-        assert!(preview_refusal(Some("1"), Some("production"), Some("unknown")).is_some());
-        assert!(preview_refusal(Some("1"), Some("production"), Some("linux")).is_some());
-        assert!(preview_refusal(Some("1"), Some("development"), Some("ios")).is_some());
-        assert!(preview_refusal(Some("1"), None, Some("android")).is_some());
-        assert!(preview_refusal(Some("1"), None, None).is_some());
-        assert_eq!(preview_refusal(Some("1"), Some("development"), Some("unknown")), None);
-        assert_eq!(preview_refusal(Some("1"), None, Some("linux")), None);
-        assert_eq!(preview_refusal(Some("1"), None, Some("macos")), None);
-        assert_eq!(preview_refusal(None, Some("production"), Some("ios")), None);
     }
 
     #[test]

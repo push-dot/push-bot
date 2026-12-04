@@ -4,7 +4,7 @@ use std::rc::Rc;
 use exact_runner::{Outcome, Request, Value};
 use serde_json::{json, Value as Json};
 
-use super::session_tests::{answered, empty, frame, n, page, push, s, send, stage_file, status, texts, thread, token, turn, world, CARDS};
+use super::session_tests::{answered, done_frame, empty, frame, n, page, push, s, send, stage_file, status, texts, thread, token, turn, world, CARDS};
 use super::start;
 use crate::infra::runtime::Start;
 use crate::infra::world::World;
@@ -62,6 +62,16 @@ fn switch(w: &mut World) {
 }
 
 fn late_after_switch(name: &str, rest: impl Fn(&Request) -> Outcome + 'static, prep: impl FnOnce(&mut World), late: impl FnOnce(&mut World)) {
+    late_into(name, rest, prep, late, |_| {});
+}
+
+fn late_into(
+    name: &str,
+    rest: impl Fn(&Request) -> Outcome + 'static,
+    prep: impl FnOnce(&mut World),
+    late: impl FnOnce(&mut World),
+    next: impl FnOnce(&mut World),
+) {
     let mut w = world(by_account(rest));
     prep(&mut w);
     let from = w.calls.len();
@@ -73,6 +83,7 @@ fn late_after_switch(name: &str, rest: impl Fn(&Request) -> Outcome + 'static, p
     switch(&mut w);
     let opened = thread(&mut w, "b1", 0.0);
     assert_eq!(texts(&answered(&w, opened)), ["user:다음 계정", "bot:네"], "{name}");
+    next(&mut w);
     let before = next_chat(&mut w);
     w.hold = Box::new(|_| false);
     w.settle();
@@ -157,6 +168,78 @@ fn a_renewed_token_for_the_old_accounts_send_never_posts_into_the_next_accounts_
             expire(w);
             send(w, "b1", "이전 계정");
             thread(w, "b1", 1.0);
+        },
+    );
+}
+
+fn next_streams(w: &mut World) -> u64 {
+    send(w, "b1", "다음 계정의 글");
+    let id = thread(w, "b1", 1.0);
+    assert_eq!(w.app.chat().sessions.of("b1").stream, 1);
+    id
+}
+
+#[test]
+fn a_late_send_of_the_old_account_posts_nothing_while_the_next_account_streams_with_the_same_count() {
+    late_into(
+        "send while the next account streams",
+        |_| empty(),
+        |w| {
+            let id = streaming(w);
+            push(w, id, done_frame(1.0));
+        },
+        |w| {
+            expire(w);
+            send(w, "b1", "이전 계정의 글");
+            thread(w, "b1", 2.0);
+        },
+        |w| {
+            next_streams(w);
+        },
+    );
+}
+
+#[test]
+fn a_late_resend_of_the_old_account_posts_nothing_while_the_next_account_must_resend_with_the_same_count() {
+    late_into(
+        "resend while the next account must resend",
+        |_| empty(),
+        |w| {
+            let id = streaming(w);
+            push(w, id, status(401));
+        },
+        |w| {
+            thread(w, "b1", 2.0);
+        },
+        |w| {
+            let id = next_streams(w);
+            push(w, id, status(401));
+        },
+    );
+}
+
+#[test]
+fn a_late_card_answer_of_the_old_account_follows_nothing_while_the_next_account_streams_with_the_same_count() {
+    let c: Json = serde_json::from_str(CARDS[0].1).unwrap();
+    let surface = c["surfaceId"].as_str().unwrap().to_string();
+    late_into(
+        "card answer while the next account streams",
+        |r| match r.url.contains("/approvals/") {
+            true => reply(202, json!({ "data": {} })),
+            false => empty(),
+        },
+        |w| {
+            let id = streaming(w);
+            let a2ui = json!({ "type": "a2ui", "kind": c["kind"], "surfaceId": c["surfaceId"], "messages": c["messages"] });
+            push(w, id, frame(a2ui, 1.0, "job-1"));
+            push(w, id, frame(json!({ "type": "done", "operation": null, "awaiting": "choice" }), 2.0, "job-1"));
+        },
+        |w| {
+            begin(w, "chatAnswer", &[s("b1"), s(&surface), s("ready"), Vec::<String>::new().to_value()]);
+            thread(w, "b1", 2.0);
+        },
+        |w| {
+            next_streams(w);
         },
     );
 }

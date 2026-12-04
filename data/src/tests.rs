@@ -17,15 +17,23 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
     assert_eq!(resolve_origin(set.as_deref(), &files, trust.as_deref()).unwrap(), API_ORIGIN);
     let grants = PushBot::default().grants().to_string();
     assert_eq!(grants.lines().next(), Some(format!("net.fetch {API_ORIGIN}").as_str()));
-    let app = include_str!("../../app.ts").replace("${API_ORIGIN}", API_ORIGIN);
-    let declared: Vec<&str> = app
-        .split("export const grants = `")
-        .nth(1)
-        .and_then(|rest| rest.split('`').next())
-        .expect("app.ts declares its grants")
-        .lines()
-        .collect();
-    assert_eq!(grants.lines().collect::<Vec<_>>(), declared);
+    let net = format!("net.fetch {API_ORIGIN}");
+    assert_eq!(
+        grants.lines().collect::<Vec<_>>(),
+        [
+            net.as_str(),
+            "net.fetch https://exp.host",
+            "device.notifications purpose.notifications",
+            "device.push",
+            "secret.keep session",
+            "secret.keep invite",
+            "secret.keep push-token",
+            "fs.read app:/tmp/picked",
+            "fs.read app:/cache/share",
+            "fs.write app:/cache/share",
+            "clipboard.read",
+        ]
+    );
 }
 
 #[test]

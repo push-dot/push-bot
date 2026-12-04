@@ -13,7 +13,7 @@ Bot 홈, 알림, 새 Bot, Bot 프로필(색·허용 사이트·예약 시트, �
 
 데이터는 `data/api/bots.ts`(요청), `screens/bots/sources.ts`(Contract 소스), `domain/bots/*`(순수 함수와 문구)에 있어요. 문구는 fo-mobile `features/bots/constants.ts`(9d2047a4) 그대로예요. 공고 열기는 `data/links.ts` 의 `postingLinks` 하나를 써요.
 
-테스트는 `bun test`(domain, data)와 `bun run test:web` 예요. `bots.test.contract` 와 `poll.test.contract` 의 일부는 가짜 `fetch` 로 실제 데이터 계층을 거쳐요(3초 폴링, 프로필에서 삭제한 뒤 홈 행이 사라지는지). 소스가 보내는 요청 본문은 `tests/bots-sources.test.ts` 가 확인해요.
+테스트는 `bun run test:rust`(Rust data crate)와 `bun run test:web` 예요. `bots.test.contract` 와 `poll.test.contract` 의 일부는 가짜 `fetch` 로 실제 데이터 계층을 거쳐요(3초 폴링, 프로필에서 삭제한 뒤 홈 행이 사라지는지). 소스가 보내는 요청 본문은 `tests/bots-sources.test.ts` 가 확인해요.
 
 ## fo-mobile과 비교
 

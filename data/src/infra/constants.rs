@@ -18,6 +18,4 @@ pub const SESSION_SECRET: &str = "session";
 pub const INVITE_SECRET: &str = "invite";
 pub const PUSH_TOKEN_SECRET: &str = "push-token";
 pub const EXPO_TOKEN_URL: &str = "https://exp.host/--/api/v2/push/getExpoPushToken";
-pub const PREVIEW_SETTING: &str = "PUSH_BOT_RUST_PREVIEW";
 pub const PASSED_SETTINGS: [&str; 2] = ["PUSH_BOT_EAS_PROJECT_ID", "APNS_SANDBOX"];
-pub const PREVIEW_OSES: &[&str] = &["unknown", "linux", "macos"];

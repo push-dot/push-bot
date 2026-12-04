@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod a2ui;
 pub mod app;
 pub mod applications;
@@ -28,9 +30,7 @@ use crate::infra::expo::Expo;
 use crate::infra::http::{base_url, API_ORIGIN};
 use crate::infra::runtime::Runtime;
 
-#[cfg(not(push_bot_preview))]
-pub const RUST_SOURCES: &[&str] = &["termsDocument"];
-pub const PREVIEW_SOURCES: &[&str] = &[
+pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
     "access",
     "sendCode",
@@ -110,9 +110,44 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "a2uiView",
     "a2uiPreviewFrame",
     "a2uiPreviewAnswered",
+    "chatMentionAt",
+    "chatMentionLists",
+    "chatQuickStart",
+    "chatThread",
+    "chatSend",
+    "chatAnswer",
+    "chatCardEdit",
+    "chatFlush",
+    "chatStop",
+    "chatClear",
+    "chatGrant",
+    "chatOlder",
+    "chatMarked",
+    "chatReadClipboard",
+    "chatBot",
+    "chatCredits",
+    "chatConsent",
+    "chatMatches",
+    "chatStaged",
+    "chatUnstage",
+    "chatChips",
+    "chatQuick",
+    "chatCopiedLink",
+    "chatMentions",
+    "chatMention",
+    "chatAttach",
+    "chatPostingLink",
+    "chatPickList",
+    "chatConvert",
+    "chatChangeOpen",
+    "chatChange",
+    "chatDraftAdd",
+    "chatDraftTake",
+    "chatOpenReview",
+    "chatReview",
+    "profileChanges",
+    "undoProfileChange",
 ];
-#[cfg(push_bot_preview)]
-pub const RUST_SOURCES: &[&str] = PREVIEW_SOURCES;
 
 pub struct PushBot(Runtime, Native);
 
@@ -139,6 +174,8 @@ fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
         bots::shape(reply)
     } else if me::SOURCES.contains(&source) {
         me::shape(reply)
+    } else if chat::SOURCES.contains(&source) {
+        chat::shape(reply)
     } else if materials::SOURCES.contains(&source) || applications::SOURCES.contains(&source) || files::SOURCES.contains(&source) {
         match reply {
             infra::flow::Reply::Answer(answer) => answer.map_err(|f| auth::sources::failed(&f.message)),
@@ -164,7 +201,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/tmp/picked\nfs.read app:/tmp/upload\nfs.write app:/tmp/upload\nfs.read app:/cache/share\nfs.write app:/cache/share\nclipboard.read"
+            "\nnet.fetch https://exp.host\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nclipboard.read"
         )
     }
 
@@ -198,6 +235,7 @@ impl DataSource for PushBot {
             .or_else(|| bots::start(app, store, source, args))
             .or_else(|| me::start(app, store, source, args))
             .or_else(|| library(source, args))
+            .or_else(|| chat::start(app, store, source, args))
         {
             Some(start) => self.0.start(target, store, source, start?, shape),
             None => self.query(source, args).map(Answer::Now),
