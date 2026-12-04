@@ -1,6 +1,6 @@
 use serde_json::Value as Json;
 
-use crate::domain::applications::{brand_color, stage_badge, stage_solid, Application, ApplicationStage};
+use crate::features::applications::{brand_color, stage_badge, stage_solid, Application, ApplicationStage};
 use crate::domain::bots::{career_line, time_label};
 use crate::domain::names::display_name;
 use crate::domain::time::Local;

@@ -3,7 +3,7 @@ use exact_runner::Store;
 use super::constants::PAGE_SIZE;
 use super::wire::{page as page_of, Page};
 use crate::app::App;
-use crate::domain::applications::{posting_id_of, row_of, Application};
+use crate::features::applications::{posting_id_of, row_of, Application};
 use crate::domain::errors::malformed_failure;
 use crate::domain::links::{jobs_links, posting_links};
 use crate::infra::flow::{Flow, Got, Need, Next, Reply};

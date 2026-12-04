@@ -127,7 +127,7 @@ fn sources_of(key: &str, got: &[Fetched]) -> Result<QsSources, ApiFailure> {
         match *need {
             "bookmarks" => s.bookmarks = Some(list(Some(&v), wire::posting)),
             "recent" => s.recent = Some(list(Some(&v), wire::posting)),
-            "applications" => s.applications = Some(list(Some(&v), |a| Some(crate::applications::wire::application(a)))),
+            "applications" => s.applications = Some(list(Some(&v), |a| Some(crate::features::applications::application(a)))),
             "offers" => s.offers = Some(list(Some(&v), wire::offer)),
             "follows" => s.follows = Some(list(Some(&v), wire::person)),
             _ => s.profile = wire::profile(&v),

@@ -29,7 +29,7 @@ pub struct Library {
     sign_in: u64,
     pub materials: Feed,
     pub stage: Stage,
-    pub applications: crate::applications::Feed,
+    pub applications: crate::features::applications::Feed,
     pub files: crate::files::Shared,
 }
 

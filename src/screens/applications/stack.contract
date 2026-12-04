@@ -1,4 +1,4 @@
-use ApplicationsHome from "./home.contract"
+use ApplicationsHome from "../../features/applications/index.contract"
 
 fn ownsApplications(route: string): bool = ["applications"].includes(route)
 

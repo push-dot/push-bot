@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::domain::applications::{applied_only, Application, ApplicationStage};
+use crate::features::applications::{applied_only, Application, ApplicationStage};
 
 fn text(v: &Value, key: &str) -> String {
     v.get(key).and_then(Value::as_str).unwrap_or_default().to_string()

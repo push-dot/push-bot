@@ -1,5 +1,5 @@
 use crate::contract::LinkKind;
-use crate::domain::applications::brand_color;
+use crate::features::applications::brand_color;
 use crate::domain::hangul::search_hangul;
 use crate::domain::me::ago_text;
 use crate::domain::names::display_name;

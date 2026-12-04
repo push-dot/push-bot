@@ -1,6 +1,6 @@
 use super::*;
 use crate::contract::LinkKind;
-use crate::domain::applications::{Application, ApplicationStage};
+use crate::features::applications::{Application, ApplicationStage};
 use crate::domain::time::{Local, Zone};
 
 const KST: Zone = Zone::new(540);

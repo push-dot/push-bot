@@ -1,5 +1,5 @@
-use h1, h2, h3, b1, c1, c2, radiusSm, radiusXs, radiusMd, radiusPill from "../../src/theme/tokens.contract"
-use EmptyArea from "../../src/shared/components/empty_area.contract"
+use h1, h2, h3, b1, c1, c2, radiusSm, radiusXs, radiusMd, radiusPill from "../../../theme/tokens.contract"
+use EmptyArea from "../../../shared/components/empty_area.contract"
 
 shape ApplicationItem
   id: string
