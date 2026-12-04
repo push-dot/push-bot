@@ -1,3 +1,5 @@
+import legal from '../components/terms/operator.json'
+
 // Settings copy and rules, as fo-mobile's features/my/constants.ts, features/consent and features/auth/utils/legal.ts spell them.
 
 export const LANGS = [
@@ -43,17 +45,8 @@ export type LegalOperator =
       contactEmail: string
     }
 
-// push-fe packages/shared/src/legal/operator.ts LEGAL_OPERATOR.
-export const LEGAL_OPERATOR: LegalOperator = {
-  kind: 'business',
-  tradeName: '데브씨와이준',
-  representative: '채영준',
-  businessNumber: '488-29-02010',
-  mailOrderNumber: '제2026-서울강서-3512호',
-  address: '서울특별시 강서구 초록마을로 9-8 401호',
-  phone: '010-5913-6475',
-  contactEmail: 'support@push.devcyjoon.tech',
-}
+// One operator for both languages: data/src/terms reads the same file for the terms' subtitle.
+export const LEGAL_OPERATOR = legal.operator as LegalOperator
 
 export const SUPPORT_MAIL = `mailto:${LEGAL_OPERATOR.contactEmail}`
 

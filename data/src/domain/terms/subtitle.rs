@@ -1,11 +1,9 @@
 use super::constants::OPERATOR_DOCUMENTS;
 
 pub enum LegalOperator {
-    Individual { display_name: &'static str },
+    Individual { display_name: String },
     Business,
 }
-
-pub const LEGAL_OPERATOR: LegalOperator = LegalOperator::Business;
 
 pub fn legal_subtitle(kind: &str, effective: &str, operator: &LegalOperator) -> String {
     match operator {
@@ -20,15 +18,16 @@ pub fn legal_subtitle(kind: &str, effective: &str, operator: &LegalOperator) -> 
 mod tests {
     use super::*;
 
-    const PERSON: LegalOperator = LegalOperator::Individual { display_name: "홍길동" };
-
     #[test]
     fn only_an_individual_operator_is_named_and_only_on_its_two_documents() {
+        let person = LegalOperator::Individual {
+            display_name: "홍길동".into()
+        };
         assert_eq!(
-            legal_subtitle("privacyPolicy", "시행일 2026년 11월 9일 · 버전 1.0", &LEGAL_OPERATOR),
+            legal_subtitle("privacyPolicy", "시행일 2026년 11월 9일 · 버전 1.0", &LegalOperator::Business),
             "시행일 2026년 11월 9일 · 버전 1.0"
         );
-        assert_eq!(legal_subtitle("privacyPolicy", "시행일", &PERSON), "시행일 · 운영자 홍길동");
-        assert_eq!(legal_subtitle("marketingConsent", "시행일", &PERSON), "시행일");
+        assert_eq!(legal_subtitle("privacyPolicy", "시행일", &person), "시행일 · 운영자 홍길동");
+        assert_eq!(legal_subtitle("marketingConsent", "시행일", &person), "시행일");
     }
 }

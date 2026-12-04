@@ -1,5 +1,7 @@
 use exact_runner::Request;
 
+pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
+
 use super::constants::{A2UI_VERSION, A2UI_VERSION_HEADER, API_PATH, CLIENT_APP, CLIENT_APP_HEADER, IDEMPOTENCY_KEY_HEADER, STREAM_SUFFIX};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

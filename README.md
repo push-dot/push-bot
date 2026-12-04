@@ -36,16 +36,18 @@ bun run check                           # app.contract.d.ts 만들기, 타입 �
 | 도메인 | `domain/**/*.ts` | 순수 함수와 타입: 세션 만료, 입장 상태, 에러 분류. 채팅 상태·SSE 해석·이어받기는 `domain/chat` | 네트워크, 저장소, Exact API |
 | 데이터 | `data/**`, `screens/*/sources.ts`(그 기능이 쓰는 `components/*/sources.ts` 를 펼쳐 넣어요), `app.ts` | API 클라이언트, 세션 저장(`secret.keep`), 토큰 갱신, `exactStream` 어댑터, Contract 소스 연결 | 화면 배치 |
 
-TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이에요. 목표는 TS 0줄이고, 소스 단위로 옮겨요. `data/src/lib.rs` 의 `RUST_SOURCES` 에 적은 소스는 Rust 가 답하고, 나머지는 아직 `app.ts` 가 답해요. 옮긴 소스는 `app.ts` 의 `RustSource` 에도 적어서 TS 쪽 타입에서 빼요.
+TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이에요. 목표는 TS 0줄이고, 소스 단위로 옮겨요. `data/src/lib.rs` 의 `RUST_SOURCES` 에 적은 소스는 Rust 가 답하고, 나머지는 아직 `app.ts` 가 답해요. 옮긴 소스는 `app.ts` 의 `RustSource` 에도 적어서 TS 쪽 타입에서 빼요. 두 목록이 같은지 `tests/rust-sources.test.ts` 가 확인해요.
 
 | Rust 모듈 | 하는 일 | 모르는 것 |
 |---|---|---|
 | `domain/` | 순수 규칙(I/O 없음). 한글 줄바꿈 `text.rs`, 약관 나누기 `terms/` | `infra`, Exact 요청 |
-| `infra/` | I/O 경계. `http.rs` 요청 조립(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, `A2UI-Version`), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
+| `infra/` | I/O 경계. `origin.rs` 서버 주소 정하기, `http.rs` 요청 조립(base URL, `X-Client-App`, Bearer, `Idempotency-Key`, `A2UI-Version`), `native.rs` 네이티브 모듈 호출(`@exact/purchases`·`push`·`clipboard`) | 화면, 기능 규칙 |
 | `terms/` 같은 기능 모듈 | 그 기능의 소스 답(`sources.rs`), 상수(`constants.rs`) | 다른 기능 |
 
 - `data/build.rs` 가 `app.contract` 의 shape 를 Rust 구조체(`contract::build_rust`)로, 계획에 있는 네이티브 모듈 호출을 Rust 함수(`contract::build_module_rust`)로 만들어요. Rust 에서만 부르는 모듈은 `app.json` 의 `rust.data.packages` 에 적어야 런타임이 받아 줘요. 적지 않으면 호출마다 `NotSupportedError` 예요(`data/tests/native.rs` 가 두 경우를 다 확인해요).
 - 파일명은 snake_case, 주석은 쓰지 않아요. 테스트는 같은 파일의 `#[cfg(test)] mod tests`, Exact 런타임까지 도는 테스트는 `data/tests/`, 가짜 `Store` 는 `data/src/testing.rs` 의 `store(&[(이름, 값)])` 예요.
+- 서버 주소: `data/build.rs` 가 빌드할 때 `PUSH_BOT_API_ORIGIN` 을 환경, `.env.local`, `.env` 순서로 찾아 `infra/http.rs` 의 `API_ORIGIN` 에 넣어요. 없으면 개발 빌드는 staging, `EXACT_UPDATE_TRUST=production` 빌드(출시)는 빌드가 멈춰요. `https://host` 꼴이 아니어도 멈춰요. Rust 쪽 grant `net.fetch <origin>` 도 이 값으로 만들어요(`PushBot::grants`). `--release`·`deploy` 같은 출시 명령은 지금처럼 `scripts/exact.ts` 가 먼저 막아요.
+- 운영자 정보(사업자·개인)는 `components/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제가 같은 파일을 읽어요.
 - `bun run test:rust` 가 `bun exact.mjs lock`(`.exact/shells` 생성), `cargo fmt --check`, `cargo test` 를 차례로 돌려요. `bun run check` 와 CI `check` job 이 이걸 포함해요.
 - `CARGO_TARGET_DIR` 은 worktree 마다 따로 줘요. Exact 는 같은 이름의 앱 crate(`push-bot-*`)를 가진 다른 앱 경로가 이미 쓰는 target 을 거절해요("each build would overwrite the other's").
 
@@ -67,7 +69,7 @@ screens/<기능>/
 components/             여러 화면이 쓰는 뷰 (chevron.contract 줄 끝 화살표, text.contract keepWords)
   files/                파일 받기·올리기 소스 saveFile, uploadFile. chat·materials·me가 쓰고 screens/materials/sources.ts 가 펼쳐요
   push/                 푸시 기기 등록(PushDevice)과 pushRegister 소스, 화면 테스트
-  terms/                약관 본문(documents.json), TermsDocument·TermsBody 뷰. termsDocument 소스는 Rust(data/src/terms)
+  terms/                약관 본문(documents.json), 운영자 정보(operator.json), TermsDocument·TermsBody 뷰. termsDocument 소스는 Rust(data/src/terms)
   a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (components/a2ui/README.md)
 theme/tokens.contract   글자·큰 글자·모서리 스타일 (scripts/sync-tokens.ts 가 생성)
 domain/                 순수 TS + *.test.ts
@@ -78,7 +80,7 @@ data/
   src/infra/            http.rs(Request 조립), native.rs(모듈 바인딩)
   src/terms/            termsDocument 소스
   src/testing.rs        테스트용 가짜 Store
-  tests/native.rs       purchases·push·clipboard 를 Rust 에서 불러 런타임이 받아 주는지 (tests/fixtures/native)
+  tests/native.rs       purchases·push·clipboard 를 Rust 에서 불러 런타임이 받아 주는지, 인자가 플랫폼까지 가는지 (tests/fixtures/native)
   api/client.ts         base URL, Authorization, JSON, 에러 변환, 401 갱신 후 재시도
   api/envelope.ts       `{data}` 봉투 풀기(unwrap)
   api/contract/         push-fe 계약 타입 복사본 (직접 고치지 않음)

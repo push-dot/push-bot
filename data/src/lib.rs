@@ -3,6 +3,8 @@ pub mod infra;
 pub mod terms;
 #[cfg(test)]
 mod testing;
+#[cfg(test)]
+mod tests;
 
 #[allow(dead_code, clippy::all)]
 mod shapes {
@@ -17,6 +19,10 @@ pub const RUST_SOURCES: &[&str] = &["termsDocument"];
 pub struct PushBot;
 
 impl DataSource for PushBot {
+    fn grants(&self) -> &str {
+        concat!("net.fetch ", env!("PUSH_BOT_API_ORIGIN"))
+    }
+
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
         match source {
             "termsDocument" => Ok(terms::terms_document(args)),

@@ -2,18 +2,27 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use exact_kernel::{Kernel, PropId};
-use exact_runner::{Answer, DataError, DataSource, Dispatch, Event, Outcome, Response, Runner, Store, Value, Work};
+use std::sync::{mpsc, Arc, Mutex};
+
+use exact_runner::{Answer, DataError, DataSource, Dispatch, Event, Outcome, Reply, Response, Runner, Store, Value, Work};
 use push_bot_data::infra::native::{clipboard, purchases, push};
+use serde_json::Value as Json;
 
 const REFUSED: &str = "not a module this app's plan names";
 
+const PRODUCT: &str = "push.bot.pro.monthly";
+
 #[derive(Default)]
 struct Probe {
-    pasted: Option<String>,
+    clipboard: Option<String>,
 }
 
 fn probe(text: &str) -> Value {
     Value::record(vec![Value::str(text)])
+}
+
+fn module_error(e: exact_data::modules::ModuleError) -> String {
+    format!("error {}", e.code)
 }
 
 impl DataSource for Probe {
@@ -25,29 +34,61 @@ impl DataSource for Probe {
         "clipboard.read"
     }
 
-    fn answer(&mut self, _: &mut Store, source: &str, _: &[Value]) -> Result<Answer, DataError> {
+    fn answer(&mut self, _: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
         Ok(match source {
             "purchasesProbe" => Answer::Later(purchases::purchases_status()),
             "pushProbe" => Answer::Later(push::push_permission_state()),
-            "clipboardProbe" => Answer::Now(probe(self.pasted.as_deref().unwrap_or("not asked"))),
+            "detailsProbe" => Answer::Later(purchases::get_details(&purchases::GetDetailsOptions {
+                item_ids: vec![PRODUCT.into()],
+            })?),
+            "clipboardProbe" => Answer::Now(probe(self.clipboard.as_deref().unwrap_or("not asked"))),
             "clipboardRead" => Answer::Later(clipboard::read_text()),
+            "clipboardWrite" => {
+                let data = args.first().and_then(Value::as_str).unwrap_or_default().to_string();
+                Answer::Later(clipboard::write_text(&clipboard::WriteTextOptions { data })?)
+            }
             _ => return Err(DataError::UnknownSource(source.into())),
         })
     }
 
     fn parse(&mut self, _: &mut Store, source: &str, _: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
         let text = match source {
-            "purchasesProbe" => purchases::purchases_status_reply(&outcome).map(|s| format!("store {}", s.store)),
-            "pushProbe" => push::push_permission_state_reply(&outcome).map(|s| format!("permission {}", s.state)),
-            "clipboardRead" => clipboard::read_text_reply(&outcome).map(|t| format!("pasted {t:?}")),
+            "purchasesProbe" => purchases::purchases_status_reply(&outcome).map_or_else(module_error, |s| format!("store {}", s.store)),
+            "pushProbe" => push::push_permission_state_reply(&outcome).map_or_else(module_error, |s| format!("permission {}", s.state)),
+            "detailsProbe" => purchases::get_details_reply(&outcome).map_or_else(module_error, |d| format!("{} items", d.len())),
+            "clipboardRead" => clipboard::read_text_reply(&outcome).map_or_else(module_error, |t| format!("pasted {t:?}")),
+            "clipboardWrite" => clipboard::write_text_reply(&outcome).map_or_else(module_error, |()| "copied".into()),
             _ => return Err(DataError::UnknownSource(source.into())),
         };
-        let text = text.unwrap_or_else(|e| format!("error {}", e.code));
-        if source == "clipboardRead" {
-            self.pasted = Some(text.clone());
+        if source.starts_with("clipboard") {
+            self.clipboard = Some(text.clone());
         }
         Ok(Answer::Now(probe(&text)))
     }
+}
+
+type Heard = Arc<Mutex<Vec<Json>>>;
+
+fn platform(r: &Runner<Probe>, answers: &'static [(&'static str, &'static str)]) -> Heard {
+    let heard: Heard = Arc::default();
+    let log = heard.clone();
+    r.native_slot().set(Some(Arc::new(move |body: Vec<u8>, reply: Reply| {
+        let call: Json = serde_json::from_slice(&body).expect("a module call is JSON");
+        let name = call
+            .get("send")
+            .or_else(|| call.get("source"))
+            .and_then(Json::as_str)
+            .unwrap_or_default()
+            .to_string();
+        log.lock().unwrap().push(call);
+        let answer = answers.iter().find(|(n, _)| *n == name).map_or("null", |(_, a)| a);
+        reply.send(Outcome::Response(Response {
+            status: 200,
+            headers: vec![],
+            body: answer.as_bytes().to_vec(),
+        }));
+    })));
+    heard
 }
 
 fn path(relative: &str) -> std::path::PathBuf {
@@ -72,18 +113,18 @@ fn tap(r: &mut Runner<Probe>, id: &str) {
     r.dispatch(view, Event::Press).unwrap();
 }
 
-fn module_answer(r: &mut Runner<Probe>, platform: &str) -> Vec<String> {
+fn module_answer(r: &mut Runner<Probe>) -> Vec<String> {
     let requests = r.take_requests();
     let mut targets = vec![];
     for q in requests {
         assert!(q.request.is_native(), "{} is not a module call", q.target);
         let outcome = match r.native_work(&q.request) {
             Dispatch::Run(Work::Now(substitute)) => substitute(),
-            Dispatch::Run(Work::Later(_)) => Outcome::Response(Response {
-                status: 200,
-                headers: vec![],
-                body: platform.as_bytes().to_vec(),
-            }),
+            Dispatch::Run(Work::Later(work)) => {
+                let (sent, received) = mpsc::channel();
+                work(Reply::new(move |outcome| sent.send(outcome).unwrap()));
+                received.recv().unwrap()
+            }
             _ => panic!("{} reaches no module", q.target),
         };
         r.fulfill(q.ticket, outcome).unwrap();
@@ -103,6 +144,8 @@ fn the_app_plan_names_every_module_call_rust_makes() {
         .collect();
     for call in [
         "clipboard.readText",
+        "clipboard.writeText",
+        "purchases.getDetails",
         "purchases.purchasesStatus",
         "purchases.purchase",
         "purchases.restorePurchases",
@@ -119,9 +162,9 @@ fn the_app_plan_names_every_module_call_rust_makes() {
 }
 
 #[test]
-fn purchases_and_push_calls_from_rust_are_admitted_and_answered() {
+fn purchases_and_push_reads_from_rust_are_admitted_and_answered_by_the_runner_substitute() {
     let mut r = boot();
-    assert_eq!(module_answer(&mut r, ""), ["purchases", "push"]);
+    assert_eq!(module_answer(&mut r), ["purchases", "push", "details"]);
     assert_eq!(text(&r, "purchases"), "store none");
     assert_eq!(text(&r, "push"), "permission prompt");
     assert!(r.journal().any(|l| l.ends_with("native purchases.purchasesStatus (substituted)")));
@@ -129,15 +172,60 @@ fn purchases_and_push_calls_from_rust_are_admitted_and_answered() {
 }
 
 #[test]
-fn a_clipboard_read_from_rust_after_a_tap_is_admitted_and_answered() {
+fn a_purchases_call_with_arguments_reaches_the_platform_with_them_and_its_answer_comes_back() {
+    let mut r = boot();
+    r.bind_extensions(&["purchases"], &[]);
+    let heard = platform(&r, &[("getDetails", "[]")]);
+    module_answer(&mut r);
+    let heard = heard.lock().unwrap();
+    let call = heard
+        .iter()
+        .find(|c| c["source"] == "getDetails" || c["send"] == "getDetails")
+        .expect("the platform hears getDetails");
+    assert_eq!(call["extension"], "purchases");
+    assert_eq!(call["args"]["itemIds"], serde_json::json!([PRODUCT]));
+    assert_eq!(text(&r, "details"), "0 items");
+}
+
+#[test]
+fn the_purchase_arguments_carry_the_app_account_token() {
+    let options = purchases::PurchaseOptions {
+        item_id: PRODUCT.into(),
+        account_token: Some("2f1c7a9e-0d6b-4c55-9a3e-6f1b2c3d4e5f".into()),
+        ..Default::default()
+    };
+    let request = purchases::purchase(&options).unwrap();
+    let call: Json = serde_json::from_slice(&request.body).unwrap();
+    assert_eq!((call["extension"].as_str(), call["send"].as_str()), (Some("purchases"), Some("purchase")));
+    assert_eq!(call["args"]["itemId"], PRODUCT);
+    assert_eq!(call["args"]["accountToken"], "2f1c7a9e-0d6b-4c55-9a3e-6f1b2c3d4e5f");
+}
+
+#[test]
+fn a_clipboard_read_from_rust_after_a_tap_reaches_the_platform_and_its_answer_comes_back() {
     let mut r = boot();
     r.bind_extensions(&["clipboard"], &[]);
-    module_answer(&mut r, "");
+    let heard = platform(&r, &[("readText", r#""https://toss.im/career""#)]);
+    module_answer(&mut r);
     assert_eq!(text(&r, "clipboard"), "not asked");
     tap(&mut r, "paste");
-    assert_eq!(module_answer(&mut r, r#""https://toss.im/career""#), ["pasted"]);
+    assert_eq!(module_answer(&mut r), ["pasted"]);
     assert_eq!(text(&r, "clipboard"), r#"pasted "https://toss.im/career""#);
-    assert!(!r.journal().any(|l| l.contains("clipboard.readText (substituted)")));
+    assert!(heard.lock().unwrap().iter().any(|c| c["send"] == "readText"));
+}
+
+#[test]
+fn a_clipboard_write_from_rust_reaches_the_platform_with_its_text() {
+    let mut r = boot();
+    r.bind_extensions(&["clipboard"], &[]);
+    let heard = platform(&r, &[("writeText", "null")]);
+    module_answer(&mut r);
+    tap(&mut r, "copy");
+    assert_eq!(module_answer(&mut r), ["copied"]);
+    assert_eq!(text(&r, "clipboard"), "copied");
+    let heard = heard.lock().unwrap();
+    let call = heard.iter().find(|c| c["send"] == "writeText").expect("the platform hears writeText");
+    assert_eq!(call["args"]["data"], "https://toss.im/career");
 }
 
 #[test]

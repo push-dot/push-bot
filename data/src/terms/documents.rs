@@ -1,6 +1,9 @@
+use std::sync::OnceLock;
+
 use serde_json::Value as Json;
 
-use super::constants::DOCUMENTS_JSON;
+use super::constants::{DOCUMENTS_JSON, OPERATOR_JSON};
+use crate::domain::terms::LegalOperator;
 
 pub struct Document {
     pub kind: String,
@@ -13,20 +16,57 @@ fn text(json: &Json, key: &str) -> String {
     json[key].as_str().unwrap_or_default().to_string()
 }
 
-pub fn documents() -> Vec<Document> {
-    let json: Json = serde_json::from_str(DOCUMENTS_JSON).expect("components/terms/documents.json is JSON");
-    let Some(all) = json["documents"].as_object() else { return vec![] };
-    all.iter()
-        .map(|(kind, doc)| Document {
-            kind: kind.clone(),
-            title: text(doc, "title"),
-            effective: text(doc, "effective"),
-            blocks: doc["blocks"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|b| b.as_str().map(str::to_string))
-                .collect(),
-        })
-        .collect()
+fn parse(json: &str, file: &str) -> Json {
+    serde_json::from_str(json).unwrap_or_else(|e| panic!("components/terms/{file} is not JSON: {e}"))
+}
+
+pub fn documents() -> &'static [Document] {
+    static DOCUMENTS: OnceLock<Vec<Document>> = OnceLock::new();
+    DOCUMENTS.get_or_init(|| {
+        let json = parse(DOCUMENTS_JSON, "documents.json");
+        let Some(all) = json["documents"].as_object() else { return vec![] };
+        all.iter()
+            .map(|(kind, doc)| Document {
+                kind: kind.clone(),
+                title: text(doc, "title"),
+                effective: text(doc, "effective"),
+                blocks: doc["blocks"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|b| b.as_str().map(str::to_string))
+                    .collect(),
+            })
+            .collect()
+    })
+}
+
+pub fn operator() -> &'static LegalOperator {
+    static OPERATOR: OnceLock<LegalOperator> = OnceLock::new();
+    OPERATOR.get_or_init(|| {
+        let json = parse(OPERATOR_JSON, "operator.json");
+        match json["operator"]["kind"].as_str() {
+            Some("individual") => LegalOperator::Individual {
+                display_name: text(&json["operator"], "displayName"),
+            },
+            _ => LegalOperator::Business,
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shipped_operator_is_the_business_the_settings_list() {
+        assert!(matches!(operator(), LegalOperator::Business));
+        assert_eq!(parse(OPERATOR_JSON, "operator.json")["operator"]["tradeName"], "데브씨와이준");
+    }
+
+    #[test]
+    fn documents_are_parsed_once() {
+        assert!(std::ptr::eq(documents(), documents()));
+        assert_eq!(documents().len(), 4);
+    }
 }

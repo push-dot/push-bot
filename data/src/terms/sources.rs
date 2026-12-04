@@ -1,8 +1,8 @@
 use exact_runner::Value;
 
 use super::constants::DEFAULT_KIND;
-use super::documents::{documents, Document};
-use crate::domain::terms::{legal_subtitle, structure, TermsArticle, TermsBlock, LEGAL_OPERATOR};
+use super::documents::{documents, operator, Document};
+use crate::domain::terms::{legal_subtitle, structure, TermsArticle, TermsBlock};
 use crate::domain::text::keep_hangul_words;
 use crate::shapes::{self, ContractValue};
 
@@ -60,7 +60,7 @@ fn text_of(kind: &str, doc: &Document) -> shapes::TermsText {
     let s = structure(&doc.blocks);
     shapes::TermsText {
         title: doc.title.clone(),
-        effective: legal_subtitle(kind, &doc.effective, &LEGAL_OPERATOR),
+        effective: legal_subtitle(kind, &doc.effective, operator()),
         intro: s.intro.iter().map(block_shape).collect(),
         articles: s.articles.iter().map(article_shape).collect(),
     }

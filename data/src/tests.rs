@@ -1,0 +1,19 @@
+use exact_runner::DataSource;
+
+use crate::infra::constants::{ENV_FILES, ORIGIN_SETTING, TRUST_SETTING};
+use crate::infra::http::API_ORIGIN;
+use crate::infra::origin::resolve_origin;
+use crate::PushBot;
+
+#[test]
+fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
+    let set = std::env::var(ORIGIN_SETTING).ok();
+    let files: Vec<String> = ENV_FILES
+        .iter()
+        .map(|f| std::fs::read_to_string(format!("../{f}")).unwrap_or_default())
+        .collect();
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    let trust = std::env::var(TRUST_SETTING).ok();
+    assert_eq!(resolve_origin(set.as_deref(), &files, trust.as_deref()).unwrap(), API_ORIGIN);
+    assert_eq!(PushBot.grants(), format!("net.fetch {API_ORIGIN}"));
+}
