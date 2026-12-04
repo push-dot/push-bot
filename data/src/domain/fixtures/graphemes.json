@@ -1,0 +1,18 @@
+{
+  "source": "Intl.Segmenter(\"ko\", { granularity: \"grapheme\" }) under Bun 1.3",
+  "samples": [
+    { "text": "이력서 ㅋ v2", "graphemes": ["이", "력", "서", " ", "ㅋ", " ", "v", "2"] },
+    { "text": "가́나", "graphemes": ["가́", "나"] },
+    { "text": "👩‍💻개발", "graphemes": ["👩‍💻", "개", "발"] },
+    { "text": "토스가 맞아요", "graphemes": ["토", "스", "가", " ", "맞", "아", "요"] },
+    { "text": "Push서비스", "graphemes": ["P", "u", "s", "h", "서", "비", "스"] },
+    { "text": "❤️좋아요", "graphemes": ["❤️", "좋", "아", "요"] },
+    { "text": "👍🏽최고", "graphemes": ["👍🏽", "최", "고"] },
+    { "text": "🇰🇷한국", "graphemes": ["🇰🇷", "한", "국"] },
+    { "text": "1️⃣번", "graphemes": ["1️⃣", "번"] },
+    { "text": "카페́", "graphemes": ["카", "페́"] },
+    { "text": "한글 English 混合", "graphemes": ["한", "글", " ", "E", "n", "g", "l", "i", "s", "h", " ", "混", "合"] },
+    { "text": "각ᆨ", "graphemes": ["각ᆨ"] },
+    { "text": "가̀́나", "graphemes": ["가̀́", "나"] }
+  ]
+}
