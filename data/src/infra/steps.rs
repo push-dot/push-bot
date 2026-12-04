@@ -53,6 +53,7 @@ impl Fetch {
 }
 
 pub struct Steps {
+    parallel: bool,
     fetches: VecDeque<Fetch>,
     asked: Option<Fetch>,
     got: Vec<Fetched>,
@@ -62,11 +63,17 @@ pub struct Steps {
 impl Steps {
     pub fn new(fetches: Vec<Fetch>, finish: impl FnOnce(&mut App, &Store, f64, Vec<Fetched>) -> Result<Value, ApiFailure> + 'static) -> Steps {
         Steps {
+            parallel: false,
             fetches: fetches.into(),
             asked: None,
             got: vec![],
             finish: Some(Box::new(finish)),
         }
+    }
+
+    pub fn parallel(mut self) -> Steps {
+        self.parallel = !cfg!(target_arch = "wasm32");
+        self
     }
 
     fn done(&mut self, app: &mut App, store: &Store, now: f64) -> Next {
@@ -77,6 +84,22 @@ impl Steps {
 
 impl Flow for Steps {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        if self.parallel {
+            return match got {
+                Got::All(results) => {
+                    self.got = self
+                        .fetches
+                        .drain(..)
+                        .zip(results)
+                        .map(|(f, r)| r.and_then(|r| if f.whole { envelope(&r).map(Some) } else { data(&r) }))
+                        .collect();
+                    self.done(app, store, now)
+                }
+                _ => Next::Need(super::flow::Need::All(
+                    self.fetches.iter().map(|f| (f.method, f.path.clone(), f.options.clone())).collect(),
+                )),
+            };
+        }
         if let (Some(asked), Got::Api(result)) = (self.asked.take(), got) {
             let fetched = result.and_then(|r| if asked.whole { envelope(&r).map(Some) } else { data(&r) });
             let stop = asked.stop && fetched.is_err();
@@ -98,7 +121,7 @@ impl Flow for Steps {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{json, Value as Json};
 
     use super::*;
     use crate::infra::world::{signed_in, World};
@@ -134,5 +157,46 @@ mod tests {
             reply,
             Reply::Answer(Ok(Value::str(r#"[Ok(Object {"data": Number(1), "more": Number(2)}), Err("X")]"#)))
         );
+    }
+
+    fn joined(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
+        Ok(Value::str(
+            &got.into_iter().map(|g| g.unwrap().unwrap().as_str().unwrap().to_string()).collect::<String>(),
+        ))
+    }
+
+    #[test]
+    fn parallel_fetches_go_out_together_and_answer_in_their_order() {
+        let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
+            Some(reply(200, json!({ "data": r.url.rsplit('/').next() })))
+        });
+        world.hold = Box::new(|call| call == 0);
+        let steps = Steps::new(
+            vec![Fetch::new(Method::Get, "a"), Fetch::new(Method::Get, "b"), Fetch::new(Method::Get, "c")],
+            |_, _, _, got| joined(got),
+        )
+        .parallel();
+        let id = world.spawn(steps);
+        world.settle();
+        assert_eq!(world.paths(), ["GET /a", "GET /b", "GET /c"]);
+        assert!(!world.done.contains_key(&id));
+        world.hold = Box::new(|_| false);
+        world.settle();
+        assert_eq!(world.done.remove(&id), Some(Reply::Answer(Ok(Value::str("abc")))));
+    }
+
+    #[test]
+    fn a_parallel_read_that_meets_a_401_refreshes_once_and_retries_after_the_rest_land() {
+        let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
+            Some(match (r.url.rsplit('/').next(), crate::testing::header(r, "Authorization")) {
+                (Some("refresh"), _) => reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
+                (Some("a"), Some("Bearer a")) => reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "x" } })),
+                (Some(name), _) => reply(200, json!({ "data": name })),
+                _ => reply(404, Json::Null),
+            })
+        });
+        let steps = Steps::new(vec![Fetch::new(Method::Get, "a"), Fetch::new(Method::Get, "b")], |_, _, _, got| joined(got)).parallel();
+        assert_eq!(world.run(steps), Reply::Answer(Ok(Value::str("ab"))));
+        assert_eq!(world.paths(), ["GET /a", "GET /b", "POST /auth/refresh", "GET /a"]);
     }
 }

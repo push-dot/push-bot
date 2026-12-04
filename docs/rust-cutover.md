@@ -51,3 +51,21 @@
 ## 되돌리기
 
 - 3c-6 하나만 되돌리면 TS 경로로 돌아간다. dark PR은 앱 동작을 바꾸지 않는다.
+
+## 웹 JS 호스트 한계 (화면 테스트 기준 호스트는 네이티브)
+
+출시 대상은 iOS(네이티브)뿐이다. Rust data 소스를 웹 JS 호스트에서 돌리면 아래가 TS와 다르다. 그래서 화면 테스트의 기준 호스트는 네이티브(`test linux`/`test macos`)로 옮긴다. 웹 `preview` job은 그때까지 참고용이다.
+
+| 웹 JS 호스트에서 없는 것 | 근거 | 영향 |
+|---|---|---|
+| continuation(대기) | `logic/abi/src/lib.rs:688`이 거절 | 401 동시 합류, 로그아웃 동결·기기 대기, 등록 순서, 구매 정산 합류 |
+| 시계 | `Store::module_mirror`가 시계를 넣지 않음(0) | 만료 판단, 대기 시한, 세션 `accessExpiresAt` |
+| 한 답의 여러 요청(`more_for`)과 요청별 답(`parse_fetch_for`) | logic seam이 `parse_for`만 부르고, `rust-data.js`는 호출마다 요청 하나 | 병렬 읽기가 차례 읽기가 됨(웹 빌드는 `cfg(target_arch = "wasm32")`이라 자동으로 차례로 읽음), 다시 물은 호출의 답 짝짓기(웹은 FIFO) |
+| `forgotten` | 웹 runner가 넘기지 않음 | 놓아 준 호출을 정리하지 못함 |
+| 엔트로피 | `data/src/crypto.rs:221` | 웹에서는 Idempotency-Key를 시계·카운터·세션 해시로 만듦 |
+
+웹 preview에서만 실패하는 화면 테스트(원인: 웹 JS 호스트 한계):
+- `screens/me/me-data.test.contract`: "the 나 tab says it is loading until the profile arrives", "a failed billing read leaves the plan row out …", "memories: 모두 지우기 is not there while the list is still loading", "the profile page says it is loading, and an editor whose read failed retries it". 네 읽기를 한 번에 보내지 못해, 테스트가 정한 한 번의 `clock` 안에 끝나지 않는다.
+- `screens/me/purchase.test.contract`: 구매·복원 9개. 정산이 `@exact/purchases` 모듈 호출과 정산 합류(대기)를 쓰는데, 웹 JS 호스트의 Rust 모듈에서는 둘 다 TS처럼 되지 않는다.
+
+Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게시는 owner 결정).

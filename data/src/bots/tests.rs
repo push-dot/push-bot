@@ -64,3 +64,77 @@ fn a_bot_in_a_phase_this_app_does_not_know_is_left_out() {
     assert!(crate::contract::read::bot(&bot("dreaming")).is_none());
     assert!(crate::contract::read::bot(&bot("queued")).is_some());
 }
+
+#[test]
+fn on_a_native_runner_a_profile_asks_its_three_reads_at_once_and_pairs_each_reply_by_fetch() {
+    use exact_runner::{Answer, DataSource, Target};
+    let mut bot = crate::PushBot::default();
+    let mut s = crate::testing::store(&[(
+        "session",
+        &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9e15 }).to_string(),
+    )]);
+    let target = Target::Resource(3);
+    let Answer::Later(first) = bot.answer_for(target, &mut s, "botProfile", &[Value::str("push")]).unwrap() else {
+        panic!("a request")
+    };
+    let more = bot.more_for(target);
+    let mut asked: Vec<_> = std::iter::once(first).chain(more).collect();
+    assert_eq!(
+        asked.iter().map(|r| r.url.rsplit("/v1/").next().unwrap().to_string()).collect::<Vec<_>>(),
+        ["bots/push", "bots/push/schedules", "bots"]
+    );
+    let detail =
+        json!({ "data": { "id": "push", "kind": "push", "displayName": "Push Bot", "lastActivityAt": "2026-12-03T00:00:00Z", "posting": null, "fit": null } });
+    let replies = [reply(200, json!({ "data": [] })), reply(200, json!({ "data": [] })), reply(200, detail)];
+    asked.reverse();
+    let mut answers = vec![];
+    for (request, reply) in asked.iter().zip(replies) {
+        answers.push(bot.parse_fetch_for(target, request.fetch, &mut s, "botProfile", &[], reply).unwrap());
+    }
+    assert!(answers[0].is_none() && answers[1].is_none());
+    let Some(Answer::Now(value)) = answers.pop().unwrap() else {
+        panic!("an answer")
+    };
+    let profile = shapes::ProfileData::from_value(&value).unwrap();
+    assert_eq!((profile.loaded, profile.id.as_str(), profile.push), (true, "push", true));
+}
+
+#[test]
+fn a_call_held_on_a_refresh_leaves_a_newer_call_on_its_target_its_own_replies() {
+    use exact_runner::{Answer, DataSource, Target};
+    let mut bot = crate::PushBot::default();
+    let mut s = crate::testing::store(&[(
+        "session",
+        &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9e15 }).to_string(),
+    )]);
+    let ask = |bot: &mut crate::PushBot, s: &mut _, target| {
+        let Answer::Later(first) = bot.answer_for(target, s, "botProfile", &[Value::str("push")]).unwrap() else {
+            panic!("a request")
+        };
+        std::iter::once(first).chain(bot.more_for(target)).collect::<Vec<_>>()
+    };
+    let (refreshing, held, fresh) = (Target::Resource(4), Target::Resource(3), Target::Resource(3));
+    let mut last = None;
+    for request in ask(&mut bot, &mut s, refreshing) {
+        last = bot
+            .parse_fetch_for(refreshing, request.fetch, &mut s, "botProfile", &[], reply(401, json!({})))
+            .unwrap();
+    }
+    assert!(matches!(last, Some(Answer::Later(ref r)) if r.url.ends_with("auth/refresh")), "{last:?}");
+    for request in ask(&mut bot, &mut s, held) {
+        last = bot
+            .parse_fetch_for(held, request.fetch, &mut s, "botProfile", &[], reply(401, json!({})))
+            .unwrap();
+    }
+    assert!(matches!(last, Some(Answer::Later(ref r)) if r.continuation.is_some()), "{last:?}");
+    let detail =
+        json!({ "data": { "id": "push", "kind": "push", "displayName": "Push Bot", "lastActivityAt": "2026-12-03T00:00:00Z", "posting": null, "fit": null } });
+    let replies = [reply(200, detail), reply(200, json!({ "data": [] })), reply(200, json!({ "data": [] }))];
+    for (request, reply) in ask(&mut bot, &mut s, fresh).iter().zip(replies) {
+        last = bot.parse_fetch_for(fresh, request.fetch, &mut s, "botProfile", &[], reply).unwrap();
+    }
+    let Some(Answer::Now(value)) = last else {
+        panic!("the newer call answers: {last:?}")
+    };
+    assert_eq!(shapes::ProfileData::from_value(&value).unwrap().id, "push");
+}
