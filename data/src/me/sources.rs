@@ -334,9 +334,9 @@ fn draft_of(value: &Value) -> Option<CareerDraft> {
 }
 
 struct Phone {
-    then: Box<dyn FnMut(String) -> Next>,
+    then: Box<dyn FnMut(String) -> Next + Send>,
     asked: u8,
-    failed: Box<dyn Fn(&ApiFailure) -> Next>,
+    failed: Box<dyn Fn(&ApiFailure) -> Next + Send>,
 }
 
 impl Flow for Phone {
@@ -429,7 +429,7 @@ fn settle_reply(reply: Reply) -> Result<Settled, String> {
 
 struct SettleThen {
     settle: Settle,
-    finish: Box<dyn FnMut(&mut App, Result<Settled, String>) -> Next>,
+    finish: Box<dyn FnMut(&mut App, Result<Settled, String>) -> Next + Send>,
 }
 
 impl Flow for SettleThen {

@@ -1,0 +1,6 @@
+test "t"
+  tap "bell
+  tap a
+  clock settle
+  tap bell"
+  tap a

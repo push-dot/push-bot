@@ -1,0 +1,4 @@
+test "a"
+  tap "doc-more"
+test "b"
+  tap "doc-rename"

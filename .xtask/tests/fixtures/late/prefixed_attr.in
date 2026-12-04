@@ -1,0 +1,5 @@
+component B
+  view
+    column xbackground-color="a" xborder-radius=1 border-top-left-radius=1
+      for b in bs key=b.id
+        text b.t

@@ -10,7 +10,7 @@ use crate::domain::errors::ApiFailure;
 
 pub type Fetched = Result<Option<Json>, ApiFailure>;
 
-pub type Finish = Box<dyn FnOnce(&mut App, &Store, f64, Vec<Fetched>) -> Result<Value, ApiFailure>>;
+pub type Finish = Box<dyn FnOnce(&mut App, &Store, f64, Vec<Fetched>) -> Result<Value, ApiFailure> + Send>;
 
 pub struct Fetch {
     method: Method,
@@ -61,7 +61,7 @@ pub struct Steps {
 }
 
 impl Steps {
-    pub fn new(fetches: Vec<Fetch>, finish: impl FnOnce(&mut App, &Store, f64, Vec<Fetched>) -> Result<Value, ApiFailure> + 'static) -> Steps {
+    pub fn new(fetches: Vec<Fetch>, finish: impl FnOnce(&mut App, &Store, f64, Vec<Fetched>) -> Result<Value, ApiFailure> + Send + 'static) -> Steps {
         Steps {
             parallel: false,
             fetches: fetches.into(),

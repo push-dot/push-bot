@@ -23,8 +23,8 @@ bun run check                           # app.contract.d.ts 만들기, 타입 �
 - Exact는 커밋마다 따로 받아요(`~/.cache/push-bot/exact/<커밋>`). 같은 커밋을 쓰는 worktree는 한 디렉터리를 같이 쓰고, 다른 커밋은 다른 디렉터리를 써요. 받는 동안에는 `~/.cache/push-bot/exact/.lock` 잠금을 걸어서 여러 worktree가 동시에 `install` 해도 한 번만 받아요. 한 worktree가 `bump` 해도 다른 worktree의 링크는 그대로예요.
 - `EXACT_HOME` 으로 받을 위치를, `EXACT_REPO` 로 받아 올 저장소(로컬 미러 등)를 바꿀 수 있어요. 고정 커밋이 바뀐 브랜치로 옮겼으면 `install` 을 다시 실행하세요.
 - macOS에서 `contract` 명령이 처음 컴파일러를 빌드할 때 Xcode 라이선스 동의가 없으면 링크 단계에서 멈춰요. `sudo xcodebuild -license accept` 를 한 번 실행하세요.
-- iOS 시뮬레이터: `bun .exact/checkout/scripts/exact.mjs setup` 이 iOS 타깃과 Hermes 번들을 받아요(`setup --platform ios` 는 확인만 해요). `setup --check --platform ios` 가 모두 `ok` 면 `bun exact.mjs ios --run` 으로 빌드하고 띄워요. `bun run setup`, `bun run test:web`, `bun run types` 는 `scripts/exact.ts`(`scripts/lib/rustup.ts`)를 거쳐 rustup의 `cargo` 를 PATH 맨 앞에 두고 실행해서, Homebrew `cargo` 가 앞에 있어도 `rust-toolchain.toml` 의 툴체인으로 빌드해요. rustup이 없으면 설치 안내와 함께 멈춰요. `bun exact.mjs ...` 를 직접 부르는 명령(`ios`, `share` 등)은 이 보호를 거치지 않으니 `bun scripts/exact.ts ios --run` 처럼 부르거나 `export PATH=~/.cargo/bin:$PATH` 를 먼저 해요. 첫 빌드는 5분쯤, 그 뒤 Contract·TS만 바뀌면 몇 초예요.
-- 서버는 `PUSH_BOT_API_ORIGIN` 으로 골라요. `data/runtime.ts` 에 기본값이 없어서 값이 없으면 Exact가 빌드를 멈춰요. `bun scripts/exact.ts` 와 이를 거치는 `bun run` 명령은 값이 없을 때 staging(`https://push-be-staging.youngjoon568.workers.dev`)을 넣어요. 출시 빌드(`--release`·`--archive`·`--distribution`·`--bundle`, `deploy`·`push`·`release`, 환경에 `EXACT_UPDATE_TRUST=production`)는 값이 없으면 staging을 넣지 않고 멈춰요. production은 `PUSH_BOT_API_ORIGIN=https://push-be.youngjoon568.workers.dev` 를 환경이나 `.env.local` 에 적어요. `bun exact.mjs` 를 직접 부를 때도 같은 곳에 적어요. 이 값 하나가 API 주소(`<origin>/api/v1`)와 `net.fetch` grant 를 함께 정해서, staging 빌드는 production에 닿지 않아요. 빌드할 때 값이 앱에 들어가므로 시크릿은 넣지 마세요.
+- iOS 시뮬레이터: `bun .exact/checkout/scripts/exact.mjs setup` 이 iOS 타깃과 Hermes 번들을 받아요(`setup --platform ios` 는 확인만 해요). `setup --check --platform ios` 가 모두 `ok` 면 `bun exact.mjs ios --run` 으로 빌드하고 띄워요. `bun run setup`, `bun run test:web`, `bun run types` 는 ``bun run xtask exact``(`scripts/lib/rustup.ts`)를 거쳐 rustup의 `cargo` 를 PATH 맨 앞에 두고 실행해서, Homebrew `cargo` 가 앞에 있어도 `rust-toolchain.toml` 의 툴체인으로 빌드해요. rustup이 없으면 설치 안내와 함께 멈춰요. `bun exact.mjs ...` 를 직접 부르는 명령(`ios`, `share` 등)은 이 보호를 거치지 않으니 `bun run xtask exact ios --run` 처럼 부르거나 `export PATH=~/.cargo/bin:$PATH` 를 먼저 해요. 첫 빌드는 5분쯤, 그 뒤 Contract·TS만 바뀌면 몇 초예요.
+- 서버는 `PUSH_BOT_API_ORIGIN` 으로 골라요. `data/runtime.ts` 에 기본값이 없어서 값이 없으면 Exact가 빌드를 멈춰요. `bun run xtask exact` 와 이를 거치는 `bun run` 명령은 값이 없을 때 staging(`https://push-be-staging.youngjoon568.workers.dev`)을 넣어요. 출시 빌드(`--release`·`--archive`·`--distribution`·`--bundle`, `deploy`·`push`·`release`, 환경에 `EXACT_UPDATE_TRUST=production`)는 값이 없으면 staging을 넣지 않고 멈춰요. production은 `PUSH_BOT_API_ORIGIN=https://push-be.youngjoon568.workers.dev` 를 환경이나 `.env.local` 에 적어요. `bun exact.mjs` 를 직접 부를 때도 같은 곳에 적어요. 이 값 하나가 API 주소(`<origin>/api/v1`)와 `net.fetch` grant 를 함께 정해서, staging 빌드는 production에 닿지 않아요. 빌드할 때 값이 앱에 들어가므로 시크릿은 넣지 마세요.
 
 ## 구조
 
@@ -50,7 +50,7 @@ TS 코드는 Rust data crate(`data/Cargo.toml`, `data/src`)로 옮기는 중이�
 - 날짜: Rust data 에는 시간대가 없어서(`Store` 는 epoch 만 줘요) `domain/time.rs` 의 `Zone { offset_min }` 을 받아 RFC 3339/ISO 8601 시각과 날짜만 읽어요: `YYYY-MM-DD`(UTC 자정), 그 뒤에 `T`·`t`·공백과 `HH:MM[:SS[.소수]]`, `Z`·`z`·`±hh:mm`·`±hhmm`(없으면 그 Zone 의 시각). 그 밖의 형식(`2026/11/25`, RFC 1123, 두 자리 연도 등)은 읽지 않아요. 이 범위에서 bun `Date.parse` 와 같은지를 `data/src/domain/fixtures/dates.json`(965건)으로 확인해요. 마감일 같은 `YYYY-MM-DD` 는 `day_of` 가 그 Zone 의 하루로 읽어요(TS `dayOf` 처럼 넘치는 월·일은 넘겨요). `Local` 이 자기 Zone 을 들고 다녀요. 어느 offset 을 쓸지는 소스를 옮기는 PR 에서 정해요.
 - 정규식 crate 는 쓰지 않아요. TS 정규식은 손으로 옮기고 경계마다 테스트를 하나 둬요. TS 와 결과를 맞춘 골든 픽스처는 `data/src/domain/fixtures/` 에 있어요: `es_hangul.json`(es-hangul 2.4.0 으로 돌린 `matchHangul` 순위, 텍스트 18 × 쿼리 329), `graphemes.json`(`Intl.Segmenter` 의 글자 경계. U+2060 이 글자 안에 들어가지 않는지 봐요), `dates.json`(bun `Date.parse` 결과).
 - 파일명은 snake_case, 주석은 쓰지 않아요. 테스트는 같은 파일의 `#[cfg(test)] mod tests`, Exact 런타임까지 도는 테스트는 `data/tests/`, 가짜 `Store` 는 `data/src/testing.rs` 의 `store(&[(이름, 값)])` 예요.
-- 서버 주소: `data/build.rs` 가 빌드할 때 `PUSH_BOT_API_ORIGIN` 을 환경, `.env.local`, `.env` 순서로 찾아 `infra/http.rs` 의 `API_ORIGIN` 에 넣어요. 없으면 개발 빌드는 staging, `EXACT_UPDATE_TRUST=production` 빌드(출시)는 빌드가 멈춰요. `https://host` 꼴이 아니어도 멈춰요. Rust 쪽 grant `net.fetch <origin>` 도 이 값으로 만들어요(`PushBot::grants`). `--release`·`deploy` 같은 출시 명령은 지금처럼 `scripts/exact.ts` 가 먼저 막아요.
+- 서버 주소: `data/build.rs` 가 빌드할 때 `PUSH_BOT_API_ORIGIN` 을 환경, `.env.local`, `.env` 순서로 찾아 `infra/http.rs` 의 `API_ORIGIN` 에 넣어요. 없으면 개발 빌드는 staging, `EXACT_UPDATE_TRUST=production` 빌드(출시)는 빌드가 멈춰요. `https://host` 꼴이 아니어도 멈춰요. Rust 쪽 grant `net.fetch <origin>` 도 이 값으로 만들어요(`PushBot::grants`). `--release`·`deploy` 같은 출시 명령은 지금처럼 ``bun run xtask exact`` 가 먼저 막아요.
 - 운영자 정보(사업자·개인)는 `components/terms/operator.json` 한 곳이에요. TS `LEGAL_OPERATOR`(설정의 사업자 정보)와 Rust 약관 부제·설정 사업자 줄(`domain/settings`)이 같은 파일을 읽어요.
 - `bun run test:rust` 가 `bun exact.mjs lock`(`.exact/shells` 생성), `cargo fmt --check`, `cargo test` 를 차례로 돌려요. `bun run check` 와 CI `check` job 이 이걸 포함해요.
 - `CARGO_TARGET_DIR` 은 worktree 마다 따로 줘요. Exact 는 같은 이름의 앱 crate(`push-bot-*`)를 가진 다른 앱 경로가 이미 쓰는 target 을 거절해요("each build would overwrite the other's").
@@ -110,7 +110,7 @@ data/
   files.ts              파일을 exactBodyTo 로 app:/cache/share 에 받기: 아티팩트, 올린 파일, 프로필 PDF, 문서 PDF
   services.ts           데이터 계층 조립
   runtime.ts            API origin(PUSH_BOT_API_ORIGIN) 읽기, 앱 하나에 서비스 하나
-scripts/                Exact 고정·갱신, 계약·토큰 동기화, check-late-children.ts(배경 레이어 아래로 늦게 붙는 자식 검사, docs/exact-issues), TS 0줄 검사(ts-zero.ts)와 전환 도구(cutover.ts, docs/rust-cutover.md), 화면 테스트 settle 검사(settle-lint.ts)
+scripts/                Exact 고정·갱신, 계약·토큰 동기화, 전환 도구(cutover.ts, docs/rust-cutover.md). `.xtask/`(Rust): `bun run xtask ts-zero`가 남은 TS 수를 세고 `bun run xtask lint`가 배경 레이어 아래로 늦게 붙는 자식(docs/exact-issues)과 화면 테스트 settle을 검사해요
   parity/               fo-mobile 과 디자인 일치 판정: 코드 값 비교 + 시뮬레이터에서 보이는지 점검 (docs/screens/parity).
                         sources.ts 는 TS 데이터 소스를 가짜 push-be 로 돌려 data/src/<기능>/fixtures/parity 를 써요(TS 를 지울 때 같이 지워요)
 tests/fakes.ts          단위 테스트용 가짜 저장소·서버
@@ -124,7 +124,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 |---|---|
 | `screens/auth` | 전화번호 로그인, 약관 동의, 입장 대기 |
 | `screens/bots` | Bot 홈, 새 Bot, Bot 프로필 |
-| `screens/chat` | 채팅 |
+| `screens/chat` | 채팅. `chat-sources.ts` 의 `createChatSources` 가 소스를 만들고(서비스·시계·클립보드·업로드·스트림 fetch 를 받아요), `sources.ts` 는 앱의 것을 넣어 조립만 해요 |
 | `screens/materials` | 자료함, 서류 보기 |
 | `screens/applications` | 지원함 |
 | `screens/me` | 나, 설정, 플랜 |
@@ -135,7 +135,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 2. `screens/<기능>/stack.contract` 의 `<기능>Screens` 에서 `if route == "<라우트>"` 로 그 화면을 그려요. 새 라우트면 같은 파일의 `owns<기능>` 목록에도 넣어요.
 3. 라우트가 아직 없으면 `app.contract` 의 `routes nav` 에서 자기 기능 탭 아래에 한 줄 더해요. 라우트(`chat`, `botProfile`, `newBot`, `companies`, `notifications`, `material`, `profileSection`, `plan`, `usage`, `memory`, `settings`)는 이미 있어요. 매개변수 이름은 `botId`, `kind`, `id`, `section` 만 루트가 넘겨요. 다른 매개변수가 필요하면 루트를 고치기 전에 먼저 알려 주세요.
 4. 서버 데이터가 필요하면 `data/api/<기능>.ts` 에 요청 함수를, 순수 로직은 `domain/<기능>.ts` (파일이 여럿이면 `domain/<기능>/` 폴더와 `index.ts`)에 두고 같은 이름의 `*.test.ts` 로 테스트해요. Contract가 부를 소스는 `screens/<기능>/sources.ts` 의 객체에 더해요. 소스는 `servicesFor(store)` 로 데이터 함수를 부르기만 해요. `app.ts` 는 고치지 않아요. 단, 쓰기를 답보다 먼저 보여 주려면 `screens/<기능>/sources.ts` 가 `<기능>Overlay` 를 내보내고 `app.ts` 의 `overlay` 가 그것을 이어요(Exact 는 `app.ts` 의 `overlay` 만 읽어요). 기능이 둘 이상 overlay 를 가지면 `app.ts` 에서 source 별로 나눠 불러요.
-5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun scripts/exact.ts test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요. 화면 테스트 파일은 첫 줄에 `fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"` 를 두어요. `answer fetch` 로 답하지 않은 요청이 실제 네트워크로 나가 부하에 따라 늦게 답하거나 `unarranged` 로 흔들리지 않게, 답이 없는 요청은 늘 같은 거절로 끝나요(`answer fetch` 로 답한 요청은 그대로 답을 받아요). 응답이 아직 오지 않은 상태(로딩)를 보려면 `answer fetch … after 5000` 으로 늦게 오는 답을 줘요. 시트·메뉴·알림·라우트를 여는 탭(`*-more`, `menu-*`, `contextmenu` 롱프레스 등) 바로 뒤에 `clock settle`(또는 `clock +300` 이상) 없이 다음 `tap`·`type` 을 두면 부하에서 '화면 밖'·'전환 중'으로 흔들려요. `clock data` 는 답만 넣고 움직임을 끝내지 않아요. `bun run check` 의 `scripts/settle-lint.test.ts` 가 이 실수를 막아요(열기 탭 목록은 `scripts/settle-lint.ts` 의 `OPENERS`).
+5. 화면 테스트는 `screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun run xtask exact test web screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요. 화면 테스트 파일은 첫 줄에 `fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"` 를 두어요. `answer fetch` 로 답하지 않은 요청이 실제 네트워크로 나가 부하에 따라 늦게 답하거나 `unarranged` 로 흔들리지 않게, 답이 없는 요청은 늘 같은 거절로 끝나요(`answer fetch` 로 답한 요청은 그대로 답을 받아요). 응답이 아직 오지 않은 상태(로딩)를 보려면 `answer fetch … after 5000` 으로 늦게 오는 답을 줘요. 시트·메뉴·알림·라우트를 여는 탭(`*-more`, `menu-*`, `contextmenu` 롱프레스 등) 바로 뒤에 `clock settle`(또는 `clock +300` 이상) 없이 다음 `tap`·`type` 을 두면 부하에서 '화면 밖'·'전환 중'으로 흔들려요. `clock data` 는 답만 넣고 움직임을 끝내지 않아요. `bun run check` 의 `scripts/settle-lint.test.ts` 가 이 실수를 막아요(열기 탭 목록은 `scripts/settle-lint.ts` 의 `OPENERS`).
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
 로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}` 로 입장 상태를 정해요(세 필드가 모두 필요해요).
@@ -314,7 +314,7 @@ bun scripts/exact-checkout.ts bump <commit>    # 특정 커밋으로
 | `app.contract.d.ts` 만들기. `check` 와 CI 가 tsc 앞에서 먼저 실행해요 | 로컬, CI | `bun run types` |
 | 만든 `app.contract.d.ts` 가 Contract 와 맞는지 | 로컬, CI(`web` job) | `bun run types:check` |
 | 린트·포맷 (Biome) | 로컬, CI | `bun run lint` |
-| 남은 TS·JS 파일 수(보고만. 3c-6에서 `--strict`로 0이 아니면 실패) | 로컬, CI | `bun scripts/ts-zero.ts [--list]` |
+| 남은 TS·JS 파일 수(보고만. 3c-6에서 `--strict`로 0이 아니면 실패) | 로컬, CI | `bun run xtask ts-zero [--list]` |
 | 전환(3c-6)의 자동 부분 미리보기 | 로컬 | `bun scripts/cutover.ts` (`--write`는 3c-6에서만) |
 | 시크릿 검사 (gitleaks) | CI | `.github/workflows/ci.yml` |
 | 브랜치·PR 제목 형식 | CI | `.github/workflows/ci.yml` |
@@ -339,7 +339,7 @@ EXACT_EXPERIMENTAL=1 EXACT_BUILD=1 bun exact.mjs share --login <숫자> --json
 - 토큰은 `~/.exact-build-token` 에 저장돼요. 커밋하지 마세요.
 - 올리는 파일은 `.gitignore` 와 상관없이 앱 폴더 전체예요(`node_modules`, `.exact`, `.git`, `target`, `dist` 만 빼요). `.env.local` 같은 파일에 시크릿이 있으면 공유 전에 치워요.
 - `app.json` 의 `deploy.store.ios` 가 `"0"` 이라 OTA 업데이트를 받지 않는 빌드예요. OTA를 쓰려면 `deploy.signing.keys` 에 검증 키를 적어요.
-- 화면 테스트와 `types:check` 는 `web` job(ubuntu-latest)이 돌려요. Exact 체크아웃·cargo target·Playwright Chromium은 `exact.mjs` 해시가 키인 캐시에 저장해서, 캐시가 있으면 약 9분, 없으면 약 15분 걸려요. 실패하면 `web-logs` artifact에 `types-check.log`·`test-web.log` 가 올라가요. 로컬에서는 맥이 달아오르니 바꾼 화면 파일만 `bun scripts/exact.ts test web <파일>` 로 돌려도 돼요.
+- 화면 테스트와 `types:check` 는 `web` job(ubuntu-latest)이 돌려요. Exact 체크아웃·cargo target·Playwright Chromium은 `exact.mjs` 해시가 키인 캐시에 저장해서, 캐시가 있으면 약 9분, 없으면 약 15분 걸려요. 실패하면 `web-logs` artifact에 `types-check.log`·`test-web.log` 가 올라가요. 로컬에서는 맥이 달아오르니 바꾼 화면 파일만 `bun run xtask exact test web <파일>` 로 돌려도 돼요.
 
 ### 로컬 스모크 (실제 push-be 대상 계약 확인)
 

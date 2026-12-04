@@ -1,6 +1,6 @@
 import { attachmentStage, draftInbox } from '../../data/attachments'
 import { createServices } from '../../data/services'
-import { createChatSources } from '../../screens/chat/sources'
+import { createChatSources } from '../../screens/chat/chat-sources'
 import { fakeServer, memoryStore } from '../fakes'
 import { BASE, errorOf, type Recorded, type Route, routeOf, type Scenario } from './auth'
 
@@ -20,6 +20,7 @@ const refused = (method: string, path: string, status: number, code: string): Ro
   status,
   body: { error: { code, message: code, details: null } },
 })
+type Call = { source: string; args: unknown[] }
 const call = (source: string, ...args: unknown[]) => ({ source, args })
 
 const posting = (id: string, company: string, deadline: string | null = '2026-12-10') => ({
@@ -61,7 +62,9 @@ const billing = (spent: number, plan = 'FREE') => ({
   paymentsEnabled: true,
 })
 
-export const chatScenarios: Scenario[] = [
+type ChatScenario = Scenario & { clipboard?: string }
+
+export const chatScenarios: ChatScenario[] = [
   {
     name: 'chat-reads',
     secrets: session,
@@ -165,6 +168,55 @@ export const chatScenarios: Scenario[] = [
     ],
   },
   {
+    name: 'chat-clipboard',
+    secrets: session,
+    clipboard: '  https://toss.im/jobs/1  ',
+    routes: [],
+    calls: [
+      call('chatCopiedLink', 'b1'),
+      call('chatReadClipboard', 'b1', 'link'),
+      call('chatCopiedLink', 'b1'),
+      call('chatReadClipboard', 'b1', 'gap'),
+      call('chatCopiedLink', 'b1'),
+    ],
+  },
+  {
+    name: 'chat-mentions-cache',
+    secrets: session,
+    routes: [
+      list('/me/bookmarks?limit=20', [posting('p1', '토스')]),
+      list('/sources?kind=UPLOAD&limit=100', [doc('d1', '이력서.pdf')]),
+      list('/me/links?limit=100', [link]),
+    ],
+    calls: [
+      call('@together', call('chatMentions', '@'), call('chatMentions', '@토'), call('chatMentions', '@토스')),
+      call('@advance', 30_000),
+      call('chatMentions', '@토'),
+      call('@advance', 1),
+      call('chatMentions', '@'),
+    ],
+  },
+  {
+    name: 'chat-account-switch',
+    secrets: session,
+    routes: [
+      ok('GET', '/me/consents', { referenceData: true, updatedAt: null, terms: null }),
+      list('/me/bookmarks?limit=20', [posting('p1', '토스')]),
+      list('/sources?kind=UPLOAD&limit=100', []),
+      list('/me/links?limit=100', []),
+    ],
+    calls: [
+      call('chatConsent', 'b1', 0),
+      call('chatDraftAdd', 'b1', '첫째 자료'),
+      call('chatOpenReview', 'b1', [{ sign: '+', text: '## 경력' }]),
+      call('chatMentions', '@'),
+      call('@clearSession'),
+      call('chatDraftTake', 'b1', ''),
+      call('chatReview', 'b1'),
+      call('chatMentions', '@'),
+    ],
+  },
+  {
     name: 'chat-profile-changes',
     secrets: session,
     routes: [
@@ -185,19 +237,30 @@ export const chatScenarios: Scenario[] = [
   },
 ]
 
-export const recordChat = async (scenario: Scenario): Promise<Recorded> => {
+export const recordChat = async (scenario: ChatScenario): Promise<Recorded> => {
   attachmentStage.clear()
   draftInbox.clear()
   const store = memoryStore(scenario.secrets)
   const server = fakeServer(routeOf(scenario.routes))
-  const services = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => CHAT_NOW, uuid: () => 'key' })
-  const sources = createChatSources(
-    () => services,
-    () => CHAT_NOW,
-    async () => '',
-  ) as unknown as Record<string, (args: unknown[], store: unknown) => Promise<unknown>>
+  let clock = CHAT_NOW
+  const services = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => clock, uuid: () => 'key' })
+  const sources = createChatSources({
+    servicesOf: () => services,
+    now: () => clock,
+    readClipboard: async () => scenario.clipboard ?? '',
+    upload: async () => {
+      throw new Error('no upload')
+    },
+  }) as unknown as Record<string, (args: unknown[], store: unknown) => Promise<unknown>>
   const answers: unknown[] = []
-  for (const c of scenario.calls) answers.push(await Promise.resolve(sources[c.source]?.(c.args, store)).catch(errorOf))
+  for (const c of scenario.calls) {
+    if (c.source === '@clearSession') services.sessions.clear()
+    else if (c.source === '@advance') clock += Number(c.args[0])
+    else if (c.source === '@together') {
+      const asked = (c.args as Call[]).map((t) => Promise.resolve(sources[t.source]?.(t.args, store)).catch(errorOf))
+      answers.push(...(await Promise.all(asked)))
+    } else answers.push(await Promise.resolve(sources[c.source]?.(c.args, store)).catch(errorOf))
+  }
   return {
     ...scenario,
     requests: server.calls.map((c) => ({
@@ -209,4 +272,10 @@ export const recordChat = async (scenario: Scenario): Promise<Recorded> => {
     answers,
     secretsAfter: Object.fromEntries([...store.values.entries()].sort()),
   }
+}
+
+export const recordChats = async () => {
+  const recorded: Recorded[] = []
+  for (const scenario of chatScenarios) recorded.push(await recordChat(scenario))
+  return recorded
 }

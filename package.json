@@ -4,19 +4,20 @@
   "scripts": {
     "setup": "bun scripts/exact-checkout.ts setup",
     "preinstall": "bun scripts/exact-checkout.ts check",
-    "types": "bun scripts/exact.ts contract types app.contract -o app.contract.d.ts",
+    "types": "bun run xtask exact contract types app.contract -o app.contract.d.ts",
     "typecheck": "bun scripts/typecheck.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "bun test",
-    "test:rust": "bun scripts/cargo-test.ts",
-    "check": "bun run types && bun run typecheck && bun run lint && bun scripts/check-late-children.ts && bun scripts/ts-zero.ts && bun run test && bun run test:rust",
+    "xtask": "PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:$PATH\" cargo run -q --manifest-path .xtask/Cargo.toml --",
+    "test:rust": "bun run xtask test",
+    "check": "bun run types && bun run typecheck && bun run lint && bun run xtask lint && bun run xtask ts-zero && bun run test && bun run test:rust",
     "contract:sync": "bun scripts/sync-contract.ts",
     "tokens:sync": "bun scripts/sync-tokens.ts",
     "parity": "bun scripts/parity/run.ts",
-    "test:web": "bun scripts/exact.ts test web app.test.contract screens/*/*.test.contract components/*/*.test.contract",
-    "test:preview": "PUSH_BOT_RUST_PREVIEW=1 bun scripts/exact.ts test web screens/auth/auth.test.contract screens/bots/*.test.contract screens/me/me.test.contract screens/me/settings-refresh.test.contract screens/materials/materials.test.contract screens/materials/docs.test.contract screens/applications/applications.test.contract",
-    "types:check": "bun scripts/exact.ts contract types --check app.contract"
+    "test:web": "bun run xtask exact test web app.test.contract screens/*/*.test.contract components/*/*.test.contract",
+    "test:preview": "PUSH_BOT_RUST_PREVIEW=1 bun run xtask exact test web screens/auth/auth.test.contract screens/bots/*.test.contract screens/me/me.test.contract screens/me/settings-refresh.test.contract screens/materials/materials.test.contract screens/materials/docs.test.contract screens/applications/applications.test.contract",
+    "types:check": "bun run xtask exact contract types --check app.contract"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
