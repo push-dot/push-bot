@@ -1,4 +1,4 @@
-use pb_xtask::lint;
+use pb_xtask::{lint, ts_zero};
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -28,8 +28,9 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
+        ["ts-zero", flags @ ..] => ts_zero::run(&root(), flags),
         _ => {
-            eprintln!("usage: xtask lint [late-children|settle]");
+            eprintln!("usage: xtask lint [late-children|settle] | ts-zero [--list] [--strict]");
             ExitCode::from(2)
         }
     }

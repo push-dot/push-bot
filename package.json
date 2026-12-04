@@ -11,7 +11,7 @@
     "test": "bun test",
     "xtask": "PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:$PATH\" cargo run -q --manifest-path xtask/Cargo.toml --",
     "test:rust": "bun scripts/cargo-test.ts",
-    "check": "bun run types && bun run typecheck && bun run lint && bun run xtask lint && bun scripts/ts-zero.ts && bun run test && bun run test:rust",
+    "check": "bun run types && bun run typecheck && bun run lint && bun run xtask lint && bun run xtask ts-zero && bun run test && bun run test:rust",
     "contract:sync": "bun scripts/sync-contract.ts",
     "tokens:sync": "bun scripts/sync-tokens.ts",
     "parity": "bun scripts/parity/run.ts",

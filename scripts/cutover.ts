@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { tsFiles } from './ts-zero'
 
 const root = resolve(import.meta.dir, '..')
 const at = (path: string) => resolve(root, path)
@@ -23,11 +22,11 @@ export const uncovered = (contract: string[], rust: string[]): string[] => contr
 /** package.json with the TS-only scripts, their callers and the TS-only dependency removed, and ts-zero made strict. */
 export const trimPackage = (text: string): string => {
   const pkg = JSON.parse(text)
-  for (const name of ['typecheck', 'test', 'test:preview']) delete pkg.scripts[name]
+  for (const name of ['typecheck', 'test', 'test:preview', 'contract:sync', 'parity']) delete pkg.scripts[name]
   pkg.scripts.check = pkg.scripts.check
     .replace(' && bun run typecheck', '')
     .replace(' && bun run test &&', ' &&')
-    .replace('bun scripts/ts-zero.ts', 'bun scripts/ts-zero.ts --strict')
+    .replace('bun run xtask ts-zero', 'bun run xtask ts-zero --strict')
   delete pkg.dependencies['es-hangul']
   return `${JSON.stringify(pkg, null, 2)}\n`
 }
@@ -63,12 +62,8 @@ export const SCRIPT_PLAN: Record<string, 'delete' | 'port'> = {
   'scripts/cargo-test.ts': 'port',
   'scripts/a2ui-gen.ts': 'port',
   'scripts/a2ui-gen.test.ts': 'port',
-  'scripts/check-late-children.ts': 'port',
-  'scripts/settle-lint.ts': 'port',
-  'scripts/settle-lint.test.ts': 'port',
   'scripts/sync-tokens.ts': 'port',
   'scripts/sync-legal.ts': 'port',
-  'scripts/ts-zero.ts': 'port',
   'scripts/gate/stream-proxy.ts': 'port',
 }
 
@@ -83,8 +78,17 @@ const MANUAL = [
   'docs/rust-cutover.md: mark 3c-6 done; docs/screens/*.md lines that name bun test or es-hangul',
   'biome.json / tsconfig.json: drop paths for deleted TS',
   'bun.lock: bun install after package.json changes',
-  'then: bun run check, bun run types:check, bun scripts/ts-zero.ts --strict (or its xtask port)',
+  'then: bun run check, bun run types:check, bun run xtask ts-zero --strict',
 ]
+
+/** Every TS and JS file left, as `xtask ts-zero --list` names them (the Rust port of the counter). */
+export const parseTsList = (output: string): string[] => output.split('\n').flatMap((line) => line.match(/^\s*\d+ {2}(\S.*)$/)?.[1] ?? [])
+
+const tsFiles = (): string[] => {
+  const out = spawnSync('bun', ['run', '--silent', 'xtask', 'ts-zero', '--list'], { cwd: root, encoding: 'utf8' })
+  if (out.status !== 0) throw new Error(`bun run xtask ts-zero failed: ${out.stderr}`)
+  return parseTsList(out.stdout)
+}
 
 const git = (...args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' })
 
@@ -102,7 +106,7 @@ const contractSources = (): string[] => {
 
 if (import.meta.main) {
   const write = process.argv.includes('--write')
-  const found = tsFiles().map(({ file }) => file)
+  const found = tsFiles()
   const scripts = found.filter((file) => file.startsWith('scripts/'))
   const appFiles = found.filter((file) => !file.startsWith('scripts/'))
   const merged = mergeSources(readFileSync(at('data/src/lib.rs'), 'utf8'))
@@ -119,7 +123,9 @@ if (import.meta.main) {
   console.log(`scripts/ TS not ported yet (${blockers.length}): ${blockers.join(', ') || 'none'}`)
   console.log(`rename PREVIEW_SOURCES -> RUST_SOURCES in: ${renames.join(', ') || 'nothing else'}`)
   console.log(`delete ${appFiles.length} app TS files and ${scripts.length - blockers.length} scripts/ files`)
-  console.log('package.json: remove scripts typecheck, test, test:preview; drop `typecheck` and `test` from check; ts-zero becomes --strict; remove es-hangul')
+  console.log(
+    'package.json: remove scripts typecheck, test, test:preview, contract:sync, parity; drop `typecheck`, `test`, `contract:sync` and `parity` scripts; `xtask ts-zero` in check becomes --strict; remove es-hangul',
+  )
   console.log('\nby hand, in the same PR:')
   for (const [i, item] of MANUAL.entries()) console.log(`${i + 1}. ${item}`)
 
@@ -142,5 +148,5 @@ if (import.meta.main) {
   writeFileSync(at('package.json'), trimPackage(readFileSync(at('package.json'), 'utf8')))
   const removed = git('rm', '-q', '-f', '--ignore-unmatch', '--', ...found)
   if (removed.status !== 0) throw new Error(removed.stderr)
-  console.log('\napplied. do the by-hand list, then bun scripts/ts-zero.ts --strict.')
+  console.log('\napplied. do the by-hand list, then bun run xtask ts-zero --strict.')
 }
