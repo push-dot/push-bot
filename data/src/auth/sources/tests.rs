@@ -162,3 +162,17 @@ fn set_time_offset_answers_done_and_refuses_an_offset_no_zone_has() {
         crate::shapes::ContractValue::to_value(&crate::shapes::Done { ok: false })
     );
 }
+
+#[test]
+fn a_target_asked_again_while_its_first_call_is_out_answers_each_reply_in_turn() {
+    let mut bot = PushBot::default();
+    let mut s = signed_in();
+    let target = Target::Resource(0);
+    later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let first = later(bot.parse_for(target, &mut s, "access", &[], ok(terms.clone())).unwrap());
+    assert!(first.url.ends_with("/me/bot-access"));
+    now(bot.parse_for(target, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" }))).unwrap());
+    later(bot.parse_for(target, &mut s, "access", &[], ok(terms)).unwrap());
+}
