@@ -305,3 +305,23 @@ fn a_message_always_answers_now_and_keeps_its_stream_until_the_stream_ends() {
 fn status(code: u16) -> Outcome {
     reply(code, json!(null))
 }
+
+struct Early;
+
+impl Flow for Early {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        match got {
+            Got::Start => Next::Emit(text("cached")),
+            other => Next::Done(text(&format!("{other:?}"))),
+        }
+    }
+}
+
+#[test]
+fn an_emit_outside_a_message_finishes_the_call_like_done() {
+    let mut w = World::new(&signed_in(), |_| None);
+    let id = w.spawn(Early);
+    w.settle();
+    assert_eq!(value(&w.done[&id]), "cached");
+    assert!(!w.emitted.contains_key(&id) && !w.streaming(id));
+}
