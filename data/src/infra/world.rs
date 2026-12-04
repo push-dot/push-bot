@@ -122,8 +122,12 @@ impl World {
     }
 
     pub fn spawn_boxed(&mut self, flow: Box<dyn Flow>) -> u64 {
+        self.spawn_task(|id| Task::boxed(id, flow))
+    }
+
+    pub fn spawn_task(&mut self, task: impl FnOnce(u64) -> Task) -> u64 {
         let id = self.tasks.len() as u64;
-        self.tasks.push(Some(Task::boxed(id, flow)));
+        self.tasks.push(Some(task(id)));
         self.with(id, |task, app, store, now| task.start(app, store, now));
         id
     }

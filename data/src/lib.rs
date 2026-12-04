@@ -84,6 +84,27 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "meLogout",
     "meSendCode",
     "meDeleteAccount",
+    "materials",
+    "moreMaterials",
+    "materialDetail",
+    "removeMaterial",
+    "restoreMaterial",
+    "addLink",
+    "linkDraft",
+    "titleInfo",
+    "botChoices",
+    "stageAttachment",
+    "docView",
+    "docName",
+    "docPreview",
+    "setBaseDoc",
+    "renameDoc",
+    "duplicateDoc",
+    "convertDoc",
+    "applications",
+    "moreApplications",
+    "saveFile",
+    "uploadFile",
 ];
 #[cfg(push_bot_preview)]
 pub const RUST_SOURCES: &[&str] = PREVIEW_SOURCES;
@@ -101,11 +122,23 @@ impl Default for PushBot {
     }
 }
 
+fn library(source: &str, args: &[Value]) -> Option<Result<infra::runtime::Start, DataError>> {
+    materials::flow(source, args)
+        .or_else(|| applications::flow(source, args))
+        .or_else(|| files::flow(source, args))
+        .map(|flow| Ok(infra::runtime::Start::Flow(flow)))
+}
+
 fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
     if bots::SOURCES.contains(&source) {
         bots::shape(reply)
     } else if me::SOURCES.contains(&source) {
         me::shape(reply)
+    } else if materials::SOURCES.contains(&source) || applications::SOURCES.contains(&source) || files::SOURCES.contains(&source) {
+        match reply {
+            infra::flow::Reply::Answer(answer) => answer.map_err(|f| auth::sources::failed(&f.message)),
+            _ => Err(auth::sources::failed("not a library answer")),
+        }
     } else {
         auth::sources::shape(reply)
     }
@@ -159,6 +192,7 @@ impl DataSource for PushBot {
         match auth::sources::start(app, store, source, args)
             .or_else(|| bots::start(app, store, source, args))
             .or_else(|| me::start(app, store, source, args))
+            .or_else(|| library(source, args))
         {
             Some(start) => self.0.start(target, store, source, start?, shape),
             None => self.query(source, args).map(Answer::Now),
