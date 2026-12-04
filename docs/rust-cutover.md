@@ -103,7 +103,7 @@ iOS 시뮬레이터(`test ios`)에서만 실패하던 4개를 원인별로 나�
 
 - 알림 목록이 비었을 때(`bots`의 2개): 앱 결함이었다. `EmptyArea`가 자리를 `resize` 때 한 번만 읽었는데, 종을 눌러 밀려 들어오는 동안 읽은 y로 위 여백을 잡아 글이 48pt 아래에 머물렀다. fo-mobile은 `EMPTY_SETTLE_MS`(150ms) 뒤에 한 번 더 읽는다(`src/shared/components/empty-area.tsx`). 같은 다시 읽기를 넣었다. 테스트는 `clock +150`으로 그 읽기를 기다린다.
 - 시간 바퀴 높이(`profile`): 테스트 문제였다. iOS 26은 `fit-content` 시트를 떠 있는 카드로 줄여(0.96배) 그린다. Exact도 이를 "a presentation the platform draws scaled"로 적는다(`host/apple/Sources/ExactKit/IOS/AgentNativeIOS.swift`). 그래서 저작한 120(fo-mobile `WHEEL_HEIGHT.short`)이 115.22로 읽힌다. 시간 바퀴 120 단언은 시트를 그대로 그리는 web과 linux에서만 돈다.
-- 허용한 사이트 다시 시도(`profile`): Exact iOS 호스트 한계다. 오류 블록이 있던 시트가 짧은 목록으로 바뀌어도 `fit-content` 시트가 줄지 않아 아래 33pt가 빈다(새로 띄우면 219.89, 단계 뒤 252.53, 시간이 지나도 같다). 피드백 초안은 `.exact/diary/2026-12-05-fit-content-sheet-shrink.md`(보내지 않음). 테스트는 그대로 둔다.
+- 허용한 사이트 다시 시도(`profile`): Exact iOS 호스트 한계다. 오류 블록이 있던 시트가 짧은 목록으로 바뀌어도 `fit-content` 시트가 줄지 않아 아래 33pt가 빈다(새로 띄우면 219.89, 단계 뒤 252.53, 시간이 지나도 같다). 늘 그렇지는 않다. develop 병합 뒤 세 번 돌려 두 번은 통과했다. 호스트의 detent 맞춤이 경합하는 것으로 보인다. 피드백 초안은 `.exact/diary/2026-12-05-fit-content-sheet-shrink.md`(보내지 않음). 테스트는 그대로 둔다.
 
 ## 3c-6 전환 PR 준비물
 
