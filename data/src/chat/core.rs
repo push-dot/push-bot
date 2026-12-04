@@ -5,11 +5,10 @@ use super::owned::{owned, ChatFlow};
 use super::session::{refs_of, Outgoing, Pick};
 use super::thread::{Clear, Grant, PageBack, Paged, Stop, Thread};
 use crate::app::App;
-use crate::infra::runtime::Start;
 use crate::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
 
-type Started = Option<Result<Start, DataError>>;
+type Started = Option<Result<super::owned::Started, DataError>>;
 
 fn text(args: &[Value], at: usize) -> String {
     args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
