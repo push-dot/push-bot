@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use serde_json::{json, Value as Json};
 
-use crate::contract::{Attachment, Turn, TurnAssistant, TurnUser};
-use crate::domain::text::keep_hangul_words;
+use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
+use crate::shared::utils::text::keep_hangul_words;
 use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::features::chat::{
     elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits, Mascot,
@@ -398,7 +398,7 @@ fn upload_refusals_read_as_the_files_words() {
 
 #[test]
 fn the_header_pill_is_named_as_fo_mobiles_profile_label_the_spoken_name_then_profile() {
-    use crate::contract::{Bot, BotColor, BotDetail, BotKind};
+    use crate::shared::api::contract::{Bot, BotColor, BotDetail, BotKind};
     let bot = |display_name: &str, kind| BotDetail {
         bot: Bot {
             id: "b".into(),

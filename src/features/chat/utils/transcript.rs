@@ -3,7 +3,7 @@ use serde_json::Value as Json;
 use super::reducer::{empty_chat, reduce};
 use super::resume::IDLE;
 use super::sse::event_of;
-use crate::contract::{Live, Turn};
+use crate::shared::api::contract::{Live, Turn};
 use crate::features::a2ui::{is_open_card, surface_of, CardInput};
 use crate::features::chat::types::{ChatAction, ChatItem, ChatState, Frame, Link, Run, StreamEvent};
 

@@ -1,8 +1,8 @@
 use serde_json::{json, Value as Json};
 
 use super::fixtures::{fixture, fixture_names, fixture_of, raw_fixture};
-use crate::contract::A2uiResultActionId;
-use crate::contract::A2uiVersion;
+use crate::shared::api::contract::A2uiResultActionId;
+use crate::shared::api::contract::A2uiVersion;
 use crate::features::a2ui::utils::{resolve_string, resolve_todo_items};
 use crate::features::a2ui::{parse_frame, ButtonAction, DocumentAction, Dyn, Node, NodeKind, CATALOG};
 

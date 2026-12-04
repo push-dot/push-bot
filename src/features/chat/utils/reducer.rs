@@ -1,7 +1,7 @@
 use serde_json::{json, Value as Json};
 
 use super::resume::{close_link, IDLE};
-use crate::domain::number::js_round;
+use crate::shared::utils::number::js_round;
 use crate::features::a2ui::with_model;
 use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL};
 use crate::features::chat::types::{

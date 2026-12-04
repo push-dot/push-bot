@@ -2,9 +2,9 @@ use exact_runner::Response;
 use serde_json::Value;
 
 use crate::app::App;
-use crate::domain::errors::ApiFailure;
+use crate::shared::api::errors::ApiFailure;
 use crate::features::auth::Access;
-use crate::infra::http::{Method, Options};
+use crate::shared::infra::http::{Method, Options};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Got {
@@ -77,7 +77,7 @@ pub fn api(method: Method, path: impl Into<String>, body: Option<Value>) -> Next
 
 pub fn data_of(got: Got) -> Result<Option<Value>, ApiFailure> {
     match got {
-        Got::Api(result) => result.and_then(|r| crate::infra::http::data(&r)),
+        Got::Api(result) => result.and_then(|r| crate::shared::infra::http::data(&r)),
         _ => Ok(None),
     }
 }

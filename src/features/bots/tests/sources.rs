@@ -5,10 +5,10 @@ use exact_runner::Value;
 use serde_json::json;
 
 use crate::features::bots::{shape, start};
-use crate::infra::runtime::Start;
-use crate::infra::world::{signed_in, World};
+use crate::app::runtime::Start;
+use crate::app::world::{signed_in, World};
 use crate::shapes::{self, ContractValue};
-use crate::testing::reply;
+use crate::shared::testing::reply;
 
 fn run(world: &mut World, source: &str, args: &[Value]) -> Option<u64> {
     match start(&mut world.app, &mut world.store, source, args).unwrap().unwrap() {
@@ -101,7 +101,7 @@ fn a_list_answered_across_a_sign_out_and_in_does_not_count_for_the_new_session()
             .loaded
     );
     let late = run(&mut world, "bots", &[]).unwrap();
-    let session = crate::infra::secret::Sessions::read(&world.store).unwrap().unwrap();
+    let session = crate::shared::infra::secret::Sessions::read(&world.store).unwrap().unwrap();
     world.app.auth.sessions.clear(&mut world.store).unwrap();
     world.app.auth.sessions.save(&mut world.store, &session).unwrap();
     world.settle();
@@ -135,7 +135,7 @@ fn a_sign_out_forgets_that_a_list_was_shown() {
     let kept = run(&mut world, "bots", &[]).unwrap();
     world.settle();
     assert!(shape(world.done.remove(&kept).unwrap()).is_err());
-    let session = crate::infra::secret::Sessions::read(&world.store).unwrap().unwrap();
+    let session = crate::shared::infra::secret::Sessions::read(&world.store).unwrap().unwrap();
     world.app.auth.sessions.clear(&mut world.store).unwrap();
     world.app.auth.sessions.save(&mut world.store, &session).unwrap();
     let next = run(&mut world, "bots", &[]).unwrap();
@@ -147,15 +147,15 @@ fn a_sign_out_forgets_that_a_list_was_shown() {
 #[test]
 fn a_bot_in_a_phase_this_app_does_not_know_is_left_out() {
     let bot = |phase: &str| json!({ "id": "b1", "kind": "company", "displayName": "토스", "lastActivityAt": "2026-12-03T00:00:00Z", "activity": { "phase": phase, "since": "2026-12-03T00:00:00Z" } });
-    assert!(crate::contract::read::bot(&bot("dreaming")).is_none());
-    assert!(crate::contract::read::bot(&bot("queued")).is_some());
+    assert!(crate::shared::api::contract::read::bot(&bot("dreaming")).is_none());
+    assert!(crate::shared::api::contract::read::bot(&bot("queued")).is_some());
 }
 
 #[test]
 fn on_a_native_runner_a_profile_asks_its_three_reads_at_once_and_pairs_each_reply_by_fetch() {
     use exact_runner::{Answer, DataSource, Target};
     let mut bot = crate::PushBot::default();
-    let mut s = crate::testing::store(&[(
+    let mut s = crate::shared::testing::store(&[(
         "session",
         &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9e15 }).to_string(),
     )]);
@@ -189,7 +189,7 @@ fn on_a_native_runner_a_profile_asks_its_three_reads_at_once_and_pairs_each_repl
 fn a_call_held_on_a_refresh_leaves_a_newer_call_on_its_target_its_own_replies() {
     use exact_runner::{Answer, DataSource, Target};
     let mut bot = crate::PushBot::default();
-    let mut s = crate::testing::store(&[(
+    let mut s = crate::shared::testing::store(&[(
         "session",
         &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9e15 }).to_string(),
     )]);
@@ -229,7 +229,7 @@ fn a_call_held_on_a_refresh_leaves_a_newer_call_on_its_target_its_own_replies() 
 fn a_reply_for_a_fetch_no_call_owns_is_refused_and_the_newer_call_on_its_target_keeps_waiting_for_its_own() {
     use exact_runner::{Answer, DataSource, Target};
     let mut bot = crate::PushBot::default();
-    let mut s = crate::testing::store(&[(
+    let mut s = crate::shared::testing::store(&[(
         "session",
         &json!({ "accessToken": "a", "refreshToken": "r", "accessExpiresAt": 9e15 }).to_string(),
     )]);

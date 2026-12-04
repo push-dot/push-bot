@@ -1,6 +1,6 @@
 use serde_json::{Map, Value as Json};
 
-use crate::domain::time::Zone;
+use crate::shared::utils::time::Zone;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Awaiting {
@@ -38,7 +38,7 @@ impl ToolState {
     }
 }
 
-pub use crate::contract::Attachment;
+pub use crate::shared::api::contract::Attachment;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServerError {

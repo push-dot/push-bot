@@ -3,12 +3,12 @@ use std::collections::HashSet;
 use exact_runner::{Outcome, Request, Store};
 use serde_json::json;
 
-use crate::domain::errors::{failure_from, malformed_failure, network_failure, ApiFailure, ErrorKind};
-use crate::domain::session::{is_access_expiring, parse_grant, session_from_grant, SessionGrant};
+use crate::shared::api::errors::{failure_from, malformed_failure, network_failure, ApiFailure, ErrorKind};
+use crate::shared::api::session::{is_access_expiring, parse_grant, session_from_grant, SessionGrant};
 use crate::features::auth::constants::{REFRESH_FAILED, REFRESH_MAX_BYTES, REFRESH_PATH};
-use crate::infra::constants::{ACCEPT_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE};
-use crate::infra::http::{json_of, url_of};
-use crate::infra::secret::Sessions;
+use crate::shared::infra::constants::{ACCEPT_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE};
+use crate::shared::infra::http::{json_of, url_of};
+use crate::shared::infra::secret::Sessions;
 
 pub type Waiter = u64;
 

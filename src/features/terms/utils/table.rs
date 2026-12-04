@@ -37,7 +37,7 @@ pub fn table_of(block: &str) -> Option<TermsTable> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::documents;
+    use crate::shared::testing::documents;
 
     #[test]
     fn a_markdown_table_becomes_a_header_and_body_rows() {

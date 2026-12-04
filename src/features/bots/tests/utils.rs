@@ -1,6 +1,6 @@
-use crate::contract::{self as c, BotColor, BotKind, BotLimit, LimitTable, LinkPreview, PostingWire};
-use crate::domain::text::keep_hangul_words;
-use crate::domain::time::{Local, Zone};
+use crate::shared::api::contract::{self as c, BotColor, BotKind, BotLimit, LimitTable, LinkPreview, PostingWire};
+use crate::shared::utils::text::keep_hangul_words;
+use crate::shared::utils::time::{Local, Zone};
 use crate::features::bots::*;
 
 const KST: Zone = Zone::new(540);
@@ -540,7 +540,7 @@ fn a_write_shows_on_the_profile_before_its_reply() {
 mod errors {
     use serde_json::{json, Value as Json};
 
-    use crate::domain::errors::{failure_from, network_failure, ApiFailure};
+    use crate::shared::api::errors::{failure_from, network_failure, ApiFailure};
     use crate::features::bots::{bot_error_copy, bot_error_kind, bot_reply_of, BotErrorKind, BotReply};
 
     fn failure(status: u16, code: &str, details: Option<Json>) -> ApiFailure {
@@ -591,8 +591,8 @@ mod errors {
 mod schedules {
     use serde_json::json;
 
-    use crate::contract::BotSchedule;
-    use crate::domain::errors::failure_from;
+    use crate::shared::api::contract::BotSchedule;
+    use crate::shared::api::errors::failure_from;
     use crate::features::bots::{
         hour_label, schedule_body, schedule_error_line, schedule_row, schedule_save_error, schedule_timing, toggled, without_row, ScheduleDraft,
     };
@@ -684,9 +684,9 @@ mod schedules {
 
 mod notifications {
     use super::KST;
-    use crate::contract::{AppNotification, NotificationTarget};
-    use crate::domain::text::keep_hangul_words;
-    use crate::domain::time::Local;
+    use crate::shared::api::contract::{AppNotification, NotificationTarget};
+    use crate::shared::utils::text::keep_hangul_words;
+    use crate::shared::utils::time::Local;
     use crate::features::bots::{bell_label, notification_rows, time_label, unread_count, TargetKind};
 
     fn now() -> Local {

@@ -12,12 +12,12 @@ use super::api::{
     post_bot, post_bot_read, post_link_preview, post_notifications_read, post_schedule, put_reference_consent, search_bots, search_postings,
 };
 use crate::app::App;
-use crate::contract::read::{self, list};
-use crate::contract::{BotColor, BotKind};
-use crate::domain::errors::{malformed_failure, ApiFailure, ErrorKind};
-use crate::domain::links::posting_links;
-use crate::domain::text::{js_trim, keep_hangul_words};
-use crate::domain::time::{Local, Zone};
+use crate::shared::api::contract::read::{self, list};
+use crate::shared::api::contract::{BotColor, BotKind};
+use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::utils::links::posting_links;
+use crate::shared::utils::text::{js_trim, keep_hangul_words};
+use crate::shared::utils::time::{Local, Zone};
 use crate::features::auth::failed as data_failed;
 use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS, SCHEDULE};
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
@@ -27,9 +27,9 @@ use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, B
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
 use crate::features::bots::{palette_of, Palette};
 use crate::features::bots::{schedule_body, schedule_row, schedule_save_error, ScheduleDraft};
-use crate::infra::flow::{Flow, Reply};
-use crate::infra::runtime::Start;
-use crate::infra::steps::{Fetch, Fetched, Steps};
+use crate::app::flow::{Flow, Reply};
+use crate::app::runtime::Start;
+use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
 
 pub const SOURCES: [&str; 21] = [

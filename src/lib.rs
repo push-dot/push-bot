@@ -18,9 +18,9 @@ mod shapes {
 use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Overlaid, Store, Target, Value, Write};
 
 use crate::app::App;
-use crate::infra::expo::Expo;
-use crate::infra::http::{base_url, API_ORIGIN};
-use crate::infra::runtime::Runtime;
+use crate::shared::infra::expo::Expo;
+use crate::shared::infra::http::{base_url, API_ORIGIN};
+use crate::app::runtime::Runtime;
 
 pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",

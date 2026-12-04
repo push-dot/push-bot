@@ -1,5 +1,5 @@
-use crate::domain::number::js_round;
-use crate::domain::text::is_js_space;
+use crate::shared::utils::number::js_round;
+use crate::shared::utils::text::is_js_space;
 
 pub const CELL_PAD_RIGHT: f64 = 14.0;
 pub const CELL_BODY: f64 = 14.0;

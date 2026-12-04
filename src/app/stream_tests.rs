@@ -5,7 +5,7 @@ use super::flow::{Flow, Got, Need, Next, Reply};
 use super::runtime::{Runtime, Start};
 use super::world::{signed_in, World, BASE, NOW};
 use crate::app::App;
-use crate::testing::reply;
+use crate::shared::testing::reply;
 
 struct Echo {
     renew: bool,
@@ -199,7 +199,7 @@ fn renewals(refresh: impl Fn() -> Outcome + 'static) -> (String, String, Vec<Str
 fn two_renewals_at_once_share_one_exchange_and_a_failed_one_keeps_the_stored_token_as_typescript_does() {
     let some = |t: &str| format!("Some({t:?})");
     assert_eq!(renewals(refreshed), (some("a2"), some("a2"), vec!["POST /auth/refresh".to_string()]));
-    let (a, b, _) = renewals(|| crate::testing::offline("offline"));
+    let (a, b, _) = renewals(|| crate::shared::testing::offline("offline"));
     assert_eq!((a, b), (some("a"), some("a")));
     let (a, b, _) = renewals(|| reply(500, json!({ "error": { "code": "X", "message": "down" } })));
     assert_eq!((a, b), (some("a"), some("a")));

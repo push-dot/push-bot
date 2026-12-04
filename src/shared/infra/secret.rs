@@ -1,7 +1,7 @@
 use exact_runner::{Store, StoreError};
 
 use super::constants::SESSION_SECRET;
-use crate::domain::session::{parse_session, session_json, Session};
+use crate::shared::api::session::{parse_session, session_json, Session};
 
 pub fn kept(store: &Store, name: &str) -> Option<String> {
     store.read(name).ok().flatten().filter(|v| !v.is_empty()).map(str::to_string)
@@ -43,8 +43,8 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::infra::constants::{INVITE_SECRET, PUSH_TOKEN_SECRET};
-    use crate::testing::store;
+    use crate::shared::infra::constants::{INVITE_SECRET, PUSH_TOKEN_SECRET};
+    use crate::shared::testing::store;
 
     fn session(access_token: &str) -> Session {
         Session {

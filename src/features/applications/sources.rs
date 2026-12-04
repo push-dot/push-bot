@@ -2,9 +2,9 @@ use exact_runner::{Store, Value};
 
 use super::api::{fetch, page_from, Page};
 use crate::app::App;
-use crate::domain::links::{jobs_links, posting_links};
+use crate::shared::utils::links::{jobs_links, posting_links};
 use crate::features::applications::{posting_id_of, row_of, Application};
-use crate::infra::flow::{Flow, Got, Next, Reply};
+use crate::app::flow::{Flow, Got, Next, Reply};
 use crate::shapes::{self, ContractValue};
 
 #[derive(Debug, Default)]

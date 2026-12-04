@@ -1,4 +1,4 @@
-use crate::domain::time::Local;
+use crate::shared::utils::time::Local;
 use crate::features::me::constants::*;
 use crate::features::terms::{Business, LegalOperator};
 
@@ -45,7 +45,7 @@ pub fn business_lines(op: &LegalOperator) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::time::Zone;
+    use crate::shared::utils::time::Zone;
     use crate::features::terms::Business;
 
     const KST: Zone = Zone::new(540);

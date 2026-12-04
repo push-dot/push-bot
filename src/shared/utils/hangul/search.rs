@@ -1,5 +1,5 @@
 use super::jamo::{choseong, disassemble, qwerty_to_hangul};
-use crate::domain::text::is_js_space;
+use crate::shared::utils::text::is_js_space;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Match {

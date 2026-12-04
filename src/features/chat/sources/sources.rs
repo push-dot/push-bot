@@ -3,11 +3,11 @@ use serde_json::Value as Json;
 
 use super::owned::{owned, ChatFlow};
 use crate::app::App;
-use crate::contract::read::{list, number, text as read_text};
-use crate::contract::BotKind;
-use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::links::posting_links;
-use crate::domain::names::display_name;
+use crate::shared::api::contract::read::{list, number, text as read_text};
+use crate::shared::api::contract::BotKind;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::utils::links::posting_links;
+use crate::shared::utils::names::display_name;
 use crate::features::auth::failed as data_failed;
 use crate::features::chat::api as wire;
 use crate::features::chat::api::{
@@ -23,8 +23,8 @@ use crate::features::chat::{
 use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
 use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
 use crate::features::materials::Staged;
-use crate::infra::flow::Reply;
-use crate::infra::steps::{Fetch, Fetched, Steps};
+use crate::app::flow::Reply;
+use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
 
 pub const SOURCES: [&str; 37] = [
@@ -318,7 +318,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     match source {
         "chatBot" => flow(Steps::new(vec![get_bot(&bot)], |_, _, _, mut got| {
             let detail = got.remove(0)?.unwrap_or_default();
-            let bot = crate::contract::read::bot_detail(&detail).ok_or_else(|| crate::domain::errors::malformed_failure(200))?;
+            let bot = crate::shared::api::contract::read::bot_detail(&detail).ok_or_else(|| crate::shared::api::errors::malformed_failure(200))?;
             let h = header_of(&bot);
             answer(shapes::ChatHeader {
                 name: h.name,
@@ -629,9 +629,9 @@ pub struct Mentions {
     reading: Option<u64>,
 }
 
-fn reading_answer(now: f64, mentions: &Option<super::Mentionable>, waiting: Option<u64>) -> Option<crate::infra::flow::Next> {
+fn reading_answer(now: f64, mentions: &Option<super::Mentionable>, waiting: Option<u64>) -> Option<crate::app::flow::Next> {
     use super::Mentionable::{Failed, Reading, Ready};
-    use crate::infra::flow::{Need, Next};
+    use crate::app::flow::{Need, Next};
     let fresh = |at: f64| now - at <= MENTION_FRESH_MS;
     match (mentions, waiting) {
         (Some(Ready { at, groups }), _) if waiting.is_some() || fresh(*at) => Some(Next::Done(Reply::Answer(answer(lists_view(groups))))),
@@ -642,8 +642,8 @@ fn reading_answer(now: f64, mentions: &Option<super::Mentionable>, waiting: Opti
 }
 
 impl ChatFlow for Mentions {
-    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
-        use crate::infra::flow::Next;
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::app::flow::Got) -> crate::app::flow::Next {
+        use crate::app::flow::Next;
         if self.steps.is_none() {
             let chat = app.chat();
             if let Some(next) = reading_answer(now, &chat.mentions, self.waiting) {
@@ -707,8 +707,8 @@ pub struct ReadClipboard {
 }
 
 impl ChatFlow for ReadClipboard {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
-        use crate::infra::flow::{Got, Need, Next};
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: crate::app::flow::Got) -> crate::app::flow::Next {
+        use crate::app::flow::{Got, Need, Next};
         let done = Next::Done(Reply::Answer(answer(shapes::DoneShapes { ok: true })));
         if got == Got::Start {
             let chat = app.chat();
@@ -719,10 +719,10 @@ impl ChatFlow for ReadClipboard {
             chat.reads += 1;
             self.id = chat.reads;
             chat.copied.insert(self.bot.clone(), super::Copied::Reading(self.id));
-            return Next::Need(Need::Native(crate::infra::native::clipboard::read_text()));
+            return Next::Need(Need::Native(crate::shared::infra::native::clipboard::read_text()));
         }
         let read = match got {
-            Got::Native(outcome) => crate::infra::native::clipboard::read_text_reply(&outcome)
+            Got::Native(outcome) => crate::shared::infra::native::clipboard::read_text_reply(&outcome)
                 .map(|t| copied_link(&t))
                 .unwrap_or_default(),
             _ => String::new(),
@@ -747,8 +747,8 @@ pub struct CopiedLink {
 }
 
 impl ChatFlow for CopiedLink {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: crate::infra::flow::Got) -> crate::infra::flow::Next {
-        use crate::infra::flow::{Need, Next};
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: crate::app::flow::Got) -> crate::app::flow::Next {
+        use crate::app::flow::{Need, Next};
         let url = match app.chat().copied.get(&self.bot) {
             Some(super::Copied::Reading(id)) => return Next::Need(Need::Read(*id)),
             Some(super::Copied::Read(url)) => url.clone(),
@@ -771,8 +771,8 @@ impl Undo {
 }
 
 impl ChatFlow for Undo {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
-        use crate::infra::flow::{data_of, Got, Next};
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: crate::app::flow::Got) -> crate::app::flow::Next {
+        use crate::app::flow::{data_of, Got, Next};
         let view = |state: &str, error: &str| {
             Next::Done(Reply::Answer(answer(shapes::ChangeView {
                 id: self.id.clone(),
@@ -856,11 +856,11 @@ impl ChatFlow for QuickStartSend {
         Some(&self.bot)
     }
 
-    fn stale(&mut self, _app: &mut App, _now: f64) -> crate::infra::flow::Next {
-        crate::infra::flow::Next::Done(Reply::Answer(answer(shapes::DoneShapes { ok: false })))
+    fn stale(&mut self, _app: &mut App, _now: f64) -> crate::app::flow::Next {
+        crate::app::flow::Next::Done(Reply::Answer(answer(shapes::DoneShapes { ok: false })))
     }
 
-    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::app::flow::Got) -> crate::app::flow::Next {
         if self.steps.is_none() {
             let mut fetches = if self.known { vec![] } else { quick_fetches(&self.key, false) };
             let needs = fetches.len();

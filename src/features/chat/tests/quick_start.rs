@@ -1,5 +1,5 @@
-use crate::contract::LinkKind;
-use crate::domain::time::{Local, Zone};
+use crate::shared::api::contract::LinkKind;
+use crate::shared::utils::time::{Local, Zone};
 use crate::features::applications::{Application, ApplicationStage};
 use crate::features::chat::*;
 

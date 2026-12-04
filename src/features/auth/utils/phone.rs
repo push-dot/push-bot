@@ -1,9 +1,9 @@
 use serde_json::Value;
 
-use crate::domain::constants::{
+use crate::shared::utils::constants::{
     COOLDOWN_FALLBACK_SEC, OTP_EXPIRED, OTP_INVALID, PENDING_EXPIRED, PHONE_TAKEN, PHONE_UNAVAILABLE, TOO_MANY_ATTEMPTS, TRY_AGAIN,
 };
-use crate::domain::errors::ApiFailure;
+use crate::shared::api::errors::ApiFailure;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PhoneAuthFailure {
@@ -76,7 +76,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::domain::errors::failure_from;
+    use crate::shared::api::errors::failure_from;
 
     fn of(status: u16, code: &str, message: &str, details: Value) -> PhoneAuthFailure {
         map_phone_auth_error(&failure_from(

@@ -24,7 +24,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::domain::constants::LEGAL_VERSION;
+    use crate::shared::utils::constants::LEGAL_VERSION;
 
     #[test]
     fn terms_are_needed_when_any_required_stamp_is_missing_or_the_version_is_old() {

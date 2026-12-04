@@ -11,9 +11,9 @@ use super::api::{
     tenure,
 };
 use crate::app::App;
-use crate::contract::read::{list, opt_text, text as json_text};
-use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::session::session_of;
+use crate::shared::api::contract::read::{list, opt_text, text as json_text};
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::session::session_of;
 use crate::features::auth::failed as data_failed;
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::features::auth::{AccountDeleted, SignOut};
@@ -28,10 +28,10 @@ use crate::features::me::{
     FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
 use crate::features::terms::operator;
-use crate::infra::flow::{data_of, Flow, Got, Next, Reply};
-use crate::infra::runtime::Start;
-use crate::infra::seq::Then;
-use crate::infra::steps::{Fetch, Fetched, Steps};
+use crate::app::flow::{data_of, Flow, Got, Next, Reply};
+use crate::app::runtime::Start;
+use crate::app::seq::Then;
+use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
 
 pub const SOURCES: [&str; 18] = [
@@ -185,7 +185,7 @@ fn profile_value(got: Fetched) -> Result<Value, ApiFailure> {
         photo: has_avatar(&p),
         headline: json_text(&p, "headline"),
         tenure: tenure_text(tenure),
-        tenure_years: tenure.map(|t| crate::domain::number::json_number(t).to_string()).unwrap_or_default(),
+        tenure_years: tenure.map(|t| crate::shared::utils::number::json_number(t).to_string()).unwrap_or_default(),
         intro: json_text(&p, "intro"),
         skills_text: skills.join(", "),
         skills,

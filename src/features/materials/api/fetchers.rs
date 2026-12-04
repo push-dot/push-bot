@@ -1,11 +1,11 @@
 use serde_json::{json, Value};
 
-use crate::contract::MaterialKind;
-use crate::domain::number::json_number;
-use crate::domain::text::encode_uri_component;
+use crate::shared::api::contract::MaterialKind;
+use crate::shared::utils::number::json_number;
+use crate::shared::utils::text::encode_uri_component;
 use crate::features::materials::kind_key;
-use crate::infra::flow::{api, Need, Next};
-use crate::infra::http::{Method, Options};
+use crate::app::flow::{api, Need, Next};
+use crate::shared::infra::http::{Method, Options};
 
 pub type Request = (Method, String, Options);
 

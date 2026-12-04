@@ -6,8 +6,8 @@ use serde_json::{json, Value};
 use super::flow::{Flow, Reply};
 use super::task::{Task, Want};
 use crate::app::App;
-use crate::infra::constants::EXPO_TOKEN_URL;
-use crate::testing::{body_of, reply, store};
+use crate::shared::infra::constants::EXPO_TOKEN_URL;
+use crate::shared::testing::{body_of, reply, store};
 
 pub const BASE: &str = "https://api.test/api/v1";
 pub const NOW: f64 = 1_000_000.0;
@@ -91,7 +91,7 @@ impl World {
                     keys += 1;
                     format!("key-{keys}")
                 },
-                crate::infra::expo::Expo {
+                crate::shared::infra::expo::Expo {
                     project_id: "p1".into(),
                     development: true,
                 },

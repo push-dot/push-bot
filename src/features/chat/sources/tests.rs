@@ -5,10 +5,10 @@ use exact_runner::{Outcome, Value};
 use serde_json::{json, Value as Json};
 
 use super::{shape, start};
-use crate::infra::runtime::Start;
-use crate::infra::world::{signed_in, World, BASE};
+use crate::app::runtime::Start;
+use crate::app::world::{signed_in, World, BASE};
 use crate::shapes::{self, ContractValue};
-use crate::testing::{body_of, reply};
+use crate::shared::testing::{body_of, reply};
 
 type Route = Box<dyn Fn(&str, &str) -> Outcome>;
 

@@ -27,7 +27,7 @@ pub fn start(
     store: &mut exact_runner::Store,
     source: &str,
     args: &[exact_runner::Value],
-) -> Option<Result<crate::infra::runtime::Start, exact_runner::DataError>> {
+) -> Option<Result<crate::app::runtime::Start, exact_runner::DataError>> {
     sources::start(app, store, source, args).map(|started| started.map(Into::into))
 }
 

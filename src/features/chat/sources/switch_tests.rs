@@ -6,10 +6,10 @@ use serde_json::{json, Value as Json};
 
 use super::session_tests::{answered, done_frame, empty, frame, n, page, push, s, send, stage_file, status, texts, thread, token, turn, world, CARDS};
 use super::start;
-use crate::infra::runtime::Start;
-use crate::infra::world::World;
+use crate::app::runtime::Start;
+use crate::app::world::World;
 use crate::shapes::ContractValue;
-use crate::testing::reply;
+use crate::shared::testing::reply;
 
 fn by_account(rest: impl Fn(&Request) -> Outcome + 'static) -> impl Fn(&Request) -> Outcome {
     move |r| {

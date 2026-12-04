@@ -1,6 +1,6 @@
 use super::table_columns::column_percents;
-use crate::domain::text::{is_js_space, js_trim};
-use crate::domain::text::{keep_hangul_words, keep_parts_whole};
+use crate::shared::utils::text::{is_js_space, js_trim};
+use crate::shared::utils::text::{keep_hangul_words, keep_parts_whole};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Part {

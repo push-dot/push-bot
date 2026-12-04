@@ -2,7 +2,7 @@ use exact_runner::{Outcome, Request, Response};
 use serde_json::{json, Value};
 
 use super::*;
-use crate::testing::{body_of, header, offline, reply};
+use crate::shared::testing::{body_of, header, offline, reply};
 
 const BASE: &str = "https://api.test/api/v1";
 
@@ -151,7 +151,7 @@ fn the_error_envelope_becomes_a_domain_error_and_the_network_becomes_kind_networ
     assert_eq!(
         result.unwrap_err(),
         ApiFailure {
-            kind: crate::domain::errors::ErrorKind::Conflict,
+            kind: crate::shared::api::errors::ErrorKind::Conflict,
             status: 409,
             code: "REVISION_CONFLICT".into(),
             message: "stale".into(),
@@ -303,8 +303,8 @@ fn an_empty_token_is_signed_out_so_it_sends_no_authorization_and_a_401_is_not_re
 
 #[test]
 fn a_request_key_is_a_uuid_v4_that_differs_per_draw_and_per_sign_in() {
-    let s = crate::testing::store(&[("session", "one")]);
-    let other = crate::testing::store(&[("session", "two")]);
+    let s = crate::shared::testing::store(&[("session", "one")]);
+    let other = crate::shared::testing::store(&[("session", "two")]);
     let first = request_key(&s, 1);
     assert_eq!((first.len(), &first[14..15]), (36, "4"));
     assert_ne!(first, request_key(&s, 2));

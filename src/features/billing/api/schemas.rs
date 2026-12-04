@@ -1,6 +1,6 @@
 use serde_json::Value as Json;
 
-use crate::contract::read::{list, number, opt_text, text};
+use crate::shared::api::contract::read::{list, number, opt_text, text};
 use crate::features::billing::BillingSource;
 use crate::features::me::{BillingLike, BotUsageWire, PlanKey};
 

@@ -1,4 +1,4 @@
-use crate::contract::MaterialKind;
+use crate::shared::api::contract::MaterialKind;
 use crate::features::materials::{kind_key, section_key, AddAction, ListState, MaterialDetailView, MaterialRow, MaterialTab, MaterialsView, RowType};
 use crate::shapes;
 

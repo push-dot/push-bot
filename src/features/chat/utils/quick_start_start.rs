@@ -1,6 +1,6 @@
 use super::quick_start_items::QsItem;
-use crate::domain::names::has_batchim;
-use crate::domain::text::{is_js_space, js_trim};
+use crate::shared::utils::names::has_batchim;
+use crate::shared::utils::text::{is_js_space, js_trim};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct QsInput {

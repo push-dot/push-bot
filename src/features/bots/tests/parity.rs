@@ -2,9 +2,9 @@ use exact_runner::Value;
 use serde_json::{json, Value as Json};
 
 use crate::features::bots::{shape, start};
-use crate::infra::runtime::Start;
-use crate::infra::world::{World, BASE};
-use crate::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};
+use crate::app::runtime::Start;
+use crate::app::world::{World, BASE};
+use crate::shared::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};
 
 const FIXTURE: &str = include_str!("../fixtures/parity.json");
 const NOW: f64 = 1_796_266_800_000.0;

@@ -9,12 +9,12 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 use crate::app::App;
-use crate::domain::errors::ApiFailure;
+use crate::shared::api::errors::ApiFailure;
 use crate::features::auth::api::Refresher;
 use crate::features::auth::Access;
-use crate::infra::flow::{PhoneReply, Reply};
-use crate::infra::runtime::Start;
-use crate::infra::secret::Sessions;
+use crate::app::flow::{PhoneReply, Reply};
+use crate::app::runtime::Start;
+use crate::shared::infra::secret::Sessions;
 use crate::shapes::{self, ContractValue};
 
 pub const SOURCES: [&str; 8] = [
@@ -55,7 +55,7 @@ fn subscription(value: Option<&Value>) -> Json {
 }
 
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
-    let flow = |f: Box<dyn crate::infra::flow::Flow>| Some(Ok(Start::Flow(f)));
+    let flow = |f: Box<dyn crate::app::flow::Flow>| Some(Ok(Start::Flow(f)));
     match source {
         "access" => flow(Box::new(AccessFlow::default())),
         "sendCode" => flow(Box::new(SendCode(text(args, 0)))),

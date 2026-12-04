@@ -1,11 +1,11 @@
 use exact_runner::{DataError, Store, Value};
 
 use crate::app::App;
-use crate::domain::errors::failure_from;
+use crate::shared::api::errors::failure_from;
 use crate::features::chat::constants::ACCOUNT_CHANGED;
-use crate::infra::flow::{Flow, Got, Next, Reply};
-use crate::infra::runtime::Start;
-use crate::infra::steps::Steps;
+use crate::app::flow::{Flow, Got, Next, Reply};
+use crate::app::runtime::Start;
+use crate::app::steps::Steps;
 
 pub trait ChatFlow: Send {
     fn bot(&self) -> Option<&str> {

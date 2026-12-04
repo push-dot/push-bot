@@ -5,7 +5,7 @@ use serde_json::{json, Value as Json};
 
 use crate::app::App;
 use crate::features::{billing, me};
-use crate::infra::flow::Reply;
+use crate::app::flow::Reply;
 
 fn start(app: &mut App, store: &mut exact_runner::Store, source: &str, args: &[Value]) -> Option<Result<Start, exact_runner::DataError>> {
     me::start(app, store, source, args).or_else(|| billing::start(app, store, source, args))
@@ -14,9 +14,9 @@ fn start(app: &mut App, store: &mut exact_runner::Store, source: &str, args: &[V
 fn shape(reply: Reply) -> Result<Value, exact_runner::DataError> {
     me::shape(reply)
 }
-use crate::infra::runtime::Start;
-use crate::infra::world::{World, BASE};
-use crate::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};
+use crate::app::runtime::Start;
+use crate::app::world::{World, BASE};
+use crate::shared::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};
 
 const FIXTURE: &str = include_str!("../fixtures/parity.json");
 const SECRETS: [&str; 3] = ["session", "invite", "push-token"];

@@ -114,7 +114,7 @@ pub fn structure(texts: &[String]) -> Structure {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::documents;
+    use crate::shared::testing::documents;
 
     fn texts(lines: &[&str]) -> Vec<String> {
         lines.iter().map(|s| s.to_string()).collect()

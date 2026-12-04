@@ -4,7 +4,7 @@ use serde_json::{json, Value as Json};
 use super::owned::ChatFlow;
 use super::session::{error_of, stop_copy, Outgoing, Pick};
 use crate::app::App;
-use crate::domain::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::features::a2ui::{answer_body, approval_path};
 use crate::features::chat::api::transcript;
 use crate::features::chat::api::{
@@ -16,7 +16,7 @@ use crate::features::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
 };
 use crate::features::files::{upload_failure_kind, UploadFailure};
-use crate::infra::flow::{data_of, Got, Need, Next, Reply};
+use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::shapes::{self, ContractValue};
 
 const HTTP_ACCEPTED: u16 = 202;
@@ -171,7 +171,7 @@ impl Thread {
                     send: false,
                 });
                 let query = after
-                    .map(|a| vec![("after".to_string(), crate::domain::number::js_text(a))])
+                    .map(|a| vec![("after".to_string(), crate::shared::utils::number::js_text(a))])
                     .unwrap_or_default();
                 let request = stream_request(app, &bot_path(&bot, "stream"), query, None, token.as_deref());
                 self.stream(app, request)
@@ -219,7 +219,7 @@ impl ChatFlow for Thread {
             (Step::Opening { reload }, Got::Api(result)) => {
                 let read = result
                     .and_then(|r| envelope(&r))
-                    .and_then(|v| transcript(&v).ok_or_else(|| crate::domain::errors::malformed_failure(200)));
+                    .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200)));
                 match read {
                     Ok(page) => {
                         let s = app.chat().sessions.of(&bot);
@@ -527,7 +527,7 @@ impl ChatFlow for PageBack {
         if let (Some(asked), Got::Api(result)) = (self.asked.take(), got) {
             let page = match result
                 .and_then(|r| envelope(&r))
-                .and_then(|v| transcript(&v).ok_or_else(|| crate::domain::errors::malformed_failure(200)))
+                .and_then(|v| transcript(&v).ok_or_else(|| crate::shared::api::errors::malformed_failure(200)))
             {
                 Ok(page) => page,
                 Err(f) => return Next::Done(Reply::Answer(Err(f))),

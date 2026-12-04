@@ -1,7 +1,7 @@
 use serde_json::Value as Json;
 
-use crate::contract::read::{number, opt_number, opt_text, text};
-use crate::contract::LinkKind;
+use crate::shared::api::contract::read::{number, opt_number, opt_text, text};
+use crate::shared::api::contract::LinkKind;
 use crate::features::chat::{MentionDoc, MentionLink, MentionPosting, PickDoc, PickPosting, QsDoc, QsOffer, QsPerson, QsPosting, QsProfile};
 use crate::features::me::{BillingLike, BotUsageWire, PlanKey};
 
@@ -128,42 +128,42 @@ pub fn billing(v: &Json) -> BillingLike {
     }
 }
 
-fn attachment(v: &Json) -> Option<crate::contract::Attachment> {
+fn attachment(v: &Json) -> Option<crate::shared::api::contract::Attachment> {
     v.as_object()?;
-    Some(crate::contract::Attachment {
+    Some(crate::shared::api::contract::Attachment {
         kind: text(v, "kind"),
         id: text(v, "id"),
         title: text(v, "title"),
     })
 }
 
-pub fn turn(v: &Json) -> Option<crate::contract::Turn> {
+pub fn turn(v: &Json) -> Option<crate::shared::api::contract::Turn> {
     v.as_object()?;
     let user = &v["user"];
     let assistant = &v["assistant"];
-    Some(crate::contract::Turn {
+    Some(crate::shared::api::contract::Turn {
         id: text(v, "id"),
         status: text(v, "status"),
         created_at: text(v, "createdAt"),
-        user: user.is_object().then(|| crate::contract::TurnUser {
+        user: user.is_object().then(|| crate::shared::api::contract::TurnUser {
             message_id: text(user, "messageId"),
             text: text(user, "text"),
-            attachments: crate::contract::read::list(user.get("attachments"), attachment),
+            attachments: crate::shared::api::contract::read::list(user.get("attachments"), attachment),
         }),
         answer: v.get("answer").filter(|a| a.is_object()).cloned(),
         events: v["events"].as_array().cloned().unwrap_or_default(),
-        assistant: assistant.is_object().then(|| crate::contract::TurnAssistant {
+        assistant: assistant.is_object().then(|| crate::shared::api::contract::TurnAssistant {
             message_id: text(assistant, "messageId"),
             text: text(assistant, "text"),
-            sources: crate::contract::read::list(assistant.get("sources"), attachment),
+            sources: crate::shared::api::contract::read::list(assistant.get("sources"), attachment),
         }),
     })
 }
 
 pub struct Transcript {
-    pub turns: Vec<crate::contract::Turn>,
+    pub turns: Vec<crate::shared::api::contract::Turn>,
     pub next_cursor: Option<String>,
-    pub live: Option<crate::contract::Live>,
+    pub live: Option<crate::shared::api::contract::Live>,
 }
 
 pub fn transcript(v: &Json) -> Option<Transcript> {
@@ -177,7 +177,7 @@ pub fn transcript(v: &Json) -> Option<Transcript> {
         } else {
             None
         },
-        live: live.is_object().then(|| crate::contract::Live {
+        live: live.is_object().then(|| crate::shared::api::contract::Live {
             turn_id: text(live, "turnId"),
             last_seq: number(live, "lastSeq"),
         }),

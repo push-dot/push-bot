@@ -1,4 +1,4 @@
-use crate::domain::text::is_js_space;
+use crate::shared::utils::text::is_js_space;
 
 pub fn js_round(x: f64) -> f64 {
     let floor = x.floor();

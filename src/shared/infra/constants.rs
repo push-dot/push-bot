@@ -6,7 +6,7 @@ pub const STREAM_SUFFIX: &str = "/stream";
 pub const ORIGIN_SETTING: &str = "PUSH_BOT_API_ORIGIN";
 pub const TRUST_SETTING: &str = "EXACT_UPDATE_TRUST";
 pub const PRODUCTION_TRUST: &str = "production";
-include!("../domain/push_be.rs");
+include!("../utils/push_be.rs");
 pub const STAGING_ORIGIN: &str = PUSH_BE_STAGING;
 pub const ENV_FILES: [&str; 2] = [".env.local", ".env"];
 pub const ACCEPT_HEADER: &str = "Accept";

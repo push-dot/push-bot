@@ -7,9 +7,9 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::sources::base36;
 use crate::app::kit::{ask, error, json as reply, n, s};
-use crate::infra::world::{signed_in, World, BASE, NOW};
+use crate::app::world::{signed_in, World, BASE, NOW};
 use crate::shapes;
-use crate::testing::header;
+use crate::shared::testing::header;
 
 type Seen = Rc<RefCell<Vec<Request>>>;
 

@@ -1,7 +1,7 @@
 use exact_runner::{Answer, DataSource, Dispatch, Outcome, Request, Store, Target};
 use serde_json::{json, Value as Json};
 
-use crate::testing::{reply, store};
+use crate::shared::testing::{reply, store};
 use crate::{PushBot, RUST_SOURCES};
 
 const NOW: f64 = 1_000_000.0;

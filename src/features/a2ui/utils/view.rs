@@ -7,9 +7,9 @@ use super::answer::{can_submit, choice_state, respond, selection_path, submit_la
 use super::local_action::{local_effect, LocalAction, LocalContext, LocalEffect};
 use super::model::{path_of, read_pointer, resolve_boolean, resolve_json, resolve_string, resolve_todo_items, write_pointer};
 use super::parse::parse_frame;
-use crate::contract::{A2uiAnswerContext, A2uiResultActionId};
-use crate::domain::number::{js_number, to_fixed};
-use crate::domain::text::keep_hangul_words;
+use crate::shared::api::contract::{A2uiAnswerContext, A2uiResultActionId};
+use crate::shared::utils::number::{js_number, to_fixed};
+use crate::shared::utils::text::keep_hangul_words;
 use crate::features::a2ui::constants::{
     CONTAINER_TYPES, DISTRIBUTED, FIT_EXAMPLES, ICONS, LOCAL_NAMES, LOCAL_PATH, MAX_DEPTH, MEDIA_ORIGINS, MINUS_SIGN, MISSING_PREFIX, UNKNOWN_ICON,
 };
@@ -357,7 +357,7 @@ fn read_edit(edit: &ModelEdit) -> Option<Json> {
         EditKind::Boolean => Some(Json::Bool(edit.value == "true")),
         EditKind::Number => {
             let n = js_number(&edit.value);
-            n.is_finite().then(|| crate::domain::number::json_number(n))
+            n.is_finite().then(|| crate::shared::utils::number::json_number(n))
         }
         EditKind::Json => serde_json::from_str(&edit.value).ok(),
     }

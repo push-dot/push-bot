@@ -1,7 +1,7 @@
 use serde_json::Value as Json;
 
-use crate::domain::errors::ApiFailure;
-use crate::domain::number::js_number;
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::utils::number::js_number;
 use crate::features::bots::constants::{
     BOT_LIMIT_BODY_TAIL, CONFLICT_BODY, CONFLICT_TITLE, FALLBACK_BODY, FALLBACK_TITLE, LIMIT_BODY, LIMIT_BODY_MID, LIMIT_TITLE, PROTECTED_BODY, PROTECTED_TITLE,
 };

@@ -1,5 +1,5 @@
 use super::fixtures::fixture_of;
-use crate::contract::{A2uiResultActionId, A2uiVersion};
+use crate::shared::api::contract::{A2uiResultActionId, A2uiVersion};
 use crate::features::a2ui::{apply_company, local_effect, LocalAction, LocalContext, LocalEffect};
 
 fn idle(surface_id: Option<&str>) -> LocalContext {
@@ -18,12 +18,12 @@ macro_rules! in_both_versions {
         $(mod $name {
             #[test]
             fn v1_0() {
-                super::$name(crate::contract::A2uiVersion::V1);
+                super::$name(crate::shared::api::contract::A2uiVersion::V1);
             }
 
             #[test]
             fn v0_9_1() {
-                super::$name(crate::contract::A2uiVersion::V091);
+                super::$name(crate::shared::api::contract::A2uiVersion::V091);
             }
         })*
     };

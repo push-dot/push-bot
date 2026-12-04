@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde_json::Value as Json;
 
-use crate::contract::A2uiVersion;
+use crate::shared::api::contract::A2uiVersion;
 use crate::features::a2ui::{parse_frame, CardInput, Surface};
 
 fn dir(version: A2uiVersion) -> PathBuf {

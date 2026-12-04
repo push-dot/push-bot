@@ -9,7 +9,7 @@ use exact_runner::Value;
 pub use feed::Feed;
 pub use stage::{Stage, Staged};
 
-use crate::infra::flow::Flow;
+use crate::app::flow::Flow;
 
 fn text(args: &[Value], i: usize) -> String {
     args.get(i).and_then(Value::as_str).unwrap_or_default().to_string()

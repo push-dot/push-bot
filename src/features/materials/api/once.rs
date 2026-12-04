@@ -3,8 +3,8 @@ use serde_json::Value;
 
 use super::fetchers::Request;
 use crate::app::App;
-use crate::domain::errors::ApiFailure;
-use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::shared::api::errors::ApiFailure;
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::shapes::ContractValue;
 
 type Then = Box<dyn FnOnce(&mut App, &Store, f64, Result<Option<Value>, ApiFailure>) -> Reply + Send>;

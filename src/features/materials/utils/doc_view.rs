@@ -2,7 +2,7 @@ use url::Url;
 
 use super::doc_body::{DocBody, ProfileCareer};
 use super::doc_copy::delete_doc_body;
-use crate::domain::names::display_name;
+use crate::shared::utils::names::display_name;
 use crate::features::materials::constants::{JOB_LABELS, JOINER, NEWCOMER};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -12,7 +12,7 @@ pub struct DocWho {
     pub job_line: String,
 }
 
-pub use crate::domain::links::PostingLinks;
+pub use crate::shared::utils::links::PostingLinks;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DocView {

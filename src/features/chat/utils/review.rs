@@ -1,4 +1,4 @@
-use crate::domain::text::is_js_space;
+use crate::shared::utils::text::is_js_space;
 use std::collections::HashSet;
 
 pub const REVIEW_TITLE: &str = "Push 프로필";

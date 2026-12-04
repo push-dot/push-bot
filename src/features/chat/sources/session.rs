@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use serde_json::{json, Value as Json};
 
 use super::view::{chat_view, Extra};
-use crate::contract::Turn;
-use crate::domain::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::contract::Turn;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatRow, ChatState, CloseReason, Edits,
@@ -210,7 +210,7 @@ impl Session {
         self.version += 1.0;
     }
 
-    pub fn opened(&mut self, turns: Vec<Turn>, next_cursor: Option<String>, live: Option<&crate::contract::Live>) {
+    pub fn opened(&mut self, turns: Vec<Turn>, next_cursor: Option<String>, live: Option<&crate::shared::api::contract::Live>) {
         self.seen = live.map_or(self.seen, |l| l.last_seq);
         self.state = restore_turns(&turns, live);
         self.newest = turns;

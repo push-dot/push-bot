@@ -1,9 +1,9 @@
-use crate::contract::LinkKind;
-use crate::domain::hangul::search_hangul;
-use crate::domain::names::display_name;
-use crate::domain::number::js_round;
-use crate::domain::text::is_js_space;
-use crate::domain::time::Zone;
+use crate::shared::api::contract::LinkKind;
+use crate::shared::utils::hangul::search_hangul;
+use crate::shared::utils::names::display_name;
+use crate::shared::utils::number::js_round;
+use crate::shared::utils::text::is_js_space;
+use crate::shared::utils::time::Zone;
 use crate::features::applications::brand_color;
 use crate::features::me::ago_text;
 

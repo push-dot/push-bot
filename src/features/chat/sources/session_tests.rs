@@ -6,11 +6,11 @@ use serde_json::{json, Value as Json};
 
 use super::{shape, start};
 use crate::features::materials::Staged;
-use crate::infra::flow::Reply;
-use crate::infra::runtime::Start;
-use crate::infra::world::{Call, World, BASE, NOW};
+use crate::app::flow::Reply;
+use crate::app::runtime::Start;
+use crate::app::world::{Call, World, BASE, NOW};
 use crate::shapes::{self, ContractValue};
-use crate::testing::reply;
+use crate::shared::testing::reply;
 
 const AT: &str = "2026-11-25T21:00:00Z";
 
@@ -404,7 +404,7 @@ pub fn gated(open: Rc<RefCell<bool>>, fail: Rc<RefCell<bool>>, rest: impl Fn(&Re
                 return None;
             }
             if *fail.borrow() {
-                return Some(crate::testing::offline("offline"));
+                return Some(crate::shared::testing::offline("offline"));
             }
             return Some(reply(200, json!({ "data": { "accessToken": "new", "refreshToken": "r2", "expiresIn": 900 } })));
         }
@@ -1015,8 +1015,8 @@ fn only_rows_that_arrive_after_the_chat_opened_are_live_and_a_running_line_count
 
 #[test]
 fn find_marks_every_hit_word_by_word_and_stresses_the_current_one_in_its_message() {
-    use crate::domain::constants::WORD_JOINER;
-    use crate::domain::text::keep_hangul_words;
+    use crate::shared::utils::constants::WORD_JOINER;
+    use crate::shared::utils::text::keep_hangul_words;
     let mut w = world(|_| page(vec![turn("t1", "토스 공고", "토스는 토스트가 아니에요", 1.0)], None, Json::Null));
     thread(&mut w, "b1", 0.0);
     let marked: shapes::MarkedView = ask(&mut w, "chatMarked", &[s("b1"), s("토스"), s("a-t1"), n(1.0), n(0.0), n(0.0)]);
@@ -1264,7 +1264,7 @@ fn a_message_sent_while_the_card_waits_closes_it_with_no_pick() {
 #[test]
 fn an_answer_lost_to_the_network_reopens_the_card_with_the_lost_connection_words() {
     for (_, raw, _) in CARDS {
-        let mut t = waiting_on(raw, |_| Some(crate::testing::offline("Load failed")));
+        let mut t = waiting_on(raw, |_| Some(crate::shared::testing::offline("Load failed")));
         answer_card(&mut t.w, &t.surface, "ready");
         let id = thread(&mut t.w, "b1", 2.0);
         let v = answered(&t.w, id);

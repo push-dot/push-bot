@@ -1,4 +1,4 @@
-use crate::domain::text::is_js_space;
+use crate::shared::utils::text::is_js_space;
 use crate::features::materials::constants::{CONTACT_LINK_KINDS, JOINER, PRESENT, PREVIEW_SUFFIX};
 
 #[derive(Debug, Clone, PartialEq)]

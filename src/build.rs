@@ -1,7 +1,7 @@
 #[allow(dead_code)]
-#[path = "infra/constants.rs"]
+#[path = "shared/infra/constants.rs"]
 mod constants;
-#[path = "infra/origin.rs"]
+#[path = "shared/infra/origin.rs"]
 mod origin;
 
 use std::path::Path;

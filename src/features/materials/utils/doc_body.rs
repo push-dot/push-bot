@@ -1,7 +1,7 @@
 use serde_json::Value as Json;
 
-use crate::domain::number::js_number;
-use crate::domain::text::{is_js_space, js_trim};
+use crate::shared::utils::number::js_number;
+use crate::shared::utils::text::{is_js_space, js_trim};
 use crate::features::materials::constants::{CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PRESENT, SKILLS_ALIASES, STOPPED_JOB};
 
 #[derive(Debug, Clone, PartialEq)]

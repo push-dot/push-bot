@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::contract::{
+use crate::shared::api::contract::{
     BotColor, BotKind, BotRef, LinkKind, Material, MaterialCounts, MaterialDetail, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
 };
 

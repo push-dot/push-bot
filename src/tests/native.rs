@@ -5,7 +5,7 @@ use exact_kernel::{Kernel, PropId};
 use std::sync::{mpsc, Arc, Mutex};
 
 use exact_runner::{Answer, DataError, DataSource, Dispatch, Event, Outcome, Reply, Response, Runner, Store, Value, Work};
-use push_bot_data::infra::native::{clipboard, purchases, push};
+use push_bot_data::shared::infra::native::{clipboard, purchases, push};
 use serde_json::Value as Json;
 
 const REFUSED: &str = "not a module this app's plan names";

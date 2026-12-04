@@ -1,6 +1,6 @@
 use super::bot::BotRow;
 use super::palette::{palette_of, Palette};
-use crate::contract::BotColor;
+use crate::shared::api::contract::BotColor;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum BotEdit {

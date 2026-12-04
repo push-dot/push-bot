@@ -5,8 +5,8 @@ use std::rc::Rc;
 use serde_json::{json, Value as Json};
 
 use crate::app::kit::{ask, calls, error, fails, json as reply, n, offline, s, start, world};
-use crate::domain::errors::ErrorKind;
-use crate::infra::world::World;
+use crate::shared::api::errors::ErrorKind;
+use crate::app::world::World;
 use crate::shapes;
 
 fn file(id: &str) -> Json {
@@ -252,7 +252,7 @@ fn a_cited_material_answers_the_cited_words_and_other_failures_the_delete_copy()
     let r: shapes::ReplyHome = ask(&mut world(|_, _, _| error(500, "X")), "removeMaterial", &[s("file"), s("f1"), s("이력서")]);
     assert_eq!(
         r.error,
-        crate::features::materials::delete_copy(crate::contract::MaterialKind::File, "이력서").failed
+        crate::features::materials::delete_copy(crate::shared::api::contract::MaterialKind::File, "이력서").failed
     );
     let r: shapes::ReplyHome = ask(&mut world(|_, _, _| error(500, "X")), "restoreMaterial", &[s("file"), s("f1")]);
     assert_eq!((r.ok, r.error.as_str()), (false, "되돌리지 못했어요"));
@@ -347,7 +347,7 @@ fn dated_rows_and_facts_read_the_device_zone_and_korea_when_it_is_unknown() {
     };
     assert!(sub(&mut w).starts_with("11월 9일"));
     assert_eq!(edited(&mut w), "11월 9일 오후 12:00");
-    w.app.zone = crate::domain::time::Zone::new(-300);
+    w.app.zone = crate::shared::utils::time::Zone::new(-300);
     assert!(sub(&mut w).starts_with("11월 8일"));
     assert_eq!(edited(&mut w), "11월 8일 오후 10:00");
 }

@@ -1,5 +1,5 @@
 use super::constants::{CHOSEONGS, COMPLETE_FIRST, COMPLETE_LAST, CONSONANT_PARTS, JONGSEONGS, NUMBER_OF_JONGSEONG, NUMBER_OF_JUNGSEONG, QWERTY, VOWEL_PARTS};
-use crate::domain::text::is_js_space;
+use crate::shared::utils::text::is_js_space;
 
 fn complete_parts(c: char) -> Option<[&'static str; 3]> {
     let code = (c as u32).checked_sub(COMPLETE_FIRST as u32).filter(|_| c <= COMPLETE_LAST)?;

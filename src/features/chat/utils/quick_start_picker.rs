@@ -1,7 +1,7 @@
 use super::quick_start_items::QsPosting;
-use crate::domain::names::display_name;
-use crate::domain::number::{js_round, to_fixed};
-use crate::domain::time::Local;
+use crate::shared::utils::names::display_name;
+use crate::shared::utils::number::{js_round, to_fixed};
+use crate::shared::utils::time::Local;
 
 const BYTES_PER_KB: f64 = 1000.0;
 const BYTES_PER_MB: f64 = 1_000_000.0;

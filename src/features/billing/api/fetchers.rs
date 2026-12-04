@@ -1,10 +1,10 @@
 use serde_json::Value as Json;
 
-use crate::domain::errors::{network_failure, ApiFailure};
+use crate::shared::api::errors::{network_failure, ApiFailure};
 use crate::features::billing::verify_body;
-use crate::infra::flow::{Got, Need, Next};
-use crate::infra::http::{data, Method, Options};
-use crate::infra::steps::Fetch;
+use crate::app::flow::{Got, Need, Next};
+use crate::shared::infra::http::{data, Method, Options};
+use crate::app::steps::Fetch;
 
 pub fn get_billing() -> Fetch {
     Fetch::new(Method::Get, "billing")

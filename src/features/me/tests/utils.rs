@@ -1,5 +1,5 @@
-use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::time::Zone;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::utils::time::Zone;
 use crate::features::me::*;
 
 const CREDIT: f64 = 6000.0;

@@ -1,4 +1,4 @@
-use crate::domain::push_be::{PUSH_BE_PRODUCTION, PUSH_BE_STAGING};
+use crate::shared::utils::push_be::{PUSH_BE_PRODUCTION, PUSH_BE_STAGING};
 
 pub const ROOT_ID: &str = "root";
 pub const MODEL_SELECTED: &str = "/selected";

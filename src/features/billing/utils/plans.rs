@@ -1,7 +1,7 @@
 use crate::features::billing::constants::*;
 use serde_json::{json, Value as Json};
 
-use crate::domain::errors::ApiFailure;
+use crate::shared::api::errors::ApiFailure;
 use crate::features::me::{BillingLike, PlanKey};
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -216,7 +216,7 @@ pub fn verify_body(item_id: &str, jws: &str) -> Json {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::errors::ErrorKind;
+    use crate::shared::api::errors::ErrorKind;
 
     fn billing(plan: Option<PlanKey>, source: Option<&str>, bundle: Option<&str>) -> BillingSource {
         BillingSource {

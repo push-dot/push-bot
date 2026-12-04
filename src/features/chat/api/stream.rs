@@ -1,15 +1,15 @@
 use exact_runner::Request;
 use serde_json::{json, Value as Json};
 
-pub use crate::infra::http::{envelope, with_status};
+pub use crate::shared::infra::http::{envelope, with_status};
 
 use crate::app::App;
-use crate::domain::text::encode_uri_component;
+use crate::shared::utils::text::encode_uri_component;
 use crate::features::chat::constants::*;
 use crate::features::chat::ServerError;
-use crate::infra::constants::{ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE};
-use crate::infra::flow::{Need, Next};
-use crate::infra::http::{url_of, Method, Options};
+use crate::shared::infra::constants::{ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE};
+use crate::app::flow::{Need, Next};
+use crate::shared::infra::http::{url_of, Method, Options};
 
 pub fn bot_path(bot: &str, rest: &str) -> String {
     format!("bots/{}/{rest}", encode_uri_component(bot))

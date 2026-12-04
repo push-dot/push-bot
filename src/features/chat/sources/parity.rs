@@ -2,10 +2,10 @@ use exact_runner::Value;
 use serde_json::{json, Value as Json};
 
 use super::{shape, start};
-use crate::infra::runtime::Start;
-use crate::infra::world::{World, BASE};
+use crate::app::runtime::Start;
+use crate::app::world::{World, BASE};
 use crate::shapes::{self, ContractValue};
-use crate::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};
+use crate::shared::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};
 
 const FIXTURE: &str = include_str!("../fixtures/parity.json");
 const NOW: f64 = 1_796_266_800_000.0;
@@ -19,7 +19,7 @@ fn event(e: &Json) -> exact_runner::Outcome {
         }),
         (_, Some("Response")) => {
             let body = e["data"].as_str().map(|d| serde_json::from_str(d).unwrap_or_default()).unwrap_or(Json::Null);
-            crate::testing::reply(e["status"].as_u64().unwrap_or_default() as u16, body)
+            crate::shared::testing::reply(e["status"].as_u64().unwrap_or_default() as u16, body)
         }
         _ => exact_runner::Outcome::Failed {
             kind: exact_runner::FailureKind::Network,
@@ -61,7 +61,7 @@ fn every_chat_source_answers_and_asks_as_the_typescript_one_did() {
         let mut world = World::new(&secrets, fixture_route(scenario["routes"].as_array().unwrap().clone(), BASE));
         world.now = NOW;
         if let Some(text) = scenario["clipboard"].as_str().map(str::to_string) {
-            world.native = Box::new(move |_| Some(crate::testing::reply(200, json!(text))));
+            world.native = Box::new(move |_| Some(crate::shared::testing::reply(200, json!(text))));
         }
         let mut answers = vec![];
         let mut streams: Vec<u64> = vec![];

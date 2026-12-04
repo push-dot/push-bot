@@ -1,9 +1,9 @@
 use serde_json::{json, Value};
 
-use crate::domain::text::encode_uri_component;
+use crate::shared::utils::text::encode_uri_component;
 use crate::features::bots::constants::{NOTIFICATION_LIMIT, POSTING_SEARCH_LIMIT};
-use crate::infra::http::Method;
-use crate::infra::steps::Fetch;
+use crate::shared::infra::http::Method;
+use crate::app::steps::Fetch;
 
 fn bot_path(id: &str) -> String {
     format!("bots/{}", encode_uri_component(id))

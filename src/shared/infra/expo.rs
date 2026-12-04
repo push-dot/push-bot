@@ -74,7 +74,7 @@ pub fn token_of(outcome: Outcome) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{body_of, reply};
+    use crate::shared::testing::{body_of, reply};
 
     fn apple(token: &str) -> Value {
         json!({ "apple": { "deviceToken": token, "appId": "app.push.bot", "installationId": "i1" }, "android": null })

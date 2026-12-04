@@ -5,8 +5,8 @@ use exact_runner::{Outcome, Request};
 use serde_json::{json, Value};
 
 use super::*;
-use crate::infra::world::{signed_in, Lane, World};
-use crate::testing::reply;
+use crate::app::world::{signed_in, Lane, World};
+use crate::shared::testing::reply;
 
 fn apple(token: &str) -> Value {
     json!({ "apple": { "deviceToken": token, "appId": "app.push.bot", "installationId": "i1" }, "android": null })

@@ -28,12 +28,12 @@ struct Change {
 }
 
 impl ChatFlow for Change {
-    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, _got: crate::infra::flow::Got) -> crate::infra::flow::Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, _got: crate::app::flow::Got) -> crate::app::flow::Next {
         if let Some(change) = self.change.take() {
             change(app, &self.bot, now);
         }
         let view = app.chat().sessions.of(&self.bot).view(now, "");
-        crate::infra::flow::Next::Done(crate::infra::flow::Reply::Answer(Ok(view.to_value())))
+        crate::app::flow::Next::Done(crate::app::flow::Reply::Answer(Ok(view.to_value())))
     }
 }
 

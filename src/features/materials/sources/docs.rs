@@ -2,10 +2,10 @@ use exact_runner::Store;
 use serde_json::Value;
 
 use crate::app::App;
-use crate::domain::errors::{ApiFailure, ErrorKind};
-use crate::domain::links::posting_links;
-use crate::domain::number::js_number;
-use crate::domain::text::encode_uri_component;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::utils::links::posting_links;
+use crate::shared::utils::number::js_number;
+use crate::shared::utils::text::encode_uri_component;
 use crate::features::applications::application;
 use crate::features::applications::{posting_id_of, source_url_of};
 use crate::features::materials::api::{
@@ -18,7 +18,7 @@ use crate::features::materials::{
     preview_reply, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, PreviewState, ProfileDraftCareer,
     ProfileDraftWire, ProfileLink, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED, SET_BASE_FAILED,
 };
-use crate::infra::flow::{data_of, Flow, Got, Next, Reply};
+use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::shapes;
 
 fn enc(id: &str) -> String {

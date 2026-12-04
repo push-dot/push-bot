@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::domain::errors::{malformed_failure, ApiFailure};
+use crate::shared::api::errors::{malformed_failure, ApiFailure};
 
 pub fn unwrap(body: Value, status: u16) -> Result<Value, ApiFailure> {
     match body {

@@ -4,7 +4,7 @@ use std::rc::Rc;
 use serde_json::{json, Value as Json};
 
 use crate::app::kit::{ask, calls, error, fails, json as reply, offline, s, world};
-use crate::infra::world::World;
+use crate::app::world::World;
 use crate::shapes;
 
 fn data(v: Json) -> exact_runner::Outcome {
@@ -475,7 +475,7 @@ fn a_reply_without_a_document_or_a_failure_is_the_failure_words() {
 
 #[test]
 fn a_doc_view_and_a_file_preview_ask_their_reads_at_once_as_the_typescript_promise_all_did() {
-    use crate::infra::flow::{Flow, Got, Need, Next};
+    use crate::app::flow::{Flow, Got, Need, Next};
     let response = |v: Json| match data(v) {
         exact_runner::Outcome::Response(r) => Got::Api(Ok(r)),
         _ => unreachable!(),

@@ -1,7 +1,7 @@
 use serde_json::Value as Json;
 
-use crate::domain::names::display_name;
-use crate::domain::time::Local;
+use crate::shared::utils::names::display_name;
+use crate::shared::utils::time::Local;
 use crate::features::applications::{brand_color, stage_badge, stage_solid, Application, ApplicationStage};
 use crate::features::bots::{career_line, time_label};
 

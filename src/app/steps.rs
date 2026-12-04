@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 use super::flow::{Flow, Got, Next, Reply};
 use super::http::{data, envelope, Method, Options};
 use crate::app::App;
-use crate::domain::errors::ApiFailure;
+use crate::shared::api::errors::ApiFailure;
 
 pub type Fetched = Result<Option<Json>, ApiFailure>;
 
@@ -124,8 +124,8 @@ mod tests {
     use serde_json::{json, Value as Json};
 
     use super::*;
-    use crate::infra::world::{signed_in, World};
-    use crate::testing::reply;
+    use crate::app::world::{signed_in, World};
+    use crate::shared::testing::reply;
 
     #[test]
     fn fetches_run_in_order_and_a_stopping_one_that_fails_skips_the_rest() {
@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn on_a_host_that_sends_one_call_at_a_time_a_parallel_read_asks_in_turn_and_answers_the_same() {
         let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
-            Some(match (r.url.rsplit('/').next(), crate::testing::header(r, "Authorization")) {
+            Some(match (r.url.rsplit('/').next(), crate::shared::testing::header(r, "Authorization")) {
                 (Some("refresh"), _) => reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
                 (Some("b"), Some("Bearer a")) => reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "x" } })),
                 (Some(name), _) => reply(200, json!({ "data": name })),
@@ -201,7 +201,7 @@ mod tests {
             |_, _, _, got| joined(got),
         )
         .parallel();
-        let id = world.spawn_task(|id| crate::infra::task::Task::new(id, steps).one_at_a_time());
+        let id = world.spawn_task(|id| crate::app::task::Task::new(id, steps).one_at_a_time());
         world.settle();
         assert_eq!(world.paths(), ["GET /a"]);
         world.hold = Box::new(|_| false);
@@ -213,7 +213,7 @@ mod tests {
     #[test]
     fn a_parallel_read_that_meets_a_401_refreshes_once_and_retries_after_the_rest_land() {
         let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
-            Some(match (r.url.rsplit('/').next(), crate::testing::header(r, "Authorization")) {
+            Some(match (r.url.rsplit('/').next(), crate::shared::testing::header(r, "Authorization")) {
                 (Some("refresh"), _) => reply(200, json!({ "data": { "accessToken": "a2", "refreshToken": "r2", "expiresIn": 900 } })),
                 (Some("a"), Some("Bearer a")) => reply(401, json!({ "error": { "code": "UNAUTHORIZED", "message": "x" } })),
                 (Some(name), _) => reply(200, json!({ "data": name })),

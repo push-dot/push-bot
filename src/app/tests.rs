@@ -1,8 +1,8 @@
 use exact_runner::DataSource;
 
-use crate::infra::constants::{ENV_FILES, ORIGIN_SETTING, TRUST_SETTING};
-use crate::infra::http::API_ORIGIN;
-use crate::infra::origin::resolve_origin;
+use crate::shared::infra::constants::{ENV_FILES, ORIGIN_SETTING, TRUST_SETTING};
+use crate::shared::infra::http::API_ORIGIN;
+use crate::shared::infra::origin::resolve_origin;
 use crate::PushBot;
 
 #[test]
@@ -49,5 +49,5 @@ fn the_legal_version_the_terms_are_signed_under_is_the_one_every_shipped_documen
                 .to_string()
         })
         .collect();
-    assert_eq!(named.into_iter().collect::<Vec<_>>(), [crate::domain::constants::LEGAL_VERSION]);
+    assert_eq!(named.into_iter().collect::<Vec<_>>(), [crate::shared::utils::constants::LEGAL_VERSION]);
 }

@@ -3,9 +3,9 @@ use std::collections::HashSet;
 use serde_json::{json, Value as Json};
 
 use super::fixtures::{card, card_of_frame, fixture_names, raw_fixture};
-use crate::contract::A2uiVersion;
-use crate::domain::constants::WORD_JOINER;
-use crate::domain::text::keep_hangul_words;
+use crate::shared::api::contract::A2uiVersion;
+use crate::shared::utils::constants::WORD_JOINER;
+use crate::shared::utils::text::keep_hangul_words;
 use crate::features::a2ui::{
     apply_edits, ignore_press, surface_view, with_model, CardInput, ChoiceView, EditKind, ModelEdit, NodeView, OptionView, PressKind, PressView, ViewInput,
 };

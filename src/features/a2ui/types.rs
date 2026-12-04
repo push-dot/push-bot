@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value as Json;
 
-use crate::contract::{A2uiKind, A2uiResultActionId, A2uiVersion};
+use crate::shared::api::contract::{A2uiKind, A2uiResultActionId, A2uiVersion};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Dyn<T> {

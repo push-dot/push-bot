@@ -2,7 +2,7 @@ use exact_runner::Value;
 
 use super::constants::DEFAULT_KIND;
 use super::utils::{documents, legal_subtitle, operator, structure, Document, TermsArticle, TermsBlock};
-use crate::domain::text::keep_hangul_words;
+use crate::shared::utils::text::keep_hangul_words;
 use crate::shapes::{self, ContractValue};
 
 fn whole(text: &str) -> String {
@@ -79,7 +79,7 @@ pub fn terms_document(args: &[Value]) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::constants::WORD_JOINER;
+    use crate::shared::utils::constants::WORD_JOINER;
 
     fn shape(kind: &str) -> shapes::TermsText {
         let all = documents();

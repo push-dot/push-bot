@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use super::bot_text::{keep_line_words, Block, Line, Part, TableRow};
 use super::thread::{ChatRow, RowKind};
-use crate::domain::constants::WORD_JOINER;
-use crate::domain::text::is_js_space;
+use crate::shared::utils::constants::WORD_JOINER;
+use crate::shared::utils::text::is_js_space;
 
 pub const MARK_NONE: u8 = 0;
 pub const MARK_HIT: u8 = 1;

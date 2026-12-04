@@ -5,8 +5,8 @@ use std::sync::Arc;
 use serde_json::Value as Json;
 
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
-use crate::domain::names::display_name;
-use crate::domain::text::{encode_uri_component, keep_hangul_words};
+use crate::shared::utils::names::display_name;
+use crate::shared::utils::text::{encode_uri_component, keep_hangul_words};
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
 use crate::features::chat::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use crate::features::chat::types::{Attachment, Awaiting, ChatItem, ChatState, Link, Run, RunNotice, ToolState};

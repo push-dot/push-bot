@@ -1,4 +1,4 @@
-use crate::contract::BotColor;
+use crate::shared::api::contract::BotColor;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Palette {

@@ -6,8 +6,8 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::features::auth::Step;
-use crate::infra::world::{signed_in, Lane, World, BASE};
-use crate::testing::{header, reply};
+use crate::app::world::{signed_in, Lane, World, BASE};
+use crate::shared::testing::{header, reply};
 
 fn terms() -> Value {
     json!({ "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null })

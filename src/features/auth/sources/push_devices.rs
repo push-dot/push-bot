@@ -5,11 +5,11 @@ use serde_json::Value;
 
 use super::Auth;
 use crate::app::App;
-use crate::domain::errors::network_failure;
+use crate::shared::api::errors::network_failure;
 use crate::features::auth::api::*;
-use crate::infra::constants::{NETWORK_ERROR_MESSAGE, PUSH_TOKEN_SECRET};
-use crate::infra::flow::{data_of, Flow, Got, Need, Next, Reply};
-use crate::infra::secret::kept;
+use crate::shared::infra::constants::{NETWORK_ERROR_MESSAGE, PUSH_TOKEN_SECRET};
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::shared::infra::secret::kept;
 
 #[derive(Debug, Default)]
 pub struct PushDevices {
@@ -88,7 +88,7 @@ impl Register {
         }
     }
 
-    fn finish(&self, auth: &mut Auth, result: Result<String, crate::domain::errors::ApiFailure>) -> Next {
+    fn finish(&self, auth: &mut Auth, result: Result<String, crate::shared::api::errors::ApiFailure>) -> Next {
         auth.push.queue.retain(|id| *id != self.id);
         Next::Done(Reply::Registered(result))
     }

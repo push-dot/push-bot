@@ -1,4 +1,4 @@
-use crate::contract::A2uiResultActionId;
+use crate::shared::api::contract::A2uiResultActionId;
 use crate::features::a2ui::constants::{APPLY_PLAIN, APPLY_SUFFIX, APPLY_TO, SAVE_RETRY_TEXT};
 use crate::features::a2ui::types::{DiffLine, NodeKind, PushDocument, Surface};
 

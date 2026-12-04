@@ -2,13 +2,13 @@ use exact_runner::{Outcome, Request, Store, Value};
 use serde_json::Value as Json;
 
 use crate::app::App;
-use crate::domain::errors::ApiFailure;
-use crate::infra::flow::{Flow, Got, Next, Reply};
-use crate::infra::world::{signed_in, World, BASE};
+use crate::shared::api::errors::ApiFailure;
+use crate::app::flow::{Flow, Got, Next, Reply};
+use crate::app::world::{signed_in, World, BASE};
 use crate::shapes::ContractValue;
-use crate::testing::body_of;
+use crate::shared::testing::body_of;
 
-pub use crate::testing::{offline, reply as json};
+pub use crate::shared::testing::{offline, reply as json};
 
 pub struct Boxed(pub Box<dyn Flow>);
 

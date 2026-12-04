@@ -7,7 +7,7 @@ use super::expo;
 use super::flow::{Flow, Got, Need, Next, Reply};
 use super::http::{Exchange, Method, Options, Step};
 use crate::app::App;
-use crate::domain::errors::ApiFailure;
+use crate::shared::api::errors::ApiFailure;
 use crate::features::auth::{access_token, Ask, Landed};
 use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
 
@@ -141,7 +141,7 @@ impl Task {
             }
             Next::Need(_) if streaming => {
                 self.wait = Wait::Stream;
-                Want::Emit(Reply::Answer(Err(crate::domain::errors::malformed_failure(0))))
+                Want::Emit(Reply::Answer(Err(crate::shared::api::errors::malformed_failure(0))))
             }
             Next::Emit(reply) | Next::Done(reply) => Want::Done(reply),
             Next::Need(need) => self.need(app, store, now, need),
@@ -272,7 +272,7 @@ impl Task {
         let index = fetch.and_then(batch_of).filter(|(task, _)| *task == self.id).map(|(_, index)| index);
         match (&mut self.wait, index) {
             (Wait::All(slots), Some(index)) if index < slots.len() => {
-                if let Slot::Out(exchange) = std::mem::replace(&mut slots[index], Slot::Done(Err(crate::domain::errors::network_failure("")))) {
+                if let Slot::Out(exchange) = std::mem::replace(&mut slots[index], Slot::Done(Err(crate::shared::api::errors::network_failure("")))) {
                     let mut exchange = exchange;
                     slots[index] = match exchange.landed(outcome) {
                         Step::Refresh(sent) => Slot::Retry(exchange, sent),
@@ -319,7 +319,7 @@ impl Task {
                 let results = self.rest.take().map(|r| r.results).unwrap_or_default();
                 let results = results
                     .into_iter()
-                    .map(|r| r.unwrap_or_else(|| Err(crate::domain::errors::network_failure(""))))
+                    .map(|r| r.unwrap_or_else(|| Err(crate::shared::api::errors::network_failure(""))))
                     .collect();
                 self.resume(app, store, now, Got::All(results))
             }

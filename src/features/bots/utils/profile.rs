@@ -1,6 +1,6 @@
 use super::bot::{to_bot, Bot};
-use crate::contract::{BotDetail, BotKind};
-use crate::domain::time::{Local, Zone};
+use crate::shared::api::contract::{BotDetail, BotKind};
+use crate::shared::utils::time::{Local, Zone};
 use crate::features::bots::constants::{
     ALLOWED_ROW, ALLOWED_TAIL, ALWAYS, COLOR_ROW, COMPANIES_ROW, COUNT, DAY, DEADLINE_TAIL, DELETE_ROW, FIT_LABEL, MATERIALS_LABEL, MONTH, NOTIFY_LABEL,
     POSTING_LABEL, SCHEDULES_ROW, SITE_COMPANY, SITE_POSTING,

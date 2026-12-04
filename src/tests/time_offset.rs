@@ -4,7 +4,7 @@ use std::sync::Arc;
 use exact_kernel::{Kernel, PropId};
 use exact_runner::{Answer, DataError, DataSource, Event, Native, Runner, Store, Value};
 use push_bot_data::app::App;
-use push_bot_data::domain::time::month_day;
+use push_bot_data::shared::utils::time::month_day;
 
 const INSTANT: f64 = 1_795_623_000_000.0;
 

@@ -2,7 +2,7 @@ use exact_runner::Value;
 use serde_json::Value as Json;
 
 use crate::shapes::{self, ContractValue};
-use crate::testing::{normal, shape_json, source_result};
+use crate::shared::testing::{normal, shape_json, source_result};
 
 const FIXTURE: &str = include_str!("../fixtures/parity/parity.json");
 

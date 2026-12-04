@@ -5,9 +5,9 @@ use exact_runner::Value;
 use serde_json::{json, Value as Json};
 
 use super::kit::start;
-use crate::infra::flow::Reply;
-use crate::infra::world::{World, BASE};
-use crate::testing::{body_of, header, normal, reply, shape_json, source_result};
+use crate::app::flow::Reply;
+use crate::app::world::{World, BASE};
+use crate::shared::testing::{body_of, header, normal, reply, shape_json, source_result};
 
 fn arg(v: &Json) -> Value {
     match v {
