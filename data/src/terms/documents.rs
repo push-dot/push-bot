@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use serde_json::Value as Json;
 
 use super::constants::{DOCUMENTS_JSON, OPERATOR_JSON};
-use crate::domain::terms::LegalOperator;
+use crate::domain::terms::{Business, LegalOperator};
 
 pub struct Document {
     pub kind: String,
@@ -45,11 +45,21 @@ pub fn operator() -> &'static LegalOperator {
     static OPERATOR: OnceLock<LegalOperator> = OnceLock::new();
     OPERATOR.get_or_init(|| {
         let json = parse(OPERATOR_JSON, "operator.json");
-        match json["operator"]["kind"].as_str() {
+        let op = &json["operator"];
+        match op["kind"].as_str() {
             Some("individual") => LegalOperator::Individual {
-                display_name: text(&json["operator"], "displayName"),
+                display_name: text(op, "displayName"),
+                contact_email: text(op, "contactEmail"),
             },
-            _ => LegalOperator::Business,
+            _ => LegalOperator::Business(Business {
+                trade_name: text(op, "tradeName"),
+                representative: text(op, "representative"),
+                business_number: text(op, "businessNumber"),
+                mail_order_number: text(op, "mailOrderNumber"),
+                address: text(op, "address"),
+                phone: text(op, "phone"),
+                contact_email: text(op, "contactEmail"),
+            }),
         }
     })
 }
@@ -60,7 +70,7 @@ mod tests {
 
     #[test]
     fn the_shipped_operator_is_the_business_the_settings_list() {
-        assert!(matches!(operator(), LegalOperator::Business));
+        assert!(matches!(operator(), LegalOperator::Business(_)));
         assert_eq!(parse(OPERATOR_JSON, "operator.json")["operator"]["tradeName"], "데브씨와이준");
     }
 
