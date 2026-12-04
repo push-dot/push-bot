@@ -5,8 +5,6 @@ use super::constants::{ARCHIVED, REVISION_CONFLICT};
 use super::once::{answer, send, Once};
 use super::reads::{first_version, get, read, Read, Reads};
 use crate::app::App;
-use crate::features::applications::application;
-use crate::features::applications::{posting_id_of, source_url_of};
 use crate::domain::docs::{
     avatar_src, body_of, copy_body, copy_version_body, document_view, file_view, job_settled, job_stopped, job_tenure_line, missing_doc, paper_contact,
     preview_reply, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, PreviewState, ProfileDraftCareer,
@@ -16,6 +14,8 @@ use crate::domain::errors::{ApiFailure, ErrorKind};
 use crate::domain::links::posting_links;
 use crate::domain::number::{js_number, json_number};
 use crate::domain::text::encode_uri_component;
+use crate::features::applications::application;
+use crate::features::applications::{posting_id_of, source_url_of};
 use crate::infra::flow::{api, data_of, Flow, Got, Next, Reply};
 use crate::infra::http::Method;
 use crate::shapes;

@@ -2,7 +2,6 @@
 
 pub mod a2ui;
 pub mod app;
-pub mod applications;
 pub mod auth;
 pub mod bots;
 pub mod chat;
@@ -164,7 +163,7 @@ impl Default for PushBot {
 
 fn library(source: &str, args: &[Value]) -> Option<Result<infra::runtime::Start, DataError>> {
     materials::flow(source, args)
-        .or_else(|| applications::flow(source, args))
+        .or_else(|| features::applications::flow(source, args))
         .or_else(|| files::flow(source, args))
         .map(|flow| Ok(infra::runtime::Start::Flow(flow)))
 }
@@ -176,7 +175,7 @@ fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
         me::shape(reply)
     } else if chat::SOURCES.contains(&source) {
         chat::shape(reply)
-    } else if materials::SOURCES.contains(&source) || applications::SOURCES.contains(&source) || files::SOURCES.contains(&source) {
+    } else if materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || files::SOURCES.contains(&source) {
         match reply {
             infra::flow::Reply::Answer(answer) => answer.map_err(|f| auth::sources::failed(&f.message)),
             _ => Err(auth::sources::failed("not a library answer")),

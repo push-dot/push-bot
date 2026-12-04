@@ -1,9 +1,9 @@
 use serde_json::Value as Json;
 
-use crate::features::applications::{brand_color, stage_badge, stage_solid, Application, ApplicationStage};
 use crate::domain::bots::{career_line, time_label};
 use crate::domain::names::display_name;
 use crate::domain::time::Local;
+use crate::features::applications::{brand_color, stage_badge, stage_solid, Application, ApplicationStage};
 
 pub const HUB_DOC: &str = "허브 프로필";
 pub const HUB_DOC_ID: &str = "hub-profile";

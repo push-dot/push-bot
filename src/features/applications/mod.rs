@@ -1,22 +1,10 @@
+mod api;
 mod constants;
-mod feed;
+mod sources;
 #[cfg(test)]
 mod tests;
-pub mod wire;
+mod utils;
 
-use exact_runner::Value;
-
-pub use feed::Feed;
-
-use crate::infra::flow::Flow;
-
-pub const SOURCES: [&str; 2] = ["applications", "moreApplications"];
-
-pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
-    let epoch = args.first().and_then(Value::as_number).unwrap_or_default();
-    Some(match source {
-        "applications" => Box::new(feed::Load::new(epoch)),
-        "moreApplications" => Box::new(feed::More::new(epoch)),
-        _ => return None,
-    })
-}
+pub use api::application;
+pub use sources::{flow, Feed, SOURCES};
+pub use utils::*;

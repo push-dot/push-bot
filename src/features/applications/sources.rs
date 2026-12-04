@@ -1,13 +1,10 @@
-use exact_runner::Store;
+use exact_runner::{Store, Value};
 
-use super::constants::PAGE_SIZE;
-use super::wire::{page as page_of, Page};
+use super::api::{fetch, page_from, Page};
 use crate::app::App;
-use crate::features::applications::{posting_id_of, row_of, Application};
-use crate::domain::errors::malformed_failure;
 use crate::domain::links::{jobs_links, posting_links};
-use crate::infra::flow::{Flow, Got, Need, Next, Reply};
-use crate::infra::http::{envelope, Method, Options};
+use crate::features::applications::{posting_id_of, row_of, Application};
+use crate::infra::flow::{Flow, Got, Next, Reply};
 use crate::shapes::{self, ContractValue};
 
 #[derive(Debug, Default)]
@@ -71,26 +68,6 @@ fn item(a: &Application) -> shapes::ApplicationItem {
         label: row.label,
         app_url,
         web_url,
-    }
-}
-
-fn fetch(cursor: Option<&str>) -> Next {
-    let mut query = vec![("limit".to_string(), PAGE_SIZE.to_string()), ("applied".into(), "true".into())];
-    if let Some(cursor) = cursor {
-        query.push(("cursor".into(), cursor.into()));
-    }
-    Next::Need(Need::Api(Method::Get, "applications".into(), Options { query, ..Options::default() }))
-}
-
-fn page_from(got: Got) -> Result<Page, crate::domain::errors::ApiFailure> {
-    match got {
-        Got::Api(Ok(response)) => envelope(&response).and_then(|body| page_of(&body).ok_or_else(|| malformed_failure(response.status))),
-        Got::Api(Err(failure)) => Err(failure),
-        _ => Ok(Page {
-            items: vec![],
-            next_cursor: None,
-            total: None,
-        }),
     }
 }
 
@@ -195,4 +172,15 @@ impl Flow for More {
             }
         }
     }
+}
+
+pub const SOURCES: [&str; 2] = ["applications", "moreApplications"];
+
+pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
+    let epoch = args.first().and_then(Value::as_number).unwrap_or_default();
+    Some(match source {
+        "applications" => Box::new(Load::new(epoch)),
+        "moreApplications" => Box::new(More::new(epoch)),
+        _ => return None,
+    })
 }

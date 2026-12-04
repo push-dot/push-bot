@@ -1,6 +1,5 @@
 pub mod a2ui;
 pub mod access;
-pub mod applications;
 pub mod billing;
 pub mod bot_access;
 pub mod bots;

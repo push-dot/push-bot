@@ -1,9 +1,6 @@
-mod constants;
-
-use constants::BOARD_PALETTE;
-
-use super::materials::is_web_url;
-use super::number::js_number;
+use crate::domain::materials::is_web_url;
+use crate::domain::number::js_number;
+use crate::features::applications::constants::BOARD_PALETTE;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApplicationStage {
