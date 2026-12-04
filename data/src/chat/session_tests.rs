@@ -1076,3 +1076,310 @@ fn only_rows_that_arrive_after_the_chat_opened_are_live_and_a_running_line_count
     let last = push(&mut w, id, token("답이에요", 1.0)).rows.last().unwrap().clone();
     assert_eq!((last.text.as_str(), last.live), ("답이에요", true));
 }
+
+#[test]
+fn find_marks_every_hit_word_by_word_and_stresses_the_current_one_in_its_message() {
+    use crate::domain::constants::WORD_JOINER;
+    use crate::domain::text::keep_hangul_words;
+    let mut w = world(|_| page(vec![turn("t1", "토스 공고", "토스는 토스트가 아니에요", 1.0)], None, Json::Null));
+    thread(&mut w, "b1", 0.0);
+    let marked: shapes::MarkedView = ask(&mut w, "chatMarked", &[s("b1"), s("토스"), s("a-t1"), n(1.0), n(0.0), n(0.0)]);
+    let joined = |parts: &[shapes::Part]| parts.iter().map(|p| p.text.clone()).collect::<String>();
+    assert_eq!(joined(&marked.rows[0].marked.parts), keep_hangul_words("토스 공고"));
+    assert_eq!(joined(&marked.rows[1].blocks[0].lines[0].parts), keep_hangul_words("토스는 토스트가 아니에요"));
+    let plain = |parts: &[shapes::Part]| parts.iter().map(|p| (p.text.replace(WORD_JOINER, ""), p.mark)).collect::<Vec<_>>();
+    assert_eq!(plain(&marked.rows[0].marked.parts), [("토스".to_string(), 1.0), (" 공고".to_string(), 0.0)]);
+    assert_eq!(
+        plain(&marked.rows[1].blocks[0].lines[0].parts),
+        [
+            ("토스".to_string(), 1.0),
+            ("는 ".to_string(), 0.0),
+            ("토스".to_string(), 2.0),
+            ("트가 아니에요".to_string(), 0.0)
+        ]
+    );
+}
+
+const CARDS: [(&str, &str, &str); 2] = [
+    (
+        "1.0",
+        include_str!("../../../domain/a2ui/fixtures/v1.0/choice-single.json"),
+        include_str!("../../../domain/a2ui/fixtures/v1.0/choice-single-answered.json"),
+    ),
+    (
+        "v0.9.1",
+        include_str!("../../../domain/a2ui/fixtures/choice-single.json"),
+        include_str!("../../../domain/a2ui/fixtures/choice-single-answered.json"),
+    ),
+];
+
+fn card(raw: &str) -> Json {
+    serde_json::from_str(raw).unwrap()
+}
+
+fn surface(c: &Json) -> String {
+    c["surfaceId"].as_str().unwrap().to_string()
+}
+
+struct Waiting {
+    w: World,
+    v: shapes::ChatView,
+    surface: String,
+}
+
+fn waiting_on(raw: &str, answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> Waiting {
+    let c = card(raw);
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], move |r| {
+        if r.url.contains("/approvals/") {
+            return answer(r);
+        }
+        Some(if r.url.ends_with("/stream/cancel") {
+            reply(409, json!({ "error": { "code": "CONFLICT", "message": "nothing runs" } }))
+        } else if r.method == "DELETE" {
+            status(204)
+        } else {
+            empty()
+        })
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "분석해 줘");
+    let stream = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        stream,
+        frame(
+            json!({ "type": "a2ui", "kind": c["kind"], "surfaceId": c["surfaceId"], "messages": c["messages"] }),
+            1.0,
+            "job-1",
+        ),
+    );
+    let v = push(
+        &mut w,
+        stream,
+        frame(json!({ "type": "done", "operation": null, "awaiting": "choice" }), 2.0, "job-1"),
+    );
+    Waiting { w, v, surface: surface(&c) }
+}
+
+fn choice_of(v: &shapes::ChatView) -> Option<shapes::A2uiChoice> {
+    v.rows
+        .iter()
+        .find(|r| r.kind == "surface")?
+        .card
+        .first()?
+        .nodes
+        .iter()
+        .find(|n| n.r#type == "PushChoice")?
+        .choice
+        .first()
+        .cloned()
+}
+
+fn answer_card(w: &mut World, surface: &str, option: &str) -> shapes::ChatView {
+    ask(w, "chatAnswer", &[s("b1"), s(surface), s(option), Vec::<String>::new().to_value()])
+}
+
+fn approvals(w: &World) -> usize {
+    w.paths().iter().filter(|p| p.contains("/approvals/")).count()
+}
+
+#[test]
+fn a_chat_reopened_on_a_waiting_card_still_answers_it_unless_that_turn_failed_was_stopped_or_the_card_was_answered() {
+    for (version, raw, answered_raw) in CARDS {
+        let stored = |status: &str, raw: &str| {
+            let c = card(raw);
+            let mut t = turn("t1", "분석해 줘", "", 1.0);
+            t["status"] = json!(status);
+            t["events"] = json!([{ "type": "a2ui", "kind": c["kind"], "surfaceId": c["surfaceId"], "messages": c["messages"], "seq": 1, "at": AT }]);
+            t["assistant"] = Json::Null;
+            t
+        };
+        let reopened = |t: Json| {
+            let mut w = world(move |r| {
+                if r.url.contains("/approvals/") {
+                    reply(200, json!({ "data": {} }))
+                } else {
+                    page(vec![t.clone()], None, Json::Null)
+                }
+            });
+            let id = thread(&mut w, "b1", 0.0);
+            let v = answered(&w, id);
+            (w, v)
+        };
+        let surface = surface(&card(raw));
+        let (mut w, v) = reopened(stored("DONE", raw));
+        assert_eq!(
+            (v.answerable.as_str(), v.awaiting, v.status.as_str(), v.failed),
+            (surface.as_str(), false, "", true),
+            "{version}"
+        );
+        assert!(choice_of(&v).unwrap().live);
+        answer_card(&mut w, &surface, "ready");
+        thread(&mut w, "b1", 1.0);
+        let last = w.calls.last().unwrap();
+        assert_eq!(
+            (last.method.as_str(), last.path.clone(), last.body.clone()),
+            ("POST", format!("/bots/b1/approvals/{surface}"), json!({ "optionId": "ready" }))
+        );
+        for t in [stored("FAILED", raw), stored("CANCELLED", raw), stored("DONE", answered_raw)] {
+            assert_eq!(reopened(t).1.answerable, "", "{version}");
+        }
+    }
+}
+
+#[test]
+fn the_card_waiting_for_an_answer_is_the_one_the_view_lets_answer() {
+    for (version, raw, _) in CARDS {
+        let t = waiting_on(raw, |_| Some(reply(202, json!({ "data": {} }))));
+        assert_eq!(t.v.answerable, t.surface, "{version}");
+        assert!(choice_of(&t.v).unwrap().live);
+    }
+}
+
+#[test]
+fn an_answer_closes_the_card_at_once_posts_it_and_a_202_follows_the_resumed_run_after_the_last_frame() {
+    for (_, raw, _) in CARDS {
+        let mut t = waiting_on(raw, |_| Some(reply(202, json!({ "data": { "status": "APPROVED", "optionId": "ready" } }))));
+        let closed = answer_card(&mut t.w, &t.surface, "ready");
+        let c = choice_of(&closed).unwrap();
+        assert_eq!((c.open, c.live), (false, false));
+        assert_eq!((closed.running, closed.sending, closed.answerable.as_str()), (true, true, ""));
+        let id = thread(&mut t.w, "b1", 2.0);
+        let approval = t.w.calls.iter().rev().find(|c| c.path.contains("/approvals/")).unwrap();
+        assert_eq!((approval.method.as_str(), approval.body.clone()), ("POST", json!({ "optionId": "ready" })));
+        assert_eq!(streams(&t.w).last().unwrap().path, "/bots/b1/stream?after=2");
+        assert_eq!(push(&mut t.w, id, token("분석을 시작해요", 3.0)).rows.last().unwrap().text, "분석을 시작해요");
+    }
+}
+
+#[test]
+fn a_200_ends_the_run_and_only_the_waiting_card_answers_once() {
+    for (_, raw, _) in CARDS {
+        let mut t = waiting_on(raw, |_| Some(reply(200, json!({ "data": {} }))));
+        assert!(!answer_card(&mut t.w, "other", "ready").sending);
+        answer_card(&mut t.w, &t.surface, "ready");
+        assert_eq!(answer_card(&mut t.w, &t.surface, "cancel").answerable, "");
+        let id = thread(&mut t.w, "b1", 2.0);
+        let v = answered(&t.w, id);
+        assert_eq!((v.running, v.sending), (false, false));
+        assert_eq!(approvals(&t.w), 1);
+    }
+}
+
+#[test]
+fn a_refused_answer_reopens_the_card_with_fo_mobiles_words_without_sending_again() {
+    for (code_status, code, text) in [
+        (410, "APPROVAL_EXPIRED", "시간이 지나서 답할 수 없어요. 다시 보내 주세요."),
+        (400, "VALIDATION_ERROR", "작업을 이어가지 못했어요. 다시 보내 주세요."),
+        (404, "NOT_FOUND", "작업을 이어가지 못했어요. 다시 보내 주세요."),
+    ] {
+        for (_, raw, _) in CARDS {
+            let mut t = waiting_on(raw, move |_| Some(reply(code_status, json!({ "error": { "code": code, "message": "no" } }))));
+            answer_card(&mut t.w, &t.surface, "ready");
+            let id = thread(&mut t.w, "b1", 2.0);
+            let v = answered(&t.w, id);
+            let c = choice_of(&v).unwrap();
+            assert_eq!((c.open, c.live), (true, true));
+            assert_eq!(
+                (v.answerable.clone(), v.running, v.rows.last().unwrap().text.as_str()),
+                (t.surface.clone(), false, text)
+            );
+            assert_eq!(approvals(&t.w), 1);
+        }
+    }
+}
+
+#[test]
+fn what_the_person_picks_in_a_card_is_kept_and_drawn_in_its_view() {
+    for (_, raw, _) in CARDS {
+        let mut t = waiting_on(raw, |_| Some(reply(202, json!({ "data": {} }))));
+        let edits = vec![shapes::A2uiEdit {
+            path: "/selected".into(),
+            kind: "json".into(),
+            value: r#"{"q":["cancel"]}"#.into(),
+        }];
+        let v: shapes::ChatView = ask(&mut t.w, "chatCardEdit", &[s("b1"), s(&t.surface), edits.to_value()]);
+        let options: Vec<(String, bool)> = choice_of(&v).unwrap().questions[0].options.iter().map(|o| (o.id.clone(), o.on)).collect();
+        assert_eq!(options, [("ready".to_string(), false), ("cancel".to_string(), true)]);
+    }
+}
+
+#[test]
+fn a_message_sent_while_the_card_waits_closes_it_with_no_pick() {
+    for (_, raw, _) in CARDS {
+        let mut t = waiting_on(raw, |_| Some(reply(202, json!({ "data": {} }))));
+        let v = send(&mut t.w, "b1", "다른 회사로 해 줘");
+        let c = choice_of(&v).unwrap();
+        assert_eq!((c.open, c.live), (false, false));
+        assert_eq!(
+            c.questions[0].options.iter().map(|o| (o.on, o.dim)).collect::<Vec<_>>(),
+            [(false, true), (false, true)]
+        );
+        assert_eq!(
+            (v.answerable.as_str(), v.running, v.rows.last().unwrap().text.as_str()),
+            ("", true, "다른 회사로 해 줘")
+        );
+        thread(&mut t.w, "b1", 2.0);
+        assert_eq!(streams(&t.w).last().unwrap().body, json!({ "text": "다른 회사로 해 줘" }));
+    }
+}
+
+#[test]
+fn an_answer_lost_to_the_network_reopens_the_card_with_the_lost_connection_words() {
+    for (_, raw, _) in CARDS {
+        let mut t = waiting_on(raw, |_| Some(crate::testing::offline("Load failed")));
+        answer_card(&mut t.w, &t.surface, "ready");
+        let id = thread(&mut t.w, "b1", 2.0);
+        let v = answered(&t.w, id);
+        assert_eq!(v.answerable, t.surface);
+        let last = v.rows.last().unwrap();
+        assert_eq!(
+            (last.kind.as_str(), last.text.as_str()),
+            ("notice", "작업 중 문제가 생겼어요. 연결이 끊겼어요. 다시 해 볼까요?")
+        );
+    }
+}
+
+fn held(answer: Outcome) -> (Rc<RefCell<bool>>, impl Fn(&Request) -> Option<Outcome>) {
+    let open = Rc::new(RefCell::new(false));
+    let gate = open.clone();
+    (open, move |_: &Request| gate.borrow().then(|| answer.clone()))
+}
+
+#[test]
+fn a_stop_while_the_answer_is_out_lets_a_late_202_go_and_the_run_stays_stopped() {
+    for (_, raw, _) in CARDS {
+        let (open, route) = held(reply(202, json!({ "data": {} })));
+        let mut t = waiting_on(raw, route);
+        answer_card(&mut t.w, &t.surface, "ready");
+        let posted = thread(&mut t.w, "b1", 2.0);
+        let stopped: shapes::ChatView = ask(&mut t.w, "chatStop", &[s("b1")]);
+        assert!(!stopped.running);
+        let before = streams(&t.w).len();
+        *open.borrow_mut() = true;
+        t.w.settle();
+        let v = answered(&t.w, posted);
+        assert_eq!((streams(&t.w).len(), v.running), (before, false));
+    }
+}
+
+#[test]
+fn a_clear_while_the_answer_is_out_keeps_the_cleared_chat_and_the_late_reply_changes_nothing() {
+    for (_, raw, _) in CARDS {
+        let (open, route) = held(reply(410, json!({ "error": { "code": "APPROVAL_EXPIRED", "message": "no" } })));
+        let mut t = waiting_on(raw, route);
+        answer_card(&mut t.w, &t.surface, "ready");
+        let posted = thread(&mut t.w, "b1", 2.0);
+        let cleared: shapes::ChatView = ask(&mut t.w, "chatClear", &[s("b1")]);
+        let before = streams(&t.w).len();
+        *open.borrow_mut() = true;
+        t.w.settle();
+        let v = answered(&t.w, posted);
+        assert_eq!(streams(&t.w).len(), before);
+        assert!(v.rows.is_empty() && v.version >= cleared.version);
+        let next = thread(&mut t.w, "b1", 3.0);
+        let next = answered(&t.w, next);
+        assert!(next.rows.is_empty() && !next.running);
+    }
+}
