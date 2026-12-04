@@ -24,6 +24,9 @@ enum AccessKind
 shape Opened
   path: string
 
+shape DeviceTime
+  utcOffset: number
+
 shape Access
   kind: AccessKind
   step: string
@@ -89,6 +92,12 @@ component PushBot
     after(1, resetNavigation)
   action sessionChanged
     refresh access
+  resource deviceTime = exactTime() as shape DeviceTime
+  mutation offsetSet as shape Done
+  task syncOffset key=deviceTime.utcOffset
+    after(1, sendOffset)
+  action sendOffset
+    send offsetSet = setTimeOffset(deviceTime.utcOffset)
   // Notifications' permission (fo-mobile usePushRegistration): asked once, at the person's first Bot send or a settings switch.
   resource pushPermission = pushPermissionState() as shape PushPermissionStatus
   // The answer changes the permission: re-read it so Settings shows 알림 설정 at once after a denial. A denial fails the

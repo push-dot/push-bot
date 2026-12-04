@@ -44,6 +44,10 @@
   - chat 스트림: 3c-5. 가장 크고, 미리보기로 가장 오래 검증한다.
 - iOS 확인: 3c-6에서 시뮬레이터 하나로 로그인 → Bot 홈. 끝나면 삭제한다. dark PR은 iOS 동작을 바꾸지 않는다.
 
+## 시간대
+
+- 날짜는 기기 시간대로 그린다(TS·fo-mobile과 같다). 앱 루트가 `exactTime().utcOffset`을 시작할 때와 바뀔 때 `setTimeOffset`으로 넘기고, Rust는 `App.zone` 한 곳에 둔다. 넘어오기 전과 알 수 없는 값이면 UTC+9(`domain::time::KOREA`)다. 날짜를 쓰는 소스는 `App::time_zone(store)`로 읽어 zone이 바뀌면 다시 답한다. 단, TS와 Rust가 섞인 동안(미리보기)에는 Exact가 TS 쪽 알림 통로만 듣기 때문에 다시 답하지 않고, 3c-6부터 다시 답한다.
+
 ## 되돌리기
 
 - 3c-6 하나만 되돌리면 TS 경로로 돌아간다. dark PR은 앱 동작을 바꾸지 않는다.

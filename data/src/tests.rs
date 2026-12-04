@@ -15,7 +15,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
     let files: Vec<&str> = files.iter().map(String::as_str).collect();
     let trust = std::env::var(TRUST_SETTING).ok();
     assert_eq!(resolve_origin(set.as_deref(), &files, trust.as_deref()).unwrap(), API_ORIGIN);
-    assert_eq!(PushBot.grants(), format!("net.fetch {API_ORIGIN}"));
+    assert_eq!(PushBot::default().grants(), format!("net.fetch {API_ORIGIN}"));
 }
 
 #[test]
