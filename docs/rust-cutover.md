@@ -91,6 +91,7 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 - macOS에서 돌린 linux 호스트는 popover를 띄우지 못한다("Linux does not support popover presentation"). 그래서 로컬 macOS에서는 42개가 실패한다. 판정은 ubuntu CI 결과로 한다.
 - Exact의 네이티브 호스트는 data 타입에 `Send`를 요구한다(`Placed<D: DataSource + Send>`). `Box<dyn Flow>`, `Box<dyn FnMut(&Store) -> String>`, `steps::Finish`의 `Box<dyn FnOnce>`를 들고 있으면 웹은 빌드되지만 linux 빌드는 `E0277`로 멈춘다(같은 `Placed`를 쓰는 iOS도 같을 것이다). `Flow: Send`처럼 경계를 붙여라. #80 뒤 develop이 이 이유로 linux에서 빌드되지 않았고, 이 PR에서 고쳤다. `data/tests/send.rs`가 `PushBot: Send`를 cargo test로 지킨다.
 - linux job은 마지막에 preview(`PUSH_BOT_RUST_PREVIEW=1`)로 다시 빌드해 Rust가 답하는 화면(app, auth, push, bots 중 linux에서 다 통과하는 new-bot·poll, me 4개)을 돌린다. 119개가 통과한다. 웹 preview에서만 실패하는 `me-data`(5개)·`purchase`(19개)도 linux에서는 통과한다. 다만 auth·push 화면 테스트에는 `Held`를 일부러 만드는 시나리오(401 갱신 대기)가 아직 없다.
+- 네이티브 호스트(iOS, linux)는 `answer fetch … after <ms>`로 쓰기의 답을 붙잡지 못한다. 러너는 `after`를 continuation 없는 요청(`fault_dispatch`)에만 걸고, TS 모듈의 fetch와 Rust `Steps`의 fetch는 continuation이 있어 `dispatch_work`로 간다(Exact `host/painted/src/presenter.rs`, `host/apple/src/abi.rs`의 같은 분기). linux에서 프로필 스위치 PATCH에 `after 5000`을 걸어도 다시 읽기가 이미 끝나 있었다(TS·Rust preview 둘 다, 웹은 붙잡힘). 그래서 답 전 overlay 단언은 웹 전용 `optimistic-before-reply.test.contract`에만 있다. Exact 피드백 초안은 `.exact/diary/2026-12-04-fetch-after-native.md`(보내지 않음).
 
 ## iOS에서만 실패하던 화면 테스트
 
