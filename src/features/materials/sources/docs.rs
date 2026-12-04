@@ -207,7 +207,6 @@ impl Flow for View {
                     if text(&doc, "status") == ARCHIVED {
                         return self.missing();
                     }
-                    let _id = enc(&self.id);
                     let mut asks = vec![first_version(versions_path(&self.id)), get("me/profile")];
                     let job = !self.job_id.is_empty();
                     if job {
@@ -490,7 +489,6 @@ impl Rename {
 
 impl Flow for Rename {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        let _path = |kind: &str| format!("{kind}/{}", enc(&self.id));
         if matches!(self.step, RenameStep::Start) {
             let file = self.kind == "file";
             self.step = if file { RenameStep::Source } else { RenameStep::Head };
@@ -573,7 +571,6 @@ fn copy_version(v: &Value) -> CopyVersion {
 
 impl Flow for Duplicate {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        let _id = enc(&self.id);
         match std::mem::replace(&mut self.step, DuplicateStep::Archived) {
             DuplicateStep::Start => {
                 self.step = DuplicateStep::Head;

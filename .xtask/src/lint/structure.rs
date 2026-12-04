@@ -185,6 +185,7 @@ pub fn contract_imports(file: &str, body: &str) -> Vec<String> {
         .enumerate()
         .filter_map(|(i, line)| {
             let path = line
+                .trim_end()
                 .strip_prefix("use ")?
                 .split(" from \"")
                 .nth(1)?
@@ -221,11 +222,7 @@ pub fn rust_imports(file: &str, body: &str) -> Vec<String> {
     for (i, line) in body.lines().enumerate() {
         let at = i + 1;
         let code = line.trim_start();
-        if is_feature_mod
-            && (code.starts_with("pub mod ")
-                || code.starts_with("pub(crate) mod ")
-                || code.starts_with("pub(super) mod "))
-        {
+        if is_feature_mod && exports_module(code) {
             out.push(format!(
                 "{file}:{at}: a feature exports names with `pub use`, its modules stay private"
             ));
@@ -233,7 +230,8 @@ pub fn rust_imports(file: &str, body: &str) -> Vec<String> {
         if file.starts_with("src/shared/") && line.contains("features::") {
             out.push(format!("{file}:{at}: shared code reaches into a feature"));
         }
-        for (start, _) in line.match_indices("features::") {
+        let is_use = code.starts_with("use ") || code.starts_with("pub use ");
+        for (start, _) in line.match_indices("features::").filter(|_| !is_use) {
             let ident = |text: &str| -> String {
                 text.chars()
                     .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
@@ -263,7 +261,7 @@ pub fn rust_imports(file: &str, body: &str) -> Vec<String> {
                 "{file}:{at}: a feature builds push-be requests only in api/"
             ));
         }
-        if pure {
+        if pure && !is_use {
             let word_at = |w: &str| {
                 line.match_indices(w).any(|(i, _)| {
                     let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
@@ -281,7 +279,107 @@ pub fn rust_imports(file: &str, body: &str) -> Vec<String> {
             }
         }
     }
+    for (at, path) in flat_uses(body) {
+        let segs: Vec<&str> = path.split("::").collect();
+        if let Some(f) = segs.iter().position(|s| *s == "features") {
+            let theirs = segs.get(f + 1).copied().unwrap_or("");
+            let deep =
+                segs.len() > f + 3 && segs[f + 2].starts_with(|c: char| c.is_ascii_lowercase());
+            if deep && !theirs.is_empty() && Some(theirs) != mine {
+                out.push(format!(
+                    "{file}:{at}: use `{theirs}` through its mod.rs names, not `{path}`"
+                ));
+            }
+        }
+        let impure = segs.windows(2).any(|w| w == ["shared", "infra"])
+            || segs.starts_with(&["crate", "app"])
+            || segs.contains(&"sources")
+            || segs.last() == Some(&"Store");
+        if pure && impure {
+            out.push(format!(
+                "{file}:{at}: pure code (utils, types, constants) must not use `{path}`"
+            ));
+        }
+    }
+    out.dedup();
     out
+}
+
+fn exports_module(code: &str) -> bool {
+    let Some(rest) = code.strip_prefix("pub") else {
+        return false;
+    };
+    let rest = match rest.strip_prefix('(') {
+        Some(scoped) => scoped.split_once(')').map_or("", |(_, r)| r),
+        None => rest,
+    };
+    rest.trim_start().starts_with("mod ")
+}
+
+pub fn flat_uses(body: &str) -> Vec<(usize, String)> {
+    let mut out = Vec::new();
+    let mut lines = body.lines().enumerate();
+    while let Some((i, line)) = lines.next() {
+        let code = line.trim_start();
+        let code = code.strip_prefix("pub ").unwrap_or(code);
+        let Some(first) = code.strip_prefix("use ") else {
+            continue;
+        };
+        let mut text = first.to_string();
+        while !text.contains(';') {
+            match lines.next() {
+                Some((_, more)) => text.push_str(more),
+                None => break,
+            }
+        }
+        let text: String = text
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        expand("", &text, &mut |path| out.push((i + 1, path)));
+    }
+    out
+}
+
+fn expand(prefix: &str, text: &str, emit: &mut dyn FnMut(String)) {
+    match text.find('{') {
+        None => {
+            let leaf = text.split(" as ").next().unwrap_or(text);
+            emit(
+                format!("{prefix}{leaf}")
+                    .replace("as", " as ")
+                    .split(' ')
+                    .next()
+                    .unwrap_or("")
+                    .to_string(),
+            );
+        }
+        Some(open) => {
+            let head = format!("{prefix}{}", &text[..open]);
+            let inner = text[open + 1..]
+                .strip_suffix('}')
+                .unwrap_or(&text[open + 1..]);
+            let mut depth = 0;
+            let mut start = 0;
+            for (i, c) in inner.char_indices() {
+                match c {
+                    '{' => depth += 1,
+                    '}' => depth -= 1,
+                    ',' if depth == 0 => {
+                        expand(&head, &inner[start..i], emit);
+                        start = i + 1;
+                    }
+                    _ => {}
+                }
+            }
+            if start < inner.len() {
+                expand(&head, &inner[start..], emit);
+            }
+        }
+    }
 }
 
 fn tracked(root: &Path) -> Vec<String> {
@@ -389,6 +487,48 @@ mod tests {
                 "use crate::features::bots::Bot;\n"
             )
             .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn grouped_and_multiline_uses_are_checked_as_whole_paths() {
+        assert_eq!(
+            flat_uses("use crate::shared::{\n    infra::http::get,\n    utils::text,\n};\n"),
+            vec![
+                (1, "crate::shared::infra::http::get".to_string()),
+                (1, "crate::shared::utils::text".to_string())
+            ]
+        );
+        let grouped_infra = "use crate::shared::{infra::secret::read, utils::text};\n";
+        assert_eq!(
+            rust_imports("src/features/bots/utils/palette.rs", grouped_infra).len(),
+            1
+        );
+        let grouped_deep = "use crate::features::bots::{\n    utils::palette_of,\n};\n";
+        assert_eq!(
+            rust_imports("src/features/chat/sources/mod.rs", grouped_deep).len(),
+            1
+        );
+        assert!(rust_imports(
+            "src/features/chat/sources/mod.rs",
+            "use crate::features::bots::{palette_of, Bot};\n"
+        )
+        .is_empty());
+        let scoped = "pub(in crate::features) mod utils;\n";
+        assert_eq!(rust_imports("src/features/bots/mod.rs", scoped).len(), 1);
+        assert!(rust_imports(
+            "src/features/bots/mod.rs",
+            "mod utils;\npub use utils::*;\n"
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn a_contract_use_with_trailing_spaces_is_still_checked() {
+        let screen = "use Row from \"../../features/bots/components/row.contract\"   \n";
+        assert_eq!(
+            contract_imports("src/screens/bots/stack.contract", screen).len(),
             1
         );
     }
