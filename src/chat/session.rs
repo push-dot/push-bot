@@ -202,7 +202,7 @@ impl Session {
         self.answer = Some(pick);
     }
 
-    pub fn edit(&mut self, surface_id: &str, edits: Vec<crate::domain::a2ui::ModelEdit>) {
+    pub fn edit(&mut self, surface_id: &str, edits: Vec<crate::features::a2ui::ModelEdit>) {
         let paths: HashSet<String> = edits.iter().map(|e| e.path.clone()).collect();
         let kept = self.cards.entry(surface_id.into()).or_default();
         kept.retain(|e| !paths.contains(&e.path));

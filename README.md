@@ -71,9 +71,9 @@ components/             여러 화면이 쓰는 뷰 (chevron.contract 줄 끝 �
   files/                파일 받기·공유 화면 테스트. saveFile·uploadFile 소스는 Rust(src/files)
   push/                 푸시 기기 등록(PushDevice)과 화면 테스트. pushRegister 소스는 Rust(src/auth)
   terms/                약관 본문(documents.json), 운영자 정보(operator.json), TermsDocument·TermsBody 뷰. termsDocument 소스는 Rust(src/terms)
-  a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (components/a2ui/README.md)
+  a2ui/                 Bot 카드(A2UI 표면) 렌더러. 채팅의 SurfaceRow 가 그리는 A2uiSurface, 루트 끝 테스트 입구 A2uiTestHarness (src/features/a2ui/README.md)
 src/theme/tokens.contract   글자·큰 글자·모서리 스타일 (`bun run xtask sync tokens` 가 생성)
-domain/a2ui/fixtures/   A2UI 카드 JSON 픽스처(Rust a2ui 테스트와 a2ui-gen 이 읽어요)
+src/features/a2ui/fixtures/   A2UI 카드 JSON 픽스처(Rust a2ui 테스트와 a2ui-gen 이 읽어요)
 data/
   Cargo.toml, build.rs  Rust data crate push-bot-data (workspace ../.exact/shells). app.json rust.data 가 이 crate 의 PushBot 을 가리켜요
   src/lib.rs            PushBot(DataSource): grants, overlay, RUST_SOURCES(계약의 모든 소스)
@@ -81,7 +81,7 @@ data/
   src/contract/         push-be 계약 타입(Material, BotRef 등)
   src/domain/           순수 Rust: text.rs(한글 단어 붙이기), terms/(조·문단·목록·표 나누기, 운영자 표기), hangul/(한글 검색),
                         time.rs(Zone·Local), number.rs(Math.round·toFixed·Number), materials/, applications/, docs/, files/, settings/, names.rs,
-                        a2ui/(Bot 카드, 테스트는 domain/a2ui/fixtures 의 JSON 을 그대로 읽어요),
+                        a2ui/(Bot 카드, 테스트는 src/features/a2ui/fixtures 의 JSON 을 그대로 읽어요),
                         chat/(답 500개·카드 500개 캐시는 thread_local), bots/, fixtures/(골든 픽스처)
   src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도, domain/errors.rs·session.rs 를 읽어요), envelope.rs, secret.rs, flow.rs·task.rs(await 흐름 상태 기계와 실행기), world.rs(테스트용 스케줄러), origin.rs, native.rs(모듈 바인딩)
   src/auth/             로그인·세션 흐름(refresher, entry, push_devices, 규칙은 domain/access·bot_access·consent·phone·routing)

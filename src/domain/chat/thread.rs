@@ -7,7 +7,7 @@ use serde_json::Value as Json;
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
 use super::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use super::types::{Attachment, Awaiting, ChatItem, ChatState, Link, Run, RunNotice, ToolState};
-use crate::domain::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
+use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
 use crate::domain::names::display_name;
 use crate::domain::text::{encode_uri_component, keep_hangul_words};
 

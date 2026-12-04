@@ -1,6 +1,6 @@
 use super::fixtures::fixture_of;
 use crate::contract::{A2uiResultActionId, A2uiVersion};
-use crate::domain::a2ui::{apply_company, local_effect, LocalAction, LocalContext, LocalEffect};
+use crate::features::a2ui::{apply_company, local_effect, LocalAction, LocalContext, LocalEffect};
 
 fn idle(surface_id: Option<&str>) -> LocalContext {
     LocalContext {

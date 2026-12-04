@@ -3,8 +3,8 @@ use serde_json::{json, Value as Json};
 use super::fixtures::{fixture, fixture_names, fixture_of, raw_fixture};
 use crate::contract::A2uiResultActionId;
 use crate::contract::A2uiVersion;
-use crate::domain::a2ui::model::{resolve_string, resolve_todo_items};
-use crate::domain::a2ui::{parse_frame, ButtonAction, DocumentAction, Dyn, Node, NodeKind, CATALOG};
+use crate::features::a2ui::model::{resolve_string, resolve_todo_items};
+use crate::features::a2ui::{parse_frame, ButtonAction, DocumentAction, Dyn, Node, NodeKind, CATALOG};
 
 fn types_of(name: &str) -> Vec<String> {
     fixture(name).root.walk().iter().map(|n| format!("{}:{}", n.id, n.type_name())).collect()

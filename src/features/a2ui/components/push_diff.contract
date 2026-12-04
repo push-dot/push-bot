@@ -1,6 +1,6 @@
 use A2uiDiff from "./shapes.contract"
 use A2uiTitle, A2uiCaption, A2uiPushLink from "./parts.contract"
-use radiusSm from "../../src/theme/tokens.contract"
+use radiusSm from "../../../theme/tokens.contract"
 
 component A2uiPushDiff
   props

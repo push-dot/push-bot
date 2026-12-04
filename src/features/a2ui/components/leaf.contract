@@ -1,12 +1,12 @@
 use A2uiNode from "./shapes.contract"
 use A2uiText, A2uiImage, A2uiIcon, A2uiVideo, A2uiAudio, A2uiDivider, A2uiTextField, A2uiCheckBox, A2uiChoicePicker, A2uiSliderView, A2uiUnsupportedView from "./basic.contract"
-use A2uiPushChoice from "./push-choice.contract"
-use A2uiPushTodo from "./push-todo.contract"
-use A2uiPushDiff from "./push-diff.contract"
-use A2uiPushPlan from "./push-plan.contract"
-use A2uiPushFit from "./push-fit.contract"
-use A2uiPushDocument from "./push-document.contract"
-use A2uiPushJobCard from "./push-job-card.contract"
+use A2uiPushChoice from "./push_choice.contract"
+use A2uiPushTodo from "./push_todo.contract"
+use A2uiPushDiff from "./push_diff.contract"
+use A2uiPushPlan from "./push_plan.contract"
+use A2uiPushFit from "./push_fit.contract"
+use A2uiPushDocument from "./push_document.contract"
+use A2uiPushJobCard from "./push_job_card.contract"
 
 component A2uiLeaf
   props

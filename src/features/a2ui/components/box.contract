@@ -1,6 +1,6 @@
 use A2uiNode from "./shapes.contract"
 use A2uiPushLink from "./parts.contract"
-use c1 from "../../src/theme/tokens.contract"
+use c1 from "../../../theme/tokens.contract"
 
 fn a2uiBoxFill(type: string, variant: string): string = type == "Card" or variant == "default" ? "push.fill" : variant == "primary" ? "push.ac" : "transparent"
 fn a2uiBoxInk(variant: string): string = variant == "primary" ? "push.onFill" : variant == "borderless" ? "push.acText" : "push.t1"

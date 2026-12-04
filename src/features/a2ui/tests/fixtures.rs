@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use serde_json::Value as Json;
 
 use crate::contract::A2uiVersion;
-use crate::domain::a2ui::{parse_frame, CardInput, Surface};
+use crate::features::a2ui::{parse_frame, CardInput, Surface};
 
 fn dir(version: A2uiVersion) -> PathBuf {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../domain/a2ui/fixtures");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("features/a2ui/fixtures");
     match version {
         A2uiVersion::V091 => root,
         A2uiVersion::V1 => root.join("v1.0"),

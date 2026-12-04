@@ -1,4 +1,4 @@
-use crate::domain::a2ui::{
+use crate::features::a2ui::{
     ButtonView, ChoiceView, DiffView, DocumentView, EditKind, EffectView, FitView, FooterButtonView, JobView, ModelEdit, NodeView, OptionView, PickerView,
     PlanView, PressKind, PressView, SurfaceView,
 };

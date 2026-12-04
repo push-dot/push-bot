@@ -1,6 +1,6 @@
 use A2uiPlan from "./shapes.contract"
 use A2uiTitle, A2uiCaption from "./parts.contract"
-use c1, c2, radiusPill from "../../src/theme/tokens.contract"
+use c1, c2, radiusPill from "../../../theme/tokens.contract"
 
 fn a2uiToneFill(tone: string): string = tone == "green" ? "push.greenSoft" : tone == "orange" ? "push.orangeSoft" : "push.acSoft"
 

@@ -6,7 +6,7 @@ use super::owned::ChatFlow;
 use super::session::{error_of, stop_copy, Outgoing, Pick};
 use super::wire::transcript;
 use crate::app::App;
-use crate::domain::a2ui::{answer_body, approval_path};
+use crate::features::a2ui::{answer_body, approval_path};
 use crate::domain::chat::{
     mark_row, parse_data, rows_of, CardContext, ChatAction, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
 };

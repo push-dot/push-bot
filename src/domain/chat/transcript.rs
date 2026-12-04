@@ -5,7 +5,7 @@ use super::resume::IDLE;
 use super::sse::event_of;
 use super::types::{ChatAction, ChatItem, ChatState, Frame, Link, Run, StreamEvent};
 use crate::contract::{Live, Turn};
-use crate::domain::a2ui::{is_open_card, surface_of, CardInput};
+use crate::features::a2ui::{is_open_card, surface_of, CardInput};
 
 fn as_frame(turn: &Turn, event: &Json) -> Option<StreamEvent> {
     let mut event = event.clone();

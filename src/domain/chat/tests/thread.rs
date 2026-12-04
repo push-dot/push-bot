@@ -3,7 +3,7 @@ use std::sync::Arc;
 use serde_json::{json, Value as Json};
 
 use crate::contract::{Attachment, Turn, TurnAssistant, TurnUser};
-use crate::domain::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
+use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::domain::chat::{
     elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits, Mascot,
     RowKind, ServerError, SourceLink, ToolItem, ToolState, READ_OFF_TEXT,
@@ -52,7 +52,7 @@ fn turn(id: &str, user: (&str, &str), events: Vec<Json>, assistant: Option<TurnA
 }
 
 fn raw_fixture(name: &str) -> Json {
-    let path = format!("{}/../domain/a2ui/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/features/a2ui/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

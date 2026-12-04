@@ -5,7 +5,7 @@ use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./src/screens/materi
 use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
 use MeScreens, ownsMe, hasOwnHeader from "./src/screens/me/stack.contract"
 use PurchaseRecovery from "./src/features/me/index.contract"
-use A2uiTestHarness from "./components/a2ui/preview.contract"
+use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use PushDevice from "./components/push/push-device.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 

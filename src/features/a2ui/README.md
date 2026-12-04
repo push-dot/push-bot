@@ -56,7 +56,7 @@ for c in row.card key=row.id
 | 파일 | 하는 일 |
 |---|---|
 | `surface.contract` | `A2uiSurface`: 누름을 `answered`·`edit`·`local` 로 나눠요 |
-| `levels.contract` | `A2uiLevel1`…`A2uiLevel4`. `bun run xtask a2ui-gen`(`src/domain/a2ui/tests/gen.rs`)이 만들어요 |
+| `levels.contract` | `A2uiLevel1`…`A2uiLevel4`. `bun run xtask a2ui-gen`(`src/features/a2ui/tests/gen.rs`)이 만들어요 |
 | `box.contract` | 컨테이너(Row, Column, List, Card, Button, Tabs, Modal) |
 | `leaf.contract` | 자식이 없는 노드를 종류별 컴포넌트로 보내요 |
 | `basic.contract` | 기본 카탈로그: Text, Image, Icon, Video, AudioPlayer, Divider, TextField, DateTimeInput, CheckBox, ChoicePicker, Slider, 그리고 지원하지 않는 카드 대체 뷰 |
@@ -78,6 +78,6 @@ Contract 는 컴포넌트가 자기 자신을 쓰는 것을 거절해요(`syntax
 
 ## 테스트
 
-- `fixtures.test.contract`(생성): `domain/a2ui/fixtures` 23개 × 두 버전(46개)을 `A2uiTestHarness` 로 그리고, 노드마다 testId 와 글자를 확인해요. 열린 카드 5종(× 두 버전)은 누른 뒤 보낸 id 가 `-answered` 픽스처의 `/picked` 와 같은지, 카드가 그 값으로 닫히는지 확인해요. 로컬 액션, 질문 단계, 제출 문구도 있어요.
+- `fixtures.test.contract`(생성): `src/features/a2ui/fixtures` 23개 × 두 버전(46개)을 `A2uiTestHarness` 로 그리고, 노드마다 testId 와 글자를 확인해요. 열린 카드 5종(× 두 버전)은 누른 뒤 보낸 id 가 `-answered` 픽스처의 `/picked` 와 같은지, 카드가 그 값으로 닫히는지 확인해요. 로컬 액션, 질문 단계, 제출 문구도 있어요.
 - 답 흐름은 채팅 쪽에서 확인해요. `screens/chat/chat.test.contract` 가 누르는 즉시 닫힘 → 202 따라가기, 거절 → 다시 열림 + 오류 문구를, `data/chat-session.test.ts` 가 200, 거절 코드별 문구, 기다리는 중에 보낸 메시지, POST 중 중지·지우기를 확인해요.
-- `bun exact.mjs test web components/a2ui/fixtures.test.contract`
+- `bun exact.mjs test web src/screens/a2ui/fixtures.test.contract`

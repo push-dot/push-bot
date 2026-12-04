@@ -1,5 +1,5 @@
 use A2uiJob from "./shapes.contract"
-use radiusMd from "../../src/theme/tokens.contract"
+use radiusMd from "../../../theme/tokens.contract"
 
 component A2uiPushJobCard
   props

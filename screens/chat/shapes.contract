@@ -1,4 +1,4 @@
-use A2uiView from "../../components/a2ui/shapes.contract"
+use A2uiView from "../../src/features/a2ui/index.contract"
 shape Part
   text: string
   bold: bool

@@ -1,6 +1,6 @@
 use h3, b1, b2, c1, radiusButtonSmIos from "../../src/theme/tokens.contract"
 use Line, Block, ChatRow from "./shapes.contract"
-use A2uiSurface from "../../components/a2ui/surface.contract"
+use A2uiSurface from "../../src/features/a2ui/index.contract"
 use keepWords from "../../src/shared/components/text.contract"
 
 keyframes bubbleIn

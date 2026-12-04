@@ -1,4 +1,4 @@
-use b1, c1, h3, radiusMd from "../../src/theme/tokens.contract"
+use b1, c1, h3, radiusMd from "../../../theme/tokens.contract"
 
 component A2uiPushButton
   props

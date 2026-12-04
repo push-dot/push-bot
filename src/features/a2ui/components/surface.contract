@@ -1,7 +1,7 @@
 use A2uiView, A2uiEdit, A2uiPress from "./shapes.contract"
 use A2uiLevel1 from "./levels.contract"
 use A2uiUnsupportedView from "./basic.contract"
-use radiusLg from "../../src/theme/tokens.contract"
+use radiusLg from "../../../theme/tokens.contract"
 
 component A2uiSurface
   props
