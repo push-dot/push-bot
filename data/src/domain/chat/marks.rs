@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::bot_text::{keep_line_words, Block, Line, Part, TableRow};
 use super::thread::{ChatRow, RowKind};
@@ -139,7 +139,7 @@ pub fn mark_row(row: &ChatRow, query: &str, current: i64) -> ChatRow {
             }
         }
         RowKind::Bot => ChatRow {
-            blocks: Rc::new(row.blocks.iter().map(|b| mark_block(b, query, current, &mut next)).collect()),
+            blocks: Arc::new(row.blocks.iter().map(|b| mark_block(b, query, current, &mut next)).collect()),
             ..row.clone()
         },
         _ => row.clone(),
@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn a_bot_row_marks_hits_across_bold_link_and_table_runs_and_numbers_the_current_one_in_order() {
         let row = ChatRow {
-            blocks: Rc::new(split_bot_text("**토스** 공고와 [토스 링크](/x)\n\n| 회사 |\n| --- |\n| 토스 |")),
+            blocks: Arc::new(split_bot_text("**토스** 공고와 [토스 링크](/x)\n\n| 회사 |\n| --- |\n| 토스 |")),
             ..ChatRow::new("r", RowKind::Bot)
         };
         let marked = mark_row(&row, "토스", 2);
