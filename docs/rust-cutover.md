@@ -51,3 +51,18 @@
 ## 되돌리기
 
 - 3c-6 하나만 되돌리면 TS 경로로 돌아간다. dark PR은 앱 동작을 바꾸지 않는다.
+
+## 화면 테스트 호스트: linux
+
+웹(JS 대상)에서는 Rust 소스가 continuation을 못 쓰고 시계도 0이다. 그래서 3c-6 뒤 test:web은 로그인 갱신 대기·로그아웃·푸시 등록 경로를 검증하지 못한다. 네이티브 호스트는 `Held`를 주차하고 `Again`으로 풀며 시계를 준다. 그래서 CI에 linux job을 둔다.
+
+- `app.json`의 `host.linux`와 `deploy.store.linux: "0"`은 화면 테스트용이다. 출시 대상은 iOS뿐이고, linux 바이너리는 배포하지 않는다.
+- `bun scripts/exact.ts linux`로 headless 호스트를 빌드하고, `bun scripts/exact.ts test linux <파일>`로 돌린다. macOS에서도 화면 없이 돈다.
+- ubuntu CI에서 develop의 화면 테스트 357개 중 352개가 통과한다. 실패 5개는 모두 test:web에서는 통과한다. 2개는 호스트 기능 차이고, 3개는 원인을 아직 모른다.
+  - 목록의 당겨서 새로고침이 linux에서는 drag가 아니다(`applications`, 1개).
+  - context menu가 미리보기(`row-preview`)를 그리지 않는다(`bots`, 1개).
+  - Bot 쓰기 3개가 답 뒤에 오는 일을 놓친다. 낙관적 음소거가 메뉴에 안 보이고(`optimistic`), 거절 토스트가 안 뜨고, 마지막 사이트를 지워도 시트가 안 닫힌다(`profile`). 셋 다 mutation의 `then`이나 `after` 타이머가 답 뒤에 돌아야 하는 경로다. 웹과 순서가 다른 까닭이 Exact 호스트인지, 웹의 순서에 기대는 앱인지 아직 가르지 못했다.
+  - 그래서 CI는 이 4개 파일을 기록용(`continue-on-error`)으로 돌리고, 나머지 15개 파일은 실패하면 job을 멈춘다.
+- macOS에서 돌린 linux 호스트는 popover를 띄우지 못한다("Linux does not support popover presentation"). 그래서 로컬 macOS에서는 42개가 실패한다. 판정은 ubuntu CI 결과로 한다.
+- Exact의 네이티브 호스트는 data 타입에 `Send`를 요구한다(`Placed<D: DataSource + Send>`). `Box<dyn Flow>`나 `Box<dyn FnMut(&Store) -> String>`을 들고 있으면 웹은 빌드되지만 linux 빌드는 `E0277`로 멈춘다(같은 `Placed`를 쓰는 iOS도 같을 것이다). `Flow: Send`처럼 경계를 붙여라.
+- preview(`PUSH_BOT_RUST_PREVIEW=1`)를 linux에서 돌리려면 `preview_refusal`이 wasm32가 아닌 빌드도 받아야 한다.
