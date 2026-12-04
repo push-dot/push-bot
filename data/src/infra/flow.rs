@@ -12,6 +12,7 @@ pub enum Got {
     Api(Result<Response, ApiFailure>),
     Storage(Result<Value, String>),
     Token(Result<String, String>),
+    Native(exact_runner::Outcome),
     Settled,
 }
 
@@ -20,6 +21,8 @@ pub enum Need {
     Api(Method, String, Options),
     Storage(&'static str, Value),
     ExpoToken(Value),
+    Native(exact_runner::Request),
+    Await(u64),
     Freeze,
     Retry,
     Turn(u64),
@@ -44,6 +47,7 @@ pub enum Reply {
     Released(Option<String>),
     Granted(Result<Option<Value>, ApiFailure>),
     Answer(Result<exact_runner::Value, ApiFailure>),
+    Settled(Result<crate::me::Settled, String>),
 }
 
 #[derive(Debug, Clone, PartialEq)]

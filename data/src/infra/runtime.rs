@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use exact_runner::{Answer, DataError, Dispatch, HostWork, InFlight, Outcome, Request, Store, Target, Value};
 
 use super::flow::{Flow, Reply};

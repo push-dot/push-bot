@@ -4,12 +4,14 @@ use crate::auth::Auth;
 use crate::bots::Bots;
 use crate::domain::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::infra::expo::Expo;
+use crate::me::Me;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
 
 pub struct App {
     pub auth: Auth,
     pub bots: Bots,
+    pub me: Me,
     pub expo: Expo,
     pub zone: Zone,
 }
@@ -19,6 +21,7 @@ impl App {
         App {
             auth: Auth::new(base, keys),
             bots: Bots::default(),
+            me: Me::default(),
             expo,
             zone: KOREA,
         }

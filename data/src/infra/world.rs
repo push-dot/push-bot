@@ -46,10 +46,28 @@ pub struct World {
     pub route: Route,
     pub expo: Expo,
     pub hold: Box<dyn FnMut(usize) -> bool>,
+    pub native: Box<dyn FnMut(&Request) -> Option<Outcome>>,
     pub lane: Lane,
     tasks: Vec<Option<Task>>,
     sent: Vec<(u64, Work, Option<usize>)>,
     pub done: BTreeMap<u64, Reply>,
+}
+
+pub fn no_store(request: &Request) -> Option<Outcome> {
+    let call: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+    let reply = match call["source"].as_str() {
+        Some("purchasesStatus") => json!({ "android": null, "apple": null, "available": false, "canMakePayments": false, "store": "none", "storefront": null }),
+        _ => json!({ "error": "NotSupportedError" }),
+    };
+    Some(reply_value(reply))
+}
+
+fn reply_value(body: Value) -> Outcome {
+    Outcome::Response(exact_runner::Response {
+        status: 200,
+        headers: vec![],
+        body: body.to_string().into_bytes(),
+    })
 }
 
 pub fn signed_in() -> Vec<(&'static str, String)> {
@@ -82,6 +100,7 @@ impl World {
             route: Box::new(route),
             expo: Box::new(|s| Some(Ok(format!("ExponentPushToken[{}]", s["apple"]["deviceToken"].as_str().unwrap_or_default())))),
             hold: Box::new(|_| false),
+            native: Box::new(no_store),
             tasks: vec![],
             lane: Lane::Free,
             sent: vec![],
@@ -174,6 +193,7 @@ impl World {
             Work::Hold => None,
             Work::Again => Some(exact_runner::Dispatch::again_outcome()),
             Work::Http(request) if request.storage.is_some() => Some(self.storage(&request)),
+            Work::Http(request) if request.url == exact_runner::NATIVE_URL => (self.native)(&request),
             Work::Http(request) if request.url == EXPO_TOKEN_URL => {
                 let subscription = json!({ "apple": { "deviceToken": body_of(&request)["deviceToken"] } });
                 (self.expo)(&subscription).map(|token| match token {
