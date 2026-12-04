@@ -51,6 +51,26 @@ fn number(args: &[Value], i: usize) -> f64 {
     args.get(i).and_then(Value::as_number).unwrap_or_default()
 }
 
+pub const SOURCES: [&str; 17] = [
+    "materials",
+    "moreMaterials",
+    "materialDetail",
+    "removeMaterial",
+    "restoreMaterial",
+    "addLink",
+    "linkDraft",
+    "titleInfo",
+    "botChoices",
+    "stageAttachment",
+    "docView",
+    "docName",
+    "docPreview",
+    "setBaseDoc",
+    "renameDoc",
+    "duplicateDoc",
+    "convertDoc",
+];
+
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     let (a, b, c) = (text(args, 0), text(args, 1), text(args, 2));
     Some(match source {

@@ -53,8 +53,6 @@ export const SCRIPT_PLAN: Record<string, 'delete' | 'port'> = {
   'scripts/parity/sign-in.ts': 'delete',
   'scripts/parity/sources.test.ts': 'delete',
   'scripts/parity/sources.ts': 'delete',
-  'scripts/exact-checkout.ts': 'port',
-  'scripts/lib/rustup.ts': 'port',
   'scripts/lib/upstream.ts': 'port',
   'scripts/sync-tokens.ts': 'port',
   'scripts/sync-legal.ts': 'port',

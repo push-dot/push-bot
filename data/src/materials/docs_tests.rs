@@ -472,3 +472,28 @@ fn a_reply_without_a_document_or_a_failure_is_the_failure_words() {
     );
     assert!(!doc_reply(&mut world(|_, _, _| error(500, "X")), "convertDoc", &["f1"]).ok);
 }
+
+#[test]
+fn a_doc_view_and_a_file_preview_ask_their_reads_at_once_as_the_typescript_promise_all_did() {
+    use crate::infra::flow::{Flow, Got, Need, Next};
+    let response = |v: Json| match data(v) {
+        exact_runner::Outcome::Response(r) => Got::Api(Ok(r)),
+        _ => unreachable!(),
+    };
+    let paths = |next: Next| match next {
+        Next::Need(Need::All(asks)) => asks.into_iter().map(|(_, path, _)| path).collect::<Vec<_>>(),
+        other => panic!("one batch, not {other:?}"),
+    };
+    let mut w = world(|_, _, _| offline("x"));
+    let mut doc = super::docs::View::new("document", "d1", "j1");
+    doc.step(&mut w.app, &mut w.store, 0.0, Got::Start);
+    assert_eq!(
+        paths(doc.step(&mut w.app, &mut w.store, 0.0, response(with_application()))),
+        ["documents/d1/versions", "me/profile", "ai/jobs/j1", "applications/a1"]
+    );
+    let mut file = super::docs::Paper::new("file", "f1");
+    assert_eq!(
+        paths(file.step(&mut w.app, &mut w.store, 0.0, Got::Start)),
+        ["sources/f1/profile-draft", "materials/file/f1", "me/profile", "me/links"]
+    );
+}

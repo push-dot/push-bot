@@ -1,3 +1,4 @@
+pub mod a2ui;
 pub mod app;
 pub mod applications;
 pub mod auth;
@@ -84,6 +85,30 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "meLogout",
     "meSendCode",
     "meDeleteAccount",
+    "materials",
+    "moreMaterials",
+    "materialDetail",
+    "removeMaterial",
+    "restoreMaterial",
+    "addLink",
+    "linkDraft",
+    "titleInfo",
+    "botChoices",
+    "stageAttachment",
+    "docView",
+    "docName",
+    "docPreview",
+    "setBaseDoc",
+    "renameDoc",
+    "duplicateDoc",
+    "convertDoc",
+    "applications",
+    "moreApplications",
+    "saveFile",
+    "uploadFile",
+    "a2uiView",
+    "a2uiPreviewFrame",
+    "a2uiPreviewAnswered",
 ];
 #[cfg(push_bot_preview)]
 pub const RUST_SOURCES: &[&str] = PREVIEW_SOURCES;
@@ -101,11 +126,23 @@ impl Default for PushBot {
     }
 }
 
+fn library(source: &str, args: &[Value]) -> Option<Result<infra::runtime::Start, DataError>> {
+    materials::flow(source, args)
+        .or_else(|| applications::flow(source, args))
+        .or_else(|| files::flow(source, args))
+        .map(|flow| Ok(infra::runtime::Start::Flow(flow)))
+}
+
 fn shape(source: &str, reply: infra::flow::Reply) -> Result<Value, DataError> {
     if bots::SOURCES.contains(&source) {
         bots::shape(reply)
     } else if me::SOURCES.contains(&source) {
         me::shape(reply)
+    } else if materials::SOURCES.contains(&source) || applications::SOURCES.contains(&source) || files::SOURCES.contains(&source) {
+        match reply {
+            infra::flow::Reply::Answer(answer) => answer.map_err(|f| auth::sources::failed(&f.message)),
+            _ => Err(auth::sources::failed("not a library answer")),
+        }
     } else {
         auth::sources::shape(reply)
     }
@@ -126,7 +163,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/cache/share\nfs.write app:/cache/share"
+            "\nnet.fetch https://exp.host\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/tmp/picked\nfs.read app:/tmp/upload\nfs.write app:/tmp/upload\nfs.read app:/cache/share\nfs.write app:/cache/share\nclipboard.read"
         )
     }
 
@@ -137,7 +174,7 @@ impl DataSource for PushBot {
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
         match source {
             "termsDocument" => Ok(terms::terms_document(args)),
-            _ => Err(DataError::UnknownSource(source.into())),
+            _ => a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
         }
     }
 
@@ -159,6 +196,7 @@ impl DataSource for PushBot {
         match auth::sources::start(app, store, source, args)
             .or_else(|| bots::start(app, store, source, args))
             .or_else(|| me::start(app, store, source, args))
+            .or_else(|| library(source, args))
         {
             Some(start) => self.0.start(target, store, source, start?, shape),
             None => self.query(source, args).map(Answer::Now),

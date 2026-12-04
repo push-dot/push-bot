@@ -1,4 +1,4 @@
-use pb_xtask::{a2ui_gen, exact, gate_proxy, lint, test, ts_zero};
+use pb_xtask::{a2ui_gen, exact, gate_proxy, lint, setup, test, ts_zero};
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -32,9 +32,13 @@ fn main() -> ExitCode {
         ["test"] => test::run(&root()),
         ["a2ui-gen", flags @ ..] => a2ui_gen::run(&root(), flags.contains(&"--write")),
         ["gate-proxy"] => gate_proxy::run(),
+        ["setup", rest @ ..] => setup::run_verb(&root(), &[&["setup"][..], rest].concat()),
+        [verb @ ("install" | "check" | "bump"), rest @ ..] => {
+            setup::run_verb(&root(), &[&[*verb][..], rest].concat())
+        }
         ["ts-zero", flags @ ..] => ts_zero::run(&root(), flags),
         _ => {
-            eprintln!("usage: xtask lint [late-children|settle] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test | gate-proxy | a2ui-gen [--write]");
+            eprintln!("usage: xtask lint [late-children|settle] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test | setup|install|check|bump | gate-proxy | a2ui-gen [--write]");
             ExitCode::from(2)
         }
     }

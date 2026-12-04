@@ -1,10 +1,13 @@
 pub mod a2ui_gen;
 pub mod api_origin;
+pub mod bun;
 pub mod exact;
 pub mod gate_proxy;
 pub mod json_out;
 pub mod lint;
+pub mod lock;
 pub mod rustup;
+pub mod setup;
 pub mod test;
 pub mod ts_zero;
 pub mod walk;

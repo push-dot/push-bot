@@ -2,8 +2,8 @@
   "name": "push-bot",
   "private": true,
   "scripts": {
-    "setup": "bun scripts/exact-checkout.ts setup",
-    "preinstall": "bun scripts/exact-checkout.ts check",
+    "setup": "bun run xtask setup",
+    "preinstall": "bun run xtask check",
     "types": "bun run xtask exact contract types app.contract -o app.contract.d.ts",
     "typecheck": "bun scripts/typecheck.ts",
     "lint": "biome check .",
@@ -16,7 +16,7 @@
     "tokens:sync": "bun scripts/sync-tokens.ts",
     "parity": "bun scripts/parity/run.ts",
     "test:web": "bun run xtask exact test web app.test.contract screens/*/*.test.contract components/*/*.test.contract",
-    "test:preview": "PUSH_BOT_RUST_PREVIEW=1 bun run xtask exact test web screens/auth/auth.test.contract screens/bots/*.test.contract screens/me/me.test.contract screens/me/settings-refresh.test.contract",
+    "test:preview": "PUSH_BOT_RUST_PREVIEW=1 bun run xtask exact test web screens/auth/auth.test.contract screens/bots/*.test.contract screens/me/me.test.contract screens/me/settings-refresh.test.contract screens/materials/materials.test.contract screens/materials/docs.test.contract screens/applications/applications.test.contract components/a2ui/fixtures.test.contract",
     "types:check": "bun run xtask exact contract types --check app.contract"
   },
   "devDependencies": {

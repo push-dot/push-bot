@@ -2,6 +2,7 @@ use std::env;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread::{sleep, spawn};
@@ -138,12 +139,12 @@ struct State {
     next: Mode,
 }
 
-struct Request {
-    method: String,
-    path: String,
-    query: String,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
+pub struct Request {
+    pub method: String,
+    pub path: String,
+    pub query: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
 }
 
 impl Request {
@@ -228,40 +229,87 @@ fn bot_route<'a>(path: &'a str, tail: &str) -> Option<&'a str> {
     (!id.is_empty() && !id.contains('/')).then_some(id)
 }
 
-fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String {
-    let url = format!(
-        "{}{}{}{}",
-        config.upstream,
-        request.path,
-        if request.query.is_empty() { "" } else { "?" },
-        request.query
-    );
-    let mut curl = Command::new("curl");
-    curl.args([
+const HIDDEN_HEADERS: [&str; 4] = ["host", "content-length", "accept-encoding", "connection"];
+
+fn forwarded_headers(request: &Request) -> Vec<String> {
+    request
+        .headers
+        .iter()
+        .filter(|(k, _)| !HIDDEN_HEADERS.contains(&k.to_ascii_lowercase().as_str()))
+        .map(|(k, v)| format!("{k}: {v}"))
+        .collect()
+}
+
+pub fn curl_args(request: &Request, upstream: &str, header_file: Option<&Path>) -> Vec<String> {
+    let query = if request.query.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", request.query)
+    };
+    let mut args: Vec<String> = [
+        "-q",
         "-sS",
         "-i",
         "--no-buffer",
         "--compressed",
-        "-X",
-        &request.method,
-        &url,
-    ]);
-    for (k, v) in &request.headers {
-        if !["host", "content-length", "accept-encoding", "connection"]
-            .contains(&k.to_ascii_lowercase().as_str())
-        {
-            curl.args(["-H", &format!("{k}: {v}")]);
-        }
+        "--globoff",
+    ]
+    .map(String::from)
+    .to_vec();
+    if request.method == "HEAD" {
+        args.push("-I".into());
+    } else {
+        args.extend(["-X".into(), request.method.clone()]);
+    }
+    args.push(format!("{upstream}{}{query}", request.path));
+    if let Some(file) = header_file {
+        args.extend(["-H".into(), format!("@{}", file.display())]);
     }
     if !request.body.is_empty() {
-        curl.arg("--data-binary").arg("@-");
+        args.extend(["--data-binary".into(), "@-".into()]);
     }
+    args
+}
+
+fn header_file(request: &Request) -> Option<PathBuf> {
+    let headers = forwarded_headers(request);
+    if headers.is_empty() {
+        return None;
+    }
+    let unique = format!(
+        "pb-gate-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos())
+    );
+    let path = env::temp_dir().join(unique);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&path).ok()?;
+    file.write_all(headers.join("\n").as_bytes()).ok()?;
+    Some(path)
+}
+
+fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String {
+    let headers_path = header_file(request);
+    let mut curl = Command::new("curl");
+    curl.args(curl_args(
+        request,
+        &config.upstream,
+        headers_path.as_deref(),
+    ));
     let Ok(mut child) = curl
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
     else {
+        if let Some(path) = &headers_path {
+            let _ = std::fs::remove_file(path);
+        }
         respond(
             stream,
             "502 Bad Gateway",
@@ -322,6 +370,9 @@ fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String
         }
     }
     let _ = child.wait();
+    if let Some(path) = headers_path {
+        let _ = std::fs::remove_file(path);
+    }
     status.split(' ').next().unwrap_or("").to_string()
 }
 
@@ -520,5 +571,69 @@ mod tests {
         );
         assert_eq!(bot_route("/api/v1/bots//stream", "/stream"), None);
         assert_eq!(bot_route("/api/v1/bots/a/b/stream", "/stream"), None);
+    }
+
+    fn request(
+        method: &str,
+        path: &str,
+        query: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> Request {
+        Request {
+            method: method.into(),
+            path: path.into(),
+            query: query.into(),
+            headers: headers
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+            body: body.as_bytes().to_vec(),
+        }
+    }
+
+    #[test]
+    fn curl_ignores_its_rc_file_and_never_globs_the_url() {
+        let args = curl_args(
+            &request("GET", "/api/v1/x[1-200]", "ids[]=1&a={b}", &[], ""),
+            "https://up",
+            None,
+        );
+        assert_eq!(args[0], "-q");
+        assert!(args.contains(&"--globoff".to_string()));
+        assert!(args.contains(&"https://up/api/v1/x[1-200]?ids[]=1&a={b}".to_string()));
+    }
+
+    #[test]
+    fn the_bearer_token_is_in_a_header_file_and_not_in_the_arguments() {
+        let req = request(
+            "POST",
+            "/p",
+            "",
+            &[
+                ("Authorization", "Bearer secret"),
+                ("Host", "h"),
+                ("Content-Type", "application/json"),
+            ],
+            "{}",
+        );
+        assert_eq!(
+            forwarded_headers(&req),
+            [
+                "Authorization: Bearer secret",
+                "Content-Type: application/json"
+            ]
+        );
+        let args = curl_args(&req, "https://up", Some(Path::new("/tmp/h")));
+        assert!(!args.join(" ").contains("secret"));
+        assert!(args.windows(2).any(|w| w == ["-H", "@/tmp/h"]));
+        assert!(args.windows(2).any(|w| w == ["--data-binary", "@-"]));
+    }
+
+    #[test]
+    fn a_head_request_asks_for_headers_only() {
+        let args = curl_args(&request("HEAD", "/p", "", &[], ""), "https://up", None);
+        assert!(args.contains(&"-I".to_string()));
+        assert!(!args.contains(&"-X".to_string()));
     }
 }
