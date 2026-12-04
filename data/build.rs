@@ -29,8 +29,8 @@ fn main() {
     let set = std::env::var(ORIGIN_SETTING).ok();
     let trust = std::env::var(TRUST_SETTING).ok();
     let preview = std::env::var(PREVIEW_SETTING).ok();
-    let arch = std::env::var("CARGO_CFG_TARGET_ARCH").ok();
-    if let Some(refusal) = origin::preview_refusal(preview.as_deref(), trust.as_deref(), arch.as_deref()) {
+    let os = std::env::var("CARGO_CFG_TARGET_OS").ok();
+    if let Some(refusal) = origin::preview_refusal(preview.as_deref(), trust.as_deref(), os.as_deref()) {
         panic!("{refusal}");
     }
     if preview.as_deref() == Some("1") {

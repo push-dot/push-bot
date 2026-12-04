@@ -31,7 +31,7 @@
 
 ## 전환 PR의 위험을 미리 줄이는 방법
 
-- 3c-1부터 `build.rs`가 `PUSH_BOT_RUST_PREVIEW=1`을 읽어 `cfg(push_bot_preview)`를 켠다. wasm32(웹 테스트) 빌드에서만 받고, 출시·share·ios(기기) 같은 네이티브 빌드는 멈춘다. 이 cfg가 켜지면 `RUST_SOURCES`에 그때까지 만든 dark 소스가 모두 들어간다.
+- 3c-1부터 `build.rs`가 `PUSH_BOT_RUST_PREVIEW=1`을 읽어 `cfg(push_bot_preview)`를 켠다. 웹(wasm32)과 linux 화면 테스트 빌드에서만 받고(Mac에서 빌드한 linux 호스트는 macOS 빌드라 macOS도 받는다), 출시·share·ios(시뮬레이터·기기) 빌드는 멈춘다. 이 cfg가 켜지면 `RUST_SOURCES`에 그때까지 만든 dark 소스가 모두 들어간다.
 - 각 dark PR은 로컬에서 이 플래그로 자기 화면의 `*.test.contract`를 돌리고, 결과를 PR에 적는다. 이 미리보기에서는 TS와 Rust 갱신기가 함께 돌지만, 가짜 서버로 하는 테스트일 뿐이고 출시 빌드에는 들어가지 않는다.
 - 3c-6은 `RUST_SOURCES`를 바꾸고 TS를 지우기만 한다. 그래서 그 PR의 test:web 실패는 미리보기에서 이미 본 것이어야 한다.
 
@@ -73,6 +73,21 @@ CI `preview` job(`bun run test:preview`)은 웹 preview에서 통과하는 화�
 
 Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게시는 owner 결정).
 
+## 화면 테스트 호스트: linux
+
+웹(JS 대상)에서는 Rust 소스가 continuation을 못 쓰고 시계도 0이다. 그래서 3c-6 뒤 test:web은 로그인 갱신 대기·로그아웃·푸시 등록 경로를 검증하지 못한다. 네이티브 호스트는 `Held`를 주차하고 `Again`으로 풀며 시계를 준다. 그래서 CI에 linux job을 둔다.
+
+- `app.json`의 `host.linux`와 `deploy.store.linux: "0"`은 화면 테스트용이다. 출시 대상은 iOS뿐이고, linux 바이너리는 배포하지 않는다.
+- `bun scripts/exact.ts linux`로 headless 호스트를 빌드하고, `bun scripts/exact.ts test linux <파일>`로 돌린다. macOS에서도 화면 없이 돈다.
+- ubuntu CI에서 TS가 답하는 화면 테스트 357개 중 352개가 통과한다(실패하면 job을 멈추는 15개 파일 307개 전부, 기록용 4개 파일 50개 중 45개). 실패 5개는 모두 test:web에서는 통과한다. 2개는 호스트 기능 차이고, 3개는 원인을 아직 모른다.
+  - 목록의 당겨서 새로고침이 linux에서는 drag가 아니다(`applications`, 1개).
+  - context menu가 미리보기(`row-preview`)를 그리지 않는다(`bots`, 1개).
+  - Bot 쓰기 3개가 답 뒤에 오는 일을 놓친다. 낙관적 음소거가 메뉴에 안 보이고(`optimistic`), 거절 토스트가 안 뜨고, 마지막 사이트를 지워도 시트가 안 닫힌다(`profile`). 셋 다 mutation의 `then`이나 `after` 타이머가 답 뒤에 돌아야 하는 경로다. 웹과 순서가 다른 까닭이 Exact 호스트인지, 웹의 순서에 기대는 앱인지 아직 가르지 못했다.
+  - 그래서 CI는 이 4개 파일을 기록용(`continue-on-error`)으로 돌리고, 나머지 15개 파일은 실패하면 job을 멈춘다.
+- macOS에서 돌린 linux 호스트는 popover를 띄우지 못한다("Linux does not support popover presentation"). 그래서 로컬 macOS에서는 42개가 실패한다. 판정은 ubuntu CI 결과로 한다.
+- Exact의 네이티브 호스트는 data 타입에 `Send`를 요구한다(`Placed<D: DataSource + Send>`). `Box<dyn Flow>`, `Box<dyn FnMut(&Store) -> String>`, `steps::Finish`의 `Box<dyn FnOnce>`를 들고 있으면 웹은 빌드되지만 linux 빌드는 `E0277`로 멈춘다(같은 `Placed`를 쓰는 iOS도 같을 것이다). `Flow: Send`처럼 경계를 붙여라. #80 뒤 develop이 이 이유로 linux에서 빌드되지 않았고, 이 PR에서 고쳤다. `data/tests/send.rs`가 `PushBot: Send`를 cargo test로 지킨다.
+- linux job은 마지막에 preview(`PUSH_BOT_RUST_PREVIEW=1`)로 다시 빌드해 Rust가 답하는 화면(app, auth, push, bots 중 linux에서 다 통과하는 new-bot·poll, me 4개)을 돌린다. 119개가 통과한다. 웹 preview에서만 실패하는 `me-data`(5개)·`purchase`(19개)도 linux에서는 통과한다. 다만 auth·push 화면 테스트에는 `Held`를 일부러 만드는 시나리오(401 갱신 대기)가 아직 없다.
+
 ## 3c-6 전환 PR 준비물
 
 도구는 둘이다.
@@ -113,8 +128,8 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 1. **TS 0줄**: `bun scripts/ts-zero.ts --strict`(또는 xtask 판)가 0으로 끝난다.
 2. **로컬 검사**: `bun run check`(cargo fmt·cargo test 포함), `bun run types:check`.
 3. **parity 전부**: 지우기 전에 `bun run parity`로 TS와 Rust가 같은 입력에 같은 답을 내는 픽스처를 모두 통과시키고 마지막으로 기록한다. 업로드만 픽스처가 없다(multipart와 raw body 차이, 위 시점 절).
-4. **화면 테스트 전체**: `bun run test:web`. 기준 호스트는 네이티브다. 이는 #83(linux 호스트 CI `linux` job, 아직 열려 있고 이 브랜치에는 없다)이 머지된 뒤에 성립한다. 웹 JS 호스트는 continuation·시계가 없어 로그인 갱신 대기, 로그아웃, 푸시 등록, 구매 정산을 검증하지 못한다(위 표).
-   - #83 진행 중 결과(`linux` job 로그 기준, 본문의 311이 아니다): 실패하면 job을 멈추는 15개 파일에서 307개 통과, 0개 실패. 기록용 4개 파일은 45개 통과, 5개 실패(applications 당겨서 새로고침, bots 미리보기, optimistic 음소거, profile 둘). 3c-6 전에 이 5개를 원인별로 정리한다. 호스트 차이 2개는 linux에서 건너뛰거나 테스트를 나누고, 미확정 3개(mutation 답 뒤 `then`/`after` 경로)는 먼저 원인을 가른다.
+4. **화면 테스트 전체**: `bun run test:web`. 기준 호스트는 네이티브다. 이는 #83(linux 호스트 CI `linux` job)이 머지된 뒤에 성립한다. 웹 JS 호스트는 continuation·시계가 없어 로그인 갱신 대기, 로그아웃, 푸시 등록, 구매 정산을 검증하지 못한다(위 표).
+   - #83 결과: 실패하면 job을 멈추는 15개 파일에서 307개 통과, 0개 실패. 기록용 4개 파일은 45개 통과, 5개 실패(applications 당겨서 새로고침, bots 미리보기, optimistic 음소거, profile 둘). 3c-6 전에 이 5개를 원인별로 정리한다. 호스트 차이 2개는 linux에서 건너뛰거나 테스트를 나누고, 미확정 3개(mutation 답 뒤 `then`/`after` 경로)는 먼저 원인을 가른다.
    - `PUSH_BOT_RUST_PREVIEW`가 사라지므로 CI는 `web`과 `linux` 둘로 돌고, `linux` job의 기록용 파일도 필수로 올린다.
    - 401 갱신 대기(`Held`→`Again`) 화면 테스트가 auth에 없다. 전환 전에 더하거나, cargo test(`a_boot_with_the_keychain_locked_is_pending…`)가 지키는 것으로 갈음한다고 PR에 적는다.
 5. **CI 전부 초록**: check, web, linux(#83 머지 뒤). 실패한 테스트가 미리보기에서 이미 본 것인지 확인한다.

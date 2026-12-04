@@ -1,4 +1,4 @@
-use super::constants::{ORIGIN_SETTING, PREVIEW_ARCH, PREVIEW_SETTING, PRODUCTION_TRUST, STAGING_ORIGIN, TRUST_SETTING};
+use super::constants::{ORIGIN_SETTING, PREVIEW_OSES, PREVIEW_SETTING, PRODUCTION_TRUST, STAGING_ORIGIN, TRUST_SETTING};
 
 fn named_in(env_file: &str) -> Option<&str> {
     setting_in(env_file, ORIGIN_SETTING)
@@ -12,7 +12,7 @@ pub fn setting_in<'a>(env_file: &'a str, name: &str) -> Option<&'a str> {
     })
 }
 
-pub fn preview_refusal(preview: Option<&str>, trust: Option<&str>, arch: Option<&str>) -> Option<String> {
+pub fn preview_refusal(preview: Option<&str>, trust: Option<&str>, os: Option<&str>) -> Option<String> {
     if preview != Some("1") {
         return None;
     }
@@ -21,10 +21,10 @@ pub fn preview_refusal(preview: Option<&str>, trust: Option<&str>, arch: Option<
             "{PREVIEW_SETTING}=1 is a local preview of the Rust sources: a release build ({TRUST_SETTING}={PRODUCTION_TRUST}) never takes it."
         ));
     }
-    (arch != Some(PREVIEW_ARCH)).then(|| {
+    (!os.is_some_and(|os| PREVIEW_OSES.contains(&os))).then(|| {
         format!(
-            "{PREVIEW_SETTING}=1 is for the web screen tests only: a {} build (share, ios, a device) never takes it.",
-            arch.unwrap_or("native")
+            "{PREVIEW_SETTING}=1 is for the web and Linux screen tests only (a Linux host built on a Mac is a macos build): a {} build (share, ios, a device) never takes it.",
+            os.unwrap_or("native")
         )
     })
 }
@@ -86,12 +86,16 @@ mod tests {
     }
 
     #[test]
-    fn only_a_web_build_outside_a_release_takes_the_rust_preview() {
-        assert!(preview_refusal(Some("1"), Some("production"), Some("wasm32")).is_some());
-        assert!(preview_refusal(Some("1"), Some("development"), Some("aarch64")).is_some());
-        assert!(preview_refusal(Some("1"), None, Some("x86_64")).is_some());
-        assert_eq!(preview_refusal(Some("1"), Some("development"), Some("wasm32")), None);
-        assert_eq!(preview_refusal(None, Some("production"), Some("aarch64")), None);
+    fn only_a_screen_test_build_outside_a_release_takes_the_rust_preview() {
+        assert!(preview_refusal(Some("1"), Some("production"), Some("unknown")).is_some());
+        assert!(preview_refusal(Some("1"), Some("production"), Some("linux")).is_some());
+        assert!(preview_refusal(Some("1"), Some("development"), Some("ios")).is_some());
+        assert!(preview_refusal(Some("1"), None, Some("android")).is_some());
+        assert!(preview_refusal(Some("1"), None, None).is_some());
+        assert_eq!(preview_refusal(Some("1"), Some("development"), Some("unknown")), None);
+        assert_eq!(preview_refusal(Some("1"), None, Some("linux")), None);
+        assert_eq!(preview_refusal(Some("1"), None, Some("macos")), None);
+        assert_eq!(preview_refusal(None, Some("production"), Some("ios")), None);
     }
 
     #[test]
