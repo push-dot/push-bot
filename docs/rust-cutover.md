@@ -144,3 +144,12 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 7. **갱신기 하나**: TS `client.ts`·`refresher.ts`가 지워졌고 Rust `auth::refresher`만 `secret.keep session`을 쓰는지 `rg "keep session"`으로 확인한다(#58 경합).
 8. **되돌리기**: PR 하나를 되돌리면 TS 경로로 돌아가는지(커밋이 전환만 담는지) 본다.
 9. **계정이 바뀐 뒤 온 채팅 답**: 채팅 흐름이 시작한 뒤 로그인이 바뀌면, 그 뒤에 온 답은 `data/src/chat/owned.rs` 의 `ChatFlow::stale` 로 간다. `bot()` 으로 Bot 을 알려 주는 흐름은 그 Bot 세션이 새로 만들어진 경우에도 그렇다. `bot()` 이 없는 흐름은 로그인 변경만 막는다. 기본값은 401 종류의 실패(`ACCOUNT_CHANGED`)다. Thread·Stop·Clear 는 지금 화면을, PageBack 은 지금의 이전 대화 답을, Grant·QuickStartSend 는 `ok: false` 를 돌려준다. 3c-6 연결 뒤 linux 화면 테스트나 시뮬레이터에서 확인한다. `chatBot`·`chatQuick`·`chatMentionLists` 같은 읽기가 진행 중일 때 로그아웃하고 다른 계정으로 들어가, 화면이 이 실패를 빈 값, 오류 문구, 다시 읽기 중 무엇으로 그리는지 본다. 이전 계정의 오류 문구가 다음 계정 화면에 남으면 resource 의 `else` 나 그 흐름의 `stale` 답을 고친다.
+
+## 주석 금지 (coding-hooks)
+
+- `.contract`와 `.rs`에는 주석이 없다. `bun run xtask lint comments`(`bun run check`와 CI의 check job)가 막는다. 예외는 Exact가 읽는 `// exact-accept <rule>` 줄과 xtask가 쓰는 생성 파일의 머리글 한 줄(`theme/tokens.contract`, `components/a2ui/levels.contract`, `components/a2ui/fixtures.test.contract`; 생성기가 다시 쓰므로 지워도 되돌아온다)뿐이다.
+- 주석에 있던 의미는 이름(컴포넌트·액션·상수·함수)과 테스트 이름이 말한다. 지울 때 필요했던 사실 하나는 이 문서에 둔다: 어떤 화면 테스트가 어느 호스트에서만 도는가.
+  - `screens/applications/pull-refresh.test.contract`: 헤드리스 linux 호스트가 목록 드래그의 접촉을 첫 이동에서 잃는다(Exact QUEUE.md "Keep a headless Linux list drag through lift"). linux에서는 기록용이다.
+  - `screens/bots/row-preview.test.contract`: linux 호스트는 컨텍스트 메뉴를 미리보기 행 없이 만든다(Exact `host/painted/src/presenter/top/shape.rs`의 `menu`). linux에서는 기록용이다.
+  - `screens/bots/optimistic-before-reply.test.contract`: 웹에서는 fetch 답이 `clock data`에 도착해 `clock settle`이 보내기와 답 사이의 순간이다. 네이티브는 `answer fetch … after`가 있어도 탭 안에 답과 다시 읽기가 끝나므로 웹 전용이고, 네이티브는 `optimistic.test.contract`가 맡는다.
+  - `screens/me/purchase.test.contract`: 웹에는 스토어가 없어(`purchasesStatus().available`이 false) 가짜 스토어가 거래를 쌓고 정산이 `POST billing/iap/verify`로 보낸다.

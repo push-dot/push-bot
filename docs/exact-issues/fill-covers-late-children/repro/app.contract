@@ -1,8 +1,3 @@
-// Exact iOS (db0da02): children added to a box after its fill exists are drawn under the fill.
-// Both boxes start empty and gain a line every 300 ms. The left one has corners of two
-// radii, so its fill is a sublayer of its own; the right one has one radius, so its fill
-// is the box's own layer. On the iOS simulator the left box stays blank and the right one
-// shows four lines. The fill must be opaque: a translucent one lets the lines show through.
 routes nav
   home "/"
 

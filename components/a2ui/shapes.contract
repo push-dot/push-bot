@@ -1,5 +1,3 @@
-// The view model domain/a2ui/view.ts builds (surfaceView). Field for field the same as its TypeScript types.
-
 shape A2uiEdit
   path: string
   kind: string
@@ -226,5 +224,4 @@ shape A2uiFrame
 
 fn a2uiIsContainer(type: string): bool = ["Row", "Column", "List", "Card", "Button", "Tabs", "Modal"].includes(type)
 
-// Which children a container shows: Tabs its picked tab, Modal its trigger and, once opened, its content.
 fn a2uiShows(type: string, i: number, tab: number, open: bool): bool = type == "Tabs" ? i == tab : type == "Modal" ? i == 0 or open : true

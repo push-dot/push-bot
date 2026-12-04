@@ -160,7 +160,6 @@ test "a Bot refused for missing consent opens the consent sheet, and agreeing cr
   clock settle
   expect tree has "chat"
   expect tree missing "consent-sheet"
-  // fo-mobile closes the sheet and the form: back from the new chat is the Bot list, not the form.
   expect tree missing "new-create"
   back
   clock settle

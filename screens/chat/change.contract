@@ -1,6 +1,3 @@
-// fo-mobile useMaterialChange (features/chat/hooks.ts, 9d2047a4) drawn as its choice sheet (screens/choice): a card's 바꾸기
-// asks 어떤 자료로 바꿀까요? under the material's name. 내 서류에서 and 북마크한 공고에서 list the three newest (전체 보기 opens
-// 자료 고르기), 파일에서 고르기 picks the draft's file, 링크 붙여넣기 takes an address. A pick joins the draft and closes.
 use h3, b1, b2, c1 from "../../theme/tokens.contract"
 use ChangeSheetView, Mentioned from "./shapes.contract"
 use Uploaded from "../../components/files/shapes.contract"
@@ -52,7 +49,6 @@ component ChangeSheet
       case none
         text = text
   view
-    // A sheet fitted to its content (stack.contract chatDetent): nothing grows, the rows shrink and scroll once the sheet is full.
     column flex-shrink=1 min-height=0 padding="16px 16px 16px" gap=4 background-color="push.bg" color="push.t1" testId="change-sheet"
       row align-items="center" min-height=52
         column width=44

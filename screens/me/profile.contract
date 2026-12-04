@@ -38,7 +38,6 @@ shape MeProfile
   careers: MeCareer[]
   careerDrafts: MeCareerDraft[]
 
-// The hub profile as the Bot reads it, with an edit link per section (fo-mobile OwnProfileTab).
 component MeProfileScreen
   props
     back: action
@@ -46,7 +45,6 @@ component MeProfileScreen
   mutation exported as shape SavedFile then afterExport
   action reload
     refresh profile
-  // fo-mobile useExportMyProfile: 내보내기 downloads the profile PDF (GET me/profile/pdf) for the share sheet.
   action exportPdf
     if not pending(exported)
       send exported = saveFile("profile", "", profile.name, profile.photo)
@@ -111,7 +109,6 @@ component MeProfileScreen
             text (profile.skillsText == "" ? "기술을 추가해 보세요" : profile.skillsText) flex=1 class=b1 color=(profile.skillsText == "" ? "push.t3" : "push.t1")
             Chevron(size=16, color="push.t3")
 
-// One section's form: the child is made once the profile is in, so its fields start from it.
 component MeProfileForm
   props
     section: string
@@ -128,7 +125,6 @@ component MeProfileForm
   resource profile = meProfile() as shape MeProfile else empty()
   mutation saved as shape Reply refreshes profile
   derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 20, case none => false }
-  // A headline the Bot wrote past 40 (push-be takes 120) stays savable as it is, so 연차 can still be changed; typing more is capped by the input.
   derive canSave = (section == "basic" ? nameDraft.trim() != "" and (nameDraft.trim().length <= 20 or nameDraft == name) and (headlineDraft.length <= 40 or headlineDraft == headline) and yearsOk : section == "intro" ? (introDraft.length <= 500 or introDraft == intro) : true) and not pending(saved)
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action editName(v: string)
@@ -170,12 +166,10 @@ component MeProfileForm
         text "프로필을 고쳤어요." color="push.green" class=c1 testId="edit-saved"
       MeButton(label="저장", kind="primary", disabled=(not canSave), press=save, testId="edit-save")
 
-// The career list: add, edit, reorder and remove, saved in one write (fo-mobile EditCareer).
 component MeCareerForm
   props
     initial: MeCareerDraft[]
   state items = initial
-  // A row keeps its key as the others move or go, so what is typed in it stays with it.
   state added = 0
   resource profile = meProfile() as shape MeProfile else empty()
   mutation saved as shape Reply refreshes profile

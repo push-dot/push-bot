@@ -3,7 +3,6 @@ use Mascot from "../../components/mascot.contract"
 use BotsData, CreateReply, LimitTitle, LimitTitles, NewSearchData, Reply, SwatchView from "./shapes.contract"
 use keepWords from "../../components/text.contract"
 
-// fo-mobile limitRowMeta: the Bot's posting title, then its last activity time.
 fn limitMeta(found: LimitTitle[], time: string): string = match first(found) { case some(t) => t.title != "" ? `${t.title} · ${time}` : time, case none => time }
 
 component NewBot
@@ -41,8 +40,6 @@ component NewBot
   derive waiting = searching and q != "" and pending(found)
   task debounce key=text
     after(300, commit)
-  // The consent sheet creates the Bot itself; one it could not create comes back here, as in fo-mobile's flow: the limit screen or the alert.
-  // Each opening of the form starts the sources' count again: a create that finishes after it closed is not shown to the next one.
   task begin mount
     after(1, markOpened)
   action markOpened
@@ -98,10 +95,8 @@ component NewBot
         else if r.code == "BOT_LIMIT"
           limited = true
         else if r.code == "CONSENT_REQUIRED"
-          // fo-mobile asks for the consent in its sheet; agreeing there creates the Bot again.
           open(path("newBotConsent", postingId, color))
         else
-          // fo-mobile: any other refusal is an alert with 닫기 and 다시 시도.
           showModal("create-error")
       case none
         failedRemove = failedRemove
@@ -111,7 +106,6 @@ component NewBot
   action unorganize
     organizing = false
     failedRemove = ""
-  // One delete at a time: a second press on the same row would send it again.
   action removeBot(id: string)
     if not pending(removed)
       failedRemove = ""
@@ -137,7 +131,6 @@ component NewBot
             image "symbol:close"
         text (organizing ? "Bot 삭제" : "Bot 만들기") role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="new-title"
         column width=44
-      // fo-mobile BotLimitDelete: rows 20 apart under the hint, 20 from the sides.
       if limited and organizing
         scroll flex=1 min-height=0
           column gap=20 padding="8px 20px 24px"
@@ -152,7 +145,6 @@ component NewBot
                   text limitMeta(titles.rows.filter(t => t.id == r.id), r.time) class=c1 color="push.t3" white-space="nowrap" text-overflow="ellipsis" testId=`limit-meta-${r.id}`
                 button appearance="none" color="push.t1" text-align="left" press=removeBot(r.id) disabled=pending(removed) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` height=36 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
                   text "삭제" class=b2 font-weight=600 color="push.red"
-      // fo-mobile LimitView: LimitBody scrolls (head 28 36 apart, the plan card 20 below it) above the two buttons.
       else if limited
         scroll flex=1 min-height=0 testId="limit-view"
           column padding="4px 16px 24px"
@@ -170,7 +162,6 @@ component NewBot
                 row min-height=56 align-items="center" gap=10 border-top-width=(i > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line"
                   text r.plan class=b1 font-weight=700
                   if r.current
-                    // fo-mobile Badge: c2 700 in t2 on fill, 22 high, 7 from the sides, radius xs.
                     row min-height=22 padding="0 7px" border-radius=6 background-color="push.fill" align-items="center"
                       text "지금 플랜" class=c2 font-weight=700 color="push.t2" white-space="nowrap"
                   text r.value class=b1 font-weight=700 color="push.t2" margin-left="auto"
@@ -210,8 +201,6 @@ component NewBot
           button appearance="none" color="push.t1" text-align="left" press=closeSearch aria-label="검색 닫기" testId="posting-close" padding=10 border-radius=999 backgroundMaterial="glass"
             image "symbol:close"
       else
-        // fo-mobile BotNewForm: the preview and the swatches sit in the middle of the room above the field
-        // (BotPreview margin-top auto, the swatches margin-bottom auto, 28 apart).
         scroll flex=1 min-height=0
           column min-height="100%" display="flex" flex-direction="column" gap=28 padding-top=4
             column margin-top="auto" align-items="center" gap=8 padding="2px 24px 0"
@@ -219,7 +208,6 @@ component NewBot
               text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) letter-spacing=-0.48 color=(picked ? "push.t1" : "push.t3") text-align="center" width="100%" max-width=320 line-clamp=2 testId="preview-name"
               if picked
                 text title color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 text-align="center" testId="preview-sub"
-            // ColorSwatches: 46 hits wrapping 8 apart across the width less 16 each side (7 and 4 on a 402-point phone).
             row justify-content="center" column-gap=8 row-gap=4 flex-wrap="wrap" margin-bottom="auto" padding="0 16px" role="radiogroup" aria-label="Bot 색" testId="swatches"
               for s in swatches key=s.name
                 button appearance="none" role="radio" aria-checked=(color == s.name) aria-label=s.a11y press=pickColor(s.name) testId=`swatch-${s.name}` width=46 height=46 display="flex" align-items="center" justify-content="center"
@@ -236,11 +224,9 @@ component NewBot
             button appearance="none" color="push.t1" text-align="left" press=openSearch testId="posting-field" height=44 border-radius=22 backgroundMaterial="glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 16px"
               image "symbol:search"
               text "회사, 공고, 링크로 찾아보세요" color="push.t3" class=b1
-        // BotNewCta: 56 high, the accent when it can make and fill2 with t3 words when it cannot.
         column padding="4px 16px 8px"
           button press=create disabled=(not picked or creating) min-height=56 background-color=(picked ? "push.ac" : "push.fill2") opacity=(creating ? 0.75 : 1) class=radiusButtonIos testId="new-create"
             text (creating ? "만드는 중" : "만들기") class=button color=(picked ? "push.onFill" : "push.t3") text-align="center"
-      // fo-mobile Alert.alert(CREATE_ERROR_TITLE, CREATE_ERROR_BODY, [닫기, 다시 시도]).
       dialog id="create-error" role="alertdialog" aria-label="Bot을 만들지 못했어요"
         text "잠시 후 다시 시도해 주세요." testId="create-error-text"
         button commandfor="create-error" command="close" testId="create-error-close"

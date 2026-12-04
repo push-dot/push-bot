@@ -2,8 +2,6 @@ use A2uiFit, A2uiBar from "./shapes.contract"
 use A2uiPushButton, A2uiPushLink, A2uiCaption from "./parts.contract"
 use h1, b2 from "../../theme/tokens.contract"
 
-// PushFit as PushFitView draws it: the score beside its sentence, the summary, per-part bars behind a
-// toggle (example bars and an upgrade button when locked), boost rounds and missing keywords.
 component A2uiPushFit
   props
     id: string

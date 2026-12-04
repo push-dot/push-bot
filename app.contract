@@ -32,7 +32,6 @@ shape Access
   step: string
   inviteFailed: bool
 
-// Each folder owns its route lines below and lists them in its own owns<Feature> (screens/<feature>/stack.contract).
 routes nav
   tab bots "/"
     newBot "/new-bot"
@@ -69,23 +68,18 @@ routes nav
     deleteAccount "/me/delete"
     terms "/me/terms/:section"
   invite "/invite/:code"
-  // A push's tap (push-be data.navigate): the notification target, handed to openLink like an invite.
   notificationOpen "/notification/:kind/:id"
 
 component PushBot
-  // The 나 tab's theme choice (fo-mobile useThemePreference); the app's scheme itself is kept by setScheme.
   state theme = "system" persist
   action pickTheme(v: string)
     theme = v
     setScheme(v)
-  // setScheme is not kept by the host as far as the docs say; apply the remembered choice at start, as fo-mobile's useThemeBootstrap does.
   task applyTheme when theme != "system" key=theme
     after(1, reapplyTheme)
   action reapplyTheme
     setScheme(theme)
   resource access = access() as shape Access
-  // The one path for a session change: screens call sessionChanged after sign-in or sign-out;
-  // the watch also catches a refresh the server refused. Leaving "admitted" unmounts every tab.
   task sessionWatch when access.kind != "signedOut"
     every(5000, sessionChanged)
   task resetOnLeave when access.kind != "admitted" and top(nav).name != "invite" and top(nav).name != "notificationOpen"
@@ -98,10 +92,7 @@ component PushBot
     after(1, sendOffset)
   action sendOffset
     send offsetSet = setTimeOffset(deviceTime.utcOffset)
-  // Notifications' permission (fo-mobile usePushRegistration): asked once, at the person's first Bot send or a settings switch.
   resource pushPermission = pushPermissionState() as shape PushPermissionStatus
-  // The answer changes the permission: re-read it so Settings shows 알림 설정 at once after a denial. A denial fails the
-  // send, and Exact runs `refreshes` only after a reply lands, so the failure re-reads it too.
   mutation pushAsked as shape PushSubscription refreshes pushPermission
   task recheckPush when failed(pushAsked)
     after(1, readPushPermission)
@@ -110,12 +101,9 @@ component PushBot
   action askPush
     if pushPermission.state == "prompt" and not pending(pushAsked)
       send pushAsked = subscribePush()
-  // Every pushbot:// link goes through openLink (domain/routing.ts): an invite code is kept and the next access read redeems it,
-  // anything else opens the path it names. A link that starts the app lands on its route first; the invite route hands it over.
   mutation opened as shape Opened then afterOpened
   task openLaunchInvite when top(nav).name == "invite"
     after(1, openLaunch)
-  // A tap that started the app waits for admission (sign-in included), then opens its target.
   task openLaunchNotification when top(nav).name == "notificationOpen" and access.kind == "admitted"
     after(1, openLaunch)
   action openLaunch
@@ -137,23 +125,19 @@ component PushBot
     nav = go(nav, url)
   action back
     nav = back(nav)
-  // The quick start sheet gives way to its full page: the same slot, one level.
   action swap(url: string)
     nav = replace(nav, url)
   action openBot(id: string)
     nav = replace(nav, path("chat", id))
-  // The consent sheet made the Bot: close the sheet and the form under it, so back from the chat is the Bot list.
   action openBotClosingSheet(id: string)
     nav = replace(back(nav), path("chat", id))
   action toPlan
     nav = select(nav, "me")
   action toMaterials
     nav = select(nav, "materials")
-  // Closes the sheet in front and opens a route in the tab that declares it (follow pushes onto the tab in front).
   action openInTab(url: string)
     nav = open(back(nav), url)
   view
-    // The page colour under a transparent system bar too: without it dark Bot home shows a black band above its header.
     main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
       if access.kind == "admitted"
         PushDevice()
@@ -179,7 +163,6 @@ component PushBot
         WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
       else
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
-      // A chat hides the tab bar so its composer sits at the bottom, as fo-mobile's Bot chat (no tab bar) does.
       row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 color=(nav.tab == "bots" ? "push.acText" : "push.t1")
           image "symbol:messages"
@@ -193,5 +176,4 @@ component PushBot
         button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 color=(nav.tab == "me" ? "push.acText" : "push.t1")
           image "symbol:person"
           text "나"
-      // Draws nothing in the app: only a test answers its source (components/a2ui/README.md).
       A2uiTestHarness()

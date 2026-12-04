@@ -1,5 +1,3 @@
-// Port of fo-mobile shared/components/mascot (9d2047a4): body, folds, face, per-state mark and the same motion tracks.
-// The face is fo-mobile MASCOT_FACE (theme/constants.ts:41): one violet in light and dark, not the accent token.
 keyframes mascotIdle
   0% scale=1
   50% scale=1.03

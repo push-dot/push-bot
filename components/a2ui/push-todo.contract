@@ -8,7 +8,6 @@ keyframes a2uiPulse
 shape A2uiMotion
   prefersReducedMotion: bool
 
-// PushTodo as PushTodoView draws it: 할 일, then a numbered mark per item; the running one pulses.
 component A2uiPushTodo
   props
     id: string

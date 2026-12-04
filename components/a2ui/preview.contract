@@ -5,10 +5,6 @@ use c1 from "../../theme/tokens.contract"
 shape A2uiPatched
   messages: string
 
-// The render tests' and screenshots' way in, with no route: it draws over the app only when a test answers
-// a2uiPreviewFrame (the app's source answers an empty frame, so it draws nothing). It stands in for the chat:
-// it keeps the card's writes, closes the card on an answer as the chat's reducer does, and shows what the
-// renderer handed back.
 component A2uiTestHarness
   resource fixture = a2uiPreviewFrame() as shape A2uiFrame
   state edits: A2uiEdit[] = []

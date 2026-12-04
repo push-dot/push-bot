@@ -1,5 +1,3 @@
-// The iOS context menu lifts the row and pops its preview (fo-mobile BotHomePreview). The Linux host builds the menu
-// without the preview row (Exact host/painted/src/presenter/top/shape.rs, `menu`), so this file runs there for the record only.
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 test "the row preview opens the chat"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

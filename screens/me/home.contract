@@ -19,8 +19,6 @@ shape MeHomeData
   accessOptions: MeOption[]
   memories: string
 
-// `active` is true while the 나 tab's home is the screen showing, so coming back from the profile editor or from
-// 기본 프로필로 설정 (the materials tab) reads the role line again.
 component MeHome
   props
     active: bool
@@ -29,7 +27,6 @@ component MeHome
   derive saveError = match saved { case some(r) => r.error, case none => "" }
   derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
   derive toneShown = match toneRow { case some(o) => o.label, case none => "" }
-  // fo-mobile toneLabel: the row names the tone alone ("그대로", "친근한 말투"), with no row name before it.
   derive toneText = home.toneKey == "as_is" or toneShown == "" ? "그대로" : `${toneShown} 말투`
   derive accessRow = first(home.accessOptions.filter(o => o.key == home.accessKey))
   derive accessShown = match accessRow { case some(o) => o.label, case none => "" }
@@ -64,7 +61,6 @@ component MeHome
               text home.name class=h2 margin-top=6 testId="me-name"
             column margin-top=14 display=(home.plan != "" or home.usage != "" ? "flex" : "none") flex-direction="column"
               MeGroup()
-                // No plan row while the billing read failed: a guess of FREE would tell a paying person the wrong plan.
                 if home.plan != ""
                   MeRow(label=home.plan, value="", href=path("plan"), first=true, bold=true, testId="me-plan")
                 if home.usage != ""
