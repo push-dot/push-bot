@@ -124,7 +124,7 @@ tests/fakes.ts          단위 테스트용 가짜 저장소·서버
 |---|---|
 | `screens/auth` | 전화번호 로그인, 약관 동의, 입장 대기 |
 | `screens/bots` | Bot 홈, 새 Bot, Bot 프로필 |
-| `screens/chat` | 채팅 |
+| `screens/chat` | 채팅. `chat-sources.ts` 의 `createChatSources` 가 소스를 만들고(서비스·시계·클립보드·업로드·스트림 fetch 를 받아요), `sources.ts` 는 앱의 것을 넣어 조립만 해요 |
 | `screens/materials` | 자료함, 서류 보기 |
 | `screens/applications` | 지원함 |
 | `screens/me` | 나, 설정, 플랜 |

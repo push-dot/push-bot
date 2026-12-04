@@ -30,6 +30,7 @@ pub enum Need {
     Token(bool),
     Stream(exact_runner::Request),
     Await(u64),
+    Read(u64),
     Freeze,
     Retry,
     Turn(u64),

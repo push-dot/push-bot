@@ -1402,8 +1402,21 @@
     ],
     "calls": [
       {
-        "source": "chatMentions",
-        "args": ["@"]
+        "source": "@together",
+        "args": [
+          {
+            "source": "chatMentions",
+            "args": ["@"]
+          },
+          {
+            "source": "chatMentions",
+            "args": ["@토"]
+          },
+          {
+            "source": "chatMentions",
+            "args": ["@토스"]
+          }
+        ]
       },
       {
         "source": "@advance",
@@ -1506,6 +1519,46 @@
           }
         ],
         "firstId": ""
+      },
+      {
+        "open": true,
+        "empty": "",
+        "groups": [
+          {
+            "title": "북마크 공고",
+            "items": [
+              {
+                "id": "p1",
+                "kind": "posting",
+                "title": "백엔드 엔지니어",
+                "sub": "토스 · 서울",
+                "mark": "토",
+                "color": "#1864AB"
+              }
+            ]
+          }
+        ],
+        "firstId": "p1"
+      },
+      {
+        "open": true,
+        "empty": "",
+        "groups": [
+          {
+            "title": "북마크 공고",
+            "items": [
+              {
+                "id": "p1",
+                "kind": "posting",
+                "title": "백엔드 엔지니어",
+                "sub": "토스 · 서울",
+                "mark": "토",
+                "color": "#1864AB"
+              }
+            ]
+          }
+        ],
+        "firstId": "p1"
       },
       {
         "open": true,

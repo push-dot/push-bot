@@ -20,6 +20,7 @@ const refused = (method: string, path: string, status: number, code: string): Ro
   status,
   body: { error: { code, message: code, details: null } },
 })
+type Call = { source: string; args: unknown[] }
 const call = (source: string, ...args: unknown[]) => ({ source, args })
 
 const posting = (id: string, company: string, deadline: string | null = '2026-12-10') => ({
@@ -201,7 +202,13 @@ export const chatScenarios: ChatScenario[] = [
       list('/sources?kind=UPLOAD&limit=100', [doc('d1', '이력서.pdf')]),
       list('/me/links?limit=100', [link]),
     ],
-    calls: [call('chatMentions', '@'), call('@advance', 30_000), call('chatMentions', '@토'), call('@advance', 1), call('chatMentions', '@')],
+    calls: [
+      call('@together', call('chatMentions', '@'), call('chatMentions', '@토'), call('chatMentions', '@토스')),
+      call('@advance', 30_000),
+      call('chatMentions', '@토'),
+      call('@advance', 1),
+      call('chatMentions', '@'),
+    ],
   },
   {
     name: 'chat-account-switch',
@@ -371,7 +378,10 @@ export const recordChat = async (scenario: ChatScenario): Promise<Recorded> => {
   for (const c of scenario.calls) {
     if (c.source === '@clearSession') services.sessions.clear()
     else if (c.source === '@advance') clock += Number(c.args[0])
-    else if (c.source === '@push') answers.push(streams.at(-1)?.(c.args[0] as Event))
+    else if (c.source === '@together') {
+      const asked = (c.args as Call[]).map((t) => Promise.resolve(sources[t.source]?.(t.args, store)).catch(errorOf))
+      answers.push(...(await Promise.all(asked)))
+    } else if (c.source === '@push') answers.push(streams.at(-1)?.(c.args[0] as Event))
     else {
       const asked = Promise.resolve(sources[c.source]?.(c.args, store, { fs: {} })).catch(errorOf)
       answers.push(await Promise.race([asked, Bun.sleep(20).then(() => PENDING)]))

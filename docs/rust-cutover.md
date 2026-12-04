@@ -39,6 +39,7 @@
 
 - chat 스트림·업로드·purchases·push·clipboard
   - push: 3c-1. clipboard(`chatReadClipboard`): 3c-5(chat 소스). 모듈 바인딩은 #67에서 실증했다.
+  - TS 채팅 소스는 `screens/chat/chat-sources.ts`의 `createChatSources`(서비스·시계·클립보드·업로드·스트림 fetch를 인자로)가 만들고 `screens/chat/sources.ts`는 조립만 한다. parity 기록기(`tests/parity/chat.ts`)가 같은 팩토리를 가짜 push-be로 돌린다. 3c-6에서 함께 지운다.
   - 업로드: 3c-3. multipart 대신 push-be #500의 raw body(본문=파일 바이트, `Content-Type`=MIME, `X-File-Name`=NFC 후 퍼센트 인코딩)로 보낸다. 파일은 `body_from`으로 디스크에서 흘려 보내 Exact 쪽 크기 제한이 없다. TS(multipart)는 3c-6까지 그대로라, 업로드만 parity 픽스처가 없다.
   - purchases: 3c-4.
   - chat 스트림: 3c-5. 가장 크고, 미리보기로 가장 오래 검증한다.

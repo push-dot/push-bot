@@ -467,3 +467,59 @@ fn the_at_lists_go_out_together_and_a_second_key_while_they_are_out_waits_for_th
     assert_eq!(typed.first_id, "p1");
     assert!(w.done.contains_key(&first));
 }
+
+#[test]
+fn an_at_read_let_go_by_the_runner_frees_its_mark_and_the_key_waiting_on_it_reads_for_itself() {
+    let gate = Rc::new(RefCell::new(false));
+    let open = gate.clone();
+    let mut w = World::new(&signed_in(), move |r| {
+        open.borrow().then(|| {
+            if r.url.contains("/me/bookmarks") {
+                data(json!([posting()]))
+            } else {
+                data(json!([]))
+            }
+        })
+    });
+    let first = spawn(&mut w, "chatMentions", &[s("@")]);
+    w.settle();
+    let second = spawn(&mut w, "chatMentions", &[s("@토")]);
+    w.settle();
+    w.abandon(first);
+    assert_eq!(w.app.chat().mentions, None);
+    *gate.borrow_mut() = true;
+    w.advance(300.0);
+    let typed = shapes::MentionView::from_value(&shape(w.done.remove(&second).unwrap()).unwrap()).unwrap();
+    assert_eq!((typed.open, typed.first_id.as_str()), (true, "p1"));
+    assert_eq!(w.calls.len(), 6);
+}
+
+#[test]
+fn a_key_waiting_on_an_at_read_that_failed_closes_the_list_and_the_next_key_reads_again() {
+    let gate = Rc::new(RefCell::new(false));
+    let open = gate.clone();
+    let mut w = World::new(&signed_in(), move |_| open.borrow().then(down));
+    spawn(&mut w, "chatMentions", &[s("@")]);
+    w.settle();
+    let waiting = spawn(&mut w, "chatMentions", &[s("@토")]);
+    w.settle();
+    *gate.borrow_mut() = true;
+    w.advance(300.0);
+    assert!(!shapes::MentionView::from_value(&shape(w.done.remove(&waiting).unwrap()).unwrap()).unwrap().open);
+    ask::<shapes::MentionView>(&mut w, "chatMentions", &[s("@")]);
+    assert_eq!(w.calls.len(), 6);
+}
+
+#[test]
+fn a_clipboard_read_let_go_by_the_runner_frees_its_mark_and_the_sheet_shows_no_link() {
+    let (mut w, _) = world(|_, _| down());
+    w.native = Box::new(|_| None);
+    let read = spawn(&mut w, "chatReadClipboard", &[s("b1"), s("link")]);
+    w.settle();
+    let sheet = spawn(&mut w, "chatCopiedLink", &[s("b1")]);
+    w.settle();
+    w.abandon(read);
+    assert!(w.app.chat().copied.is_empty());
+    w.advance(300.0);
+    assert_eq!(copied_of(&mut w, sheet), "");
+}
