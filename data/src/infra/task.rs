@@ -274,6 +274,7 @@ impl Task {
             Wait::Joined(..) => true,
             Wait::Hold(Need::Turn(id), _) => app.auth.push.turn(*id),
             Wait::Hold(Need::Await(run), _) => app.me.purchases.finished(*run),
+            Wait::Hold(Need::Read(read), until) => app.chat.read_settled(*read) || now >= *until,
             Wait::Hold(Need::Drained(before), until) => app.auth.push.drained(*before) || now >= *until,
             Wait::Hold(_, until) => now >= *until,
             _ => false,

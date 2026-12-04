@@ -412,6 +412,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 query,
                 steps: None,
                 waiting: None,
+                reading: None,
             })))),
         },
         "chatMention" => {
@@ -597,16 +598,17 @@ pub struct Mentions {
     query: String,
     steps: Option<Steps>,
     waiting: Option<u64>,
+    reading: Option<u64>,
 }
 
 fn reading_answer(query: &str, now: f64, mentions: &Option<super::Mentionable>, waiting: Option<u64>) -> Option<crate::infra::flow::Next> {
-    use super::Mentionable::{Reading, Ready};
+    use super::Mentionable::{Failed, Reading, Ready};
     use crate::infra::flow::{Need, Next};
     let fresh = |at: f64| now - at <= MENTION_FRESH_MS;
     match (mentions, waiting) {
         (Some(Ready { at, groups }), _) if waiting.is_some() || fresh(*at) => Some(Next::Done(Reply::Answer(answer(mention_view(groups, query))))),
-        (Some(Reading { at, id }), _) if fresh(*at) && waiting.is_none_or(|w| w == *id) => Some(Next::Need(Need::Retry)),
-        (_, Some(_)) => Some(Next::Done(Reply::Answer(answer(closed_mentions())))),
+        (Some(Reading { at, id }), _) if fresh(*at) && waiting.is_none_or(|w| w == *id) => Some(Next::Need(Need::Read(*id))),
+        (Some(Failed { id }), Some(w)) if w == *id => Some(Next::Done(Reply::Answer(answer(closed_mentions())))),
         _ => None,
     }
 }
@@ -625,6 +627,7 @@ impl Flow for Mentions {
             chat.reads += 1;
             let id = chat.reads;
             chat.mentions = Some(super::Mentionable::Reading { at: now, id });
+            self.reading = Some(id);
             let (query, sign_in, started) = (self.query.clone(), app.auth.sessions.sign_in(), now);
             self.steps = Some(
                 Steps::new(
@@ -633,7 +636,7 @@ impl Flow for Mentions {
                         let ours = app.auth.sessions.sign_in() == sign_in && app.chat().mentions == Some(super::Mentionable::Reading { at: started, id });
                         if got.iter().all(Result::is_err) {
                             if ours {
-                                app.chat().mentions = None;
+                                app.chat().mentions = Some(super::Mentionable::Failed { id });
                             }
                             return answer(closed_mentions());
                         }
@@ -657,6 +660,15 @@ impl Flow for Mentions {
             );
         }
         self.steps.as_mut().expect("asked").step(app, store, now, got)
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        let chat = app.chat();
+        if let (Some(id), Some(super::Mentionable::Reading { id: current, .. })) = (self.reading, &chat.mentions) {
+            if id == *current {
+                chat.mentions = None;
+            }
+        }
     }
 }
 
@@ -695,6 +707,13 @@ impl Flow for ReadClipboard {
         }
         done
     }
+
+    fn cancel(&mut self, app: &mut App) {
+        let chat = app.chat();
+        if self.id != 0 && chat.copied.get(&self.bot) == Some(&super::Copied::Reading(self.id)) {
+            chat.copied.remove(&self.bot);
+        }
+    }
 }
 
 pub struct CopiedLink {
@@ -705,7 +724,7 @@ impl Flow for CopiedLink {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: crate::infra::flow::Got) -> crate::infra::flow::Next {
         use crate::infra::flow::{Need, Next};
         let url = match app.chat().copied.get(&self.bot) {
-            Some(super::Copied::Reading(_)) => return Next::Need(Need::Retry),
+            Some(super::Copied::Reading(id)) => return Next::Need(Need::Read(*id)),
             Some(super::Copied::Read(url)) => url.clone(),
             None => String::new(),
         };

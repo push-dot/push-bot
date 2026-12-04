@@ -24,6 +24,7 @@ pub enum Copied {
 pub enum Mentionable {
     Reading { at: f64, id: u64 },
     Ready { at: f64, groups: Vec<MentionGroup> },
+    Failed { id: u64 },
 }
 
 #[derive(Debug, Default)]
@@ -40,6 +41,11 @@ pub struct Chat {
 }
 
 impl Chat {
+    pub fn read_settled(&self, read: u64) -> bool {
+        let mentions = matches!(self.mentions, Some(Mentionable::Reading { id, .. }) if id == read);
+        !mentions && !self.copied.values().any(|c| *c == Copied::Reading(read))
+    }
+
     pub fn sync(&mut self, sign_in: u64) {
         if self.sign_in != sign_in {
             *self = Chat { sign_in, ..Chat::default() };

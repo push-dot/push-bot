@@ -52,6 +52,26 @@ fn every_simple_chat_source_answers_and_asks_as_the_typescript_one_did() {
                 world.app.auth.sessions.clear(&mut world.store).unwrap();
                 continue;
             }
+            if source == "@together" {
+                let ids: Vec<u64> = call["args"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|t| {
+                        let args: Vec<Value> = t["args"].as_array().unwrap().iter().map(arg).collect();
+                        match start(&mut world.app, &mut world.store, t["source"].as_str().unwrap(), &args).unwrap().unwrap() {
+                            Start::Flow(flow) => world.spawn_boxed(flow),
+                            Start::Now(_) => panic!("together asks flows"),
+                        }
+                    })
+                    .collect();
+                world.settle();
+                for (id, t) in ids.into_iter().zip(call["args"].as_array().unwrap()) {
+                    let value = shape(world.done.remove(&id).expect("finished")).expect("an answer");
+                    answers.push(shape_json(&source_result(t["source"].as_str().unwrap()), &value));
+                }
+                continue;
+            }
             if source == "@advance" {
                 world.now += call["args"][0].as_f64().unwrap_or_default();
                 continue;
