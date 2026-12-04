@@ -34,9 +34,10 @@ fn ok(body: Json) -> Outcome {
 }
 
 #[test]
-fn the_preview_lists_the_terms_and_every_auth_source() {
+fn the_preview_lists_the_terms_and_every_source_moved_so_far() {
     let mut expected = vec!["termsDocument"];
     expected.extend(super::SOURCES);
+    expected.extend(crate::bots::SOURCES);
     assert_eq!(PREVIEW_SOURCES, expected.as_slice());
 }
 

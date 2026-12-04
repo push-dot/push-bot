@@ -42,6 +42,22 @@ pub enum ProfileRowId {
     Delete,
 }
 
+impl ProfileRowId {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            ProfileRowId::Posting => "posting",
+            ProfileRowId::Fit => "fit",
+            ProfileRowId::Materials => "materials",
+            ProfileRowId::Allowed => "allowed",
+            ProfileRowId::Companies => "companies",
+            ProfileRowId::Schedules => "schedules",
+            ProfileRowId::Color => "color",
+            ProfileRowId::Notify => "notify",
+            ProfileRowId::Delete => "delete",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProfileRow {
     pub id: ProfileRowId,
