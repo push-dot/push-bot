@@ -15,7 +15,7 @@ use crate::domain::bots::{company_names, profile_groups, to_profile, ProfileGrou
 use crate::domain::bots::{palette_of, Palette};
 use crate::domain::bots::{schedule_body, schedule_row, schedule_save_error, ScheduleDraft};
 use crate::domain::bots::{BOT_SUFFIX, POSTING_SEARCH_LIMIT};
-use crate::domain::errors::{ApiFailure, ErrorKind};
+use crate::domain::errors::{malformed_failure, ApiFailure, ErrorKind};
 use crate::domain::links::posting_links;
 use crate::domain::text::{encode_uri_component, js_trim, keep_hangul_words};
 use crate::domain::time::{Local, Zone};
@@ -25,8 +25,9 @@ use crate::infra::runtime::Start;
 use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::shapes::{self, ContractValue};
 
-pub const SOURCES: [&str; 20] = [
+pub const SOURCES: [&str; 21] = [
     "bots",
+    "botSwatches",
     "botSearch",
     "botNotifications",
     "patchBot",
@@ -61,6 +62,7 @@ pub struct Bots {
     revisions: HashMap<String, f64>,
     outcome: Option<shapes::CreateReply>,
     form_opens: u64,
+    listed: bool,
 }
 
 fn zone(app: &App) -> Zone {
@@ -145,15 +147,16 @@ fn listed(data: Option<&Json>) -> bool {
     data.is_some_and(Json::is_array)
 }
 
-fn bots_data(app: &App, now: &Local, got: Fetched) -> Result<Value, ApiFailure> {
+fn bots_data(app: &mut App, now: &Local, got: Fetched) -> Result<Value, ApiFailure> {
+    let shown = sync(app).listed;
     let envelope = match got {
-        Ok(Some(envelope)) => envelope,
-        Ok(None) => return Ok(bots_failed(true)),
+        Ok(Some(envelope)) if listed(envelope.get("data")) => envelope,
+        Ok(_) if shown => return Err(malformed_failure(200)),
+        Ok(_) => return Ok(bots_failed(true)),
+        Err(failure) if shown => return Err(failure),
         Err(failure) => return rethrown(failure).map(bots_failed),
     };
-    if !listed(envelope.get("data")) {
-        return Ok(bots_failed(true));
-    }
+    sync(app).listed = true;
     let all = bots_of(app, envelope.get("data"));
     let view = home_view(&all, now);
     let limit = envelope.get("limit").and_then(read::bot_limit).map(|l| limit_copy(&l));
@@ -569,6 +572,7 @@ fn sync(app: &mut App) -> &mut Bots {
     if bots.sign_in != sign_in {
         bots.sign_in = sign_in;
         bots.revisions.clear();
+        bots.listed = false;
     }
     bots
 }
@@ -576,8 +580,10 @@ fn sync(app: &mut App) -> &mut Bots {
 pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     let id = text(args, 0);
     match source {
+        "botSwatches" => now_value(Value::List(swatches().iter().map(ContractValue::to_value).collect())),
         "bots" => flow(Steps::new(vec![Fetch::new(Method::Get, "bots").whole()], |app, store, now, mut got| {
-            bots_data(app, &local(app, store, now), got.remove(0))
+            let now = local(app, store, now);
+            bots_data(app, &now, got.remove(0))
         })),
         "botSearch" => {
             let query = js_trim(&id).to_string();

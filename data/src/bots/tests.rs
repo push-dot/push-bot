@@ -59,6 +59,30 @@ fn a_list_that_is_not_a_list_fails_the_home_as_the_typescript_throw_did() {
 }
 
 #[test]
+fn a_failed_read_after_a_list_fails_the_home_so_it_keeps_the_list_as_fo_mobile_does() {
+    let down = Rc::new(Cell::new(false));
+    let failing = down.clone();
+    let mut world = World::new(&signed_in(), move |_: &exact_runner::Request| {
+        Some(if failing.get() {
+            reply(500, json!({ "error": { "code": "X", "message": "x" } }))
+        } else {
+            reply(200, json!({ "data": [] }))
+        })
+    });
+    let first = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(
+        shapes::BotsData::from_value(&shape(world.done.remove(&first).unwrap()).unwrap())
+            .unwrap()
+            .loaded
+    );
+    down.set(true);
+    let again = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(shape(world.done.remove(&again).unwrap()).is_err());
+}
+
+#[test]
 fn a_bot_in_a_phase_this_app_does_not_know_is_left_out() {
     let bot = |phase: &str| json!({ "id": "b1", "kind": "company", "displayName": "토스", "lastActivityAt": "2026-12-03T00:00:00Z", "activity": { "phase": phase, "since": "2026-12-03T00:00:00Z" } });
     assert!(crate::contract::read::bot(&bot("dreaming")).is_none());
