@@ -2,6 +2,7 @@ pub mod app;
 pub mod applications;
 pub mod auth;
 pub mod bots;
+pub mod chat;
 pub mod contract;
 pub mod domain;
 pub mod files;
