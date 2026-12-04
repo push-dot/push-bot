@@ -36,7 +36,8 @@
       "urlSchemes": [
         "pushbot"
       ]
-    }
+    },
+    "linux": {}
   },
   "open_url": {
     "schemes": [
@@ -50,7 +51,8 @@
   ],
   "deploy": {
     "store": {
-      "ios": "0"
+      "ios": "0",
+      "linux": "0"
     }
   },
   "rust": {

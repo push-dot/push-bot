@@ -73,6 +73,73 @@ jobs:
           path: "*.log"
           if-no-files-found: ignore
 
+  linux:
+    # The same screen tests on the headless Linux host. Unlike the web build, a native host gives Rust sources
+    # continuations (Held, then Again) and a clock, so the Rust session refresh, sign-out and push paths run here.
+    # Linux is a test host only: the app ships on iOS.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/../linux-target
+      # Exact's own Linux CI settings: one rustc at a time keeps the 16 GB runner out of OOM, lld links faster.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_BUILD_JOBS: "1"
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C link-arg=-fuse-ld=lld
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: System packages
+        # The Linux host's DRM/KMS, input and font dependencies, as Exact's own Linux CI installs them.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config clang lld libudev-dev libinput-dev libdrm-dev \
+            libgbm-dev libxkbcommon-dev libfontconfig1-dev libfreetype-dev libwayland-dev
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+      - id: cache
+        uses: actions/cache/restore@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.rustup
+            ~/.cargo
+            ${{ github.workspace }}/../linux-target
+          key: exact-linux-${{ runner.os }}-${{ hashFiles('exact.mjs') }}-${{ hashFiles('data/Cargo.toml', 'app.contract') }}
+          restore-keys: exact-linux-${{ runner.os }}-${{ hashFiles('exact.mjs') }}-
+      - run: bun run setup --frozen-lockfile
+      # The host Hermes bundle and the crates a native build reads offline.
+      - run: bun .exact/checkout/scripts/exact.mjs setup
+      - run: bun scripts/exact.ts linux 2>&1 | tee linux-build.log
+        shell: bash
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.rustup
+            ~/.cargo
+            ${{ github.workspace }}/../linux-target
+          key: exact-linux-${{ runner.os }}-${{ hashFiles('exact.mjs') }}-${{ hashFiles('data/Cargo.toml', 'app.contract') }}
+      - name: Disk and cache size
+        run: |
+          df -h /
+          du -sh ~/.cache/push-bot/exact ~/.cache/exact ~/.rustup ~/.cargo "$CARGO_TARGET_DIR" 2>/dev/null || true
+      - run: bun scripts/exact.ts test linux app.test.contract screens/*/*.test.contract components/*/*.test.contract 2>&1 | tee test-linux.log
+        shell: bash
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux-logs
+          path: "*.log"
+          if-no-files-found: ignore
+
   secrets:
     runs-on: ubuntu-latest
     steps:
