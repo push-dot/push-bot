@@ -185,7 +185,7 @@ pub fn contract_imports(file: &str, body: &str) -> Vec<String> {
         .enumerate()
         .filter_map(|(i, line)| {
             let path = line
-                .trim_end()
+                .trim()
                 .strip_prefix("use ")?
                 .split(" from \"")
                 .nth(1)?
@@ -230,7 +230,7 @@ pub fn rust_imports(file: &str, body: &str) -> Vec<String> {
         if file.starts_with("src/shared/") && line.contains("features::") {
             out.push(format!("{file}:{at}: shared code reaches into a feature"));
         }
-        let is_use = code.starts_with("use ") || code.starts_with("pub use ");
+        let is_use = use_body(code).is_some();
         for (start, _) in line.match_indices("features::").filter(|_| !is_use) {
             let ident = |text: &str| -> String {
                 text.chars()
@@ -279,8 +279,15 @@ pub fn rust_imports(file: &str, body: &str) -> Vec<String> {
             }
         }
     }
+    let fetchers =
+        file.contains("/api/") || file.ends_with("/tests.rs") || file.contains("/tests/");
     for (at, path) in flat_uses(body) {
         let segs: Vec<&str> = path.split("::").collect();
+        if mine.is_some() && !fetchers && segs.windows(2).any(|w| w == ["infra", "http"]) {
+            out.push(format!(
+                "{file}:{at}: a feature builds push-be requests only in api/"
+            ));
+        }
         if let Some(f) = segs.iter().position(|s| *s == "features") {
             let theirs = segs.get(f + 1).copied().unwrap_or("");
             let deep =
@@ -316,29 +323,44 @@ fn exports_module(code: &str) -> bool {
     rest.trim_start().starts_with("mod ")
 }
 
+fn use_body(code: &str) -> Option<&str> {
+    let rest = match code.strip_prefix("pub") {
+        Some(rest) => match rest.strip_prefix('(') {
+            Some(scoped) => scoped.split_once(')')?.1.trim_start(),
+            None => rest.trim_start(),
+        },
+        None => code,
+    };
+    rest.strip_prefix("use ")
+}
+
 pub fn flat_uses(body: &str) -> Vec<(usize, String)> {
     let mut out = Vec::new();
     let mut lines = body.lines().enumerate();
     while let Some((i, line)) = lines.next() {
-        let code = line.trim_start();
-        let code = code.strip_prefix("pub ").unwrap_or(code);
-        let Some(first) = code.strip_prefix("use ") else {
+        let Some(first) = use_body(line.trim_start()) else {
             continue;
         };
         let mut text = first.to_string();
         while !text.contains(';') {
             match lines.next() {
-                Some((_, more)) => text.push_str(more),
+                Some((_, more)) => {
+                    text.push(' ');
+                    text.push_str(more);
+                }
                 None => break,
             }
         }
-        let text: String = text
+        let text = text
             .split(';')
             .next()
             .unwrap_or("")
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect();
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let text = ["{", "}", ",", "::"].iter().fold(text, |t, p| {
+            t.replace(&format!(" {p}"), p).replace(&format!("{p} "), p)
+        });
         expand("", &text, &mut |path| out.push((i + 1, path)));
     }
     out
@@ -348,14 +370,7 @@ fn expand(prefix: &str, text: &str, emit: &mut dyn FnMut(String)) {
     match text.find('{') {
         None => {
             let leaf = text.split(" as ").next().unwrap_or(text);
-            emit(
-                format!("{prefix}{leaf}")
-                    .replace("as", " as ")
-                    .split(' ')
-                    .next()
-                    .unwrap_or("")
-                    .to_string(),
-            );
+            emit(format!("{prefix}{leaf}"));
         }
         Some(open) => {
             let head = format!("{prefix}{}", &text[..open]);
@@ -522,6 +537,56 @@ mod tests {
             "mod utils;\npub use utils::*;\n"
         )
         .is_empty());
+    }
+
+    #[test]
+    fn names_holding_as_keep_their_whole_path() {
+        assert_eq!(
+            flat_uses("use crate::features::canvas::assets::Asset;\nuse a::{b as c};\n"),
+            vec![
+                (1, "crate::features::canvas::assets::Asset".to_string()),
+                (2, "a::b".to_string())
+            ]
+        );
+        let deep = "use crate::features::canvas::assets::Asset;\n";
+        assert_eq!(
+            rust_imports("src/features/chat/sources/mod.rs", deep).len(),
+            1
+        );
+        let pure = "use crate::shared::infra::alias_store::read;\n";
+        assert_eq!(rust_imports("src/features/bots/utils/x.rs", pure).len(), 1);
+    }
+
+    #[test]
+    fn scoped_pub_use_groups_are_read() {
+        let grouped = "pub(crate) use crate::features::bots::{\n    utils::palette_of,\n};\n";
+        assert_eq!(
+            rust_imports("src/features/chat/sources/mod.rs", grouped).len(),
+            1
+        );
+        assert_eq!(
+            flat_uses("pub(in crate::features) use a::b;\n"),
+            vec![(1, "a::b".to_string())]
+        );
+    }
+
+    #[test]
+    fn a_grouped_http_import_outside_api_is_a_request() {
+        let grouped = "use crate::shared::infra::{http::{Method, Options}, secret::kept};\n";
+        assert_eq!(
+            rust_imports("src/features/bots/sources/mod.rs", grouped).len(),
+            1
+        );
+        assert!(rust_imports("src/features/bots/api/fetchers.rs", grouped).is_empty());
+    }
+
+    #[test]
+    fn an_indented_contract_use_is_checked() {
+        let screen = "  use Row from \"../../features/bots/components/row.contract\"\n";
+        assert_eq!(
+            contract_imports("src/screens/bots/stack.contract", screen).len(),
+            1
+        );
     }
 
     #[test]
