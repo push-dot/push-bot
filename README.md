@@ -89,7 +89,7 @@ data/
   src/infra/            http.rs(API 호출 Exchange, 401 갱신 후 재시도, domain/errors.rs·session.rs 를 읽어요), envelope.rs, secret.rs, flow.rs·task.rs(await 흐름 상태 기계와 실행기), world.rs(테스트용 스케줄러), origin.rs, native.rs(모듈 바인딩)
   src/auth/             로그인·세션 흐름(refresher, entry, push_devices, 규칙은 domain/access·bot_access·consent·phone·routing)
   src/terms/            termsDocument 소스
-  src/chat/             채팅의 단순 소스 24개(chatBot, chatQuick, chatMentions, profileChanges 등)와 App.chat(초안 함, 리뷰 줄, 읽은 목록, 클립보드 링크). 스트림·세션 소스는 다음 PR. 아직 RUST_SOURCES 에 넣지 않았어요
+  src/chat/             채팅 소스 37개: 세션(chatThread 스트림, chatSend·chatAnswer·chatStop·chatClear·chatGrant·chatOlder·chatMarked 등, session.rs·thread.rs)과 단순 소스(chatBot, chatQuick, chatMentions 등), App.chat. 아직 RUST_SOURCES 에 넣지 않았어요
   src/materials/        자료함·서류 소스(materials, moreMaterials, materialDetail, docView 등 17개)와 App.library(목록 캐시, 첨부 stage). 아직 RUST_SOURCES 에 넣지 않았어요
   src/applications/     지원 현황 소스 applications, moreApplications
   src/files/            saveFile(exactBodyTo 로 받기), uploadFile(고른 파일을 그대로 POST sources?kind=RESUME 본문으로, 이름은 NFC 로 X-File-Name)

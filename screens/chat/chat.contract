@@ -2,7 +2,7 @@
 // run works, and the glass composer. The stream lives in `chat`; every action that changes the run bumps `step`.
 use h2, h3, b1, b2, c1, c2, radiusSm from "../../theme/tokens.contract"
 use Mascot from "../../components/mascot.contract"
-use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, ChatMotion from "./shapes.contract"
+use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, ChatMotion, MentionAt from "./shapes.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../components/files/shapes.contract"
@@ -139,7 +139,9 @@ component ChatScreen
   mutation quickSent as shape Done then afterQuick
   mutation copied as shape Done
   mutation mentioned as shape Mentioned then afterMention
-  resource mention = chatMentions(draft) as shape MentionView else empty()
+  resource mentionAt = chatMentionAt(draft) as shape MentionAt else empty()
+  resource mentionLists = chatMentionLists(botId) when mentionAt.open as shape MentionView else empty()
+  resource mention = chatMentions(mentionAt.query, mentionLists) when mentionAt.open and current(mentionLists) as shape MentionView else empty()
   mutation taken as shape Mentioned then afterTake
   mutation saved as shape SavedFile then afterSave
   mutation reviewOpened as shape Done then afterReview
@@ -521,7 +523,7 @@ component ChatScreen
                   image "symbol:close" color="push.t3" width=14 height=14
         if rows.length == 0 and not working and draft == ""
           QuickChips(botKind=head.kind, pick=quick)
-        if mention.open and not limitOut
+        if mentionAt.open and mention.open and current(mention) and not limitOut
           column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" testId="mention-list"
             scroll padding=8
               if mention.empty != ""

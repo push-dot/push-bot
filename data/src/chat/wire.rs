@@ -127,3 +127,59 @@ pub fn billing(v: &Json) -> BillingLike {
         }),
     }
 }
+
+fn attachment(v: &Json) -> Option<crate::contract::Attachment> {
+    v.as_object()?;
+    Some(crate::contract::Attachment {
+        kind: text(v, "kind"),
+        id: text(v, "id"),
+        title: text(v, "title"),
+    })
+}
+
+pub fn turn(v: &Json) -> Option<crate::contract::Turn> {
+    v.as_object()?;
+    let user = &v["user"];
+    let assistant = &v["assistant"];
+    Some(crate::contract::Turn {
+        id: text(v, "id"),
+        status: text(v, "status"),
+        created_at: text(v, "createdAt"),
+        user: user.is_object().then(|| crate::contract::TurnUser {
+            message_id: text(user, "messageId"),
+            text: text(user, "text"),
+            attachments: crate::contract::read::list(user.get("attachments"), attachment),
+        }),
+        answer: v.get("answer").filter(|a| a.is_object()).cloned(),
+        events: v["events"].as_array().cloned().unwrap_or_default(),
+        assistant: assistant.is_object().then(|| crate::contract::TurnAssistant {
+            message_id: text(assistant, "messageId"),
+            text: text(assistant, "text"),
+            sources: crate::contract::read::list(assistant.get("sources"), attachment),
+        }),
+    })
+}
+
+pub struct Transcript {
+    pub turns: Vec<crate::contract::Turn>,
+    pub next_cursor: Option<String>,
+    pub live: Option<crate::contract::Live>,
+}
+
+pub fn transcript(v: &Json) -> Option<Transcript> {
+    let turns = v.get("data")?.as_array()?.iter().filter_map(turn).collect();
+    let page = &v["page"];
+    let live = &v["live"];
+    Some(Transcript {
+        turns,
+        next_cursor: if page["hasMore"].as_bool().unwrap_or_default() {
+            opt_text(page, "nextCursor")
+        } else {
+            None
+        },
+        live: live.is_object().then(|| crate::contract::Live {
+            turn_id: text(live, "turnId"),
+            last_seq: number(live, "lastSeq"),
+        }),
+    })
+}

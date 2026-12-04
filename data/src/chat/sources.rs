@@ -1,7 +1,7 @@
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
-use super::constants::{LINK_LIMIT, LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, UPLOAD_KIND, UPLOAD_LIMIT};
+use super::constants::{HUB_PROFILE_KIND, LINK_LIMIT, LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, UPLOAD_KIND, UPLOAD_LIMIT};
 use super::wire;
 use crate::app::App;
 use crate::auth::sources::failed as data_failed;
@@ -14,7 +14,8 @@ use crate::domain::links::posting_links;
 use crate::domain::names::display_name;
 use crate::domain::quick_start::{
     change_view, copied_link, doc_choices, filter_mentions, first_mention, insert_mention, items_of, mention_empty, mention_groups, mention_query,
-    pick_sections, quick_start_of, quick_starts_for, with_material, MentionGroup, MentionKind, MentionSources, QsItem, QsSources, NEEDS,
+    pick_sections, picked_of, quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources,
+    HUB_DOC_ID, NEEDS,
 };
 use crate::domain::text::encode_uri_component;
 use crate::infra::flow::{Flow, Reply};
@@ -24,7 +25,20 @@ use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::materials::Staged;
 use crate::shapes::{self, ContractValue};
 
-pub const SOURCES: [&str; 24] = [
+pub const SOURCES: [&str; 37] = [
+    "chatMentionAt",
+    "chatMentionLists",
+    "chatQuickStart",
+    "chatThread",
+    "chatSend",
+    "chatAnswer",
+    "chatCardEdit",
+    "chatFlush",
+    "chatStop",
+    "chatClear",
+    "chatGrant",
+    "chatOlder",
+    "chatMarked",
     "chatReadClipboard",
     "chatBot",
     "chatCredits",
@@ -189,30 +203,67 @@ fn mention_kind(kind: MentionKind) -> &'static str {
     }
 }
 
+fn groups_shape(groups: &[MentionGroup]) -> Vec<shapes::MentionGroup> {
+    groups
+        .iter()
+        .map(|g| shapes::MentionGroup {
+            title: g.title.clone(),
+            items: g
+                .items
+                .iter()
+                .map(|m| shapes::MentionItem {
+                    id: m.id.clone(),
+                    kind: mention_kind(m.kind).into(),
+                    title: m.title.clone(),
+                    sub: m.sub.clone(),
+                    mark: m.mark.clone(),
+                    color: m.color.clone(),
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+fn groups_of(groups: &[shapes::MentionGroup]) -> Vec<MentionGroup> {
+    groups
+        .iter()
+        .map(|g| MentionGroup {
+            title: g.title.clone(),
+            items: g
+                .items
+                .iter()
+                .map(|m| crate::domain::quick_start::MentionItem {
+                    id: m.id.clone(),
+                    kind: match m.kind.as_str() {
+                        "file" => MentionKind::File,
+                        "link" => MentionKind::Link,
+                        _ => MentionKind::Posting,
+                    },
+                    title: m.title.clone(),
+                    sub: m.sub.clone(),
+                    mark: m.mark.clone(),
+                    color: m.color.clone(),
+                })
+                .collect(),
+        })
+        .collect()
+}
+
 fn mention_view(groups: &[MentionGroup], query: &str) -> shapes::MentionView {
     let groups = filter_mentions(groups, query);
     shapes::MentionView {
         open: true,
         empty: if groups.is_empty() { mention_empty(query) } else { String::new() },
         first_id: first_mention(&groups, query).map(|m| m.id).unwrap_or_default(),
-        groups: groups
-            .iter()
-            .map(|g| shapes::MentionGroup {
-                title: g.title.clone(),
-                items: g
-                    .items
-                    .iter()
-                    .map(|m| shapes::MentionItem {
-                        id: m.id.clone(),
-                        kind: mention_kind(m.kind).into(),
-                        title: m.title.clone(),
-                        sub: m.sub.clone(),
-                        mark: m.mark.clone(),
-                        color: m.color.clone(),
-                    })
-                    .collect(),
-            })
-            .collect(),
+        groups: groups_shape(&groups),
+    }
+}
+
+fn lists_view(groups: &[MentionGroup]) -> shapes::MentionView {
+    shapes::MentionView {
+        open: true,
+        groups: groups_shape(groups),
+        ..shapes::MentionView::default()
     }
 }
 
@@ -290,6 +341,9 @@ fn staged_key(a: &Staged) -> String {
 }
 
 pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Started {
+    if let Some(started) = super::core::start(app, _store, source, args) {
+        return Some(started);
+    }
     let bot = text(args, 0);
     match source {
         "chatBot" => flow(Steps::new(vec![Fetch::new(Method::Get, bot_path(&bot, ""))], |_, _, _, mut got| {
@@ -406,15 +460,26 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             id: 0,
         })))),
         "chatCopiedLink" => Some(Ok(Start::Flow(Box::new(CopiedLink { bot })))),
-        "chatMentions" => match mention_query(&bot) {
-            None => now_value(closed_mentions()),
-            Some(query) => Some(Ok(Start::Flow(Box::new(Mentions {
-                query,
-                steps: None,
-                waiting: None,
-                reading: None,
-            })))),
-        },
+        "chatMentionAt" => {
+            let query = mention_query(&bot);
+            now_value(shapes::MentionAt {
+                open: query.is_some(),
+                query: query.unwrap_or_default(),
+            })
+        }
+        "chatMentionLists" => Some(Ok(Start::Flow(Box::new(Mentions {
+            steps: None,
+            waiting: None,
+            reading: None,
+        })))),
+        "chatMentions" => {
+            let lists = args.get(1).and_then(shapes::MentionView::from_value).unwrap_or_default();
+            now_value(if lists.open {
+                mention_view(&groups_of(&lists.groups), &bot)
+            } else {
+                closed_mentions()
+            })
+        }
         "chatMention" => {
             let (kind, id, title) = (text(args, 1), text(args, 2), text(args, 3));
             if kind == "posting" {
@@ -590,23 +655,23 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             )
         }
         "undoProfileChange" => Some(Ok(Start::Flow(Box::new(Undo::new(&bot))))),
+        "chatQuickStart" => Some(Ok(Start::Flow(Box::new(quick_start_send(app, args))))),
         _ => None,
     }
 }
 
 pub struct Mentions {
-    query: String,
     steps: Option<Steps>,
     waiting: Option<u64>,
     reading: Option<u64>,
 }
 
-fn reading_answer(query: &str, now: f64, mentions: &Option<super::Mentionable>, waiting: Option<u64>) -> Option<crate::infra::flow::Next> {
+fn reading_answer(now: f64, mentions: &Option<super::Mentionable>, waiting: Option<u64>) -> Option<crate::infra::flow::Next> {
     use super::Mentionable::{Failed, Reading, Ready};
     use crate::infra::flow::{Need, Next};
     let fresh = |at: f64| now - at <= MENTION_FRESH_MS;
     match (mentions, waiting) {
-        (Some(Ready { at, groups }), _) if waiting.is_some() || fresh(*at) => Some(Next::Done(Reply::Answer(answer(mention_view(groups, query))))),
+        (Some(Ready { at, groups }), _) if waiting.is_some() || fresh(*at) => Some(Next::Done(Reply::Answer(answer(lists_view(groups))))),
         (Some(Reading { at, id }), _) if fresh(*at) && waiting.is_none_or(|w| w == *id) => Some(Next::Need(Need::Read(*id))),
         (Some(Failed { id }), Some(w)) if w == *id => Some(Next::Done(Reply::Answer(answer(closed_mentions())))),
         _ => None,
@@ -618,7 +683,7 @@ impl Flow for Mentions {
         use crate::infra::flow::Next;
         if self.steps.is_none() {
             let chat = app.chat();
-            if let Some(next) = reading_answer(&self.query, now, &chat.mentions, self.waiting) {
+            if let Some(next) = reading_answer(now, &chat.mentions, self.waiting) {
                 if let (Next::Need(_), Some(super::Mentionable::Reading { id, .. })) = (&next, &chat.mentions) {
                     self.waiting = Some(*id);
                 }
@@ -628,7 +693,7 @@ impl Flow for Mentions {
             let id = chat.reads;
             chat.mentions = Some(super::Mentionable::Reading { at: now, id });
             self.reading = Some(id);
-            let (query, sign_in, started) = (self.query.clone(), app.auth.sessions.sign_in(), now);
+            let (sign_in, started) = (app.auth.sessions.sign_in(), now);
             self.steps = Some(
                 Steps::new(
                     vec![bookmarks(MENTION_BOOKMARK_LIMIT), documents(), listed("me/links", &[], LINK_LIMIT)],
@@ -653,7 +718,7 @@ impl Flow for Mentions {
                                 groups: groups.clone(),
                             });
                         }
-                        answer(mention_view(&groups, &query))
+                        answer(lists_view(&groups))
                     },
                 )
                 .parallel(),
@@ -779,5 +844,97 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
     match reply {
         Reply::Answer(answer) => answer.map_err(|f| data_failed(&f.message)),
         _ => Err(data_failed("not a chat answer")),
+    }
+}
+
+pub struct QuickStartSend {
+    bot: String,
+    key: String,
+    ids: Vec<String>,
+    input: QsInput,
+    doc_id: String,
+    known: bool,
+    steps: Option<Steps>,
+}
+
+fn split_list(text: &str) -> Vec<String> {
+    if text.is_empty() {
+        vec![]
+    } else {
+        text.split(',').map(str::to_string).collect()
+    }
+}
+
+fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
+    let (bot, key) = (text(args, 0), text(args, 1));
+    let reads_hub = quick_start_of(&key).is_some_and(|q| q.reads_hub);
+    let doc_id = Some(text(args, 6))
+        .filter(|d| !d.is_empty())
+        .unwrap_or_else(|| if reads_hub { HUB_DOC_ID.into() } else { String::new() });
+    let known = app.chat().quick.contains_key(&format!("{bot}/{key}"));
+    QuickStartSend {
+        ids: split_list(&text(args, 2)),
+        input: QsInput {
+            url: text(args, 3),
+            chips: split_list(&text(args, 4)),
+            option: flag(args, 5),
+            task: text(args, 7),
+            custom: text(args, 8),
+            ..QsInput::default()
+        },
+        bot,
+        key,
+        doc_id,
+        known,
+        steps: None,
+    }
+}
+
+impl Flow for QuickStartSend {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
+        if self.steps.is_none() {
+            let mut fetches = if self.known { vec![] } else { quick_fetches(&self.key, false) };
+            let needs = fetches.len();
+            if self.doc_id == HUB_DOC_ID {
+                fetches.push(listed("documents", &[("kind", HUB_PROFILE_KIND.into())], 1));
+            } else if !self.doc_id.is_empty() {
+                fetches.push(documents());
+            }
+            let (bot, key, ids, doc_id, known) = (self.bot.clone(), self.key.clone(), self.ids.clone(), self.doc_id.clone(), self.known);
+            let mut input = std::mem::take(&mut self.input);
+            self.steps = Some(Steps::new(fetches, move |app, store, now, got| {
+                let refused = || answer(shapes::DoneShapes { ok: false });
+                let (lists, docs) = got.split_at(needs);
+                let data = match known {
+                    true => app.chat().quick.get(&format!("{bot}/{key}")).cloned().unwrap_or_default(),
+                    false => match sources_of(&key, lists) {
+                        Ok(s) => items_of(&key, &s, &app.time_zone(store).at(now)),
+                        Err(_) => return refused(),
+                    },
+                };
+                input.picked = picked_of(&data.items, &ids);
+                if doc_id == HUB_DOC_ID {
+                    input.document_id = docs
+                        .first()
+                        .and_then(|d| d.clone().ok().flatten())
+                        .and_then(|v| v.get(0).and_then(|d| d.get("id")).and_then(Json::as_str).map(str::to_string))
+                        .unwrap_or_default();
+                    input.doc = crate::domain::quick_start::HUB_DOC.into();
+                } else if !doc_id.is_empty() {
+                    let Ok(listed) = docs.first().cloned().unwrap_or(Ok(None)) else {
+                        return refused();
+                    };
+                    let found = doc_choices(&list(listed.as_ref(), wire::doc)).into_iter().find(|(id, _)| *id == doc_id);
+                    input.doc = found.as_ref().map(|(_, name)| name.clone()).unwrap_or_default();
+                    input.document_id = found.map(|(id, _)| id).unwrap_or_default();
+                }
+                let Some(sent) = start_of(&key, &input) else { return refused() };
+                let body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
+                let at = now;
+                app.chat().sessions.of(&bot).send(body, at);
+                answer(shapes::DoneShapes { ok: true })
+            }));
+        }
+        self.steps.as_mut().expect("asked").step(app, store, now, got)
     }
 }

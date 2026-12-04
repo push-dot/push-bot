@@ -92,7 +92,7 @@ impl Runtime {
             }
             Want::Stream(request) => {
                 running.held = None;
-                Ok(Some(Answer::stream(Request { fetch: Some(id), ..request })))
+                Ok(Some(Answer::stream(request)))
             }
             Want::Emit(reply) => {
                 let source = running.source.clone();

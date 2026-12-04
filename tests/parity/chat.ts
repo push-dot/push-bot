@@ -1,7 +1,7 @@
 import { attachmentStage, draftInbox } from '../../data/attachments'
 import { createServices } from '../../data/services'
 import { createChatSources } from '../../screens/chat/chat-sources'
-import { fakeServer, memoryStore } from '../fakes'
+import { memoryStore } from '../fakes'
 import { BASE, errorOf, type Recorded, type Route, routeOf, type Scenario } from './auth'
 
 export const CHAT_NOW = Date.parse('2026-12-03T12:00:00+09:00')
@@ -64,6 +64,20 @@ const billing = (spent: number, plan = 'FREE') => ({
 
 type ChatScenario = Scenario & { clipboard?: string }
 
+const STREAM_AT = '2026-12-03T03:00:00Z'
+const frame = (body: Record<string, unknown>, seq: number, turn = 'job-1') => ({ type: 'message', data: JSON.stringify({ ...body, seq, at: STREAM_AT, turn }) })
+const text = (t: string, seq: number) => frame({ type: 'token', text: t }, seq)
+const ended = (status: number, body?: unknown) => ({
+  type: 'error',
+  kind: 'Response',
+  status,
+  message: '',
+  data: body === undefined ? undefined : JSON.stringify(body),
+})
+const cut = { type: 'error', kind: 'Network', message: 'the event stream ended' }
+const transcript = (data: unknown[] = []) => ok('GET', '/bots/b1/transcript?limit=30', data, { page: { nextCursor: null, hasMore: false }, live: null })
+const renewed = ok('POST', '/auth/refresh', { accessToken: 'new', refreshToken: 'r2', expiresIn: 900 })
+
 export const chatScenarios: ChatScenario[] = [
   {
     name: 'chat-reads',
@@ -124,7 +138,7 @@ export const chatScenarios: ChatScenario[] = [
       refused('GET', '/sources?kind=UPLOAD&limit=100', 503, 'DOWN'),
       list('/me/links?limit=100', [link]),
     ],
-    calls: [call('chatMentions', '안녕'), call('chatMentions', '안녕 @'), call('chatMentions', '안녕 @토'), call('chatMentions', '안녕 @없는')],
+    calls: [call('@mentions', '안녕'), call('@mentions', '안녕 @'), call('@mentions', '안녕 @토'), call('@mentions', '안녕 @없는')],
   },
   {
     name: 'chat-staging-and-drafts',
@@ -189,11 +203,11 @@ export const chatScenarios: ChatScenario[] = [
       list('/me/links?limit=100', [link]),
     ],
     calls: [
-      call('@together', call('chatMentions', '@'), call('chatMentions', '@토'), call('chatMentions', '@토스')),
+      call('@together', call('chatMentionLists', 'b1'), call('chatMentionLists', 'b1'), call('chatMentionLists', 'b1')),
       call('@advance', 30_000),
-      call('chatMentions', '@토'),
+      call('@mentions', '@토'),
       call('@advance', 1),
-      call('chatMentions', '@'),
+      call('@mentions', '@'),
     ],
   },
   {
@@ -209,11 +223,110 @@ export const chatScenarios: ChatScenario[] = [
       call('chatConsent', 'b1', 0),
       call('chatDraftAdd', 'b1', '첫째 자료'),
       call('chatOpenReview', 'b1', [{ sign: '+', text: '## 경력' }]),
-      call('chatMentions', '@'),
+      call('@mentions', '@'),
       call('@clearSession'),
       call('chatDraftTake', 'b1', ''),
       call('chatReview', 'b1'),
-      call('chatMentions', '@'),
+      call('@mentions', '@'),
+    ],
+  },
+  {
+    name: 'chat-stream-send',
+    secrets: session,
+    routes: [transcript()],
+    calls: [
+      call('chatThread', 'b1', 0),
+      call('chatSend', 'b1', '검토해 줘'),
+      call('chatThread', 'b1', 1),
+      call('@push', text('좋아요, ', 1)),
+      call('@push', text('볼게요', 2)),
+      call('@push', cut),
+      call('chatThread', 'b1', 2),
+      call('@push', frame({ type: 'done', operation: null }, 3)),
+    ],
+  },
+  {
+    name: 'chat-stream-resend',
+    secrets: session,
+    routes: [transcript(), renewed],
+    calls: [
+      call('chatThread', 'b1', 0),
+      call('chatSend', 'b1', '공고 봐 줘'),
+      call('chatThread', 'b1', 1),
+      call('@push', ended(401)),
+      call('chatThread', 'b1', 2),
+      call('@push', text('읽었어요', 1)),
+    ],
+  },
+  {
+    name: 'chat-stream-reattach',
+    secrets: session,
+    routes: [transcript(), renewed],
+    calls: [
+      call('chatThread', 'b1', 0),
+      call('chatSend', 'b1', '계속'),
+      call('chatThread', 'b1', 1),
+      call('@push', frame({ type: 'token', text: '하는 중' }, 4, 't2')),
+      call('@push', ended(401)),
+      call('chatThread', 'b1', 2),
+      call('@push', ended(204)),
+      call('chatThread', 'b1', 3),
+    ],
+  },
+  {
+    name: 'chat-stream-consent',
+    secrets: session,
+    routes: [transcript(), ok('PUT', '/me/consents', { referenceData: true }), ok('PATCH', '/me/settings', {})],
+    calls: [
+      call('chatThread', 'b1', 0),
+      call('chatSend', 'b1', '서류 봐 줘'),
+      call('chatThread', 'b1', 1),
+      call('@push', ended(403, { error: { code: 'CONSENT_REQUIRED', message: '막혔어요', details: {} } })),
+      call('chatGrant', 'b1'),
+      call('chatThread', 'b1', 2),
+      call('@push', text('봤어요', 1)),
+    ],
+  },
+  {
+    name: 'chat-stream-account-switch',
+    secrets: session,
+    routes: [transcript()],
+    calls: [
+      call('chatThread', 'b1', 0),
+      call('chatSend', 'b1', '이전 계정'),
+      call('chatThread', 'b1', 1),
+      call('@clearSession'),
+      call('@signIn'),
+      call('chatThread', 'b1', 0),
+      call('chatSend', 'b1', '다음 계정'),
+      call('chatThread', 'b1', 1),
+      call('@deliver', 0, text('이전 계정의 답', 1)),
+      call('chatFlush', 'b1'),
+      call('@push', text('다음 계정의 답', 1)),
+    ],
+  },
+  {
+    name: 'chat-stream-stop',
+    secrets: session,
+    routes: [transcript(), ok('POST', '/bots/b1/stream/cancel', { status: 'CANCELLED', resumable: false })],
+    calls: [
+      call('chatThread', 'b1', 0),
+      call('chatSend', 'b1', '해 줘'),
+      call('chatThread', 'b1', 1),
+      call('@push', text('하는 중', 1)),
+      call('chatStop', 'b1'),
+      call('@push', text('늦은 토큰', 2)),
+    ],
+  },
+  {
+    name: 'chat-attach-refused',
+    secrets: session,
+    routes: [transcript(), refused('POST', '/sources?kind=RESUME', 413, 'PAYLOAD_TOO_LARGE')],
+    calls: [
+      call('chatThread', 'b1', 0),
+      call('chatAttach', 'b1', 'app:/tmp/picked/1.pdf', '이력서.pdf', 'application/pdf', 3),
+      call('chatSend', 'b1', '봐 줘'),
+      call('chatThread', 'b1', 1),
     ],
   },
   {
@@ -237,41 +350,74 @@ export const chatScenarios: ChatScenario[] = [
   },
 ]
 
+type Event = Record<string, unknown>
+type Logged = { method: string; path: string; authorization: string | null; body: unknown }
+
+const PENDING = { pending: true }
+const NEXT_SESSION = { accessToken: 'next', refreshToken: 'r2', accessExpiresAt: CHAT_NOW + 600_000 }
+
 export const recordChat = async (scenario: ChatScenario): Promise<Recorded> => {
   attachmentStage.clear()
   draftInbox.clear()
   const store = memoryStore(scenario.secrets)
-  const server = fakeServer(routeOf(scenario.routes))
+  const log: Logged[] = []
+  const route = routeOf(scenario.routes)
+  const fetch = async (url: string, init: RequestInit) => {
+    const headers = (init.headers ?? {}) as Record<string, string>
+    log.push({
+      method: init.method ?? 'GET',
+      path: url.replace(BASE, ''),
+      authorization: headers.Authorization ?? null,
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : null,
+    })
+    return route({ url, method: init.method ?? 'GET', headers })
+  }
   let clock = CHAT_NOW
-  const services = createServices({ store, baseUrl: BASE, fetch: server.fetch, now: () => clock, uuid: () => 'key' })
+  let keys = 0
+  const services = createServices({ store, baseUrl: BASE, fetch, now: () => clock, uuid: () => `key-${++keys}` })
+  const streams: ((event: Event) => unknown)[] = []
+  let opened = () => {}
   const sources = createChatSources({
     servicesOf: () => services,
     now: () => clock,
     readClipboard: async () => scenario.clipboard ?? '',
-    upload: async () => {
-      throw new Error('no upload')
+    upload: async () => (await services.api.post<{ id: string }>('sources', { query: { kind: 'RESUME' } })).id,
+    streamFetch: (url, init) => {
+      const headers = (init.headers ?? {}) as Record<string, string>
+      log.push({
+        method: init.method ?? 'GET',
+        path: url.replace(BASE, ''),
+        authorization: headers.Authorization ?? null,
+        body: typeof init.body === 'string' ? JSON.parse(init.body) : null,
+      })
+      streams.push(init.exactStream as unknown as (event: Event) => unknown)
+      opened()
+      return new Promise(() => {})
     },
-  }) as unknown as Record<string, (args: unknown[], store: unknown) => Promise<unknown>>
+  }) as unknown as Record<string, (args: unknown[], store: unknown, storage?: unknown) => Promise<unknown>>
   const answers: unknown[] = []
   for (const c of scenario.calls) {
     if (c.source === '@clearSession') services.sessions.clear()
+    else if (c.source === '@signIn') services.sessions.save(NEXT_SESSION)
+    else if (c.source === '@deliver') streams[Number(c.args[0])]?.(c.args[1] as Event)
     else if (c.source === '@advance') clock += Number(c.args[0])
-    else if (c.source === '@together') {
+    else if (c.source === '@mentions') {
+      const at = (await sources.chatMentionAt?.([c.args[0]], store)) as { open: boolean; query: string }
+      if (!at.open) answers.push({ open: false, empty: '', groups: [], firstId: '' })
+      else answers.push(await sources.chatMentions?.([at.query, await sources.chatMentionLists?.(['b1'], store)], store))
+    } else if (c.source === '@together') {
       const asked = (c.args as Call[]).map((t) => Promise.resolve(sources[t.source]?.(t.args, store)).catch(errorOf))
       answers.push(...(await Promise.all(asked)))
-    } else answers.push(await Promise.resolve(sources[c.source]?.(c.args, store)).catch(errorOf))
+    } else if (c.source === '@push') answers.push(streams.at(-1)?.(c.args[0] as Event))
+    else {
+      const asked = Promise.resolve(sources[c.source]?.(c.args, store, { fs: {} })).catch(errorOf)
+      const streamed = new Promise((done) => {
+        opened = () => done(PENDING)
+      })
+      answers.push(await Promise.race([asked, streamed]))
+    }
   }
-  return {
-    ...scenario,
-    requests: server.calls.map((c) => ({
-      method: c.method,
-      path: c.url.replace(BASE, ''),
-      authorization: c.headers.Authorization ?? null,
-      body: c.body ?? null,
-    })),
-    answers,
-    secretsAfter: Object.fromEntries([...store.values.entries()].sort()),
-  }
+  return { ...scenario, requests: log, answers, secretsAfter: Object.fromEntries([...store.values.entries()].sort()) }
 }
 
 export const recordChats = async () => {
