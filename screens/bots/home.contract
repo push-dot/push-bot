@@ -59,13 +59,11 @@ component BotsHome
   state q = ""
   state aimed = ""
   state toast = ""
-  // Counts every toast shown so the same words again restart the 2.5 s timer, as fo-mobile's toast-host does with a new id.
   state toastSeq = 0
   resource data = bots() as shape BotsData else empty()
   resource media = exactViewport() as shape Media else empty()
   resource notes = botNotifications() as shape NotificationsData else empty()
   resource found = botSearch(q) as shape SearchData else empty()
-  // Each write shows at once (the data module's overlay); one that fails shows the Bot as the server has it and says why, as fo-mobile's toast does.
   mutation changed as shape Reply queue refreshes data then afterChanged
   mutation removed as shape Reply queue refreshes data then afterRemoved
   mutation readOne as shape Reply queue refreshes data
@@ -75,7 +73,6 @@ component BotsHome
   derive rowMuted = match aimedRow { case some(r) => r.muted, case none => false }
   derive rowRevision = match aimedRow { case some(r) => r.revision, case none => 0 }
   derive rowPush = match aimedRow { case some(r) => r.push, case none => false }
-  // Writes on other screens (delete, create, mute, read) change what this list shows; read again each time it returns to the top.
   task showRefresh when active key=active
     after(1, reload)
   task poll when active and data.pollMs > 0
@@ -178,14 +175,9 @@ component BotsHome
             for r, i in data.companies key=r.id
               BotRow(row=r, aim=aim, index=i, still=media.prefersReducedMotion)
           column height=150
-      // fo-mobile barLift (features/bots/utils/bar-lift.ts:3-4) on iOS: keyboard + BAR_EDGE 8 from the screen's foot while the
-      // keys are up, else TAB_CLEARANCE + 8. Here the route already ends at the keys, so 8 is fo's keyboard + 8; without them
-      // the route's safe area holds the tab bar.
       row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "8px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" glassGroup=10 testId="search-bar"
-        // fo-mobile BotHomeBar: the folder opens the materials (here the 자료함 tab) and folds away while searching.
         row width=(searching ? 0 : 44) margin-right=(searching ? 0 : 10) opacity=(searching ? 0 : 1) testId="materials-fold" transition=(media.prefersReducedMotion ? "none" : "opacity 350ms ease-out") overflow="hidden" inert=searching -exact-layout-transition=(media.prefersReducedMotion ? "none" : "350ms ease-out")
           button appearance="none" color="push.t1" press=toMaterials aria-label="자료" testId="materials-open" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
-            // fo-mobile's folder line icon (@push/design-system LINE_ICONS.folder), 22 as BOT_HOME_BAR_LAYOUT.folderIconSize.
             svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
               path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="push.t1" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
         row flex=1 min-width=0 align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="search-pill"
@@ -199,7 +191,6 @@ component BotsHome
           button appearance="none" color="push.t1" press=closeSearch aria-label="검색 닫기" testId="search-close" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
             image "symbol:close"
       column id="menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="row-menu"
-        // fo-mobile's BotHomePreview: the card UIKit lifts beside the menu (iOS); the web shows it as the menu's first row. Tapping it opens the chat.
         for r in aimedList key=r.id
           column contextPreview=true press=open(path("chat", r.id)) role="button" aria-label=r.a11y width=300 padding=20 gap=16 background-color="push.bg" border-radius=28 testId="row-preview"
             row align-items="center" gap=12

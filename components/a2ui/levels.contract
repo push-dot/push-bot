@@ -4,10 +4,6 @@ use A2uiBox from "./box.contract"
 use A2uiLeaf from "./leaf.contract"
 use A2uiUnsupportedView from "./basic.contract"
 
-// Contract has no recursive components, so the tree is drawn to a fixed depth: level k draws the node at
-// depth k and hands its children to level k + 1. domain/a2ui flattens a deeper container to Unsupported.
-// Each level names the next once: components inline, so a second call site would double every deeper level.
-
 component A2uiLevel1
   props
     view: A2uiView

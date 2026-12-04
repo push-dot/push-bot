@@ -7,8 +7,6 @@ use BotNotifications from "./notifications.contract"
 
 fn ownsBots(route: string): bool = ["bots", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "botSchedules", "companies", "notifications"].includes(route)
 fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)
-// fo-mobile opens the color, allowed-site and schedule sheets with sheetOptions (fitToContents, a grabber). Any other
-// route gets "" and "auto", which Exact reads as unsaid (its default large height and the platform's grabber).
 fn fitsSheet(route: string): bool = ["newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)
 fn botsDetent(route: string): string = fitsSheet(route) ? "fit-content" : ""
 fn botsGrabber(route: string): string = fitsSheet(route) ? "visible" : "auto"

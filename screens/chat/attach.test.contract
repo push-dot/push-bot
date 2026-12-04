@@ -98,8 +98,6 @@ test "a file push-be will not take ends the send with its words: a refused type,
   clock settle
   expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
 
-// A name as iOS Files gives it, in decomposed Hangul: components/text.contract keepWords joins it syllable to syllable,
-// never inside one, as domain/text.ts keepHangulWords does (domain/text.test.ts pins the same output).
 test "a decomposed Hangul file name is joined between syllables only, as domain/text does"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "파일로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서 ㅋ v2.pdf", "mime": "application/pdf", "fileId": "f8", "documentId": null, "downloadUrl": "/api/v1/files/f8", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
@@ -187,8 +185,6 @@ test "a diff card's 전체 보기 opens the review sheet with its lines"
   clock settle
   expect tree has "chat"
 
-// `answer fetch` does not cover exactBodyTo, so the export below reaches no server and fails as a network error:
-// the test shows the card's share runs saveFile through GET documents/:id to the export and toasts the failure.
 test "a result card's share reads the document and exports its PDF; a failed export says so"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "result", "surfaceId": "00000000-0000-4000-8000-0000000051d0", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "components": [{"id": "root", "component": "Column", "children": ["document"]}, {"id": "document", "component": "PushDocument", "status": "done", "title": "이력서를 저장했어요", "name": "이력서_모아페이.pdf", "meta": "A4 2쪽", "documentId": "d2", "share": true, "actions": []}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "path": "/", "value": {}}}], "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d2" method GET with 200 {"data": {"title": "이력서", "finalizedVersionId": null, "latestVersionId": "v1"}}

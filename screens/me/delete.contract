@@ -4,7 +4,6 @@ use c1 from "../../theme/tokens.contract"
 use MePage, MeButton from "./parts.contract"
 use Reply from "./shapes.contract"
 
-// Delete the account: a fresh phone code first (push-be allows a delete only within 10 minutes of signing in), then DELETE /me.
 component MeDeleteScreen
   props
     back: action
@@ -14,7 +13,6 @@ component MeDeleteScreen
   mutation sending as shape Reply then afterSend
   mutation deleting as shape Reply then afterDelete
   derive sendError = match sending { case some(r) => r.error, case none => "" }
-  // Kept apart from the mutation so asking for a new code clears the last code's refusal.
   state deleteError = ""
   derive codeReady = code.trim().length == 6
   action sendCode
@@ -57,7 +55,6 @@ component MeDeleteScreen
           MeButton(label="탈퇴하기", kind="danger", disabled=(not codeReady or pending(deleting)), press=askDelete, testId="delete-submit")
           if deleteError != ""
             text deleteError color="push.red" class=c1 testId="delete-error"
-          // A code that expired or a delete the server asks to sign in again for ends here without this: the page has no other way back to the send.
           MeButton(label="인증번호 다시 받기", kind="quiet", disabled=(pending(sending) or pending(deleting)), press=sendCode, testId="delete-resend")
           if sendError != ""
             text sendError color="push.red" class=c1 testId="delete-send-error"

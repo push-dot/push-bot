@@ -5,8 +5,6 @@ use keepWords from "../../components/text.contract"
 
 fn hourName(h: number): string = h < 12 ? `오전 ${h == 0 ? 12 : h}시` : `오후 ${h == 12 ? 12 : h - 12}시`
 
-// fo-mobile SegmentedControl on iOS (regular): a 44 glass track, its segments 4 in, the picked one under a fill thumb
-// with the segment shadow that slides to it, segLabel words in t1 when picked and t3 otherwise.
 component Segmented
   props
     keys: string[]
@@ -17,14 +15,11 @@ component Segmented
     testPrefix: string
   view
     row role="radiogroup" appearance="none" aria-label=label position="relative" height=44 box-sizing="border-box" padding=4 border-radius=22 backgroundMaterial="glass"
-      // shortcut: an ease-out slide stands in for fo's SEGMENT_SPRING (speed 18, bounciness 2); match the spring if iOS shows the bounce.
       column position="absolute" top=4 bottom=4 left=`calc(4px + ${keys.indexOf(value)} * (100% - 8px) / ${keys.length})` width=`calc((100% - 8px) / ${keys.length})` border-radius=18 background-color="push.fill" box-shadow="0 2px 8px rgba(0,0,0,.08)" -exact-layout-transition="250ms ease-out" aria-hidden=true
       for k, i in keys key=k
         button appearance="none" role="radio" aria-checked=(k == value) press=pick(k) flex=1 height=36 border-radius=18 position="relative" display="flex" align-items="center" justify-content="center" testId=`${testPrefix}-${k}`
           text (match labels.at(i) { case some(l) => l, case none => k }) class=segLabel color=(k == value ? "push.t1" : "push.t3") white-space="nowrap"
 
-// fo-mobile WheelPicker (short, 120 high): rows 38 high (WHEEL_ROW) snap to the middle, where a fill band marks the
-// pick as iOS's wheel does; the row that rests there or is tapped becomes the hour.
 component HourWheel
   props
     hour: number
@@ -76,10 +71,6 @@ component BotColorSheet
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
   view
-    // fo-mobile BotColorSheet in its iOS Sheet: no ground of its own (UIKit's glass below the large detent), the grabber
-    // above, a centred title, two rows of 6 and 5 ringed dots (ColorRow) and 적용 (Button lg). SheetBody's top is
-    // 12 + the 5-point grabber + the 16 gap. At its foot fo pads 0 and its floating sheet's margin (sheet-scale.ts:7,
-    // 20 - homeInset) cancels the home band UIKit adds, leaving 20 under 적용; the margin below does the same here.
     column display="flex" flex-direction="column" color="push.t1" padding="33px 16px 0" gap=16 testId="color-sheet"
       text "Bot 색" role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
       if p.failed
@@ -104,8 +95,6 @@ component BotColorSheet
       if toast != ""
         Toast(message=toast)
 
-// fo-mobile ColorRow (color-row.tsx:33-34): a 28 dot in a 44 hit; the picked one is ringed 2 in t1, 3 off the dot, on bg.
-// fo-mobile pads the other rings 5 with no border; a transparent 2 border on 3 keeps the same 38.
 component ColorDot
   props
     swatch: SwatchView
@@ -136,7 +125,6 @@ component BotAllowedSheet
     toast = ""
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
-  // fo-mobile closes the sheet once its last site is revoked.
   task closeEmpty when p.loaded and p.sites.length == 0
     after(1, leave)
   action leave
@@ -144,8 +132,6 @@ component BotAllowedSheet
   action reload
     refresh p
   view
-    // fo-mobile BotAllowedSheet in its iOS Sheet (sheetOptions: fit to contents, a grabber, no close button; a swipe
-    // closes it): 12 + the 5-point grabber + the 8 gap above a left title, the list capped near 60% of the screen.
     column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" gap=8 testId="allowed-sheet"
       text (p.loaded ? `허용한 사이트 ${p.sites.length}` : "허용한 사이트") role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
       text keepWords("Bot이 묻지 않고 읽는 사이트예요.") class=b2 color="push.t2"
@@ -242,8 +228,6 @@ component BotSchedulesSheet
   task dismiss when toast != "" key=toastSeq
     after(2500, hideToast)
   view
-    // fo-mobile BotSchedulesSheet and ScheduleForm in the same iOS Sheet as the allowed sites: no close button, a left
-    // title, 새로 예약하기 as the sheet's action, and in the form 닫기 and 예약하기 side by side.
     column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" gap=8 testId="schedules-sheet"
       if adding
         text "새로 예약하기" role="heading" aria-level=2 class=h3 padding-top=4 testId="schedules-title"
@@ -253,7 +237,6 @@ component BotSchedulesSheet
             text "할 일" class=c1 font-weight=700 color="push.t3"
             row flex-wrap="wrap" gap=8
               for t in ["새 공고 3개 찾아 줘", "북마크한 공고 중 마감 임박한 공고 정리해 줘", "지원 현황 정리해 줘"] key=t
-                // fo-mobile Chip: 34 high, 14 from the sides, 14 600 words; t1 fill with bg words when picked.
                 button appearance="none" color=(prompt == t ? "push.bg" : "push.t1") text-align="left" press=preset(t) aria-pressed=(prompt == t) min-height=34 max-width="100%" padding="0 14px" border-radius=17 background-color=(prompt == t ? "push.t1" : "push.fill") display="flex" align-items="center" testId=`preset-${t}`
                   text t class=c1 font-size="0.875rem" font-weight=600 letter-spacing=-0.32 white-space="nowrap" text-overflow="ellipsis"
             input value=prompt input=setPrompt placeholder="예: 새 공고 3개 찾아 줘" aria-label="할 일" maxlength=500 testId="schedule-prompt" padding="12px" border-radius=12 background-color="push.fill"
@@ -280,7 +263,6 @@ component BotSchedulesSheet
             button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="schedules-retry"
               text "다시 시도" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
         else if not sched.loaded
-          // fo-mobile SkeletonRows: two rows of a 70% and a 35% bone, 12 apart vertically, 20 from the sides.
           column role="progressbar" aria-label="불러오는 중" testId="schedules-loading"
             for i in [0, 1] key=`${i}`
               column gap=8 padding="12px 20px"

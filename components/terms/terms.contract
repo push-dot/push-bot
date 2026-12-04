@@ -28,9 +28,6 @@ shape TermsText
   intro: TermsBlock[]
   articles: TermsArticle[]
 
-// kind: termsOfService | privacyConsent | marketingConsent | privacyPolicy. Shipped text from push-fe (`bun run xtask sync legal`).
-// fo-mobile TermsViewScreen: a round glass back button, the title and text in one scroll, and a fixed 동의하기 bar
-// when the document is one of the three agreements (canAgree); the privacy policy has none.
 component TermsDocument
   props
     kind: string
@@ -44,15 +41,12 @@ component TermsDocument
           image "symbol:back" font-size=22
       scroll flex=1 min-height=0
         TermsBody(kind=kind, bottom=(canAgree ? 120 : 24))
-      // fo-mobile CtaBar on iOS: it floats over the text, solid bg for the lower 72% and fading out above.
       if canAgree
         column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px"
           column position="absolute" inset=0 background-color="push.bg" mask-image="linear-gradient(to top, black 72%, transparent)" aria-hidden=true
           button press=agree appearance="none" position="relative" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="terms-agree"
             text "동의하기" class=button color="push.onFill"
 
-// fo-mobile LegalDocument: title and effective line, loose intro blocks, then articles (h3 heading + blocks), 24 apart.
-// The login terms screen and the 나 tab's legal screen share it.
 component TermsBody
   props
     kind: string

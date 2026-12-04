@@ -41,7 +41,6 @@ component ApplicationsHome
   derive refreshing = loaded and pending(view)
   action reload
     epoch = epoch + 1
-  // Coming back from another tab reads the list again; the first showing is still loading when this runs, so it does not read twice.
   task showRefresh when active key=active
     after(1, comeBack)
   action comeBack
@@ -51,8 +50,6 @@ component ApplicationsHome
     if loaded and view.hasMore and not paging
       moreKey = epoch
       send more = moreApplications(epoch)
-  // A posting opens in the Push app, then on the web. An application made from a pasted or imported job has no posting:
-  // its original link (the list's sourceUrl) opens in the browser (fo-mobile's 원문 link), and without one the row is disabled like fo-mobile's Row without onPress.
   action openPosting(appUrl: string, web: string, sourceUrl: string)
     if appUrl != ""
       webUrl = web
@@ -84,7 +81,6 @@ component ApplicationsHome
                 column width="60%" height=16 background-color="push.fill" class=radiusXs
                 column width="40%" height=12 background-color="push.fill" class=radiusXs
       else if view.rows.length == 0
-        // fo-mobile StatusNote, anchored: b1 t2, 40 at the sides, and a secondary pill button.
         EmptyArea(areaId="applications-empty-area", testId="applications-empty")
           column align-items="center" gap=8 padding="0 40px"
             text "아직 지원한 공고가 없어요." class=b1 color="push.t2" text-align="center"
@@ -97,7 +93,6 @@ component ApplicationsHome
             text countText(view.total) class=c1 color="push.t3" font-weight=600 testId="applications-count"
           for r in view.rows key=r.id
             button press=openPosting(r.appUrl, r.webUrl, r.sourceUrl) disabled=(r.appUrl == "" and r.sourceUrl == "") aria-label=r.label testId=`application-${r.id}` display="flex" flex-direction="row" align-items="center" gap=14 padding="14px 20px" border-radius=6
-              // fo-mobile Logo: LOGO_RADIUS[48] is 15.
               column width=48 height=48 align-items="center" justify-content="center" background-color=r.brand border-radius=15
                 text r.initial class=h3 font-weight=800 color="push.onFill"
               column flex=1 min-width=0 align-items="flex-start"

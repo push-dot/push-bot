@@ -15,7 +15,6 @@ shape MeMemories
   loaded: bool
   items: MeMemory[]
 
-// Memories the Bot kept: tap one to fix or delete it, or clear them all (fo-mobile MemoriesPage).
 component MeMemoriesScreen
   props
     back: action

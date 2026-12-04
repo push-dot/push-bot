@@ -3,9 +3,6 @@ use A2uiLevel1 from "./levels.contract"
 use A2uiUnsupportedView from "./basic.contract"
 use radiusLg from "../../theme/tokens.contract"
 
-// The root renderer the chat draws one A2UI surface with. See components/a2ui/README.md.
-// It holds nothing: `view` is domain/a2ui's view model, which the owner builds from the surface's messages and
-// the writes it keeps. A pick or a typed value goes back through `edit`, an answer through `answered`.
 component A2uiSurface
   props
     view: A2uiView

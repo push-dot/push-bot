@@ -1,8 +1,6 @@
 use h3, b2, c1, radiusButtonIos from "../../theme/tokens.contract"
 use DocReply from "./doc-viewer.contract"
 
-// 지원용 프로필로 만들까요? (fo-mobile docs/[id]/to-profile): one sheet for the doc viewer and the chat's convert card.
-// The new profile opens in the doc viewer, in the same slot the sheet had.
 component DocToProfileSheet
   props
     id: string
@@ -15,7 +13,6 @@ component DocToProfileSheet
       send made = convertDoc(id)
   action afterMake
     if match made { case some(r) => r.ok, case none => false }
-      // The job id rides along so the new profile shows 만드는 중 until its body is read (a pdf or a docx is read in the background).
       openInTab(match made { case some(r) => r.jobId == "" ? `/materials/view/document/${r.id}` : `/materials/view/document/${r.id}?jobId=${r.jobId}`, case none => "" })
   view
     column flex=1 min-height=0 padding="16px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="doc-to-profile-sheet"

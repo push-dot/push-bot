@@ -2,8 +2,6 @@ use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../theme/tokens.cont
 use MaterialsList, MaterialsView from "../../components/materials-list.contract"
 use Uploaded from "../../components/files/shapes.contract"
 
-// The materials tab's first screen: header, kind tabs, search, and the list.
-// `active` is true while this screen is the one showing, so coming back from a sheet reloads the list.
 shape Reply
   ok: bool
   error: string
@@ -17,7 +15,6 @@ component MaterialsHome
     open: action
   state tab = "all"
   state q = ""
-  // What the field shows; the list reads it 300 ms after the last key, as the Bot search does, not once per key.
   state text = ""
   state epoch = 1
   state webUrl = ""
@@ -36,18 +33,15 @@ component MaterialsHome
   mutation restored as shape Reply then afterRestore
   mutation uploaded as shape Uploaded then afterUpload
   state uploading = ""
-  // Files picked while another uploads wait in the order picked and go up one after another (fo-mobile starts every picked file; none is dropped).
   state waiting: Picked[] = []
   state alertTitle = ""
   state alertBody = ""
-  // A list is current only when it answers the tab and search on screen; a failed read keeps the last list.
   derive loaded = lib.state != ""
   derive fresh = loaded and lib.tab == tab and lib.q == q
   derive fault = failed(lib) and not fresh
   derive notice = failed(lib) and fresh
   derive moreFailed = moreKey == `${tab}|${q}|${epoch}` and match more { case some(r) => not r.ok, case none => false }
   derive removeError = match removed { case some(r) => r.error, case none => "" }
-  // `active` is true while the list is the screen showing, so coming back from a sheet (a link added) reloads it.
 
   task reload when active key=active
     after(1, reload)
@@ -69,7 +63,6 @@ component MaterialsHome
       send more = moreMaterials(tab, q, epoch)
   action retry
     epoch = epoch + 1
-  // Coming back from a sheet or another tab reads the list again. The first showing is still loading when this runs, so it does not read twice.
   action reload
     if loaded
       epoch = epoch + 1
@@ -81,16 +74,13 @@ component MaterialsHome
     else if lib.action == "browse"
       webUrl = lib.webUrl
       openURL(lib.appUrl, "opener")
-  // 서류 올리기 (fo-mobile useMaterialAdd → showImportMenu): 서류 가져오기 offers a file or a Bot chat that makes one.
   action askImport
     showModal("import-menu")
   action pickDoc
     showPicker("material-input")
-  // 파일에서 고르기 (fo-mobile pickResume, useUpload): one PDF or Word file into `POST sources`, then the list again.
   action pickedDoc(files: Picked[])
     match files.at(0)
       case some(f)
-        // Behind anything already waiting too: a file picked between one upload's answer and the next one's start must not pass the queue.
         if pending(uploaded) or waiting.length > 0
           waiting = waiting.concat([f])
           toast = "올리는 중"
@@ -111,7 +101,6 @@ component MaterialsHome
           showModal("upload-alert")
       case none
         epoch = epoch + 1
-  // The next waiting file goes up once the one before it has answered (a mutation's own answer cannot send it again).
   task upNext when waiting.length > 0 and not pending(uploaded) key=waiting.length
     after(1, startWaiting)
   action startWaiting
@@ -147,7 +136,6 @@ component MaterialsHome
   action undo
     send restored = restoreMaterial(undoKind, undoId)
     toast = ""
-  // A restore that failed says so; the list is read again either way.
   action afterRestore
     match restored
       case some(r)
@@ -163,7 +151,6 @@ component MaterialsHome
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       header display="flex" align-items="center" padding="8px 16px"
-        // fo-mobile MaterialsModal's head: the title (the tab's name, 자료함) centred between two 44 circles; a tab has no close, so the left one is empty.
         column width=44 height=44 aria-hidden=true
         text "자료함" role="heading" aria-level=2 flex=1 text-align="center" testId="title-materials" class=h3
         button popovertarget="add-menu" aria-label="자료 추가" testId="add-material" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
@@ -175,7 +162,6 @@ component MaterialsHome
             background-color=(tab == t ? "push.paper" : "transparent")
             text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel color=(tab == t ? "push.t1" : "push.t3") text-align="center"
       MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
-      // The search dock sits under the list, as fo-mobile's glass field does.
       // exact-accept lower-list-beside-fixed
       row align-items="center" gap=8 margin="8px 16px 12px" padding="0 6px 0 16px" height=44 backgroundMaterial="thin" border-radius=22 box-shadow="push.shadow.glass"
         image "symbol:search"

@@ -1,5 +1,4 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
-// The 나 screens over the real data layer: push-be is answered with answer fetch, so a slow or failed read is the app's own.
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"userId": "u1", "displayName": "김푸시", "avatarUrl": null, "headline": "백엔드 개발자", "tenureYears": 3, "intro": "", "careers": [{"company": "푸시", "role": "개발자", "startedOn": "2020-03-01", "endedOn": null, "description": ""}], "skills": ["Go"]}} after 300
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method GET with 200 {"data": {"notifyDeadline": false, "notifyOffer": false, "notifyComment": false, "notifyAiDone": false, "defaultTone": "as_is", "aiAccessMode": "AUTO"}}

@@ -1,9 +1,6 @@
 use A2uiJob from "./shapes.contract"
 use radiusMd from "../../theme/tokens.contract"
 
-// PushJobCard as PushJobCardView draws it: a 169px card, the posting photo (or the brand
-// placeholder with the initial) with a bookmark chip, company, title, meta. A tap opens the posting.
-// The chip sits on the photo, so it keeps its light look (white, near-black icon) in both schemes.
 component A2uiPushJobCard
   props
     id: string
@@ -15,7 +12,6 @@ component A2uiPushJobCard
         if job.imageUrl != ""
           image job.imageUrl width=169 height=115 object-fit="cover" aria-hidden=true
         else
-          // fo-mobile's placeholder: ac fading to 55% from top left to bottom right, the initial over it.
           column width=169 height=115 position="relative" align-items="center" justify-content="center"
             column position="absolute" inset=0 background-color="push.ac" mask-image="linear-gradient(to bottom right, #000, rgba(0,0,0,0.55))" aria-hidden=true
             text job.initial font-size=44 font-weight=800 color="push.onFill" opacity=0.92

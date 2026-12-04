@@ -1,7 +1,6 @@
 use MePage from "./parts.contract"
 use TermsBody from "../../components/terms/terms.contract"
 
-// 약관 및 정책 (fo-mobile LegalScreen): the two documents behind a segmented control, one screen, under the same centred header as the other 나 routes.
 component MeLegalScreen
   props
     section: string
