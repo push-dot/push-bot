@@ -4,9 +4,13 @@ component EmptyArea
     testId: string
   slot
   state top = -1
-  action fit(w: number, h: number)
+  action measure
     let g = frame(areaId)
     top = g.unavailable ? 0 : (276 - g.y > 0 ? 276 - g.y : 0)
+  action fit(w: number, h: number)
+    measure()
+  task settle when true
+    after(150, measure)
   view
     column id=areaId resize=fit flex=1 display="flex" flex-direction="column" padding-top=(top < 0 ? 0 : top) opacity=(top < 0 ? 0 : 1) testId=testId
       children
