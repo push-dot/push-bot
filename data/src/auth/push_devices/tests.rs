@@ -5,7 +5,7 @@ use exact_runner::{Outcome, Request};
 use serde_json::{json, Value};
 
 use super::*;
-use crate::auth::world::{signed_in, Lane, World};
+use crate::infra::world::{signed_in, Lane, World};
 use crate::testing::reply;
 
 fn apple(token: &str) -> Value {
@@ -41,7 +41,7 @@ fn gate() -> (Rc<Cell<bool>>, Rc<Cell<bool>>) {
 }
 
 fn register(world: &mut World, subscription: Value) -> u64 {
-    let flow = Register::new(&mut world.auth, subscription);
+    let flow = Register::new(&mut world.app.auth, subscription);
     world.spawn(flow)
 }
 
@@ -188,7 +188,7 @@ fn an_account_delete_during_the_expo_exchange_posts_no_row_and_keeps_no_token() 
     w.expo = Box::new(move |_| gate.get().then(|| Ok(AA.to_string())));
     let reg = register(&mut w, apple("aa"));
     w.settle();
-    w.auth.push.forget(&mut w.store);
+    w.app.auth.push.forget(&mut w.store);
     open.set(true);
     w.settle();
     assert_eq!(registered(&mut w, reg), Ok(String::new()));
@@ -203,7 +203,7 @@ fn an_account_delete_while_the_device_post_is_out_keeps_no_token_for_the_next_ac
     let mut w = world(None, move |r| (r.method != "POST" || gate.get()).then(|| answer(r)));
     let reg = register(&mut w, apple("aa"));
     w.settle();
-    w.auth.push.forget(&mut w.store);
+    w.app.auth.push.forget(&mut w.store);
     open.set(true);
     w.settle();
     assert_eq!(registered(&mut w, reg), Ok(String::new()));
@@ -271,7 +271,7 @@ fn on_the_ordered_lane_waits_are_parked_beside_it_so_queued_registrations_and_a_
         assert_eq!(registered(&mut w, reg), Ok(format!("ExponentPushToken[{token}]")));
     }
     assert_eq!(released(&mut w, rel), Some("ExponentPushToken[cc]".into()));
-    assert_eq!(w.auth.push.queued(), 0);
+    assert_eq!(w.app.auth.push.queued(), 0);
 }
 
 #[test]
@@ -293,7 +293,7 @@ fn an_abandoned_registration_leaves_the_queue_so_the_next_one_runs() {
     let next = register(&mut w, apple("bb"));
     w.settle();
     assert_eq!(registered(&mut w, next), Ok("ExponentPushToken[bb]".into()));
-    assert_eq!(w.auth.push.queued(), 0);
+    assert_eq!(w.app.auth.push.queued(), 0);
 }
 
 #[test]
@@ -305,7 +305,7 @@ fn a_sign_out_drops_the_registrations_queued_under_the_sign_in_it_ends() {
     let rel = w.spawn(Release::default());
     w.advance(5_000.0);
     assert_eq!(released(&mut w, rel), None);
-    assert_eq!(w.auth.push.queued(), 0);
+    assert_eq!(w.app.auth.push.queued(), 0);
     let next = register(&mut w, apple("bb"));
     w.settle();
     assert_eq!(registered(&mut w, next), Ok("ExponentPushToken[bb]".into()));

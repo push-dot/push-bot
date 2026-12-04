@@ -1,6 +1,7 @@
 use exact_runner::Response;
 use serde_json::Value;
 
+use crate::app::App;
 use crate::domain::access::Access;
 use crate::domain::errors::ApiFailure;
 use crate::infra::http::{Method, Options};
@@ -42,6 +43,7 @@ pub enum Reply {
     Registered(Result<String, ApiFailure>),
     Released(Option<String>),
     Granted(Result<Option<Value>, ApiFailure>),
+    Answer(Result<exact_runner::Value, ApiFailure>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -51,9 +53,9 @@ pub enum Next {
 }
 
 pub trait Flow {
-    fn step(&mut self, auth: &mut super::Auth, store: &mut exact_runner::Store, now: f64, got: Got) -> Next;
+    fn step(&mut self, app: &mut App, store: &mut exact_runner::Store, now: f64, got: Got) -> Next;
 
-    fn cancel(&mut self, _auth: &mut super::Auth) {}
+    fn cancel(&mut self, _app: &mut App) {}
 }
 
 pub fn api(method: Method, path: impl Into<String>, body: Option<Value>) -> Next {
