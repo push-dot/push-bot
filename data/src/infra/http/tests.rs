@@ -300,3 +300,13 @@ fn an_empty_token_is_signed_out_so_it_sends_no_authorization_and_a_401_is_not_re
     assert_eq!(header(&sent[0], "Authorization"), None);
     assert_eq!((result.unwrap_err().status, sent.len()), (401, 1));
 }
+
+#[test]
+fn a_request_key_is_a_uuid_v4_that_differs_per_draw_and_per_sign_in() {
+    let s = crate::testing::store(&[("session", "one")]);
+    let other = crate::testing::store(&[("session", "two")]);
+    let first = request_key(&s, 1);
+    assert_eq!((first.len(), &first[14..15]), (36, "4"));
+    assert_ne!(first, request_key(&s, 2));
+    assert_ne!(first, request_key(&other, 1));
+}

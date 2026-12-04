@@ -62,7 +62,7 @@ fn boot() -> Runner<Probe> {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/time/app.contract");
     let plan = contract::compile_path(&file).expect("the fixture compiles");
     let probe = Probe {
-        app: App::new("https://api.test/api/v1", String::new),
+        app: App::new("https://api.test/api/v1", |_| String::new(), Default::default()),
         native: Native::default(),
         reads: 0,
     };
