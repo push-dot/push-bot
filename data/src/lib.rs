@@ -42,6 +42,7 @@ pub const PREVIEW_SOURCES: &[&str] = &[
     "pushRegister",
     "setTimeOffset",
     "bots",
+    "botSwatches",
     "botSearch",
     "botNotifications",
     "patchBot",

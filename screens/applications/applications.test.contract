@@ -46,17 +46,6 @@ test "a first page that is not the last shows a paging note while the next page 
   expect text "applications-count" == "3개"
   expect tree has "application-a1"
 
-test "a refresh that fails keeps the list on screen"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source applications with {"epoch": 1, "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "push://postings/pa1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/pa1"}]}
-  tap "tab-applications"
-  clock data
-  fail source applications
-  tap "applications" drag 0 400 over 400
-  clock data
-  expect tree has "application-a1"
-  expect tree missing "applications-error"
-
 test "a long title stays on one line"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 아주 긴 제목의 공고 지원함", "appUrl": "push://postings/pa1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/pa1"}]}

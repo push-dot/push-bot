@@ -1,8 +1,9 @@
-// A Bot write shows before its reply the way fo-mobile's optimistic hooks do (src/features/bots/api/hooks.ts), and a refusal
-// puts the server's Bot back with fo-mobile's toast. These go through the real data layer: a fetch answer lands at
-// `clock data`, so `clock settle` is the moment between the send and its reply.
+// A Bot write's reply and the server's state after it, the way fo-mobile's optimistic hooks end (src/features/bots/api/hooks.ts),
+// and a refusal puts the server's Bot back with fo-mobile's toast. A native host lands a write's reply and the read its
+// `refreshes` asks within the tap, so the server's state after each write is armed before it. The moment before the reply
+// is in optimistic-before-reply.test.contract, which only the web can hold.
 
-test "mute shows on the home before the reply and stays once the server has it"
+test "a mute shows on the home once the server has it"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
@@ -11,16 +12,13 @@ test "mute shows on the home before the reply and stays once the server has it"
   tap "bot-b1" contextmenu
   clock settle
   expect text "menu-mute" == "알림 끄기"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": true, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   tap "menu-mute"
   clock settle
   tap "bot-b1" contextmenu
   clock settle
   expect text "menu-mute" == "알림 켜기"
-  type "row-menu" key "Escape"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": true, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   clock data
-  clock settle
-  tap "bot-b1" contextmenu
   clock settle
   expect text "menu-mute" == "알림 켜기"
   expect tree missing "toast"
@@ -65,7 +63,7 @@ test "a mute while offline goes back and says the connection is down"
   clock settle
   expect text "menu-mute" == "알림 끄기"
 
-test "a refused delete brings the row back with a toast; a deleted one stays gone"
+test "a refused delete brings the row back with a toast; a deleted one is gone"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
@@ -86,16 +84,16 @@ test "a refused delete brings the row back with a toast; a deleted one stays gon
   clock settle
   tap "menu-delete"
   clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   tap "delete-confirm"
   clock settle
   expect tree missing "bot-b1"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   clock data
   clock settle
   expect tree missing "bot-b1"
   expect tree has "bot-b2"
 
-test "mark read clears the dot, and a refusal brings it back without a message"
+test "mark read clears the dot once the server has it, and a refusal brings it back without a message"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": true, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
@@ -104,10 +102,10 @@ test "mark read clears the dot, and a refusal brings it back without a message"
   expect tree has "hero-dot"
   tap "hero" contextmenu
   clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   tap "menu-read"
   clock settle
   expect tree missing "hero-dot"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   clock data
   clock settle
   expect tree missing "hero-dot"
@@ -167,7 +165,7 @@ test "a refused color keeps the sheet and says why; an applied one closes it"
   clock settle
   expect tree missing "color-title"
 
-test "revoking a site takes it away, and a refusal brings it back with a toast"
+test "a revoked site is gone once the server has it, and a refusal brings it back with a toast"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
@@ -183,11 +181,11 @@ test "revoking a site takes it away, and a refusal brings it back with a toast"
   clock settle
   expect tree has "site-s1"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/site-grants" with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null, "posting": {"id": "p1", "title": "서버 개발자", "deadline": "2026-12-25", "closed": false}, "fit": null, "allowedSites": [{"id": "s2", "host": "toss.im/careers", "allowedAt": "2026-12-02T00:00:00Z", "kind": "company"}]}}
   tap "revoke-s1"
   clock settle
   expect tree missing "site-s1"
   expect tree has "site-s2"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null, "posting": {"id": "p1", "title": "서버 개발자", "deadline": "2026-12-25", "closed": false}, "fit": null, "allowedSites": [{"id": "s2", "host": "toss.im/careers", "allowedAt": "2026-12-02T00:00:00Z", "kind": "company"}]}}
   clock data
   clock settle
   expect tree missing "site-s1"
@@ -198,7 +196,7 @@ test "revoking a site takes it away, and a refusal brings it back with a toast"
   expect tree has "site-s2"
   expect text "toast" == "처리하지 못했어요"
 
-test "a deleted schedule goes at once and a refusal puts it back and says why"
+test "a deleted schedule is gone once the server has it, and a refusal puts it back and says why"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
@@ -216,11 +214,11 @@ test "a deleted schedule goes at once and a refusal puts it back and says why"
   // The sheet slides in over 400 ms; the delete button is off screen until it lands.
   clock +400
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules/sc2" with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": [{"id": "sc1", "botId": "b1", "prompt": "새 공고 3개 찾아 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}]}
   tap "schedule-delete-sc2"
   clock settle
   expect tree missing "schedule-sc2"
   expect tree has "schedule-sc1"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": [{"id": "sc1", "botId": "b1", "prompt": "새 공고 3개 찾아 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}]}
   clock data
   clock settle
   expect tree missing "schedule-sc2"
@@ -232,3 +230,31 @@ test "a deleted schedule goes at once and a refusal puts it back and says why"
   clock settle
   expect tree has "schedule-sc1"
   expect text "toast" == "삭제하지 못했어요. 잠시 뒤에 다시 해 주세요."
+
+test "a write whose re-read fails keeps the list and the write, as fo-mobile does"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": true, "revision": 2, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}}
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  tap "bot-b1" contextmenu
+  clock settle
+  tap "menu-mute"
+  clock data
+  clock settle
+  expect tree missing "home-error"
+  tap "bot-b1" contextmenu
+  clock settle
+  expect text "menu-mute" == "알림 켜기"
+
+test "the new Bot form keeps its colors when a later list read fails"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  tap "new-bot"
+  clock data
+  clock settle
+  expect tree has "swatch-violet"

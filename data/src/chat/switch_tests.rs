@@ -15,12 +15,21 @@ fn by_account(rest: impl Fn(&Request) -> Outcome + 'static) -> impl Fn(&Request)
     move |r| {
         let next = r.headers.iter().any(|(k, v)| k == "Authorization" && v == "Bearer next");
         match next {
-            true if r.url.contains("/transcript") => page(vec![turn("n1", "다음 계정", "네", 1.0)], None, Json::Null),
+            true if r.url.contains("/transcript") => page(vec![turn("n1", "다음 계정", "네", 1.0)], Some("c1"), Json::Null),
+            true if r.url.contains("/me/bookmarks") => list(&["p-new"]),
             true => empty(),
             false if r.url.ends_with("/auth/refresh") => reply(200, json!({ "data": { "accessToken": "renewed", "refreshToken": "r9", "expiresIn": 900 } })),
             false => rest(r),
         }
     }
+}
+
+fn list(ids: &[&str]) -> Outcome {
+    let data: Vec<Json> = ids
+        .iter()
+        .map(|id| json!({ "id": id, "company": "토스", "title": id, "location": "서울" }))
+        .collect();
+    reply(200, json!({ "data": data, "page": { "nextCursor": null, "hasMore": false } }))
 }
 
 fn begin(w: &mut World, source: &str, args: &[Value]) {
@@ -41,6 +50,17 @@ fn expire(w: &mut World) {
     w.now += 600_000.0;
 }
 
+fn next_chat(w: &mut World) -> (crate::shapes::ChatView, usize, usize, usize) {
+    let s = w.app.chat().sessions.of("b1");
+    (s.view(w.now, ""), s.older_rows().len(), s.older_pages, w.calls.len())
+}
+
+fn switch(w: &mut World) {
+    w.app.auth.sessions.clear(&mut w.store).unwrap();
+    let next = json!({ "accessToken": "next", "refreshToken": "r2", "accessExpiresAt": w.now + 600_000.0 }).to_string();
+    w.store.set("session", &next).unwrap();
+}
+
 fn late_after_switch(name: &str, rest: impl Fn(&Request) -> Outcome + 'static, prep: impl FnOnce(&mut World), late: impl FnOnce(&mut World)) {
     let mut w = world(by_account(rest));
     prep(&mut w);
@@ -50,15 +70,13 @@ fn late_after_switch(name: &str, rest: impl Fn(&Request) -> Outcome + 'static, p
     let until = w.calls.len();
     assert!(until > from, "{name}: the old account's request went out");
     w.hold = Box::new(move |c| c >= from && c < until);
-    w.app.auth.sessions.clear(&mut w.store).unwrap();
-    let next = json!({ "accessToken": "next", "refreshToken": "r2", "accessExpiresAt": w.now + 600_000.0 }).to_string();
-    w.store.set("session", &next).unwrap();
+    switch(&mut w);
     let opened = thread(&mut w, "b1", 0.0);
     assert_eq!(texts(&answered(&w, opened)), ["user:다음 계정", "bot:네"], "{name}");
-    let before = (w.app.chat().sessions.of("b1").view(w.now, ""), w.calls.len());
+    let before = next_chat(&mut w);
     w.hold = Box::new(|_| false);
     w.settle();
-    let after = (w.app.chat().sessions.of("b1").view(w.now, ""), w.calls.len());
+    let after = next_chat(&mut w);
     assert_eq!(after, before, "{name}: the late reply changed the next account's chat");
 }
 
@@ -245,4 +263,34 @@ fn an_older_page_or_quick_start_of_the_account_that_signed_out_never_lands_in_th
             begin(w, "chatQuickStart", &args);
         },
     );
+}
+
+#[test]
+fn a_quick_sheet_read_by_the_account_that_signed_out_never_replaces_the_next_accounts_sheet() {
+    let mut w = world(by_account(|r| match r.url.contains("/me/bookmarks") {
+        true => list(&["p-old"]),
+        false => empty(),
+    }));
+    w.hold = Box::new(|_| true);
+    begin(&mut w, "chatQuick", &[s("b1"), s("boost")]);
+    let held = w.calls.len();
+    w.hold = Box::new(move |c| c < held);
+    switch(&mut w);
+    let sheet: crate::shapes::QuickView = super::session_tests::ask(&mut w, "chatQuick", &[s("b1"), s("boost")]);
+    assert_eq!(sheet.items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["p-new"]);
+    w.hold = Box::new(|_| false);
+    w.settle();
+    let args = [
+        s("b1"),
+        s("boost"),
+        s("p-new"),
+        s(""),
+        s(""),
+        Value::Bool(false),
+        s("hub-profile"),
+        s(""),
+        s(""),
+    ];
+    let started: crate::shapes::DoneShapes = super::session_tests::ask(&mut w, "chatQuickStart", &args);
+    assert!(started.ok, "the next account's sheet still starts from its own postings");
 }

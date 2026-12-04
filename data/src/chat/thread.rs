@@ -2,7 +2,7 @@ use exact_runner::{Message, Outcome, Request, Store};
 use serde_json::{json, Value as Json};
 
 use super::constants::{A2UI_VERSION, A2UI_VERSION_HEADER, EVENT_STREAM, TRANSCRIPT_PAGE_SIZE, WANT_PAGES};
-use super::owned::{Owned, SessionFlow};
+use super::owned::ChatFlow;
 use super::session::{error_of, stop_copy, Outgoing, Pick};
 use super::wire::transcript;
 use crate::app::App;
@@ -153,12 +153,12 @@ pub struct Thread {
 }
 
 impl Thread {
-    pub fn new(bot: &str, step: f64) -> Owned<Thread> {
-        Owned::new(Thread {
+    pub fn new(bot: &str, step: f64) -> Thread {
+        Thread {
             bot: bot.into(),
             step,
             at: Step::Start,
-        })
+        }
     }
 
     fn done(&self, app: &mut App, now: f64) -> Next {
@@ -272,9 +272,9 @@ impl Thread {
     }
 }
 
-impl SessionFlow for Thread {
-    fn bot(&self) -> &str {
-        &self.bot
+impl ChatFlow for Thread {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
     }
 
     fn stale(&mut self, app: &mut App, now: f64) -> Next {
@@ -385,14 +385,14 @@ pub struct Stop {
 }
 
 impl Stop {
-    pub fn new(bot: &str) -> Owned<Stop> {
-        Owned::new(Stop { bot: bot.into() })
+    pub fn new(bot: &str) -> Stop {
+        Stop { bot: bot.into() }
     }
 }
 
-impl SessionFlow for Stop {
-    fn bot(&self) -> &str {
-        &self.bot
+impl ChatFlow for Stop {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
     }
 
     fn stale(&mut self, app: &mut App, now: f64) -> Next {
@@ -426,14 +426,14 @@ pub struct Clear {
 }
 
 impl Clear {
-    pub fn new(bot: &str) -> Owned<Clear> {
-        Owned::new(Clear { bot: bot.into() })
+    pub fn new(bot: &str) -> Clear {
+        Clear { bot: bot.into() }
     }
 }
 
-impl SessionFlow for Clear {
-    fn bot(&self) -> &str {
-        &self.bot
+impl ChatFlow for Clear {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
     }
 
     fn stale(&mut self, app: &mut App, now: f64) -> Next {
@@ -457,14 +457,14 @@ pub struct Grant {
 }
 
 impl Grant {
-    pub fn new(bot: &str) -> Owned<Grant> {
-        Owned::new(Grant { bot: bot.into(), saved: false })
+    pub fn new(bot: &str) -> Grant {
+        Grant { bot: bot.into(), saved: false }
     }
 }
 
-impl SessionFlow for Grant {
-    fn bot(&self) -> &str {
-        &self.bot
+impl ChatFlow for Grant {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
     }
 
     fn stale(&mut self, _app: &mut App, _now: f64) -> Next {
@@ -528,14 +528,14 @@ pub struct PageBack {
 }
 
 impl PageBack {
-    pub fn new(bot: &str, pages: f64, want: &str, paged: Paged) -> Owned<PageBack> {
-        Owned::new(PageBack {
+    pub fn new(bot: &str, pages: f64, want: &str, paged: Paged) -> PageBack {
+        PageBack {
             bot: bot.into(),
             pages: pages.max(0.0) as usize,
             want: want.into(),
             asked: None,
             paged,
-        })
+        }
     }
 
     fn found(&self, app: &mut App) -> bool {
@@ -597,9 +597,9 @@ impl PageBack {
     }
 }
 
-impl SessionFlow for PageBack {
-    fn bot(&self) -> &str {
-        &self.bot
+impl ChatFlow for PageBack {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
     }
 
     fn stale(&mut self, app: &mut App, now: f64) -> Next {

@@ -11,6 +11,9 @@ use crate::json_out::string;
 
 const FIRST_SEQ: u64 = 1000;
 
+// macOS has no pipe2, so std makes a pipe and then sets CLOEXEC: a curl spawned in that gap would inherit the write end and the body would never end.
+static SPAWN: Mutex<()> = Mutex::new(());
+
 pub const ANSWER: &str = "## 마크다운 확인\n\n**굵은 글씨**와 `인라인 코드`를 한 줄에 써요. 이 답은 초당 20번 조금씩 늘어나요.\n\n- 첫째 항목\n- 둘째 항목\n- 셋째 항목\n- 넷째 항목\n- 다섯째 항목\n\n| 항목 | 값 |\n|---|---|\n| 플랜 | PRO |\n| 크레딧 | 120 |\n\n> 인용 한 줄로 끝나요.";
 
 #[derive(Clone)]
@@ -155,42 +158,116 @@ impl Request {
     }
 }
 
-fn read_request(stream: &TcpStream) -> Option<Request> {
+const MAX_BODY: usize = 128 * 1024 * 1024;
+
+fn is_token(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+}
+
+fn has_control(text: &str, allow_tab: bool) -> bool {
+    text.bytes()
+        .any(|b| (b < 0x20 && !(allow_tab && b == b'\t')) || b == 0x7f)
+}
+
+type Reject = Option<(&'static str, &'static str)>;
+
+/// Err(None): drop the connection. Err(Some): answer with that status and text.
+fn read_request(stream: &TcpStream) -> Result<Request, Reject> {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
-    reader.read_line(&mut line).ok()?;
+    reader.read_line(&mut line).map_err(|_| None)?;
     let mut parts = line.split_whitespace();
-    let (method, target) = (parts.next()?.to_string(), parts.next()?.to_string());
+    let (Some(method), Some(target)) = (parts.next(), parts.next()) else {
+        return Err(None);
+    };
+    let (method, target) = (method.to_string(), target.to_string());
     let mut headers = Vec::new();
     loop {
         let mut header = String::new();
-        reader.read_line(&mut header).ok()?;
+        reader.read_line(&mut header).map_err(|_| None)?;
         let header = header.trim_end();
         if header.is_empty() {
             break;
         }
-        let (k, v) = header.split_once(':')?;
-        headers.push((k.trim().to_string(), v.trim().to_string()));
+        let (k, v) = header.split_once(':').ok_or(None)?;
+        let (k, v) = (k.trim().to_string(), v.trim().to_string());
+        if !is_token(&k) || has_control(&v, true) {
+            return Err(Some(("400 Bad Request", "bad header\n")));
+        }
+        headers.push((k, v));
     }
-    let length = headers
-        .iter()
-        .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
-        .and_then(|(_, v)| v.parse::<usize>().ok())
-        .unwrap_or(0);
-    let mut body = vec![0; length];
-    reader.read_exact(&mut body).ok()?;
     let (path, query) = target
         .split_once('?')
         .map_or((target.clone(), String::new()), |(p, q)| {
             (p.to_string(), q.to_string())
         });
-    Some(Request {
+    if !path.starts_with('/') || has_control(&path, false) || has_control(&query, false) {
+        return Err(Some(("400 Bad Request", "bad path\n")));
+    }
+    let lengths: Vec<&str> = headers
+        .iter()
+        .filter(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+        .map(|(_, v)| v.as_str())
+        .collect();
+    let bad_length = Err(Some(("400 Bad Request", "bad Content-Length\n")));
+    if lengths.windows(2).any(|w| w[0] != w[1]) {
+        return bad_length;
+    }
+    let length = match lengths.first() {
+        None => 0,
+        Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => {
+            match v.parse::<usize>() {
+                Ok(n) => n,
+                Err(_) => return bad_length,
+            }
+        }
+        Some(_) => return bad_length,
+    };
+    if length > MAX_BODY {
+        return Err(Some((
+            "413 Payload Too Large",
+            "the body is over 128 MiB\n",
+        )));
+    }
+    let expects = headers
+        .iter()
+        .any(|(k, v)| k.eq_ignore_ascii_case("expect") && v.eq_ignore_ascii_case("100-continue"));
+    if length > 0 && expects {
+        let mut writer = stream;
+        let _ = writer.write_all(b"HTTP/1.1 100 Continue\r\n\r\n");
+    }
+    let mut body = Vec::new();
+    reader
+        .take(length as u64)
+        .read_to_end(&mut body)
+        .map_err(|_| None)?;
+    if body.len() != length {
+        return Err(None);
+    }
+    Ok(Request {
         method,
         path,
         query,
         headers,
         body,
     })
+}
+
+/// Answer and close, but first read what the client is still sending: closing on unread data resets the connection and the client never sees the status.
+fn reject(stream: &mut TcpStream, status: &str, text: &str) {
+    respond(stream, status, "text/plain", text);
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let (mut total, mut buf) = (0usize, [0u8; 65536]);
+    while let Ok(n) = stream.read(&mut buf) {
+        total += n;
+        if n == 0 || total > 256 * 1024 * 1024 {
+            break;
+        }
+    }
 }
 
 fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &str) {
@@ -272,12 +349,14 @@ pub fn curl_args(request: &Request) -> Vec<String> {
     if request.method == "HEAD" {
         args.push("-I".into());
     }
+    if !request.body.is_empty() {
+        args.extend(["--data-binary".into(), "@/dev/fd/2".into()]);
+    }
     args
 }
 
-/// The curl config read from stdin: the url, the method, every forwarded header and the body, so no argument and no file holds them.
-/// shortcut: a body with a NUL or bytes that are not UTF-8 is refused, switch to a body pipe when a binary body is needed.
-pub fn curl_config(request: &Request, upstream: &str) -> Result<String, String> {
+/// The curl config read from stdin: the url, the method and every forwarded header, so no argument and no file holds them.
+pub fn curl_config(request: &Request, upstream: &str) -> String {
     let query = if request.query.is_empty() {
         String::new()
     } else {
@@ -295,38 +374,53 @@ pub fn curl_config(request: &Request, upstream: &str) -> Result<String, String> 
             .iter()
             .map(|h| format!("header = {}", quoted(h))),
     );
-    if !request.body.is_empty() {
-        let body = std::str::from_utf8(&request.body)
-            .map_err(|_| "the request body is not UTF-8".to_string())?;
-        if body.contains('\0') {
-            return Err("the request body has a NUL".into());
-        }
-        lines.push(format!("data-raw = {}", quoted(body)));
+    lines.join("\n") + "\n"
+}
+
+/// What a curl that gave no HTTP response says by its exit code (curl's own list, the ones a gate run meets).
+pub fn curl_failure(code: Option<i32>) -> String {
+    let reason = match code {
+        Some(3) => "the URL is malformed",
+        Some(6) => "could not resolve the host",
+        Some(7) => "could not connect to the upstream",
+        Some(18 | 56) => "the connection broke while receiving",
+        Some(28) => "the upstream timed out",
+        Some(35 | 60) => "the TLS handshake failed",
+        Some(52) => "the upstream sent an empty reply",
+        Some(0) => "curl exited 0 without an HTTP response",
+        Some(_) => "curl failed",
+        None => "curl was stopped by a signal",
+    };
+    match code {
+        Some(code) => format!("curl exit {code}: {reason}"),
+        None => format!("curl exit signal: {reason}"),
     }
-    Ok(lines.join("\n") + "\n")
 }
 
 fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String {
-    let setup = match curl_config(request, &config.upstream) {
-        Ok(setup) => setup,
-        Err(message) => {
+    let setup = curl_config(request, &config.upstream);
+    let mut curl = Command::new("curl");
+    curl.args(curl_args(request));
+    // The body travels on a pipe that curl sees as fd 2 (`--data-binary @/dev/fd/2`): bytes as they are, no file, no argument.
+    let spawn_guard = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
+    let (body_reader, body_writer) = match (!request.body.is_empty()).then(std::io::pipe) {
+        Some(Ok((reader, writer))) => (Some(reader), Some(writer)),
+        Some(Err(_)) => {
             respond(
                 stream,
                 "502 Bad Gateway",
                 "text/plain",
-                &format!("{message}\n"),
+                "no pipe for the body\n",
             );
             return "502".into();
         }
+        None => (None, None),
     };
-    let mut curl = Command::new("curl");
-    curl.args(curl_args(request));
-    let Ok(mut child) = curl
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
+    curl.stderr(body_reader.map_or_else(Stdio::null, Stdio::from));
+    let spawned = curl.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn();
+    drop(curl);
+    drop(spawn_guard);
+    let Ok(mut child) = spawned else {
         respond(
             stream,
             "502 Bad Gateway",
@@ -338,8 +432,14 @@ fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(setup.as_bytes());
     }
+    if let Some(mut writer) = body_writer {
+        let body = request.body.clone();
+        std::thread::spawn(move || {
+            let _ = writer.write_all(&body);
+        });
+    }
     let mut out = BufReader::new(child.stdout.take().expect("piped"));
-    let (status, headers): (String, Vec<String>) = loop {
+    let parsed: Option<(String, Vec<String>)> = loop {
         let mut head = String::new();
         let mut block = Vec::new();
         while out.read_line(&mut head).unwrap_or(0) > 0 {
@@ -353,12 +453,25 @@ fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String
         if first.starts_with("HTTP/") && first.contains(" 100") {
             continue;
         }
+        if !first.starts_with("HTTP/") {
+            break None;
+        }
         let status = first
             .splitn(2, ' ')
             .nth(1)
             .unwrap_or("502 Bad Gateway")
             .to_string();
-        break (status, block.into_iter().skip(1).collect());
+        break Some((status, block.into_iter().skip(1).collect()));
+    };
+    let Some((status, headers)) = parsed else {
+        let message = curl_failure(child.wait().ok().and_then(|s| s.code()));
+        respond(
+            stream,
+            "502 Bad Gateway",
+            "text/plain",
+            &format!("{message}\n"),
+        );
+        return "502".into();
     };
     let _ = write!(stream, "HTTP/1.1 {status}\r\n");
     for header in &headers {
@@ -391,8 +504,10 @@ fn forward(stream: &mut TcpStream, request: &Request, config: &Config) -> String
 }
 
 fn handle(mut stream: TcpStream, config: Arc<Config>, state: Arc<Mutex<State>>) {
-    let Some(request) = read_request(&stream) else {
-        return;
+    let request = match read_request(&stream) {
+        Ok(request) => request,
+        Err(Some((status, text))) => return reject(&mut stream, status, text),
+        Err(None) => return,
     };
     let auth = if request.header("authorization").is_some() {
         "bearer"
@@ -612,12 +727,12 @@ mod tests {
         let args = curl_args(&req);
         assert_eq!(args[0], "-q");
         assert!(args.contains(&"--globoff".to_string()));
-        let config = curl_config(&req, "https://up").unwrap();
+        let config = curl_config(&req, "https://up");
         assert!(config.contains("url = \"https://up/api/v1/x[1-200]?ids[]=1&a={b}\""));
     }
 
     #[test]
-    fn the_token_and_the_body_travel_in_the_stdin_config_not_in_arguments_or_files() {
+    fn the_token_travels_in_the_stdin_config_and_the_body_on_its_own_pipe() {
         let req = request(
             "POST",
             "/p",
@@ -627,31 +742,61 @@ mod tests {
                 ("Host", "h"),
                 ("Content-Type", "application/json"),
             ],
-            "@/etc/passwd \"q\"\n\\",
+            "@/etc/passwd",
         );
-        assert!(!curl_args(&req).join(" ").contains("secret"));
-        let config = curl_config(&req, "https://up").unwrap();
+        let args = curl_args(&req);
+        assert!(!args.join(" ").contains("secret") && !args.join(" ").contains("passwd"));
+        assert!(args
+            .windows(2)
+            .any(|w| w == ["--data-binary", "@/dev/fd/2"]));
+        let config = curl_config(&req, "https://up");
         assert!(config.contains("header = \"Authorization: Bearer secret\"\n"));
-        assert!(!config.contains("Host"));
+        assert!(!config.contains("Host") && !config.contains("passwd"));
         assert!(config.contains("request = \"POST\"\n"));
-        assert!(config.contains("data-raw = \"@/etc/passwd \\\"q\\\"\\n\\\\\"\n"));
     }
 
     #[test]
-    fn a_body_curl_cannot_carry_is_refused() {
-        let mut req = request("POST", "/p", "", &[], "");
-        req.body = vec![b'a', 0, b'b'];
-        assert!(curl_config(&req, "https://up").is_err());
-        req.body = vec![0xff, 0xfe];
-        assert!(curl_config(&req, "https://up").is_err());
+    fn a_request_without_a_body_asks_curl_for_none() {
+        assert!(
+            !curl_args(&request("GET", "/p", "", &[], "")).contains(&"--data-binary".to_string())
+        );
+    }
+
+    #[test]
+    fn header_names_are_tokens_and_cannot_start_a_curl_file_read() {
+        assert!(is_token("Authorization") && is_token("X-Custom_1"));
+        assert!(!is_token("@x") && !is_token("") && !is_token("a b") && !is_token("a:b"));
+        assert!(has_control("a\0b", true) && has_control("a\nb", true) && !has_control("ab", true));
     }
 
     #[test]
     fn a_head_request_asks_for_headers_only() {
         let req = request("HEAD", "/p", "", &[], "");
         assert!(curl_args(&req).contains(&"-I".to_string()));
-        assert!(!curl_config(&req, "https://up")
-            .unwrap()
-            .contains("request ="));
+        assert!(!curl_config(&req, "https://up").contains("request ="));
+    }
+
+    #[test]
+    fn a_curl_without_a_response_is_named_by_its_exit_code() {
+        assert_eq!(
+            curl_failure(Some(7)),
+            "curl exit 7: could not connect to the upstream"
+        );
+        assert_eq!(
+            curl_failure(Some(6)),
+            "curl exit 6: could not resolve the host"
+        );
+        assert_eq!(curl_failure(Some(99)), "curl exit 99: curl failed");
+        assert!(curl_failure(None).contains("signal"));
+    }
+
+    #[test]
+    fn control_bytes_other_than_a_header_tab_are_refused() {
+        assert!(
+            has_control("a\u{1}b", true)
+                && has_control("a\u{7f}", false)
+                && has_control("a\tb", false)
+        );
+        assert!(!has_control("a\tb", true) && !has_control("a b", true));
     }
 }
