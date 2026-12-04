@@ -1,0 +1,44 @@
+use BotsHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, BotSchedulesSheet, NewBot, NewBotConsent, BotNotifications from "../../features/bots/index.contract"
+
+fn ownsBots(route: string): bool = ["bots", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "botSchedules", "companies", "notifications"].includes(route)
+fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)
+fn fitsSheet(route: string): bool = ["newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)
+fn botsDetent(route: string): string = fitsSheet(route) ? "fit-content" : ""
+fn botsGrabber(route: string): string = fitsSheet(route) ? "visible" : "auto"
+
+component BotsScreens
+  props
+    route: string
+    sessionChanged: action
+    botId: string
+    postingId: string
+    color: string
+    active: bool
+    back: action
+    open: action
+    openBot: action
+    openBotClosingSheet: action
+    toPlan: action
+    toMaterials: action
+    pushState: string
+    askPush: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if route == "bots"
+        BotsHome(active=active, open=open, toMaterials=toMaterials)
+      else if route == "botProfile"
+        BotProfile(id=botId, active=active, back=back, open=open)
+      else if route == "botColor"
+        BotColorSheet(id=botId, back=back)
+      else if route == "botAllowed"
+        BotAllowedSheet(id=botId, back=back)
+      else if route == "botSchedules"
+        BotSchedulesSheet(id=botId, back=back)
+      else if route == "companies"
+        BotCompanies()
+      else if route == "newBot"
+        NewBot(back=back, openBot=openBot, upgrade=toPlan, open=open, active=active)
+      else if route == "newBotConsent"
+        NewBotConsent(postingId=postingId, color=color, back=back, openBot=openBotClosingSheet, open=open)
+      else if route == "notifications"
+        BotNotifications(open=open, pushState=pushState, askPush=askPush)

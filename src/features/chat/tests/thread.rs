@@ -1,0 +1,426 @@
+use std::sync::Arc;
+
+use serde_json::{json, Value as Json};
+
+use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
+use crate::features::chat::{
+    elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits, Mascot,
+    RowKind, ServerError, SourceLink, ToolItem, ToolState, READ_OFF_TEXT,
+};
+use crate::features::files::{upload_failure_of, UploadPurpose};
+use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
+use crate::shared::utils::text::keep_hangul_words;
+
+const AT: &str = "2026-11-25T21:00:00Z";
+
+fn frame(body: Json, seq: f64, turn: &str) -> ChatAction {
+    let mut event = body;
+    let fields = event.as_object_mut().unwrap();
+    fields.insert("seq".into(), json!(seq));
+    fields.insert("at".into(), json!(AT));
+    fields.insert("turn".into(), json!(turn));
+    ChatAction::Frame(event_of(&event).unwrap())
+}
+
+fn send(id: &str, text: &str, at: f64) -> ChatAction {
+    ChatAction::Send {
+        id: id.into(),
+        text: text.into(),
+        at,
+        chips: None,
+    }
+}
+
+fn view(s: &ChatState) -> crate::features::chat::ThreadView {
+    thread_of(s, 0.0, &Edits::new(), false)
+}
+
+fn turn(id: &str, user: (&str, &str), events: Vec<Json>, assistant: Option<TurnAssistant>) -> Turn {
+    Turn {
+        id: id.into(),
+        status: "DONE".into(),
+        created_at: AT.into(),
+        user: Some(TurnUser {
+            message_id: user.0.into(),
+            text: user.1.into(),
+            attachments: vec![],
+        }),
+        answer: None,
+        events,
+        assistant,
+    }
+}
+
+fn raw_fixture(name: &str) -> Json {
+    let path = format!("{}/features/a2ui/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn shown_card(name: &str, text: &str) -> (ChatState, Json) {
+    let f = raw_fixture(name);
+    let body = json!({ "type": "a2ui", "kind": f["kind"], "surfaceId": f["surfaceId"], "messages": f["messages"] });
+    (reduce(&reduce(&empty_chat(), &send("u1", text, 0.0)), &frame(body, 1.0, "j1")), f)
+}
+
+#[test]
+fn stored_frames_replay_into_the_same_rows_the_stream_drew_with_the_reply_sources() {
+    let s = restore_turns(
+        &[
+            turn(
+                "t2",
+                ("m2", "정리해 줘"),
+                vec![
+                    json!({ "type": "tool", "name": "read", "state": "err", "summary": "읽기", "result": { "error": "읽지 못했어요" }, "seq": 1, "at": AT }),
+                    json!({ "type": "token", "text": "정리했어요", "seq": 2, "at": AT }),
+                ],
+                Some(TurnAssistant {
+                    message_id: "a2".into(),
+                    text: "정리했어요".into(),
+                    sources: vec![Attachment {
+                        kind: "file".into(),
+                        id: "f1".into(),
+                        title: "이력서.pdf".into(),
+                    }],
+                }),
+            ),
+            turn(
+                "t1",
+                ("m1", "안녕"),
+                vec![json!({ "type": "cancelled", "resumable": false, "seq": 1, "at": AT })],
+                None,
+            ),
+        ],
+        None,
+    );
+    let rows = view(&s).rows;
+    let shown: Vec<String> = rows.iter().map(|r| format!("{:?}:{}", r.kind, r.text)).collect();
+    assert_eq!(
+        shown,
+        [
+            "User:안녕",
+            "Notice:중지했어요. 고치던 내용은 반영하지 않았어요.",
+            "User:정리해 줘",
+            "Notice:읽지 못했어요",
+            "Bot:정리했어요"
+        ]
+    );
+    assert_eq!(
+        rows.last().unwrap().sources,
+        [SourceLink {
+            key: "file-f1".into(),
+            title: keep_hangul_words("이력서"),
+            path: "/materials/file/f1".into()
+        }]
+    );
+    assert!(matches!(s.run, crate::features::chat::Run::Idle { .. }));
+}
+
+#[test]
+fn names_show_as_fo_mobile_display_name_a_file_card_without_its_extension_a_sent_message_with_its_chips() {
+    let sent = reduce(
+        &empty_chat(),
+        &ChatAction::Send {
+            id: "u1".into(),
+            text: "봐 줘".into(),
+            at: 0.0,
+            chips: Some(vec!["resume.pdf".into(), "토스 공고".into()]),
+        },
+    );
+    let file = json!({ "type": "file", "name": "이력서_토스.pdf", "mime": "application/pdf", "fileId": "f7", "documentId": null, "downloadUrl": "/a" });
+    let done = reduce(&sent, &frame(file, 1.0, "j1"));
+    let rows: Vec<(RowKind, String, String)> = view(&done).rows.into_iter().map(|r| (r.kind, r.text, r.label)).collect();
+    assert_eq!(
+        rows,
+        [
+            (RowKind::User, "봐 줘".into(), "resume, 토스 공고".into()),
+            (RowKind::File, "이력서_토스.pdf".into(), "이력서_토스".into())
+        ]
+    );
+    assert_eq!(view(&reduce(&empty_chat(), &send("u1", "봐 줘", 0.0))).rows[0].label, "");
+}
+
+#[test]
+fn a_streamed_answer_keeps_one_parsed_entry_however_many_frames_it_takes_and_the_last_frame_is_drawn() {
+    let other = reduce(
+        &reduce(&empty_chat(), &send("u0", "짧게", 0.0)),
+        &frame(json!({ "type": "token", "text": "먼저 그린 답" }), 1.0, "j0"),
+    );
+    let drawn_before = view(&other).rows.last().unwrap().blocks.clone();
+    let mut s = reduce(&empty_chat(), &send("u1", "길게 답해 줘", 0.0));
+    for seq in 1..=600 {
+        s = reduce(&s, &frame(json!({ "type": "token", "text": "경력 요건을 비교했어요. " }), f64::from(seq), "j1"));
+        view(&s);
+    }
+    assert!(Arc::ptr_eq(&view(&other).rows.last().unwrap().blocks, &drawn_before));
+    let last: String = view(&s).rows.last().unwrap().blocks[0].lines[0].parts.iter().map(|p| p.text.as_str()).collect();
+    assert_eq!(last, keep_hangul_words("경력 요건을 비교했어요. ".repeat(600).trim()));
+}
+
+#[test]
+fn a_frame_that_leaves_a_card_alone_reuses_its_drawn_view_one_that_changes_its_edits_or_the_run_draws_it_again() {
+    let (shown, f) = shown_card("choice-single", "골라 줘");
+    let card_in = |s: &ChatState, edits: &Edits| {
+        thread_of(s, 0.0, edits, false)
+            .rows
+            .into_iter()
+            .find(|r| r.kind == RowKind::Surface)
+            .unwrap()
+            .card[0]
+            .clone()
+    };
+    let first = card_in(&shown, &Edits::new());
+    let later = reduce(&shown, &frame(json!({ "type": "token", "text": "골라 주세요" }), 2.0, "j1"));
+    assert!(Arc::ptr_eq(&card_in(&later, &Edits::new()), &first));
+    let edit = ModelEdit {
+        path: "/selected".into(),
+        kind: EditKind::Json,
+        value: "{\"q\":[\"ready\"]}".into(),
+    };
+    let surface_id = f["surfaceId"].as_str().unwrap().to_string();
+    let edited = card_in(&later, &[(surface_id.clone(), vec![edit.clone()])].into());
+    assert!(!Arc::ptr_eq(&edited, &first));
+    let expected = surface_view(&ViewInput {
+        card: CardInput {
+            surface_id,
+            kind: f["kind"].as_str().unwrap().into(),
+            messages: f["messages"].to_string(),
+        },
+        edits: vec![edit],
+        interactive: false,
+        busy: true,
+        newest_result: String::new(),
+    });
+    assert_eq!(*edited, expected);
+}
+
+#[test]
+fn a_bot_bubble_is_read_without_markdown_marks_its_label_is_the_answers_plain_words() {
+    let s = reduce(
+        &reduce(&empty_chat(), &send("u1", "봐 줘", 0.0)),
+        &frame(json!({ "type": "token", "text": "**토스** 공고는 [여기](/postings/p1)에 있어요" }), 1.0, "j1"),
+    );
+    let row = view(&s).rows.pop().unwrap();
+    assert_eq!((row.kind, row.label.as_str()), (RowKind::Bot, "토스 공고는 여기에 있어요"));
+}
+
+#[test]
+fn a_cards_send_waits_while_messages_are_queued_as_fo_mobiles_run_surface_action_does() {
+    let (shown, _) = shown_card("result-save-failed", "저장해 줘");
+    let idle = reduce(&shown, &frame(json!({ "type": "done", "operation": null }), 2.0, "j1"));
+    let retry_of = |queued: bool| {
+        let row = thread_of(&idle, 0.0, &Edits::new(), queued)
+            .rows
+            .into_iter()
+            .find(|r| r.kind == RowKind::Surface)
+            .unwrap();
+        let card = row.card[0].clone();
+        card.nodes.iter().find(|n| n.node_type == "PushDocument").unwrap().document[0].actions[0]
+            .press
+            .clone()
+    };
+    assert_eq!(retry_of(false).effect.effect_type, "send");
+    assert_eq!(retry_of(true).kind, PressKind::Ignore);
+}
+
+#[test]
+fn a_reply_with_no_stored_tokens_still_shows_its_text() {
+    let reply = TurnAssistant {
+        message_id: "a1".into(),
+        text: "답".into(),
+        sources: vec![],
+    };
+    let rows = view(&restore_turns(&[turn("t1", ("m1", "안녕"), vec![], Some(reply))], None)).rows;
+    assert_eq!(rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["m1", "t1:reply"]);
+}
+
+fn running() -> ChatState {
+    reduce(&empty_chat(), &send("u1", "해 줘", 0.0))
+}
+
+fn with_frame(body: Json) -> ChatState {
+    reduce(&running(), &frame(body, 1.0, "j"))
+}
+
+fn status(text: &str, phase: &str, extra: Json) -> crate::features::chat::ThreadView {
+    let mut body = json!({ "type": "status", "text": text, "phase": phase, "since": AT });
+    body.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    view(&with_frame(body))
+}
+
+#[test]
+fn the_mascot_and_status_line_follow_the_run_phase() {
+    let v = view(&running());
+    assert_eq!((v.running, v.status.as_str(), v.mascot, v.link), (true, "생각 중", Mascot::Think, "open"));
+    let working = status("공고 읽는 중…", "working", json!({}));
+    assert_eq!((working.status.as_str(), working.mascot), ("공고 읽는 중", Mascot::Work));
+    let queued = status("대기", "queued", json!({ "ahead": 2 }));
+    assert_eq!((queued.status.as_str(), queued.mascot), ("순서를 기다리는 중 · 앞에 작업 2개", Mascot::Idle));
+    assert_eq!(
+        status("답을 기다려요", "waiting", json!({ "for": "answer", "cardId": "c1" })).mascot,
+        Mascot::Help
+    );
+    let idle = view(&empty_chat());
+    assert_eq!(
+        (idle.running, idle.status.as_str(), idle.mascot, idle.link),
+        (false, "", Mascot::Idle, "closed")
+    );
+}
+
+#[test]
+fn a_busy_queue_names_the_wait_and_a_billing_lock_says_why() {
+    assert_eq!(error_text("QUEUE_BUSY", None), "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.");
+    assert_eq!(
+        error_text("QUEUE_BUSY", Some(&json!({ "retryAfterSec": 8.2 }))),
+        "지금 요청이 많아요. 9초 뒤에 다시 보내 주세요."
+    );
+    assert_eq!(
+        error_text("QUEUE_BUSY", Some(&json!({ "retryAfterSec": 30, "reason": "BILLING_LOCKED" }))),
+        "결제 정보를 정리하고 있어요. 30초 뒤에 다시 보내 주세요."
+    );
+    assert_eq!(
+        error_text("QUEUE_BUSY", Some(&json!({ "retryAfterSec": 0 }))),
+        "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요."
+    );
+}
+
+#[test]
+fn elapsed_time_reads_in_seconds_then_minutes_and_seconds() {
+    assert_eq!(
+        [0.0, 12.0, 59.0, 60.0, 65.0, 3600.0].map(elapsed_text),
+        ["0초", "12초", "59초", "1분 0초", "1분 5초", "60분 0초"]
+    );
+}
+
+#[test]
+fn a_running_chat_reports_its_seconds_from_the_run_start_an_idle_one_none() {
+    let running = reduce(&empty_chat(), &send("u1", "해 줘", 1_000.0));
+    assert_eq!(thread_of(&running, 13_900.0, &Edits::new(), false).elapsed, 12.0);
+    assert_eq!(thread_of(&running, 500.0, &Edits::new(), false).elapsed, 0.0);
+    assert_eq!(thread_of(&empty_chat(), 5_000.0, &Edits::new(), false).elapsed, -1.0);
+}
+
+fn refused(code: &str) -> ChatState {
+    with_frame(json!({ "type": "error", "error": { "code": code, "message": "no" } }))
+}
+
+#[test]
+fn a_send_refused_for_credits_draws_no_line_and_marks_the_chat_out_of_credits() {
+    let v = view(&refused("INSUFFICIENT_CREDITS"));
+    assert_eq!(v.rows.iter().map(|r| r.kind).collect::<Vec<_>>(), [RowKind::User]);
+    assert!(v.credits_out && v.failed);
+    assert!(view(&refused("FEATURE_DISABLED")).credits_out);
+    assert!(!view(&running()).credits_out);
+}
+
+#[test]
+fn files_read_off_is_its_own_row_with_fo_mobile_words() {
+    let v = view(&refused("FILES_READ_OFF"));
+    let last = v.rows.last().unwrap();
+    assert_eq!((last.kind, last.text.as_str()), (RowKind::ReadOff, READ_OFF_TEXT));
+    assert!(v.failed);
+}
+
+#[test]
+fn a_busy_queue_or_an_upload_refusal_does_not_light_the_lamp_red_a_stop_does_not_either() {
+    assert!(!view(&refused("QUEUE_BUSY")).failed);
+    assert!(!view(&refused("UPLOAD_FAILED")).failed);
+    assert!(!view(&reduce(&running(), &ChatAction::Stopped { resumable: true })).failed);
+    assert!(status("답을 기다려요", "waiting", json!({ "for": "answer", "cardId": "c1" })).failed);
+}
+
+#[test]
+fn a_run_that_ends_on_a_card_says_what_it_waits_for_with_a_tail_that_counts_from_the_line() {
+    let done = |awaiting: &str| {
+        thread_of(
+            &with_frame(json!({ "type": "done", "operation": null, "awaiting": awaiting })),
+            9_000.0,
+            &Edits::new(),
+            false,
+        )
+    };
+    let approval = done("approval");
+    assert_eq!(
+        (approval.awaiting, approval.running, approval.status.as_str(), approval.mascot, approval.elapsed),
+        (true, false, "확인을 기다리고 있어요", Mascot::Help, 0.0)
+    );
+    assert_eq!(done("choice").status, "답을 기다리고 있어요");
+    assert!(!approval.failed);
+    let card = with_frame(json!({ "type": "a2ui", "kind": "choice", "surfaceId": "c1", "messages": [] }));
+    let card = reduce(&card, &frame(json!({ "type": "done", "operation": null, "awaiting": "choice" }), 2.0, "j"));
+    let v = view(&card);
+    assert_eq!((v.awaiting, v.answerable.as_str(), v.failed), (true, "c1", true));
+    let plain = view(&with_frame(json!({ "type": "done", "operation": null })));
+    assert_eq!((plain.awaiting, plain.status.as_str(), plain.elapsed), (false, "", -1.0));
+}
+
+#[test]
+fn a_turn_failure_counts_only_after_the_last_message() {
+    let error = ChatItem::Error {
+        id: "e".into(),
+        error: ServerError {
+            code: "X".into(),
+            message: String::new(),
+            details: None,
+        },
+    };
+    let user = |text: &str| ChatItem::User {
+        id: "u".into(),
+        text: text.into(),
+        chips: None,
+    };
+    assert!(!turn_failed(&[error, user("다시")]));
+    let tool = ChatItem::Tool(ToolItem {
+        id: "t".into(),
+        name: "r".into(),
+        action: "r".into(),
+        state: ToolState::Err,
+        target: None,
+        result: None,
+        extra: None,
+        warning: None,
+        error: Some("안 돼요".into()),
+    });
+    assert!(turn_failed(&[user("해 줘"), tool]));
+}
+
+#[test]
+fn upload_refusals_read_as_the_files_words() {
+    for (code, status, reason) in [
+        ("UPLOAD_FAILED", 500, None),
+        ("UPLOAD_REJECTED", 400, None),
+        ("UPLOAD_TOO_LARGE", 413, None),
+        ("UPLOAD_QUOTA", 413, Some("UPLOAD_QUOTA")),
+    ] {
+        let notice = upload_failure_of(status, UploadPurpose::Chat, reason);
+        assert_eq!(error_text(code, None), format!("{}. {}", notice.title, notice.body));
+    }
+}
+
+#[test]
+fn the_header_pill_is_named_as_fo_mobiles_profile_label_the_spoken_name_then_profile() {
+    use crate::shared::api::contract::{Bot, BotColor, BotDetail, BotKind};
+    let bot = |display_name: &str, kind| BotDetail {
+        bot: Bot {
+            id: "b".into(),
+            kind,
+            display_name: display_name.into(),
+            company_name: String::new(),
+            color: Some(BotColor::Teal),
+            posting_id: None,
+            notifications_muted: false,
+            revision: 0.0,
+            created_at: String::new(),
+            last_activity_at: String::new(),
+            last_message: None,
+            unread: false,
+            activity: None,
+            outcome: None,
+        },
+        posting: None,
+        fit: None,
+        material_count: None,
+        allowed_sites: None,
+    };
+    assert_eq!(header_of(&bot("모아페이", BotKind::Company)).profile_label, "모아페이 Bot 프로필 보기");
+    assert_eq!(header_of(&bot("Push Bot", BotKind::Push)).profile_label, "Push Bot 프로필 보기");
+}

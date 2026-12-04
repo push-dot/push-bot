@@ -1,0 +1,154 @@
+mod entry;
+mod push_devices;
+
+pub use entry::*;
+pub use push_devices::*;
+
+use exact_runner::failure::FailureCode;
+use exact_runner::{DataError, Store, Value};
+use serde_json::{json, Value as Json};
+
+use crate::app::flow::{PhoneReply, Reply};
+use crate::app::runtime::Start;
+use crate::app::App;
+use crate::features::auth::api::Refresher;
+use crate::features::auth::Access;
+use crate::shapes::{self, ContractValue};
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::secret::Sessions;
+
+pub const SOURCES: [&str; 8] = [
+    "access",
+    "sendCode",
+    "verifyCode",
+    "agreeTerms",
+    "recheck",
+    "signOut",
+    "openLink",
+    "pushRegister",
+];
+
+pub fn failed(message: &str) -> DataError {
+    DataError::Failed(FailureCode::Error, "DomainError".into(), message.into())
+}
+
+fn text(args: &[Value], at: usize) -> String {
+    args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
+}
+
+fn done() -> Value {
+    shapes::Done { ok: true }.to_value()
+}
+
+fn subscription(value: Option<&Value>) -> Json {
+    let value = match value {
+        Some(Value::Option(inner)) => inner.as_deref(),
+        other => other,
+    };
+    let Some(s) = value.and_then(shapes::PushSubscription::from_value) else {
+        return Json::Null;
+    };
+    json!({
+        "apple": s.apple.map(|a| json!({ "deviceToken": a.device_token, "appId": a.app_id, "installationId": a.installation_id })),
+        "android": s.android.map(|a| json!({ "token": a.token, "appId": a.app_id, "installationId": a.installation_id })),
+    })
+}
+
+pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+    let flow = |f: Box<dyn crate::app::flow::Flow>| Some(Ok(Start::Flow(f)));
+    match source {
+        "access" => flow(Box::new(AccessFlow::default())),
+        "sendCode" => flow(Box::new(SendCode(text(args, 0)))),
+        "verifyCode" => flow(Box::new(VerifyCode {
+            phone: text(args, 0),
+            code: text(args, 1),
+        })),
+        "agreeTerms" => flow(Box::new(AgreeTerms(args.first().and_then(Value::as_bool).unwrap_or_default()))),
+        "signOut" => flow(Box::new(SignOut::default())),
+        "pushRegister" => {
+            let register = Register::new(&mut app.auth, subscription(args.first()));
+            flow(Box::new(register))
+        }
+        "recheck" => {
+            recheck(&mut app.auth);
+            Some(Ok(Start::Now(done())))
+        }
+        "openLink" => Some(
+            open_link(&mut app.auth, store, &text(args, 0))
+                .map(|path| Start::Now(shapes::Opened { path }.to_value()))
+                .ok_or_else(|| failed("URIError: URI malformed")),
+        ),
+        _ => None,
+    }
+}
+
+fn access_shape(access: Access) -> Value {
+    let kind = match access.kind.as_str() {
+        "admitted" => shapes::AccessKind::Admitted,
+        "waiting" => shapes::AccessKind::Waiting,
+        _ => shapes::AccessKind::SignedOut,
+    };
+    shapes::Access {
+        kind,
+        step: access.step.as_str().into(),
+        invite_failed: access.invite_failed,
+    }
+    .to_value()
+}
+
+fn phone_shape(reply: PhoneReply) -> Value {
+    shapes::PhoneReply {
+        ok: reply.ok,
+        kind: reply.kind.into(),
+        message: reply.message,
+        retry_after_sec: reply.retry_after_sec,
+    }
+    .to_value()
+}
+
+fn or_failed<T>(result: Result<T, ApiFailure>) -> Result<T, DataError> {
+    result.map_err(|f| failed(&f.message))
+}
+
+pub fn shape(reply: Reply) -> Result<Value, DataError> {
+    match reply {
+        Reply::Access(access) => or_failed(access).map(access_shape),
+        Reply::Phone(phone) => Ok(phone_shape(phone)),
+        Reply::Agreed { ok, message } => Ok(shapes::AgreeReply { ok, message }.to_value()),
+        Reply::SignedOut => Ok(done()),
+        Reply::Registered(token) => or_failed(token).map(|token| shapes::PushRegistered { token }.to_value()),
+        Reply::Released(_) | Reply::Granted(_) | Reply::Settled(_) => Ok(done()),
+        Reply::Answer(answer) => or_failed(answer),
+    }
+}
+
+#[cfg(test)]
+mod parity;
+#[cfg(test)]
+mod tests;
+
+pub struct Auth {
+    pub sessions: Sessions,
+    pub refresher: Refresher,
+    pub entry: Entry,
+    pub push: PushDevices,
+    pub base: String,
+    keys: Box<dyn FnMut(&Store) -> String + Send>,
+}
+
+impl Auth {
+    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + Send + 'static) -> Auth {
+        Auth {
+            sessions: Sessions::default(),
+            refresher: Refresher::default(),
+            entry: Entry::default(),
+            push: PushDevices::default(),
+            base: base.into(),
+            keys: Box::new(keys),
+        }
+    }
+
+    pub fn key(&mut self, store: &Store) -> String {
+        (self.keys)(store)
+    }
+}

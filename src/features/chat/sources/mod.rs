@@ -1,0 +1,78 @@
+mod card;
+mod core;
+mod owned;
+#[cfg(test)]
+mod parity;
+mod session;
+#[cfg(test)]
+mod session_tests;
+mod sources;
+#[cfg(test)]
+mod switch_tests;
+#[cfg(test)]
+mod tests;
+mod thread;
+mod view;
+
+use std::collections::HashMap;
+
+use crate::features::chat::ReviewLine;
+use crate::features::chat::{MentionGroup, QsData};
+use crate::features::me::BillingLike;
+
+pub use sources::{shape, SOURCES};
+
+pub fn start(
+    app: &mut crate::app::App,
+    store: &mut exact_runner::Store,
+    source: &str,
+    args: &[exact_runner::Value],
+) -> Option<Result<crate::app::runtime::Start, exact_runner::DataError>> {
+    sources::start(app, store, source, args).map(|started| started.map(Into::into))
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Copied {
+    Reading(u64),
+    Read(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Mentionable {
+    Reading { at: f64, id: u64 },
+    Ready { at: f64, groups: Vec<MentionGroup> },
+    Failed { id: u64 },
+}
+
+#[derive(Debug, Default)]
+pub struct Chat {
+    sign_in: u64,
+    reviews: HashMap<String, Vec<ReviewLine>>,
+    changing: HashMap<String, String>,
+    refused_at: HashMap<String, BillingLike>,
+    drafts: HashMap<String, Vec<String>>,
+    copied: HashMap<String, Copied>,
+    quick: HashMap<String, QsData>,
+    mentions: Option<Mentionable>,
+    reads: u64,
+    sessions: session::Sessions,
+}
+
+impl Chat {
+    pub fn read_settled(&self, read: u64) -> bool {
+        let mentions = matches!(self.mentions, Some(Mentionable::Reading { id, .. }) if id == read);
+        !mentions && !self.copied.values().any(|c| *c == Copied::Reading(read))
+    }
+
+    pub fn sync(&mut self, sign_in: u64) {
+        if self.sign_in != sign_in {
+            let sessions = std::mem::take(&mut self.sessions).forgotten();
+            *self = Chat {
+                sign_in,
+                sessions,
+                reads: self.reads,
+                ..Chat::default()
+            };
+        }
+    }
+}

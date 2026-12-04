@@ -5,7 +5,7 @@ use std::process::{Command, ExitCode};
 const EXTENSIONS: &[&str] = &[".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 const GROUPS: &[&str] = &[
     "app.ts",
-    "data/",
+    "src/",
     "domain/",
     "tests/",
     "screens/, components/",
@@ -22,7 +22,7 @@ pub fn counted(file: &str) -> bool {
 pub fn group_of(file: &str) -> &'static str {
     let index = if file == "app.ts" {
         0
-    } else if file.starts_with("data/") {
+    } else if file.starts_with("src/") {
         1
     } else if file.starts_with("domain/") {
         2

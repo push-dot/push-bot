@@ -1,0 +1,87 @@
+use h1, h3, b1, b2, c1, button from "../../../theme/tokens.contract"
+
+shape TermsItem
+  id: number
+  marker: string
+  text: string
+
+shape TermsRow
+  id: number
+  name: string
+  details: string[]
+
+shape TermsBlock
+  id: number
+  kind: string
+  text: string
+  items: TermsItem[]
+  rows: TermsRow[]
+
+shape TermsArticle
+  id: number
+  heading: string
+  blocks: TermsBlock[]
+
+shape TermsText
+  title: string
+  effective: string
+  intro: TermsBlock[]
+  articles: TermsArticle[]
+
+component TermsDocument
+  props
+    kind: string
+    canAgree: bool
+    close: action
+    agree: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" position="relative" testId="terms-document"
+      header display="flex" align-items="center" padding="0 16px" min-height=44
+        button press=close appearance="none" aria-label="닫기" testId="terms-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
+          image "symbol:back" font-size=22
+      scroll flex=1 min-height=0
+        TermsBody(kind=kind, bottom=(canAgree ? 120 : 24))
+      if canAgree
+        column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px"
+          column position="absolute" inset=0 background-color="push.bg" mask-image="linear-gradient(to top, black 72%, transparent)" aria-hidden=true
+          button press=agree appearance="none" position="relative" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="terms-agree"
+            text "동의하기" class=button color="push.onFill"
+
+component TermsBody
+  props
+    kind: string
+    bottom: number
+  resource doc = termsDocument(kind) as shape TermsText
+  view
+    column padding=`8px 24px ${bottom}px` gap=24 display="flex" flex-direction="column"
+      column gap=6
+        text doc.title role="heading" aria-level=1 class=h1 font-size=24 line-height="32px" letter-spacing=-0.72 testId="terms-title"
+        text doc.effective class=c1 color="push.t3" testId="terms-effective"
+      for block in doc.intro key=block.id
+        TermsBlockView(block=block)
+      for article in doc.articles key=article.id
+        column gap=8
+          text article.heading role="heading" aria-level=2 class=h3 testId=`terms-article-${article.id}`
+          for block in article.blocks key=block.id
+            TermsBlockView(block=block)
+
+component TermsBlockView
+  props
+    block: TermsBlock
+  view
+    column display="flex" flex-direction="column"
+      if block.kind == "table"
+        column border-radius=16 background-color="push.bg2" padding="4px 16px" testId=`terms-table-${block.id}`
+          for r in block.rows key=r.id
+            column gap=4 padding="14px 0" border-top=(r.id == 0 ? "0px solid push.line" : "0.5px solid push.line")
+              text r.name class=b2 font-weight=600 testId=`terms-row-${block.id}-${r.id}`
+              for d, i in r.details key=i
+                text d class=c1 color="push.t2" line-height="21px"
+      else if block.kind == "list"
+        column gap=10 testId=`terms-list-${block.id}`
+          for item in block.items key=item.id
+            row align-items="flex-start"
+              text item.marker class=b2 color="push.t2" line-height="24px" width=35 margin-left=-20 padding-right=13 text-align="right" flex-shrink=0
+              text item.text class=b2 color="push.t2" line-height="24px" flex=1
+      else
+        text block.text class=b2 color="push.t2" line-height="24px" testId=`terms-block-${block.id}`

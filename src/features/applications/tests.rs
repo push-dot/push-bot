@@ -1,0 +1,281 @@
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
+use std::rc::Rc;
+
+use serde_json::{json, Value as Json};
+
+use crate::app::kit::{answer, ask, error, fails, json as reply, n, start, world};
+use crate::app::world::World;
+use crate::shapes;
+
+fn app(id: &str, stage: &str, applied_at: Option<&str>) -> Json {
+    json!({
+        "id": id, "revision": 1, "jobId": format!("job-{id}"), "company": "푸시", "title": format!("공고 {id}"),
+        "stage": stage, "appliedAt": applied_at, "createdAt": "2026-10-01T00:00:00Z"
+    })
+}
+
+const APPLIED: Option<&str> = Some("2026-10-14T00:00:00Z");
+
+fn list(items: Vec<Json>, next: Option<&str>, total: Option<f64>) -> exact_runner::Outcome {
+    reply(
+        200,
+        json!({ "data": items, "page": { "nextCursor": next, "hasMore": next.is_some(), "total": total } }),
+    )
+}
+
+fn pages(path: &str) -> exact_runner::Outcome {
+    if path.contains("cursor=c1") {
+        list(vec![app("3", "OFFER", APPLIED)], None, Some(3.0))
+    } else {
+        list(vec![app("1", "APPLIED", APPLIED), app("2", "READY", None)], Some("c1"), Some(3.0))
+    }
+}
+
+fn load(w: &mut World, epoch: f64) -> shapes::ApplicationsView {
+    ask(w, "applications", &[n(epoch)])
+}
+
+fn more(w: &mut World, epoch: f64) -> bool {
+    ask::<shapes::DoneHome>(w, "moreApplications", &[n(epoch)]).ok
+}
+
+fn ids(v: &shapes::ApplicationsView) -> Vec<String> {
+    v.rows.iter().map(|r| r.id.clone()).collect()
+}
+
+#[test]
+fn asks_for_the_applied_list_and_drops_applications_that_were_never_sent() {
+    let mut w = world(|_, path, _| pages(path));
+    let v = load(&mut w, 0.0);
+    assert_eq!(w.paths(), ["GET /applications?limit=50&applied=true"]);
+    assert_eq!(ids(&v), ["1"]);
+    assert_eq!((v.total, v.has_more), (3.0, true));
+}
+
+#[test]
+fn a_row_carries_the_badge_the_meta_line_and_both_posting_links() {
+    let mut w = world(|_, path, _| pages(path));
+    let row = load(&mut w, 0.0).rows.remove(0);
+    assert_eq!(
+        (row.label.as_str(), row.meta.as_str(), row.badge.as_str(), row.solid, row.app_url.as_str()),
+        ("푸시 공고 1 지원함", "푸시 · 10월 14일", "지원함", false, "push://postings/job-1")
+    );
+}
+
+#[test]
+fn more_appends_the_next_page_by_cursor_and_stops_at_the_last_page() {
+    let mut w = world(|_, path, _| pages(path));
+    load(&mut w, 0.0);
+    more(&mut w, 0.0);
+    let v = load(&mut w, 0.0);
+    assert_eq!(ids(&v), ["1", "3"]);
+    assert!(!v.has_more);
+    more(&mut w, 0.0);
+    assert_eq!(w.calls.len(), 2);
+}
+
+#[test]
+fn a_next_page_that_fails_answers_not_ok_keeps_the_list_and_the_next_more_reads_that_page_again() {
+    let fail = Rc::new(Cell::new(true));
+    let failing = fail.clone();
+    let mut w = world(move |_, path, _| {
+        if failing.get() && path.contains("cursor=c1") {
+            error(500, "X")
+        } else {
+            pages(path)
+        }
+    });
+    load(&mut w, 0.0);
+    assert!(!more(&mut w, 0.0));
+    assert_eq!(ids(&load(&mut w, 0.0)), ["1"]);
+    fail.set(false);
+    assert!(more(&mut w, 0.0));
+    assert_eq!(ids(&load(&mut w, 0.0)), ["1", "3"]);
+    assert_eq!(w.calls.len(), 3);
+}
+
+#[test]
+fn a_row_opens_the_posting_by_its_posting_id_and_the_jobs_row_id_only_when_the_server_sends_none() {
+    let mut with_posting = app("1", "APPLIED", APPLIED);
+    with_posting["postingId"] = json!("post-1");
+    let mut w = world(move |_, _, _| list(vec![with_posting.clone(), app("2", "APPLIED", APPLIED)], None, Some(2.0)));
+    let rows = load(&mut w, 0.0).rows;
+    assert_eq!(
+        rows.iter()
+            .map(|r| (r.app_url.as_str(), r.web_url.split("/postings/").nth(1).unwrap_or_default()))
+            .collect::<Vec<_>>(),
+        [("push://postings/post-1", "post-1"), ("push://postings/job-2", "job-2")]
+    );
+}
+
+#[test]
+fn an_application_with_a_null_posting_id_has_no_posting_link() {
+    let mut a = app("1", "APPLIED", APPLIED);
+    a["postingId"] = Json::Null;
+    let mut w = world(move |_, _, _| list(vec![a.clone()], None, Some(1.0)));
+    let row = load(&mut w, 0.0).rows.remove(0);
+    assert_eq!((row.source_url.as_str(), row.app_url.as_str(), row.web_url.as_str()), ("", "", ""));
+}
+
+#[test]
+fn a_row_answers_the_original_link_the_list_gave_http_only_and_never_asks_for_the_job() {
+    let with = |id: &str, source: Json| {
+        let mut a = app(id, "APPLIED", APPLIED);
+        a["postingId"] = Json::Null;
+        a["sourceUrl"] = source;
+        a
+    };
+    let items = vec![
+        with("1", json!("https://careers.example.com/1")),
+        with("2", json!("javascript:alert(1)")),
+        with("3", Json::Null),
+        with("4", json!("https://velog.io/@seojun/post")),
+    ];
+    let mut w = world(move |_, _, _| list(items.clone(), None, Some(4.0)));
+    let rows = load(&mut w, 0.0).rows;
+    assert_eq!(
+        rows.iter().map(|r| r.source_url.as_str()).collect::<Vec<_>>(),
+        ["https://careers.example.com/1", "", "", "https://velog.io/@seojun/post"]
+    );
+    assert_eq!(w.calls.len(), 1);
+}
+
+#[test]
+fn reading_the_same_epoch_again_makes_no_request_and_a_new_epoch_reads_the_list_again() {
+    let mut w = world(|_, path, _| pages(path));
+    load(&mut w, 0.0);
+    load(&mut w, 0.0);
+    assert_eq!(w.calls.len(), 1);
+    assert_eq!(ids(&load(&mut w, 1.0)), ["1"]);
+    assert_eq!(w.calls.len(), 2);
+}
+
+#[test]
+fn a_new_epoch_reads_as_many_pages_as_had_been_scrolled() {
+    let mut w = world(|_, path, _| pages(path));
+    load(&mut w, 0.0);
+    more(&mut w, 0.0);
+    let v = load(&mut w, 1.0);
+    assert_eq!(ids(&v), ["1", "3"]);
+    assert!(!v.has_more);
+    assert_eq!(w.calls.len(), 4);
+}
+
+#[test]
+fn a_refresh_stops_when_the_server_repeats_a_cursor_or_sends_an_empty_page() {
+    let looping = Rc::new(Cell::new(false));
+    let on = looping.clone();
+    let mut w = world(move |_, path, _| {
+        if on.get() && path.contains("cursor=c1") {
+            reply(200, json!({ "data": [], "page": { "nextCursor": "c1", "hasMore": true, "total": 9 } }))
+        } else {
+            pages(path)
+        }
+    });
+    load(&mut w, 0.0);
+    more(&mut w, 0.0);
+    looping.set(true);
+    assert_eq!(ids(&load(&mut w, 1.0)), ["1"]);
+}
+
+fn gated(route: impl Fn(&str) -> exact_runner::Outcome + 'static) -> (World, Rc<RefCell<HashSet<usize>>>) {
+    let mut w = world(move |_, path, _| route(path));
+    let held = Rc::new(RefCell::new(HashSet::new()));
+    let gate = held.clone();
+    w.hold = Box::new(move |call| gate.borrow().contains(&call));
+    (w, held)
+}
+
+#[test]
+fn a_next_page_read_before_the_list_was_read_again_is_not_added_to_the_new_list() {
+    let (mut w, held) = gated(pages);
+    load(&mut w, 0.0);
+    held.borrow_mut().insert(1);
+    let pending = w.spawn(start("moreApplications", &[n(0.0)]));
+    w.settle();
+    let v = load(&mut w, 1.0);
+    held.borrow_mut().clear();
+    w.settle();
+    assert!(w.done.contains_key(&pending));
+    assert_eq!(ids(&v), ["1"]);
+    let after = load(&mut w, 1.0);
+    assert_eq!(ids(&after), ["1"]);
+    assert!(after.has_more);
+}
+
+#[test]
+fn a_failed_first_read_keeps_the_old_list_and_the_next_read_retries() {
+    let fail = Rc::new(Cell::new(true));
+    let failing = fail.clone();
+    let mut w = world(move |_, path, _| if failing.get() { error(500, "X") } else { pages(path) });
+    assert_eq!(fails(&mut w, "applications", &[n(0.0)]).status, 500);
+    fail.set(false);
+    assert_eq!(load(&mut w, 0.0).rows.len(), 1);
+    assert_eq!(w.calls.len(), 2);
+}
+
+#[test]
+fn an_empty_list_has_no_rows_and_no_more_pages() {
+    let mut w = world(|_, _, _| reply(200, json!({ "data": [], "page": { "nextCursor": null, "hasMore": false } })));
+    let v = load(&mut w, 0.0);
+    assert_eq!(
+        (v.epoch, v.rows.len(), v.total, v.has_more, v.jobs_app_url.as_str()),
+        (0.0, 0, 0.0, false, "push://jobs")
+    );
+}
+
+#[test]
+fn clear_drops_the_list_so_the_next_load_asks_the_server_again() {
+    let mut w = world(|_, path, _| pages(path));
+    load(&mut w, 1.0);
+    w.app.library().applications.clear();
+    load(&mut w, 1.0);
+    assert_eq!(w.calls.len(), 2);
+}
+
+#[test]
+fn a_sign_in_or_out_drops_the_list() {
+    let mut w = world(|_, path, _| pages(path));
+    load(&mut w, 1.0);
+    w.app.auth.sessions.clear(&mut w.store).unwrap();
+    load(&mut w, 1.0);
+    assert_eq!(w.calls.len(), 2);
+}
+
+#[test]
+fn a_reply_that_started_before_clear_is_not_kept_for_the_next_person() {
+    let first = Rc::new(Cell::new(true));
+    let (mut w, held) = gated(move |_| {
+        let id = if first.replace(false) { "old" } else { "new" };
+        list(vec![app(id, "APPLIED", APPLIED)], None, Some(1.0))
+    });
+    held.borrow_mut().insert(0);
+    let pending = w.spawn(start("applications", &[n(1.0)]));
+    w.settle();
+    w.app.library().applications.clear();
+    held.borrow_mut().clear();
+    w.settle();
+    let v: shapes::ApplicationsView = answer(w.done.remove(&pending).unwrap());
+    assert_eq!(ids(&v), ["new"]);
+    assert_eq!(ids(&load(&mut w, 1.0)), ["new"]);
+    assert_eq!(w.calls.len(), 2);
+}
+
+#[test]
+fn a_next_page_that_started_before_clear_is_dropped() {
+    let (mut w, held) = gated(pages);
+    load(&mut w, 1.0);
+    held.borrow_mut().insert(1);
+    w.spawn(start("moreApplications", &[n(1.0)]));
+    w.settle();
+    w.app.library().applications.clear();
+    held.borrow_mut().clear();
+    w.settle();
+    assert_eq!(ids(&load(&mut w, 1.0)), ["1"]);
+}
+
+#[test]
+fn every_applications_source_answers_and_asks_as_the_typescript_one_did() {
+    crate::app::parity::replay(include_str!("fixtures/parity/sources.json"));
+}

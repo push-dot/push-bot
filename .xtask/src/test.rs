@@ -23,7 +23,7 @@ pub fn run(root: &Path) -> ExitCode {
         }
     };
     let bun = bun::path();
-    let data = root.join("data");
+    let data = root.join("src");
     let xtask = root.join(".xtask");
     let comments = root.join(".contract-comments");
     let steps: [(&str, &[&str], &Path); 7] = [

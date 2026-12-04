@@ -66,16 +66,18 @@ fn warning_ids() -> BTreeSet<String> {
 
 fn is_generated_header(rel: &str, line: usize, text: &str) -> bool {
     match (rel, line) {
-        ("theme/tokens.contract", 1) => text
+        ("src/theme/tokens.contract", 1) => text
             .strip_prefix(TOKENS_HEAD)
             .and_then(|rest| rest.strip_suffix(TOKENS_TAIL))
             .is_some_and(|commit| {
                 commit.len() == 40 && commit.chars().all(|c| c.is_ascii_hexdigit())
             }),
-        ("theme/tokens.contract", 2) => text == TOKENS_NOTE,
-        ("components/a2ui/levels.contract" | "components/a2ui/fixtures.test.contract", 1) => {
-            text == A2UI_HEADER
-        }
+        ("src/theme/tokens.contract", 2) => text == TOKENS_NOTE,
+        (
+            "src/features/a2ui/components/levels.contract"
+            | "src/screens/a2ui/fixtures.test.contract",
+            1,
+        ) => text == A2UI_HEADER,
         _ => false,
     }
 }
@@ -151,7 +153,7 @@ fn no_contract_file_has_a_comment_exact_would_drop() {
         .collect();
     assert!(
         found.is_empty(),
-        "no comments in .contract: put the meaning in a name or a test name. Only `{ACCEPT}<warning-id>` (ids from Exact's lowering warnings) and the generated headers of theme/tokens.contract, components/a2ui/levels.contract and components/a2ui/fixtures.test.contract stay:\n{}",
+        "no comments in .contract: put the meaning in a name or a test name. Only `{ACCEPT}<warning-id>` (ids from Exact's lowering warnings) and the generated headers of src/theme/tokens.contract, src/features/a2ui/components/levels.contract and src/screens/a2ui/fixtures.test.contract stay:\n{}",
         found.join("\n")
     );
 }
@@ -216,15 +218,28 @@ fn a_generated_header_must_equal_the_text_xtask_writes_at_its_line() {
     let commit = "0123456789abcdef0123456789abcdef01234567";
     let tail = "component A\n  view\n    column\n";
     let head = format!("{TOKENS_HEAD}{commit}{TOKENS_TAIL}\n{TOKENS_NOTE}\n{tail}");
-    assert!(offences("theme/tokens.contract", &head, &ids()).is_empty());
+    assert!(offences("src/theme/tokens.contract", &head, &ids()).is_empty());
     assert_eq!(offences("screens/a.contract", &head, &ids()).len(), 2);
     let free = format!("{TOKENS_HEAD}any prose{TOKENS_TAIL}\n{tail}");
-    assert_eq!(offences("theme/tokens.contract", &free, &ids()).len(), 1);
+    assert_eq!(
+        offences("src/theme/tokens.contract", &free, &ids()).len(),
+        1
+    );
     let more = format!("{A2UI_HEADER} x\n{tail}");
     assert_eq!(
-        offences("components/a2ui/levels.contract", &more, &ids()).len(),
+        offences(
+            "src/features/a2ui/components/levels.contract",
+            &more,
+            &ids()
+        )
+        .len(),
         1
     );
     let exact = format!("{A2UI_HEADER}\n{tail}");
-    assert!(offences("components/a2ui/levels.contract", &exact, &ids()).is_empty());
+    assert!(offences(
+        "src/features/a2ui/components/levels.contract",
+        &exact,
+        &ids()
+    )
+    .is_empty());
 }

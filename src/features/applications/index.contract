@@ -1,0 +1,1 @@
+use ApplicationsHome from "./components/home.contract"

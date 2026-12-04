@@ -1,0 +1,95 @@
+use b1, c1, c2, radiusCard from "../../../theme/tokens.contract"
+use MePage, MeGroup, MeNote, MeButton from "./parts.contract"
+use Reply from "./shapes.contract"
+use keepWords from "../../../shared/components/text.contract"
+
+shape MeMemory
+  id: string
+  text: string
+  ago: string
+
+shape MeMemories
+  loaded: bool
+  items: MeMemory[]
+
+component MeMemoriesScreen
+  props
+    back: action
+  resource memories = meMemories() as shape MeMemories else empty()
+  mutation changed as shape Reply refreshes memories
+  state editing = ""
+  state draft = ""
+  state original = ""
+  derive writeError = match changed { case some(r) => r.error, case none => "" }
+  derive saveable = draft.trim() != "" and draft.trim().length <= 300 and draft.trim() != original
+  action reload
+    refresh memories
+  action edit(id: string, text: string)
+    editing = id
+    draft = text
+    original = text
+  action type(v: string)
+    draft = v
+  action cancel
+    editing = ""
+  action save
+    if saveable and not pending(changed)
+      send changed = meEditMemory(editing, draft.trim())
+      editing = ""
+  action drop
+    if not pending(changed)
+      send changed = meRemoveMemory(editing)
+      editing = ""
+  action askClear
+    showModal("clear-memories")
+  action clear
+    editing = ""
+    send changed = meClearMemories()
+  view
+    MePage(back=back, title="기억", testId="title-me-memories", toast="")
+      if failed(memories)
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "기억을 불러오지 못했어요." color="push.t2" class=b1 testId="memories-failed"
+          button press=reload testId="memories-retry"
+            text "다시 시도"
+      else if not current(memories)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="memories-loading"
+          progress aria-label="기억을 불러오는 중이에요"
+      else if memories.loaded and memories.items.length == 0
+        column align-items="center" gap=8 padding="40px 24px" display="flex" flex-direction="column"
+          text "아직 기억한 내용이 없어요" class=b1 font-weight=700 testId="memories-empty"
+          text "원하는 조건이나 취향을 말해 주면 Bot이 기억해 둬요." color="push.t3" class=c1 text-align="center"
+      else
+        MeNote(text="Bot이 대화하면서 기억해 둔 내용이에요. 모든 Bot이 함께 봐요.", testId="memories-intro")
+        column margin-top=12 display="flex" flex-direction="column"
+          MeGroup()
+            for m, i in memories.items key=m.id
+              column display="flex" flex-direction="column"
+                if i > 0
+                  column height=1 background-color="push.line"
+                if editing == m.id
+                  column padding="12px 0" gap=8 display="flex" flex-direction="column"
+                    input value=draft input=type aria-label="기억" maxlength=300 testId="memory-input"
+                    row display="flex" flex-wrap="wrap" gap=8
+                      button press=drop testId="memory-remove"
+                        text "지우기" color="push.red"
+                      column flex=1
+                      button press=cancel testId="memory-cancel"
+                        text "취소"
+                      button press=save disabled=(not saveable) testId="memory-save"
+                        text "저장" color="push.acText" font-weight=700
+                else
+                  button press=edit(m.id, m.text) testId=`memory-${i}` display="flex" flex-direction="column" align-items="flex-start" gap=4 min-height=56 box-sizing="border-box" padding="12px 0" justify-content="center"
+                    text keepWords(m.text) class=b1 color="push.t1" text-align="left"
+                    text m.ago color="push.t3" class=c1
+          MeNote(text="눌러서 고치거나 지울 수 있어요.", testId="memories-hint")
+        if writeError != ""
+          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
+        column padding="16px 20px 0 20px" display="flex" flex-direction="column"
+          MeButton(label="모두 지우기", kind="quiet", disabled=pending(changed), press=askClear, testId="memories-clear")
+      dialog id="clear-memories" role="alertdialog" aria-label="기억을 모두 지울까요?"
+        text "지운 기억은 되돌릴 수 없어요."
+        button press=clear destructive=true commandfor="clear-memories" command="close" testId="memories-clear-confirm"
+          text "모두 지우기"
+        button commandfor="clear-memories" command="close" testId="memories-clear-cancel"
+          text "취소"

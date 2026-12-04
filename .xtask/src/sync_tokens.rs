@@ -584,7 +584,7 @@ pub fn run(root: &Path, write: bool) -> Result<ExitCode, String> {
     };
     let outputs = [
         Output {
-            target: root.join("app.forma"),
+            target: root.join("src/theme/app.forma"),
             header: note(&format!(
                 "{DESIGN_TOKENS} and fo-mobile {MOBILE_TOKENS}, {CHAT_CONSTANTS} ({})",
                 up.submodule_commit(FO_MOBILE)?
@@ -592,7 +592,7 @@ pub fn run(root: &Path, write: bool) -> Result<ExitCode, String> {
             body: forma_body(&tokens, &mobile, &chat),
         },
         Output {
-            target: root.join("theme/tokens.contract"),
+            target: root.join("src/theme/tokens.contract"),
             header: note(DESIGN_TOKENS),
             body: styles_body(&tokens),
         },
