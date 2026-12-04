@@ -604,6 +604,10 @@ mod schedules {
         assert_eq!(schedule_timing("DAILY", 9.0, None), "매일 오전 9시");
         assert_eq!(schedule_timing("WEEKDAYS", 18.0, None), "평일 오후 6시");
         assert_eq!(schedule_timing("WEEKLY", 9.0, Some(1.0)), "매주 월요일 오전 9시");
+        assert_eq!(schedule_timing("WEEKLY", 9.0, Some(-0.0)), "매주 일요일 오전 9시");
+        for weekday in [1.5, -1.0, 7.0, f64::NAN] {
+            assert_eq!(schedule_timing("WEEKLY", 9.0, Some(weekday)), "매주 undefined요일 오전 9시");
+        }
     }
 
     fn schedule() -> BotSchedule {

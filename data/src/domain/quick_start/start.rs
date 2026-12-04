@@ -169,7 +169,7 @@ pub fn start_of(key: &str, i: &QsInput) -> Option<Sent> {
         }),
         "post" => Some(topic_of(i))
             .filter(|t| !t.is_empty())
-            .and_then(|topic| sent(topic.clone(), format!("“{topic}” 커리어 글 초안을 써 주세요"), "career_post", doc_id)),
+            .and_then(|topic| sent(topic.clone(), format!("“{topic}” 커리어 글 초안을 써 주세요"), "career_post", "")),
         _ => None,
     }
 }

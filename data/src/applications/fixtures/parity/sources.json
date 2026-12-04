@@ -1,0 +1,319 @@
+[
+  {
+    "name": "applications-pages",
+    "feature": "applications",
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true&cursor=c1",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "3",
+              "jobId": "job-3",
+              "company": "푸시",
+              "title": "공고 3",
+              "stage": "OFFER",
+              "appliedAt": "2026-11-01T00:00:00Z",
+              "createdAt": "2026-10-01T00:00:00Z"
+            }
+          ],
+          "page": {
+            "nextCursor": null,
+            "hasMore": false,
+            "total": 3
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "1",
+              "jobId": "job-1",
+              "company": "푸시",
+              "title": "공고 1",
+              "stage": "APPLIED",
+              "appliedAt": "2026-10-14T00:00:00Z",
+              "createdAt": "2026-10-01T00:00:00Z",
+              "postingId": "p 1"
+            },
+            {
+              "id": "2",
+              "jobId": "job-2",
+              "company": "푸시",
+              "title": "공고 2",
+              "stage": "READY",
+              "appliedAt": null,
+              "createdAt": "2026-10-01T00:00:00Z"
+            },
+            {
+              "id": "4",
+              "jobId": "job-4",
+              "company": "푸시",
+              "title": "공고 4",
+              "stage": "INTERVIEW",
+              "appliedAt": null,
+              "createdAt": "2026-10-01T00:00:00Z",
+              "postingId": null,
+              "sourceUrl": "https://careers.example.com/4"
+            }
+          ],
+          "page": {
+            "nextCursor": "c1",
+            "hasMore": true,
+            "total": 3
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "applications",
+        "args": [0]
+      },
+      {
+        "source": "moreApplications",
+        "args": [0]
+      },
+      {
+        "source": "applications",
+        "args": [0]
+      },
+      {
+        "source": "moreApplications",
+        "args": [0]
+      },
+      {
+        "source": "applications",
+        "args": [1]
+      }
+    ],
+    "now": 1794193200000,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      },
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true&cursor=c1",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      },
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      },
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true&cursor=c1",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      }
+    ],
+    "answers": [
+      {
+        "epoch": 0,
+        "rows": [
+          {
+            "id": "1",
+            "sourceUrl": "",
+            "initial": "푸",
+            "brand": "#D9480F",
+            "title": "공고 1",
+            "meta": "푸시 · 10월 14일",
+            "badge": "지원함",
+            "solid": false,
+            "label": "푸시 공고 1 지원함",
+            "appUrl": "push://postings/p%201",
+            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p%201"
+          },
+          {
+            "id": "4",
+            "sourceUrl": "https://careers.example.com/4",
+            "initial": "푸",
+            "brand": "#D9480F",
+            "title": "공고 4",
+            "meta": "푸시 · 10월 1일",
+            "badge": "면접",
+            "solid": false,
+            "label": "푸시 공고 4 면접",
+            "appUrl": "",
+            "webUrl": ""
+          }
+        ],
+        "total": 3,
+        "hasMore": true,
+        "jobsAppUrl": "push://jobs",
+        "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
+      },
+      {
+        "ok": true
+      },
+      {
+        "epoch": 0,
+        "rows": [
+          {
+            "id": "1",
+            "sourceUrl": "",
+            "initial": "푸",
+            "brand": "#D9480F",
+            "title": "공고 1",
+            "meta": "푸시 · 10월 14일",
+            "badge": "지원함",
+            "solid": false,
+            "label": "푸시 공고 1 지원함",
+            "appUrl": "push://postings/p%201",
+            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p%201"
+          },
+          {
+            "id": "4",
+            "sourceUrl": "https://careers.example.com/4",
+            "initial": "푸",
+            "brand": "#D9480F",
+            "title": "공고 4",
+            "meta": "푸시 · 10월 1일",
+            "badge": "면접",
+            "solid": false,
+            "label": "푸시 공고 4 면접",
+            "appUrl": "",
+            "webUrl": ""
+          },
+          {
+            "id": "3",
+            "sourceUrl": "",
+            "initial": "푸",
+            "brand": "#D9480F",
+            "title": "공고 3",
+            "meta": "푸시 · 11월 1일",
+            "badge": "합격",
+            "solid": true,
+            "label": "푸시 공고 3 합격",
+            "appUrl": "push://postings/job-3",
+            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/job-3"
+          }
+        ],
+        "total": 3,
+        "hasMore": false,
+        "jobsAppUrl": "push://jobs",
+        "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
+      },
+      {
+        "ok": true
+      },
+      {
+        "epoch": 1,
+        "rows": [
+          {
+            "id": "1",
+            "sourceUrl": "",
+            "initial": "푸",
+            "brand": "#D9480F",
+            "title": "공고 1",
+            "meta": "푸시 · 10월 14일",
+            "badge": "지원함",
+            "solid": false,
+            "label": "푸시 공고 1 지원함",
+            "appUrl": "push://postings/p%201",
+            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/p%201"
+          },
+          {
+            "id": "4",
+            "sourceUrl": "https://careers.example.com/4",
+            "initial": "푸",
+            "brand": "#D9480F",
+            "title": "공고 4",
+            "meta": "푸시 · 10월 1일",
+            "badge": "면접",
+            "solid": false,
+            "label": "푸시 공고 4 면접",
+            "appUrl": "",
+            "webUrl": ""
+          },
+          {
+            "id": "3",
+            "sourceUrl": "",
+            "initial": "푸",
+            "brand": "#D9480F",
+            "title": "공고 3",
+            "meta": "푸시 · 11월 1일",
+            "badge": "합격",
+            "solid": true,
+            "label": "푸시 공고 3 합격",
+            "appUrl": "push://postings/job-3",
+            "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/job-3"
+          }
+        ],
+        "total": 3,
+        "hasMore": false,
+        "jobsAppUrl": "push://jobs",
+        "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
+      }
+    ]
+  },
+  {
+    "name": "applications-malformed",
+    "feature": "applications",
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true",
+        "status": 200,
+        "body": {
+          "data": null,
+          "page": {
+            "nextCursor": null,
+            "hasMore": false,
+            "total": 0
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true&cursor=x",
+        "status": 200,
+        "body": {
+          "data": []
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "applications",
+        "args": [0]
+      }
+    ],
+    "now": 1794193200000,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/applications?limit=50&applied=true",
+        "authorization": "Bearer a",
+        "body": null,
+        "bodyTo": null
+      }
+    ],
+    "answers": [
+      {
+        "error": {
+          "kind": "thrown",
+          "status": 0,
+          "code": ""
+        }
+      }
+    ]
+  }
+]

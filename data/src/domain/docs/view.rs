@@ -12,11 +12,7 @@ pub struct DocWho {
     pub job_line: String,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct PostingLinks {
-    pub app: String,
-    pub web: String,
-}
+pub use crate::domain::links::PostingLinks;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DocView {
