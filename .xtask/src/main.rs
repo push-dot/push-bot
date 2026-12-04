@@ -1,4 +1,4 @@
-use pb_xtask::{exact, lint, setup, test, ts_zero};
+use pb_xtask::{exact, lint, setup, sync_legal, sync_tokens, test, ts_zero};
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -30,13 +30,25 @@ fn main() -> ExitCode {
         }
         ["exact", rest @ ..] => exact::run(&root(), rest),
         ["test"] => test::run(&root()),
+        ["sync", which @ ("legal" | "tokens"), flags @ ..] => {
+            let write = flags.contains(&"--write");
+            let done = if *which == "legal" {
+                sync_legal::run(&root(), write)
+            } else {
+                sync_tokens::run(&root(), write)
+            };
+            done.unwrap_or_else(|message| {
+                eprintln!("{message}");
+                ExitCode::FAILURE
+            })
+        }
         ["setup", rest @ ..] => setup::run_verb(&root(), &[&["setup"][..], rest].concat()),
         [verb @ ("install" | "check" | "bump"), rest @ ..] => {
             setup::run_verb(&root(), &[&[*verb][..], rest].concat())
         }
         ["ts-zero", flags @ ..] => ts_zero::run(&root(), flags),
         _ => {
-            eprintln!("usage: xtask lint [late-children|settle] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test | setup|install|check|bump");
+            eprintln!("usage: xtask lint [late-children|settle] | ts-zero [--list] [--strict] | exact <exact.mjs args> | test | setup|install|check|bump | sync legal|tokens [--write]");
             ExitCode::from(2)
         }
     }

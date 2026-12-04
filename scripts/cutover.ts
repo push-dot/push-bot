@@ -22,7 +22,7 @@ export const uncovered = (contract: string[], rust: string[]): string[] => contr
 /** package.json with the TS-only scripts, their callers and the TS-only dependency removed, and ts-zero made strict. */
 export const trimPackage = (text: string): string => {
   const pkg = JSON.parse(text)
-  for (const name of ['typecheck', 'test', 'test:preview', 'contract:sync', 'parity']) delete pkg.scripts[name]
+  for (const name of ['typecheck', 'test', 'test:preview', 'parity']) delete pkg.scripts[name]
   pkg.scripts.check = pkg.scripts.check
     .replace(' && bun run typecheck', '')
     .replace(' && bun run test &&', ' &&')
@@ -35,7 +35,6 @@ export const trimPackage = (text: string): string => {
 export const SCRIPT_PLAN: Record<string, 'delete' | 'port'> = {
   'scripts/typecheck.ts': 'delete',
   'scripts/scripts.test.ts': 'delete',
-  'scripts/sync-contract.ts': 'delete',
   'scripts/cutover.ts': 'delete',
   'scripts/cutover.test.ts': 'delete',
   'scripts/smoke/push-be-local.ts': 'delete',
@@ -53,11 +52,9 @@ export const SCRIPT_PLAN: Record<string, 'delete' | 'port'> = {
   'scripts/parity/sign-in.ts': 'delete',
   'scripts/parity/sources.test.ts': 'delete',
   'scripts/parity/sources.ts': 'delete',
-  'scripts/lib/upstream.ts': 'port',
+  'scripts/parity/upstream.ts': 'delete',
   'scripts/a2ui-gen.ts': 'port',
   'scripts/a2ui-gen.test.ts': 'port',
-  'scripts/sync-tokens.ts': 'port',
-  'scripts/sync-legal.ts': 'port',
   'scripts/gate/stream-proxy.ts': 'port',
 }
 
@@ -118,7 +115,7 @@ if (import.meta.main) {
   console.log(`rename PREVIEW_SOURCES -> RUST_SOURCES in: ${renames.join(', ') || 'nothing else'}`)
   console.log(`delete ${appFiles.length} app TS files and ${scripts.length - blockers.length} scripts/ files`)
   console.log(
-    'package.json: remove scripts typecheck, test, test:preview, contract:sync, parity; drop `typecheck`, `test`, `contract:sync` and `parity` scripts; `xtask ts-zero` in check becomes --strict; remove es-hangul',
+    'package.json: remove scripts typecheck, test, test:preview, parity; drop `typecheck` and `test` from check; `xtask ts-zero` in check becomes --strict; remove es-hangul',
   )
   console.log('\nby hand, in the same PR:')
   for (const [i, item] of MANUAL.entries()) console.log(`${i + 1}. ${item}`)
