@@ -194,7 +194,6 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
                 })
             })
             .collect(),
-        swatches: swatches(),
     }
     .to_value())
 }
@@ -203,7 +202,6 @@ fn bots_failed(failed: bool) -> Value {
     shapes::BotsData {
         failed,
         push: empty_row(),
-        swatches: swatches(),
         ..Default::default()
     }
     .to_value()

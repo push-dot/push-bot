@@ -51,7 +51,6 @@ shape BotsData
   limitRows: LimitRowView[]
   companyNames: string[]
   existing: ExistingBot[]
-  swatches: SwatchView[]
 
 shape Reply
   ok: bool

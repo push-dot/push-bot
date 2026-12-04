@@ -81,7 +81,6 @@ export const createBotSources = (services: Services, now: () => Date) => {
         limitRows: limit?.rows ?? [],
         companyNames: companyNames(all),
         existing: all.flatMap((b) => (b.postingId ? [{ postingId: b.postingId, botId: b.id }] : [])),
-        swatches,
       }
     } catch (error) {
       if (listed) throw error
@@ -98,7 +97,6 @@ export const createBotSources = (services: Services, now: () => Date) => {
         limitRows: [] as { plan: string; value: string; current: boolean }[],
         companyNames: [] as string[],
         existing: [] as { postingId: string; botId: string }[],
-        swatches,
       }
     }
   }
