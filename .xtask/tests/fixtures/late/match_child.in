@@ -1,0 +1,6 @@
+component B
+  view
+    column background-image="url(x)"
+      match k
+        a
+          text a

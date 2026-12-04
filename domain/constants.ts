@@ -1,4 +1,4 @@
-// push-be's hosts: a build names one in PUSH_BOT_API_ORIGIN (scripts/lib/api-origin.ts gives development builds staging),
+// push-be's hosts: a build names one in PUSH_BOT_API_ORIGIN (.xtask/src/api_origin.rs gives development builds staging),
 // and A2UI media loads only from them.
 export const PUSH_BE_ORIGINS = { production: 'https://push-be.youngjoon568.workers.dev', staging: 'https://push-be-staging.youngjoon568.workers.dev' } as const
 

@@ -21,7 +21,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + 'static, expo: Expo) -> App {
+    pub fn new(base: impl Into<String>, keys: impl FnMut(&Store) -> String + Send + 'static, expo: Expo) -> App {
         App {
             auth: Auth::new(base, keys),
             bots: Bots::default(),
