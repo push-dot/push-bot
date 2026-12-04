@@ -1,9 +1,16 @@
+mod card;
 mod constants;
+mod core;
 #[cfg(test)]
 mod parity;
+mod session;
+#[cfg(test)]
+mod session_tests;
 mod sources;
 #[cfg(test)]
 mod tests;
+mod thread;
+mod view;
 mod wire;
 
 use std::collections::HashMap;
@@ -37,6 +44,7 @@ pub struct Chat {
     quick: HashMap<String, QsData>,
     mentions: Option<Mentionable>,
     reads: u64,
+    sessions: session::Sessions,
 }
 
 impl Chat {

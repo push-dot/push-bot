@@ -1,7 +1,7 @@
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
-use super::constants::{LINK_LIMIT, LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, UPLOAD_KIND, UPLOAD_LIMIT};
+use super::constants::{HUB_PROFILE_KIND, LINK_LIMIT, LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, UPLOAD_KIND, UPLOAD_LIMIT};
 use super::wire;
 use crate::app::App;
 use crate::auth::sources::failed as data_failed;
@@ -14,7 +14,8 @@ use crate::domain::links::posting_links;
 use crate::domain::names::display_name;
 use crate::domain::quick_start::{
     change_view, copied_link, doc_choices, filter_mentions, first_mention, insert_mention, items_of, mention_empty, mention_groups, mention_query,
-    pick_sections, quick_start_of, quick_starts_for, with_material, MentionGroup, MentionKind, MentionSources, QsItem, QsSources, NEEDS,
+    pick_sections, picked_of, quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources,
+    HUB_DOC_ID, NEEDS,
 };
 use crate::domain::text::encode_uri_component;
 use crate::infra::flow::{Flow, Reply};
@@ -24,7 +25,18 @@ use crate::infra::steps::{Fetch, Fetched, Steps};
 use crate::materials::Staged;
 use crate::shapes::{self, ContractValue};
 
-pub const SOURCES: [&str; 24] = [
+pub const SOURCES: [&str; 35] = [
+    "chatQuickStart",
+    "chatThread",
+    "chatSend",
+    "chatAnswer",
+    "chatCardEdit",
+    "chatFlush",
+    "chatStop",
+    "chatClear",
+    "chatGrant",
+    "chatOlder",
+    "chatMarked",
     "chatReadClipboard",
     "chatBot",
     "chatCredits",
@@ -290,6 +302,9 @@ fn staged_key(a: &Staged) -> String {
 }
 
 pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Started {
+    if let Some(started) = super::core::start(app, _store, source, args) {
+        return Some(started);
+    }
     let bot = text(args, 0);
     match source {
         "chatBot" => flow(Steps::new(vec![Fetch::new(Method::Get, bot_path(&bot, ""))], |_, _, _, mut got| {
@@ -589,6 +604,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             )
         }
         "undoProfileChange" => Some(Ok(Start::Flow(Box::new(Undo::new(&bot))))),
+        "chatQuickStart" => Some(Ok(Start::Flow(Box::new(quick_start_send(app, args))))),
         _ => None,
     }
 }
@@ -760,5 +776,97 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
     match reply {
         Reply::Answer(answer) => answer.map_err(|f| data_failed(&f.message)),
         _ => Err(data_failed("not a chat answer")),
+    }
+}
+
+pub struct QuickStartSend {
+    bot: String,
+    key: String,
+    ids: Vec<String>,
+    input: QsInput,
+    doc_id: String,
+    known: bool,
+    steps: Option<Steps>,
+}
+
+fn split_list(text: &str) -> Vec<String> {
+    if text.is_empty() {
+        vec![]
+    } else {
+        text.split(',').map(str::to_string).collect()
+    }
+}
+
+fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
+    let (bot, key) = (text(args, 0), text(args, 1));
+    let reads_hub = quick_start_of(&key).is_some_and(|q| q.reads_hub);
+    let doc_id = Some(text(args, 6))
+        .filter(|d| !d.is_empty())
+        .unwrap_or_else(|| if reads_hub { HUB_DOC_ID.into() } else { String::new() });
+    let known = app.chat().quick.contains_key(&format!("{bot}/{key}"));
+    QuickStartSend {
+        ids: split_list(&text(args, 2)),
+        input: QsInput {
+            url: text(args, 3),
+            chips: split_list(&text(args, 4)),
+            option: flag(args, 5),
+            task: text(args, 7),
+            custom: text(args, 8),
+            ..QsInput::default()
+        },
+        bot,
+        key,
+        doc_id,
+        known,
+        steps: None,
+    }
+}
+
+impl Flow for QuickStartSend {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: crate::infra::flow::Got) -> crate::infra::flow::Next {
+        if self.steps.is_none() {
+            let mut fetches = if self.known { vec![] } else { quick_fetches(&self.key, false) };
+            let needs = fetches.len();
+            if self.doc_id == HUB_DOC_ID {
+                fetches.push(listed("documents", &[("kind", HUB_PROFILE_KIND.into())], 1));
+            } else if !self.doc_id.is_empty() {
+                fetches.push(documents());
+            }
+            let (bot, key, ids, doc_id, known) = (self.bot.clone(), self.key.clone(), self.ids.clone(), self.doc_id.clone(), self.known);
+            let mut input = std::mem::take(&mut self.input);
+            self.steps = Some(Steps::new(fetches, move |app, store, now, got| {
+                let refused = || answer(shapes::DoneShapes { ok: false });
+                let (lists, docs) = got.split_at(needs);
+                let data = match known {
+                    true => app.chat().quick.get(&format!("{bot}/{key}")).cloned().unwrap_or_default(),
+                    false => match sources_of(&key, lists) {
+                        Ok(s) => items_of(&key, &s, &app.time_zone(store).at(now)),
+                        Err(_) => return refused(),
+                    },
+                };
+                input.picked = picked_of(&data.items, &ids);
+                if doc_id == HUB_DOC_ID {
+                    input.document_id = docs
+                        .first()
+                        .and_then(|d| d.clone().ok().flatten())
+                        .and_then(|v| v.get(0).and_then(|d| d.get("id")).and_then(Json::as_str).map(str::to_string))
+                        .unwrap_or_default();
+                    input.doc = crate::domain::quick_start::HUB_DOC.into();
+                } else if !doc_id.is_empty() {
+                    let Ok(listed) = docs.first().cloned().unwrap_or(Ok(None)) else {
+                        return refused();
+                    };
+                    let found = doc_choices(&list(listed.as_ref(), wire::doc)).into_iter().find(|(id, _)| *id == doc_id);
+                    input.doc = found.as_ref().map(|(_, name)| name.clone()).unwrap_or_default();
+                    input.document_id = found.map(|(id, _)| id).unwrap_or_default();
+                }
+                let Some(sent) = start_of(&key, &input) else { return refused() };
+                let body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
+                let at = now;
+                app.chat().sessions.of(&bot).send(body, at);
+                answer(shapes::DoneShapes { ok: true })
+            }));
+        }
+        self.steps.as_mut().expect("asked").step(app, store, now, got)
     }
 }

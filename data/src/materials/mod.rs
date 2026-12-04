@@ -18,6 +18,7 @@ pub(crate) mod wire;
 
 use exact_runner::Value;
 
+pub use constants::MAX_ATTACHMENTS;
 pub use feed::Feed;
 pub use stage::{Stage, Staged};
 
