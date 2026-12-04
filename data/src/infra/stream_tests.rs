@@ -267,6 +267,19 @@ fn a_reply_without_a_fetch_never_ends_a_stream() {
     );
 }
 
+#[test]
+fn on_the_web_host_an_untagged_message_reaches_the_stream_of_its_target() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app).on_the_web_host();
+    let target = Target::Resource(4);
+    stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    assert_eq!(
+        answered(runtime.parse(target, None, &mut store, message("from the web seam"), shape)),
+        "from the web seam"
+    );
+}
+
 struct Rule(&'static str);
 
 impl Flow for Rule {

@@ -25,6 +25,7 @@ pub struct Runtime {
     pub app: App,
     running: Vec<Running>,
     next: u64,
+    untagged_reaches_streams: bool,
 }
 
 pub fn now(store: &Store) -> f64 {
@@ -33,7 +34,18 @@ pub fn now(store: &Store) -> f64 {
 
 impl Runtime {
     pub fn new(app: App) -> Runtime {
-        Runtime { app, running: vec![], next: 0 }
+        Runtime {
+            app,
+            running: vec![],
+            next: 0,
+            untagged_reaches_streams: cfg!(target_arch = "wasm32"),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn on_the_web_host(mut self) -> Runtime {
+        self.untagged_reaches_streams = true;
+        self
     }
 
     fn cancel_where(&mut self, gone: impl Fn(&Running) -> bool) {
@@ -140,7 +152,11 @@ impl Runtime {
         let found = self.running.iter_mut().position(|r| owner(r)).or_else(|| {
             fetch
                 .is_none()
-                .then(|| self.running.iter().position(|r| r.target == target && !r.task.streaming()))
+                .then(|| {
+                    self.running
+                        .iter()
+                        .position(|r| r.target == target && (self.untagged_reaches_streams || !r.task.streaming()))
+                })
                 .flatten()
         });
         let Some(running) = found.map(|at| &mut self.running[at]) else {
