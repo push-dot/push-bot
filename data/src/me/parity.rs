@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use exact_runner::Value;
 use serde_json::{json, Value as Json};
 
@@ -7,6 +9,7 @@ use crate::infra::world::{World, BASE};
 use crate::testing::{fixture_arg, fixture_route, normal, shape_json, source_result};
 
 const FIXTURE: &str = include_str!("fixtures/parity.json");
+const SECRETS: [&str; 3] = ["session", "invite", "push-token"];
 const NOW: f64 = 1_796_266_800_000.0;
 
 #[test]
@@ -54,5 +57,14 @@ fn every_me_source_answers_and_asks_as_the_typescript_one_did() {
             })
             .collect();
         assert_eq!(normal(Json::Array(requests)), normal(scenario["requests"].clone()), "{name}: requests");
+        let kept: BTreeMap<String, Json> = SECRETS.iter().filter_map(|n| world.store.get(n).map(|v| (n.to_string(), json!(v)))).collect();
+        let want: BTreeMap<String, Json> = scenario["secretsAfter"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(k, _)| SECRETS.contains(&k.as_str()))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        assert_eq!(kept, want, "{name}: secrets");
     }
 }
