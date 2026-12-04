@@ -113,10 +113,10 @@ Exact 팀에 보낼 요청은 `.exact/diary`에 초안만 남겼다(외부 게�
 | `exact-checkout.ts` | `setup`·`preinstall`: Exact 체크아웃 고정 | xtask `setup`으로 | `bun run setup`의 핵심 |
 | ~~`exact.ts`, `lib/api-origin.ts`(+테스트)~~ | `exact.mjs`를 rustup PATH와 스테이징 주소로 감싼다 | 옮김: xtask `exact`(`lib/rustup.ts`는 `exact-checkout.ts`가 쓰는 동안 남는다) | 모든 Exact 명령(`types`, `test:web`)이 지난다 |
 | ~~`cargo-test.ts`~~ | `exact.mjs lock`, `cargo fmt --check`, `cargo test` | 옮김: xtask `test` | `check`의 마지막 단계 |
-| `a2ui-gen.ts`(+테스트) | A2UI 레벨 Contract와 렌더 테스트 생성 | xtask `a2ui-gen`으로 | `domain/a2ui`(TS)를 읽는다. 3c-6 전에 Rust `domain::a2ui`를 읽도록 바꿔야 한다 |
+| ~~`a2ui-gen.ts`(+테스트)~~ | A2UI 레벨 Contract와 렌더 테스트 생성 | 옮김: xtask `a2ui-gen`(`data/src/domain/a2ui/tests/gen.rs`가 Rust `domain::a2ui`로 만들고 `cargo test`가 최신인지 확인) |
 | ~~`check-late-children.ts`, `settle-lint.ts`(+테스트)~~ | `.contract`·`.test.contract` 정적 검사 | 옮김: xtask `lint`(#95) | 읽는 것이 Contract 파일이라 언어만 바꾸면 된다 |
 | `sync-tokens.ts`, `sync-legal.ts`, `lib/upstream.ts` | push-fe에서 토큰·약관 가져오기 | xtask `sync`로 | `app.forma`·`documents.json`을 만든다 |
-| `gate/stream-proxy.ts` | iOS 게이트용 가짜 chat 스트림 서버 | xtask `gate-proxy`로 | `docs/release/ios-gate.md`가 쓴다. 3c-6의 `--write`는 이 파일이 남아 있으면 거절하므로 3c-6 전에 옮긴다(또는 표에서 `delete`로 바꿔 iOS 게이트 문서에서 뺀다) |
+| ~~`gate/stream-proxy.ts`~~ | iOS 게이트용 가짜 chat 스트림 서버 | 옮김: xtask `gate-proxy`(전달은 `curl`로, std만 써서 TLS가 없다) |
 
 이 표대로 하면 `scripts/`에 TS가 남는 동안 `ts-zero --strict`는 실패한다. 3c-6의 `--write`는 옮겨야 할 파일이 남아 있으면 거절하므로 순서가 지켜진다. 옮기는 PR을 먼저 올리고 3c-6을 마지막에 올린다.
 

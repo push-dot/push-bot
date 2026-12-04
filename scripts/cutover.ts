@@ -56,11 +56,8 @@ export const SCRIPT_PLAN: Record<string, 'delete' | 'port'> = {
   'scripts/exact-checkout.ts': 'port',
   'scripts/lib/rustup.ts': 'port',
   'scripts/lib/upstream.ts': 'port',
-  'scripts/a2ui-gen.ts': 'port',
-  'scripts/a2ui-gen.test.ts': 'port',
   'scripts/sync-tokens.ts': 'port',
   'scripts/sync-legal.ts': 'port',
-  'scripts/gate/stream-proxy.ts': 'port',
 }
 
 /** Script files that must be ported before --write can leave the tree at zero. */
