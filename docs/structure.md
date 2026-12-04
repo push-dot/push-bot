@@ -168,12 +168,12 @@ src/app(App, Flow 실행기)이 기능들을 조합해요
 | 검사 | 무엇을 거절하나 |
 |---|---|
 | `structure` 이름 | `src/` 아래 `.contract`·`.rs` 파일과 그 폴더가 snake_case 가 아닌 것(`fixtures/` 안은 제외) |
-| `structure` 자리 | 루트의 `app.contract`·`app.test.contract` 밖의 `.contract`·`.rs`(`.xtask/`·`docs/` 제외), 옛 폴더(`data/`, `screens/`, `components/`, `domain/`, `theme/`), `src/` 바로 아래의 정해진 것(`app`, `screens`, `features`, `shared`, `theme`, `tests`, `Cargo.toml`, `build.rs`, `rustfmt.toml`, `lib.rs`) 밖의 것, 기능 루트에 정해진 것(`index.contract`, `mod.rs`, `constants.rs`, `types.rs`, `sources.rs`·`sources/`, `tests.rs`·`tests/`, `README.md`, `*.json`, `api/`, `components/`, `utils/`, `fixtures/`) 밖의 것, `components/` 의 `.rs`, `api/`·`utils/` 의 `.contract` |
+| `structure` 자리 | 루트의 `app.contract`·`app.test.contract` 밖의 `.contract`·`.rs`(`.xtask/`·`.contract-comments/`·`docs/` 제외), 옛 폴더(`data/`, `screens/`, `components/`, `domain/`, `theme/`), `src/` 바로 아래의 정해진 것(`app`, `screens`, `features`, `shared`, `theme`, `tests`, `Cargo.toml`, `build.rs`, `rustfmt.toml`, `lib.rs`) 밖의 것, 기능 루트에 정해진 것(`index.contract`, `mod.rs`, `constants.rs`, `types.rs`, `sources.rs`·`sources/`, `tests.rs`·`tests/`, `README.md`, `*.json`, `api/`, `components/`, `utils/`, `fixtures/`) 밖의 것, `components/` 의 `.rs`, `api/`·`utils/` 의 `.contract` |
 | `structure` Contract import | 기능 밖에서 그 기능의 `index.contract` 가 아닌 파일을 `use` 하는 것, `shared` 가 기능을 `use` 하는 것 |
 | `structure` Rust import | 기능 `mod.rs` 의 `pub mod`, 다른 기능 안쪽 경로(`features::<다른 기능>::<모듈>::`), `shared` 의 `features::`, 순수 계층의 `shared::infra`·`crate::app::`·`Store`·`sources::`, 기능 `api/` 밖의 `infra::http`·`Method::`·`Need::Api(` |
 | `branch` | `feat\|fix\|refactor\|chore\|docs\|test/<kebab>` 가 아닌 PR 브랜치(CI `GITHUB_HEAD_REF`) |
 
-주석 금지 lint 는 pb-no-comments PR(#117)이 맡아요.
+주석 금지 lint 는 #117·#123(`.contract-comments/`, Exact 의 Contract 파서)이 맡아요.
 
 ## 확인한 것
 
