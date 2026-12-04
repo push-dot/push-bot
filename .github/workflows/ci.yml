@@ -153,7 +153,7 @@ jobs:
       - run: bun run setup --frozen-lockfile
       # The host Hermes bundle and the crates a native build reads offline.
       - run: bun .exact/checkout/scripts/exact.mjs setup
-      - run: bun scripts/exact.ts linux 2>&1 | tee linux-build.log
+      - run: bun run xtask exact linux 2>&1 | tee linux-build.log
         shell: bash
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
@@ -171,7 +171,7 @@ jobs:
           du -sh ~/.cache/push-bot/exact ~/.cache/exact ~/.rustup ~/.cargo "$CARGO_TARGET_DIR" 2>/dev/null || true
       # Every test in these files passes on the Linux host, auth's session refresh and sign-out and push's registration among them.
       - run: |
-          bun scripts/exact.ts test linux app.test.contract screens/auth/*.test.contract screens/bots/new-bot.test.contract \
+          bun run xtask exact test linux app.test.contract screens/auth/*.test.contract screens/bots/new-bot.test.contract \
             screens/bots/optimistic.test.contract screens/bots/poll.test.contract screens/chat/*.test.contract \
             screens/materials/*.test.contract screens/me/*.test.contract components/*/*.test.contract 2>&1 | tee test-linux.log
         shell: bash
@@ -180,7 +180,7 @@ jobs:
       # record and do not fail the job; test:web still covers them (docs/rust-cutover.md).
       - continue-on-error: true
         run: |
-          bun scripts/exact.ts test linux screens/applications/applications.test.contract screens/bots/bots.test.contract \
+          bun run xtask exact test linux screens/applications/applications.test.contract screens/bots/bots.test.contract \
             screens/bots/profile.test.contract 2>&1 | tee test-linux-known.log
         shell: bash
       # The Rust preview on a host that parks Held sources and wakes them with Again, with a clock: the paths test:preview
@@ -188,8 +188,8 @@ jobs:
       - env:
           PUSH_BOT_RUST_PREVIEW: "1"
         run: |
-          bun scripts/exact.ts linux 2>&1 | tee linux-preview-build.log
-          bun scripts/exact.ts test linux app.test.contract screens/auth/auth.test.contract components/push/push.test.contract \
+          bun run xtask exact linux 2>&1 | tee linux-preview-build.log
+          bun run xtask exact test linux app.test.contract screens/auth/auth.test.contract components/push/push.test.contract \
             screens/bots/new-bot.test.contract screens/bots/optimistic.test.contract screens/bots/poll.test.contract screens/me/*.test.contract \
             2>&1 | tee test-linux-preview.log
         shell: bash
