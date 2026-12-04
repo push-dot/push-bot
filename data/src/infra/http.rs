@@ -137,6 +137,7 @@ impl Exchange {
     }
 
     pub fn send(&mut self, base: &str, token: Option<&str>) -> Request {
+        let token = token.filter(|t| !t.is_empty());
         self.sent = token.map(str::to_string);
         let o = &self.options;
         let mut defaults = vec![(ACCEPT_HEADER, JSON_TYPE.to_string()), (CLIENT_APP_HEADER, CLIENT_APP.to_string())];
