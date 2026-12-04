@@ -21,6 +21,7 @@ src/
     utils/  mod.rs  <관심사>.rs                             순수 함수(I/O 없음)
     constants.rs  types.rs
     sources.rs                                            소스 답(fo-mobile api/hooks.ts 자리)
+    tests.rs  tests/                                      이 기능의 Rust 테스트(fo-mobile __tests__)
     fixtures/                                             이 기능 테스트 픽스처
   shared/
     components/  *.contract                               여러 기능이 쓰는 뷰(chevron, text, toast, mascot, empty_area)
@@ -162,10 +163,10 @@ Rust 의 기능 경계는 컴파일러가 지켜요. 기능 `mod.rs` 는 자식 
 | 검사 | 무엇을 거절하나 |
 |---|---|
 | `structure names` | `src/` 아래 `.contract`·`.rs` 파일과 그 폴더가 snake_case 가 아닌 것(`fixtures/` 안은 제외) |
-| `structure placement` | 루트의 `app.contract`·`app.test.contract` 밖의 `.contract`·`.rs`(`.xtask/` 제외), 옛 폴더(`data/`, `screens/`, `components/`, `domain/`, `theme/`), `src/` 바로 아래의 정해진 것(`app`, `screens`, `features`, `shared`, `theme`, `tests`, `Cargo.toml`, `build.rs`, `rustfmt.toml`, `lib.rs`) 밖의 것, 기능 루트에 정해진 것(`index.contract`, `mod.rs`, `constants.rs`, `types.rs`, `sources.rs`, `api/`, `components/`, `utils/`, `fixtures/`, `README.md`) 밖의 것 |
+| `structure placement` | 루트의 `app.contract`·`app.test.contract` 밖의 `.contract`·`.rs`(`.xtask/` 제외), 옛 폴더(`data/`, `screens/`, `components/`, `domain/`, `theme/`), `src/` 바로 아래의 정해진 것(`app`, `screens`, `features`, `shared`, `theme`, `tests`, `Cargo.toml`, `build.rs`, `rustfmt.toml`, `lib.rs`) 밖의 것, 기능 루트에 정해진 것(`index.contract`, `mod.rs`, `constants.rs`, `types.rs`, `sources.rs`, `tests.rs`, `README.md`, `api/`, `components/`, `utils/`, `fixtures/`, `tests/`) 밖의 것, `components/` 의 `.rs`, `api/`·`utils/` 의 `.contract` |
 | `structure contract-imports` | 기능 밖에서 그 기능의 `index.contract` 가 아닌 파일을 `use` 하는 것, `shared` 가 기능을 `use` 하는 것 |
 | `structure rust-imports` | 기능 `mod.rs` 의 `pub mod`, 다른 기능 내부 경로(`crate::features::<다른 기능>::<모듈>::`), 순수 계층 파일의 `infra`·`Store`·`sources` 참조 |
-| `branch` | `feat|fix|refactor|chore|docs|test/<kebab>` 가 아닌 PR 브랜치(CI `GITHUB_HEAD_REF`). 지금 CI `naming` job 의 정규식을 xtask 로 옮겨 한 곳에서 테스트해요 |
+| `branch` | `feat\|fix\|refactor\|chore\|docs\|test/<kebab>` 가 아닌 PR 브랜치(CI `GITHUB_HEAD_REF`). 지금 CI `naming` job 의 정규식을 xtask 로 옮겨 한 곳에서 테스트해요 |
 
 주석 금지 lint 는 pb-no-comments PR 이 맡아요.
 
