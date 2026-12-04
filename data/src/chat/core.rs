@@ -25,7 +25,7 @@ fn flow(f: impl Flow + 'static) -> Started {
 
 struct Change {
     bot: String,
-    change: Option<Box<dyn FnOnce(&mut App, &str, f64)>>,
+    change: Option<Box<dyn FnOnce(&mut App, &str, f64) + Send>>,
 }
 
 impl Flow for Change {
@@ -38,7 +38,7 @@ impl Flow for Change {
     }
 }
 
-fn now_flow(bot: String, change: impl FnOnce(&mut App, &str, f64) + 'static) -> Started {
+fn now_flow(bot: String, change: impl FnOnce(&mut App, &str, f64) + Send + 'static) -> Started {
     flow(Change {
         bot,
         change: Some(Box::new(change)),
