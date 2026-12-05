@@ -1,0 +1,362 @@
+test "the materials tab lists sections and rows read from materials"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect text "title-materials" == "자료함"
+  expect tree has "section-doc"
+  expect tree has "section-link"
+  expect text "open-file-f1" == "서준_이력서11월 2일 · 직접 올림"
+  expect text "open-link-l1" == "github.com/seojun-kim링크 · GitHub · 10월 3일 추가"
+
+test "a tab and a search ask the server for that tab and that search"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "전체.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?tab=doc" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f2", "title": "서류탭.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?tab=doc&q=%ED%86%A0%EC%8A%A4" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f3", "title": "토스.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "open-file-f1"
+  tap "tab-doc"
+  clock data
+  clock settle
+  expect tree has "open-file-f2"
+  expect tree missing "open-file-f1"
+  type "materials-search" "토스"
+  expect tree has "open-file-f2"
+  clock +300
+  clock data
+  clock settle
+  expect tree has "open-file-f3"
+  expect tree missing "open-file-f2"
+
+test "more reads only the next page and keeps the first; a failed more keeps the list and can retry"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?tab=doc" with 200 {"data": {"counts": {"doc": 2, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "하나.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": "c1"}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?tab=doc&cursor=c1"
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "tab-doc"
+  clock data
+  clock settle
+  expect tree has "materials-more"
+  tap "materials-more"
+  clock data
+  clock settle
+  expect tree has "materials-more-error"
+  expect tree has "open-file-f1"
+  expect tree missing "materials-error"
+  pass fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?tab=doc&cursor=c1"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?tab=doc&cursor=c1" with 200 {"data": {"counts": {"doc": 2, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f2", "title": "둘.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "materials-more-retry"
+  clock data
+  clock settle
+  expect tree has "open-file-f1"
+  expect tree has "open-file-f2"
+  expect tree missing "materials-more"
+
+test "a refresh that fails keeps the list and shows a notice with a retry"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "하나.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "open-file-f1"
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials"
+  tap "tab-bots"
+  clock settle
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "open-file-f1"
+  expect tree has "materials-notice"
+  expect tree missing "materials-error"
+  pass fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 2, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "하나.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}, {"kind": "file", "id": "f2", "title": "둘.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "materials-notice-retry"
+  clock data
+  clock settle
+  expect tree has "open-file-f2"
+  expect tree missing "materials-notice"
+
+test "a first load that fails says so and offers a retry"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials"
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "materials-error"
+  pass fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "하나.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "materials-retry"
+  clock data
+  clock settle
+  expect tree has "open-file-f1"
+  expect tree missing "materials-error"
+
+test "empty tabs: 서류 올리기 is offered, 링크 추가 opens its sheet, 공고 둘러보기 is offered"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect text "materials-empty-title" == "아직 자료가 없어요"
+  expect text "materials-empty-action" == "서류 올리기"
+  tap "tab-link"
+  clock data
+  clock settle
+  expect text "materials-empty-title" == "저장한 링크가 없어요"
+  tap "materials-empty-action"
+  clock settle
+  expect tree has "link-sheet"
+  tap "sheet-close"
+  clock settle
+  tap "tab-bookmark"
+  clock data
+  clock settle
+  expect text "materials-empty-title" == "북마크한 공고가 없어요"
+  expect text "materials-empty-action" == "공고 둘러보기"
+  tap "materials-empty-action"
+  clock settle
+  expect tree has "materials-empty-action"
+
+test "a detail sheet reads its material and sends it to a chosen Bot"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  answer source botChoices with [{"id": "push", "name": "Push Bot", "kind": "push", "color": "", "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2"}, {"id": "b1", "name": "모아페이 Bot", "kind": "company", "color": "teal", "body": "#2BB5A0", "foldDark": "#1B7063", "foldLight": "#95DAD0"}]
+  answer source stageAttachment with {"ok": true, "error": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-file-f1"
+  clock data
+  clock settle
+  expect text "material-title" == "서준_이력서"
+  expect tree has "material-facts"
+  expect tree missing "material-share"
+  expect text "material-open" == "서류로 들어가기"
+  tap "material-send"
+  clock data
+  clock settle
+  expect text "bot-pick-title" == "어느 Bot한테 보낼까요?"
+  tap "pick-b1"
+  clock data
+  clock settle
+  expect state nav.tab == "bots"
+  expect tree has "chat"
+  back
+  clock settle
+  tap "tab-materials"
+  clock settle
+  expect tree has "title-materials"
+  expect tree missing "bot-pick-sheet"
+
+test "a detail that fails to load says so, and 다시 시도 reads it again"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  clock data
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1"
+  tap "open-file-f1"
+  clock data
+  clock settle
+  expect tree has "material-error"
+  expect tree missing "material-facts"
+  pass fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/file/f1" with 200 {"data": {"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z", "usedBy": []}}
+  tap "material-retry"
+  clock data
+  clock settle
+  expect text "material-title" == "서준_이력서"
+  expect tree has "material-facts"
+
+test "a posting detail opens its page and a link detail its address"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 1, "link": 1}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [{"kind": "posting", "id": "p1", "title": "서버 개발자", "company": "도토리", "deadline": "2026-11-12", "closed": false, "careerMin": 3, "careerMax": null, "employmentType": "full_time", "location": "서울", "bookmarkedAt": "2026-10-30T06:00:00Z"}], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://seojun.dev", "host": "seojun.dev", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/posting/p1" with 200 {"data": {"kind": "posting", "id": "p1", "title": "서버 개발자", "company": "도토리", "deadline": "2026-11-12", "closed": false, "careerMin": 3, "careerMax": null, "employmentType": "full_time", "location": "서울", "bookmarkedAt": "2026-10-30T06:00:00Z", "usedBy": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/link/l1" with 200 {"data": {"kind": "link", "id": "l1", "title": "x", "url": "https://seojun.dev", "host": "seojun.dev", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null, "usedBy": []}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-posting-p1"
+  clock data
+  clock settle
+  expect text "material-open" == "공고로 이동"
+  tap "material-open"
+  back
+  clock settle
+  tap "open-link-l1"
+  clock data
+  clock settle
+  expect text "material-open" == "바로가기"
+
+test "a link is added from its sheet with the kind guessed from its address"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links" method POST with 201 {"data": {}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "add-material"
+  clock settle
+  tap "add-link"
+  clock settle
+  expect disabled "link-submit"
+  type "link-url" "github.com/seojun-kim"
+  clock data
+  expect tree has "link-kind-github"
+  tap "link-submit"
+  clock data
+  clock settle
+  expect tree missing "link-sheet"
+
+test "a refused link keeps the sheet and says why"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links" method POST with 400 {"error": {"code": "INVALID", "message": "x"}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "add-material"
+  clock settle
+  tap "add-link"
+  clock settle
+  type "link-url" "seojun.dev"
+  clock data
+  tap "link-submit"
+  clock data
+  expect text "link-error" == "링크를 추가하지 못했어요"
+
+test "deleting asks first, deletes that material, and undo restores it"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/link/l1" method DELETE with 204
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/link/l1/restore" method POST with 200 {"data": {}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "material-link-l1-delete"
+  clock settle
+  tap "remove-confirm"
+  clock data
+  clock settle
+  expect text "toast" == "링크를 삭제했어요되돌리기"
+  tap "toast-undo"
+  clock data
+  expect tree missing "toast"
+
+test "a restore that fails says so"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/link/l1" method DELETE with 204
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/link/l1/restore" method POST with 500 {"error": {"code": "X", "message": "x"}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "material-link-l1-delete"
+  clock settle
+  tap "remove-confirm"
+  clock data
+  clock settle
+  expect text "toast" == "링크를 삭제했어요되돌리기"
+  tap "toast-undo"
+  clock data
+  expect text "toast" == "되돌리지 못했어요"
+
+test "a material a record still cites says why it cannot be deleted"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 1}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [{"kind": "link", "id": "l1", "title": "x", "url": "https://github.com/seojun-kim", "host": "github.com", "linkKind": "github", "addedAt": "2026-10-03T06:00:00Z", "lastCheckedAt": null, "lastCheckOk": null}], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/link/l1" method DELETE with 409 {"error": {"code": "REFERENCED_BY_EVIDENCE", "message": "x"}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "material-link-l1-delete"
+  clock settle
+  tap "remove-confirm"
+  clock data
+  clock settle
+  expect text "toast" == "경력 기록에서 쓰고 있어 지울 수 없어요"
+
+test "a link over 2000 characters is sent whole and the server refusal is shown, not a shortened link saved"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/links" method POST with 400 {"error": {"code": "INVALID", "message": "x"}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "add-material"
+  clock settle
+  tap "add-link"
+  clock settle
+  type "link-url" "https://x.dev/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  expect text "link-url" == "https://x.dev/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  clock data
+  tap "link-submit"
+  clock data
+  expect text "link-error" == "링크를 추가하지 못했어요"
+
+
+test "a search longer than 200 characters is kept as typed, as in fo-mobile"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  fail source botNotifications
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  type "materials-search" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  expect text "materials-search" == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

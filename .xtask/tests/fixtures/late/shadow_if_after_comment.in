@@ -1,0 +1,6 @@
+component B
+  view
+    column border-radius=20 background-color="push.card" box-shadow="push.shadow.card"
+      // why
+      if x
+        text a

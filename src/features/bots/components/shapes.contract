@@ -1,0 +1,153 @@
+shape BotRowView
+  id: string
+  name: string
+  push: bool
+  mascot: string
+  unreadDot: bool
+  readMascot: string
+  readA11y: string
+  line: string
+  time: string
+  a11y: string
+  muted: bool
+  revision: number
+  body: string
+  foldDark: string
+  foldLight: string
+
+shape LimitTitle
+  id: string
+  title: string
+
+shape LimitTitles
+  rows: LimitTitle[]
+
+shape LimitRowView
+  plan: string
+  value: string
+  current: bool
+
+shape ExistingBot
+  postingId: string
+  botId: string
+
+shape SwatchView
+  name: string
+  body: string
+  foldDark: string
+  foldLight: string
+  a11y: string
+
+shape BotsData
+  loaded: bool
+  failed: bool
+  hasPush: bool
+  push: BotRowView
+  companies: BotRowView[]
+  pollMs: number
+  hasLimit: bool
+  limitTitle: string
+  limitBody: string
+  limitRows: LimitRowView[]
+  companyNames: string[]
+  existing: ExistingBot[]
+
+shape Reply
+  ok: bool
+  code: string
+  title: string
+  body: string
+
+shape NotificationRowView
+  id: string
+  group: string
+  groupStart: bool
+  title: string
+  body: string
+  time: string
+  unread: bool
+  a11y: string
+  targetKind: string
+  targetId: string
+  path: string
+  appUrl: string
+  webUrl: string
+
+shape NotificationsData
+  loaded: bool
+  failed: bool
+  unread: number
+  label: string
+  rows: NotificationRowView[]
+
+shape ProfileRowView
+  id: string
+  label: string
+  value: string
+
+shape ProfileGroupView
+  key: string
+  rows: ProfileRowView[]
+
+shape SiteView
+  id: string
+  host: string
+  line: string
+
+shape ProfileData
+  loaded: bool
+  failed: bool
+  id: string
+  name: string
+  sub: string
+  push: bool
+  hasPosting: bool
+  postingId: string
+  appUrl: string
+  webUrl: string
+  muted: bool
+  revision: number
+  colorName: string
+  body: string
+  foldDark: string
+  foldLight: string
+  groups: ProfileGroupView[]
+  sites: SiteView[]
+  swatches: SwatchView[]
+  companies: string[]
+
+shape ScheduleView
+  id: string
+  prompt: string
+  timing: string
+  error: string
+  enabled: bool
+
+shape SchedulesData
+  loaded: bool
+  failed: bool
+  rows: ScheduleView[]
+
+shape PostingRowView
+  postingId: string
+  company: string
+  title: string
+  meta: string
+  line: string
+  host: string
+
+shape NewSearchData
+  loaded: bool
+  failed: bool
+  isLink: bool
+  linkStatus: string
+  link: PostingRowView
+  rows: PostingRowView[]
+  empty: bool
+
+shape CreateReply
+  ok: bool
+  code: string
+  title: string
+  body: string
+  botId: string

@@ -1,0 +1,276 @@
+#![forbid(unsafe_code)]
+
+pub mod app;
+pub mod features;
+pub mod shared;
+
+#[allow(dead_code, clippy::all)]
+mod shapes {
+    include!(concat!(env!("OUT_DIR"), "/shapes.rs"));
+}
+
+use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Overlaid, Store, Target, Value, Write};
+
+use crate::app::runtime::Runtime;
+use crate::app::App;
+use crate::shared::infra::expo::Expo;
+use crate::shared::infra::http::{base_url, API_ORIGIN};
+
+pub const RUST_SOURCES: &[&str] = &[
+    "termsDocument",
+    "access",
+    "sendCode",
+    "verifyCode",
+    "agreeTerms",
+    "recheck",
+    "signOut",
+    "openLink",
+    "pushRegister",
+    "setTimeOffset",
+    "bots",
+    "botSwatches",
+    "botSearch",
+    "botNotifications",
+    "patchBot",
+    "markBotRead",
+    "deleteBot",
+    "botProfile",
+    "botSchedules",
+    "botLimitTitles",
+    "newSearch",
+    "createBot",
+    "createBotConsented",
+    "newBotOpened",
+    "takeCreateOutcome",
+    "revokeSite",
+    "createSchedule",
+    "setScheduleEnabled",
+    "deleteSchedule",
+    "readNotification",
+    "readAllNotifications",
+    "meHome",
+    "meSetTalk",
+    "meMemories",
+    "meEditMemory",
+    "meRemoveMemory",
+    "meClearMemories",
+    "meProfile",
+    "meSaveProfile",
+    "meSaveCareers",
+    "meInvites",
+    "meCreateInvite",
+    "meSettings",
+    "meSetReference",
+    "meSetMarketing",
+    "meSetNotify",
+    "meLogout",
+    "meSendCode",
+    "meDeleteAccount",
+    "meBilling",
+    "mePlans",
+    "meFakeBuy",
+    "meAccount",
+    "meRecover",
+    "meSettle",
+    "materials",
+    "moreMaterials",
+    "materialDetail",
+    "removeMaterial",
+    "restoreMaterial",
+    "addLink",
+    "linkDraft",
+    "titleInfo",
+    "botChoices",
+    "stageAttachment",
+    "docView",
+    "docName",
+    "docPreview",
+    "setBaseDoc",
+    "renameDoc",
+    "duplicateDoc",
+    "convertDoc",
+    "applications",
+    "moreApplications",
+    "saveFile",
+    "uploadFile",
+    "a2uiView",
+    "a2uiPreviewFrame",
+    "a2uiPreviewAnswered",
+    "chatMentionAt",
+    "chatMentionLists",
+    "chatQuickStart",
+    "chatThread",
+    "chatSend",
+    "chatAnswer",
+    "chatCardEdit",
+    "chatFlush",
+    "chatStop",
+    "chatClear",
+    "chatGrant",
+    "chatOlder",
+    "chatMarked",
+    "chatReadClipboard",
+    "chatBot",
+    "chatCredits",
+    "chatConsent",
+    "chatMatches",
+    "chatStaged",
+    "chatUnstage",
+    "chatChips",
+    "chatQuick",
+    "chatCopiedLink",
+    "chatMentions",
+    "chatMention",
+    "chatAttach",
+    "chatPostingLink",
+    "chatPickList",
+    "chatConvert",
+    "chatChangeOpen",
+    "chatChange",
+    "chatDraftAdd",
+    "chatDraftTake",
+    "chatOpenReview",
+    "chatReview",
+    "profileChanges",
+    "undoProfileChange",
+];
+
+pub struct PushBot(Runtime, Native);
+
+impl Default for PushBot {
+    fn default() -> PushBot {
+        let expo = Expo {
+            project_id: env!("PUSH_BOT_EAS_PROJECT_ID").into(),
+            development: env!("APNS_SANDBOX") == "1",
+        };
+        let keys = shared::infra::http::request_keys();
+        PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Native::default())
+    }
+}
+
+fn library(source: &str, args: &[Value]) -> Option<Result<app::runtime::Start, DataError>> {
+    features::materials::flow(source, args)
+        .or_else(|| features::applications::flow(source, args))
+        .or_else(|| features::files::flow(source, args))
+        .map(|flow| Ok(app::runtime::Start::Flow(flow)))
+}
+
+fn shape(source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
+    if features::bots::SOURCES.contains(&source) {
+        features::bots::shape(reply)
+    } else if features::me::SOURCES.contains(&source) {
+        features::me::shape(reply)
+    } else if features::billing::SOURCES.contains(&source) {
+        features::billing::shape(reply)
+    } else if features::chat::SOURCES.contains(&source) {
+        features::chat::shape(reply)
+    } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
+    {
+        match reply {
+            app::flow::Reply::Answer(answer) => answer.map_err(|f| features::auth::failed(&f.message)),
+            _ => Err(features::auth::failed("not a library answer")),
+        }
+    } else {
+        features::auth::shape(reply)
+    }
+}
+
+const UNTARGETED: usize = usize::MAX;
+
+fn untargeted(source: &str, args: &[Value]) -> Target {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    source.hash(&mut hasher);
+    format!("{args:?}").hash(&mut hasher);
+    Target::Sent(UNTARGETED, hasher.finish())
+}
+
+impl DataSource for PushBot {
+    fn grants(&self) -> &str {
+        concat!(
+            "net.fetch ",
+            env!("PUSH_BOT_API_ORIGIN"),
+            "\nnet.fetch https://exp.host\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nclipboard.read"
+        )
+    }
+
+    fn native(&self) -> Option<Native> {
+        Some(self.1.clone())
+    }
+
+    fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
+        match source {
+            "termsDocument" => Ok(features::terms::terms_document(args)),
+            _ => features::a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
+        }
+    }
+
+    fn answer(&mut self, store: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
+        self.answer_for(untargeted(source, args), store, source, args)
+    }
+
+    fn parse(&mut self, store: &mut Store, source: &str, args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
+        self.parse_for(untargeted(source, args), store, source, args, outcome)
+    }
+
+    fn answer_for(&mut self, target: Target, store: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
+        if source == "setTimeOffset" {
+            let minutes = args.first().and_then(Value::as_number).unwrap_or(f64::NAN);
+            let ok = self.0.app.set_time_offset(minutes, &self.1);
+            return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok })));
+        }
+        let app = &mut self.0.app;
+        match features::auth::start(app, store, source, args)
+            .or_else(|| features::bots::start(app, store, source, args))
+            .or_else(|| features::me::start(app, store, source, args))
+            .or_else(|| features::billing::start(app, store, source, args))
+            .or_else(|| library(source, args))
+            .or_else(|| features::chat::start(app, store, source, args))
+        {
+            Some(start) => self.0.start(target, store, source, start?, shape),
+            None => self.query(source, args).map(Answer::Now),
+        }
+    }
+
+    fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
+        self.0
+            .parse(target, None, store, outcome, shape)?
+            .ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
+    }
+
+    fn parse_fetch_for(
+        &mut self,
+        target: Target,
+        fetch: Option<u64>,
+        store: &mut Store,
+        _source: &str,
+        _args: &[Value],
+        outcome: Outcome,
+    ) -> Result<Option<Answer>, DataError> {
+        self.0.parse(target, fetch, store, outcome, shape)
+    }
+
+    fn more_for(&mut self, target: Target) -> Vec<exact_runner::Request> {
+        self.0.more(target)
+    }
+
+    fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {
+        Ok(features::bots::overlay(source, args, answer, writes).or_else(|| features::me::overlay(source, answer, writes)))
+    }
+
+    fn dispatch(&mut self, token: u64, _store: &Store) -> Dispatch {
+        self.0.dispatch(token)
+    }
+
+    fn release(&mut self, store: &Store) -> Vec<(u64, Dispatch)> {
+        self.0.released(store)
+    }
+
+    fn discard(&mut self, token: u64) {
+        self.0.discard(token);
+    }
+
+    fn forgotten(&mut self, _store: &Store, in_flight: &[InFlight<'_>]) {
+        self.0.forgotten(in_flight, |t| matches!(t, Target::Sent(UNTARGETED, _)));
+    }
+}

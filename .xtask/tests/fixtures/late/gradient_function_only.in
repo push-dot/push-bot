@@ -1,0 +1,5 @@
+component B
+  view
+    column background-color="x" style="gradient(1)"
+      for b in bs key=b.id
+        text b.t

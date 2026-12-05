@@ -1,0 +1,1350 @@
+test web			ok:https://push-be-staging.youngjoon568.workers.dev
+test web		A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+test web		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+test web		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+test web		PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+test web		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+test web		xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+test web		PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+test web		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+test web		PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+test web		#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+test web		PUSH_BOT_API_ORIGIN==v	ok:-
+test web		PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+test web		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+test web		# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+test web	PUSH_BOT_API_ORIGIN=		ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+test web	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+test web	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+test web	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+test web	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+test web	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=production		err
+test web	EXACT_UPDATE_TRUST=production	A=1	err
+test web	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+test web	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+test web	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+test web	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+test web	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+test web	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+test web	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+test web	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+test web	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+test web	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+test web	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+test web	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+test web	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+test web	EXACT_UPDATE_TRUST=development		ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=development	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+test web	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+test web	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+test web	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+test web	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+test web	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+test web	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+ios --run			ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run		A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --run		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run		PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --run		xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run		PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --run		PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run		#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run		PUSH_BOT_API_ORIGIN==v	ok:-
+ios --run		PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --run		# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+ios --run	PUSH_BOT_API_ORIGIN=		ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+ios --run	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+ios --run	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+ios --run	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+ios --run	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+ios --run	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=production		err
+ios --run	EXACT_UPDATE_TRUST=production	A=1	err
+ios --run	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --run	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --run	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --run	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --run	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+ios --run	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+ios --run	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --run	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --run	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+ios --run	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --run	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --run	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --run	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --run	EXACT_UPDATE_TRUST=development		ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=development	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --run	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --run	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --run	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --run	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --run	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --run	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+share			ok:https://push-be-staging.youngjoon568.workers.dev
+share		A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+share		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+share		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+share		PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+share		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+share		xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+share		PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+share		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+share		PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+share		#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+share		PUSH_BOT_API_ORIGIN==v	ok:-
+share		PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+share		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+share		# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+share	PUSH_BOT_API_ORIGIN=		ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+share	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+share	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+share	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+share	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+share	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=production		err
+share	EXACT_UPDATE_TRUST=production	A=1	err
+share	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+share	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+share	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+share	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+share	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+share	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+share	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+share	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+share	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+share	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+share	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+share	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+share	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+share	EXACT_UPDATE_TRUST=development		ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=development	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+share	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+share	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+share	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+share	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+share	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+share	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+share	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+ios --release			err
+ios --release		A=1	err
+ios --release		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --release		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --release		PUSH_BOT_API_ORIGIN= # later\n	err
+ios --release		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --release		xPUSH_BOT_API_ORIGIN=v	err
+ios --release		PUSH_BOT_API_ORIGIN=#x	err
+ios --release		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --release		PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --release		#PUSH_BOT_API_ORIGIN=v	err
+ios --release		PUSH_BOT_API_ORIGIN==v	ok:-
+ios --release		PUSH_BOT_API_ORIGIN =\t\n	err
+ios --release		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --release		# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+ios --release	PUSH_BOT_API_ORIGIN=		err
+ios --release	PUSH_BOT_API_ORIGIN=	A=1	err
+ios --release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+ios --release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --release	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+ios --release	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	err
+ios --release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	err
+ios --release	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+ios --release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --release	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	err
+ios --release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+ios --release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --release	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+ios --release	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --release	EXACT_UPDATE_TRUST=production		err
+ios --release	EXACT_UPDATE_TRUST=production	A=1	err
+ios --release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --release	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --release	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+ios --release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+ios --release	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --release	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+ios --release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --release	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --release	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --release	EXACT_UPDATE_TRUST=development		err
+ios --release	EXACT_UPDATE_TRUST=development	A=1	err
+ios --release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --release	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --release	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	err
+ios --release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	err
+ios --release	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --release	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	err
+ios --release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --release	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --release	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+ios --device --archive			err
+ios --device --archive		A=1	err
+ios --device --archive		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --device --archive		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --device --archive		PUSH_BOT_API_ORIGIN= # later\n	err
+ios --device --archive		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --device --archive		xPUSH_BOT_API_ORIGIN=v	err
+ios --device --archive		PUSH_BOT_API_ORIGIN=#x	err
+ios --device --archive		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --device --archive		PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --device --archive		#PUSH_BOT_API_ORIGIN=v	err
+ios --device --archive		PUSH_BOT_API_ORIGIN==v	ok:-
+ios --device --archive		PUSH_BOT_API_ORIGIN =\t\n	err
+ios --device --archive		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --device --archive		# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=		err
+ios --device --archive	PUSH_BOT_API_ORIGIN=	A=1	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+ios --device --archive	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+ios --device --archive	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+ios --device --archive	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+ios --device --archive	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+ios --device --archive	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --device --archive	EXACT_UPDATE_TRUST=production		err
+ios --device --archive	EXACT_UPDATE_TRUST=production	A=1	err
+ios --device --archive	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --device --archive	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --device --archive	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+ios --device --archive	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+ios --device --archive	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --device --archive	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+ios --device --archive	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --device --archive	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --device --archive	EXACT_UPDATE_TRUST=development		err
+ios --device --archive	EXACT_UPDATE_TRUST=development	A=1	err
+ios --device --archive	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --device --archive	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --device --archive	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	err
+ios --device --archive	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	err
+ios --device --archive	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --device --archive	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	err
+ios --device --archive	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --device --archive	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --device --archive	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --device --archive	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+android --bundle			err
+android --bundle		A=1	err
+android --bundle		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+android --bundle		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+android --bundle		PUSH_BOT_API_ORIGIN= # later\n	err
+android --bundle		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+android --bundle		xPUSH_BOT_API_ORIGIN=v	err
+android --bundle		PUSH_BOT_API_ORIGIN=#x	err
+android --bundle		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+android --bundle		PUSH_BOT_API_ORIGIN=\r\nv	err
+android --bundle		#PUSH_BOT_API_ORIGIN=v	err
+android --bundle		PUSH_BOT_API_ORIGIN==v	ok:-
+android --bundle		PUSH_BOT_API_ORIGIN =\t\n	err
+android --bundle		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+android --bundle		# c\n  PUSH_BOT_API_ORIGIN= v	err
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+android --bundle	PUSH_BOT_API_ORIGIN=		err
+android --bundle	PUSH_BOT_API_ORIGIN=	A=1	err
+android --bundle	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+android --bundle	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+android --bundle	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	err
+android --bundle	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+android --bundle	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	err
+android --bundle	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	err
+android --bundle	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+android --bundle	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	err
+android --bundle	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	err
+android --bundle	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+android --bundle	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	err
+android --bundle	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+android --bundle	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	err
+android --bundle	EXACT_UPDATE_TRUST=production		err
+android --bundle	EXACT_UPDATE_TRUST=production	A=1	err
+android --bundle	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+android --bundle	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+android --bundle	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+android --bundle	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+android --bundle	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+android --bundle	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+android --bundle	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+android --bundle	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+android --bundle	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+android --bundle	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+android --bundle	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+android --bundle	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+android --bundle	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+android --bundle	EXACT_UPDATE_TRUST=development		err
+android --bundle	EXACT_UPDATE_TRUST=development	A=1	err
+android --bundle	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+android --bundle	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+android --bundle	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	err
+android --bundle	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+android --bundle	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	err
+android --bundle	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	err
+android --bundle	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+android --bundle	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	err
+android --bundle	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	err
+android --bundle	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+android --bundle	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	err
+android --bundle	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+android --bundle	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	err
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+android --bundle	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+mac --appstore			err
+mac --appstore		A=1	err
+mac --appstore		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+mac --appstore		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+mac --appstore		PUSH_BOT_API_ORIGIN= # later\n	err
+mac --appstore		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+mac --appstore		xPUSH_BOT_API_ORIGIN=v	err
+mac --appstore		PUSH_BOT_API_ORIGIN=#x	err
+mac --appstore		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+mac --appstore		PUSH_BOT_API_ORIGIN=\r\nv	err
+mac --appstore		#PUSH_BOT_API_ORIGIN=v	err
+mac --appstore		PUSH_BOT_API_ORIGIN==v	ok:-
+mac --appstore		PUSH_BOT_API_ORIGIN =\t\n	err
+mac --appstore		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+mac --appstore		# c\n  PUSH_BOT_API_ORIGIN= v	err
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+mac --appstore	PUSH_BOT_API_ORIGIN=		err
+mac --appstore	PUSH_BOT_API_ORIGIN=	A=1	err
+mac --appstore	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+mac --appstore	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+mac --appstore	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	err
+mac --appstore	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+mac --appstore	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	err
+mac --appstore	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	err
+mac --appstore	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+mac --appstore	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	err
+mac --appstore	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	err
+mac --appstore	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+mac --appstore	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	err
+mac --appstore	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+mac --appstore	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	err
+mac --appstore	EXACT_UPDATE_TRUST=production		err
+mac --appstore	EXACT_UPDATE_TRUST=production	A=1	err
+mac --appstore	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+mac --appstore	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+mac --appstore	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+mac --appstore	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+mac --appstore	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+mac --appstore	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+mac --appstore	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+mac --appstore	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+mac --appstore	EXACT_UPDATE_TRUST=development		err
+mac --appstore	EXACT_UPDATE_TRUST=development	A=1	err
+mac --appstore	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+mac --appstore	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	err
+mac --appstore	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	err
+mac --appstore	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	err
+mac --appstore	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	err
+mac --appstore	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	err
+mac --appstore	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	err
+mac --appstore	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+mac --appstore	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	err
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+mac --appstore	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+deploy --yes			err
+deploy --yes		A=1	err
+deploy --yes		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+deploy --yes		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+deploy --yes		PUSH_BOT_API_ORIGIN= # later\n	err
+deploy --yes		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+deploy --yes		xPUSH_BOT_API_ORIGIN=v	err
+deploy --yes		PUSH_BOT_API_ORIGIN=#x	err
+deploy --yes		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+deploy --yes		PUSH_BOT_API_ORIGIN=\r\nv	err
+deploy --yes		#PUSH_BOT_API_ORIGIN=v	err
+deploy --yes		PUSH_BOT_API_ORIGIN==v	ok:-
+deploy --yes		PUSH_BOT_API_ORIGIN =\t\n	err
+deploy --yes		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+deploy --yes		# c\n  PUSH_BOT_API_ORIGIN= v	err
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+deploy --yes	PUSH_BOT_API_ORIGIN=		err
+deploy --yes	PUSH_BOT_API_ORIGIN=	A=1	err
+deploy --yes	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+deploy --yes	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+deploy --yes	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	err
+deploy --yes	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+deploy --yes	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	err
+deploy --yes	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	err
+deploy --yes	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+deploy --yes	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	err
+deploy --yes	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	err
+deploy --yes	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+deploy --yes	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	err
+deploy --yes	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+deploy --yes	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	err
+deploy --yes	EXACT_UPDATE_TRUST=production		err
+deploy --yes	EXACT_UPDATE_TRUST=production	A=1	err
+deploy --yes	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+deploy --yes	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+deploy --yes	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+deploy --yes	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+deploy --yes	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+deploy --yes	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+deploy --yes	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+deploy --yes	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+deploy --yes	EXACT_UPDATE_TRUST=development		err
+deploy --yes	EXACT_UPDATE_TRUST=development	A=1	err
+deploy --yes	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+deploy --yes	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	err
+deploy --yes	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	err
+deploy --yes	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	err
+deploy --yes	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	err
+deploy --yes	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	err
+deploy --yes	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	err
+deploy --yes	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+deploy --yes	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	err
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+deploy --yes	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+push			err
+push		A=1	err
+push		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+push		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+push		PUSH_BOT_API_ORIGIN= # later\n	err
+push		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+push		xPUSH_BOT_API_ORIGIN=v	err
+push		PUSH_BOT_API_ORIGIN=#x	err
+push		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+push		PUSH_BOT_API_ORIGIN=\r\nv	err
+push		#PUSH_BOT_API_ORIGIN=v	err
+push		PUSH_BOT_API_ORIGIN==v	ok:-
+push		PUSH_BOT_API_ORIGIN =\t\n	err
+push		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+push		# c\n  PUSH_BOT_API_ORIGIN= v	err
+push	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+push	PUSH_BOT_API_ORIGIN=		err
+push	PUSH_BOT_API_ORIGIN=	A=1	err
+push	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+push	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+push	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	err
+push	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+push	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	err
+push	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	err
+push	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+push	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	err
+push	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	err
+push	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+push	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	err
+push	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+push	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	err
+push	EXACT_UPDATE_TRUST=production		err
+push	EXACT_UPDATE_TRUST=production	A=1	err
+push	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+push	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+push	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+push	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+push	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+push	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+push	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+push	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+push	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+push	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+push	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+push	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+push	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+push	EXACT_UPDATE_TRUST=development		err
+push	EXACT_UPDATE_TRUST=development	A=1	err
+push	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+push	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+push	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	err
+push	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+push	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	err
+push	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	err
+push	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+push	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	err
+push	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	err
+push	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+push	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	err
+push	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+push	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	err
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+push	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+release			err
+release		A=1	err
+release		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+release		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+release		PUSH_BOT_API_ORIGIN= # later\n	err
+release		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+release		xPUSH_BOT_API_ORIGIN=v	err
+release		PUSH_BOT_API_ORIGIN=#x	err
+release		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+release		PUSH_BOT_API_ORIGIN=\r\nv	err
+release		#PUSH_BOT_API_ORIGIN=v	err
+release		PUSH_BOT_API_ORIGIN==v	ok:-
+release		PUSH_BOT_API_ORIGIN =\t\n	err
+release		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+release		# c\n  PUSH_BOT_API_ORIGIN= v	err
+release	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+release	PUSH_BOT_API_ORIGIN=		err
+release	PUSH_BOT_API_ORIGIN=	A=1	err
+release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	err
+release	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+release	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	err
+release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	err
+release	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	err
+release	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	err
+release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+release	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	err
+release	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+release	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	err
+release	EXACT_UPDATE_TRUST=production		err
+release	EXACT_UPDATE_TRUST=production	A=1	err
+release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+release	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+release	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+release	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+release	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+release	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+release	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+release	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+release	EXACT_UPDATE_TRUST=development		err
+release	EXACT_UPDATE_TRUST=development	A=1	err
+release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	err
+release	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+release	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	err
+release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	err
+release	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	err
+release	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	err
+release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+release	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	err
+release	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+release	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	err
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+release	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+			ok:https://push-be-staging.youngjoon568.workers.dev
+		A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+		PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+		xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+		PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+		PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+		#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+		PUSH_BOT_API_ORIGIN==v	ok:-
+		PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+		# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+	PUSH_BOT_API_ORIGIN=		ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=production		err
+	EXACT_UPDATE_TRUST=production	A=1	err
+	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+	EXACT_UPDATE_TRUST=development		ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=development	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+deploy			err
+deploy		A=1	err
+deploy		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+deploy		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+deploy		PUSH_BOT_API_ORIGIN= # later\n	err
+deploy		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+deploy		xPUSH_BOT_API_ORIGIN=v	err
+deploy		PUSH_BOT_API_ORIGIN=#x	err
+deploy		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+deploy		PUSH_BOT_API_ORIGIN=\r\nv	err
+deploy		#PUSH_BOT_API_ORIGIN=v	err
+deploy		PUSH_BOT_API_ORIGIN==v	ok:-
+deploy		PUSH_BOT_API_ORIGIN =\t\n	err
+deploy		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+deploy		# c\n  PUSH_BOT_API_ORIGIN= v	err
+deploy	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+deploy	PUSH_BOT_API_ORIGIN=		err
+deploy	PUSH_BOT_API_ORIGIN=	A=1	err
+deploy	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+deploy	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+deploy	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	err
+deploy	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+deploy	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	err
+deploy	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	err
+deploy	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+deploy	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	err
+deploy	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	err
+deploy	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+deploy	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	err
+deploy	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+deploy	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	err
+deploy	EXACT_UPDATE_TRUST=production		err
+deploy	EXACT_UPDATE_TRUST=production	A=1	err
+deploy	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+deploy	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+deploy	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+deploy	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+deploy	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+deploy	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+deploy	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+deploy	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+deploy	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+deploy	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+deploy	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+deploy	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+deploy	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+deploy	EXACT_UPDATE_TRUST=development		err
+deploy	EXACT_UPDATE_TRUST=development	A=1	err
+deploy	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+deploy	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+deploy	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	err
+deploy	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+deploy	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	err
+deploy	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	err
+deploy	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+deploy	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	err
+deploy	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	err
+deploy	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+deploy	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	err
+deploy	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+deploy	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	err
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+deploy	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+ios --device			ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device		A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --device		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device		PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --device		xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device		PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --device		PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device		#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device		PUSH_BOT_API_ORIGIN==v	ok:-
+ios --device		PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --device		# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+ios --device	PUSH_BOT_API_ORIGIN=		ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+ios --device	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+ios --device	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+ios --device	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+ios --device	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+ios --device	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=production		err
+ios --device	EXACT_UPDATE_TRUST=production	A=1	err
+ios --device	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --device	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --device	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --device	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --device	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+ios --device	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+ios --device	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --device	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --device	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+ios --device	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --device	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --device	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --device	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --device	EXACT_UPDATE_TRUST=development		ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=development	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --device	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --device	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --device	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --device	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --device	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --device	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+ios --distribution			err
+ios --distribution		A=1	err
+ios --distribution		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --distribution		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --distribution		PUSH_BOT_API_ORIGIN= # later\n	err
+ios --distribution		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --distribution		xPUSH_BOT_API_ORIGIN=v	err
+ios --distribution		PUSH_BOT_API_ORIGIN=#x	err
+ios --distribution		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --distribution		PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --distribution		#PUSH_BOT_API_ORIGIN=v	err
+ios --distribution		PUSH_BOT_API_ORIGIN==v	ok:-
+ios --distribution		PUSH_BOT_API_ORIGIN =\t\n	err
+ios --distribution		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --distribution		# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+ios --distribution	PUSH_BOT_API_ORIGIN=		err
+ios --distribution	PUSH_BOT_API_ORIGIN=	A=1	err
+ios --distribution	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+ios --distribution	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --distribution	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --distribution	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+ios --distribution	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	err
+ios --distribution	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	err
+ios --distribution	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+ios --distribution	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --distribution	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	err
+ios --distribution	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+ios --distribution	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --distribution	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+ios --distribution	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --distribution	EXACT_UPDATE_TRUST=production		err
+ios --distribution	EXACT_UPDATE_TRUST=production	A=1	err
+ios --distribution	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --distribution	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --distribution	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+ios --distribution	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+ios --distribution	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --distribution	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+ios --distribution	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --distribution	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --distribution	EXACT_UPDATE_TRUST=development		err
+ios --distribution	EXACT_UPDATE_TRUST=development	A=1	err
+ios --distribution	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+ios --distribution	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	err
+ios --distribution	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	err
+ios --distribution	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	err
+ios --distribution	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	err
+ios --distribution	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	err
+ios --distribution	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	err
+ios --distribution	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+ios --distribution	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	err
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+ios --distribution	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test
+contract types			ok:https://push-be-staging.youngjoon568.workers.dev
+contract types		A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types		PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+contract types		PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types		PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types		  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+contract types		xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types		PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types		A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+contract types		PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types		#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types		PUSH_BOT_API_ORIGIN==v	ok:-
+contract types		PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types		A=1PUSH_BOT_API_ORIGIN=v	ok:-
+contract types		# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=https://x.test		ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	A=1	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN= # later\n	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	xPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=#x	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	#PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN==v	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	PUSH_BOT_API_ORIGIN =\t\n	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	A=1PUSH_BOT_API_ORIGIN=v	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=https://x.test	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://x.test
+contract types	PUSH_BOT_API_ORIGIN=		ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=https://p\n	ok:
+contract types	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=	  PUSH_BOT_API_ORIGIN\t=\t v	ok:
+contract types	PUSH_BOT_API_ORIGIN=	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:
+contract types	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN==v	ok:
+contract types	PUSH_BOT_API_ORIGIN=	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=	A=1PUSH_BOT_API_ORIGIN=v	ok:
+contract types	PUSH_BOT_API_ORIGIN=	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=production		err
+contract types	EXACT_UPDATE_TRUST=production	A=1	err
+contract types	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+contract types	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	err
+contract types	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	err
+contract types	EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+contract types	EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	err
+contract types	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	err
+contract types	EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+contract types	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	err
+contract types	EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	err
+contract types	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:-
+contract types	EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	err
+contract types	EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+contract types	EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	err
+contract types	EXACT_UPDATE_TRUST=development		ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=development	A=1	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=https://p\n	ok:-
+contract types	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN= # later\n	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=development	  PUSH_BOT_API_ORIGIN\t=\t v	ok:-
+contract types	EXACT_UPDATE_TRUST=development	xPUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=#x	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=development	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:-
+contract types	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=development	#PUSH_BOT_API_ORIGIN=v	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN==v	ok:-
+contract types	EXACT_UPDATE_TRUST=development	PUSH_BOT_API_ORIGIN =\t\n	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	EXACT_UPDATE_TRUST=development	A=1PUSH_BOT_API_ORIGIN=v	ok:-
+contract types	EXACT_UPDATE_TRUST=development	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://push-be-staging.youngjoon568.workers.dev
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production		ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=https://p\n	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\nOTHER=1\n	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN= # later\n	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	  PUSH_BOT_API_ORIGIN\t=\t v	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	xPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=#x	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1\r\nPUSH_BOT_API_ORIGIN=v	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN=\r\nv	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	#PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN==v	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	PUSH_BOT_API_ORIGIN =\t\n	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	A=1PUSH_BOT_API_ORIGIN=v	ok:https://p.test
+contract types	PUSH_BOT_API_ORIGIN=https://p.test,EXACT_UPDATE_TRUST=production	# c\n  PUSH_BOT_API_ORIGIN= v	ok:https://p.test

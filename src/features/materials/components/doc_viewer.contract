@@ -1,0 +1,390 @@
+use h1, h3, b1, b2, c1, c2, radiusButtonIos, radiusPill, radiusXs from "../../../theme/tokens.contract"
+use SavedFile from "../../files/index.contract"
+use Reply from "./home.contract"
+use keepWords from "../../../shared/components/text.contract"
+
+component DocAvatar
+  props
+    url: string
+    name: string
+    size: number
+  view
+    if url != ""
+      image url width=size height=size border-radius=size / 2 object-fit="cover" aria-hidden=true testId="doc-avatar-image"
+    else
+      column width=size height=size border-radius=size / 2 background-color="push.t1" align-items="center" justify-content="center" display="flex" aria-hidden=true testId="doc-avatar"
+        text name.slice(0, 1) font-size=size * 0.36 font-weight=700 color="push.bg" line-height=`${size}px`
+
+component DocBadge
+  props
+    label: string
+    testId: string
+  view
+    row min-height=22 padding="0 7px" align-items="center" justify-content="center" background-color="push.fill" class=radiusXs testId=testId
+      text label class=c2 font-weight=700 color="push.t2" line-clamp=1
+
+keyframes breathe
+  50% opacity=0.4
+
+shape PreviewCareer
+  company: string
+  role: string
+  period: string
+  bullets: string
+
+shape Preview
+  has: bool
+  label: string
+  name: string
+  contact: string
+  intro: string
+  careers: PreviewCareer[]
+  projects: string[]
+  skills: string
+
+shape ProfileCareer
+  company: string
+  role: string
+  period: string
+  description: string
+  ended: bool
+
+shape DocPreview
+  state: string
+  pageCount: number
+  preview: Preview
+
+shape DocView
+  found: bool
+  kind: string
+  id: string
+  title: string
+  fileName: string
+  deleteBody: string
+  hasPosting: bool
+  postingApp: string
+  postingWeb: string
+  making: bool
+  makeFailed: bool
+  name: string
+  avatar: string
+  jobLine: string
+  headline: string
+  intro: string
+  careers: ProfileCareer[]
+  skills: string[]
+
+shape DocReply
+  ok: bool
+  error: string
+  id: string
+  jobId: string
+
+component PaperBar
+  props
+    width: string
+  view
+    column width=width height=6 border-radius=3 background-color="push.deco" opacity=0.55
+
+component PaperHeading
+  props
+    title: string
+  view
+    text title class=c1 font-weight=800 color="push.acText" line-height="20px" border-bottom="1px solid" border-color="push.line" padding-bottom=4 margin-top=4
+
+component ResumePaper
+  props
+    d: Preview
+  view
+    column margin="4px 6px 0 6px" color-scheme="light" background-color="push.paper" border-radius=3 box-shadow="push.shadow.paperLifted" padding="30px 24px" gap=8 box-sizing="border-box" min-height="calc(100vw * 1.414)" role="group" aria-label=d.label testId="doc-paper"
+      text d.name font-size=22 line-height="33px" font-weight=800 letter-spacing=-0.44 color="push.t1" class=h3
+      text d.contact class=c1 color="push.t3" line-height="19.5px" min-height=19.5
+      text keepWords(d.intro) class=b2 font-size=14.5 line-height="21px" color="push.t2"
+      PaperHeading(title="경력")
+      for c in d.careers key=`${c.company}-${c.period}`
+        column gap=8
+          text `${c.company} · ${c.role} ${c.period}` class=b2 font-size=14.5 line-height="22px" font-weight=700 color="push.t1"
+          if c.bullets != ""
+            text keepWords(c.bullets) class=b2 font-size=13.5 line-height="20px" color="push.t2"
+          else
+            PaperBar(width="92%")
+            PaperBar(width="70%")
+      PaperHeading(title="프로젝트")
+      if d.projects.length > 0
+        for p in d.projects key=p
+          text keepWords(p) class=c1 line-height="19.5px" color="push.t2"
+      else
+        PaperBar(width="88%")
+        PaperBar(width="76%")
+        PaperBar(width="82%")
+        PaperBar(width="60%")
+      PaperHeading(title="기술 스택")
+      text keepWords(d.skills) class=c1 line-height="19.5px" color="push.t2"
+
+component ProfileSection
+  props
+    title: string
+    editPath: string
+    open: action
+  slot
+  view
+    column padding="0 20px" gap=8 display="flex" flex-direction="column"
+      row align-items="center" justify-content="space-between" display="flex"
+        text title role="heading" aria-level=3 class=h3
+        if editPath != ""
+          button press=open(editPath) appearance="none" aria-label=`${title} 고치기` testId=`doc-edit-${title}` width=44 height=44 margin="-6px" display="flex" align-items="center" justify-content="center"
+            image "symbol:pencil"
+      children
+
+component DocViewer
+  props
+    kind: string
+    id: string
+    active: bool
+    jobId: string
+    back: action
+    open: action
+  resource doc = docView(kind, id, jobId) as shape DocView
+  resource pv = docPreview(kind, id) as shape DocPreview
+  state webUrl = ""
+  state based = false
+  state gone = false
+  state toast = ""
+  mutation saved as shape SavedFile then afterSave
+  mutation removed as shape Reply then afterRemove
+  mutation restored as shape Reply then afterRestore
+  mutation duplicated as shape DocReply then afterDuplicate
+  mutation baseSet as shape DocReply then afterBase
+  derive file = kind == "file"
+  derive menu = file or doc.hasPosting
+  derive removeError = match removed { case some(r) => r.error, case none => "" }
+  task reload when active key=active
+    after(1, reload)
+  action reload
+    refresh doc
+  task poll when doc.making
+    every(1500, reload)
+  action retryPreview
+    refresh pv
+  action askBase
+    showModal("set-base")
+  action confirmBase
+    if not pending(baseSet)
+      send baseSet = setBaseDoc(id)
+  action afterBase
+    match baseSet
+      case some(r)
+        if r.ok
+          based = true
+        else
+          toast = r.error
+      case none
+        based = based
+  action openPosting
+    webUrl = doc.postingWeb
+    if doc.postingApp == ""
+      openURL(doc.postingWeb)
+    else
+      openURL(doc.postingApp, "opener")
+  action opened(result: string)
+    if result == "failed"
+      openURL(webUrl)
+  action shareIt
+    if not pending(saved)
+      send saved = saveFile(file ? "source" : "document", id, doc.fileName, false)
+  action afterSave
+    match saved
+      case some(f)
+        if f.ok
+          share(title=f.name, files=[f.path])
+      case none
+        webUrl = webUrl
+  action askRemove
+    showModal("remove-doc")
+  action confirmRemove
+    if not pending(removed)
+      send removed = removeMaterial(kind, id, doc.title)
+  action afterRemove
+    if removeError == ""
+      gone = true
+      toast = "서류를 삭제했어요"
+    else
+      toast = removeError
+  action undo
+    if not pending(restored)
+      send restored = restoreMaterial(kind, id)
+  action afterRestore
+    match restored
+      case some(r)
+        if r.ok
+          gone = false
+          toast = ""
+        else
+          toast = r.error
+      case none
+        toast = ""
+  task leave when gone and toast != "" key=toast
+    after(4000, leaveNow)
+  action leaveNow
+    back()
+  task hideToast when toast != "" and not gone key=toast
+    after(4000, clearToast)
+  action clearToast
+    toast = ""
+  action duplicate
+    if not pending(duplicated)
+      send duplicated = duplicateDoc(id)
+  action afterDuplicate
+    match duplicated
+      case some(r)
+        toast = r.ok ? "서류를 복제했어요" : r.error
+      case none
+        toast = ""
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color=(file ? "push.bg2" : "push.bg") color="push.t1" position="relative" testId="doc-viewer"
+      header appearance="none" display="flex" align-items="center" gap=8 padding="8px 16px" min-height=60
+        button id="close" press=back aria-label="뒤로" testId="doc-back" width=44 height=44 color="push.t1" border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+          image "symbol:back"
+        text (not doc.found ? "서류 보기" : file or doc.hasPosting ? doc.title : "지원용 프로필") role="heading" aria-level=2 class=h3 font-weight=600 flex=1 min-width=0 text-align="center" line-clamp=1 testId="doc-title"
+        row width=(menu ? 88 : 44) height=44 border-radius=22 backgroundMaterial=(doc.found ? "thin" : "none") display="flex" align-items="center"
+          if doc.found
+            button press=shareIt disabled=(pending(saved) or gone) aria-label="공유" testId="doc-share" width=44 height=44 color="push.t1" display="flex" align-items="center" justify-content="center"
+              image "symbol:share"
+            if menu
+              button popovertarget="doc-menu" disabled=gone aria-label="더 보기" testId="doc-more" width=44 height=44 color="push.t1" display="flex" align-items="center" justify-content="center"
+                image "symbol:more"
+      if doc.found
+        match saved
+          case some(f)
+            if not f.ok
+              text f.errorBody class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
+          case none
+            column display="none"
+        scroll flex=1 min-height=0
+          column padding="0 0 120px 0" display="flex" flex-direction="column"
+            if file
+              if pending(pv)
+                column width="100%" height=420 background-color="push.fill2" animation="breathe 1.6s ease-in-out infinite" role="progressbar" aria-label="불러오는 중" testId="doc-paper-loading"
+              else if pv.state == "ready"
+                ResumePaper(d=pv.preview)
+              else if pv.state == "failed"
+                column align-items="center" gap=12 margin-top=80 display="flex" flex-direction="column"
+                  text "미리보기를 불러오지 못했어요" class=b2 color="push.t3" testId="doc-preview-failed"
+                  button press=retryPreview min-height=44 padding="0 16px" background-color="push.fill" class=radiusPill testId="doc-preview-retry"
+                    text "다시 시도" class=c1 font-weight=700
+              else
+                text "미리보기는 곧 볼 수 있어요" class=b2 color="push.t3" text-align="center" margin-top=80 testId="doc-empty"
+            else
+              column align-items="center" gap=8 padding=(doc.hasPosting ? "0 20px 0" : "4px 20px 0") display="flex" flex-direction="column" testId="doc-profile"
+                DocAvatar(url=doc.avatar, name=doc.name, size=84)
+                text doc.name class=h1 text-align="center" margin-top=6 testId="doc-profile-name"
+                if doc.headline != ""
+                  text doc.headline class=b2 color="push.t2" text-align="center" testId="doc-profile-headline"
+                row gap=8 margin-top=4 display="flex" testId="doc-badges"
+                  if doc.jobLine != ""
+                    DocBadge(label=doc.jobLine, testId="doc-badge-job")
+                  if not doc.hasPosting
+                    DocBadge(label="지원용 프로필", testId="doc-profile-badge")
+                if doc.hasPosting
+                  row gap=8 margin-top=10 display="flex"
+                    button press=open("/me/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
+                      text "기본 정보 편집" class=c1 font-weight=700
+                    button press=shareIt disabled=pending(saved) padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
+                      text "내보내기" class=c1 font-weight=700
+                else if not based
+                  button press=askBase disabled=pending(baseSet) padding="0 18px" min-height=40 margin-top=10 background-color="push.ac" class=radiusPill testId="doc-set-base"
+                    text "기본 프로필로 설정" class=c1 font-weight=700 color="push.onFill"
+              if doc.making
+                row align-items="center" justify-content="center" gap=8 padding-top=20 testId="doc-making"
+                  progress aria-label="만드는 중" width=16 height=16
+                  text "만드는 중" class=b2 color="push.t3"
+              else if doc.makeFailed and doc.intro == "" and doc.careers.length == 0 and doc.skills.length == 0
+                text "지원용 프로필을 만들지 못했어요" class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
+              else if doc.intro == "" and doc.careers.length == 0 and doc.skills.length == 0
+                text "아직 보여 줄 내용이 없어요" class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
+              column gap=24 padding-top=24 display="flex" flex-direction="column"
+                if doc.intro != "" and not doc.making
+                  ProfileSection(title="소개", editPath=(doc.hasPosting ? "/me/profile/intro" : ""), open=open)
+                    text keepWords(doc.intro) class=b2 color="push.t2" testId="doc-intro"
+                if doc.careers.length > 0
+                  ProfileSection(title="경력", editPath=(doc.hasPosting ? "/me/profile/career" : ""), open=open)
+                    for c in doc.careers key=`${c.company}-${c.role}-${c.period}`
+                      row gap=16 testId="doc-career"
+                        column align-items="center" padding-top=8 display="flex" flex-direction="column"
+                          column width=10 height=10 border-radius=5 background-color=(c.ended ? "push.t4" : "push.ac")
+                          column flex=1 width=2 margin-top=4 background-color="push.line"
+                        column flex=1 min-width=0 gap=4 padding-bottom=12 display="flex" flex-direction="column"
+                          text `${c.company} · ${c.role}` class=b1 font-weight=700
+                          if c.period != ""
+                            text c.period class=c1 color="push.t3"
+                          if c.description != ""
+                            text keepWords(c.description) class=b2 color="push.t2"
+                if doc.skills.length > 0
+                  ProfileSection(title="기술 스택", editPath=(doc.hasPosting ? "/me/profile/skills" : ""), open=open)
+                    row flex-wrap="wrap" gap=8
+                      for k in doc.skills key=k
+                        text k class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
+        if file and pv.state == "ready" and pv.pageCount > 0
+          row position="absolute" left=0 right=0 bottom=92 justify-content="center" pointer-events="none"
+            text `1 / ${pv.pageCount}` class=c1 font-weight=600 color="push.onFill" background-color="push.scrimPill" height=28 line-height="28px" padding="0 12px" border-radius=14 testId="doc-pages"
+        if menu
+          column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
+            row gap=8
+              button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.fill" class=radiusButtonIos testId="doc-send"
+                text "Bot한테 보내기" class=h3
+              if file
+                button press=open(`/docs/${id}/to-profile`) disabled=gone flex=1 min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-to-profile"
+                  text "지원용 프로필로 전환" class=h3 color="push.onFill" text-align="center"
+      else if pending(doc)
+        progress aria-label="불러오는 중" testId="doc-loading"
+      else
+        column align-items="center" gap=12 margin-top=80 role="alert" testId="doc-error"
+          text "서류를 불러오지 못했어요" class=b2 color="push.t3"
+          if failed(doc)
+            button press=reload testId="doc-retry"
+              text "다시 시도" class=c1 font-weight=700
+          button press=back
+            text "닫기" class=c1 font-weight=700
+      column id="doc-menu" popover="auto" role="menu"
+        if file
+          button role="menuitem" press=open(`/materials/rename/${kind}/${id}`) popovertarget="doc-menu" popovertargetaction="hide" testId="doc-rename"
+            image "symbol:pencil"
+            text "이름 변경"
+          button role="menuitem" press=askRemove popovertarget="doc-menu" popovertargetaction="hide" testId="doc-remove"
+            image "symbol:delete"
+            text "서류 삭제하기"
+        else
+          if doc.postingApp != "" or doc.postingWeb != ""
+            button role="menuitem" press=openPosting popovertarget="doc-menu" popovertargetaction="hide" testId="doc-posting"
+              image "symbol:link"
+              text "공고 보기"
+          button role="menuitem" press=open(`/materials/rename/${kind}/${id}`) popovertarget="doc-menu" popovertargetaction="hide" testId="doc-rename"
+            image "symbol:pencil"
+            text "이름 바꾸기"
+          button role="menuitem" press=duplicate popovertarget="doc-menu" popovertargetaction="hide" testId="doc-duplicate"
+            image "symbol:copy"
+            text "복제하기"
+          button role="menuitem" press=askRemove popovertarget="doc-menu" popovertargetaction="hide" testId="doc-remove"
+            image "symbol:delete"
+            text "삭제하기"
+      if toast != ""
+        row position="absolute" left=16 right=16 bottom=88 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" border-radius=12 aria-live="polite" testId="toast"
+          text toast class=c1 flex=1
+          if gone and removeError == "" and toast == "서류를 삭제했어요"
+            button press=undo testId="toast-undo"
+              text "되돌리기" class=c1 font-weight=700 color="push.acText"
+      dialog id="remove-doc" role="alertdialog" aria-label="이 서류를 삭제할까요?"
+        text "이 서류를 삭제할까요?" role="heading" aria-level=2 class=h3
+        text doc.deleteBody testId="remove-body"
+        button press=confirmRemove destructive=true commandfor="remove-doc" command="close" testId="remove-confirm"
+          text "삭제"
+        button commandfor="remove-doc" command="close" testId="remove-cancel"
+          text "취소"
+      dialog id="set-base" role="alertdialog" aria-label="기본 프로필로 설정"
+        text "기본 프로필로 설정" role="heading" aria-level=2 class=h3
+        text "허브에 보이는 내 프로필(기본)이 이 지원용 프로필의 내용으로 바뀌어요." testId="set-base-body"
+        button press=confirmBase commandfor="set-base" command="close" testId="set-base-confirm"
+          text "적용"
+        button commandfor="set-base" command="close" testId="set-base-cancel"
+          text "닫기"
+      column id="opener" change=opened display="none"

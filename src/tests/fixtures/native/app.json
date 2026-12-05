@@ -1,0 +1,6 @@
+{
+  "name": "Native Probe",
+  "id": "app.push.bot.native-probe",
+  "app": { "id": "app.push.bot.native-probe", "name": "Native Probe" },
+  "rust": { "data": { "crate": "push-bot-data", "type": "push_bot_data::PushBot", "packages": ["@exact/purchases", "@exact/push", "@exact/clipboard"] } }
+}

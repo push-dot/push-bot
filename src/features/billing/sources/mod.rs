@@ -1,0 +1,226 @@
+mod settle;
+
+use exact_runner::{DataError, Store, Value};
+
+pub use settle::{Purchases, Settle, Settled};
+
+use super::api::{billing, get_billing};
+use super::constants::BILLING_FAILED;
+use super::utils::{deferred_notice, payments_open, plan_view, Footer};
+use crate::app::flow::{Flow, Got, Need, Next, Reply};
+use crate::app::runtime::Start;
+use crate::app::seq::Then;
+use crate::app::steps::{Fetched, Steps};
+use crate::app::App;
+use crate::features::auth::failed as data_failed;
+use crate::features::me::get_profile;
+use crate::features::me::{month_day_text, percent_text, refill_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
+use crate::shapes::{self, ContractValue};
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::native::purchases;
+
+pub const SOURCES: [&str; 6] = ["meBilling", "mePlans", "meFakeBuy", "meAccount", "meRecover", "meSettle"];
+
+#[derive(Debug, Default)]
+pub struct Billing {
+    pub purchases: Purchases,
+}
+
+fn text(args: &[Value], at: usize) -> String {
+    args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
+}
+
+fn flag(args: &[Value], at: usize) -> bool {
+    args.get(at).and_then(Value::as_bool).unwrap_or_default()
+}
+
+fn ok() -> Value {
+    shapes::ReplyShapes {
+        ok: true,
+        error: String::new(),
+    }
+    .to_value()
+}
+
+fn refused(error: String) -> Value {
+    shapes::ReplyShapes { ok: false, error }.to_value()
+}
+
+fn flow(f: impl Flow + 'static) -> Option<Result<Start, DataError>> {
+    Some(Ok(Start::Flow(Box::new(f))))
+}
+
+fn now_value(value: Value) -> Option<Result<Start, DataError>> {
+    Some(Ok(Start::Now(value)))
+}
+
+fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
+    let b = billing(&got?.unwrap_or_default());
+    let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
+    let plan = b.billing.plan.map_or("FREE", |p| p.as_str());
+    Ok(shapes::MeBilling {
+        plan: plan.into(),
+        has_usage: percent >= 0.0,
+        percent: percent.max(0.0),
+        percent_text: percent_text(percent.max(0.0)),
+        plan_line: usage_plan_text(plan),
+        refill: refill_text(&month_day_text(b.billing.credits_refill_at.as_deref(), app.time_zone(store))),
+        open: payments_open(&b.billing),
+        bots: usage_by_bot(&b.billing)
+            .into_iter()
+            .map(|u| shapes::MeBotUsage {
+                name: u.name,
+                percent: percent_text(u.percent),
+            })
+            .collect(),
+    }
+    .to_value())
+}
+
+fn plans_value(got: Fetched) -> Result<Value, ApiFailure> {
+    let view = plan_view(&billing(&got?.unwrap_or_default()));
+    Ok(shapes::MePlans {
+        header: view.header,
+        plan: view.plan.as_str().into(),
+        open: view.open,
+        cards: view
+            .cards
+            .into_iter()
+            .map(|c| shapes::MePlanCard {
+                key: c.key.as_str().into(),
+                price: c.price,
+                badge: c.badge,
+                current: c.current,
+                buyable: c.buyable,
+                item_id: c.item_id,
+                features: c.features,
+            })
+            .collect(),
+        footer: match view.footer {
+            Footer::Upgrade => "upgrade",
+            Footer::UltraActive => "ultraActive",
+            Footer::None => "none",
+        }
+        .into(),
+        notice_title: view.notice_title,
+        notice_body: view.notice_body,
+        manage_url: view.manage_url,
+    }
+    .to_value())
+}
+
+fn settle_reply(reply: Reply) -> Result<Settled, String> {
+    match reply {
+        Reply::Settled(result) => result,
+        _ => Err(BILLING_FAILED.into()),
+    }
+}
+
+struct SettleThen {
+    settle: Settle,
+    finish: Box<dyn FnMut(&mut App, Result<Settled, String>) -> Next + Send>,
+}
+
+impl Flow for SettleThen {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        match self.settle.step(app, store, now, got) {
+            Next::Done(reply) => (self.finish)(app, settle_reply(reply)),
+            need => need,
+        }
+    }
+}
+
+struct FakeBuy {
+    item: String,
+    asked: bool,
+}
+
+impl Flow for FakeBuy {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        if !self.asked {
+            self.asked = true;
+            return Next::Need(Need::Native(purchases::purchases_status()));
+        }
+        let none = matches!(got, Got::Native(ref o) if purchases::purchases_status_reply(o).is_ok_and(|s| s.store == "none"));
+        if !none {
+            return Next::Done(Reply::Answer(Ok(refused(BILLING_FAILED.into()))));
+        }
+        app.billing.purchases.buy_fake(&self.item);
+        Next::Done(Reply::Answer(Ok(ok())))
+    }
+}
+
+pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+    match source {
+        "meBilling" | "mePlans" => {
+            let plans = source == "mePlans";
+            flow(Then::new(
+                SettleThen {
+                    settle: Settle::new(false),
+                    finish: Box::new(|_, _| Next::Done(Reply::SignedOut)),
+                },
+                Steps::new(vec![get_billing()], move |app, store, _, mut got| {
+                    if plans {
+                        plans_value(got.remove(0))
+                    } else {
+                        billing_value(app, store, got.remove(0))
+                    }
+                }),
+            ))
+        }
+        "meFakeBuy" => flow(FakeBuy {
+            item: text(args, 0),
+            asked: false,
+        }),
+        "meAccount" => flow(Steps::new(vec![get_profile()], |_, _, _, got| {
+            Ok(shapes::MeAccount {
+                id: got[0].clone().ok().flatten().map(|p| user_id(&p)).unwrap_or_default(),
+            }
+            .to_value())
+        })),
+        "meRecover" => {
+            let sign_in = app.auth.sessions.sign_in();
+            if !app.billing.purchases.recover_now(sign_in) {
+                return now_value(ok());
+            }
+            flow(SettleThen {
+                settle: Settle::new(false),
+                finish: Box::new(|app, result| {
+                    if result.is_err() {
+                        app.billing.purchases.recovery_failed();
+                    }
+                    Next::Done(Reply::Answer(Ok(ok())))
+                }),
+            })
+        }
+        "meSettle" => {
+            let (item, plan) = (text(args, 1), text(args, 2));
+            flow(SettleThen {
+                settle: Settle::new(flag(args, 0)),
+                finish: Box::new(move |_, result| {
+                    let value = match result {
+                        Ok(s) => shapes::MeSettle {
+                            ok: s.ok,
+                            notice: if s.ok { deferred_notice(&item, &plan).into() } else { String::new() },
+                            error: s.error,
+                        },
+                        Err(_) => shapes::MeSettle {
+                            ok: false,
+                            error: BILLING_FAILED.into(),
+                            notice: String::new(),
+                        },
+                    };
+                    Next::Done(Reply::Answer(Ok(value.to_value())))
+                }),
+            })
+        }
+        _ => None,
+    }
+}
+
+pub fn shape(reply: Reply) -> Result<Value, DataError> {
+    match reply {
+        Reply::Answer(answer) => answer.map_err(|f| data_failed(&f.message)),
+        _ => Err(data_failed("not a billing answer")),
+    }
+}

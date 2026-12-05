@@ -1,0 +1,13 @@
+/target/
+/dist/
+/dist.*
+/dist-windows/
+/node_modules/
+/.exact/
+/.env.local
+/.env
+/app.contract.d.ts
+/rust-toolchain.toml
+/.cargo/config.toml
+/.xtask/target/
+/.contract-comments/target/

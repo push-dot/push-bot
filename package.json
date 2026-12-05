@@ -1,0 +1,25 @@
+{
+  "name": "push-bot",
+  "private": true,
+  "scripts": {
+    "setup": "bun run xtask setup",
+    "preinstall": "[ -d .exact/checkout/packages/clipboard ] || { echo 'The Exact checkout is missing, and package.json links @exact/clipboard from it. Run `bun run setup` (checkout, then bun install) instead of a bare `bun install`.' >&2; exit 1; }",
+    "types": "bun run xtask exact contract types app.contract -o app.contract.d.ts",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "xtask": "PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:$PATH\" cargo run -q --manifest-path .xtask/Cargo.toml --",
+    "test:rust": "bun run xtask test",
+    "check": "bun run types && bun run lint && bun run xtask lint && bun run xtask ts-zero --strict && bun run test:rust",
+    "tokens:sync": "bun run xtask sync tokens",
+    "test:web": "bun run xtask exact test web app.test.contract src/screens/*/*.test.contract",
+    "types:check": "bun run xtask exact contract types --check app.contract"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9"
+  },
+  "dependencies": {
+    "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
+    "@exact/purchases": "file:.exact/checkout/packages/purchases",
+    "@exact/push": "file:.exact/checkout/packages/push"
+  }
+}

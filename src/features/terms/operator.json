@@ -1,0 +1,13 @@
+{
+  "source": "push-fe packages/shared/src/legal/operator.ts LEGAL_OPERATOR",
+  "operator": {
+    "kind": "business",
+    "tradeName": "데브씨와이준",
+    "representative": "채영준",
+    "businessNumber": "488-29-02010",
+    "mailOrderNumber": "제2026-서울강서-3512호",
+    "address": "서울특별시 강서구 초록마을로 9-8 401호",
+    "phone": "010-5913-6475",
+    "contactEmail": "support@push.devcyjoon.tech"
+  }
+}

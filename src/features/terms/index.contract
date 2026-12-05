@@ -1,0 +1,1 @@
+use TermsBody, TermsDocument from "./components/terms.contract"
