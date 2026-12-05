@@ -8,6 +8,7 @@ use super::utils::api_path_of;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::auth::SHARE_DIR;
+use crate::features::files::api::{created_id, failure_reason, title_of};
 use crate::features::files::{file_name_of, pdf_name, refusal_of, share_error_of, upload_failure_of, Picked, ShareKind, UploadPurpose};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -173,7 +174,7 @@ impl Flow for Save {
                         encode_uri_component(&self.reference),
                         encode_uri_component(version)
                     );
-                    let title = doc.get("title").and_then(|t| t.as_str()).unwrap_or_default();
+                    let title = title_of(&doc);
                     let name = pdf_name(if self.name.is_empty() { title } else { &self.name });
                     self.download(app, now, path, vec![("format".into(), PDF_FORMAT.into())], name)
                 }
@@ -239,7 +240,7 @@ impl Upload {
     }
 
     fn failed(&self, f: &ApiFailure) -> Next {
-        let reason = f.details.as_ref().and_then(|d| d.get("reason")).and_then(|r| r.as_str());
+        let reason = failure_reason(f);
         let notice = upload_failure_of(f.status, self.purpose, reason);
         self.reply(false, "", notice.title, notice.body)
     }
@@ -255,7 +256,7 @@ impl Flow for Upload {
         }
         match data_of(got) {
             Ok(made) => {
-                let id = made.as_ref().and_then(|m| m.get("id")).and_then(|i| i.as_str()).unwrap_or_default().to_string();
+                let id = created_id(made.as_ref());
                 self.reply(true, &id, String::new(), String::new())
             }
             Err(f) => self.failed(&f),

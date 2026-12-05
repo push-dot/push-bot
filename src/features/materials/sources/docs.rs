@@ -1,13 +1,15 @@
 use exact_runner::Store;
 use serde_json::Value;
 
+use super::one;
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
+use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::applications::application;
 use crate::features::applications::{posting_id_of, source_url_of};
 use crate::features::materials::api::{
-    answer, archive_document, call, first_version, get, get_document, get_source, patch_document_title, patch_source_name, post_base_profile, post_document,
-    post_profile, post_version, read, send, versions_path, Once, Read, Reads,
+    archive_document, first_of, first_version, first_version_of, get_application, get_document, get_file_material, get_first_version, get_job, get_links,
+    get_profile, get_profile_draft, get_source, patch_document_title, patch_source_name, post_base_profile, post_document, post_profile, post_version,
 };
 use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
 use crate::features::materials::{
@@ -15,15 +17,10 @@ use crate::features::materials::{
     preview_reply, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, PreviewState, ProfileDraftCareer,
     ProfileDraftWire, ProfileLink, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED, SET_BASE_FAILED,
 };
-use crate::shapes;
+use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::number::js_number;
-use crate::shared::utils::text::encode_uri_component;
-
-fn enc(id: &str) -> String {
-    encode_uri_component(id)
-}
 
 fn is_missing(f: &ApiFailure) -> bool {
     matches!(f.kind, ErrorKind::NotFound | ErrorKind::Forbidden | ErrorKind::Invalid)
@@ -70,6 +67,10 @@ fn shape(v: DocView) -> shapes::DocView {
     }
 }
 
+fn answer(v: impl ContractValue) -> Reply {
+    Reply::Answer(Ok(v.to_value()))
+}
+
 fn view(v: DocView) -> Next {
     Next::Done(answer(shape(v)))
 }
@@ -78,7 +79,7 @@ fn failed(failure: ApiFailure) -> Next {
     Next::Done(Reply::Answer(Err(failure)))
 }
 
-fn or_null(read: Read) -> Result<Option<Value>, ApiFailure> {
+fn or_null(read: Fetched) -> Result<Option<Value>, ApiFailure> {
     match read {
         Err(f) if is_missing(&f) => Ok(None),
         other => other,
@@ -103,7 +104,7 @@ enum ViewStep {
     Start,
     File,
     Head,
-    Parts { doc: Value, job: bool, application: bool, reads: Reads },
+    Parts(Steps),
 }
 
 pub struct View {
@@ -126,65 +127,66 @@ impl View {
     fn missing(&self) -> Next {
         view(missing_doc(&self.kind, &self.id))
     }
+}
 
-    fn parts(&self, app: &App, doc: &Value, got: Vec<Read>, job: bool, application_read: bool) -> Next {
-        let mut got = got.into_iter();
-        let version = match or_null(got.next().unwrap_or(Ok(None))) {
-            Ok(v) => v,
-            Err(f) => return failed(f),
-        };
-        let me = got.next().and_then(Result::ok).flatten();
-        let job = match job.then(|| or_null(got.next().unwrap_or(Ok(None)))) {
-            Some(Err(f)) => return failed(f),
-            Some(Ok(job)) => job,
-            None => None,
-        };
-        let application = application_read
-            .then(|| got.next().and_then(Result::ok).flatten().map(|a| application(&a)))
-            .flatten();
-        let posting_id = application.as_ref().map(posting_id_of).unwrap_or_default();
-        let source_url = application.as_ref().filter(|_| posting_id.is_empty()).map(source_url_of).unwrap_or_default();
-        let posting = if !posting_id.is_empty() {
-            Some(posting_links(&posting_id))
-        } else if !source_url.is_empty() {
-            Some(PostingLinks {
-                app: String::new(),
-                web: source_url,
-            })
-        } else {
-            None
-        };
-        let status = job.as_ref().map(|j| text(j, "status"));
-        let making = !self.job_id.is_empty() && status.as_deref().is_some_and(|s| !job_settled(s));
-        let make_failed = !self.job_id.is_empty() && status.as_deref().is_some_and(job_stopped);
-        let body = version.as_ref().map(|v| body_of(&v["content"], &blocks_text(v))).unwrap_or_default();
-        let me = me.unwrap_or(Value::Null);
-        let who = DocWho {
-            name: text(&me, "displayName"),
-            avatar: avatar_src(opt_text(&me, "avatarUrl"), &format!("{}/", app.auth.base)),
-            job_line: job_tenure_line(opt_text(&me, "jobCategory"), me.get("tenureYears").and_then(Value::as_f64)),
-        };
-        let headline = if body.headline.is_empty() {
-            text(&me, "headline")
-        } else {
-            body.headline.clone()
-        };
-        let has_posting = truthy(doc.get("applicationId"));
-        view(document_view(
-            &self.id,
-            &text(doc, "title"),
-            has_posting,
-            posting.as_ref(),
-            making,
-            make_failed,
-            &who,
-            &DocBody { headline, ..body },
-        ))
-    }
+fn parts(app: &App, id: &str, job_id: &str, doc: &Value, got: Vec<Fetched>, job: bool, application_read: bool) -> Result<exact_runner::Value, ApiFailure> {
+    let mut got = got.into_iter();
+    let version = match or_null(first_of(got.next().unwrap_or(Ok(None)))) {
+        Ok(v) => v,
+        Err(f) => return Err(f),
+    };
+    let me = got.next().and_then(Result::ok).flatten();
+    let job = match job.then(|| or_null(got.next().unwrap_or(Ok(None)))) {
+        Some(Err(f)) => return Err(f),
+        Some(Ok(job)) => job,
+        None => None,
+    };
+    let application = application_read
+        .then(|| got.next().and_then(Result::ok).flatten().map(|a| application(&a)))
+        .flatten();
+    let posting_id = application.as_ref().map(posting_id_of).unwrap_or_default();
+    let source_url = application.as_ref().filter(|_| posting_id.is_empty()).map(source_url_of).unwrap_or_default();
+    let posting = if !posting_id.is_empty() {
+        Some(posting_links(&posting_id))
+    } else if !source_url.is_empty() {
+        Some(PostingLinks {
+            app: String::new(),
+            web: source_url,
+        })
+    } else {
+        None
+    };
+    let status = job.as_ref().map(|j| text(j, "status"));
+    let making = !job_id.is_empty() && status.as_deref().is_some_and(|s| !job_settled(s));
+    let make_failed = !job_id.is_empty() && status.as_deref().is_some_and(job_stopped);
+    let body = version.as_ref().map(|v| body_of(&v["content"], &blocks_text(v))).unwrap_or_default();
+    let me = me.unwrap_or(Value::Null);
+    let who = DocWho {
+        name: text(&me, "displayName"),
+        avatar: avatar_src(opt_text(&me, "avatarUrl"), &format!("{}/", app.auth.base)),
+        job_line: job_tenure_line(opt_text(&me, "jobCategory"), me.get("tenureYears").and_then(Value::as_f64)),
+    };
+    let headline = if body.headline.is_empty() {
+        text(&me, "headline")
+    } else {
+        body.headline.clone()
+    };
+    let has_posting = truthy(doc.get("applicationId"));
+    Ok(shape(document_view(
+        id,
+        &text(doc, "title"),
+        has_posting,
+        posting.as_ref(),
+        making,
+        make_failed,
+        &who,
+        &DocBody { headline, ..body },
+    ))
+    .to_value())
 }
 
 impl Flow for View {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         match std::mem::replace(&mut self.step, ViewStep::Start) {
             ViewStep::Start if self.kind == "file" => {
                 self.step = ViewStep::File;
@@ -207,38 +209,28 @@ impl Flow for View {
                     if text(&doc, "status") == ARCHIVED {
                         return self.missing();
                     }
-                    let mut asks = vec![first_version(versions_path(&self.id)), get("me/profile")];
+                    let mut asks = vec![first_version(&self.id), get_profile()];
                     let job = !self.job_id.is_empty();
                     if job {
-                        asks.push(get(format!("ai/jobs/{}", enc(&self.job_id))));
+                        asks.push(get_job(&self.job_id));
                     }
-                    let application_id = opt_text(&doc, "applicationId").filter(|a| !a.is_empty()).map(enc);
-                    if let Some(application_id) = &application_id {
-                        asks.push(get(format!("applications/{application_id}")));
+                    let application_id = opt_text(&doc, "applicationId").filter(|a| !a.is_empty());
+                    if let Some(application_id) = application_id {
+                        asks.push(get_application(application_id));
                     }
-                    let mut reads = Reads::new(asks).parallel();
-                    let next = reads.step(None).expect("the version is read");
-                    self.step = ViewStep::Parts {
-                        doc,
-                        job,
-                        application: application_id.is_some(),
-                        reads,
-                    };
+                    let application = application_id.is_some();
+                    let (id, job_id) = (self.id.clone(), self.job_id.clone());
+                    let mut steps = Steps::new(asks, move |app, _, _, got| parts(app, &id, &job_id, &doc, got, job, application)).parallel();
+                    let next = steps.step(app, store, now, Got::Start);
+                    self.step = ViewStep::Parts(steps);
                     next
                 }
             },
-            ViewStep::Parts {
-                doc,
-                job,
-                application,
-                mut reads,
-            } => match reads.step(Some(got)) {
-                Some(next) => {
-                    self.step = ViewStep::Parts { doc, job, application, reads };
-                    next
-                }
-                None => self.parts(app, &doc, std::mem::take(&mut reads.got), job, application),
-            },
+            ViewStep::Parts(mut steps) => {
+                let next = steps.step(app, store, now, got);
+                self.step = ViewStep::Parts(steps);
+                next
+            }
         }
     }
 }
@@ -292,10 +284,10 @@ fn preview_state(state: PreviewState) -> &'static str {
     }
 }
 
-fn preview(state: PreviewState, draft: Option<&ProfileDraftWire>, page_count: f64, contact: &str) -> Next {
+fn preview(state: PreviewState, draft: Option<&ProfileDraftWire>, page_count: f64, contact: &str) -> Result<exact_runner::Value, ApiFailure> {
     let p = preview_reply(state, draft, page_count, contact);
     let v = p.preview;
-    Next::Done(answer(shapes::DocPreview {
+    Ok((shapes::DocPreview {
         state: preview_state(p.state).into(),
         page_count: p.page_count,
         preview: shapes::Preview {
@@ -317,7 +309,8 @@ fn preview(state: PreviewState, draft: Option<&ProfileDraftWire>, page_count: f6
             projects: v.projects,
             skills: v.skills,
         },
-    }))
+    })
+    .to_value())
 }
 
 fn draft_of(v: &Value) -> ProfileDraftWire {
@@ -347,41 +340,13 @@ fn draft_of(v: &Value) -> ProfileDraftWire {
     }
 }
 
-pub struct Paper {
-    kind: String,
-    id: String,
-    reads: Option<Reads>,
-}
-
-impl Paper {
-    pub fn new(kind: &str, id: &str) -> Paper {
-        Paper {
-            kind: kind.into(),
-            id: id.into(),
-            reads: None,
-        }
+pub fn paper(kind: &str, id: &str) -> Steps {
+    if kind != "file" {
+        return Steps::new(vec![], |_, _, _, _| preview(PreviewState::None, None, 0.0, ""));
     }
-}
-
-impl Flow for Paper {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        if self.kind != "file" {
-            return preview(PreviewState::None, None, 0.0, "");
-        }
-        let id = enc(&self.id);
-        let reads = self.reads.get_or_insert_with(|| {
-            Reads::new(vec![
-                get(format!("sources/{id}/profile-draft")),
-                get(format!("materials/file/{id}")),
-                get("me/profile"),
-                get("me/links"),
-            ])
-            .parallel()
-        });
-        if let Some(next) = reads.step((got != Got::Start).then_some(got)) {
-            return next;
-        }
-        let mut got = std::mem::take(&mut reads.got).into_iter();
+    let fetches = vec![get_profile_draft(id), get_file_material(id), get_profile(), get_links()];
+    Steps::new(fetches, |_, _, _, got| {
+        let mut got = got.into_iter();
         let draft = match got.next().unwrap_or(Ok(None)) {
             Ok(draft) => draft_of(&draft.unwrap_or_default()),
             Err(f) if matches!(f.kind, ErrorKind::Invalid | ErrorKind::NotFound) => return preview(PreviewState::None, None, 0.0, ""),
@@ -403,16 +368,22 @@ impl Flow for Paper {
             .collect();
         let page_count = facts.as_ref().and_then(|f| f.get("pageCount")).and_then(Value::as_f64).unwrap_or_default();
         preview(PreviewState::Ready, Some(&draft), page_count, &paper_contact(opt_text(&me, "contact"), &links))
-    }
+    })
+    .parallel()
 }
 
-fn reply(ok: bool, error: &str, id: &str, job_id: &str) -> Reply {
-    answer(shapes::DocReply {
+fn value(ok: bool, error: &str, id: &str, job_id: &str) -> exact_runner::Value {
+    shapes::DocReply {
         ok,
         error: error.into(),
         id: id.into(),
         job_id: job_id.into(),
-    })
+    }
+    .to_value()
+}
+
+fn reply(ok: bool, error: &str, id: &str, job_id: &str) -> Reply {
+    Reply::Answer(Ok(value(ok, error, id, job_id)))
 }
 
 fn done(id: &str, job_id: &str) -> Next {
@@ -423,23 +394,25 @@ fn refused(error: &str) -> Next {
     Next::Done(reply(false, error, "", ""))
 }
 
-pub fn set_base(id: &str) -> Once {
-    call(post_base_profile(id), |app, _, _, got| match got {
-        Ok(_) => {
-            app.library().materials.clear();
-            reply(true, "", "", "")
-        }
-        Err(_) => reply(false, SET_BASE_FAILED, "", ""),
+pub fn set_base(id: &str) -> Steps {
+    Steps::new(vec![post_base_profile(id)], |app, _, _, got| {
+        Ok(match one(got) {
+            Ok(_) => {
+                app.library().materials.clear();
+                value(true, "", "", "")
+            }
+            Err(_) => value(false, SET_BASE_FAILED, "", ""),
+        })
     })
 }
 
-pub fn convert(id: &str) -> Once {
-    send(post_profile(id), |got| {
-        let made = got.ok().flatten().unwrap_or_default();
-        match opt_text(&made, "documentId").filter(|d| !d.is_empty()) {
-            Some(document_id) => reply(true, "", document_id, opt_text(&made, "jobId").unwrap_or_default()),
-            None => reply(false, DOC_TO_PROFILE_FAILED, "", ""),
-        }
+pub fn convert(id: &str) -> Steps {
+    Steps::new(vec![post_profile(id)], |_, _, _, got| {
+        let made = one(got).ok().flatten().unwrap_or_default();
+        Ok(match opt_text(&made, "documentId").filter(|d| !d.is_empty()) {
+            Some(document_id) => value(true, "", document_id, opt_text(&made, "jobId").unwrap_or_default()),
+            None => value(false, DOC_TO_PROFILE_FAILED, "", ""),
+        })
     })
 }
 
@@ -579,11 +552,11 @@ impl Flow for Duplicate {
             DuplicateStep::Head => match data_of(got) {
                 Ok(doc) => {
                     self.step = DuplicateStep::Version(doc.unwrap_or_default());
-                    Reads::new(vec![first_version(versions_path(&self.id))]).step(None).expect("one read")
+                    get_first_version(&self.id)
                 }
                 Err(_) => refused(DOC_COPY_FAILED),
             },
-            DuplicateStep::Version(doc) => match read(got, true) {
+            DuplicateStep::Version(doc) => match first_version_of(got) {
                 Ok(version) => {
                     self.step = DuplicateStep::Made(version);
                     post_document(copy_body(&copy_source(&doc)))

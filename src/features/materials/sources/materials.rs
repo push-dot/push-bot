@@ -1,28 +1,45 @@
+use exact_runner::Value as Answer;
 use serde_json::{json, Value};
 
 use super::shape::{detail as detail_shape, kind_of};
 use super::stage::Staged;
 use crate::features::bots::palette_of;
-use crate::features::materials::api::{answer, call, delete_material, get_bots, get_material, now, post_link, restore_material, send, Once};
 use crate::features::materials::api::{bot_ref, detail as detail_of, link_key, link_kind};
+use crate::features::materials::api::{delete_material, get_bots, get_material, post_link, restore_material};
 use crate::features::materials::constants::ADD_LINK_FAILED;
 use crate::shared::api::contract::{BotKind, Material};
 
-use crate::app::flow::Reply;
+use super::one;
+use crate::app::steps::{Fetched, Steps};
 use crate::features::materials::{delete_copy, detail_view, CITED, RESTORE_FAILED};
 use crate::shapes;
-use crate::shared::api::errors::{malformed_failure, ErrorKind};
+use crate::shapes::ContractValue;
+use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 
-fn refused() -> Once {
-    Once::refused(malformed_failure(0))
+type Reply = Result<Answer, ApiFailure>;
+
+fn answer(v: impl ContractValue) -> Reply {
+    Ok(v.to_value())
+}
+
+fn refused() -> Steps {
+    Steps::new(vec![], |_, _, _, _| Err(malformed_failure(0)))
 }
 
 fn reply(ok: bool, error: &str) -> Reply {
     answer(shapes::ReplyHome { ok, error: error.into() })
 }
 
-pub fn detail(kind: &str, id: &str) -> Once {
+fn call(fetch: crate::app::steps::Fetch, then: impl FnOnce(&mut crate::app::App, &exact_runner::Store, f64, Fetched) -> Reply + Send + 'static) -> Steps {
+    Steps::new(vec![fetch], move |app, store, now, got| then(app, store, now, one(got)))
+}
+
+fn send(fetch: crate::app::steps::Fetch, then: impl FnOnce(Fetched) -> Reply + Send + 'static) -> Steps {
+    call(fetch, move |_, _, _, got| then(got))
+}
+
+pub fn detail(kind: &str, id: &str) -> Steps {
     let Some(kind) = kind_of(kind) else { return refused() };
     let id = id.to_string();
     call(get_material(kind, &id), move |app, store, now, got| {
@@ -43,7 +60,7 @@ pub fn detail(kind: &str, id: &str) -> Once {
     })
 }
 
-pub fn remove(kind: &str, id: &str, title: &str) -> Once {
+pub fn remove(kind: &str, id: &str, title: &str) -> Steps {
     let Some(kind) = kind_of(kind) else { return refused() };
     let failed = delete_copy(kind, title).failed;
     send(delete_material(kind, id), move |got| match got {
@@ -53,7 +70,7 @@ pub fn remove(kind: &str, id: &str, title: &str) -> Once {
     })
 }
 
-pub fn restore(kind: &str, id: &str) -> Once {
+pub fn restore(kind: &str, id: &str) -> Steps {
     let Some(kind) = kind_of(kind) else { return refused() };
     send(restore_material(kind, id), |got| match got {
         Ok(_) => reply(true, ""),
@@ -61,7 +78,7 @@ pub fn restore(kind: &str, id: &str) -> Once {
     })
 }
 
-pub fn add_link(url: &str, kind: &str) -> Once {
+pub fn add_link(url: &str, kind: &str) -> Steps {
     let mut body = json!({ "url": url, "aiRead": true });
     if !kind.is_empty() {
         body["kind"] = json!(kind);
@@ -75,9 +92,9 @@ pub fn add_link(url: &str, kind: &str) -> Once {
     })
 }
 
-pub fn link_draft(typed: &str, picked: &str) -> Once {
+pub fn link_draft(typed: &str, picked: &str) -> Steps {
     let draft = crate::features::materials::link_draft(typed, link_kind(Some(picked)));
-    now(shapes::LinkDraft {
+    let draft = shapes::LinkDraft {
         full: draft.full,
         kind: if picked.is_empty() {
             draft.kind.map(link_key).unwrap_or_default().into()
@@ -85,15 +102,17 @@ pub fn link_draft(typed: &str, picked: &str) -> Once {
             picked.into()
         },
         valid: draft.valid,
-    })
+    };
+    Steps::new(vec![], move |_, _, _, _| answer(draft))
 }
 
-pub fn title_info(text: &str) -> Once {
+pub fn title_info(text: &str) -> Steps {
     let info = crate::features::materials::title_info(text);
-    now(shapes::TitleInfo {
+    let info = shapes::TitleInfo {
         count: info.count as f64,
         over: info.over,
-    })
+    };
+    Steps::new(vec![], move |_, _, _, _| answer(info))
 }
 
 fn choice(bot: &Value) -> Option<shapes::BotChoice> {
@@ -111,16 +130,16 @@ fn choice(bot: &Value) -> Option<shapes::BotChoice> {
     })
 }
 
-pub fn bot_choices() -> Once {
+pub fn bot_choices() -> Steps {
     send(get_bots(), |got| {
-        Reply::Answer(got.map(|bots| {
+        got.map(|bots| {
             let list: Vec<shapes::BotChoice> = bots.as_ref().and_then(Value::as_array).into_iter().flatten().filter_map(choice).collect();
-            shapes::ContractValue::to_value(&list)
-        }))
+            ContractValue::to_value(&list)
+        })
     })
 }
 
-pub fn stage(bot_id: &str, kind: &str, id: &str, title: &str) -> Once {
+pub fn stage(bot_id: &str, kind: &str, id: &str, title: &str) -> Steps {
     let (bot_id, staged) = (
         bot_id.to_string(),
         Staged {
@@ -130,7 +149,7 @@ pub fn stage(bot_id: &str, kind: &str, id: &str, title: &str) -> Once {
             file: None,
         },
     );
-    Once::with(move |app| {
+    Steps::new(vec![], move |app, _, _, _| {
         app.library().stage.stage(&bot_id, staged);
         answer(shapes::StageReply {
             ok: true,

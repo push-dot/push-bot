@@ -170,8 +170,16 @@ src/app(App, Flow 실행기)이 기능들을 조합해요
 | `structure` 이름 | `src/` 아래 `.contract`·`.rs` 파일과 그 폴더가 snake_case 가 아닌 것(`fixtures/` 안은 제외) |
 | `structure` 자리 | 루트의 `app.contract`·`app.test.contract` 밖의 `.contract`·`.rs`(`.xtask/`·`.contract-comments/`·`docs/` 제외), 옛 폴더(`data/`, `screens/`, `components/`, `domain/`, `theme/`), `src/` 바로 아래의 정해진 것(`app`, `screens`, `features`, `shared`, `theme`, `tests`, `Cargo.toml`, `build.rs`, `rustfmt.toml`, `lib.rs`) 밖의 것, 기능 루트에 정해진 것(`index.contract`, `mod.rs`, `constants.rs`, `types.rs`, `sources.rs`·`sources/`, `tests.rs`·`tests/`, `README.md`, `*.json`, `api/`, `components/`, `utils/`, `fixtures/`) 밖의 것, `components/` 의 `.rs`, `api/`·`utils/` 의 `.contract` |
 | Contract import(`.contract-comments/tests/contract_uses.rs`, Exact 의 Contract 파서로 `use` 를 읽어요) | 기능 밖에서 그 기능의 `index.contract` 가 아닌 파일을 `use` 하는 것, `shared` 가 기능을 `use` 하는 것 |
+| `structure` api | 기능 `api/` 에 `fetchers.rs`·`schemas.rs`·`mod.rs` 가 하나라도 없는 것, `api/` 아래 하위 폴더, 이 셋 밖의 파일(정리 예정 목록은 아래) |
 | `structure` Rust import(다른 기능의 안쪽은 먼저 rustc 가 막아요: 기능 모듈이 비공개라 `E0603`. lint 는 보조로 파일의 토큰 전체(매크로·속성 본문 포함, `r#` 를 뗀 이름)에서 경로를 모으고, `use`·`as`·`type` 별칭·`extern crate self`·`super`·`self`·glob 을 파일의 모듈 위치에서 풀어 `crate::` 경로로 판정해요) | 기능 `mod.rs` 의 `pub(…) mod`, 다른 기능 안쪽 경로(`features::<다른 기능>::<모듈>::`), `shared` 의 `features::`, 순수 계층의 `shared::infra`·`crate::app::`·`Store`·`sources::`, 기능 `api/` 밖의 `infra::http`·`Method::`·`Need::Api(` |
 | `branch` | `feat\|fix\|refactor\|chore\|docs\|test/<kebab>` 가 아닌 PR 브랜치(CI `GITHUB_HEAD_REF`) |
+
+`api/` 의 정리 예정(lint 가 허용 목록으로만 두고 있어요. 하나씩 `fetchers.rs`·`schemas.rs` 로 옮기거나 기능 `utils/`·`sources/` 로 옮긴 뒤 목록에서 지워요):
+
+| 파일 | 하는 일 |
+|---|---|
+| `chat/api/stream.rs` | 채팅 스트림 요청 |
+| `auth/api/refresher.rs`, `auth/api/refresher_tests.rs` | 토큰 갱신기와 그 테스트 |
 
 주석 금지 lint 는 #117·#123(`.contract-comments/`, Exact 의 Contract 파서)이 맡아요.
 

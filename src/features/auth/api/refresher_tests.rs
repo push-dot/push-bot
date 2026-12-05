@@ -1,10 +1,12 @@
 use exact_runner::{Outcome, Request, Response, Store};
 use serde_json::json;
 
-use super::*;
+use super::refresher::*;
 use crate::features::auth::SETTLE_TIMEOUT_MS;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::Session;
 use crate::shared::infra::http::{data, Exchange, Method, Options, Step};
+use crate::shared::infra::secret::Sessions;
 use crate::shared::testing::{body_of, header, offline, reply, store};
 
 const BASE: &str = "https://api.test/api/v1";

@@ -1,20 +1,23 @@
 use serde_json::{json, Value};
 
 use crate::app::flow::{api, Need, Next};
+use crate::app::steps::Fetch;
 use crate::features::materials::kind_key;
 use crate::shared::api::contract::MaterialKind;
 use crate::shared::infra::http::{Method, Options};
 use crate::shared::utils::number::json_number;
 use crate::shared::utils::text::encode_uri_component;
 
-pub type Request = (Method, String, Options);
-
 fn enc(id: &str) -> String {
     encode_uri_component(id)
 }
 
-fn request(method: Method, path: String, body: Option<Value>) -> Request {
-    (method, path, Options { body, ..Options::default() })
+fn request(method: Method, path: String, body: Option<Value>) -> Fetch {
+    let fetch = Fetch::new(method, path);
+    match body {
+        Some(body) => fetch.body(body),
+        None => fetch,
+    }
 }
 
 fn material_path(kind: MaterialKind, id: &str) -> String {
@@ -25,31 +28,31 @@ pub fn get_materials(query: Vec<(String, String)>) -> Next {
     Next::Need(Need::Api(Method::Get, "materials".into(), Options { query, ..Options::default() }))
 }
 
-pub fn get_material(kind: MaterialKind, id: &str) -> Request {
+pub fn get_material(kind: MaterialKind, id: &str) -> Fetch {
     request(Method::Get, material_path(kind, id), None)
 }
 
-pub fn delete_material(kind: MaterialKind, id: &str) -> Request {
+pub fn delete_material(kind: MaterialKind, id: &str) -> Fetch {
     request(Method::Delete, material_path(kind, id), None)
 }
 
-pub fn restore_material(kind: MaterialKind, id: &str) -> Request {
+pub fn restore_material(kind: MaterialKind, id: &str) -> Fetch {
     request(Method::Post, format!("{}/restore", material_path(kind, id)), None)
 }
 
-pub fn post_link(body: Value) -> Request {
+pub fn post_link(body: Value) -> Fetch {
     request(Method::Post, "me/links".into(), Some(body))
 }
 
-pub fn get_bots() -> Request {
+pub fn get_bots() -> Fetch {
     request(Method::Get, "bots".into(), None)
 }
 
-pub fn post_base_profile(id: &str) -> Request {
+pub fn post_base_profile(id: &str) -> Fetch {
     request(Method::Post, format!("documents/{}/base-profile", enc(id)), Some(json!({})))
 }
 
-pub fn post_profile(id: &str) -> Request {
+pub fn post_profile(id: &str) -> Fetch {
     request(Method::Post, format!("documents/{}/profile", enc(id)), Some(json!({})))
 }
 
@@ -89,6 +92,45 @@ pub fn archive_document(id: &str, revision: f64) -> Next {
     )
 }
 
-pub fn versions_path(id: &str) -> String {
+fn versions_path(id: &str) -> String {
     format!("documents/{}/versions", enc(id))
+}
+
+pub fn first_version(id: &str) -> Fetch {
+    Fetch::new(Method::Get, versions_path(id)).query("limit", 1).whole()
+}
+
+pub fn get_first_version(id: &str) -> Next {
+    Next::Need(Need::Api(
+        Method::Get,
+        versions_path(id),
+        Options {
+            query: vec![("limit".into(), "1".into())],
+            ..Options::default()
+        },
+    ))
+}
+
+pub fn get_profile() -> Fetch {
+    Fetch::new(Method::Get, "me/profile")
+}
+
+pub fn get_links() -> Fetch {
+    Fetch::new(Method::Get, "me/links")
+}
+
+pub fn get_job(id: &str) -> Fetch {
+    Fetch::new(Method::Get, format!("ai/jobs/{}", enc(id)))
+}
+
+pub fn get_application(id: &str) -> Fetch {
+    Fetch::new(Method::Get, format!("applications/{}", enc(id)))
+}
+
+pub fn get_profile_draft(id: &str) -> Fetch {
+    Fetch::new(Method::Get, format!("sources/{}/profile-draft", enc(id)))
+}
+
+pub fn get_file_material(id: &str) -> Fetch {
+    Fetch::new(Method::Get, format!("materials/file/{}", enc(id)))
 }
