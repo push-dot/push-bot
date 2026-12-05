@@ -1,0 +1,66 @@
+use h3, b2, c1, radiusPill, radiusCard from "../../../theme/tokens.contract"
+use keepWords from "../../../shared/components/text.contract"
+
+shape Fact
+  label: string
+  value: string
+
+shape MaterialDetailView
+  found: bool
+  kind: string
+  id: string
+  title: string
+  shareName: string
+  openLabel: string
+  openUrl: string
+  openAppUrl: string
+  facts: Fact[]
+
+component MaterialSheet
+  props
+    kind: string
+    id: string
+    back: action
+    open: action
+    openInTab: action
+  resource detail = materialDetail(kind, id) as shape MaterialDetailView
+  state webUrl = ""
+  action retry
+    refresh detail
+  action openIt
+    webUrl = detail.openUrl
+    if detail.openAppUrl != ""
+      openURL(detail.openAppUrl, "opener")
+    else
+      openURL(detail.openUrl)
+  action opened(result: string)
+    if result == "failed"
+      openURL(webUrl)
+  view
+    column padding="8px 16px 16px" gap=12 color="push.t1" testId="material-sheet"
+      column id="opener" change=opened display="none"
+      button id="close" press=back aria-label="닫기" display="none"
+        text "닫기"
+      if detail.found
+        row min-height=52 align-items="center" justify-content="center" padding="4px 0 8px"
+          text detail.title role="heading" aria-level=2 class=h3 font-weight=600 text-align="center" testId="material-title"
+        column display="grid" grid-template-columns="max-content minmax(0, 1fr)" row-gap=8 column-gap=12 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
+          for f in detail.facts key=f.label
+            text f.label class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 color="push.t3"
+            text keepWords(f.value) class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 min-width=0
+        row gap=8
+          if kind == "file" or kind == "document"
+            button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.iosSheetButtonFill" class=radiusPill testId="material-open"
+              text detail.openLabel class=h3 text-align="center"
+          else if detail.openUrl != ""
+            button press=openIt flex=1 padding="14px 0" background-color="push.iosSheetButtonFill" class=radiusPill testId="material-open"
+              text detail.openLabel class=h3 text-align="center"
+          button press=open(`/materials/send/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.ac" class=radiusPill testId="material-send"
+            text "보내기" class=h3 color="push.onFill" text-align="center"
+      else if pending(detail)
+        progress aria-label="불러오는 중" testId="material-loading"
+      else
+        column align-items="center" gap=12 padding="16px 0" role="alert" testId="material-error"
+          text "자료를 불러오지 못했어요" class=b2 color="push.t3"
+          button press=retry padding="8px 16px" background-color="push.fill" class=radiusPill testId="material-retry"
+            text "다시 시도" class=c1 font-weight=700

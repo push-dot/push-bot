@@ -1,0 +1,4 @@
+fn isHangul(c: string): bool = (c >= "가" and c <= "힣") or (c >= "ᄀ" and c <= "ᇿ") or (c >= "㄰" and c <= "㆏")
+fn continues(c: string): bool = (c >= "ᅠ" and c <= "ᇿ") or (c >= "ힰ" and c <= "퟿") or (c >= "̀" and c <= "ͯ") or c == "‍"
+fn joins(a: string, b: string): bool = a.trim() != "" and b.trim() != "" and a != "⁠" and b != "⁠" and a != "‍" and not continues(b) and (isHangul(a) or isHangul(b))
+fn keepWords(s: string): string = range(s.length).map(i => i > 0 and joins(s.slice(i - 1, i), s.slice(i, i + 1)) ? `⁠${s.slice(i, i + 1)}` : s.slice(i, i + 1)).join("")

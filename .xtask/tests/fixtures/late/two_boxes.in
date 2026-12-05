@@ -1,0 +1,10 @@
+component B
+  view
+    column border-radius=20 border-bottom-left-radius=6 background-color="push.fill"
+      for b in bs key=b.id
+        text b.t
+component B
+  view
+    column background-image="u"
+      for b in bs key=b.id
+        text b.t

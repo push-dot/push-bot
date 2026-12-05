@@ -1,0 +1,35 @@
+use A2uiNode from "./shapes.contract"
+use A2uiPushLink from "./parts.contract"
+use c1 from "../../../theme/tokens.contract"
+
+fn a2uiBoxFill(type: string, variant: string): string = type == "Card" or variant == "default" ? "push.fill" : variant == "primary" ? "push.ac" : "transparent"
+fn a2uiBoxInk(variant: string): string = variant == "primary" ? "push.onFill" : variant == "borderless" ? "push.acText" : "push.t1"
+fn a2uiBoxBorder(type: string, variant: string): number = type == "Card" or variant == "default" ? 1 : 0
+fn a2uiBoxRadius(type: string): number = type == "Card" ? 12 : type == "Button" ? 8 : 0
+fn a2uiBoxPadX(type: string, variant: string, direction: string): number = type == "Card" or variant == "default" or variant == "primary" ? 16 : type == "List" and direction == "row" ? 4 : 0
+fn a2uiBoxPadY(type: string, variant: string, direction: string): number = type == "Card" ? 16 : variant == "default" or variant == "primary" ? 10 : type == "List" and direction == "column" ? 4 : 0
+
+component A2uiBox
+  props
+    node: A2uiNode
+    tab: number
+    pickTab: action
+    modalOpen: bool
+    toggleModal: action
+    press: action
+  derive variant = node.button.map(b => b.variant).join("")
+  slot
+  view
+    for l in node.layout key=node.id
+      column position="relative" width="100%" box-sizing="border-box" padding-left=a2uiBoxPadX(node.type, variant, l.direction) padding-right=a2uiBoxPadX(node.type, variant, l.direction) padding-top=a2uiBoxPadY(node.type, variant, l.direction) padding-bottom=a2uiBoxPadY(node.type, variant, l.direction) min-height=(node.type == "Button" and variant != "borderless" ? 44 : 0) background-color=a2uiBoxFill(node.type, variant) border-width=a2uiBoxBorder(node.type, variant) border-style="solid" border-color="push.line" border-radius=a2uiBoxRadius(node.type) color=a2uiBoxInk(variant) testId=`a2ui-${node.id}`
+        if node.type == "Tabs"
+          row gap=8 role="tablist" margin-bottom=12
+            for t, i in node.tabs key=t
+              button role="tab" aria-selected=(i == tab) press=pickTab(i) padding="8px 14px" background-color=(i == tab ? "push.acSoft" : "push.fill2") border-radius=999 testId=`a2ui-${node.id}-tab-${i}`
+                text t class=c1 font-weight=(i == tab ? 600 : 400) color=(i == tab ? "push.acText" : "push.t1")
+        column display="flex" flex-direction=l.direction justify-content=l.justify align-items=l.align gap=l.gap overflow-x=(l.scroll and l.direction == "row" ? "auto" : "visible") aria-hidden=(node.type == "Button")
+          children
+        for b in node.button key=node.id
+          button position="absolute" inset=0 padding=0 background-color="transparent" press=press(b.press) aria-label=b.label testId=`a2ui-${node.id}-press`
+        if node.type == "Modal" and modalOpen
+          A2uiPushLink(label="닫기", press=toggleModal, testId=`a2ui-${node.id}-close`)

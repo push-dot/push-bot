@@ -1,0 +1,1764 @@
+[
+  {
+    "name": "purchases-on-a-host-without-a-store",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "POST",
+        "path": "/billing/iap/verify",
+        "status": 200,
+        "body": {
+          "data": {
+            "plan": "ULTRA",
+            "periodEndsAt": null
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/billing",
+        "status": 200,
+        "body": {
+          "data": {
+            "plan": "ULTRA",
+            "monthlyMicroCredits": 9000000,
+            "spentMicroCredits": 3780000,
+            "creditsRefillAt": "2026-12-05T00:00:00+09:00",
+            "paymentsEnabled": true,
+            "usageByBot": [
+              {
+                "id": "b1",
+                "name": "토스",
+                "usedMicroCredits": 1200000
+              }
+            ],
+            "source": "APP_STORE",
+            "sourceBundleId": "app.push.bot"
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meFakeBuy",
+        "args": ["push.bot.ultra.monthly"]
+      },
+      {
+        "source": "meSettle",
+        "args": [false, "push.bot.ultra.monthly", "PRO"]
+      },
+      {
+        "source": "meRecover",
+        "args": []
+      },
+      {
+        "source": "meFakeBuy",
+        "args": ["push.bot.credits.topup"]
+      },
+      {
+        "source": "meSettle",
+        "args": [false, "push.bot.credits.topup", "ULTRA"]
+      },
+      {
+        "source": "meSettle",
+        "args": [true, "", "ULTRA"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/billing/iap/verify",
+        "authorization": "Bearer t",
+        "body": {
+          "platform": "APP_STORE",
+          "productId": "push.bot.ultra.monthly",
+          "signedTransaction": "fake.push.bot.ultra.monthly.1"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/billing/iap/verify",
+        "authorization": "Bearer t",
+        "body": {
+          "platform": "APP_STORE",
+          "productId": "push.bot.credits.topup",
+          "signedTransaction": "fake.push.bot.credits.topup.2"
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/billing/iap/verify",
+        "authorization": "Bearer t",
+        "body": {
+          "platform": "APP_STORE",
+          "productId": "push.bot.ultra.monthly",
+          "signedTransaction": "fake.push.bot.ultra.monthly.1"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": "",
+        "notice": ""
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": "",
+        "notice": ""
+      },
+      {
+        "ok": true,
+        "error": "",
+        "notice": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "home",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "status": 200,
+        "body": {
+          "data": {
+            "userId": "U1",
+            "displayName": "김푸시",
+            "avatarUrl": null,
+            "headline": "백엔드 개발자",
+            "tenureYears": 3,
+            "intro": "안녕하세요",
+            "careers": [
+              {
+                "company": "푸시",
+                "role": "개발자",
+                "startedOn": "2020-03-01",
+                "endedOn": null,
+                "description": ""
+              },
+              {
+                "company": "이전",
+                "role": "인턴",
+                "startedOn": "2019-01-01",
+                "endedOn": "2019-12-01",
+                "description": "배움"
+              }
+            ],
+            "skills": ["Go", "Rust"]
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/billing",
+        "status": 200,
+        "body": {
+          "data": {
+            "plan": "PRO",
+            "monthlyMicroCredits": 9000000,
+            "spentMicroCredits": 3780000,
+            "creditsRefillAt": "2026-12-05T00:00:00+09:00",
+            "paymentsEnabled": true,
+            "usageByBot": [
+              {
+                "id": "b1",
+                "name": "토스",
+                "usedMicroCredits": 1200000
+              }
+            ],
+            "source": "APP_STORE",
+            "sourceBundleId": "app.push.bot"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/settings",
+        "status": 200,
+        "body": {
+          "data": {
+            "notifyDeadline": true,
+            "notifyOffer": false,
+            "notifyComment": true,
+            "notifyAiDone": true,
+            "notifyApplicationStage": false,
+            "defaultTone": "friendly",
+            "aiAccessMode": "AUTO",
+            "allowAiReadMyFiles": true,
+            "profilePublic": true,
+            "locale": "en"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/memories",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "m1",
+              "text": "서울 근무",
+              "createdAt": "2026-12-03T00:00:00Z",
+              "updatedAt": "2026-12-03T11:30:00+09:00"
+            },
+            {
+              "id": "m2",
+              "text": "스타트업",
+              "createdAt": "2026-12-01T00:00:00Z",
+              "updatedAt": "2026-12-01T09:00:00+09:00"
+            }
+          ]
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meHome",
+        "args": []
+      },
+      {
+        "source": "meAccount",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/billing",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/settings",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/memories",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "name": "김푸시",
+        "initial": "김",
+        "role": "개발자",
+        "tenure": "3년차",
+        "plan": "PRO",
+        "usage": "이번 달 사용량 42%",
+        "toneKey": "friendly",
+        "accessKey": "AUTO",
+        "toneOptions": [
+          {
+            "key": "as_is",
+            "label": "그대로"
+          },
+          {
+            "key": "professional",
+            "label": "전문적인"
+          },
+          {
+            "key": "confident",
+            "label": "자신감 있는"
+          },
+          {
+            "key": "concise",
+            "label": "간결한"
+          },
+          {
+            "key": "technical",
+            "label": "기술 중심"
+          },
+          {
+            "key": "friendly",
+            "label": "친근한"
+          }
+        ],
+        "accessOptions": [
+          {
+            "key": "ALWAYS_ASK",
+            "label": "항상 묻기"
+          },
+          {
+            "key": "AUTO",
+            "label": "자동"
+          },
+          {
+            "key": "BYPASS",
+            "label": "바로 실행"
+          }
+        ],
+        "memories": "2개"
+      },
+      {
+        "id": "U1"
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "home-partial-and-down",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "status": 200,
+        "body": {
+          "data": {
+            "userId": "U1",
+            "displayName": "김푸시",
+            "avatarUrl": null,
+            "headline": "백엔드 개발자",
+            "tenureYears": 3,
+            "intro": "안녕하세요",
+            "careers": [
+              {
+                "company": "푸시",
+                "role": "개발자",
+                "startedOn": "2020-03-01",
+                "endedOn": null,
+                "description": ""
+              },
+              {
+                "company": "이전",
+                "role": "인턴",
+                "startedOn": "2019-01-01",
+                "endedOn": "2019-12-01",
+                "description": "배움"
+              }
+            ],
+            "skills": ["Go", "Rust"]
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/billing",
+        "status": 503,
+        "body": {
+          "error": {
+            "code": "DOWN",
+            "message": "DOWN",
+            "details": null
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/settings",
+        "status": 200,
+        "body": {
+          "data": {
+            "notifyDeadline": true,
+            "notifyOffer": false,
+            "notifyComment": true,
+            "notifyAiDone": true,
+            "notifyApplicationStage": false,
+            "defaultTone": "friendly",
+            "aiAccessMode": "AUTO",
+            "allowAiReadMyFiles": true,
+            "profilePublic": true,
+            "locale": "en"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/memories",
+        "status": 500,
+        "body": {
+          "error": {
+            "code": "X",
+            "message": "X",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meHome",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/billing",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/settings",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/memories",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "name": "김푸시",
+        "initial": "김",
+        "role": "개발자",
+        "tenure": "3년차",
+        "plan": "",
+        "usage": "",
+        "toneKey": "friendly",
+        "accessKey": "AUTO",
+        "toneOptions": [
+          {
+            "key": "as_is",
+            "label": "그대로"
+          },
+          {
+            "key": "professional",
+            "label": "전문적인"
+          },
+          {
+            "key": "confident",
+            "label": "자신감 있는"
+          },
+          {
+            "key": "concise",
+            "label": "간결한"
+          },
+          {
+            "key": "technical",
+            "label": "기술 중심"
+          },
+          {
+            "key": "friendly",
+            "label": "친근한"
+          }
+        ],
+        "accessOptions": [
+          {
+            "key": "ALWAYS_ASK",
+            "label": "항상 묻기"
+          },
+          {
+            "key": "AUTO",
+            "label": "자동"
+          },
+          {
+            "key": "BYPASS",
+            "label": "바로 실행"
+          }
+        ],
+        "memories": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "home-unavailable",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [],
+    "calls": [
+      {
+        "source": "meHome",
+        "args": []
+      },
+      {
+        "source": "meAccount",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/billing",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/settings",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/memories",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "error": "account unavailable"
+      },
+      {
+        "id": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "billing-and-plans",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/billing",
+        "status": 200,
+        "body": {
+          "data": {
+            "plan": "PRO",
+            "monthlyMicroCredits": 9000000,
+            "spentMicroCredits": 3780000,
+            "creditsRefillAt": "2026-12-05T00:00:00+09:00",
+            "paymentsEnabled": true,
+            "usageByBot": [
+              {
+                "id": "b1",
+                "name": "토스",
+                "usedMicroCredits": 1200000
+              }
+            ],
+            "source": "APP_STORE",
+            "sourceBundleId": "app.push.bot"
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meBilling",
+        "args": []
+      },
+      {
+        "source": "mePlans",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/billing",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/billing",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "plan": "PRO",
+        "hasUsage": true,
+        "percent": 42,
+        "percentText": "42%",
+        "planLine": "PRO · 이번 달",
+        "refill": "12월 5일에 다시 채워져요.",
+        "open": true,
+        "bots": [
+          {
+            "name": "토스",
+            "percent": "13%"
+          }
+        ]
+      },
+      {
+        "header": "플랜마다\n쓸 수 있는 양이 달라요",
+        "plan": "PRO",
+        "open": true,
+        "cards": [
+          {
+            "key": "ULTRA",
+            "price": "$100 / 월",
+            "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"],
+            "badge": "추천",
+            "current": false,
+            "buyable": true,
+            "itemId": "push.bot.ultra.monthly"
+          },
+          {
+            "key": "PRO",
+            "price": "$30 / 월",
+            "features": ["FREE의 15배 사용량"],
+            "badge": "지금 쓰는 중",
+            "current": true,
+            "buyable": false,
+            "itemId": "push.bot.pro.monthly"
+          },
+          {
+            "key": "FREE",
+            "price": "무료",
+            "features": ["기본 사용량"],
+            "badge": "",
+            "current": false,
+            "buyable": false,
+            "itemId": ""
+          }
+        ],
+        "footer": "upgrade",
+        "noticeTitle": "",
+        "noticeBody": "",
+        "manageUrl": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "memories",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/memories",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "m1",
+              "text": "서울 근무",
+              "createdAt": "2026-12-03T00:00:00Z",
+              "updatedAt": "2026-12-03T11:30:00+09:00"
+            },
+            {
+              "id": "m2",
+              "text": "스타트업",
+              "createdAt": "2026-12-01T00:00:00Z",
+              "updatedAt": "2026-12-01T09:00:00+09:00"
+            }
+          ]
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/memories/m1",
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "m1",
+            "text": "서울 근무",
+            "createdAt": "2026-12-03T00:00:00Z",
+            "updatedAt": "2026-12-03T11:30:00+09:00"
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/me/memories/m%2F2",
+        "status": 204,
+        "body": null
+      },
+      {
+        "method": "DELETE",
+        "path": "/me/memories",
+        "status": 500,
+        "body": {
+          "error": {
+            "code": "X",
+            "message": "X",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meMemories",
+        "args": []
+      },
+      {
+        "source": "meEditMemory",
+        "args": ["m1", "부산"]
+      },
+      {
+        "source": "meRemoveMemory",
+        "args": ["m/2"]
+      },
+      {
+        "source": "meClearMemories",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/memories",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/memories/m1",
+        "authorization": "Bearer t",
+        "body": {
+          "text": "부산"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/me/memories/m%2F2",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "DELETE",
+        "path": "/me/memories",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "items": [
+          {
+            "id": "m1",
+            "text": "서울 근무",
+            "ago": "30분 전"
+          },
+          {
+            "id": "m2",
+            "text": "스타트업",
+            "ago": "12월 1일"
+          }
+        ]
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": false,
+        "error": "기억을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "profile",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "status": 200,
+        "body": {
+          "data": {
+            "userId": "U1",
+            "displayName": "김푸시",
+            "avatarUrl": null,
+            "headline": "백엔드 개발자",
+            "tenureYears": 3,
+            "intro": "안녕하세요",
+            "careers": [
+              {
+                "company": "푸시",
+                "role": "개발자",
+                "startedOn": "2020-03-01",
+                "endedOn": null,
+                "description": ""
+              },
+              {
+                "company": "이전",
+                "role": "인턴",
+                "startedOn": "2019-01-01",
+                "endedOn": "2019-12-01",
+                "description": "배움"
+              }
+            ],
+            "skills": ["Go", "Rust"]
+          }
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/profile",
+        "status": 200,
+        "body": {
+          "data": {
+            "userId": "U1",
+            "displayName": "김푸시",
+            "avatarUrl": null,
+            "headline": "백엔드 개발자",
+            "tenureYears": 3,
+            "intro": "안녕하세요",
+            "careers": [
+              {
+                "company": "푸시",
+                "role": "개발자",
+                "startedOn": "2020-03-01",
+                "endedOn": null,
+                "description": ""
+              },
+              {
+                "company": "이전",
+                "role": "인턴",
+                "startedOn": "2019-01-01",
+                "endedOn": "2019-12-01",
+                "description": "배움"
+              }
+            ],
+            "skills": ["Go", "Rust"]
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meProfile",
+        "args": []
+      },
+      {
+        "source": "meSaveProfile",
+        "args": ["basic", "이푸시", "프론트", "5", "", ""]
+      },
+      {
+        "source": "meSaveProfile",
+        "args": ["basic", "이푸시", "프론트", "", "", ""]
+      },
+      {
+        "source": "meSaveProfile",
+        "args": ["basic", "이푸시", "프론트", "25", "", ""]
+      },
+      {
+        "source": "meSaveProfile",
+        "args": ["intro", "", "", "", "새 소개", ""]
+      },
+      {
+        "source": "meSaveProfile",
+        "args": ["skills", "", "", "", "", "Go, Rust,  , TS"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": {
+          "displayName": "이푸시",
+          "headline": "프론트",
+          "tenureYears": 5
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": {
+          "displayName": "이푸시",
+          "headline": "프론트",
+          "tenureYears": null
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": {
+          "intro": "새 소개"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": {
+          "skills": ["Go", "Rust", "TS"]
+        }
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "name": "김푸시",
+        "initial": "김",
+        "photo": false,
+        "headline": "백엔드 개발자",
+        "tenure": "3년차",
+        "tenureYears": "3",
+        "intro": "안녕하세요",
+        "skills": ["Go", "Rust"],
+        "skillsText": "Go, Rust",
+        "careers": [
+          {
+            "role": "개발자",
+            "company": "푸시",
+            "period": "2020.03 – 현재"
+          },
+          {
+            "role": "인턴",
+            "company": "이전",
+            "period": "2019.01 – 2019.12"
+          }
+        ],
+        "careerDrafts": [
+          {
+            "key": "saved-0:2020-03-01:",
+            "company": "푸시",
+            "role": "개발자",
+            "start": "2020.03",
+            "end": "",
+            "current": true,
+            "description": ""
+          },
+          {
+            "key": "saved-1:2019-01-01:2019-12-01",
+            "company": "이전",
+            "role": "인턴",
+            "start": "2019.01",
+            "end": "2019.12",
+            "current": false,
+            "description": "배움"
+          }
+        ]
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": false,
+        "error": "연차는 0~20 사이 숫자로 적어 주세요."
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "invites",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "status": 200,
+        "body": {
+          "data": {
+            "status": "ADMITTED",
+            "invitesLeft": 5
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access/invites",
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "code": "A",
+              "url": "pushbot://invite/A",
+              "createdAt": "x",
+              "usedAt": null
+            },
+            {
+              "code": "B",
+              "url": "u",
+              "createdAt": "x",
+              "usedAt": "y"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/me/bot-access/invites",
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "INVITE_LIMIT",
+            "message": "INVITE_LIMIT",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meInvites",
+        "args": []
+      },
+      {
+        "source": "meCreateInvite",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access/invites",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/me/bot-access/invites",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "admitted": true,
+        "left": 2,
+        "leftText": "남은 초대 2개",
+        "links": [
+          {
+            "code": "A",
+            "url": "pushbot://invite/A",
+            "used": false
+          },
+          {
+            "code": "B",
+            "url": "u",
+            "used": true
+          }
+        ]
+      },
+      {
+        "ok": false,
+        "error": "초대 링크를 모두 만들었어요.",
+        "url": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "invites-waiting",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "status": 200,
+        "body": {
+          "data": {
+            "status": "WAITLISTED",
+            "invitesLeft": 0
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/me/bot-access/invites",
+        "status": 200,
+        "body": {
+          "data": {
+            "code": "C",
+            "url": "pushbot://invite/C",
+            "createdAt": "x",
+            "usedAt": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meInvites",
+        "args": []
+      },
+      {
+        "source": "meCreateInvite",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/me/bot-access/invites",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "admitted": false,
+        "left": 0,
+        "leftText": "남은 초대 0개",
+        "links": []
+      },
+      {
+        "ok": true,
+        "error": "",
+        "url": "pushbot://invite/C"
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "settings",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/settings",
+        "status": 200,
+        "body": {
+          "data": {
+            "notifyDeadline": true,
+            "notifyOffer": false,
+            "notifyComment": true,
+            "notifyAiDone": true,
+            "notifyApplicationStage": false,
+            "defaultTone": "friendly",
+            "aiAccessMode": "AUTO",
+            "allowAiReadMyFiles": true,
+            "profilePublic": true,
+            "locale": "en"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "referenceData": true,
+            "updatedAt": null,
+            "terms": {
+              "version": "1.0",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": false,
+              "marketingAt": null
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "status": 200,
+        "body": {
+          "data": {
+            "userId": "U1",
+            "displayName": "김푸시",
+            "avatarUrl": null,
+            "headline": "백엔드 개발자",
+            "tenureYears": 3,
+            "intro": "안녕하세요",
+            "careers": [
+              {
+                "company": "푸시",
+                "role": "개발자",
+                "startedOn": "2020-03-01",
+                "endedOn": null,
+                "description": ""
+              },
+              {
+                "company": "이전",
+                "role": "인턴",
+                "startedOn": "2019-01-01",
+                "endedOn": "2019-12-01",
+                "description": "배움"
+              }
+            ],
+            "skills": ["Go", "Rust"]
+          }
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "referenceData": true,
+            "updatedAt": null,
+            "terms": {
+              "version": "1.0",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": false,
+              "marketingAt": null
+            }
+          }
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/me/consents/terms",
+        "status": 200,
+        "body": {
+          "data": {
+            "referenceData": true,
+            "updatedAt": null,
+            "terms": {
+              "version": "1.0",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": true,
+              "marketingAt": "2026-11-09T10:00:00+09:00"
+            }
+          }
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/settings",
+        "status": 500,
+        "body": {
+          "error": {
+            "code": "X",
+            "message": "X",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meSettings",
+        "args": []
+      },
+      {
+        "source": "meSetReference",
+        "args": [false]
+      },
+      {
+        "source": "meSetMarketing",
+        "args": [true]
+      },
+      {
+        "source": "meSetNotify",
+        "args": ["notifyOffer", true]
+      },
+      {
+        "source": "meSetTalk",
+        "args": ["defaultTone", "concise"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/settings",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "PUT",
+        "path": "/me/consents",
+        "authorization": "Bearer t",
+        "body": {
+          "referenceData": false
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/me/consents/terms",
+        "authorization": "Bearer t",
+        "body": {
+          "marketing": true
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/settings",
+        "authorization": "Bearer t",
+        "body": {
+          "notifyOffer": true
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/me/settings",
+        "authorization": "Bearer t",
+        "body": {
+          "defaultTone": "concise"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "name": "김푸시",
+        "initial": "김",
+        "profilePublic": true,
+        "notifications": [
+          {
+            "key": "notifyDeadline",
+            "label": "마감 임박 공고",
+            "sub": "북마크한 공고 마감 3일 전",
+            "on": true
+          },
+          {
+            "key": "notifyOffer",
+            "label": "제안 받음",
+            "sub": "",
+            "on": false
+          },
+          {
+            "key": "notifyComment",
+            "label": "댓글과 답글",
+            "sub": "",
+            "on": true
+          },
+          {
+            "key": "notifyAiDone",
+            "label": "Bot 작업 완료",
+            "sub": "앱을 닫아도 끝나면 알려 드려요",
+            "on": true
+          },
+          {
+            "key": "notifyApplicationStage",
+            "label": "지원 상태 변경",
+            "sub": "",
+            "on": false
+          }
+        ],
+        "marketing": false,
+        "reference": true,
+        "readFiles": true,
+        "localeKey": "en",
+        "localeLabel": "English",
+        "localeOptions": [
+          {
+            "key": "ko",
+            "label": "한국어"
+          },
+          {
+            "key": "en",
+            "label": "English"
+          }
+        ],
+        "themeOptions": [
+          {
+            "key": "light",
+            "label": "라이트"
+          },
+          {
+            "key": "dark",
+            "label": "다크"
+          },
+          {
+            "key": "system",
+            "label": "시스템"
+          }
+        ],
+        "toneKey": "friendly",
+        "toneLabel": "말투 친근한",
+        "toneOptions": [
+          {
+            "key": "as_is",
+            "label": "그대로"
+          },
+          {
+            "key": "professional",
+            "label": "전문적인"
+          },
+          {
+            "key": "confident",
+            "label": "자신감 있는"
+          },
+          {
+            "key": "concise",
+            "label": "간결한"
+          },
+          {
+            "key": "technical",
+            "label": "기술 중심"
+          },
+          {
+            "key": "friendly",
+            "label": "친근한"
+          }
+        ],
+        "supportUrl": "mailto:support@push.devcyjoon.tech",
+        "business": [
+          "상호 데브씨와이준",
+          "대표자 채영준",
+          "사업자등록번호 488-29-02010",
+          "통신판매업 신고번호 제2026-서울강서-3512호",
+          "주소 서울특별시 강서구 초록마을로 9-8 401호",
+          "대표전화 010-5913-6475",
+          "이메일 support@push.devcyjoon.tech"
+        ]
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": "",
+        "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"
+      },
+      {
+        "ok": false,
+        "error": "잠시 뒤에 다시 시도해 주세요."
+      },
+      {
+        "ok": false,
+        "error": "잠시 뒤에 다시 시도해 주세요."
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "phone-and-delete",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}",
+      "invite": "ABCD1234",
+      "push-token": "tok"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/contact",
+        "status": 200,
+        "body": {
+          "data": {
+            "phone": "010-1234-5678"
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/send",
+        "status": 200,
+        "body": {
+          "data": {
+            "cooldownSeconds": 60,
+            "expiresAt": "x"
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/verify",
+        "status": 200,
+        "body": {
+          "data": {
+            "accessToken": "A2",
+            "refreshToken": "R2",
+            "expiresIn": 900
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/me",
+        "status": 204,
+        "body": null
+      }
+    ],
+    "calls": [
+      {
+        "source": "meSendCode",
+        "args": []
+      },
+      {
+        "source": "meDeleteAccount",
+        "args": ["123456"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/contact",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/send",
+        "authorization": "Bearer t",
+        "body": {
+          "phone": "+821012345678"
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/contact",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/verify",
+        "authorization": "Bearer t",
+        "body": {
+          "phone": "+821012345678",
+          "code": "123456"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/me",
+        "authorization": "Bearer A2",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": ""
+      }
+    ],
+    "secretsAfter": {}
+  },
+  {
+    "name": "delete-wrong-code-and-no-phone",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/contact",
+        "status": 200,
+        "body": {
+          "data": {
+            "phone": "010-1234-5678"
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/verify",
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "PHONE_CODE_INVALID",
+            "message": "PHONE_CODE_INVALID",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meDeleteAccount",
+        "args": ["000000"]
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/contact",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/phone/verify",
+        "authorization": "Bearer t",
+        "body": {
+          "phone": "+821012345678",
+          "code": "000000"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": false,
+        "error": "인증번호가 맞지 않아요. 다시 확인해 주세요."
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "logout",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}",
+      "push-token": "tok"
+    },
+    "routes": [
+      {
+        "method": "DELETE",
+        "path": "/me/devices/tok",
+        "status": 204,
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/logout",
+        "status": 204,
+        "body": null
+      }
+    ],
+    "calls": [
+      {
+        "source": "meLogout",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/me/devices/tok",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/logout",
+        "authorization": "Bearer t",
+        "body": {
+          "refreshToken": "r",
+          "app": "push-bot",
+          "pushToken": "tok"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "ok": true,
+        "error": ""
+      }
+    ],
+    "secretsAfter": {}
+  }
+]

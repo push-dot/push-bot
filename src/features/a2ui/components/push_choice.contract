@@ -1,0 +1,77 @@
+use A2uiChoice, A2uiOption from "./shapes.contract"
+use A2uiPushButton, A2uiPushLink, A2uiTitle, A2uiCaption from "./parts.contract"
+use b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
+
+component A2uiPushChoice
+  props
+    id: string
+    choice: A2uiChoice
+    press: action
+  state step = 0
+  derive count = choice.questions.length
+  derive at = step < count ? step : count - 1
+  action next
+    if choice.live
+      step = step + 1
+  view
+    column gap=10 width="100%" testId=`a2ui-${id}`
+      if choice.form == "buttons"
+        row gap=8 width="100%"
+          for o in choice.buttons key=o.id
+            row flex=1 min-width=0 opacity=(o.dim ? 0.45 : 1)
+              A2uiPushButton(label=o.label, primary=o.primary, press=press(o.press), testId=`a2ui-${id}-${o.id}`)
+      else if not choice.open
+        for q in choice.questions key=q.id
+          A2uiChoiceQuestion(id=id, qid=q.id, title=q.title, detail=q.detail, options=q.options, press=press)
+      else
+        for q, i in choice.questions key=q.id
+          if i == at
+            if count > 1
+              A2uiCaption(text=`${at + 1}/${count}`, testId=`a2ui-${id}-step`)
+            A2uiChoiceQuestion(id=id, qid=q.id, title=q.title, detail=q.detail, options=q.options, press=press)
+            if i < count - 1
+              row width="100%"
+                A2uiPushButton(label="다음", primary=true, press=next, testId=`a2ui-${id}-next`)
+            else if choice.secondary.length > 0 or choice.submit.length > 0
+              row gap=8 width="100%"
+                for s in choice.secondary key=s.label
+                  A2uiPushButton(label=s.label, primary=false, press=press(s.press), testId=`a2ui-${id}-secondary`)
+                for s in choice.submit key=s.label
+                  A2uiPushButton(label=s.label, primary=true, press=press(s.press), testId=`a2ui-${id}-submit`)
+
+component A2uiChoiceQuestion
+  props
+    id: string
+    qid: string
+    title: string
+    detail: string
+    options: A2uiOption[]
+    press: action
+  view
+    column gap=10 width="100%"
+      if title != ""
+        A2uiTitle(text=title, testId=`a2ui-${id}-title-${qid}`)
+      if detail != ""
+        text detail class=b2 color="push.t2"
+      column gap=8 width="100%"
+        for o in options key=o.id
+          A2uiChoiceRow(id=id, option=o, press=press)
+
+component A2uiChoiceRow
+  props
+    id: string
+    option: A2uiOption
+    press: action
+  view
+    row gap=12 align-items="center" min-height=52 padding="8px 14px" box-sizing="border-box" width="100%" background-color=(option.on ? "push.acSoft" : "push.card") opacity=(option.dim ? 0.45 : 1) class=radiusSm testId=`a2ui-${id}-row-${option.id}`
+      button press=press(option.press) flex=1 min-width=0 display="flex" align-items="center" gap=12 padding=0 aria-pressed=option.on testId=`a2ui-${id}-${option.id}`
+        column flex=1 min-width=0 align-items="flex-start"
+          text option.label class=b1 font-weight=600 color=(option.on ? "push.acText" : "push.t1") text-align="left"
+          if option.desc != ""
+            text option.desc class=c1 color="push.t2" text-align="left"
+        if option.recommended
+          text "추천" class=c2 font-weight=700 color="push.onFill" padding="2px 6px" background-color="push.ac" border-radius=6
+      if option.change
+        A2uiPushLink(label="변경", press=press(option.changePress), testId=`a2ui-${id}-change-${option.id}`)
+      if option.on
+        image "symbol:checkmark" color="push.acText" font-size=16 font-weight=700 aria-hidden=true testId=`a2ui-${id}-on-${option.id}`

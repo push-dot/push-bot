@@ -1,0 +1,305 @@
+use crate::features::materials::*;
+use crate::shared::api::contract::{
+    BotColor, BotKind, BotRef, LinkKind, Material, MaterialCounts, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
+};
+use crate::shared::utils::time::{Local, Zone};
+
+const KST: Zone = Zone::new(540);
+
+fn now() -> Local {
+    KST.parse("2026-11-09T15:00").unwrap()
+}
+
+fn iso(m: u32, d: u32) -> String {
+    format!("2026-{m:02}-{d:02}T15:00")
+}
+
+fn moapay() -> BotRef {
+    BotRef {
+        id: "b1".into(),
+        kind: BotKind::Company,
+        display_name: "모아페이".into(),
+        color: Some(BotColor::Teal),
+    }
+}
+
+fn file() -> Material {
+    Material::File {
+        id: "f1".into(),
+        title: "서준_이력서.pdf".into(),
+        mime_type: "application/pdf".into(),
+        size: 312_000.0,
+        page_count: Some(2.0),
+        origin: Origin::Ai,
+        created_by: Some(moapay()),
+        updated_at: iso(11, 2),
+    }
+}
+
+fn doc() -> Material {
+    Material::Document {
+        id: "d1".into(),
+        title: "기본 이력서".into(),
+        doc_kind: "RESUME".into(),
+        origin: Origin::Upload,
+        created_by: None,
+        updated_at: iso(7, 15),
+    }
+}
+
+fn posting(deadline: Option<&str>) -> Material {
+    Material::Posting {
+        id: "p1".into(),
+        title: "서버 개발자".into(),
+        company: "도토리".into(),
+        deadline: deadline.map(str::to_string),
+        closed: false,
+        career_min: Some(3.0),
+        career_max: None,
+        employment_type: Some("full_time".into()),
+        location: Some("서울".into()),
+        bookmarked_at: iso(10, 30),
+    }
+}
+
+fn link(url: &str, host: &str, link_kind: LinkKind) -> Material {
+    Material::Link {
+        id: "l1".into(),
+        title: "x".into(),
+        url: url.into(),
+        host: host.into(),
+        link_kind,
+        added_at: iso(10, 3),
+        last_checked_at: None,
+        last_check_ok: None,
+    }
+}
+
+fn page(items: Vec<Vec<Material>>) -> MaterialsPage {
+    let mut items = items.into_iter();
+    MaterialsPage {
+        counts: MaterialCounts {
+            doc: 3.0,
+            bookmark: 1.0,
+            link: 1.0,
+        },
+        sections: [MaterialSection::Doc, MaterialSection::Bookmark, MaterialSection::Link]
+            .into_iter()
+            .map(|section| MaterialsSectionPage {
+                section,
+                items: items.next().unwrap_or_default(),
+                next_cursor: None,
+            })
+            .collect(),
+    }
+}
+
+const ALL: MaterialTab = MaterialTab::All;
+
+fn sub(view: &MaterialsView, row: usize) -> &str {
+    &view.rows[row].sub
+}
+
+#[test]
+fn rows_are_section_headers_followed_by_their_materials_with_fo_mobile_copy() {
+    let p = page(vec![
+        vec![file(), doc()],
+        vec![posting(Some("2026-11-12"))],
+        vec![link("https://github.com/seojun-kim", "github.com", LinkKind::Github)],
+    ]);
+    let view = materials_view(&p, ALL, "", &now());
+    assert_eq!(view.state, ListState::List);
+    let rows: Vec<(RowType, &str, &str, f64)> = view.rows.iter().map(|r| (r.row_type, r.title.as_str(), r.sub.as_str(), r.count)).collect();
+    use RowType::{Material as M, Section as S};
+    assert_eq!(
+        rows,
+        [
+            (S, "서류", "", 3.0),
+            (M, "서준_이력서", "11월 2일 · 모아페이 Bot이 만듦", 0.0),
+            (M, "기본 이력서", "Push 프로필 · 7월 15일", 0.0),
+            (S, "북마크", "", 1.0),
+            (M, "도토리 · 서버 개발자", "공고 · 마감 11월 12일(D-3) · 북마크 10월 30일", 0.0),
+            (S, "링크", "", 1.0),
+            (M, "github.com/seojun-kim", "링크 · GitHub · 10월 3일 추가", 0.0),
+        ]
+    );
+    assert_eq!(view.rows[1].key, "file:f1");
+    assert_eq!(view.rows[0].key, "doc");
+}
+
+#[test]
+fn a_row_carries_its_delete_question_and_confirmation() {
+    let view = materials_view(&page(vec![vec![file()]]), ALL, "", &now());
+    assert_eq!(
+        (view.rows[1].ask_title.as_str(), view.rows[1].done.as_str()),
+        ("‘서준_이력서’를 삭제할까요?", "서류를 삭제했어요")
+    );
+}
+
+#[test]
+fn a_posting_without_a_deadline_is_always_open_a_far_deadline_has_no_countdown() {
+    let open = materials_view(&page(vec![vec![], vec![posting(None)]]), ALL, "", &now());
+    assert_eq!(sub(&open, 1), "공고 · 상시 채용 · 북마크 10월 30일");
+    let far = materials_view(&page(vec![vec![], vec![posting(Some("2026-12-20"))]]), ALL, "", &now());
+    assert_eq!(sub(&far, 1), "공고 · 마감 12월 20일 · 북마크 10월 30일");
+}
+
+#[test]
+fn linkedin_hosts_get_their_own_label() {
+    let p = page(vec![vec![], vec![], vec![link("https://linkedin.com/in/a", "linkedin.com", LinkKind::Job)]]);
+    assert_eq!(sub(&materials_view(&p, ALL, "", &now()), 1), "링크 · LinkedIn · 10월 3일 추가");
+}
+
+#[test]
+fn empty_states_name_the_next_step_per_tab_a_search_shows_its_own_copy() {
+    let link_tab = materials_view(&page(vec![]), MaterialTab::Section(MaterialSection::Link), "", &now());
+    assert_eq!(
+        (link_tab.state, link_tab.title.as_str(), link_tab.action, link_tab.action_label.as_str()),
+        (ListState::Empty, "저장한 링크가 없어요", AddAction::Link, "링크 추가")
+    );
+    let bookmark = materials_view(&page(vec![]), MaterialTab::Section(MaterialSection::Bookmark), "", &now());
+    assert_eq!((bookmark.action, bookmark.action_label.as_str()), (AddAction::Browse, "공고 둘러보기"));
+    let search = materials_view(&page(vec![]), ALL, " 토스 ", &now());
+    assert_eq!(
+        (search.state, search.title.as_str(), search.action_label.as_str()),
+        (ListState::Empty, "‘토스’와 맞는 자료가 없어요", "")
+    );
+}
+
+#[test]
+fn search_empty_title_picks_gwa_or_wa_by_the_last_syllable() {
+    assert_eq!(search_empty_title("이력서"), "‘이력서’와 맞는 자료가 없어요");
+    assert_eq!(search_empty_title("공고"), "‘공고’와 맞는 자료가 없어요");
+    assert_eq!(search_empty_title("북"), "‘북’과 맞는 자료가 없어요");
+}
+
+#[test]
+fn delete_copy_picks_eul_or_reul_and_names_the_noun() {
+    assert_eq!(
+        delete_copy(MaterialKind::File, "이력서 최종"),
+        DeleteCopy {
+            title: "‘이력서 최종’을 삭제할까요?".into(),
+            body: "30일 뒤 완전히 지워져요.".into(),
+            done: "서류를 삭제했어요".into(),
+            failed: "서류를 삭제하지 못했어요".into(),
+        }
+    );
+    assert_eq!(delete_copy(MaterialKind::Link, "github.com").title, "‘github.com’를 삭제할까요?");
+    assert_eq!(delete_copy(MaterialKind::Posting, "도토리").done, "북마크를 삭제했어요");
+}
+
+fn detail(m: Material) -> MaterialDetail {
+    MaterialDetail {
+        material: m,
+        used_by: vec![moapay()],
+    }
+}
+
+fn fact(label: &str, value: &str) -> Fact {
+    Fact {
+        label: label.into(),
+        value: value.into(),
+    }
+}
+
+#[test]
+fn file_facts() {
+    let v = detail_view(Some(&detail(file())), MaterialKind::File, "f1", &now(), "", "");
+    assert!(v.found);
+    assert_eq!(
+        (v.title.as_str(), v.share_name.as_str(), v.open_label.as_str(), v.open_url.as_str()),
+        ("서준_이력서", "서준_이력서.pdf", "서류로 들어가기", "")
+    );
+    assert_eq!(
+        v.facts,
+        [
+            fact("종류", "2쪽 · 312KB"),
+            fact("만든 곳", "모아페이 Bot"),
+            fact("수정", "11월 2일 오후 3:00"),
+            fact("쓰인 대화", "모아페이 Bot"),
+        ]
+    );
+}
+
+#[test]
+fn posting_facts_show_the_countdown_and_employment_type() {
+    let d = detail(posting(Some("2026-11-12")));
+    let v = detail_view(Some(&d), MaterialKind::Posting, "p1", &now(), "https://web/postings/p1", "push://postings/p1");
+    assert_eq!(
+        (v.open_label.as_str(), v.open_url.as_str(), v.open_app_url.as_str()),
+        ("공고로 이동", "https://web/postings/p1", "push://postings/p1")
+    );
+    assert_eq!(
+        v.facts,
+        [
+            fact("마감", "11월 12일 (D-3)"),
+            fact("경력", "3년 이상 · 정규직"),
+            fact("위치", "서울"),
+            fact("북마크", "10월 30일"),
+        ]
+    );
+}
+
+#[test]
+fn link_detail_keeps_the_title_the_person_saw_a_missing_detail_is_not_found() {
+    let d = detail(link("https://seojun.dev/a", "seojun.dev", LinkKind::Blog));
+    let v = detail_view(Some(&d), MaterialKind::Link, "l1", &now(), "https://seojun.dev/a", "");
+    assert_eq!(
+        (v.title.as_str(), v.open_label.as_str(), v.open_url.as_str()),
+        ("x", "바로가기", "https://seojun.dev/a")
+    );
+    let missing = detail_view(None, MaterialKind::Link, "l9", &now(), "", "");
+    assert_eq!((missing.found, missing.id.as_str()), (false, "l9"));
+}
+
+#[test]
+fn a_section_tab_offers_more_while_a_cursor_remains_the_all_tab_never_does() {
+    let mut with_cursor = page(vec![vec![file()]]);
+    for s in &mut with_cursor.sections {
+        s.next_cursor = Some("c".into());
+    }
+    let doc_tab = MaterialTab::Section(MaterialSection::Doc);
+    assert!(materials_view(&with_cursor, doc_tab, "", &now()).has_more);
+    assert!(!materials_view(&with_cursor, ALL, "", &now()).has_more);
+    assert!(!materials_view(&page(vec![vec![file()]]), doc_tab, "", &now()).has_more);
+}
+
+#[test]
+fn an_empty_list_or_doc_tab_offers_upload() {
+    let all = materials_view(&page(vec![]), ALL, "", &now());
+    assert_eq!(
+        (all.state, all.action, all.action_label.as_str()),
+        (ListState::Empty, AddAction::Upload, "서류 올리기")
+    );
+    let doc_tab = materials_view(&page(vec![]), MaterialTab::Section(MaterialSection::Doc), "", &now());
+    assert_eq!(doc_tab.action_label, "서류 올리기");
+}
+
+#[test]
+fn file_sizes_round_as_fo_mobile_does() {
+    let sized = |size: f64| {
+        let m = Material::File {
+            id: "f".into(),
+            title: "a.pdf".into(),
+            mime_type: String::new(),
+            size,
+            page_count: None,
+            origin: Origin::Upload,
+            created_by: None,
+            updated_at: String::new(),
+        };
+        detail_facts(&detail(m), &now())[0].value.clone()
+    };
+    assert_eq!(sized(1_250_000.0), "1.3MB");
+    assert_eq!(sized(400.0), "1KB");
+}
+
+#[test]
+fn later_pages_append_their_items_and_take_the_last_cursor() {
+    let mut second = page(vec![vec![doc()]]);
+    second.sections[0].next_cursor = Some("next".into());
+    let merged = merge_pages(&[page(vec![vec![file()]]), second]).unwrap();
+    assert_eq!(merged.sections[0].items, [file(), doc()]);
+    assert_eq!(merged.sections[0].next_cursor.as_deref(), Some("next"));
+    assert_eq!(merge_pages(&[]), None);
+}

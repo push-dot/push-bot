@@ -1,0 +1,70 @@
+{
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "Push Bot",
+  "short_name": "Push Bot",
+  "id": "app.push.bot",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "assets/icon-1024.png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-1024-tinted.png",
+      "purpose": "monochrome"
+    }
+  ],
+  "color_scheme_dark": {
+    "icons": [
+      {
+        "src": "assets/icon-1024-dark.png",
+        "purpose": "any"
+      }
+    ]
+  },
+  "display": "standalone",
+  "forma": "src/theme/app.forma",
+  "app": {
+    "id": "app.push.bot",
+    "name": "Push Bot"
+  },
+  "host": {
+    "web": {},
+    "ios": {
+      "deviceFamily": [
+        "iphone"
+      ],
+      "urlSchemes": [
+        "pushbot"
+      ]
+    },
+    "linux": {}
+  },
+  "open_url": {
+    "schemes": [
+      "push"
+    ]
+  },
+  "env": [
+    "PUSH_BOT_API_ORIGIN",
+    "PUSH_BOT_EAS_PROJECT_ID",
+    "APNS_SANDBOX"
+  ],
+  "deploy": {
+    "store": {
+      "ios": "0",
+      "linux": "0"
+    }
+  },
+  "rust": {
+    "data": {
+      "crate": "push-bot-data",
+      "type": "push_bot_data::PushBot",
+      "packages": [
+        "@exact/purchases",
+        "@exact/push",
+        "@exact/clipboard"
+      ]
+    }
+  }
+}

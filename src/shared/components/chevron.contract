@@ -1,0 +1,6 @@
+component Chevron
+  props
+    size: number
+    color: string
+  view
+    image "symbol:forward-chevron" font-size=size font-weight=300 color=color aria-hidden=true

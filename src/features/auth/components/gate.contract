@@ -1,0 +1,366 @@
+use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../../theme/tokens.contract"
+use Mascot from "../../../shared/components/mascot.contract"
+use TermsDocument from "../../terms/index.contract"
+use keepWords from "../../../shared/components/text.contract"
+
+shape PhoneReply
+  ok: bool
+  kind: string
+  message: string
+  retryAfterSec: number
+
+shape AgreeReply
+  ok: bool
+  message: string
+
+shape Done
+  ok: bool
+
+shape Window
+  height: number
+
+fn digitsOf(text: string): string = text.split("").filter(c => "0123456789".includes(c)).join("")
+fn nationalOf(text: string): string = digitsOf(text).slice(0, 11)
+fn formatNational(d: string): string = d.length <= 3 ? d : d.length <= 7 ? `${d.slice(0, 3)}-${d.slice(3)}` : `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
+fn phoneReady(d: string): bool = (d.length == 10 or d.length == 11) and d.startsWith("01") and "016789".includes(d.slice(2, 3))
+fn e164Of(d: string): string = `+82${d.slice(1)}`
+fn pad2(n: number): string = n < 10 ? `0${n}` : `${n}`
+fn countdownOf(sec: number): string = `${floor(sec / 60)}:${pad2(sec % 60)}`
+
+component SignedOutScreen
+  props
+    step: string
+    sessionChanged: action
+  state page = "start"
+  state viewing = ""
+  state digits = ""
+  state code = ""
+  state endsAt = 0
+  state now = 0
+  state blocked = false
+  state held = false
+  state otpError = ""
+  state notice = ""
+  state age14 = false
+  state service = false
+  state privacy = false
+  state marketing = false
+  state termsError = ""
+  state phoneFocused = false
+  resource window = exactViewport() as shape Window else empty()
+  derive compact = window.height > 0 and window.height < 700
+  mutation sent as shape PhoneReply then afterSend
+  mutation verified as shape PhoneReply then afterVerify
+  mutation agreed as shape AgreeReply then afterAgree
+  mutation left as shape Done then afterLeave
+  derive ready = phoneReady(digits)
+  derive remaining = endsAt > now ? ceil((endsAt - now) / 1000) : 0
+  derive codeFull = code.length == 6
+  derive requiredOk = age14 and service and privacy
+  derive allOk = age14 and service and privacy and marketing
+  task tick when endsAt > now
+    every(250, tickNow)
+
+  action tickNow
+    now = performanceNow()
+  action startPhone
+    page = "phone"
+    phoneFocused = true
+  action backToStart
+    page = "start"
+  action focusPhone
+    phoneFocused = true
+  action blurPhone
+    phoneFocused = false
+  action editPhone(v: string)
+    let incoming = nationalOf(v)
+    digits = incoming == digits and v.length < formatNational(digits).length ? digits.slice(0, digits.length - 1) : incoming
+    notice = ""
+  action sendCode
+    if ready and not pending(sent)
+      notice = ""
+      send sent = sendCode(e164Of(digits))
+  action afterSend
+    match sent
+      case some(r)
+        now = performanceNow()
+        if r.ok
+          endsAt = performanceNow() + r.retryAfterSec * 1000
+          held = false
+          code = ""
+          otpError = ""
+          blocked = false
+          page = "otp"
+        else if r.kind == "cooldown"
+          endsAt = performanceNow() + r.retryAfterSec * 1000
+          held = true
+          page = "otp"
+        else
+          held = false
+          notice = r.message
+      case none
+        notice = ""
+  action changeNumber
+    page = "phone"
+    phoneFocused = true
+    code = ""
+    otpError = ""
+    blocked = false
+    held = false
+  action editCode(v: string)
+    let next = digitsOf(v).slice(0, 6)
+    otpError = next.length == 6 and next != code ? "" : otpError
+    code = next
+  action resend
+    if not pending(sent)
+      notice = ""
+      send sent = sendCode(e164Of(digits))
+  action confirm
+    if codeFull and not pending(verified)
+      notice = ""
+      otpError = ""
+      send verified = verifyCode(e164Of(digits), code)
+  action afterVerify
+    match verified
+      case some(r)
+        if r.ok
+          code = ""
+          sessionChanged()
+        else if r.kind == "too-many"
+          blocked = true
+        else if r.kind == "invalid" or r.kind == "expired"
+          otpError = r.kind
+        else if r.kind == "cooldown"
+          endsAt = performanceNow() + r.retryAfterSec * 1000
+        else
+          notice = r.message
+      case none
+        notice = ""
+  action toggleAll
+    let next = not allOk
+    age14 = next
+    service = next
+    privacy = next
+    marketing = next
+  action toggleAge
+    age14 = not age14
+  action toggleService
+    service = not service
+  action togglePrivacy
+    privacy = not privacy
+  action toggleMarketing
+    marketing = not marketing
+  action agree
+    if requiredOk
+      termsError = ""
+      send agreed = agreeTerms(marketing)
+  action afterAgree
+    match agreed
+      case some(r)
+        termsError = r.message
+        if r.ok
+          sessionChanged()
+      case none
+        termsError = ""
+  action leave
+    send left = signOut()
+  action afterLeave
+    page = "start"
+    digits = ""
+    code = ""
+    age14 = false
+    service = false
+    privacy = false
+    marketing = false
+    viewing = ""
+    sessionChanged()
+  action openDoc(kind: string)
+    viewing = kind
+  action closeDoc
+    viewing = ""
+  action agreeDoc
+    if viewing == "termsOfService"
+      service = true
+    else if viewing == "privacyConsent"
+      privacy = true
+    else if viewing == "marketingConsent"
+      marketing = true
+    viewing = ""
+  action openPolicy
+    viewing = "privacyPolicy"
+
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-signed-out"
+      if step == "terms" and viewing != ""
+        TermsDocument(kind=viewing, canAgree=(viewing != "privacyPolicy"), close=closeDoc, agree=agreeDoc)
+      else if step == "terms"
+        header display="flex" align-items="center" padding="0 16px" min-height=44
+          button press=leave appearance="none" aria-label="뒤로" testId="terms-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
+            image "symbol:back" font-size=22
+        column flex=1 min-height=0 padding="12px 24px 0"
+          text "서비스 이용에 동의해 주세요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-terms"
+          text keepWords("필수 항목에 동의하면 시작할 수 있어요.") class=b2 color="push.t2" margin-top=8
+          button press=toggleAll role="checkbox" aria-checked=allOk testId="terms-all" appearance="none" display="flex" flex-direction="row" align-items="center" gap=12 padding=16 margin-top=24 background-color="push.bg2" border-radius=20
+            column width=26 height=26 border-radius=8 align-items="center" justify-content="center" background-color=(allOk ? "push.ac" : "transparent") border=(allOk ? "0px solid push.ac" : "2px solid push.t3") testId="terms-all-box"
+              if allOk
+                image "symbol:checkmark" color="push.onFill" font-size=14
+            text "전체 동의" class=b1 font-weight=700
+          column padding="8px 16px 0"
+            button press=toggleAge role="checkbox" aria-checked=age14 testId="term-age14" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 box-sizing="border-box" flex=1
+              column width=24 height=24 border-radius=8 align-items="center" justify-content="center" background-color=(age14 ? "push.ac" : "transparent") border=(age14 ? "0px solid push.ac" : "2px solid push.t3")
+                if age14
+                  image "symbol:checkmark" color="push.onFill" font-size=14
+              row flex=1 min-height=24 align-items="center" gap=8
+                text "필수" class=c1 line-height="24px" font-weight=700 color="push.t1"
+                text "만 14세 이상이에요" class=b2 line-height="24px" flex=1 text-align="left"
+            row align-items="center"
+              button press=toggleService role="checkbox" aria-checked=service testId="term-service" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 box-sizing="border-box" flex=1
+                column width=24 height=24 border-radius=8 align-items="center" justify-content="center" background-color=(service ? "push.ac" : "transparent") border=(service ? "0px solid push.ac" : "2px solid push.t3")
+                  if service
+                    image "symbol:checkmark" color="push.onFill" font-size=14
+                row flex=1 min-height=24 align-items="center" gap=8
+                  text "필수" class=c1 line-height="24px" font-weight=700 color="push.t1"
+                  text "서비스 이용약관" class=b2 line-height="24px" flex=1 text-align="left"
+              button press=openDoc("termsOfService") appearance="none" aria-label="서비스 이용약관 자세히 보기" testId="open-service" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
+                image "symbol:forward-chevron" color="push.t3" font-size=18
+            row align-items="center"
+              button press=togglePrivacy role="checkbox" aria-checked=privacy testId="term-privacy" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 box-sizing="border-box" flex=1
+                column width=24 height=24 border-radius=8 align-items="center" justify-content="center" background-color=(privacy ? "push.ac" : "transparent") border=(privacy ? "0px solid push.ac" : "2px solid push.t3")
+                  if privacy
+                    image "symbol:checkmark" color="push.onFill" font-size=14
+                row flex=1 min-height=24 align-items="center" gap=8
+                  text "필수" class=c1 line-height="24px" font-weight=700 color="push.t1"
+                  text "개인정보 수집·이용" class=b2 line-height="24px" flex=1 text-align="left"
+              button press=openDoc("privacyConsent") appearance="none" aria-label="개인정보 수집·이용 자세히 보기" testId="open-privacy" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
+                image "symbol:forward-chevron" color="push.t3" font-size=18
+            row align-items="center"
+              button press=toggleMarketing role="checkbox" aria-checked=marketing testId="term-marketing" appearance="none" display="flex" flex-direction="row" align-items="flex-start" justify-content="flex-start" text-align="left" gap=12 padding="12px 0" min-height=48 box-sizing="border-box" flex=1
+                column width=24 height=24 border-radius=8 align-items="center" justify-content="center" background-color=(marketing ? "push.ac" : "transparent") border=(marketing ? "0px solid push.ac" : "2px solid push.t3")
+                  if marketing
+                    image "symbol:checkmark" color="push.onFill" font-size=14
+                row flex=1 min-height=24 align-items="center" gap=8
+                  text "선택" class=c1 line-height="24px" font-weight=700 color="push.t3"
+                  text "혜택·이벤트 알림 받기" class=b2 line-height="24px" flex=1 text-align="left"
+              button press=openDoc("marketingConsent") appearance="none" aria-label="혜택·이벤트 알림 자세히 보기" testId="open-marketing" width=44 height=44 margin-right=-12 display="flex" align-items="center" justify-content="center"
+                image "symbol:forward-chevron" color="push.t3" font-size=18
+          button press=openPolicy appearance="none" align-self="flex-start" min-height=44 display="flex" align-items="center" testId="open-policy"
+            text "개인정보 처리방침 보기" class=c2 color="push.t2" text-decoration="underline"
+          if termsError != ""
+            text termsError class=c1 color="push.red" role="alert" testId="terms-error"
+        column padding="14px 16px 6px"
+          button press=agree disabled=(not requiredOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk ? 1 : 0.45) testId="terms-start"
+            text "동의하고 시작하기" class=button color="push.onFill"
+      else if page == "start"
+        column flex=1 min-height=0 display="flex" flex-direction="column" align-items="center" margin-top=(compact ? 48 : 132) padding="0 28px" gap=20 testId="signed-out-hero"
+          column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
+            Mascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=false, delay=0)
+          text "AI와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="33px" text-align="center" white-space="pre-line" testId="title-signed-out"
+        column padding="14px 20px 24px"
+          button press=startPhone appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="start-phone"
+            text "휴대폰 번호로 시작하기" class=button color="push.onFill"
+      else if page == "phone"
+        header display="flex" align-items="center" padding="0 16px" min-height=44
+          button press=backToStart appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
+            image "symbol:back" font-size=22
+        column flex=1 min-height=0 padding="12px 24px 0"
+          text "휴대폰 번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="33px" testId="title-phone"
+          text keepWords("지원 결과와 면접 일정을 알려 드릴 번호예요.\n다른 사람에게는 보이지 않아요.") class=b2 color="push.t2" white-space="pre-line" margin-top=8
+          row gap=8 margin-top=28
+            row height=56 padding="0 16px" border-radius=20 background-color="push.bg2" align-items="center" gap=4 aria-label="국가번호 +82"
+              text "+82" class=b1 font-weight=700
+              svg viewBox="0 0 16 16" width=16 height=16 aria-hidden="true"
+                path d="M3 6l5 5 5-5" fill="none" stroke="push.t3" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+            row flex=1 min-width=0 height=56 box-sizing="border-box" padding="0 14px" border-radius=20 background-color="push.bg2" border=(phoneFocused ? "2px solid push.ac" : "2px solid transparent") align-items="center"
+              input value=formatNational(digits) input=editPhone focus=focusPhone blur=blurPhone submit=sendCode inputmode="tel" autocomplete="tel-national" autofocus=true maxlength=13 placeholder="010-1234-5678" aria-label="휴대폰 번호" testId="phone-input" border="none" background-color="push.bg2" flex=1 min-width=0 font-size=19 font-weight=700 letter-spacing=0.4 color="push.t1" outline="none"
+          if notice != ""
+            text notice class=c1 color="push.red" role="alert" margin-top=12 testId="phone-error"
+        column padding="14px 16px 6px"
+          button press=sendCode disabled=(not ready or pending(sent)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(ready ? 1 : 0.45) testId="send-code"
+            text "인증번호 받기" class=button color="push.onFill"
+      else
+        header display="flex" align-items="center" padding="0 16px" min-height=44
+          button press=changeNumber appearance="none" aria-label="뒤로" testId="otp-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" box-shadow="push.shadow.glass"
+            image "symbol:back" font-size=22
+        column flex=1 min-height=0 padding="12px 24px 0"
+          if blocked
+            text "인증번호를 5번 잘못 입력했어요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-blocked"
+            text keepWords("새 인증번호를 받아 다시 입력해 주세요.") class=b2 color="push.t2" margin-top=8
+            row gap=8 margin-top=28 opacity=0.5
+              for i in range(6) key=i
+                row flex=1 height=60 border-radius=20 background-color="push.bg2" border="2px solid transparent"
+            if held and remaining > 0
+              text `${countdownOf(remaining)} 후에 다시 받을 수 있어요` class=c1 font-weight=600 color="push.t2" font-variant-numeric="tabular-nums" margin-top=16 testId="otp-countdown"
+            else if notice != ""
+              text notice class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+          else
+            text "인증번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-otp"
+            text class=b2 color="push.t2" margin-top=8
+              text `${formatNational(digits)}` font-weight=700 font-variant-numeric="tabular-nums" testId="otp-phone"
+              text "로 6자리 번호를 보냈어요."
+            column position="relative" margin-top=28
+              row gap=8
+                for i in range(6) key=i
+                  row flex=1 height=60 border-radius=20 background-color="push.bg2" align-items="center" justify-content="center" border=(code.length == i ? (otpError == "invalid" ? "2px solid push.red" : "2px solid push.ac") : "2px solid transparent") testId=`otp-box-${i}`
+                    if code.length == i
+                      column width=2 height=24 border-radius=1 background-color="push.ac" testId="otp-caret"
+                    else
+                      text code.slice(i, i + 1) font-size=24 line-height="30px" font-weight=800 letter-spacing=-0.48 font-variant-numeric="tabular-nums"
+              input value=code input=editCode submit=confirm inputmode="numeric" autocomplete="one-time-code" autofocus=true maxlength=6 aria-label="인증번호" testId="otp-input" position="absolute" inset=0 opacity=0.02 border="none" background-color="transparent" color="transparent" outline="none"
+            if otpError == "invalid"
+              text "인증번호가 맞지 않아요. 다시 확인해 주세요." class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+            else if otpError == "expired"
+              text "인증번호가 만료됐어요. 새 번호를 받아 주세요." class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+            else if notice != ""
+              text notice class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+            row align-items="center" gap=12 margin-top=16
+              if remaining > 0
+                text `${countdownOf(remaining)} 후에 다시 받을 수 있어요` class=c1 font-weight=600 color="push.t2" font-variant-numeric="tabular-nums" flex=1 testId="otp-countdown"
+              else
+                button press=resend disabled=pending(sent) appearance="none" flex=1 testId="otp-resend-link"
+                  text "인증번호 다시 받기" class=c1 font-weight=700 color="push.acText" text-align="left"
+              button press=changeNumber appearance="none" testId="otp-change"
+                text "번호 바꾸기" class=c1 font-weight=600 color="push.t2"
+        column padding="14px 16px 6px"
+          if blocked or otpError == "expired"
+            button press=resend disabled=pending(sent) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="otp-resend"
+              text "인증번호 다시 받기" class=button color="push.onFill"
+          else
+            button press=confirm disabled=(not codeFull or pending(verified)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(codeFull ? 1 : 0.45) testId="otp-confirm"
+              text "확인" class=button color="push.onFill"
+
+component WaitingScreen
+  props
+    inviteFailed: bool
+    sessionChanged: action
+  mutation left as shape Done then afterLeave
+  mutation rechecked as shape Done then afterLeave
+  action leave
+    send left = signOut()
+  action recheck
+    send rechecked = recheck()
+  action afterLeave
+    sessionChanged()
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-waiting"
+      column flex=1 min-height=0 padding="76px 24px 0"
+        text "입장 대기 중이에요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-waiting"
+        text keepWords("지금은 자리가 다 찼어요. 초대 링크를 받으면 바로 들어올 수 있어요.") class=b2 color="push.t2" margin-top=8
+        if inviteFailed
+          text "초대 링크를 쓸 수 없어요. 이미 쓴 링크이거나 없는 링크예요." class=c1 color="push.red" role="alert" margin-top=16 testId="invite-failed"
+      column padding="14px 16px 6px" gap=8
+        button press=recheck appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="waiting-recheck"
+          text "다시 확인하기" class=button color="push.onFill"
+        button press=leave appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.fill" testId="waiting-leave"
+          text "다른 번호로 로그인" class=button color="push.t1"
+
+component AccessErrorScreen
+  props
+    retry: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-access-error"
+      column flex=1 min-height=0 padding="76px 24px 0"
+        text "연결에 문제가 있어요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="32px" testId="title-access-error"
+        text keepWords("잠시 후 다시 시도해 주세요.") class=b2 color="push.t2" margin-top=8
+      column padding="14px 16px 6px"
+        button press=retry appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="access-retry"
+          text "다시 시도" class=button color="push.onFill"

@@ -1,0 +1,353 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+test "the start screen asks for a phone number, which must be complete before a code is sent"
+  expect text "title-signed-out" == "AI와 함께 하는 커리어,\nPush에서 시작하기"
+  tap "start-phone"
+  expect text "title-phone" == "휴대폰 번호를 입력해 주세요"
+  expect disabled "send-code"
+  type "phone-input" "010123456"
+  expect disabled "send-code"
+  type "phone-input" "01012345678"
+  expect enabled "send-code"
+  type "phone-input" "0151234567"
+  expect disabled "send-code"
+
+test "a window under 700 high lifts the start logo to 48 and shrinks it to 104, as fo-mobile's compact sign-in"
+  size 375x667
+  expect layout "mascot-logo" height == 104 within 0.5
+  expect layout "signed-out-hero" y == 48 within 0.5
+
+test "a regular window keeps the start logo 148 high, 132 from the top"
+  size 393x852
+  expect layout "mascot-logo" height == 148 within 0.5
+  expect layout "signed-out-hero" y == 132 within 0.5
+
+test "a right code logs in a returning person, who goes straight to the tabs"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  expect text "title-otp" == "인증번호를 입력해 주세요"
+  expect text "otp-phone" == "010-1234-5678"
+  expect text "otp-countdown" == "1:00 후에 다시 받을 수 있어요"
+  clock +1000
+  expect text "otp-countdown" == "0:59 후에 다시 받을 수 있어요"
+  expect disabled "otp-confirm"
+  type "otp-input" "123456"
+  expect enabled "otp-confirm"
+  tap "otp-confirm"
+  clock data
+  expect tree has "new-bot"
+  expect tree missing "title-otp"
+
+test "a wrong code says so under the boxes, an expired one offers a new code"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 400 {"error": {"code": "PHONE_CODE_INVALID", "message": "wrong code"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "000000"
+  tap "otp-confirm"
+  clock data
+  expect text "otp-error" == "인증번호가 맞지 않아요. 다시 확인해 주세요."
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 400 {"error": {"code": "PHONE_CODE_EXPIRED", "message": "old"}}
+  clock settle
+  type "otp-input" "111111"
+  tap "otp-confirm"
+  clock data
+  expect text "otp-error" == "인증번호가 만료됐어요. 새 번호를 받아 주세요."
+  expect tree has "otp-resend"
+
+test "five wrong tries block the code until a new one is sent"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many attempts"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "000000"
+  tap "otp-confirm"
+  clock data
+  expect text "title-blocked" == "인증번호를 5번 잘못 입력했어요"
+  clock settle
+  tap "otp-resend"
+  clock data
+  expect tree has "title-otp"
+  expect tree missing "title-blocked"
+
+test "a new account must agree to the three required terms before it gets in"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": true, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  expect text "title-terms" == "서비스 이용에 동의해 주세요"
+  expect disabled "terms-start"
+  clock settle
+  tap "term-age14"
+  tap "term-service"
+  expect disabled "terms-start"
+  tap "term-privacy"
+  expect enabled "terms-start"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"referenceData": false, "updatedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "NONE", "source": null, "invitesLeft": 0, "phoneVerified": true, "joinedAt": null, "admittedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method POST with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  tap "terms-start"
+  clock data
+  clock data
+  clock data
+  clock settle
+  clock +2000
+  clock data
+  expect tree has "new-bot"
+
+test "the all-agree row checks every term and marketing stays optional"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  expect disabled "terms-start"
+  tap "terms-all"
+  expect enabled "terms-start"
+  tap "terms-all"
+  expect disabled "terms-start"
+  tap "term-age14"
+  tap "term-service"
+  tap "term-privacy"
+  expect enabled "terms-start"
+
+test "a full house puts a new account on the waiting list"
+  answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
+  expect text "title-waiting" == "입장 대기 중이에요"
+  expect tree missing "invite-failed"
+
+test "a refused invite link is said so on the waiting screen"
+  answer source access with {"kind": "waiting", "step": "", "inviteFailed": true}
+  expect text "invite-failed" == "초대 링크를 쓸 수 없어요. 이미 쓴 링크이거나 없는 링크예요."
+
+test "an invite link opened while signed out is kept, then redeemed at login instead of taking a seat"
+  at "/invite/ABCD1234"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "NONE", "source": null, "invitesLeft": 0, "phoneVerified": true, "joinedAt": null, "admittedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access/redeem" method POST with 200 {"data": {"status": "ADMITTED", "source": "INVITE", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  clock data
+  expect tree has "title-signed-out"
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock data
+  clock data
+  clock settle
+  expect tree has "new-bot"
+
+test "a waiting person can check again"
+  answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
+  expect tree has "waiting-recheck"
+  tap "waiting-recheck"
+  clock data
+  expect text "title-waiting" == "입장 대기 중이에요"
+
+test "a failed access read after login shows the error screen, and retry reads again"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 503 {"error": {"code": "DOWN", "message": "down"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock data
+  expect tree has "title-access-error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  clock settle
+  tap "access-retry"
+  clock data
+  clock data
+  expect tree has "new-bot"
+
+test "the terms detail opens inside the app, scrolls a long document and closes back to the form"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  tap "open-service"
+  clock data
+  expect text "terms-title" == "서비스 이용약관"
+  expect tree has "terms-effective"
+  clock settle
+  tap "terms-close"
+  expect tree has "title-terms"
+  clock settle
+  tap "open-policy"
+  clock data
+  expect text "terms-title" == "개인정보 처리방침"
+  expect tree missing "terms-agree"
+
+test "동의하기 in a document checks its row and goes back to the form"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  tap "open-service"
+  clock data
+  clock settle
+  tap "terms-agree"
+  expect tree has "title-terms"
+  expect disabled "terms-start"
+  clock settle
+  tap "open-privacy"
+  clock data
+  clock settle
+  tap "terms-agree"
+  clock settle
+  tap "term-age14"
+  expect enabled "terms-start"
+
+test "동의하기 in the marketing document checks the optional row"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  tap "term-age14"
+  tap "term-service"
+  tap "term-privacy"
+  tap "open-marketing"
+  clock data
+  expect tree has "terms-agree"
+  clock settle
+  tap "terms-agree"
+  clock settle
+  tap "terms-all"
+  expect disabled "terms-start"
+
+test "a table in the legal text is drawn as a table"
+  answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
+  tap "open-service"
+  clock data
+  expect tree has "terms-table-9"
+  expect text "terms-row-9-0" == "상호"
+
+test "signing in opens the tabs while the purchase recovery's verify is still out"
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 500 {"error": {"code": "INTERNAL", "message": "try again"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/logout" method POST with 204
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock settle
+  tap "tab-me"
+  clock data
+  tap "me-plan"
+  clock settle
+  clock data
+  tap "plan-upgrade"
+  clock data
+  clock settle
+  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
+  tap "plan-upgrade-alert-close"
+  clock settle
+  back
+  clock settle
+  tap "me-settings"
+  clock settle
+  clock data
+  tap "settings-logout"
+  clock settle
+  tap "logout-confirm"
+  clock data
+  clock settle
+  expect tree has "title-signed-out"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": "2027-01-03T00:00:00Z"}} after 30000
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock data
+  clock data
+  expect tree has "new-bot"
+  expect tree missing "title-otp"
+
+test "the keyboard's return key cannot send a second code check while the first is out"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}} after 500
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  type "otp-input" key "Enter"
+  type "otp-input" key "Enter"
+  clock +500
+  expect sent verifyCode times == 1
+
+test "the keyboard's return key cannot send a second code request while the first is out"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}} after 500
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  type "phone-input" key "Enter"
+  type "phone-input" key "Enter"
+  clock +500
+  expect sent sendCode times == 1
+
+test "a blocked code can ask for a new one at once (fo-mobile), and a resend the server holds back keeps the blocked screen"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many attempts"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "000000"
+  tap "otp-confirm"
+  clock data
+  expect enabled "otp-resend"
+  expect text "otp-resend" == "인증번호 다시 받기"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "wait", "details": {"retryAfterSec": 30}}}
+  clock settle
+  tap "otp-resend"
+  clock data
+  expect tree has "title-blocked"
+  expect tree missing "title-otp"
+  expect tree has "otp-countdown"
+  expect sent sendCode times == 2
+
+test "a resend held back counts down, and a later refusal says why instead of the old countdown"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many attempts"}}
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "000000"
+  tap "otp-confirm"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "wait", "details": {"retryAfterSec": 50}}}
+  clock settle
+  tap "otp-resend"
+  clock data
+  expect tree has "otp-countdown"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  clock settle
+  tap "otp-resend"
+  clock data
+  expect tree missing "otp-countdown"
+  expect text "otp-error" == "잠시 후 다시 시도해 주세요."
