@@ -1,5 +1,9 @@
 use serde_json::Value;
 
+use crate::app::flow::Got;
+use crate::app::steps::Fetched;
+use crate::shared::infra::http::envelope;
+
 use crate::shared::api::contract::{
     BotColor, BotKind, BotRef, LinkKind, Material, MaterialCounts, MaterialDetail, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
 };
@@ -166,5 +170,16 @@ pub fn link_key(kind: LinkKind) -> &'static str {
         LinkKind::Portfolio => "portfolio",
         LinkKind::Blog => "blog",
         LinkKind::Other => "other",
+    }
+}
+
+pub fn first_of(fetched: Fetched) -> Fetched {
+    fetched.map(|body| body.and_then(|b| b.get("data").and_then(|d| d.get(0)).cloned()))
+}
+
+pub fn first_version_of(got: Got) -> Fetched {
+    match got {
+        Got::Api(result) => first_of(result.and_then(|r| envelope(&r)).map(Some)),
+        _ => Ok(None),
     }
 }

@@ -179,7 +179,6 @@ src/app(App, Flow 실행기)이 기능들을 조합해요
 | 파일 | 하는 일 |
 |---|---|
 | `chat/api/stream.rs` | 채팅 스트림 요청 |
-| `materials/api/once.rs`, `materials/api/reads.rs` | 자료함 한 번 읽기·읽기 모음 |
 | `auth/api/refresher.rs`, `auth/api/refresher_tests.rs` | 토큰 갱신기와 그 테스트 |
 
 주석 금지 lint 는 #117·#123(`.contract-comments/`, Exact 의 Contract 파서)이 맡아요.

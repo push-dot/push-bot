@@ -491,7 +491,7 @@ fn a_doc_view_and_a_file_preview_ask_their_reads_at_once_as_the_typescript_promi
         paths(doc.step(&mut w.app, &mut w.store, 0.0, response(with_application()))),
         ["documents/d1/versions", "me/profile", "ai/jobs/j1", "applications/a1"]
     );
-    let mut file = crate::features::materials::sources::docs::Paper::new("file", "f1");
+    let mut file = crate::features::materials::sources::docs::paper("file", "f1");
     assert_eq!(
         paths(file.step(&mut w.app, &mut w.store, 0.0, Got::Start)),
         ["sources/f1/profile-draft", "materials/file/f1", "me/profile", "me/links"]

@@ -10,9 +10,14 @@ pub use feed::Feed;
 pub use stage::{Stage, Staged};
 
 use crate::app::flow::Flow;
+use crate::app::steps::Fetched;
 
 fn text(args: &[Value], i: usize) -> String {
     args.get(i).and_then(Value::as_str).unwrap_or_default().to_string()
+}
+
+pub(super) fn one(got: Vec<Fetched>) -> Fetched {
+    got.into_iter().next().unwrap_or(Ok(None))
 }
 
 fn number(args: &[Value], i: usize) -> f64 {
@@ -54,7 +59,7 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
         "stageAttachment" => Box::new(materials::stage(&a, &b, &c, &text(args, 3))),
         "docView" => Box::new(docs::View::new(&a, &b, &c)),
         "docName" => Box::new(docs::Name::new(&a, &b)),
-        "docPreview" => Box::new(docs::Paper::new(&a, &b)),
+        "docPreview" => Box::new(docs::paper(&a, &b)),
         "setBaseDoc" => Box::new(docs::set_base(&a)),
         "renameDoc" => Box::new(docs::Rename::new(&a, &b, &c)),
         "duplicateDoc" => Box::new(docs::Duplicate::new(&a)),
