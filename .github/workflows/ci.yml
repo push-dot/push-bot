@@ -2,8 +2,11 @@ name: ci
 
 on:
   pull_request:
+    # labeled too, so adding the `ios` label runs the iOS job.
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [develop, main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -158,6 +161,99 @@ jobs:
         with:
           name: linux-logs
           path: "*.log"
+          if-no-files-found: ignore
+
+  ios:
+    # The ship host's own screen tests on a simulator: the iOS-only paths (UIKit's push and bars, the floating sheet) that
+    # web and linux lay out differently, such as the empty note's place after the bell's push (#113). A run takes 32 minutes
+    # warm and 80 cold, so it runs on pushes to develop and main and by hand, and on a pull request only when it is labeled
+    # `ios`. It is not a required check, but a failure fails the job, so develop shows it.
+    # profile.test.contract stays out: its allowed-sites retry fails about one run in three on iOS because the host keeps a
+    # fit-content sheet tall (docs/exact-issues/fit-content-sheet-stays-tall.md).
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ios')
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      # Exact's iOS build needs Xcode 27.1 or later (Exact docs/reference.md, "native CI"); the image's default is 27.1.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      CARGO_TARGET_DIR: /Users/runner/ios-target
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+      - id: cache
+        uses: actions/cache/restore@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.rustup
+            ~/.cargo
+            ~/ios-target
+            !~/ios-target/native-runs
+          key: exact-ios-v3-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      - name: rustup
+        # Exact selects its pinned toolchain through rustup's proxies in ~/.cargo/bin (cargo and rustup one file); this image's
+        # Rust is not set up that way, so rustup is installed there with no toolchain of its own.
+        run: |
+          ls -li ~/.cargo/bin/cargo ~/.cargo/bin/rustup 2>/dev/null || true
+          which -a rustup cargo || true
+          if [ "$(stat -L -f %i ~/.cargo/bin/cargo 2>/dev/null)" != "$(stat -L -f %i ~/.cargo/bin/rustup 2>/dev/null)" ] || [ ! -e ~/.cargo/bin/rustup ]; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | RUSTUP_INIT_SKIP_PATH_CHECK=yes sh -s -- -y --no-modify-path --default-toolchain none
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: bun run setup --frozen-lockfile
+      - run: bun .exact/checkout/scripts/exact.mjs setup
+      - name: Simulator
+        run: |
+          udid=$(xcrun simctl create push-bot-ci "iPhone 17" com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+          xcrun simctl boot "$udid"
+          echo "SIM=$udid" >> "$GITHUB_ENV"
+      - id: test
+        # The log stays outside the checkout: a file written there changes the app and makes the build stale.
+        # A first launch can miss Exact's 20 s wait for the app's agent socket (scripts/agent-ios.mjs) before any test runs;
+        # only that failure is retried, once, on a rebooted simulator (docs/exact-issues/ios-agent-socket-first-launch.md).
+        run: |
+          files="src/screens/bots/bots.test.contract src/screens/applications/applications.test.contract"
+          log="$RUNNER_TEMP/test-ios.log"
+          set +e
+          bun run xtask exact test ios $files --sim "$SIM" 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ] && grep -q "never opened its agent socket" "$log"; then
+            echo "::warning::the app never opened its agent socket; rebooting the simulator and running once more"
+            xcrun simctl shutdown "$SIM"
+            xcrun simctl boot "$SIM"
+            bun run xtask exact test ios $files --sim "$SIM" 2>&1 | tee -a "$log"
+            status=${PIPESTATUS[0]}
+          fi
+          exit "$status"
+        shell: bash
+      # Saved once the build has run, even if a test failed, so the next run starts warm. A test run builds the app under
+      # native-runs/test-<random>, which no later run reuses, so it is left out.
+      - if: always() && steps.cache.outputs.cache-hit != 'true' && steps.test.outcome != 'skipped'
+        uses: actions/cache/save@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.rustup
+            ~/.cargo
+            ~/ios-target
+            !~/ios-target/native-runs
+          key: exact-ios-v3-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      - name: Disk and cache size
+        if: always()
+        run: |
+          df -h /
+          du -sh ~/.cache/push-bot/exact ~/.cache/exact ~/.rustup ~/.cargo "$CARGO_TARGET_DIR" 2>/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-logs
+          path: |
+            ${{ runner.temp }}/test-ios.log
+            .exact/ios-build.log
           if-no-files-found: ignore
 
   secrets:

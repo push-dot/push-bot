@@ -1,0 +1,5 @@
+# Exact: a Rust data source on the web JS target lacks what the native hosts give it
+
+Draft only, not sent (owner decision). Copied from the authoring diary note of 2026-12-04 06:27Z (exact2 db0da02c7).
+
+Request draft for the Exact team (not sent; owner decides): a Rust data source on the web JS target cannot (1) hand out a continuation (logic/abi/src/lib.rs:688 refuses it), so it cannot wait for another answer's work; (2) read a clock (Store::module_mirror sets none, so clock_ms and epoch_at_zero are 0); (3) send more than one request per answer or learn which request a reply belongs to (the seam calls parse_for, not more_for or parse_fetch_for); (4) get forgotten, so it never learns which calls were let go, while the host still parses a replaced call's reply; (5) draw entropy (crypto.rs:221). TypeScript sources on the same host do all five. Asking for continuations, the clock, request sets with fetch ids, forgotten, and entropy across the logic seam, or a statement that Rust data sources are native-only.
