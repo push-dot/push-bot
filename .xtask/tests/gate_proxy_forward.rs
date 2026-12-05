@@ -7,14 +7,6 @@ use std::time::Duration;
 
 const CLIENTS: usize = 20;
 
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
 fn upstream() -> (u16, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -348,7 +340,7 @@ fn control_bytes_in_a_path_or_header_are_400_but_a_tab_in_a_header_value_is_fine
 
 #[test]
 fn an_unreachable_upstream_is_a_502_that_names_curls_exit_code() {
-    let dead = free_port();
+    let dead = 1;
     let (_proxy, port) = start(dead);
     let out = String::from_utf8_lossy(&ask_bytes(port, "GET /x HTTP/1.1\r\nHost: h\r\n\r\n", b""))
         .into_owned();
