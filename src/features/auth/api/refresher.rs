@@ -199,6 +199,3 @@ impl Refresher {
 pub fn access_token(store: &Store) -> Option<String> {
     Sessions::load(store).map(|s| s.access_token)
 }
-
-#[cfg(test)]
-mod tests;

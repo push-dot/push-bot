@@ -32,6 +32,14 @@ const FEATURE_ROOT: &[&str] = &[
     "fixtures",
     "tests",
 ];
+const API_FILES: &[&str] = &["fetchers.rs", "schemas.rs", "mod.rs"];
+const API_PENDING: &[&str] = &[
+    "src/features/auth/api/refresher.rs",
+    "src/features/auth/api/refresher_tests.rs",
+    "src/features/chat/api/stream.rs",
+    "src/features/materials/api/once.rs",
+    "src/features/materials/api/reads.rs",
+];
 const PURE: &[&str] = &["/utils/", "/types.rs", "/constants.rs"];
 const PURE_SHARED: &[&str] = &["src/shared/utils/", "src/shared/api/"];
 
@@ -46,6 +54,7 @@ pub fn run(root: &Path) -> ExitCode {
         };
         found.extend(check(file, &body));
     }
+    found.extend(api_files(&files));
     for finding in &found {
         println!("{finding}");
     }
@@ -150,7 +159,44 @@ pub fn placement(file: &str) -> Vec<String> {
             parts[3]
         )];
     }
-    vec![]
+    api_placement(file)
+}
+
+fn api_placement(file: &str) -> Vec<String> {
+    let Some(rest) = file
+        .strip_prefix("src/features/")
+        .and_then(|r| r.split_once("/api/"))
+        .map(|(_, rest)| rest)
+    else {
+        return vec![];
+    };
+    if rest.contains('/') {
+        return vec![format!("{file}: api/ has no subfolders")];
+    }
+    if API_FILES.contains(&rest) || API_PENDING.contains(&file) {
+        return vec![];
+    }
+    vec![format!("{file}: api/ holds only {}", API_FILES.join(", "))]
+}
+
+pub fn api_files(files: &[String]) -> Vec<String> {
+    let mut features: Vec<&str> = files
+        .iter()
+        .filter(|f| f.contains("/api/"))
+        .filter_map(|f| feature_of(f))
+        .collect();
+    features.sort_unstable();
+    features.dedup();
+    let mut out = Vec::new();
+    for feature in features {
+        for name in API_FILES {
+            let path = format!("src/features/{feature}/api/{name}");
+            if !files.contains(&path) {
+                out.push(format!("{path}: every feature api/ has {name}"));
+            }
+        }
+    }
+    out
 }
 
 fn feature_of(file: &str) -> Option<&str> {
@@ -498,6 +544,31 @@ mod tests {
         assert!(placement("src/features/terms/documents.json").is_empty());
         assert_eq!(placement("src/features/bots/components/x.rs").len(), 1);
         assert_eq!(placement("src/features/bots/utils/x.contract").len(), 1);
+    }
+
+    #[test]
+    fn api_holds_only_its_three_files() {
+        assert!(placement("src/features/bots/api/schemas.rs").is_empty());
+        assert!(placement("src/features/chat/api/stream.rs").is_empty());
+        assert_eq!(placement("src/features/bots/api/stream.rs").len(), 1);
+        assert_eq!(
+            placement("src/features/auth/api/refresher/tests.rs").len(),
+            1
+        );
+        assert!(placement("src/features/auth/api/refresher_tests.rs").is_empty());
+    }
+
+    #[test]
+    fn every_feature_api_has_its_three_files() {
+        let has = |names: &[&str]| -> Vec<String> {
+            names
+                .iter()
+                .map(|n| format!("src/features/bots/api/{n}"))
+                .collect()
+        };
+        assert!(api_files(&has(&["fetchers.rs", "schemas.rs", "mod.rs"])).is_empty());
+        assert_eq!(api_files(&has(&["fetchers.rs", "mod.rs"])).len(), 1);
+        assert!(api_files(&["src/features/a2ui/mod.rs".to_string()]).is_empty());
     }
 
     const CHAT: &str = "src/features/chat/sources/mod.rs";

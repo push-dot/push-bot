@@ -1,5 +1,6 @@
 use serde_json::{json, Value as Json};
 
+use crate::features::bots::api::schedule_limit;
 use crate::features::bots::constants::{
     AM, BUSY_SKIPPED, CONSENT_REQUIRED, DAILY, HOUR_UNIT, PM, RUN_FAILED, SCHEDULE_FAILED, SCHEDULE_LIMIT_DEFAULT, SCHEDULE_LIMIT_HEAD, SCHEDULE_LIMIT_TAIL,
     SCHEDULE_PROMPT_MAX, WEEKDAY, WEEKDAYS, WEEKDAY_NAMES, WEEKLY,
@@ -65,12 +66,7 @@ pub fn schedule_row(s: &BotSchedule) -> ScheduleRow {
 
 pub fn schedule_save_error(failure: Option<&ApiFailure>) -> String {
     let Some(f) = failure else { return SCHEDULE_FAILED.into() };
-    let limit = f
-        .details
-        .as_ref()
-        .and_then(|d| d.get("limit"))
-        .and_then(Json::as_f64)
-        .filter(|l| l.fract() == 0.0);
+    let limit = schedule_limit(f);
     match f.code.as_str() {
         "SCHEDULE_LIMIT" => format!("{SCHEDULE_LIMIT_HEAD}{}{SCHEDULE_LIMIT_TAIL}", limit.unwrap_or(SCHEDULE_LIMIT_DEFAULT)),
         "CONSENT_REQUIRED" => CONSENT_REQUIRED.into(),

@@ -1,10 +1,8 @@
-use serde_json::Value as Json;
-
+use crate::features::bots::api::plan_limit;
 use crate::features::bots::constants::{
     BOT_LIMIT_BODY_TAIL, CONFLICT_BODY, CONFLICT_TITLE, FALLBACK_BODY, FALLBACK_TITLE, LIMIT_BODY, LIMIT_BODY_MID, LIMIT_TITLE, PROTECTED_BODY, PROTECTED_TITLE,
 };
 use crate::shared::api::errors::ApiFailure;
-use crate::shared::utils::number::js_number;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BotErrorKind {
@@ -46,25 +44,6 @@ pub fn bot_error_kind(failure: Option<&ApiFailure>) -> BotErrorKind {
     }
 }
 
-fn as_number(value: Option<&Json>) -> f64 {
-    match value {
-        Some(Json::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
-        Some(Json::String(s)) => js_number(s),
-        Some(Json::Bool(b)) => f64::from(u8::from(*b)),
-        Some(Json::Null) => 0.0,
-        _ => f64::NAN,
-    }
-}
-
-fn as_text(value: Option<&Json>) -> String {
-    match value {
-        None | Some(Json::Null) => String::new(),
-        Some(Json::String(s)) => s.clone(),
-        Some(Json::Number(n)) => n.as_f64().map_or_else(|| n.to_string(), |f| f.to_string()),
-        Some(other) => other.to_string(),
-    }
-}
-
 fn copy(title: &str, body: &str) -> BotErrorCopy {
     BotErrorCopy {
         title: title.into(),
@@ -73,10 +52,7 @@ fn copy(title: &str, body: &str) -> BotErrorCopy {
 }
 
 fn limit_copy(failure: Option<&ApiFailure>) -> BotErrorCopy {
-    let details = failure.and_then(|f| f.details.as_ref());
-    let limit = as_number(details.and_then(|d| d.get("limit")));
-    let plan = as_text(details.and_then(|d| d.get("plan")));
-    if limit.is_finite() && limit.fract() == 0.0 && !plan.is_empty() {
+    if let Some((limit, plan)) = plan_limit(failure) {
         return copy(LIMIT_TITLE, &format!("{plan}{LIMIT_BODY_MID}{limit}{BOT_LIMIT_BODY_TAIL}"));
     }
     copy(LIMIT_TITLE, LIMIT_BODY)

@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+use crate::features::auth::BotAccessStatus;
+
 fn stamped(terms: &Value, name: &str) -> bool {
     match terms.get(name) {
         Some(Value::String(s)) => !s.is_empty(),
@@ -17,6 +19,14 @@ pub fn needs_terms(consent: &Value, version: &str) -> bool {
         || !stamped(terms, "serviceTermsAt")
         || !stamped(terms, "privacyAt")
         || terms.get("version").and_then(Value::as_str) != Some(version)
+}
+
+pub fn status_of(bot_access: &Value) -> BotAccessStatus {
+    match bot_access.get("status").and_then(Value::as_str) {
+        Some("ADMITTED") => BotAccessStatus::Admitted,
+        Some("NONE") => BotAccessStatus::None,
+        _ => BotAccessStatus::Waitlisted,
+    }
 }
 
 #[cfg(test)]
@@ -37,5 +47,12 @@ mod tests {
         let mut old = terms.clone();
         old["version"] = json!("0.9");
         assert!(needs_terms(&json!({ "terms": old }), LEGAL_VERSION));
+    }
+
+    #[test]
+    fn the_status_is_read_from_me_bot_access() {
+        assert_eq!(status_of(&json!({ "status": "ADMITTED" })), BotAccessStatus::Admitted);
+        assert_eq!(status_of(&json!({ "status": "NONE" })), BotAccessStatus::None);
+        assert_eq!(status_of(&json!({ "status": "WAITLISTED" })), BotAccessStatus::Waitlisted);
     }
 }
