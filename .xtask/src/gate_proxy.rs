@@ -627,6 +627,7 @@ pub fn run() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let port = listener.local_addr().map_or(0, |a| a.port());
     println!(
         "gate stream proxy on http://127.0.0.1:{port} -> {}",
         config.upstream

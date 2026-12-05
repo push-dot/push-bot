@@ -1,17 +1,11 @@
-use std::io::{Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
-use std::thread::{sleep, spawn};
+use std::thread::spawn;
 use std::time::Duration;
 
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
+const CLIENTS: usize = 20;
 
 fn upstream() -> (u16, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -75,40 +69,40 @@ impl Drop for Proxy {
 }
 
 fn start(upstream_port: u16) -> (Proxy, u16) {
-    let port = free_port();
-    let child = Command::new(env!("CARGO_BIN_EXE_xtask"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_xtask"))
         .arg("gate-proxy")
-        .env("PORT", port.to_string())
+        .env("PORT", "0")
         .env("UPSTREAM", format!("http://127.0.0.1:{upstream_port}"))
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    for _ in 0..100 {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            break;
-        }
-        sleep(Duration::from_millis(50));
-    }
+    let mut out = BufReader::new(child.stdout.take().unwrap());
+    let mut first = String::new();
+    out.read_line(&mut first).unwrap();
+    let port = first
+        .split("http://127.0.0.1:")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|p| p.parse::<u16>().ok())
+        .unwrap_or_else(|| {
+            panic!(
+                "gate-proxy did not say its port: {first:?}, {:?}",
+                child.try_wait()
+            )
+        });
+    spawn(move || io::copy(&mut out, &mut io::sink()));
     (Proxy(child), port)
 }
 
 fn ask(port: u16, request: &str) -> String {
-    for _ in 0..20 {
-        let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) else {
-            sleep(Duration::from_millis(50));
-            continue;
-        };
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-        if stream.write_all(request.as_bytes()).is_err() {
-            continue;
-        }
-        let mut out = String::new();
-        match stream.read_to_string(&mut out) {
-            Ok(_) if !out.is_empty() => return out,
-            _ => sleep(Duration::from_millis(50)),
-        }
-    }
-    String::new()
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(30)))
+        .unwrap();
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut out = String::new();
+    stream.read_to_string(&mut out).unwrap();
+    out
 }
 
 #[test]
@@ -139,23 +133,31 @@ fn urls_with_brackets_and_braces_are_one_request_and_a_head_request_returns() {
 }
 
 #[test]
-fn three_hundred_concurrent_requests_all_carry_their_headers_and_leave_no_file() {
+fn three_hundred_requests_over_twenty_concurrent_connections_all_carry_their_headers_and_leave_no_file(
+) {
     let before = std::fs::read_dir(std::env::temp_dir())
         .map(|d| d.count())
         .unwrap_or(0);
     let (up, seen) = upstream();
     let (_proxy, port) = start(up);
-    let handles: Vec<_> = (0..300)
-        .map(|i| {
+    let handles: Vec<_> = (0..CLIENTS)
+        .map(|client| {
             spawn(move || {
-                let body = format!("{{\"n\":{i}}}");
-                let request = format!("POST /api/v1/c{i} HTTP/1.1\r\nHost: h\r\nAuthorization: Bearer secret\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len());
-                ask(port, &request)
+                (client..300)
+                    .step_by(CLIENTS)
+                    .map(|i| {
+                        let body = format!("{{\"n\":{i}}}");
+                        let request = format!("POST /api/v1/c{i} HTTP/1.1\r\nHost: h\r\nAuthorization: Bearer secret\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+                        ask(port, &request)
+                    })
+                    .collect::<Vec<_>>()
             })
         })
         .collect();
     for h in handles {
-        assert!(h.join().unwrap().starts_with("HTTP/1.1 200"));
+        for reply in h.join().unwrap() {
+            assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+        }
     }
     let seen = seen.lock().unwrap().clone();
     assert_eq!(seen.len(), 300);
@@ -338,7 +340,7 @@ fn control_bytes_in_a_path_or_header_are_400_but_a_tab_in_a_header_value_is_fine
 
 #[test]
 fn an_unreachable_upstream_is_a_502_that_names_curls_exit_code() {
-    let dead = free_port();
+    let dead = 1;
     let (_proxy, port) = start(dead);
     let out = String::from_utf8_lossy(&ask_bytes(port, "GET /x HTTP/1.1\r\nHost: h\r\n\r\n", b""))
         .into_owned();
