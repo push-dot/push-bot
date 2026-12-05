@@ -1,0 +1,4 @@
+test "t"
+  tap "doc-more"
+  expect tree has "doc-rename"
+  tap "doc-rename"

@@ -1,0 +1,17 @@
+use pushSubscription, PushSubscription from "@exact/push"
+
+shape PushRegistered
+  token: string
+
+fn tokenOf(s: option<PushSubscription>): string = match s { case some(v) => (match v.apple { case some(a) => a.deviceToken, case none => (match v.android { case some(a) => a.token, case none => "" }) }), case none => "" }
+
+component PushDevice
+  resource subscription = pushSubscription() as shape option<PushSubscription>
+  mutation registered as shape PushRegistered
+  derive token = tokenOf(subscription)
+  task registerDevice when token != "" key=token
+    after(1, register)
+  action register
+    send registered = pushRegister(subscription)
+  view
+    column display="none" testId="push-device"

@@ -1,0 +1,150 @@
+use super::constants::{WORD_JOINER, ZERO_WIDTH_JOINER};
+
+const fn is_hangul(c: char) -> bool {
+    matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}')
+}
+
+const fn continues(c: char) -> bool {
+    matches!(c, '\u{1160}'..='\u{11FF}' | '\u{D7B0}'..='\u{D7FF}' | '\u{0300}'..='\u{036F}' | ZERO_WIDTH_JOINER)
+}
+
+pub fn is_js_space(c: char) -> bool {
+    c == '\u{FEFF}' || (c.is_whitespace() && c != '\u{85}')
+}
+
+pub fn js_trim(s: &str) -> &str {
+    s.trim_matches(is_js_space)
+}
+
+fn is_letter(c: char) -> bool {
+    !is_js_space(c) && c != WORD_JOINER
+}
+
+fn joins(a: char, b: char) -> bool {
+    is_letter(a) && is_letter(b) && (is_hangul(a) || is_hangul(b)) && !continues(b) && a != ZERO_WIDTH_JOINER
+}
+
+pub fn keep_hangul_words(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() * 2);
+    let mut chars = text.chars().peekable();
+    while let Some(a) = chars.next() {
+        out.push(a);
+        if chars.peek().is_some_and(|&b| joins(a, b)) {
+            out.push(WORD_JOINER);
+        }
+    }
+    out
+}
+
+pub fn keep_parts_whole(parts: &[&str]) -> Vec<String> {
+    let whole: Vec<char> = keep_hangul_words(&parts.concat()).chars().collect();
+    let mut at = 0;
+    parts
+        .iter()
+        .map(|part| {
+            let mut out = String::new();
+            for c in part.chars() {
+                while whole.get(at) == Some(&WORD_JOINER) && c != WORD_JOINER {
+                    out.push(WORD_JOINER);
+                    at += 1;
+                }
+                out.push(whole[at]);
+                at += 1;
+            }
+            out
+        })
+        .collect()
+}
+
+pub fn encode_uri_component(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn joined(parts: &[&str]) -> String {
+        parts.join(&WORD_JOINER.to_string())
+    }
+
+    #[test]
+    fn a_uri_component_escapes_all_but_the_unreserved_marks() {
+        assert_eq!(encode_uri_component("a b/c?d=é'(*)~"), "a%20b%2Fc%3Fd%3D%C3%A9'(*)~");
+    }
+
+    #[test]
+    fn a_korean_word_breaks_only_at_its_spaces() {
+        assert_eq!(
+            keep_hangul_words("이용 절차를 정합니다."),
+            joined(&["이", "용 절", "차", "를 정", "합", "니", "다", "."])
+        );
+    }
+
+    #[test]
+    fn latin_runs_and_spaces_stay_as_they_were() {
+        assert_eq!(keep_hangul_words("see https://push.app/x now"), "see https://push.app/x now");
+        assert_eq!(keep_hangul_words("Push서비스"), joined(&["Push", "서", "비", "스"]));
+    }
+
+    #[test]
+    fn text_joined_once_is_left_as_it_is() {
+        let once = keep_hangul_words("공고 읽는 중");
+        assert_eq!(keep_hangul_words(&once), once);
+    }
+
+    #[test]
+    fn runs_side_by_side_are_joined_across_their_edges_and_dropping_the_joiners_gives_the_text_back() {
+        let j = WORD_JOINER;
+        let parts = keep_parts_whole(&["토스", "가 ", "맞", "아요"]);
+        assert_eq!(parts, [format!("토{j}스"), format!("{j}가 "), "맞".into(), format!("{j}아{j}요")]);
+        assert_eq!(parts.concat(), keep_hangul_words("토스가 맞아요"));
+        assert_eq!(parts.concat().replace(j, ""), "토스가 맞아요");
+    }
+
+    #[test]
+    fn joiners_go_only_between_letters() {
+        for text in ["가\u{0301}나", "👩\u{200D}💻개발"] {
+            assert_eq!(keep_hangul_words(text).replace(WORD_JOINER, ""), text);
+        }
+        assert_eq!(keep_hangul_words("가\u{0301}나"), "가\u{0301}\u{2060}나");
+        assert_eq!(keep_hangul_words("👩\u{200D}💻개발"), "👩\u{200D}💻\u{2060}개\u{2060}발");
+    }
+
+    #[test]
+    fn joiners_fall_only_on_the_grapheme_boundaries_intl_segmenter_finds() {
+        let golden: serde_json::Value = serde_json::from_str(include_str!("fixtures/graphemes.json")).unwrap();
+        for sample in golden["samples"].as_array().unwrap() {
+            let text = sample["text"].as_str().unwrap();
+            let mut boundaries = vec![0];
+            for g in sample["graphemes"].as_array().unwrap() {
+                boundaries.push(boundaries.last().unwrap() + g.as_str().unwrap().len());
+            }
+            let joined = keep_hangul_words(text);
+            let mut at = 0;
+            for c in joined.chars() {
+                if c == WORD_JOINER {
+                    assert!(boundaries.contains(&at), "{text:?}: a joiner at byte {at} splits a letter");
+                } else {
+                    at += c.len_utf8();
+                }
+            }
+            assert_eq!(joined.replace(WORD_JOINER, ""), text);
+        }
+    }
+
+    #[test]
+    fn a_decomposed_hangul_name_is_joined_syllable_to_syllable() {
+        let name = "\u{110B}\u{1175}\u{1105}\u{1167}\u{11A8}\u{1109}\u{1165} ㅋ v2";
+        let expected = "\u{110B}\u{1175}\u{2060}\u{1105}\u{1167}\u{11A8}\u{2060}\u{1109}\u{1165} ㅋ v2";
+        assert_eq!(keep_hangul_words(name), expected);
+    }
+}

@@ -1,0 +1,69 @@
+pub(super) mod docs;
+mod feed;
+mod materials;
+mod shape;
+mod stage;
+
+use exact_runner::Value;
+
+pub use feed::Feed;
+pub use stage::{Stage, Staged};
+
+use crate::app::flow::Flow;
+use crate::app::steps::Fetched;
+
+fn text(args: &[Value], i: usize) -> String {
+    args.get(i).and_then(Value::as_str).unwrap_or_default().to_string()
+}
+
+pub(super) fn one(got: Vec<Fetched>) -> Fetched {
+    got.into_iter().next().unwrap_or(Ok(None))
+}
+
+fn number(args: &[Value], i: usize) -> f64 {
+    args.get(i).and_then(Value::as_number).unwrap_or_default()
+}
+
+pub const SOURCES: [&str; 17] = [
+    "materials",
+    "moreMaterials",
+    "materialDetail",
+    "removeMaterial",
+    "restoreMaterial",
+    "addLink",
+    "linkDraft",
+    "titleInfo",
+    "botChoices",
+    "stageAttachment",
+    "docView",
+    "docName",
+    "docPreview",
+    "setBaseDoc",
+    "renameDoc",
+    "duplicateDoc",
+    "convertDoc",
+];
+
+pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
+    let (a, b, c) = (text(args, 0), text(args, 1), text(args, 2));
+    Some(match source {
+        "materials" => Box::new(feed::Load::new(&a, &b, number(args, 2))),
+        "moreMaterials" => Box::new(feed::More::new(&a, &b, number(args, 2))),
+        "materialDetail" => Box::new(materials::detail(&a, &b)),
+        "removeMaterial" => Box::new(materials::remove(&a, &b, &c)),
+        "restoreMaterial" => Box::new(materials::restore(&a, &b)),
+        "addLink" => Box::new(materials::add_link(&a, &b)),
+        "linkDraft" => Box::new(materials::link_draft(&a, &b)),
+        "titleInfo" => Box::new(materials::title_info(&a)),
+        "botChoices" => Box::new(materials::bot_choices()),
+        "stageAttachment" => Box::new(materials::stage(&a, &b, &c, &text(args, 3))),
+        "docView" => Box::new(docs::View::new(&a, &b, &c)),
+        "docName" => Box::new(docs::Name::new(&a, &b)),
+        "docPreview" => Box::new(docs::paper(&a, &b)),
+        "setBaseDoc" => Box::new(docs::set_base(&a)),
+        "renameDoc" => Box::new(docs::Rename::new(&a, &b, &c)),
+        "duplicateDoc" => Box::new(docs::Duplicate::new(&a)),
+        "convertDoc" => Box::new(docs::convert(&a)),
+        _ => return None,
+    })
+}

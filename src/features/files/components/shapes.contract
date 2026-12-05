@@ -1,0 +1,13 @@
+shape SavedFile
+  ok: bool
+  path: string
+  name: string
+  errorTitle: string
+  errorBody: string
+
+shape Uploaded
+  ok: bool
+  id: string
+  name: string
+  errorTitle: string
+  errorBody: string

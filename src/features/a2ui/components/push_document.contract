@@ -1,0 +1,44 @@
+use A2uiDocument from "./shapes.contract"
+use A2uiPushButton, A2uiTitle, A2uiCaption from "./parts.contract"
+use b2, radiusSm from "../../../theme/tokens.contract"
+
+component A2uiPushDocument
+  props
+    id: string
+    doc: A2uiDocument
+    press: action
+  view
+    column gap=10 width="100%" align-items="stretch" testId=`a2ui-${id}`
+      A2uiTitle(text=doc.title, testId=`a2ui-${id}-title`)
+      for line, i in doc.lines key=i
+        text line class=b2 color="push.t1" testId=`a2ui-${id}-line-${i}`
+      row gap=12 align-items="center" padding=12 background-color="push.card" class=radiusSm
+        if doc.open.length > 0
+          for p in doc.open key="open"
+            button press=press(p) flex=1 min-width=0 display="flex" align-items="center" gap=12 padding=0 aria-label=doc.name testId=`a2ui-${id}-file`
+              A2uiFileRow(id=id, name=doc.name, meta=doc.meta)
+        else
+          row flex=1 min-width=0 gap=12 align-items="center"
+            A2uiFileRow(id=id, name=doc.name, meta=doc.meta)
+        for p in doc.share key="share"
+          button press=press(p) width=36 height=36 padding=0 display="flex" align-items="center" justify-content="center" aria-label="공유하기" testId=`a2ui-${id}-share`
+            image "symbol:share" color="push.t2" font-size=18
+      if doc.actions.length > 0
+        column gap=8 width="100%"
+          for a, i in doc.actions key=a.label
+            row width="100%"
+              A2uiPushButton(label=a.label, primary=a.primary, press=press(a.press), testId=`a2ui-${id}-action-${i}`)
+
+component A2uiFileRow
+  props
+    id: string
+    name: string
+    meta: string
+  view
+    row flex=1 min-width=0 gap=12 align-items="center"
+      column width=40 height=40 flex-shrink=0 align-items="center" justify-content="center" background-color="push.acSoft" class=radiusSm
+        image "symbol:document" color="push.acText" font-size=18 aria-hidden=true
+      column flex=1 min-width=0 align-items="flex-start"
+        text name font-size=15 line-height="22px" font-weight=600 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" max-width="100%" testId=`a2ui-${id}-name`
+        if meta != ""
+          A2uiCaption(text=meta, testId=`a2ui-${id}-meta`)

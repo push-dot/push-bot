@@ -1,0 +1,178 @@
+use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
+use BotsScreens, isBotsSheet, ownsBots, botsDetent, botsGrabber from "./src/screens/bots/stack.contract"
+use ChatScreens, isChatSheet, ownsChat, chatDetent, chatGrabber from "./src/screens/chat/stack.contract"
+use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./src/screens/materials/stack.contract"
+use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
+use MeScreens, ownsMe, hasOwnHeader from "./src/screens/me/stack.contract"
+use PurchaseRecovery from "./src/features/me/index.contract"
+use A2uiTestHarness from "./src/features/a2ui/index.contract"
+use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
+
+font "Noto Sans KR"
+  400 = "assets/fonts/NotoSansKR-Regular.ttf"
+  500 = "assets/fonts/NotoSansKR-Medium.ttf"
+  600 = "assets/fonts/NotoSansKR-SemiBold.ttf"
+  700 = "assets/fonts/NotoSansKR-Bold.ttf"
+  800 = "assets/fonts/NotoSansKR-ExtraBold.ttf"
+
+enum AccessKind
+  "signedOut"
+  "waiting"
+  "admitted"
+
+shape Opened
+  path: string
+
+shape DeviceTime
+  utcOffset: number
+
+shape Access
+  kind: AccessKind
+  step: string
+  inviteFailed: bool
+
+routes nav
+  tab bots "/"
+    newBot "/new-bot"
+    newBotConsent "/new-bot/:postingId/:color/consent"
+    botColor "/bots/:botId/color"
+    botAllowed "/bots/:botId/allowed"
+    botSchedules "/bots/:botId/schedules"
+    botProfile "/bots/:botId/profile"
+    companies "/companies"
+    notifications "/notifications"
+    chat "/bots/:botId"
+    chatConsent "/bots/:botId/consent"
+    quickStart "/bots/:botId/quick/:qs"
+    quickAll "/bots/:botId/quick/:qs/all"
+    chatReview "/bots/:botId/review"
+    chatPick "/bots/:botId/pick"
+    chatChange "/bots/:botId/change/:qs"
+  tab materials "/materials"
+    material "/materials/:kind/:id"
+    linkAdd "/materials/link"
+    botPick "/materials/send/:kind/:id"
+    botCreate "/materials/create-bot"
+    docView "/materials/view/:kind/:id"
+    docRename "/materials/rename/:kind/:id"
+    docToProfile "/docs/:id/to-profile"
+  tab applications "/applications"
+  tab me "/me"
+    profileSection "/me/profile/:section"
+    plan "/me/plan"
+    usage "/me/usage"
+    memory "/me/memory"
+    settings "/me/settings"
+    inviteSend "/me/invite"
+    deleteAccount "/me/delete"
+    terms "/me/terms/:section"
+  invite "/invite/:code"
+  notificationOpen "/notification/:kind/:id"
+
+component PushBot
+  state theme = "system" persist
+  action pickTheme(v: string)
+    theme = v
+    setScheme(v)
+  task applyTheme when theme != "system" key=theme
+    after(1, reapplyTheme)
+  action reapplyTheme
+    setScheme(theme)
+  resource access = access() as shape Access
+  task sessionWatch when access.kind != "signedOut"
+    every(5000, sessionChanged)
+  task resetOnLeave when access.kind != "admitted" and top(nav).name != "invite" and top(nav).name != "notificationOpen"
+    after(1, resetNavigation)
+  action sessionChanged
+    refresh access
+  resource deviceTime = exactTime() as shape DeviceTime
+  mutation offsetSet as shape Done
+  task syncOffset key=deviceTime.utcOffset
+    after(1, sendOffset)
+  action sendOffset
+    send offsetSet = setTimeOffset(deviceTime.utcOffset)
+  resource pushPermission = pushPermissionState() as shape PushPermissionStatus
+  mutation pushAsked as shape PushSubscription refreshes pushPermission
+  task recheckPush when failed(pushAsked)
+    after(1, readPushPermission)
+  action readPushPermission
+    refresh pushPermission
+  action askPush
+    if pushPermission.state == "prompt" and not pending(pushAsked)
+      send pushAsked = subscribePush()
+  mutation opened as shape Opened then afterOpened
+  task openLaunchInvite when top(nav).name == "invite"
+    after(1, openLaunch)
+  task openLaunchNotification when top(nav).name == "notificationOpen" and access.kind == "admitted"
+    after(1, openLaunch)
+  action openLaunch
+    send opened = openLink(top(nav).url)
+  action arrive(url: string)
+    send opened = openLink(url)
+  action afterOpened
+    match opened
+      case some(r)
+        nav = open(nav, r.path)
+        refresh access
+      case none
+        nav = go(nav, "/")
+  action resetNavigation
+    nav = go(nav, "/")
+  action pick(name: string)
+    nav = select(nav, name)
+  action follow(url: string)
+    nav = go(nav, url)
+  action back
+    nav = back(nav)
+  action swap(url: string)
+    nav = replace(nav, url)
+  action openBot(id: string)
+    nav = replace(nav, path("chat", id))
+  action openBotClosingSheet(id: string)
+    nav = replace(back(nav), path("chat", id))
+  action toPlan
+    nav = select(nav, "me")
+  action toMaterials
+    nav = select(nav, "materials")
+  action openInTab(url: string)
+    nav = open(back(nav), url)
+  view
+    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
+      if access.kind == "admitted"
+        PushDevice()
+        PurchaseRecovery()
+        column flex=1 min-height=0 position="relative"
+          for t in nav.tabs key=t.name
+            column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
+              for e in t.stack key=e.id
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(e.name == "chat" or e.name == "docView" or hasOwnHeader(e.name) ? "none" : "auto") navigationDetent=(e.name == "material" ? "fit-content" : ownsChat(e.name) ? chatDetent(e.name) : botsDetent(e.name)) navigationGrabber=(e.name == "material" ? "visible" : ownsChat(e.name) ? chatGrabber(e.name) : botsGrabber(e.name)) position="absolute" inset=0 display="flex" flex-direction="column"
+                  if ownsChat(e.name)
+                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush)
+                  else if ownsBots(e.name)
+                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, toMaterials=toMaterials, pushState=pushPermission.state, askPush=askPush)
+                  else if ownsMaterials(e.name)
+                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab)
+                  else if ownsApplications(e.name)
+                    ApplicationsScreens(route=e.name, sessionChanged=sessionChanged, active=(top(nav).name == e.name))
+                  else if ownsMe(e.name)
+                    MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), pushState=pushPermission.state, askPush=askPush)
+      else if failed(access) and access.kind != "admitted"
+        AccessErrorScreen(retry=sessionChanged)
+      else if access.kind == "waiting"
+        WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
+      else
+        SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
+      row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
+        button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 color=(nav.tab == "bots" ? "push.acText" : "push.t1")
+          image "symbol:messages"
+          text "Bot"
+        button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 color=(nav.tab == "materials" ? "push.acText" : "push.t1")
+          image "symbol:document"
+          text "자료함"
+        button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 color=(nav.tab == "applications" ? "push.acText" : "push.t1")
+          image "symbol:article"
+          text "지원함"
+        button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 color=(nav.tab == "me" ? "push.acText" : "push.t1")
+          image "symbol:person"
+          text "나"
+      A2uiTestHarness()
