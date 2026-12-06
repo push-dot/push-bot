@@ -18,7 +18,11 @@ pub fn put_terms(marketing: bool) -> Next {
 }
 
 pub fn put_reference_consent() -> Next {
-    api(Method::Put, "me/consents", Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })))
+    api(
+        Method::Put,
+        "me/consents",
+        Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })),
+    )
 }
 
 pub fn allow_read_files() -> Next {

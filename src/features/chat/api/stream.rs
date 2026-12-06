@@ -94,7 +94,11 @@ pub fn delete_transcript(bot: &str) -> Next {
 }
 
 pub fn put_reference_consent() -> Next {
-    need(Method::Put, "me/consents".into(), Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })))
+    need(
+        Method::Put,
+        "me/consents".into(),
+        Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })),
+    )
 }
 
 pub fn allow_read_files() -> Next {
