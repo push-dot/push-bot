@@ -125,6 +125,7 @@ test "search shows bots and message hits, and an empty result says so"
   clock data
   expect tree has "search-empty"
   tap "search-input-clear"
+  clock settle
   expect tree has "search-input-clear"
   tap "search-input-close"
   expect tree has "hero"
