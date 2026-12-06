@@ -75,8 +75,7 @@ fn ok_reply(retry_after_sec: f64) -> PhoneReply {
 #[derive(Debug, Clone, PartialEq)]
 enum AccessStep {
     Start,
-    Consents,
-    BotAccess,
+    Entry,
     Redeem(Value),
     Apply(bool),
 }
@@ -103,6 +102,22 @@ fn admitted(auth: &mut Auth, store: &mut Store, now: f64) -> Next {
 }
 
 impl AccessFlow {
+    fn at_access(&mut self, auth: &mut Auth, store: &mut Store, now: f64, value: &Value) -> Next {
+        if status_of(value) == BotAccessStatus::Admitted {
+            return admitted(auth, store, now);
+        }
+        if !phone_verified(value) {
+            return Next::Done(Reply::Access(Ok(needs_contact())));
+        }
+        match kept(store, INVITE_SECRET) {
+            Some(code) => {
+                self.0 = AccessStep::Redeem(value.clone());
+                post_redeem(&code)
+            }
+            None => self.line_up(auth, now, value, false),
+        }
+    }
+
     fn line_up(&mut self, auth: &mut Auth, now: f64, latest: &Value, failed: bool) -> Next {
         match status_of(latest) {
             BotAccessStatus::None => {
@@ -132,10 +147,27 @@ impl Flow for AccessFlow {
             if entry.waiting_at.is_some_and(|at| now - at < WAITING_REREAD_MS) {
                 return Next::Done(Reply::Access(Ok(access_of(BotAccessStatus::Waitlisted, false))));
             }
-            self.0 = AccessStep::Consents;
-            return get_consents();
+            self.0 = AccessStep::Entry;
+            return get_entry();
         }
         let step = self.0.clone();
+        if step == AccessStep::Entry {
+            let mut answers = entry_answers(got).into_iter();
+            let consents = match answers.next() {
+                Some(Ok(value)) => value.unwrap_or_default(),
+                Some(Err(failure)) => return Next::Done(Reply::Access(Err(failure))),
+                None => Value::Null,
+            };
+            if needs_terms(&consents, LEGAL_VERSION) {
+                return Next::Done(Reply::Access(Ok(needs_consent())));
+            }
+            let access = match answers.next() {
+                Some(Ok(value)) => value.unwrap_or_default(),
+                Some(Err(failure)) => return Next::Done(Reply::Access(Err(failure))),
+                None => Value::Null,
+            };
+            return self.at_access(auth, store, now, &access);
+        }
         let value = match (data_of(got), &step) {
             (Err(failure), AccessStep::Redeem(current)) => {
                 if KEPT_ON_REDEEM_FAILURE.contains(&failure.kind.as_str()) {
@@ -148,24 +180,10 @@ impl Flow for AccessFlow {
             (Ok(value), _) => value.unwrap_or_default(),
         };
         match step {
-            AccessStep::Consents if needs_terms(&value, LEGAL_VERSION) => Next::Done(Reply::Access(Ok(needs_consent()))),
-            AccessStep::Consents => {
-                self.0 = AccessStep::BotAccess;
-                get_bot_access()
-            }
-            AccessStep::BotAccess if status_of(&value) == BotAccessStatus::Admitted => admitted(auth, store, now),
-            AccessStep::BotAccess if !phone_verified(&value) => Next::Done(Reply::Access(Ok(needs_contact()))),
-            AccessStep::BotAccess => match kept(store, INVITE_SECRET) {
-                Some(code) => {
-                    self.0 = AccessStep::Redeem(value);
-                    post_redeem(&code)
-                }
-                None => self.line_up(auth, now, &value, false),
-            },
             AccessStep::Redeem(_) if status_of(&value) == BotAccessStatus::Admitted => admitted(auth, store, now),
             AccessStep::Redeem(_) => self.line_up(auth, now, &value, false),
             AccessStep::Apply(failed) => finish(auth, now, access_of(status_of(&value), failed)),
-            AccessStep::Start => unreachable!(),
+            AccessStep::Start | AccessStep::Entry => unreachable!(),
         }
     }
 }

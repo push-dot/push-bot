@@ -86,7 +86,7 @@ fn a_session_without_current_terms_is_the_terms_step() {
     old["version"] = json!("0.9");
     let mut world = World::new(&signed_in(), router(vec![("GET /me/consents", consent(old))]));
     assert_eq!(read_access(&mut world), Ok(needs_consent()));
-    assert_eq!(world.paths(), ["GET /me/consents"]);
+    assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access"]);
 }
 
 #[test]
@@ -597,7 +597,10 @@ fn on_the_ordered_lane_a_sign_out_still_goes_out_five_seconds_after_a_refresh_th
     assert!(!world.done.contains_key(&out));
     world.advance(1.0);
     assert_eq!(world.done.get(&out), Some(&Reply::SignedOut));
-    assert_eq!(world.paths(), ["GET /me/consents", "POST /auth/refresh", "POST /auth/logout"]);
+    assert_eq!(
+        world.paths(),
+        ["GET /me/consents", "GET /me/bot-access", "POST /auth/refresh", "POST /auth/logout"]
+    );
 }
 
 #[test]

@@ -36,61 +36,61 @@ fn mascot(m: Mascot) -> &'static str {
     }
 }
 
-fn line(l: &Line) -> shapes::Line {
+fn line(l: Line) -> shapes::Line {
     shapes::Line {
         parts: l
             .parts
-            .iter()
+            .into_iter()
             .map(|p| shapes::Part {
-                text: p.text.clone(),
+                text: p.text,
                 bold: p.bold,
-                route: p.route.clone(),
+                route: p.route,
                 mark: f64::from(p.mark),
             })
             .collect(),
     }
 }
 
-fn block(b: &Block) -> shapes::Block {
+fn block(b: Block) -> shapes::Block {
     shapes::Block {
         kind: block_kind(b.kind).into(),
         level: f64::from(b.level),
-        route: b.route.clone(),
-        lines: b.lines.iter().map(line).collect(),
-        head: b.head.clone(),
+        route: b.route,
+        lines: b.lines.into_iter().map(line).collect(),
+        head: b.head,
         rows: b
             .rows
-            .iter()
+            .into_iter()
             .map(|r| shapes::TableRow {
-                cells: r.cells.iter().map(line).collect(),
+                cells: r.cells.into_iter().map(line).collect(),
             })
             .collect(),
-        widths: b.widths.clone(),
+        widths: b.widths,
     }
 }
 
-pub fn row(r: &ChatRow) -> shapes::ChatRow {
+pub fn row(r: ChatRow) -> shapes::ChatRow {
     shapes::ChatRow {
-        id: r.id.clone(),
+        id: r.id,
         kind: row_kind(r.kind).into(),
-        text: r.text.clone(),
-        blocks: r.blocks.iter().map(block).collect(),
+        text: r.text,
+        blocks: std::sync::Arc::unwrap_or_clone(r.blocks).into_iter().map(block).collect(),
         sources: r
             .sources
-            .iter()
+            .into_iter()
             .map(|s| shapes::SourceLink {
-                key: s.key.clone(),
-                title: s.title.clone(),
-                path: s.path.clone(),
+                key: s.key,
+                title: s.title,
+                path: s.path,
             })
             .collect(),
-        surface_kind: r.surface_kind.clone(),
-        url: r.url.clone(),
-        marked: line(&r.marked),
+        surface_kind: r.surface_kind,
+        url: r.url,
+        marked: line(r.marked),
         live: r.live,
-        card: r.card.iter().map(|c| card::view(c)).collect(),
-        undo: r.undo.clone(),
-        label: r.label.clone(),
+        card: r.card.into_iter().map(|c| card::view(&c)).collect(),
+        undo: r.undo,
+        label: r.label,
     }
 }
 
@@ -105,7 +105,7 @@ pub struct Extra {
 
 pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
     shapes::ChatView {
-        rows: extra.rows.iter().map(row).collect(),
+        rows: extra.rows.into_iter().map(row).collect(),
         running: t.running,
         status: t.status.clone(),
         mascot: mascot(t.mascot).into(),
@@ -126,6 +126,6 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
     }
 }
 
-pub fn rows(rows: &[ChatRow]) -> Vec<shapes::ChatRow> {
-    rows.iter().map(row).collect()
+pub fn rows(rows: Vec<ChatRow>) -> Vec<shapes::ChatRow> {
+    rows.into_iter().map(row).collect()
 }

@@ -63,6 +63,7 @@ component SignedOutScreen
   state held = false
   state otpError = ""
   state notice = ""
+  state ahead = false
   state age14 = false
   state service = false
   state privacy = false
@@ -122,6 +123,8 @@ component SignedOutScreen
   action sendCode
     if ready and not pending(sent)
       notice = ""
+      page = "otp"
+      ahead = true
       send sent = sendCode(e164Of(digits))
   action afterSend
     match sent
@@ -133,14 +136,17 @@ component SignedOutScreen
           code = ""
           otpError = ""
           blocked = false
-          page = "otp"
         else if r.kind == "cooldown"
           endsAt = performanceNow() + r.retryAfterSec * 1000
           held = true
-          page = "otp"
+          if page == "phone"
+            notice = r.message
         else
           held = false
           notice = r.message
+          if ahead
+            page = "phone"
+        ahead = false
       case none
         notice = ""
   action changeNumber

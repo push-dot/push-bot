@@ -127,8 +127,8 @@ impl Session {
     }
 
     pub fn view(&self, now: f64, stop_error: &str) -> shapes::ChatView {
-        let thread = self.thread(now);
-        let mut rows = self.live_rows(thread.rows.clone());
+        let mut thread = self.thread(now);
+        let mut rows = self.live_rows(std::mem::take(&mut thread.rows));
         rows.extend(self.queued_rows());
         let interrupted = matches!(self.state.run, Run::Idle { interrupted: true });
         chat_view(
