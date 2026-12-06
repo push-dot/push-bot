@@ -73,7 +73,7 @@ fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
     let rest = bot.more_for(target);
     assert_eq!(rest.len(), 1);
     assert!(rest[0].url.ends_with("/me/bot-access"));
-    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.1", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, consents.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
     let value = now(bot
         .parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
@@ -189,7 +189,7 @@ fn a_target_asked_again_while_its_first_call_is_out_answers_each_reply_in_turn()
     let newer = bot.more_for(target);
     assert_eq!((older.len(), newer.len()), (1, 1));
     assert_ne!(older[0].fetch, newer[0].fetch);
-    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.1", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot
         .parse_fetch_for(target, first.fetch, &mut s, "access", &[], ok(terms.clone()))
         .unwrap()
@@ -232,7 +232,7 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
         },
     ];
     bot.forgotten(&s, &still);
-    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.1", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
     let done = bot
         .parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
@@ -261,7 +261,7 @@ fn the_native_runner_calls_forgotten_once_per_let_go_and_the_newer_call_still_ta
     bot.forgotten(&s, std::slice::from_ref(&still));
     assert!(bot.parse_fetch_for(target, first.fetch, &mut s, "access", &[], ok(json!({}))).is_err());
     assert!(bot.parse_fetch_for(target, older[0].fetch, &mut s, "access", &[], ok(json!({}))).is_err());
-    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.1", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
     assert_ne!(newer[0].fetch, first.fetch);
     assert!(bot

@@ -33,7 +33,7 @@
           "data": {
             "referenceData": false,
             "terms": {
-              "version": "1.0",
+              "version": "1.1",
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -163,7 +163,7 @@
         "body": {
           "data": {
             "terms": {
-              "version": "1.0",
+              "version": "1.1",
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -322,7 +322,7 @@
         "body": {
           "data": {
             "terms": {
-              "version": "1.0",
+              "version": "1.1",
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -602,7 +602,7 @@
         "body": {
           "data": {
             "terms": {
-              "version": "1.0",
+              "version": "1.1",
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -633,7 +633,7 @@
           "serviceTerms": true,
           "privacy": true,
           "marketing": true,
-          "termsVersion": "1.0"
+          "termsVersion": "1.1"
         }
       },
       {
@@ -645,7 +645,7 @@
           "serviceTerms": true,
           "privacy": true,
           "marketing": false,
-          "termsVersion": "1.0"
+          "termsVersion": "1.1"
         }
       }
     ],
