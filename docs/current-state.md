@@ -91,6 +91,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 기억 | `/my/memory` | 완료 | 스위치와 전체 삭제(#148) |
 | 설정 | `/my/settings` | 완료 | 테마, 알림, 프로필 공개(가입 계정은 기본 비공개), 로그아웃 |
 | 초대 | `/my/invite` | 완료 | |
+| 초대 링크 | `/my/invite/link` | 진행 | 마이 헤더 초대 버튼, 전용 링크 복사·공유(이 PR) |
 | 탈퇴 | `/my/delete` | 완료 | 실제 기기 확인 대기 |
 | 약관 | `/my/terms/:section` | 완료 | |
 
