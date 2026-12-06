@@ -505,7 +505,7 @@
     }
   },
   {
-    "name": "profile-and-schedules",
+    "name": "profile",
     "secrets": {
       "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
     },
@@ -553,27 +553,6 @@
               }
             ]
           }
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/bots/b1/schedules",
-        "status": 200,
-        "body": {
-          "data": [
-            {
-              "id": "sc1",
-              "botId": "b1",
-              "prompt": "새 공고 알려줘",
-              "cadence": "WEEKLY",
-              "hour": 9,
-              "weekday": 1,
-              "enabled": true,
-              "nextRunAt": "2026-12-07T09:00:00+09:00",
-              "lastRunAt": null,
-              "lastError": null
-            }
-          ]
         }
       },
       {
@@ -693,10 +672,6 @@
         "args": [""]
       },
       {
-        "source": "botSchedules",
-        "args": ["b1"]
-      },
-      {
         "source": "botLimitTitles",
         "args": ["b1,push,,"]
       }
@@ -710,31 +685,13 @@
       },
       {
         "method": "GET",
-        "path": "/bots/b1/schedules",
-        "authorization": "Bearer t",
-        "body": null
-      },
-      {
-        "method": "GET",
         "path": "/bots/push",
         "authorization": "Bearer t",
         "body": null
       },
       {
         "method": "GET",
-        "path": "/bots/push/schedules",
-        "authorization": "Bearer t",
-        "body": null
-      },
-      {
-        "method": "GET",
         "path": "/bots",
-        "authorization": "Bearer t",
-        "body": null
-      },
-      {
-        "method": "GET",
-        "path": "/bots/b1/schedules",
         "authorization": "Bearer t",
         "body": null
       },
@@ -801,13 +758,8 @@
             ]
           },
           {
-            "key": "schedules",
+            "key": "color",
             "rows": [
-              {
-                "id": "schedules",
-                "label": "예약한 일",
-                "value": "1개"
-              },
               {
                 "id": "color",
                 "label": "색",
@@ -1061,19 +1013,6 @@
         "sites": [],
         "swatches": [],
         "companies": []
-      },
-      {
-        "loaded": true,
-        "failed": false,
-        "rows": [
-          {
-            "id": "sc1",
-            "prompt": "새 공⁠고 알⁠려⁠줘",
-            "timing": "매주 월요일 오전 9시",
-            "error": "",
-            "enabled": true
-          }
-        ]
       },
       {
         "rows": [
@@ -1416,55 +1355,11 @@
         "body": null
       },
       {
-        "method": "PATCH",
-        "path": "/bots/b1/schedules/sc1",
-        "status": 200,
-        "body": {
-          "data": {
-            "id": "sc1",
-            "botId": "b1",
-            "prompt": "새 공고 알려줘",
-            "cadence": "WEEKLY",
-            "hour": 9,
-            "weekday": 1,
-            "enabled": true,
-            "nextRunAt": "2026-12-07T09:00:00+09:00",
-            "lastRunAt": null,
-            "lastError": null
-          }
-        }
-      },
-      {
-        "method": "DELETE",
-        "path": "/bots/b1/schedules/sc1",
-        "status": 204,
-        "body": null
-      },
-      {
         "method": "POST",
         "path": "/me/notifications/read",
         "status": 200,
         "body": {
           "data": {}
-        }
-      },
-      {
-        "method": "POST",
-        "path": "/bots/b1/schedules",
-        "status": 200,
-        "body": {
-          "data": {
-            "id": "sc1",
-            "botId": "b1",
-            "prompt": "새 공고 알려줘",
-            "cadence": "WEEKLY",
-            "hour": 9,
-            "weekday": 1,
-            "enabled": true,
-            "nextRunAt": "2026-12-07T09:00:00+09:00",
-            "lastRunAt": null,
-            "lastError": null
-          }
         }
       }
     ],
@@ -1490,14 +1385,6 @@
         "args": ["b1", "toss.im"]
       },
       {
-        "source": "setScheduleEnabled",
-        "args": ["b1", "sc1", false]
-      },
-      {
-        "source": "deleteSchedule",
-        "args": ["b1", "sc1"]
-      },
-      {
         "source": "readNotification",
         "args": ["n1"]
       },
@@ -1508,14 +1395,6 @@
       {
         "source": "readAllNotifications",
         "args": [""]
-      },
-      {
-        "source": "createSchedule",
-        "args": ["b1", " 새 공고 알려줘 ", "WEEKLY", 9, 1]
-      },
-      {
-        "source": "createSchedule",
-        "args": ["b1", "   ", "DAILY", 9, 0]
       }
     ],
     "requests": [
@@ -1556,20 +1435,6 @@
         "body": null
       },
       {
-        "method": "PATCH",
-        "path": "/bots/b1/schedules/sc1",
-        "authorization": "Bearer t",
-        "body": {
-          "enabled": false
-        }
-      },
-      {
-        "method": "DELETE",
-        "path": "/bots/b1/schedules/sc1",
-        "authorization": "Bearer t",
-        "body": null
-      },
-      {
         "method": "POST",
         "path": "/me/notifications/read",
         "authorization": "Bearer t",
@@ -1583,17 +1448,6 @@
         "authorization": "Bearer t",
         "body": {
           "ids": ["n1", "n3"]
-        }
-      },
-      {
-        "method": "POST",
-        "path": "/bots/b1/schedules",
-        "authorization": "Bearer t",
-        "body": {
-          "prompt": "새 공고 알려줘",
-          "cadence": "WEEKLY",
-          "hour": 9,
-          "weekday": 1
         }
       }
     ],
@@ -1645,30 +1499,6 @@
         "code": "",
         "title": "",
         "body": ""
-      },
-      {
-        "ok": true,
-        "code": "",
-        "title": "",
-        "body": ""
-      },
-      {
-        "ok": true,
-        "code": "",
-        "title": "",
-        "body": ""
-      },
-      {
-        "ok": true,
-        "code": "",
-        "title": "",
-        "body": ""
-      },
-      {
-        "ok": false,
-        "code": "SCHEDULE",
-        "title": "",
-        "body": "예약하지 못했어요. 잠시 뒤에 다시 해 주세요."
       }
     ],
     "secretsAfter": {
@@ -1704,18 +1534,6 @@
             "details": null
           }
         }
-      },
-      {
-        "method": "POST",
-        "path": "/bots/b1/schedules",
-        "status": 400,
-        "body": {
-          "error": {
-            "code": "SCHEDULE_LIMIT",
-            "message": "SCHEDULE_LIMIT",
-            "details": null
-          }
-        }
       }
     ],
     "calls": [
@@ -1726,10 +1544,6 @@
       {
         "source": "deleteBot",
         "args": ["push"]
-      },
-      {
-        "source": "createSchedule",
-        "args": ["b1", "알려줘", "DAILY", 9, 0]
       }
     ],
     "requests": [
@@ -1747,16 +1561,6 @@
         "path": "/bots/push",
         "authorization": "Bearer t",
         "body": null
-      },
-      {
-        "method": "POST",
-        "path": "/bots/b1/schedules",
-        "authorization": "Bearer t",
-        "body": {
-          "prompt": "알려줘",
-          "cadence": "DAILY",
-          "hour": 9
-        }
       }
     ],
     "answers": [
@@ -1771,12 +1575,6 @@
         "code": "BOT_PROTECTED",
         "title": "처리하지 못했어요",
         "body": "잠시 뒤에 다시 해 주세요."
-      },
-      {
-        "ok": false,
-        "code": "SCHEDULE",
-        "title": "",
-        "body": "예약은 5개까지 만들 수 있어요"
       }
     ],
     "secretsAfter": {
@@ -2151,13 +1949,6 @@
       },
       {
         "method": "POST",
-        "path": "/bots/b1/schedules",
-        "status": 0,
-        "body": null,
-        "offline": true
-      },
-      {
-        "method": "POST",
         "path": "/bots",
         "status": 0,
         "body": null,
@@ -2168,10 +1959,6 @@
       {
         "source": "patchBot",
         "args": ["b1", 3, "true", ""]
-      },
-      {
-        "source": "createSchedule",
-        "args": ["b1", "알려줘", "DAILY", 9, 0]
       },
       {
         "source": "createBot",
@@ -2190,16 +1977,6 @@
       },
       {
         "method": "POST",
-        "path": "/bots/b1/schedules",
-        "authorization": "Bearer t",
-        "body": {
-          "prompt": "알려줘",
-          "cadence": "DAILY",
-          "hour": 9
-        }
-      },
-      {
-        "method": "POST",
         "path": "/bots",
         "authorization": "Bearer t",
         "body": {
@@ -2214,12 +1991,6 @@
         "code": "NETWORK_ERROR",
         "title": "처리하지 못했어요",
         "body": "잠시 뒤에 다시 해 주세요."
-      },
-      {
-        "ok": false,
-        "code": "SCHEDULE",
-        "title": "",
-        "body": "예약하지 못했어요. 잠시 뒤에 다시 해 주세요."
       },
       {
         "ok": false,
@@ -2337,18 +2108,6 @@
       },
       {
         "method": "GET",
-        "path": "/bots/push/schedules",
-        "status": 500,
-        "body": {
-          "error": {
-            "code": "X",
-            "message": "X",
-            "details": null
-          }
-        }
-      },
-      {
-        "method": "GET",
         "path": "/bots",
         "status": 500,
         "body": {
@@ -2386,12 +2145,6 @@
       {
         "method": "GET",
         "path": "/bots/push",
-        "authorization": "Bearer t",
-        "body": null
-      },
-      {
-        "method": "GET",
-        "path": "/bots/push/schedules",
         "authorization": "Bearer t",
         "body": null
       },
@@ -2585,22 +2338,8 @@
         }
       },
       {
-        "method": "GET",
-        "path": "/bots/a%20b%2Fc/schedules",
-        "status": 200,
-        "body": {
-          "data": []
-        }
-      },
-      {
         "method": "DELETE",
         "path": "/bots/b1/site-grants/x%2Fy%3Fz",
-        "status": 204,
-        "body": null
-      },
-      {
-        "method": "DELETE",
-        "path": "/bots/b1/schedules/s%2F1",
         "status": 204,
         "body": null
       }
@@ -2613,10 +2352,6 @@
       {
         "source": "revokeSite",
         "args": ["b1", "x/y?z"]
-      },
-      {
-        "source": "deleteSchedule",
-        "args": ["b1", "s/1"]
       }
     ],
     "requests": [
@@ -2627,20 +2362,8 @@
         "body": null
       },
       {
-        "method": "GET",
-        "path": "/bots/a%20b%2Fc/schedules",
-        "authorization": "Bearer t",
-        "body": null
-      },
-      {
         "method": "DELETE",
         "path": "/bots/b1/site-grants/x%2Fy%3Fz",
-        "authorization": "Bearer t",
-        "body": null
-      },
-      {
-        "method": "DELETE",
-        "path": "/bots/b1/schedules/s%2F1",
         "authorization": "Bearer t",
         "body": null
       }
@@ -2695,13 +2418,8 @@
             ]
           },
           {
-            "key": "schedules",
+            "key": "color",
             "rows": [
-              {
-                "id": "schedules",
-                "label": "예약한 일",
-                "value": "0개"
-              },
               {
                 "id": "color",
                 "label": "색",
@@ -2812,12 +2530,6 @@
           }
         ],
         "companies": []
-      },
-      {
-        "ok": true,
-        "code": "",
-        "title": "",
-        "body": ""
       },
       {
         "ok": true,

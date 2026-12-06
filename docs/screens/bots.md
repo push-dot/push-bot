@@ -1,6 +1,6 @@
 # Chat 탭
 
-Bot 홈, 알림, 새 Bot, Bot 프로필(색·허용 사이트·예약 시트, 회사 목록). 채팅 화면은 `screens/chat` 몫이고, 이 탭은 `/bots/:id` 라우트로 밀어 넣기만 해요.
+Bot 홈, 알림, 새 Bot, Bot 프로필(색·허용 사이트 시트, 회사 목록). 채팅 화면은 `screens/chat` 몫이고, 이 탭은 `/bots/:id` 라우트로 밀어 넣기만 해요.
 
 | 화면 | 라우트 | 파일 |
 |---|---|---|
@@ -8,7 +8,7 @@ Bot 홈, 알림, 새 Bot, Bot 프로필(색·허용 사이트·예약 시트, �
 | 알림(`GET me/notifications?source=bot`) | `/notifications` | `screens/bots/notifications.contract` |
 | 새 Bot(공고 검색, 링크 미리보기, 색, 한도) | `/new-bot` (시트) | `screens/bots/new-bot.contract` |
 | Bot 프로필, 회사 목록 | `/bots/:botId/profile`, `/companies` | `screens/bots/profile.contract` |
-| 색, 허용한 사이트, 예약한 일 | `/bots/:botId/color`, `/allowed`, `/schedules` (시트) | `screens/bots/sheets.contract` |
+| 색, 허용한 사이트 | `/bots/:botId/color`, `/allowed` (시트) | `screens/bots/sheets.contract` |
 | 마스코트 | | `screens/bots/mascot.contract` |
 
 데이터는 `data/api/bots.ts`(요청), `screens/bots/sources.ts`(Contract 소스), `domain/bots/*`(순수 함수와 문구)에 있어요. 문구는 fo-mobile `features/bots/constants.ts`(9d2047a4) 그대로예요. 공고 열기는 `data/links.ts` 의 `postingLinks` 하나를 써요.
@@ -57,9 +57,9 @@ fo-mobile은 네이티브 모듈(unistyles, expo-glass-effect)이 필요한 dev 
 |---|---|---|---|
 | ![](bots/light-home.png) | ![](bots/dark-home.png) | ![](bots/light-profile.png) | ![](bots/light-notifications.png) |
 
-| 새 Bot | 공고 검색 | 한도 | 예약 |
-|---|---|---|---|
-| ![](bots/new-empty.png) | ![](bots/new-search.png) | ![](bots/new-limit.png) | ![](bots/light-schedules.png) |
+| 새 Bot | 공고 검색 | 한도 |
+|---|---|---|
+| ![](bots/new-empty.png) | ![](bots/new-search.png) | ![](bots/new-limit.png) |
 
 | 길게 누르기 미리보기 | 알림 (모두 읽음) | 알림 로딩 |
 |---|---|---|
@@ -70,7 +70,6 @@ fo-mobile은 네이티브 모듈(unistyles, expo-glass-effect)이 필요한 dev 
 | 항목 | fo-mobile | push-bot |
 |---|---|---|
 | 모두 읽음 | `notifications-screen.tsx:39` `READ_ALL_LABEL` 보조 글라스 버튼, 읽을 게 없으면 비활성, `POST me/notifications/read` | 머리 오른쪽 같은 글라스 알약, `data.unread == 0` 이면 비활성. fo 는 `{all: true}`, 여기는 Bot 알림만 보여서 안 읽은 Bot 알림 id 를 보내요 |
-| 예약 켜기·끄기·삭제 실패 | `constants.ts:201-202` 토스트 `바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.` / `삭제하지 못했어요. 잠시 뒤에 다시 해 주세요.` | 같은 문구, 같은 토스트(2.5초). 목록은 낙관적으로 빠졌다가 실패하면 돌아와요 |
 | 알림 로딩 | `NOTIFICATION_SKELETON`: 6줄, 앞 44 둥근 15, 줄 35%×12 · 90%×16, 가로 20 세로 12, 간격 12 · 8, 색 `fill2`, 반경 8 | 같은 치수. 자료 목록 스켈레톤처럼 `breathe` 로 깜빡여요(fo `Skeleton` 은 정지) |
 | 자료 로딩 | `MATERIALS_SKELETON_LAYOUT` | 이미 스켈레톤이에요(`components/materials-list.contract`) |
 | 미리보기 카드 | `bot-home-preview.tsx`, `BOT_HOME_PREVIEW_LAYOUT` 마스코트 64, 폭 300, 안쪽 20, 간격 16 · 12, 반경 xl 28, 이름 `h3` 2줄, 시간 `c1 t3`, 줄 `b2` 5줄 | `contextPreview` 행. 같은 값 |

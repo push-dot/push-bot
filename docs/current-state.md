@@ -1,6 +1,6 @@
 # Push Bot 현재 상태
 
-- 기준: develop `01cd1d2403d98857e4097ddd756f6069b764f1c0` · 2026-12-07
+- 기준: develop `430013356b8f778a4819a086d1a02b4fe465e0d1` · 2026-12-07
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
@@ -44,7 +44,6 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 새 Bot 동의 | `/new-bot/:postingId/:color/consent` | 완료 | 제3자 AI 동의(#144) |
 | Bot 색상 | `/bots/:botId/color` | 완료 | |
 | 허용 사이트 | `/bots/:botId/allowed` | 완료 | iOS 재시도 테스트가 간헐 실패(아래 결함) |
-| 스케줄 | `/bots/:botId/schedules` | 완료 | |
 | Bot 프로필 | `/bots/:botId/profile` | 완료 | |
 | 회사 | `/companies` | 완료 | |
 | 알림 | `/notifications` | 완료 | |

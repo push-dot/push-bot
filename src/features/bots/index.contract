@@ -1,4 +1,4 @@
-use BotAllowedSheet, BotColorSheet, BotSchedulesSheet from "./components/sheets.contract"
+use BotAllowedSheet, BotColorSheet from "./components/sheets.contract"
 use BotCompanies, BotProfile from "./components/profile.contract"
 use BotNotifications from "./components/notifications.contract"
 use ChatHome from "./components/home.contract"

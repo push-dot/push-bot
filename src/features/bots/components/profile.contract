@@ -98,12 +98,6 @@ component BotProfile
                     row align-items="center" gap=2
                       text r.value class=b2 color="push.t3"
                       Chevron(size=16, color="push.t3")
-                else if r.id == "schedules"
-                  button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("botSchedules", p.id)) testId="row-schedules"
-                    text r.label class=b1 line-height="1.375rem" flex=1
-                    row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
-                      Chevron(size=16, color="push.t3")
                 else if r.id == "companies"
                   button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("companies")) testId="row-companies"
                     text r.label class=b1 line-height="1.375rem" flex=1

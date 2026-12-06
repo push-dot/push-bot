@@ -1,8 +1,8 @@
 use serde_json::Value as Json;
 
 use super::bot::{
-    AllowedSite, AppNotification, Bot, BotActivity, BotColor, BotDetail, BotFit, BotKind, BotLimit, BotOutcome, BotPosting, BotRef, BotSchedule, LastMessage,
-    LimitTable, LinkPreview, NotificationTarget, PostingWire,
+    AllowedSite, AppNotification, Bot, BotActivity, BotColor, BotDetail, BotFit, BotKind, BotLimit, BotOutcome, BotPosting, BotRef, LastMessage, LimitTable,
+    LinkPreview, NotificationTarget, PostingWire,
 };
 
 pub fn text(v: &Json, name: &str) -> String {
@@ -170,22 +170,6 @@ pub fn posting(v: &Json) -> Option<PostingWire> {
         deadline: opt_text(v, "deadline"),
         career_min: number(v, "careerMin"),
         career_max: opt_number(v, "careerMax"),
-    })
-}
-
-pub fn schedule(v: &Json) -> Option<BotSchedule> {
-    v.as_object()?;
-    Some(BotSchedule {
-        id: text(v, "id"),
-        bot_id: text(v, "botId"),
-        prompt: text(v, "prompt"),
-        cadence: text(v, "cadence"),
-        hour: number(v, "hour"),
-        weekday: opt_number(v, "weekday"),
-        enabled: flag(v, "enabled"),
-        next_run_at: text(v, "nextRunAt"),
-        last_run_at: opt_text(v, "lastRunAt"),
-        last_error: opt_text(v, "lastError"),
     })
 }
 
