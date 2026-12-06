@@ -112,6 +112,9 @@ test "search shows bots and message hits, and an empty result says so"
   answer source botSearch with {"loaded": true, "failed": false, "botTitle": "Bot 1", "messageTitle": "대화 1", "bots": [{"row": {"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, "line": "토스"}], "messages": [{"botId": "b1", "messageId": "m1", "name": "토스", "snippet": "면접 일정 알려줘", "time": "", "done": false, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "a11y": "토스 Bot, 면접 일정 알려줘"}], "empty": false}
   clock data
   type "search-input" "토스"
+  expect tree has "search-input-page"
+  expect tree has "search-input-clear"
+  expect tree missing "bots-list"
   clock +300
   clock data
   expect tree has "message-m1"
@@ -122,7 +125,10 @@ test "search shows bots and message hits, and an empty result says so"
   clock data
   expect tree has "search-empty"
   tap "search-input-clear"
+  expect tree has "search-input-clear"
+  tap "search-input-close"
   expect tree has "hero"
+  expect tree has "bots-list"
 
 test "the bell opens Bot notifications and a row opens its chat"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

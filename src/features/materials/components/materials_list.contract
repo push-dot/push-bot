@@ -1,4 +1,5 @@
 use h3, b1, b2, c1, radiusPill, radiusXs, radiusSm from "../../../theme/tokens.contract"
+use EmptyState from "../../../shared/components/empty_state.contract"
 
 shape MaterialRow
   key: string
@@ -61,12 +62,7 @@ component MaterialsList
                 text "" width=(w - 30) height=12 background-color="push.fill2" class=radiusXs animation="breathe 1.6s ease-in-out infinite"
               text "" width=96 height=34 background-color="push.fill2" class=radiusPill animation="breathe 1.6s ease-in-out infinite"
       else if view.state == "empty"
-        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" testId="materials-empty"
-          text view.title class=h3 text-align="center" testId="materials-empty-title"
-          text view.body class=b2 color="push.t3" text-align="center"
-          if view.actionLabel != ""
-            button press=act testId="materials-empty-action" padding="8px 16px" background-color="push.fill"
-              text view.actionLabel class=c1 font-weight=700
+        EmptyState(areaId="materials-empty-area", testId="materials-empty", title=view.title, body=view.body, actionLabel=view.actionLabel, actionTestId="materials-empty-action", act=act)
       else
         list id="materials-list" appearance="auto" listStyle="plain" flex=1 min-height=0
           if notice
@@ -100,3 +96,5 @@ component MaterialsList
                 else
                   button press=more disabled=moreBusy testId="materials-more"
                     text (moreBusy ? "불러오는 중" : "더 보기") class=c1 font-weight=700 color="push.acText"
+          section
+            column height=96 testId="materials-bottom-space"

@@ -1,0 +1,24 @@
+use b1 from "../../theme/tokens.contract"
+use SearchField from "./search_field.contract"
+
+component SearchPage
+  props
+    value: string
+    input: action
+    focus: action
+    placeholder: string
+    label: string
+    testId: string
+    clear: action
+    close: action
+  slot
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" testId=`${testId}-page`
+      // exact-accept lower-list-beside-fixed
+      row align-items="center" gap=8 padding="8px 16px 6px" testId=`${testId}-page-bar`
+        column flex=1 min-width=0
+          SearchField(value=value, input=input, focus=focus, autofocus=true, alwaysClear=true, placeholder=placeholder, label=label, testId=testId, clear=clear)
+        button press=close aria-label="검색 닫기" testId=`${testId}-close` height=44 padding="0 4px" display="flex" align-items="center"
+          text "취소" class=b1 color="push.acText"
+      column flex=1 min-height=0 display="flex" flex-direction="column"
+        children

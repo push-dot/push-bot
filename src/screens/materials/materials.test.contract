@@ -34,13 +34,18 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree missing "open-file-f1"
   expect tree has "materials-search-field"
   type "materials-search" "토스"
+  expect tree has "materials-search-page"
   expect tree has "materials-search-clear"
+  expect tree missing "tab-doc"
   expect tree has "open-file-f2"
   clock +300
   clock data
   clock settle
   expect tree has "open-file-f3"
   expect tree missing "open-file-f2"
+  tap "materials-search-close"
+  expect tree has "tab-doc"
+  expect tree missing "materials-search-page"
 
 test "more reads only the next page and keeps the first; a failed more keeps the list and can retry"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

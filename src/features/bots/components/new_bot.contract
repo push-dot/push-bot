@@ -7,11 +7,12 @@ fn limitMeta(found: LimitTitle[], time: string): string = match first(found) { c
 
 component NewBot
   props
-    back: action
     openBot: action
     upgrade: action
     open: action
     active: bool
+    organizing: bool
+    setOrganizing: action
   state searching = false
   state text = ""
   state q = ""
@@ -19,7 +20,6 @@ component NewBot
   state postingId = ""
   state company = ""
   state title = ""
-  state organizing = false
   state limited = false
   state failedRemove = ""
   resource data = bots() as shape BotsData else empty()
@@ -42,8 +42,12 @@ component NewBot
     after(300, commit)
   task begin mount
     after(1, markOpened)
+  task resetOrganizing mount
+    after(1, clearOrganizing)
   action markOpened
     send opened = newBotOpened()
+  action clearOrganizing
+    setOrganizing(false)
   task takeOutcome when active key=active
     after(1, takeCreate)
   action takeCreate
@@ -101,10 +105,7 @@ component NewBot
       case none
         failedRemove = failedRemove
   action organize
-    organizing = true
-    failedRemove = ""
-  action unorganize
-    organizing = false
+    setOrganizing(true)
     failedRemove = ""
   action removeBot(id: string)
     if not pending(removed)
@@ -114,7 +115,7 @@ component NewBot
     match removed
       case some(r)
         if r.ok
-          organizing = false
+          setOrganizing(false)
           limited = false
         else
           failedRemove = r.title
@@ -122,15 +123,6 @@ component NewBot
         limited = limited
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      header display="flex" align-items="center" gap=8 padding="14px 16px 4px"
-        if organizing
-          button appearance="none" color="push.t1" text-align="left" press=unorganize aria-label="뒤로" testId="new-back" padding=10 border-radius=999 backgroundMaterial="glass"
-            image "symbol:back"
-        else
-          button id="close" press=back disabled=creating aria-label="닫기" testId="new-close" padding=10 border-radius=999 backgroundMaterial="glass"
-            image "symbol:close"
-        text (organizing ? "Bot 삭제" : "Bot 만들기") role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="new-title"
-        column width=44
       if limited and organizing
         scroll flex=1 min-height=0
           column gap=20 padding="8px 20px 24px"

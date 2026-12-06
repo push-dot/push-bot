@@ -1,0 +1,18 @@
+use SearchField from "./search_field.contract"
+
+shape DockViewport
+  keyboardHeight: number
+
+component SearchDock
+  props
+    value: string
+    input: action
+    focus: action
+    placeholder: string
+    label: string
+    testId: string
+    clear: action
+  resource media = exactViewport() as shape DockViewport else empty()
+  view
+    row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "8px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" testId=`${testId}-bar`
+      SearchField(value=value, input=input, focus=focus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)

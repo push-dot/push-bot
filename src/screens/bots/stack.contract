@@ -21,6 +21,9 @@ component BotsScreens
     toPlan: action
     pushState: string
     askPush: action
+    organizing: bool
+    setOrganizing: action
+    notificationsEpoch: number
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
@@ -36,8 +39,8 @@ component BotsScreens
       else if route == "companies"
         BotCompanies()
       else if route == "newBot"
-        NewBot(back=back, openBot=openBot, upgrade=toPlan, open=open, active=active)
+        NewBot(openBot=openBot, upgrade=toPlan, open=open, active=active, organizing=organizing, setOrganizing=setOrganizing)
       else if route == "newBotConsent"
         NewBotConsent(postingId=postingId, color=color, back=back, openBot=openBotClosingSheet, open=open)
       else if route == "notifications"
-        BotNotifications(open=open, pushState=pushState, askPush=askPush)
+        BotNotifications(open=open, pushState=pushState, askPush=askPush, epoch=notificationsEpoch)
