@@ -48,7 +48,7 @@ component BotPickList
           for b in bots key=b.id
             row testId=`bot-${b.id}`
               button press=pick(b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
-                Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false, move=false, delay=0)
+                Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false, move=false, delay=0, eyes="auto")
                 text b.name class=b1 font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
                 image "symbol:forward-chevron"
 

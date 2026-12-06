@@ -72,7 +72,7 @@ component BotProfile
         else
           column align-items="center" gap=4 padding="4px 28px 20px"
             column margin-bottom=6
-              Mascot(size=104, state="idle", body=p.body, foldDark=p.foldDark, foldLight=p.foldLight, unread=false, move=false, delay=0)
+              Mascot(size=104, state="idle", body=p.body, foldDark=p.foldDark, foldLight=p.foldLight, unread=false, move=false, delay=0, eyes="auto")
             text p.name font-size="1.375rem" line-height="1.875rem" font-weight=800 letter-spacing=-0.44 text-align="center" max-width=330 line-clamp=2 testId="profile-name"
             if p.sub != ""
               text p.sub color="push.t3" font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 text-align="center" white-space="nowrap" text-overflow="ellipsis" max-width="100%" testId="profile-sub"

@@ -1,5 +1,5 @@
 use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../../theme/tokens.contract"
-use Mascot from "../../../shared/components/mascot.contract"
+use BlinkingMascot from "../../../shared/components/mascot.contract"
 use TermsDocument from "../../terms/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 
@@ -253,7 +253,7 @@ component SignedOutScreen
       else if page == "start"
         column flex=1 min-height=0 display="flex" flex-direction="column" align-items="center" margin-top=(compact ? 48 : 132) padding="0 28px" gap=20 testId="signed-out-hero"
           column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
-            Mascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=false, delay=0)
+            BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=true, delay=0)
           text "AI와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="33px" text-align="center" white-space="pre-line" testId="title-signed-out"
         column padding="14px 20px 24px"
           button press=startPhone appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="start-phone"

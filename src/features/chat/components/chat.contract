@@ -1,5 +1,5 @@
 use h2, h3, b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
-use Mascot from "../../../shared/components/mascot.contract"
+use Mascot, BlinkingMascot from "../../../shared/components/mascot.contract"
 use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, ChatMotion, MentionAt from "./shapes.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
@@ -435,7 +435,7 @@ component ChatScreen
             row height=44 max-width=210 min-width=0 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
               button appearance="none" press=open(path("botProfile", botId)) aria-label=`${head.profileLabel}${lampSaid(light)}` testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" box-sizing="border-box" border-radius=22 color="push.t1"
                 column position="relative" width=32 height=32 flex-shrink=0
-                  Mascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=false, delay=0)
+                  Mascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=false, delay=0, eyes="auto")
                   HeaderLamp(light=light)
                 text head.name class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="chat-title"
           button popovertarget="chat-menu" aria-label="더 보기" testId="chat-more" width=44 height=44 border-radius=22 backgroundMaterial="glass"
@@ -466,7 +466,7 @@ component ChatScreen
                 text `새 메시지 ${unseen}개` font-size=14 line-height="18px" font-weight=600 color="push.t1" testId="chat-new-pill-text"
       if working or view.awaiting
         row align-items="center" gap=10 min-height=40 padding="0 20px" role="status" aria-live="polite" testId="chat-status"
-          Mascot(size=24, state=(stopping ? "idle" : view.mascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
+          BlinkingMascot(size=24, state=(stopping ? "idle" : view.mascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
           row flex=1 min-width=0 align-items="baseline" gap=8
             text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId="chat-status-text"
             if view.elapsed >= 0 and not stopping
