@@ -23,4 +23,4 @@ component ConsentSheet
   action readMore
     open(path("terms", "privacyConsent"))
   view
-    ConsentView(failed=failed, busy=pending(granted), agree=agree, readMore=readMore)
+    ConsentView(failed=failed, busy=pending(granted), agree=agree, decline=back, readMore=readMore)

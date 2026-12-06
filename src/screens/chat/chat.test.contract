@@ -1,4 +1,5 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -327,8 +328,10 @@ test "a send the server refuses for the consent opens the sheet, and agreeing se
   clock data
   clock +1
   clock +400
-  expect text "consent-title" == "Bot을 쓰려면 동의가 필요해요"
-  expect text "consent-body" == "내 서류를 다른 Bot이 참고 자료로 써요."
+  expect text "consent-title" == "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?"
+  expect text "consent-reference" == "내 서류를 다른 Bot이 참고 자료로 써요. Bot을 쓰려면 함께 동의해야 해요."
+  expect tree has "consent-recipients"
+  expect tree has "consent-decline"
   expect tree missing "consent-later"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": true}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
@@ -364,6 +367,22 @@ test "자세히 보기 opens the privacy consent over the sheet, and going back 
   clock +400
   expect tree has "consent-sheet"
   expect tree has "consent-agree"
+
+test "declining the AI consent closes the sheet and sends nothing"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
+  type "composer" "하나"
+  tap "composer-send"
+  clock data
+  clock data
+  clock +1
+  clock +400
+  expect tree has "consent-sheet"
+  tap "consent-decline"
+  clock data
+  clock +400
+  expect tree missing "consent-sheet"
 
 test "closing the sheet keeps the message, and the next send opens the sheet again"
   at "/bots/b1"
@@ -410,7 +429,7 @@ test "a Push Bot asks for the consent when the account has not given it"
   at "/bots/b1"
   clock data
   clock +1
-  expect text "consent-title" == "Bot을 쓰려면 동의가 필요해요"
+  expect text "consent-title" == "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?"
   expect tree has "consent-agree"
 
 test "a busy queue says how many seconds to wait"

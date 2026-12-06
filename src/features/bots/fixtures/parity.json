@@ -1929,7 +1929,8 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": {
-          "referenceData": true
+          "referenceData": true,
+          "aiTransferVersion": "1.0"
         }
       },
       {
@@ -2014,7 +2015,8 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": {
-          "referenceData": true
+          "referenceData": true,
+          "aiTransferVersion": "1.0"
         }
       }
     ],
@@ -2272,7 +2274,8 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": {
-          "referenceData": true
+          "referenceData": true,
+          "aiTransferVersion": "1.0"
         }
       },
       {
