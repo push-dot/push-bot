@@ -167,23 +167,18 @@ component PushBot
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
       row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
-          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
-            path d="M21 12a8.5 8.5 0 0 1-8.5 8.5H8l-4 3v-4.2A8.5 8.5 0 1 1 21 12Z" fill="none" stroke=(nav.tab == "bots" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          image "assets/icons/tabs/chat.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
           text "Chat" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-projects" aria-selected=(nav.tab == "projects") press=pick("projects") testId="tab-projects" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "projects" ? "push.acText" : "push.t1")
-          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
-            path d="M4 8h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Zm4 0V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" fill="none" stroke=(nav.tab == "projects" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          image "assets/icons/tabs/projects.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "projects" ? "push.acText" : "push.t1") testId="tab-projects-icon"
           text "프로젝트" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
-          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
-            path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke=(nav.tab == "materials" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          image "assets/icons/tabs/materials.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
           text "자료함" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "applications" ? "push.acText" : "push.t1")
-          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
-            path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6M9 17h4" fill="none" stroke=(nav.tab == "applications" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          image "assets/icons/tabs/applications.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "applications" ? "push.acText" : "push.t1") testId="tab-applications-icon"
           text "지원함" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "me" ? "push.acText" : "push.t1")
-          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
-            path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke=(nav.tab == "me" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          image "assets/icons/tabs/me.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "me" ? "push.acText" : "push.t1") testId="tab-me-icon"
           text "나" class=tab white-space="nowrap"
       A2uiTestHarness()

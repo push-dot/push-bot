@@ -251,6 +251,7 @@ test "the Chat header holds the profile, + and bell, and the bar below is only t
   expect tree has "new-bot"
   expect tree has "bell"
   expect tree has "search-input"
+  expect tree has "search-input-field"
   expect tree missing "materials-open"
 
 test "a search that fails says so instead of showing nothing"
