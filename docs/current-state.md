@@ -44,7 +44,6 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 새 Bot 동의 | `/new-bot/:postingId/:color/consent` | 완료 | 제3자 AI 동의(#144) |
 | Bot 색상 | `/bots/:botId/color` | 완료 | |
 | 허용 사이트 | `/bots/:botId/allowed` | 완료 | iOS 재시도 테스트가 간헐 실패(아래 결함) |
-| 스케줄 | `/bots/:botId/schedules` | 완료 | |
 | Bot 프로필 | `/bots/:botId/profile` | 완료 | |
 | 회사 | `/companies` | 완료 | |
 | 알림 | `/notifications` | 완료 | |

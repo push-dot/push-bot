@@ -1,7 +1,7 @@
 use super::bot::{to_bot, Bot};
 use crate::features::bots::constants::{
     ALLOWED_ROW, ALLOWED_TAIL, ALWAYS, COLOR_ROW, COMPANIES_ROW, COUNT, DAY, DEADLINE_TAIL, DELETE_ROW, FIT_LABEL, MATERIALS_LABEL, MONTH, NOTIFY_LABEL,
-    POSTING_LABEL, SCHEDULES_ROW, SITE_COMPANY, SITE_POSTING,
+    POSTING_LABEL, SITE_COMPANY, SITE_POSTING,
 };
 use crate::shared::api::contract::{BotDetail, BotKind};
 use crate::shared::utils::time::{Local, Zone};
@@ -36,7 +36,6 @@ pub enum ProfileRowId {
     Materials,
     Allowed,
     Companies,
-    Schedules,
     Color,
     Notify,
     Delete,
@@ -50,7 +49,6 @@ impl ProfileRowId {
             ProfileRowId::Materials => "materials",
             ProfileRowId::Allowed => "allowed",
             ProfileRowId::Companies => "companies",
-            ProfileRowId::Schedules => "schedules",
             ProfileRowId::Color => "color",
             ProfileRowId::Notify => "notify",
             ProfileRowId::Delete => "delete",
@@ -74,7 +72,6 @@ pub struct ProfileGroupsInput {
     pub material_count: Option<f64>,
     pub company_count: f64,
     pub allowed_count: f64,
-    pub schedule_count: Option<f64>,
 }
 
 pub fn allowed_line(at: &Local, kind: &str) -> String {
@@ -148,9 +145,6 @@ pub fn profile_groups(i: &ProfileGroupsInput) -> Vec<Vec<ProfileRow>> {
         docs.push(row(ProfileRowId::Companies, COMPANIES_ROW, count_value(i.company_count)));
     }
     let mut prefs = vec![];
-    if let Some(count) = i.schedule_count {
-        prefs.push(row(ProfileRowId::Schedules, SCHEDULES_ROW, count_value(count)));
-    }
     if i.kind == BotKind::Company {
         prefs.push(row(ProfileRowId::Color, COLOR_ROW, String::new()));
     }

@@ -152,7 +152,7 @@ fn a_bot_in_a_phase_this_app_does_not_know_is_left_out() {
 }
 
 #[test]
-fn on_a_native_runner_a_profile_asks_its_three_reads_at_once_and_pairs_each_reply_by_fetch() {
+fn on_a_native_runner_a_profile_asks_its_two_reads_at_once_and_pairs_each_reply_by_fetch() {
     use exact_runner::{Answer, DataSource, Target};
     let mut bot = crate::PushBot::default();
     let mut s = crate::shared::testing::store(&[(
@@ -167,17 +167,17 @@ fn on_a_native_runner_a_profile_asks_its_three_reads_at_once_and_pairs_each_repl
     let mut asked: Vec<_> = std::iter::once(first).chain(more).collect();
     assert_eq!(
         asked.iter().map(|r| r.url.rsplit("/v1/").next().unwrap().to_string()).collect::<Vec<_>>(),
-        ["bots/push", "bots/push/schedules", "bots"]
+        ["bots/push", "bots"]
     );
     let detail =
         json!({ "data": { "id": "push", "kind": "push", "displayName": "Push Bot", "lastActivityAt": "2026-12-03T00:00:00Z", "posting": null, "fit": null } });
-    let replies = [reply(200, json!({ "data": [] })), reply(200, json!({ "data": [] })), reply(200, detail)];
+    let replies = [reply(200, json!({ "data": [] })), reply(200, detail)];
     asked.reverse();
     let mut answers = vec![];
     for (request, reply) in asked.iter().zip(replies) {
         answers.push(bot.parse_fetch_for(target, request.fetch, &mut s, "botProfile", &[], reply).unwrap());
     }
-    assert!(answers[0].is_none() && answers[1].is_none());
+    assert!(answers[0].is_none());
     let Some(Answer::Now(value)) = answers.pop().unwrap() else {
         panic!("an answer")
     };

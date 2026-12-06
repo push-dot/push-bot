@@ -359,20 +359,6 @@ pub struct PostingWire {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct BotSchedule {
-    pub id: String,
-    pub bot_id: String,
-    pub prompt: String,
-    pub cadence: String,
-    pub hour: f64,
-    pub weekday: Option<f64>,
-    pub enabled: bool,
-    pub next_run_at: String,
-    pub last_run_at: Option<String>,
-    pub last_error: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct NotificationTarget {
     pub kind: String,
     pub id: String,

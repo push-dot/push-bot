@@ -1,8 +1,8 @@
-use ChatHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, BotSchedulesSheet, NewBot, NewBotConsent, BotNotifications from "../../features/bots/index.contract"
+use ChatHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, NewBot, NewBotConsent, BotNotifications from "../../features/bots/index.contract"
 
-fn ownsBots(route: string): bool = ["bots", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "botSchedules", "companies", "notifications"].includes(route)
-fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)
-fn fitsSheet(route: string): bool = ["newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)
+fn ownsBots(route: string): bool = ["bots", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "companies", "notifications"].includes(route)
+fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed"].includes(route)
+fn fitsSheet(route: string): bool = ["newBotConsent", "botColor", "botAllowed"].includes(route)
 fn botsDetent(route: string): string = fitsSheet(route) ? "fit-content" : ""
 fn botsGrabber(route: string): string = fitsSheet(route) ? "visible" : "auto"
 
@@ -31,8 +31,6 @@ component BotsScreens
         BotColorSheet(id=botId, back=back)
       else if route == "botAllowed"
         BotAllowedSheet(id=botId, back=back)
-      else if route == "botSchedules"
-        BotSchedulesSheet(id=botId, back=back)
       else if route == "companies"
         BotCompanies()
       else if route == "newBot"
