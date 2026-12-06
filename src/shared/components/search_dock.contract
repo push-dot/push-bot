@@ -21,4 +21,4 @@ component SearchDock
       SearchField(value=value, input=input, focus=focus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)
       if open
         button press=close aria-label="검색 닫기" testId=`${testId}-close` min-height=44 padding="0 4px" display="flex" align-items="center"
-          text "취소" class=b1 color="push.acText"
+          text "취소" class=b1 font-size="min(1rem, 20px)" color="push.acText"

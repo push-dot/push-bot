@@ -481,7 +481,7 @@ component ChatScreen
           button press=attach aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"
               image "symbol:add" font-size="min(1.0625rem, 20px)" color="push.t1"
-          textarea id="composer" value=draft input=edit disabled=limitOut rows=1 field-sizing="content" max-height="7.5rem" placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex=1 min-width=0 padding="10px 4px" font-size="1.0625rem" line-height="1.5rem" letter-spacing=-0.34 color="push.t1" testId="composer"
+          textarea id="composer" value=draft input=edit disabled=limitOut rows=1 field-sizing="content" max-height="min(7.5rem, 160px)" placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex=1 min-width=0 padding="10px 4px" font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
           button press=startMention aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"
               image "symbol:at" font-size="min(1.0625rem, 20px)" color="push.t1"
