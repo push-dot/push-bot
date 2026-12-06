@@ -2,6 +2,7 @@ use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../../theme/toke
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use TermsDocument from "../../terms/index.contract"
 use keepWords from "../../../shared/components/text.contract"
+use getIdentityCapabilities, IdentityCapabilities from "@exact/sign-in"
 
 shape PhoneReply
   ok: bool
@@ -16,6 +17,10 @@ shape AgreeReply
 shape Done
   ok: bool
 
+shape SignInReply
+  ok: bool
+  message: string
+
 shape Window
   height: number
 
@@ -27,11 +32,28 @@ fn e164Of(d: string): string = `+82${d.slice(1)}`
 fn pad2(n: number): string = n < 10 ? `0${n}` : `${n}`
 fn countdownOf(sec: number): string = `${floor(sec / 60)}:${pad2(sec % 60)}`
 
+component ProviderButton
+  props
+    label: string
+    bg: string
+    fg: string
+    disabled: bool
+    press: action
+    testId: string
+  slot
+  view
+    button press=press disabled=disabled appearance="none" testId=testId display="flex" flex-direction="row" align-items="center" justify-content="flex-start" height=56 box-sizing="border-box" padding-left=96 gap=10 border-radius=28 background-color=bg opacity=(disabled ? 0.45 : 1)
+      :active
+        -exact-press-scale = 0.97
+      children
+      text label class=h3 color=fg
+
 component SignedOutScreen
   props
     step: string
     sessionChanged: action
   state page = "start"
+  state failTitle = ""
   state viewing = ""
   state digits = ""
   state code = ""
@@ -53,6 +75,9 @@ component SignedOutScreen
   mutation verified as shape PhoneReply then afterVerify
   mutation agreed as shape AgreeReply then afterAgree
   mutation left as shape Done then afterLeave
+  mutation signed as shape SignInReply then afterSignIn
+  resource ids = getIdentityCapabilities() as shape IdentityCapabilities else empty()
+  derive contact = step == "contact"
   derive ready = phoneReady(digits)
   derive remaining = endsAt > now ? ceil((endsAt - now) / 1000) : 0
   derive codeFull = code.length == 6
@@ -66,8 +91,26 @@ component SignedOutScreen
   action startPhone
     page = "phone"
     phoneFocused = true
+  action signIn(provider: string)
+    if not pending(signed)
+      send signed = signInWith(provider)
+  action afterSignIn
+    match signed
+      case some(r)
+        if r.ok
+          sessionChanged()
+        else if r.message != ""
+          failTitle = r.message
+          showModal("login-failed")
+      case none
+        failTitle = ""
   action backToStart
     page = "start"
+  action phoneBack
+    if contact
+      send left = signOut()
+    else
+      page = "start"
   action focusPhone
     phoneFocused = true
   action blurPhone
@@ -119,7 +162,10 @@ component SignedOutScreen
     if codeFull and not pending(verified)
       notice = ""
       otpError = ""
-      send verified = verifyCode(e164Of(digits), code)
+      if contact
+        send verified = linkPhone(e164Of(digits), code)
+      else
+        send verified = verifyCode(e164Of(digits), code)
   action afterVerify
     match verified
       case some(r)
@@ -250,17 +296,34 @@ component SignedOutScreen
         column padding="14px 16px 6px"
           button press=agree disabled=(not requiredOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk ? 1 : 0.45) testId="terms-start"
             text "동의하고 시작하기" class=button color="push.onFill"
-      else if page == "start"
+      else if page == "start" and not contact
         column flex=1 min-height=0 display="flex" flex-direction="column" align-items="center" margin-top=(compact ? 48 : 132) padding="0 28px" gap=20 testId="signed-out-hero"
           column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
             BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=true, delay=0)
-          text "AI와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="33px" text-align="center" white-space="pre-line" testId="title-signed-out"
-        column padding="14px 20px 24px"
-          button press=startPhone appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="start-phone"
-            text "휴대폰 번호로 시작하기" class=button color="push.onFill"
-      else if page == "phone"
+          text "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="33px" text-align="center" white-space="pre-line" testId="title-signed-out"
+        column padding="14px 20px 24px" gap=12 testId="sign-in-actions"
+          ProviderButton(label="Google로 시작하기", bg="push.fill", fg="push.t1", disabled=pending(signed), press=signIn("google"), testId="start-google")
+            svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"
+              path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3Z" fill="#4285F4"
+              path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z" fill="#34A853"
+              path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2Z" fill="#FBBC05"
+              path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.3 3-4.1 5.6-4.1Z" fill="#EA4335"
+          if ids.providers.apple.active
+            ProviderButton(label="Apple로 시작하기", bg="push.t1", fg="push.bg", disabled=pending(signed), press=signIn("apple"), testId="start-apple")
+              svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"
+                path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8s-1.8-.8-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7 2-.1 2.9-2.3c.7-1 1-2 1-2.1-.1 0-1.9-.7-1.9-2.9zM14.5 6.2c.6-.8 1.1-1.9.9-3-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.8-.9 2.9 1 .1 2-.5 2.6-1.3z" fill="push.bg"
+          ProviderButton(label="GitHub로 시작하기", bg="push.t1", fg="push.bg", disabled=pending(signed), press=signIn("github"), testId="start-github")
+            svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"
+              path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z" fill="push.bg"
+          button press=startPhone disabled=pending(signed) appearance="none" align-self="center" min-height=44 padding="0 16px" display="flex" align-items="center" justify-content="center" testId="start-phone"
+            text "휴대폰 번호로 시작하기" class=b2 font-weight=600 color="push.t2"
+        dialog id="login-failed" role="alertdialog" aria-label=failTitle
+          text "잠시 후 다시 시도해 주세요." testId="login-failed-body"
+          button commandfor="login-failed" command="close" testId="login-failed-close"
+            text "닫기"
+      else if page == "phone" or (contact and page == "start")
         header display="flex" align-items="center" padding="0 16px" min-height=44
-          button press=backToStart appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
+          button press=phoneBack appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
             image "symbol:back" font-size=22
         column flex=1 min-height=0 padding="12px 24px 0"
           text "휴대폰 번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size=24 letter-spacing=-0.72 line-height="33px" testId="title-phone"
@@ -351,7 +414,7 @@ component WaitingScreen
         button press=recheck appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="waiting-recheck"
           text "다시 확인하기" class=button color="push.onFill"
         button press=leave appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.fill" testId="waiting-leave"
-          text "다른 번호로 로그인" class=button color="push.t1"
+          text "다른 계정으로 로그인" class=button color="push.t1"
 
 component AccessErrorScreen
   props

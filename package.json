@@ -22,6 +22,8 @@
   "dependencies": {
     "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
     "@exact/purchases": "file:.exact/checkout/packages/purchases",
-    "@exact/push": "file:.exact/checkout/packages/push"
+    "@exact/push": "file:.exact/checkout/packages/push",
+    "@exact/passkeys": "file:.exact/checkout/packages/passkeys",
+    "@exact/sign-in": "file:.exact/checkout/packages/sign-in"
   }
 }

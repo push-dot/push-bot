@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::features::auth::api::*;
 use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
 use crate::features::auth::needs_terms;
-use crate::features::auth::{access_of, needs_consent, needs_phone, Access, AccessKind};
+use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, Access, AccessKind};
 use crate::features::auth::{link_destination, link_path, Destination};
 use crate::features::auth::{map_phone_auth_error, phone_failure_line, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
@@ -154,6 +154,7 @@ impl Flow for AccessFlow {
                 get_bot_access()
             }
             AccessStep::BotAccess if status_of(&value) == BotAccessStatus::Admitted => admitted(auth, store, now),
+            AccessStep::BotAccess if !phone_verified(&value) => Next::Done(Reply::Access(Ok(needs_contact()))),
             AccessStep::BotAccess => match kept(store, INVITE_SECRET) {
                 Some(code) => {
                     self.0 = AccessStep::Redeem(value);
@@ -201,6 +202,23 @@ impl Flow for VerifyCode {
             Ok(_) => ok_reply(0.0),
             Err(failure) => phone_reply(&failure),
         }))
+    }
+}
+
+pub struct LinkPhone {
+    pub phone: String,
+    pub code: String,
+}
+
+impl Flow for LinkPhone {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        match got {
+            Got::Start => post_contact_phone(&self.phone, &self.code),
+            got => Next::Done(Reply::Phone(match data_of(got) {
+                Ok(_) => ok_reply(0.0),
+                Err(failure) => phone_reply(&failure),
+            })),
+        }
     }
 }
 
