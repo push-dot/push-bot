@@ -1,6 +1,6 @@
 # Push Bot 현재 상태
 
-- 기준: develop `f42b8c0dd1883808d503915d79f5296869ecadd2` · 2026-12-07
+- 기준: develop `42201ad7cee6778757e8ca523d34e797f0c4a553` · 2026-12-07
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
@@ -46,7 +46,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 허용 사이트 | `/bots/:botId/allowed` | 완료 | iOS 재시도 테스트가 간헐 실패(아래 결함) |
 | Bot 프로필 | `/bots/:botId/profile` | 완료 | |
 | 회사 | `/companies` | 완료 | |
-| 채팅 | `/bots/:botId` | 완료 | 스트리밍, 첨부, 북마크. 검색창 키보드가 열려도 헤더와 목록은 그대로예요. iOS 3글자 스트리밍 결함(아래) |
+| 채팅 | `/bots/:botId` | 완료 | 스트리밍, 첨부, 북마크. 머리 불빛(크레딧 소진·실패·새 메시지)과 `think`·`work` 사이 300ms 전환 억제. 검색창 키보드가 열려도 헤더와 목록은 그대로예요. iOS 3글자 스트리밍 결함(아래) |
 | 채팅 동의 | `/bots/:botId/consent` | 완료 | |
 | 빠른 시작 | `/bots/:botId/quick/:qs` | 완료 | |
 | 빠른 시작 전체 | `/bots/:botId/quick/:qs/all` | 완료 | |

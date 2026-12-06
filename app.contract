@@ -11,7 +11,6 @@ use ChatHomeHeader, CompaniesHeader, NewBotHeader from "./src/screens/bots/heade
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use TitleHeader, TabTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
-use ChatConversationHeader from "./src/screens/chat/header.contract"
 use tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
@@ -157,8 +156,6 @@ component PushBot
                 column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationBar=(e.name == "docView" or e.name == "chat" ? "none" : "auto") navigationDetent=(e.name == "material" ? "fit-content" : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber=(e.name == "material" ? "visible" : ownsChat(e.name) ? chatGrabber(e.name) : ownsMy(e.name) ? myGrabber(e.name) : botsGrabber(e.name)) position="absolute" inset=0 display="flex" flex-direction="column"
                   if e.name == "bots"
                     ChatHomeHeader(open=follow)
-                  else if e.name == "chat"
-                    ChatConversationHeader(botId=e.params.botId, back=back, open=follow)
                   else if e.name == "materials"
                     MaterialsHeader()
                   else if e.name == "companies"

@@ -473,6 +473,7 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock data
   clock +500
   expect text "chat-new-pill-text" == "새 메시지 1개"
+  expect tree has "chat-lamp-new"
   tap "Push Bot 프로필 보기"
   clock data
   clock settle
@@ -484,6 +485,7 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock data
   clock +500
   expect tree missing "chat-new-pill"
+  expect tree missing "chat-lamp-new"
 
 test "older pages loaded above the reader do not raise the new messages pill"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript?limit=30&cursor=c1" method GET with 200 {"data": [{"id": "t4", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m4", "text": "질문 4", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 4: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a4", "text": "a", "sources": []}}, {"id": "t3", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m3", "text": "질문 3", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 3: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a3", "text": "a", "sources": []}}, {"id": "t2", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m2", "text": "질문 2", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 2: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "a", "sources": []}}, {"id": "t1", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m1", "text": "질문 1", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 1: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "a", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -994,3 +996,38 @@ test "at the largest text size the composer keeps its field and buttons inside t
   expect layout "composer" left >= layout "composer-attach" right
   expect layout "composer" right <= layout "composer-send" left
   expect layout "composer-send" right <= layout "composer-pill" right
+
+test "the header lamp turns red for a turn that failed"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect tree has "chat-lamp-error"
+  expect tree missing "chat-lamp-limit"
+
+test "spent credits keep the header lamp on limit even after a failed turn"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 700000, "paymentsEnabled": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect tree has "chat-lamp-limit"
+  expect tree missing "chat-lamp-error"
+
+test "the chat mascot holds its thinking face for 300ms when the status flickers to working"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "status", "text": "생각 중", "phase": "thinking", "since": "2026-12-03T00:00:00Z", "seq": 1, "at": "2026-12-03T00:00:00Z", "turn": "j1"}
+    event {"type": "status", "text": "공고 읽는 중…", "phase": "working", "since": "2026-12-03T00:00:01Z", "seq": 2, "at": "2026-12-03T00:00:01Z", "turn": "j1"} after 100
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"} after 2000
+  type "composer" "공고 봐 줘"
+  tap "composer-send"
+  clock data
+  expect text "chat-status-text" == "생각 중"
+  expect tree has "mascot-think"
+  clock +100
+  expect text "chat-status-text" == "공고 읽는 중"
+  expect tree has "mascot-think"
+  clock +200
+  expect tree has "mascot-think"
+  clock +100
+  expect tree missing "mascot-think"
