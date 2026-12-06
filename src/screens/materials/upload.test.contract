@@ -3,7 +3,6 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
 fail source bots
-fail source botNotifications
 
 test "서류 올리기 on an empty list uploads the picked file and the list reads it back"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}

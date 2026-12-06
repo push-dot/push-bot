@@ -577,7 +577,7 @@ fn an_invite_link_is_kept_as_its_code_upper_cased_and_opens_bot_home_and_other_l
     assert_eq!(open("pushbot://invite/abcd1234").as_deref(), Some("/"));
     assert_eq!(open("pushbot://bots/b1").as_deref(), Some("/bots/b1"));
     assert_eq!(open("pushbot://").as_deref(), Some("/"));
-    assert_eq!(open("/me/usage").as_deref(), Some("/me/usage"));
+    assert_eq!(open("/my/usage").as_deref(), Some("/my/usage"));
     assert_eq!(open("pushbot://bots/%zz"), None);
     assert_eq!(world.store.get("invite"), Some("ABCD1234"));
 }

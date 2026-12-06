@@ -1,5 +1,6 @@
 use h3, b2, c1, button, radiusButtonIos, b1 from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
+use SheetHeader from "../../../shared/components/sheet_header.contract"
 use ProfileData, Reply, SwatchView from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
 
@@ -37,7 +38,7 @@ component BotColorSheet
     after(2500, hideToast)
   view
     column display="flex" flex-direction="column" color="push.t1" padding="33px 16px 0" gap=16 testId="color-sheet"
-      text "Bot 색" role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
+      SheetHeader(title="Bot 색", titleId="color-title", closeId="color-close", page=false, close=back, inset="0")
       if p.failed
         column align-items="center" gap=8 padding="24px 0" role="alert" testId="color-error"
           text "Bot 정보를 불러오지 못했어요" class=h3 text-align="center"

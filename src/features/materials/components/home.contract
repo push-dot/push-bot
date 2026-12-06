@@ -1,6 +1,6 @@
 use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
-use SearchField from "../../../shared/components/search_field.contract"
+use SearchDock from "../../../shared/components/search_dock.contract"
 use Uploaded from "../../files/index.contract"
 
 shape Reply
@@ -17,6 +17,7 @@ component MaterialsHome
   state tab = "all"
   state q = ""
   state text = ""
+  state searchOpen = false
   state epoch = 1
   state webUrl = ""
   state moreKey = ""
@@ -55,6 +56,12 @@ component MaterialsHome
     q = text
   action search(v: string)
     text = v
+  action openSearch
+    searchOpen = true
+  action closeSearch
+    searchOpen = false
+    text = ""
+    q = ""
   action clearSearch
     text = ""
     q = ""
@@ -151,24 +158,25 @@ component MaterialsHome
 
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      // exact-accept lower-list-beside-fixed
-      row role="radiogroup" aria-label="자료 종류" margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
-        for t in ["all", "doc", "bookmark", "link"] key=t
-          button role="radio" aria-checked=(tab == t) press=pickTab(t) testId=`tab-${t}` flex=1 padding="8px 0" class=radiusPill
-            background-color=(tab == t ? "push.paper" : "transparent")
-            text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel color=(tab == t ? "push.t1" : "push.t3") text-align="center"
-      MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
-      // exact-accept lower-list-beside-fixed
-      row margin="8px 16px 12px"
-        SearchField(value=text, input=search, placeholder="자료 이름, 회사, 주소로 검색", label="자료 검색", testId="materials-search", clear=clearSearch)
+      if searchOpen
+        MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
+      else
+        // exact-accept lower-list-beside-fixed
+        row role="radiogroup" aria-label="자료 종류" margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
+          for t in ["all", "doc", "bookmark", "link"] key=t
+            button role="radio" aria-checked=(tab == t) press=pickTab(t) testId=`tab-${t}` flex=1 padding="8px 0" class=radiusPill
+              background-color=(tab == t ? "push.paper" : "transparent")
+              text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel color=(tab == t ? "push.t1" : "push.t3") text-align="center"
+        MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
+      SearchDock(value=text, input=search, focus=openSearch, open=searchOpen, placeholder="자료 이름, 회사, 주소로 검색", label="자료 검색", testId="materials-search", clear=clearSearch, close=closeSearch)
       if toast != ""
-        row position="absolute" left=16 right=16 bottom=72 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" testId="toast"
+        row position="absolute" left=16 right=16 bottom="calc(var(--exact-safe-area-inset-bottom) + 60px)" padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" testId="toast"
           text toast class=c1 flex=1
           if undoId != "" and removeError == "" and toast == aimedDone
             button press=undo testId="toast-undo"
               text "되돌리기" class=c1 font-weight=700 color="push.acText"
       if uploading != ""
-        row position="absolute" left=16 right=16 bottom=(toast != "" ? 132 : 72) padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" aria-busy=true testId="upload-toast"
+        row position="absolute" left=16 right=16 bottom=(toast != "" ? "calc(var(--exact-safe-area-inset-bottom) + 120px)" : "calc(var(--exact-safe-area-inset-bottom) + 60px)") padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" aria-busy=true testId="upload-toast"
           progress aria-label="올리는 중" width=16 height=16
           text `${uploading} 올리는 중` class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
       column id="opener" change=opened display="none"

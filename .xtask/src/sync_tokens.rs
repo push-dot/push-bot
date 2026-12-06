@@ -542,11 +542,16 @@ pub fn tracking(font_size: f64, em: f64) -> f64 {
     )
 }
 
+fn rem_of_points(value: f64) -> String {
+    let v = (value / 16.0 * 100_000.0).round() / 100_000.0;
+    format!("\"{}rem\"", num(v))
+}
+
 fn type_style(name: &str, font_size: f64, line_height: f64, weight: f64, em: f64) -> String {
     format!(
-        "style {name}\n  font-size={} line-height=\"{}px\" font-weight={} letter-spacing={}\n",
-        num(font_size),
-        num(line_height),
+        "style {name}\n  font-size={} line-height={} font-weight={} letter-spacing={}\n",
+        rem_of_points(font_size),
+        rem_of_points(line_height),
         num(weight),
         num(tracking(font_size, em))
     )

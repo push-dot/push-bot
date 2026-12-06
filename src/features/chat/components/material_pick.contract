@@ -1,6 +1,11 @@
 use h3, b1, b2, c1, radiusPill from "../../../theme/tokens.contract"
 use PickRow, PickView, Mentioned from "./shapes.contract"
 use Uploaded from "../../files/index.contract"
+use SheetHeader from "../../../shared/components/sheet_header.contract"
+
+
+shape SheetViewport
+  keyboardHeight: number
 
 fn addLabel(n: number): string = `${n}개 추가`
 
@@ -22,8 +27,8 @@ component PickToggleRow
   view
     button press=toggle role="checkbox" aria-checked=picked aria-label=r.title testId=`pick-${r.id}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=68 padding="10px 16px 10px 20px" box-sizing="border-box" text-align="left"
       column flex=1 min-width=0 gap=2
-        text r.title class=b1 font-weight=600 line-height="21px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-        text r.meta class=c1 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+        text r.title class=b1 font-weight=600 line-height="1.3125rem"
+        text r.meta class=c1 color="push.t3"
       row min-height=34 padding="0 13px" border-radius=17 align-items="center" background-color=(picked ? "push.fill2" : "push.fill")
         text (picked ? "선택됨" : "선택") class=c1 font-weight=700 color=(picked ? "push.ac" : "push.t1")
 
@@ -35,8 +40,8 @@ component PickNavRow
     id: string
   view
     button press=go disabled=disabled aria-label=label testId=id display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 padding="10px 16px 10px 20px" box-sizing="border-box" text-align="left"
-      text label class=b1 font-weight=600 line-height="21px" flex=1
-      image "symbol:forward-chevron" width=16 height=16 color="push.t3" aria-hidden=true
+      text label class=b1 font-weight=600 line-height="1.3125rem" flex=1
+      image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
 
 component MaterialPickSheet
   props
@@ -84,13 +89,10 @@ component MaterialPickSheet
           showModal("pick-alert")
       case none
         text = text
+  resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column flex-shrink=1 min-height=0 padding="16px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="pick-sheet"
-      row align-items="center" min-height=44
-        column width=44
-        text "자료 고르기" role="heading" aria-level=2 class=h3 font-weight=600 flex=1 text-align="center"
-        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-          image "symbol:close"
+    column flex-shrink=1 min-height=0 padding="16px 16px 16px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "16px") gap=12 background-color="push.bg" color="push.t1" testId="pick-sheet"
+      SheetHeader(title="자료 고르기", titleId="pick-title", closeId="pick-close", page=false, close=back, inset="0")
       if pasting
         column padding="0 4px"
           input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label="링크" inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" padding="14px 16px" border-radius=16 background-color="push.bg2"

@@ -22,7 +22,7 @@ component A2uiPushDocument
             A2uiFileRow(id=id, name=doc.name, meta=doc.meta)
         for p in doc.share key="share"
           button press=press(p) width=36 height=36 padding=0 display="flex" align-items="center" justify-content="center" aria-label="공유하기" testId=`a2ui-${id}-share`
-            image "symbol:share" color="push.t2" font-size=18
+            image "symbol:share" color="push.t2" font-size="1.125rem"
       if doc.actions.length > 0
         column gap=8 width="100%"
           for a, i in doc.actions key=a.label
@@ -37,8 +37,8 @@ component A2uiFileRow
   view
     row flex=1 min-width=0 gap=12 align-items="center"
       column width=40 height=40 flex-shrink=0 align-items="center" justify-content="center" background-color="push.acSoft" class=radiusSm
-        image "symbol:document" color="push.acText" font-size=18 aria-hidden=true
+        image "symbol:document" color="push.acText" font-size="1.125rem" aria-hidden=true
       column flex=1 min-width=0 align-items="flex-start"
-        text name font-size=15 line-height="22px" font-weight=600 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" max-width="100%" testId=`a2ui-${id}-name`
+        text name font-size="0.9375rem" line-height="1.375rem" font-weight=600 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" max-width="100%" testId=`a2ui-${id}-name`
         if meta != ""
           A2uiCaption(text=meta, testId=`a2ui-${id}-meta`)

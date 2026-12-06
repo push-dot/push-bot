@@ -102,7 +102,7 @@ fn edit_profile(mut profile: shapes::ProfileData, edits: &[Edit], revoked: &[Str
     profile
 }
 
-pub fn overlay(source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Option<Overlaid> {
+pub fn overlay(source: &str, _args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Option<Overlaid> {
     let live: Vec<&Write<'_>> = writes.iter().filter(|w| !refused(w)).collect();
     let edits: Vec<Edit> = live.iter().filter_map(|w| edit_of(w)).collect();
     let value = match source {

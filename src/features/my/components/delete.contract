@@ -1,0 +1,69 @@
+use b1, b2, c1 from "../../../theme/tokens.contract"
+use MyPage, MyButton from "./parts.contract"
+use Reply from "./shapes.contract"
+
+component MyDeleteScreen
+  props
+    back: action
+    sessionChanged: action
+  state sent = false
+  state code = ""
+  mutation sending as shape Reply then afterSend
+  mutation deleting as shape Reply then afterDelete
+  derive sendError = match sending { case some(r) => r.error, case none => "" }
+  state deleteError = ""
+  derive codeReady = code.trim().length == 6
+  action sendCode
+    if not pending(sending)
+      send sending = meSendCode()
+  action afterSend
+    if match sending { case some(r) => r.ok, case none => false }
+      sent = true
+      code = ""
+      deleteError = ""
+  action editCode(v: string)
+    code = v
+  action askDelete
+    if codeReady and not pending(deleting)
+      showModal("delete-account")
+  action deleteAccount
+    deleteError = ""
+    send deleting = meDeleteAccount(code.trim())
+  action afterDelete
+    match deleting
+      case some(r)
+        if r.ok
+          sessionChanged()
+        else
+          deleteError = r.error
+      case none
+        deleteError = deleteError
+  view
+    MyPage(toast="")
+      column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"
+        text "Push 계정도 함께 삭제됩니다." class=b1 font-weight=700 testId="delete-notice"
+        text "30일 안에 다시 로그인하면 복구돼요." color="push.t2" class=b2
+        text "구독은 삭제로 해지되지 않아요. iPhone 설정 앱의 구독에서 직접 해지해 주세요." color="push.t2" class=b2 testId="delete-subscription"
+        link href="https://apps.apple.com/account/subscriptions" testId="delete-subscription-link"
+          text "구독 관리 열기" color="push.acText" class=b2 font-weight=700
+      column padding="24px 20px 0 20px" gap=12 display="flex" flex-direction="column"
+        if sent
+          text "문자로 받은 인증번호 6자리를 입력해 주세요." color="push.t2" class=c1
+          input value=code input=editCode aria-label="인증번호" maxlength=6 inputmode="numeric" autocomplete="one-time-code" testId="delete-code"
+          MyButton(label="탈퇴하기", kind="danger", disabled=(not codeReady or pending(deleting)), press=askDelete, testId="delete-submit")
+          if deleteError != ""
+            text deleteError color="push.red" class=c1 testId="delete-error"
+          MyButton(label="인증번호 다시 받기", kind="quiet", disabled=(pending(sending) or pending(deleting)), press=sendCode, testId="delete-resend")
+          if sendError != ""
+            text sendError color="push.red" class=c1 testId="delete-send-error"
+        else
+          text "탈퇴하려면 먼저 본인 확인이 필요해요." color="push.t2" class=c1
+          MyButton(label="인증번호 받기", kind="primary", disabled=pending(sending), press=sendCode, testId="delete-send")
+          if sendError != ""
+            text sendError color="push.red" class=c1 testId="delete-send-error"
+      dialog id="delete-account" role="alertdialog" aria-label="회원 탈퇴할까요?"
+        text "Push 계정도 함께 삭제돼요."
+        button press=deleteAccount destructive=true commandfor="delete-account" command="close" testId="delete-confirm"
+          text "탈퇴"
+        button commandfor="delete-account" command="close" testId="delete-cancel"
+          text "취소"

@@ -6,5 +6,5 @@ pub mod bots;
 pub mod chat;
 pub mod files;
 pub mod materials;
-pub mod me;
+pub mod my;
 pub mod terms;

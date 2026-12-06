@@ -28,8 +28,8 @@ component A2uiPushFit
         A2uiPushLink(label=(showItems ? "항목별 점수 접기" : "항목별 점수 보기"), press=toggleItems, testId=`a2ui-${id}-items`)
       for r, i in fit.rounds key=i
         row gap=8 align-items="flex-start" testId=`a2ui-${id}-round-${i}`
-          image "symbol:checkmark" color="push.green" font-size=12 font-weight=700 padding-top=4 aria-hidden=true
-          text r flex=1 min-width=0 font-size=14 line-height="20px" color="push.t1"
+          image "symbol:checkmark" color="push.green" font-size="0.75rem" font-weight=700 padding-top=4 aria-hidden=true
+          text r flex=1 min-width=0 font-size="0.875rem" line-height="1.25rem" color="push.t1"
       if fit.missing != ""
         A2uiCaption(text=fit.missing, testId=`a2ui-${id}-missing`)
 
@@ -41,7 +41,7 @@ component A2uiFitBars
     column gap=8 width="100%"
       for b, i in bars key=b.label
         row gap=10 align-items="center" testId=`a2ui-${id}-bar-${i}`
-          text b.label width=64 flex-shrink=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" font-size=14 line-height="20px" color="push.t1"
+          text b.label width="4rem" flex-shrink=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" font-size="0.875rem" line-height="1.25rem" color="push.t1"
           column flex=1 min-width=0 height=6 border-radius=3 background-color="push.fill2"
             column width=`${b.percent}%` height=6 border-radius=3 background-color="push.ac"
-          text b.number width=28 flex-shrink=0 text-align="right" font-size=14 line-height="20px" font-weight=600 color="push.t1" testId=`a2ui-${id}-bar-number-${i}`
+          text b.number width="1.75rem" flex-shrink=0 text-align="right" font-size="0.875rem" line-height="1.25rem" font-weight=600 color="push.t1" testId=`a2ui-${id}-bar-number-${i}`

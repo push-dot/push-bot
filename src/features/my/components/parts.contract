@@ -1,0 +1,94 @@
+use MyOption from "./shapes.contract"
+use h1, h2, h3, b1, b2, c1, c2, radiusCard, button from "../../../theme/tokens.contract"
+use Toast from "../../../shared/components/toast.contract"
+use Chevron from "../../../shared/components/chevron.contract"
+
+component MyPage
+  props
+    toast: string
+  slot
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
+      if toast != ""
+        Toast(message=toast)
+      scroll flex=1 min-height=0
+        column padding="0 0 24px 0" display="flex" flex-direction="column"
+          children
+
+component MyGroup
+  slot
+  view
+    column margin="0 20px" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
+      children
+
+component MyTitle
+  props
+    label: string
+  view
+    text label color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1
+
+component MyNote
+  props
+    text: string
+    testId: string
+  view
+    text text color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="1.0625rem" testId=testId
+
+component MyRow
+  props
+    label: string
+    value: string
+    href: string
+    first: bool
+    bold: bool
+    testId: string
+  view
+    column display="flex" flex-direction="column"
+      if not first
+        column height=1 background-color="push.line"
+      link href=href testId=testId display="flex" flex-direction="row" align-items="center" gap=12 min-height=56
+        text label flex=1 class=b1 font-weight=(bold ? 700 : 400) color="push.t1"
+        if value != ""
+          text value color="push.t2" class=b2
+        Chevron(size=16, color="push.t3")
+
+component MyButton
+  props
+    label: string
+    kind: string
+    disabled: bool
+    press: action
+    testId: string
+  view
+    button press=press disabled=disabled testId=testId display="flex" align-items="center" justify-content="center" min-height=52 padding="0 16px" class=radiusCard background-color=(kind == "primary" ? "push.ac" : kind == "danger" ? "push.redSoft" : "push.fill") opacity=(disabled ? 0.4 : 1)
+      text label class=button color=(kind == "primary" ? "push.onFill" : kind == "danger" ? "push.red" : "push.t1")
+
+component MyPick
+  props
+    label: string
+    name: string
+    shown: string
+    title: string
+    options: MyOption[]
+    value: string
+    menuId: string
+    first: bool
+    testId: string
+    pick: action
+    chevron: bool
+  view
+    column display="flex" flex-direction="column"
+      if not first
+        column height=1 background-color="push.line"
+      button popovertarget=menuId testId=testId display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 padding=(chevron ? "0" : "8px 0") box-sizing="border-box" aria-label=name
+        text label flex=1 class=b1 line-height=(chevron ? "24px" : "22px") color="push.t1" text-align="left"
+        if shown != ""
+          text shown color="push.t2" class=b2
+        if chevron
+          Chevron(size=16, color="push.t3")
+        else
+          image "symbol:chooser" color="push.t3" font-size="0.875rem" aria-hidden=true
+      column id=menuId popover="auto" role="menu" aria-label=title
+        for o in options key=o.key
+          button role="menuitemradio" aria-checked=(o.key == value) press=pick(o.key) popovertarget=menuId popovertargetaction="hide" testId=`${testId}-${o.key}`
+            text o.label

@@ -8,8 +8,8 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::api::{
-    allow_read_files, delete_bot, delete_site_grant, get_bot, get_bots, get_notice, get_notifications, patch_bot, post_bot, post_bot_read, post_link_preview,
-    post_notifications_read, put_reference_consent, search_bots, search_postings,
+    allow_read_files, delete_bot, delete_site_grant, get_bot, get_bots, get_notice, patch_bot, post_bot, post_bot_read, post_link_preview,
+    put_reference_consent, search_bots, search_postings,
 };
 use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
@@ -17,8 +17,8 @@ use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS};
+use crate::features::bots::visible_notice;
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
-use crate::features::bots::{bell_label, notification_rows, unread_count, visible_notice, TargetKind};
 use crate::features::bots::{bot_reply_of, ok_bot_reply, BotReply};
 use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, Bot, BotRow};
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
@@ -33,11 +33,10 @@ use crate::shared::utils::links::posting_links;
 use crate::shared::utils::text::{js_trim, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
-pub const SOURCES: [&str; 19] = [
+pub const SOURCES: [&str; 16] = [
     "bots",
     "botSwatches",
     "botSearch",
-    "botNotifications",
     "patchBot",
     "markBotRead",
     "deleteBot",
@@ -49,8 +48,6 @@ pub const SOURCES: [&str; 19] = [
     "newBotOpened",
     "takeCreateOutcome",
     "revokeSite",
-    "readNotification",
-    "readAllNotifications",
     "currentNotice",
     "dismissNotice",
 ];
@@ -441,59 +438,6 @@ fn notice_data(store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
     .to_value())
 }
 
-fn notifications_data(now: &Local, got: Fetched) -> Result<Value, ApiFailure> {
-    let envelope = match got {
-        Ok(envelope) => envelope.unwrap_or_default(),
-        Err(failure) => {
-            let failed = rethrown(failure)?;
-            return Ok(shapes::NotificationsData {
-                failed,
-                label: bell_label(0),
-                ..Default::default()
-            }
-            .to_value());
-        }
-    };
-    if !listed(envelope.get("data")) {
-        return Ok(shapes::NotificationsData {
-            failed: true,
-            label: bell_label(0),
-            ..Default::default()
-        }
-        .to_value());
-    }
-    let items = list(envelope.get("data"), read::notification);
-    let unread = unread_count(&items);
-    Ok(shapes::NotificationsData {
-        loaded: true,
-        failed: false,
-        unread: unread as f64,
-        label: bell_label(unread),
-        rows: notification_rows(&items, now)
-            .into_iter()
-            .map(|r| {
-                let links = (r.target_kind == TargetKind::Posting).then(|| posting_links(&r.target_id));
-                shapes::NotificationRowView {
-                    id: r.id,
-                    group: r.group,
-                    group_start: r.group_start,
-                    title: r.title,
-                    body: r.body,
-                    time: r.time,
-                    unread: r.unread,
-                    a11y: r.a11y,
-                    target_kind: r.target_kind.as_str().into(),
-                    target_id: r.target_id,
-                    path: r.path,
-                    app_url: links.as_ref().map(|l| l.app.clone()).unwrap_or_default(),
-                    web_url: links.map(|l| l.web).unwrap_or_default(),
-                }
-            })
-            .collect(),
-    }
-    .to_value())
-}
-
 fn reply_value(reply: BotReply) -> Value {
     shapes::Reply {
         ok: reply.ok,
@@ -643,9 +587,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 new_search_data(app, link, got.remove(0))
             }))
         }
-        "botNotifications" => flow(Steps::new(vec![get_notifications().whole()], |app, store, now, mut got| {
-            notifications_data(&local(app, store, now), got.remove(0))
-        })),
         "patchBot" => {
             let revision = number(args, 1).max(sync(app).revisions.get(&id).copied().unwrap_or_default());
             let mut body = json!({ "expectedRevision": revision });
@@ -670,20 +611,12 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "deleteBot" => flow(write(delete_bot(&id))),
         "markBotRead" => flow(write(post_bot_read(&id))),
         "revokeSite" => flow(write(delete_site_grant(&id, &text(args, 1)))),
-        "readNotification" => flow(write(post_notifications_read(json!([id])))),
         "currentNotice" => flow(Steps::new(vec![get_notice().whole()], |_, store, _, mut got| notice_data(store, got.remove(0)))),
         "dismissNotice" => {
             if !id.is_empty() {
                 let _ = store.set(NOTICE_SECRET, &id);
             }
             now_value(reply_value(ok_bot_reply()))
-        }
-        "readAllNotifications" => {
-            let unread: Vec<String> = id.split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
-            if unread.is_empty() {
-                return now_value(reply_value(ok_bot_reply()));
-            }
-            flow(write(post_notifications_read(json!(unread))))
         }
         "createBot" => flow(Steps::new(vec![post_bot(&id, &text(args, 1))], |app, store, _, got| {
             let _ = app.time_zone(store);

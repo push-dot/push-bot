@@ -22,7 +22,7 @@ component A2uiPushPlan
             row gap=10 align-items="flex-start" padding-top=(i > 0 ? 10 : 0) padding-bottom=10 testId=`a2ui-${id}-row-${i}`
               text r.tag class=c2 font-weight=700 color="push.t1" padding="3px 7px" background-color=a2uiToneFill(r.tone) border-radius=6 flex-shrink=0
               column flex=1 min-width=0 gap=4
-                text r.label font-size=15 line-height="22px" font-weight=600 color="push.t1"
+                text r.label font-size="0.9375rem" line-height="1.375rem" font-weight=600 color="push.t1"
                 if r.note != ""
                   A2uiCaption(text=r.note, testId=`a2ui-${id}-note-${i}`)
       if plan.keywords.length > 0

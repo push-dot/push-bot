@@ -561,7 +561,7 @@ test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a past
   clock data
   clock settle
   expect text "change-message" == "북마크한 공고가 아직 없어요"
-  tap "sheet-close"
+  back
   clock settle
   tap "a2ui-root-change-doc"
   clock data
@@ -892,7 +892,7 @@ test "a send refused for spent credits shows fo-mobile's banner and locks the co
   expect disabled "composer"
   tap "chat-credit-action"
   clock data
-  expect tree has "title-me-plan"
+  expect tree has "title-my-plan"
   back
   clock data
   clock settle
@@ -928,7 +928,7 @@ test "spent credits show the banner when the chat opens, and ULTRA offers credit
   expect text "chat-credit-action" == "크레딧 구매"
   tap "chat-credit-action"
   clock data
-  expect tree has "title-me-plan"
+  expect tree has "title-my-plan"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": null}}
   clock settle
   tap "plan-credits"
@@ -958,7 +958,7 @@ test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
   clock settle
   tap "read-off-settings-err-j1:1"
   clock data
-  expect tree has "title-me-settings"
+  expect tree has "title-my-settings"
 
 test "서류 첨부 in the read-off bubble opens 자료 고르기 for this chat"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -981,3 +981,16 @@ test "the header name opens the Bot profile, and going back finds the chat again
   clock settle
   expect tree has "chat"
   expect text "chat-title" == "Push Bot"
+
+test "at the largest text size the composer keeps its field and buttons inside the screen"
+  prefer root-font-size "53"
+  at "/bots/b1"
+  clock data
+  expect tree has "composer"
+  expect layout "composer-pill" left >= layout "root" left
+  expect layout "composer-pill" right <= layout "root" right
+  expect layout "composer-pill" bottom <= layout "root" bottom
+  expect layout "composer-attach" left >= layout "composer-pill" left
+  expect layout "composer" left >= layout "composer-attach" right
+  expect layout "composer" right <= layout "composer-send" left
+  expect layout "composer-send" right <= layout "composer-pill" right

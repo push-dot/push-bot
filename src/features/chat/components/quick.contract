@@ -2,6 +2,10 @@ use h2, h3, b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../../them
 use Chip, Chips, QsItem, QsDoc, QuickView, Done, CopiedLink from "./shapes.contract"
 
 
+
+shape SheetViewport
+  keyboardHeight: number
+
 fn countLabel(n: number): string = `${n}개 정리하기`
 
 component QuickChips
@@ -10,12 +14,12 @@ component QuickChips
     pick: action
   resource chips = chatChips(botKind) as shape Chips else empty()
   view
-    scroll overflow-x="auto" overflow-y="hidden" testId="chat-quick-start" aria-label="빠른 시작" margin="0 -12px -16px"
-      row gap=8 padding="16px 16px"
+    column testId="chat-quick-start" aria-label="빠른 시작" margin="0 -12px -16px"
+      row flex-wrap="wrap" gap=8 padding="16px 16px"
         for c in chips.items key=c.key
-          button press=pick(c.key, c.instant) aria-label=c.label testId=`chip-${c.key}` flex-shrink=0 height=52 border-radius=26 backgroundMaterial="glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 20px 0 12px"
+          button press=pick(c.key, c.instant) aria-label=c.label testId=`chip-${c.key}` flex-shrink=0 min-height=52 border-radius=26 backgroundMaterial="glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 20px 0 12px"
             image `assets/icons/${c.icon}.svg` width=30 height=30 aria-hidden=true
-            text c.label class=b2 font-weight=600 white-space="nowrap"
+            text c.label class=b2 font-size="min(0.9375rem, 17px)" font-weight=600 white-space="nowrap"
 
 component PickMark
   props
@@ -45,15 +49,15 @@ component QsRow
         if item.over != ""
           text item.over class=c1 font-weight=600 color="push.t3"
         row align-items="center" gap=8
-          text item.title class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1
+          text item.title class=b1 font-weight=700 overflow="hidden" text-overflow="ellipsis" flex-shrink=1
           if item.badge != "" and layout == "reply"
             text item.badge class=c2 font-weight=700 color=(item.solid ? "push.bg" : "push.t2") background-color=(item.solid ? "push.t1" : "push.fill") min-height=22 padding="0 7px" display="flex" align-items="center" border-radius=6
           if item.meta != ""
             text item.meta class=c2 color="push.t3" margin-left="auto"
         if item.sub != ""
-          text item.sub class=c1 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+          text item.sub class=c1 color="push.t3"
         if item.body != ""
-          text item.body class=b2 color="push.t2" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+          text item.body class=b2 color="push.t2"
       if item.badge != "" and layout != "reply"
         text item.badge class=c2 font-weight=700 color=(item.solid ? "push.bg" : "push.t2") background-color=(item.solid ? "push.t1" : "push.fill") min-height=22 padding="0 7px" display="flex" align-items="center" border-radius=6
       if layout != "reply"
@@ -161,8 +165,9 @@ component QuickStartSheet
           failedStart = true
       case none
         failedStart = false
+  resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column flex-grow=(all ? 1 : 0) flex-shrink=1 min-height=0 padding="24px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId=(all ? "quick-all" : "quick-sheet")
+    column flex-grow=(all ? 1 : 0) flex-shrink=1 min-height=0 padding="24px 16px 16px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "16px") gap=12 background-color="push.bg" color="push.t1" testId=(all ? "quick-all" : "quick-sheet")
       row justify-content="flex-end"
         button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
           image "symbol:close"
@@ -182,7 +187,7 @@ component QuickStartSheet
               input value=url input=editUrl placeholder="https://" aria-label="공고 링크" inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=16 background-color="push.bg2"
               if clip.url != "" and url != clip.url
                 button press=pasteClip aria-label="붙여넣기" testId="qs-paste" display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusMd background-color="push.acSoft" text-align="left"
-                  image "symbol:copy" width=18 height=18 color="push.t1" aria-hidden=true
+                  image "symbol:copy" font-size="1.125rem" color="push.t1" aria-hidden=true
                   column flex=1 min-width=0
                     text "복사한 링크" class=c2 font-weight=700 color="push.t1"
                     text clip.label class=b2 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="qs-paste-url"

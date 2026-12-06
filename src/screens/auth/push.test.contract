@@ -42,17 +42,17 @@ test "the first Bot send asks for notifications, and a decided permission is not
   expect sent subscribePush times == 1
 
 test "a tap while the app runs opens the target's chat, from any tab"
-  tap "tab-me"
+  tap "tab-my"
   type "root" "/notification/bot/b1"
   clock settle
   expect state nav.tab == "bots"
   expect tree has "chat"
 
-test "a tap on a posting notification opens the bell list, and one with no screen here opens Bot home"
+test "a tap on a posting notification opens Bot home, and one with no screen here does too"
   type "root" "/notification/posting/p1"
   clock settle
-  expect tree has "notifications-title"
-  tap "tab-me"
+  expect tree has "bots-list"
+  tap "tab-my"
   type "root" "/notification/offer/o1"
   clock settle
   expect state nav.tab == "bots"

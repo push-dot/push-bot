@@ -74,4 +74,4 @@ component A2uiChoiceRow
       if option.change
         A2uiPushLink(label="변경", press=press(option.changePress), testId=`a2ui-${id}-change-${option.id}`)
       if option.on
-        image "symbol:checkmark" color="push.acText" font-size=16 font-weight=700 aria-hidden=true testId=`a2ui-${id}-on-${option.id}`
+        image "symbol:checkmark" color="push.acText" font-size="1rem" font-weight=700 aria-hidden=true testId=`a2ui-${id}-on-${option.id}`

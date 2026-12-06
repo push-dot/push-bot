@@ -1,7 +1,7 @@
 use crate::features::billing::constants::*;
 use serde_json::{json, Value as Json};
 
-use crate::features::me::{BillingLike, PlanKey};
+use crate::features::my::{BillingLike, PlanKey};
 use crate::shared::api::errors::ApiFailure;
 
 #[derive(Debug, Clone, PartialEq, Default)]

@@ -1,7 +1,7 @@
 use h3, b1, b2, c1, c2 from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Mascot from "../../../shared/components/mascot.contract"
-use SearchField from "../../../shared/components/search_field.contract"
+use SearchDock from "../../../shared/components/search_dock.contract"
 use BotRowView, BotsData, NoticeData, Reply from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
 
@@ -32,7 +32,6 @@ shape SearchData
 
 shape Media
   prefersReducedMotion: bool
-  keyboardHeight: number
 
 component BotRow
   props
@@ -56,6 +55,7 @@ component ChatHome
     open: action
   state text = ""
   state q = ""
+  state searchOpen = false
   state aimed = ""
   state toast = ""
   state toastSeq = 0
@@ -63,7 +63,6 @@ component ChatHome
   resource media = exactViewport() as shape Media else empty()
   resource found = botSearch(q) as shape SearchData else empty()
   resource notice = currentNotice() as shape NoticeData else empty()
-  derive searching = text != ""
   mutation changed as shape Reply queue refreshes data then afterChanged
   mutation removed as shape Reply queue refreshes data then afterRemoved
   mutation readOne as shape Reply queue refreshes data
@@ -106,6 +105,12 @@ component ChatHome
     q = text.trim()
   action type(v: string)
     text = v
+  action openSearch
+    searchOpen = true
+  action closeSearch
+    searchOpen = false
+    text = ""
+    q = ""
   action clearSearch
     text = ""
     q = ""
@@ -123,8 +128,8 @@ component ChatHome
     send removed = deleteBot(aimed)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" position="relative"
-      if searching
-        scroll flex=1 min-height=0 testId="search-results"
+      if searchOpen
+        scroll flex=1 min-height=0 scrollbar-width="none" testId="search-results"
           if found.botTitle != ""
             text found.botTitle color="push.t3" font-weight=700 font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 padding="6px 20px 4px"
           for s in found.bots key=s.row.id
@@ -145,14 +150,15 @@ component ChatHome
             text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-empty"
           if q == "" and not found.failed
             text keepWords("Bot 이름이나 대화 내용으로 찾아보세요") color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-hint"
+          column height=80
       else
-        scroll refresh=reload refreshing=(pending(data) and data.pollMs == 0) flex=1 min-height=0 testId="bots-list"
+        scroll refresh=reload refreshing=(pending(data) and data.pollMs == 0) flex=1 min-height=0 padding-top=10 scrollbar-width="none" testId="bots-list"
           if notice.shown
             row role="alert" margin="0 16px 8px" box-sizing="border-box" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="notice-banner"
               image "symbol:alert"
-              text notice.title flex=1 min-width=0 class=c1 font-size=14 line-height=20 color="push.t1" testId="notice-title"
-              link appearance="none" href=path("terms", "termsOfService") height=36 padding="0 14px" box-sizing="border-box" border-radius=18 background-color="push.t1" display="flex" align-items="center" testId="notice-open"
-                text "변경 내용 보기" class=c1 font-size=14 font-weight=700 color="push.bg"
+              text notice.title flex=1 min-width=0 class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" testId="notice-title"
+              link appearance="none" href=path("terms", "termsOfService") min-height=36 padding="0 14px" box-sizing="border-box" border-radius=18 background-color="push.t1" display="flex" align-items="center" testId="notice-open"
+                text "변경 내용 보기" class=c1 font-size="0.875rem" font-weight=700 color="push.bg"
               button appearance="none" press=closeNotice aria-label="공지 닫기" width=28 height=28 display="flex" align-items="center" justify-content="center" testId="notice-close"
                 image "symbol:close"
           if data.failed
@@ -175,11 +181,10 @@ component ChatHome
             for r, i in data.companies key=r.id
               BotRow(row=r, aim=aim, index=i, still=media.prefersReducedMotion)
           column height=150
-      row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "8px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" testId="search-bar"
-        SearchField(value=text, input=type, placeholder="검색", label="검색", testId="search-input", clear=clearSearch)
+      SearchDock(value=text, input=type, focus=openSearch, open=searchOpen, placeholder="검색", label="검색", testId="search-input", clear=clearSearch, close=closeSearch)
       column id="menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="row-menu"
         for r in aimedList key=r.id
-          column contextPreview=true press=open(path("chat", r.id)) role="button" aria-label=r.a11y width=300 padding=20 gap=16 background-color="push.bg" border-radius=28 testId="row-preview"
+          column contextPreview=true press=open(path("chat", r.id)) role="button" aria-label=r.a11y width="min(100%, 18.75rem)" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="row-preview"
             row align-items="center" gap=12
               Mascot(size=64, state=r.mascot, body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=r.unreadDot, move=(not media.prefersReducedMotion), delay=0, eyes="auto")
               column flex=1 min-width=0 gap=2

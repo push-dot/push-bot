@@ -1,7 +1,7 @@
 use serde_json::Value as Json;
 
 use crate::features::chat::{MentionDoc, MentionLink, MentionPosting, PickDoc, PickPosting, QsDoc, QsOffer, QsPerson, QsPosting, QsProfile};
-use crate::features::me::{BillingLike, BotUsageWire, PlanKey};
+use crate::features::my::{BillingLike, BotUsageWire, PlanKey};
 use crate::shared::api::contract::read::{number, opt_number, opt_text, text};
 use crate::shared::api::contract::LinkKind;
 

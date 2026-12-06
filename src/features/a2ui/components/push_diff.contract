@@ -16,7 +16,7 @@ component A2uiPushDiff
       column overflow="hidden" class=radiusSm
         for line, i in diff.lines key=i
           row gap=8 align-items="flex-start" padding="6px 10px" background-color=(line.sign == "+" ? "push.greenSoft" : line.sign == "-" ? "push.redSoft" : "transparent") testId=`a2ui-${id}-line-${i}`
-            text line.mark width=10 flex-shrink=0 font-size=14 line-height="20px" font-weight=700 color=(line.sign == "+" ? "push.t1" : "push.t2")
-            text line.text flex=1 min-width=0 font-size=14 line-height="20px" text-decoration=(line.sign == "-" ? "line-through" : "none") color=(line.sign == "+" ? "push.t1" : "push.t2")
+            text line.mark width="0.625rem" flex-shrink=0 font-size="0.875rem" line-height="1.25rem" font-weight=700 color=(line.sign == "+" ? "push.t1" : "push.t2")
+            text line.text flex=1 min-width=0 font-size="0.875rem" line-height="1.25rem" text-decoration=(line.sign == "-" ? "line-through" : "none") color=(line.sign == "+" ? "push.t1" : "push.t2")
       for p in diff.review key="review"
         A2uiPushLink(label="전체 보기", press=press(p), testId=`a2ui-${id}-review`)
