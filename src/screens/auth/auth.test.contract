@@ -70,6 +70,21 @@ test "a right code reaches the tabs after one more round trip, not two"
   expect tree has "new-bot"
   expect tree missing "title-otp"
 
+test "going back while the code request is out keeps the phone screen and says why"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "slow down"}} after 500
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  expect tree has "title-otp"
+  tap "otp-back"
+  expect tree has "title-phone"
+  clock +500
+  clock data
+  expect tree has "title-phone"
+  expect tree missing "title-otp"
+  expect text "phone-error" == "잠시 후 다시 시도해 주세요."
+
 test "a wrong code says so under the boxes, an expired one offers a new code"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 400 {"error": {"code": "PHONE_CODE_INVALID", "message": "wrong code"}}

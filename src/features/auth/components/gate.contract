@@ -136,11 +136,11 @@ component SignedOutScreen
           code = ""
           otpError = ""
           blocked = false
-          page = "otp"
         else if r.kind == "cooldown"
           endsAt = performanceNow() + r.retryAfterSec * 1000
           held = true
-          page = "otp"
+          if page == "phone"
+            notice = r.message
         else
           held = false
           notice = r.message
