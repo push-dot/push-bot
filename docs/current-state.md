@@ -9,7 +9,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 
 ## 탭 구성
 
-하단 탭은 Chat, 자료함, 지원함, 프로젝트, 나 순서의 5개예요. 아이콘은 SF Symbols(`messages`, `folder`, `briefcase`, `square.grid.2x2`, `person`)를 쓰고, 선택한 탭은 채워진 변형과 글래스 배경으로 보여 줘요(iOS 26). 채팅 대화와 시트는 탭 바 없이 전체 화면으로 열려요.
+하단 탭은 Chat, 자료함, 지원함, 프로젝트, 나 순서의 5개예요. Chat·나는 SF Symbols(`messages`, `person`)를 쓰고, 자료함·지원함·프로젝트는 페이지 의미가 실루엣으로 구분되게 24pt 그리드로 그린 템플릿 PNG(`assets/icons/tabs`)를 써요. 선택한 탭은 글래스 배경으로 보여 줘요(iOS 26). 채팅 대화와 시트는 탭 바 없이 전체 화면으로 열려요.
 
 | 탭 | 라우트 | 내용 |
 |---|---|---|

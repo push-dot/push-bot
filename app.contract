@@ -209,13 +209,13 @@ component PushBot
           image "symbol:sf/messages" width=22 height=22 aria-hidden=true color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
           text "Chat" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
-          image "symbol:sf/folder" width=22 height=22 aria-hidden=true color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
+          image "assets/icons/tabs/materials@3x.png" width=22 height=22 aria-hidden=true testId="tab-materials-icon"
           text "자료함" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "applications" ? "push.acText" : "push.t1")
-          image "symbol:sf/briefcase" width=22 height=22 aria-hidden=true color=(nav.tab == "applications" ? "push.acText" : "push.t1") testId="tab-applications-icon"
+          image "assets/icons/tabs/applications@3x.png" width=22 height=22 aria-hidden=true testId="tab-applications-icon"
           text "지원함" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-projects" aria-selected=(nav.tab == "projects") press=pick("projects") testId="tab-projects" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "projects" ? "push.acText" : "push.t1")
-          image "symbol:sf/square.grid.2x2" width=22 height=22 aria-hidden=true color=(nav.tab == "projects" ? "push.acText" : "push.t1") testId="tab-projects-icon"
+          image "assets/icons/tabs/projects@3x.png" width=22 height=22 aria-hidden=true testId="tab-projects-icon"
           text "프로젝트" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "me" ? "push.acText" : "push.t1")
           image "symbol:sf/person" width=22 height=22 aria-hidden=true color=(nav.tab == "me" ? "push.acText" : "push.t1") testId="tab-me-icon"
