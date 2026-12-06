@@ -7,7 +7,7 @@ test "the home lists the Push Bot hero and company rows, and a row opens its cha
   clock data
   expect tree has "hero"
   expect tree has "chat-profile"
-  expect tree has "chat-profile-initial"
+  expect tree has "chat-profile-image"
   expect text "bot-b1" == "토스30분 전서류 마감이 내일이에요"
   expect tree has "bot-b2"
   tap "bot-b1"
@@ -130,7 +130,6 @@ test "the bell opens Bot notifications and a row opens its chat"
   answer source botNotifications with {"loaded": true, "failed": false, "unread": 1, "label": "알림 1개", "rows": [{"id": "n1", "group": "오늘", "groupStart": true, "title": "토스 Bot", "body": "작업을 마쳤어요", "time": "10분 전", "unread": true, "a11y": "안 읽음, 토스 Bot, 작업을 마쳤어요, 10분 전", "targetKind": "route", "targetId": "", "path": "/bots/b1", "appUrl": "", "webUrl": ""}, {"id": "n2", "group": "오늘", "groupStart": false, "title": "마감 임박 공고", "body": "내일 마감이에요", "time": "1시간 전", "unread": false, "a11y": "마감 임박 공고", "targetKind": "posting", "targetId": "p1", "path": "", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1"}]}
   answer source readNotification with {"ok": true, "code": "", "title": "", "body": ""}
   clock data
-  expect tree has "bell-dot"
   tap "bell"
   clock settle
   expect text "notifications-title" == "알림"
@@ -247,7 +246,7 @@ test "the Chat header holds the profile, + and bell, and the bar below is only t
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}]}
   clock data
   expect tree has "chat-profile"
-  expect tree has "chat-profile-initial"
+  expect tree has "chat-profile-image"
   expect tree has "new-bot"
   expect tree has "bell"
   expect tree has "search-input"

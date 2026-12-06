@@ -39,7 +39,7 @@ component MeDeleteScreen
       case none
         deleteError = deleteError
   view
-    MePage(back=back, title="회원 탈퇴", testId="title-me-delete", toast="")
+    MePage(toast="")
       column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"
         text "Push 계정도 함께 삭제됩니다." class=b1 font-weight=700 testId="delete-notice"
         text "30일 안에 다시 로그인하면 복구돼요." color="push.t2" class=b2

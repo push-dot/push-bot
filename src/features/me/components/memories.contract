@@ -62,7 +62,7 @@ component MeMemoriesScreen
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
   view
-    MePage(back=back, title="기억", testId="title-me-memories", toast=toast)
+    MePage(toast=toast)
       if failed(memories)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "기억을 불러오지 못했어요." color="push.t2" class=b1 testId="memories-failed"

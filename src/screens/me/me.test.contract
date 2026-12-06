@@ -481,25 +481,25 @@ test "every 나 sub screen has a back button that returns to the 나 tab"
   clock settle
   clock data
   expect text "title-me-usage" == "사용량"
-  tap "me-back"
+  back
   clock settle
   expect tree has "title-me"
   tap "me-plan"
   clock settle
   clock data
-  tap "me-back"
+  back
   clock settle
   expect tree has "title-me"
   tap "me-memories"
   clock settle
   clock data
-  tap "me-back"
+  back
   clock settle
   expect tree has "title-me"
   tap "me-settings"
   clock settle
   clock data
-  tap "me-back"
+  back
   clock settle
   expect tree has "title-me"
 

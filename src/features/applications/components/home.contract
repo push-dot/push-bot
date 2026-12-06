@@ -64,8 +64,6 @@ component ApplicationsHome
       openURL(webUrl)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      header display="flex" align-items="center" padding="8px 16px"
-        text "지원함" role="heading" aria-level=1 flex=1 testId="title-applications" class=h1
       column id="opener" change=opened display="none"
       if not loaded and failed(view)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="applications-error"

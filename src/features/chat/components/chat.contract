@@ -27,17 +27,6 @@ component StatusTail
   view
     text elapsedLabel(base + ticks) class=c1 color="push.t3" font-variant-numeric="tabular-nums" white-space="nowrap" testId="chat-status-tail"
 
-fn lightOf(limit: bool, failed: bool, unseen: number): string = limit ? "limit" : failed ? "error" : unseen > 0 ? "new" : "none"
-fn lampSaid(light: string): string = light == "limit" ? ", 사용량을 모두 썼어요" : light == "error" ? ", 확인할 일이 있어요" : light == "new" ? ", 새 메시지가 있어요" : ""
-
-component HeaderLamp
-  props
-    light: string
-  view
-    if light != "none"
-      column position="absolute" top=-5 right=-5 width=15 height=15 border-radius=999 background-color="push.bg" align-items="center" justify-content="center" pointer-events="none" aria-hidden=true testId=`chat-lamp-${light}`
-        column width=11 height=11 border-radius=999 background-color=(light == "new" ? "push.green" : "push.red") box-shadow=(light == "new" ? "0 0 8px push.green" : "0 0 8px push.red")
-
 component CreditBannerView
   props
     banner: CreditBanner
@@ -153,7 +142,6 @@ component ChatScreen
   derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
   derive limitOut = credits.spent or (view.creditsOut and not credits.cleared)
-  derive light = lightOf(limitOut, view.failed, unseen)
   derive canSend = draft.trim() != "" and not pending(sent) and not limitOut
   derive stopping = pending(stopped)
   derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""
@@ -427,19 +415,6 @@ component ChatScreen
                 path d="M6 9l6 6 6-6" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
           button press=closeFind aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 backgroundMaterial="glass"
             image "symbol:close"
-      else
-        row align-items="center" gap=8 padding="0 16px" min-height=44 testId="chat-header"
-          button press=back aria-label="뒤로" testId="chat-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
-            image "symbol:back" font-size=20 font-weight=600
-          row flex=1 min-width=0 justify-content="center"
-            row height=44 max-width=210 min-width=0 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-              button appearance="none" press=open(path("botProfile", botId)) aria-label=`${head.profileLabel}${lampSaid(light)}` testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" box-sizing="border-box" border-radius=22 color="push.t1"
-                column position="relative" width=32 height=32 flex-shrink=0
-                  Mascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=false, delay=0)
-                  HeaderLamp(light=light)
-                text head.name class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="chat-title"
-          button popovertarget="chat-menu" aria-label="더 보기" testId="chat-more" width=44 height=44 border-radius=22 backgroundMaterial="glass"
-            image "symbol:ellipsis" font-size=22 font-weight=600
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"

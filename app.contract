@@ -4,9 +4,13 @@ use ChatScreens, isChatSheet, ownsChat, chatDetent, chatGrabber from "./src/scre
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./src/screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
 use ProjectsScreens, ownsProjects from "./src/screens/projects/stack.contract"
-use MeScreens, ownsMe, hasOwnHeader from "./src/screens/me/stack.contract"
+use MeScreens, ownsMe from "./src/screens/me/stack.contract"
 use PurchaseRecovery from "./src/features/me/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
+use ChatHomeHeader, CompaniesHeader from "./src/screens/bots/header.contract"
+use MaterialsHeader from "./src/screens/materials/header.contract"
+use TitleHeader from "./src/screens/shared/header.contract"
+use ChatConversationHeader from "./src/screens/chat/header.contract"
 use tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
@@ -146,7 +150,37 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(e.name == "chat" or e.name == "docView" or hasOwnHeader(e.name) ? "none" : "auto") navigationDetent=(e.name == "material" ? "fit-content" : ownsChat(e.name) ? chatDetent(e.name) : botsDetent(e.name)) navigationGrabber=(e.name == "material" ? "visible" : ownsChat(e.name) ? chatGrabber(e.name) : botsGrabber(e.name)) position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(e.name == "docView" ? "none" : "auto") navigationDetent=(e.name == "material" ? "fit-content" : ownsChat(e.name) ? chatDetent(e.name) : botsDetent(e.name)) navigationGrabber=(e.name == "material" ? "visible" : ownsChat(e.name) ? chatGrabber(e.name) : botsGrabber(e.name)) position="absolute" inset=0 display="flex" flex-direction="column"
+                  if e.name == "bots"
+                    ChatHomeHeader(open=follow)
+                  else if e.name == "chat"
+                    ChatConversationHeader(botId=e.params.botId, open=follow)
+                  else if e.name == "materials"
+                    MaterialsHeader()
+                  else if e.name == "companies"
+                    CompaniesHeader()
+                  else if e.name == "projects"
+                    TitleHeader(title="프로젝트", testId="title-projects")
+                  else if e.name == "applications"
+                    TitleHeader(title="지원함", testId="title-applications")
+                  else if e.name == "me"
+                    TitleHeader(title="나", testId="title-me")
+                  else if e.name == "profileSection"
+                    TitleHeader(title=(e.params.section == "view" ? "허브 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "view" ? "title-me-profile" : "title-me-profile-edit"))
+                  else if e.name == "plan"
+                    TitleHeader(title="플랜", testId="title-me-plan")
+                  else if e.name == "usage"
+                    TitleHeader(title="사용량", testId="title-me-usage")
+                  else if e.name == "memory"
+                    TitleHeader(title="기억", testId="title-me-memories")
+                  else if e.name == "settings"
+                    TitleHeader(title="설정", testId="title-me-settings")
+                  else if e.name == "inviteSend"
+                    TitleHeader(title="초대 보내기", testId="title-me-invite")
+                  else if e.name == "deleteAccount"
+                    TitleHeader(title="회원 탈퇴", testId="title-me-delete")
+                  else if e.name == "terms" and (e.params.section == "termsOfService" or e.params.section == "privacyPolicy")
+                    TitleHeader(title="약관 및 정책", testId="title-me-legal")
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush)
                   else if ownsBots(e.name)

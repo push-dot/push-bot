@@ -136,8 +136,6 @@ component BotCompanies
   resource data = bots() as shape BotsData else empty()
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      header display="flex" align-items="center" padding="8px 16px"
-        text `회사 ${data.companyNames.length}개` role="heading" aria-level=2 flex=1 testId="companies-title"
       scroll flex=1 min-height=0
         column margin="0 20px 24px" background-color="push.bg2" border-radius=20 padding="0 16px"
           for n in data.companyNames key=n

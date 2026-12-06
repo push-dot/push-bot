@@ -1,0 +1,9 @@
+use h3 from "../../theme/tokens.contract"
+
+component TitleHeader
+  props
+    title: string
+    testId: string
+  view
+    header display="flex" align-items="center" gap=8
+      text title role="heading" aria-level=2 class=h3 flex=1 testId=testId

@@ -2,8 +2,7 @@ use h3, b1, b2, c1, c2 from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Mascot from "../../../shared/components/mascot.contract"
 use SearchField from "../../../shared/components/search_field.contract"
-use BotRowView, BotsData, NoticeData, NotificationsData, Reply from "./shapes.contract"
-use MeProfile from "../../me/index.contract"
+use BotRowView, BotsData, NoticeData, Reply from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
 
 shape SearchBotView
@@ -62,8 +61,6 @@ component ChatHome
   state toastSeq = 0
   resource data = bots() as shape BotsData else empty()
   resource media = exactViewport() as shape Media else empty()
-  resource notes = botNotifications() as shape NotificationsData else empty()
-  resource me = meProfile() as shape MeProfile else empty()
   resource found = botSearch(q) as shape SearchData else empty()
   resource notice = currentNotice() as shape NoticeData else empty()
   derive searching = text != ""
@@ -85,7 +82,6 @@ component ChatHome
     after(300, commit)
   action reload
     refresh data
-    refresh notes
   action afterChanged
     match changed
       case some(r)
@@ -127,24 +123,6 @@ component ChatHome
     send removed = deleteBot(aimed)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" position="relative"
-      header display="flex" align-items="center" justify-content="space-between" padding="0 16px" min-height=60 box-sizing="border-box"
-        link appearance="none" color="push.t1" text-align="left" href=path("profileSection", "basic") aria-label="내 프로필" testId="chat-profile" width=44 height=44 border-radius=999 display="flex" align-items="center" justify-content="center" overflow="hidden"
-          if me.avatar != ""
-            image me.avatar width=44 height=44 border-radius=999 object-fit="cover" aria-hidden=true testId="chat-profile-image"
-          else
-            column width=44 height=44 border-radius=999 background-color="push.acSoft" align-items="center" justify-content="center" aria-hidden=true
-              if me.initial != ""
-                text me.initial color="push.acText" font-size=16 font-weight=700 testId="chat-profile-initial"
-              else
-                svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
-                  path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke="push.acText" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
-        row align-items="center" gap=8
-          link appearance="none" color="push.t1" text-align="left" href=path("newBot") aria-label="새 회사 Bot 만들기" testId="new-bot" width=44 height=44 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
-            image "symbol:add"
-          link appearance="none" color="push.t1" text-align="left" href=path("notifications") aria-label=notes.label testId="bell" width=44 height=44 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" position="relative"
-            image "symbol:notifications"
-            if notes.unread > 0
-              column position="absolute" top=10 right=11 width=8 height=8 border-radius=4 background-color="push.ac" testId="bell-dot"
       if searching
         scroll flex=1 min-height=0 testId="search-results"
           if found.botTitle != ""

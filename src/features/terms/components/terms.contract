@@ -32,13 +32,15 @@ component TermsDocument
   props
     kind: string
     canAgree: bool
+    showBar: bool
     close: action
     agree: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" position="relative" testId="terms-document"
-      header display="flex" align-items="center" padding="0 16px" min-height=44
-        button press=close appearance="none" aria-label="닫기" testId="terms-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
-          image "symbol:back" font-size=22
+      if showBar
+        header display="flex" align-items="center" padding="0 16px" min-height=44
+          button press=close appearance="none" aria-label="닫기" testId="terms-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
+            image "symbol:back" font-size=22
       scroll flex=1 min-height=0
         TermsBody(kind=kind, bottom=(canAgree ? 120 : 24))
       if canAgree

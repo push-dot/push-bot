@@ -473,8 +473,7 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock data
   clock +500
   expect text "chat-new-pill-text" == "새 메시지 1개"
-  expect tree has "chat-lamp-new"
-  tap "Push Bot 프로필 보기, 새 메시지가 있어요"
+  tap "Push Bot 프로필 보기"
   clock data
   clock settle
   expect tree has "profile-name"
@@ -741,6 +740,7 @@ test "the score sheet picks a document and the hub profile resolves to its id"
   expect text "user-local-1" == "토⁠스 백⁠엔⁠드 공⁠고⁠에 맞⁠춰 이⁠력⁠서 점⁠수⁠를 올⁠려 주⁠세⁠요"
 
 test "the link sheet takes an address and sends it with the hub profile"
+  answer source chatCopiedLink with {"url": "", "label": ""}
   at "/bots/b1"
   clock data
   tap "chip-link"
@@ -876,12 +876,11 @@ test "an instant chip pressed twice sends once, and a refused one says to try la
   clock data
   expect text "chat-action-error" == "잠시 뒤에 다시 해 주세요."
 
-test "a send refused for spent credits shows fo-mobile's banner, lights the lamp and locks the composer"
+test "a send refused for spent credits shows fo-mobile's banner and locks the composer"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 599000, "creditsRefillAt": "2026-12-31T03:00:00Z", "paymentsEnabled": true}}
   at "/bots/b1"
   clock data
   expect tree missing "chat-credit-banner"
-  expect tree missing "chat-lamp-limit"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "error", "error": {"code": "INSUFFICIENT_CREDITS", "message": "no credits"}, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
   type "composer" "공고 봐 줘"
@@ -889,7 +888,6 @@ test "a send refused for spent credits shows fo-mobile's banner, lights the lamp
   clock data
   expect text "chat-credit-text" == "사용량을 모두 썼어요\n12월 31일에 채워져요"
   expect text "chat-credit-action" == "플랜 업그레이드"
-  expect tree has "chat-lamp-limit"
   expect tree missing "notice-err-j1:1"
   expect disabled "composer"
   tap "chat-credit-action"
@@ -899,7 +897,7 @@ test "a send refused for spent credits shows fo-mobile's banner, lights the lamp
   clock data
   clock settle
   expect disabled "composer"
-  tap "Push Bot 프로필 보기, 사용량을 모두 썼어요"
+  tap "Push Bot 프로필 보기"
   clock data
   clock settle
   expect tree has "profile-name"
@@ -928,7 +926,6 @@ test "spent credits show the banner when the chat opens, and ULTRA offers credit
   clock data
   expect text "chat-credit-text" == "사용량을 모두 썼어요"
   expect text "chat-credit-action" == "크레딧 구매"
-  expect tree has "chat-lamp-limit"
   tap "chat-credit-action"
   clock data
   expect tree has "title-me-plan"
@@ -953,8 +950,7 @@ test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
   clock data
   expect text "read-off-text-err-j1:1" == "내 자⁠료 읽⁠기⁠가 꺼⁠져 있⁠어⁠서 마⁠이 › 서⁠류⁠와 북⁠마⁠크 공⁠고⁠를 읽⁠을 수 없⁠어⁠요⁠. 서⁠류⁠를 직⁠접 첨⁠부⁠하⁠거⁠나⁠, 설⁠정⁠에⁠서 내 자⁠료 읽⁠기⁠를 켜 주⁠세⁠요⁠."
   expect text "read-off-attach-err-j1:1" == "서류 첨부"
-  expect tree has "chat-lamp-error"
-  tap "Push Bot 프로필 보기, 확인할 일이 있어요"
+  tap "Push Bot 프로필 보기"
   clock data
   clock settle
   expect tree has "profile-name"

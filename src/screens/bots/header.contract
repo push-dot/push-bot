@@ -1,0 +1,25 @@
+use h3 from "../../theme/tokens.contract"
+use MeProfile from "../../features/me/index.contract"
+use NotificationsData, BotsData from "../../features/bots/index.contract"
+
+component ChatHomeHeader
+  props
+    open: action
+  resource me = meProfile() as shape MeProfile else empty()
+  resource notes = botNotifications() as shape NotificationsData else empty()
+  view
+    header display="flex" align-items="center" gap=8
+      button press=open(path("profileSection", "basic")) aria-label="내 프로필" testId="chat-profile" backgroundMaterial="glass"
+        column width=44 height=44 border-radius=999 overflow="hidden" background-color="push.acSoft" display="flex" align-items="center" justify-content="center"
+          image (me.avatar != "" ? me.avatar : "symbol:person-fill") width=(me.avatar != "" ? 44 : 22) height=(me.avatar != "" ? 44 : 22) object-fit="cover" color="push.acText" aria-hidden=true testId="chat-profile-image"
+      text "Chat" role="heading" aria-level=2 class=h3 flex=1
+      button buttonStyle="glass" press=open(path("newBot")) aria-label="새 회사 Bot 만들기" testId="new-bot"
+        image "symbol:add"
+      button buttonStyle="glass" press=open(path("notifications")) aria-label=notes.label testId="bell"
+        image "symbol:notifications"
+
+component CompaniesHeader
+  resource data = bots() as shape BotsData else empty()
+  view
+    header display="flex" align-items="center" gap=8
+      text `회사 ${data.companyNames.length}개` role="heading" aria-level=2 class=h3 flex=1 testId="companies-title"

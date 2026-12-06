@@ -38,8 +38,6 @@ component MeHome
       send saved = meSetTalk("aiAccessMode", v)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      header display="flex" align-items="center" padding="8px 16px"
-        text "나" role="heading" aria-level=1 flex=1 testId="title-me" class=h1
       scroll flex=1 min-height=0
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           if failed(home)
