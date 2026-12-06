@@ -29,3 +29,7 @@ command confused you, record it: `bun exact.mjs feedback note "<what happened>"`
 exact2's commit and the last exit code, never output or code. `bun exact.mjs feedback status` says
 whether notes are sent and whether to keep a diary; under `never`, skip all of this.
 <!-- exact:end -->
+
+## 현재 상태 문서
+
+화면이나 기능이 바뀌면 같은 PR에서 `docs/current-state.md`의 기준 develop SHA·날짜와 화면 상태를 갱신해요. `bun run check`가 기준 줄 형식을 검사해요.
