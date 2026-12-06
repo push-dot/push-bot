@@ -1,5 +1,6 @@
 use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
+use SearchField from "../../../shared/components/search_field.contract"
 use Uploaded from "../../files/index.contract"
 
 shape Reply
@@ -163,12 +164,8 @@ component MaterialsHome
             text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel color=(tab == t ? "push.t1" : "push.t3") text-align="center"
       MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
       // exact-accept lower-list-beside-fixed
-      row align-items="center" gap=8 margin="8px 16px 12px" padding="0 6px 0 16px" height=44 backgroundMaterial="thin" border-radius=22 box-shadow="push.shadow.glass"
-        image "symbol:search"
-        input type="search" value=text input=search placeholder="자료 이름, 회사, 주소로 검색" aria-label="자료 검색" testId="materials-search" flex=1 class=b1 border="none" background-color="transparent"
-        if text != ""
-          button press=clearSearch aria-label="검색어 지우기" testId="materials-search-clear" width=32 height=32
-            image "symbol:close"
+      row margin="8px 16px 12px"
+        SearchField(value=text, input=search, placeholder="자료 이름, 회사, 주소로 검색", label="자료 검색", testId="materials-search", clear=clearSearch)
       if toast != ""
         row position="absolute" left=16 right=16 bottom=72 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm aria-live="polite" testId="toast"
           text toast class=c1 flex=1

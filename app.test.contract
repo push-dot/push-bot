@@ -1,4 +1,5 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
 test "a signed-out person sees the login gate and no tabs"
   expect tree has "title-signed-out"
   expect tree missing "bots-list"
@@ -8,9 +9,12 @@ test "a person on the waiting list sees the waiting screen"
   expect tree has "title-waiting"
   expect tree missing "bots-list"
 
-test "an admitted person moves between the four tabs"
+test "an admitted person moves between the five tabs"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect state nav.tab == "bots"
+  tap "tab-projects"
+  expect state nav.tab == "projects"
+  expect tree has "projects-empty"
   tap "tab-materials"
   expect state nav.tab == "materials"
   tap "tab-applications"

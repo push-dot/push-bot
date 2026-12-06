@@ -1,4 +1,4 @@
-use BotsHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, BotSchedulesSheet, NewBot, NewBotConsent, BotNotifications from "../../features/bots/index.contract"
+use ChatHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, BotSchedulesSheet, NewBot, NewBotConsent, BotNotifications from "../../features/bots/index.contract"
 
 fn ownsBots(route: string): bool = ["bots", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "botSchedules", "companies", "notifications"].includes(route)
 fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed", "botSchedules"].includes(route)
@@ -19,13 +19,12 @@ component BotsScreens
     openBot: action
     openBotClosingSheet: action
     toPlan: action
-    toMaterials: action
     pushState: string
     askPush: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
-        BotsHome(active=active, open=open, toMaterials=toMaterials)
+        ChatHome(active=active, open=open)
       else if route == "botProfile"
         BotProfile(id=botId, active=active, back=back, open=open)
       else if route == "botColor"

@@ -20,7 +20,7 @@ answer source meSendCode with {"ok": true, "error": ""}
 answer source meDeleteAccount with {"ok": true, "error": ""}
 answer source meSaveCareers with {"ok": true, "error": ""}
 answer source meSaveProfile with {"ok": true, "error": ""}
-answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
 answer source meSetTalk with {"ok": true, "error": ""}
 
 test "the 나 tab shows the profile summary, plan and usage"
@@ -683,7 +683,7 @@ test "구매 복원 that the store fails says so instead of doing nothing"
   expect text "settings-restore-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
 
 test "profile: a headline the Bot wrote past 40 still lets 연차 be changed"
-  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "photo": false, "headline": "백엔드 개발자로 일하며 결제와 정산 시스템을 만들고 운영하는 일을 오래 해 왔습니다", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자로 일하며 결제와 정산 시스템을 만들고 운영하는 일을 오래 해 왔습니다", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
   tap "tab-me"
   clock data
   tap "me-hub"

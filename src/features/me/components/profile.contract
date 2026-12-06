@@ -23,6 +23,7 @@ shape MeProfile
   loaded: bool
   name: string
   initial: string
+  avatar: string
   photo: bool
   headline: string
   tenure: string

@@ -19,6 +19,7 @@ use crate::features::auth::failed as data_failed;
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
+use crate::features::materials::avatar_src;
 use crate::features::me::{
     ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, parse_tenure, reply_for, skills_fit, skills_from_text,
     tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT,
@@ -174,7 +175,7 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
     .to_value())
 }
 
-fn profile_value(got: Fetched) -> Result<Value, ApiFailure> {
+fn profile_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
     let p = got?.unwrap_or_default();
     let name = json_text(&p, "displayName");
     let careers = careers(&p);
@@ -184,6 +185,7 @@ fn profile_value(got: Fetched) -> Result<Value, ApiFailure> {
         loaded: true,
         initial: initial_of(&name),
         name,
+        avatar: avatar_src(opt_text(&p, "avatarUrl").as_deref(), &format!("{}/", app.auth.base)),
         photo: has_avatar(&p),
         headline: json_text(&p, "headline"),
         tenure: tenure_text(tenure),
@@ -398,7 +400,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             delete_conversation_memories(),
             Some(Box::leak(failed_text(FAILED_CONVERSATION_MEMORY_REMOVE).into_boxed_str())),
         )),
-        "meProfile" => flow(Steps::new(vec![get_profile()], |_, _, _, mut got| profile_value(got.remove(0)))),
+        "meProfile" => flow(Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0)))),
         "meSaveProfile" => {
             let section = text(args, 0);
             let body = match section.as_str() {

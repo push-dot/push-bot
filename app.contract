@@ -3,9 +3,11 @@ use BotsScreens, isBotsSheet, ownsBots, botsDetent, botsGrabber from "./src/scre
 use ChatScreens, isChatSheet, ownsChat, chatDetent, chatGrabber from "./src/screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./src/screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
+use ProjectsScreens, ownsProjects from "./src/screens/projects/stack.contract"
 use MeScreens, ownsMe, hasOwnHeader from "./src/screens/me/stack.contract"
 use PurchaseRecovery from "./src/features/me/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
+use tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
 font "Noto Sans KR"
@@ -48,6 +50,7 @@ routes nav
     chatReview "/bots/:botId/review"
     chatPick "/bots/:botId/pick"
     chatChange "/bots/:botId/change/:qs"
+  tab projects "/projects"
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
@@ -132,8 +135,6 @@ component PushBot
     nav = replace(back(nav), path("chat", id))
   action toPlan
     nav = select(nav, "me")
-  action toMaterials
-    nav = select(nav, "materials")
   action openInTab(url: string)
     nav = open(back(nav), url)
   view
@@ -149,7 +150,9 @@ component PushBot
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush)
                   else if ownsBots(e.name)
-                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, toMaterials=toMaterials, pushState=pushPermission.state, askPush=askPush)
+                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush)
+                  else if ownsProjects(e.name)
+                    ProjectsScreens(route=e.name)
                   else if ownsMaterials(e.name)
                     MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab)
                   else if ownsApplications(e.name)
@@ -163,16 +166,24 @@ component PushBot
       else
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
       row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
-        button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 color=(nav.tab == "bots" ? "push.acText" : "push.t1")
-          image "symbol:messages"
-          text "Bot"
-        button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 color=(nav.tab == "materials" ? "push.acText" : "push.t1")
-          image "symbol:document"
-          text "자료함"
-        button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 color=(nav.tab == "applications" ? "push.acText" : "push.t1")
-          image "symbol:article"
-          text "지원함"
-        button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 color=(nav.tab == "me" ? "push.acText" : "push.t1")
-          image "symbol:person"
-          text "나"
+        button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
+          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
+            path d="M21 12a8.5 8.5 0 0 1-8.5 8.5H8l-4 3v-4.2A8.5 8.5 0 1 1 21 12Z" fill="none" stroke=(nav.tab == "bots" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          text "Chat" class=tab white-space="nowrap"
+        button role="tab" aria-controls="panel-projects" aria-selected=(nav.tab == "projects") press=pick("projects") testId="tab-projects" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "projects" ? "push.acText" : "push.t1")
+          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
+            path d="M4 8h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Zm4 0V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" fill="none" stroke=(nav.tab == "projects" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          text "프로젝트" class=tab white-space="nowrap"
+        button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
+          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
+            path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke=(nav.tab == "materials" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          text "자료함" class=tab white-space="nowrap"
+        button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "applications" ? "push.acText" : "push.t1")
+          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
+            path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6M9 17h4" fill="none" stroke=(nav.tab == "applications" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          text "지원함" class=tab white-space="nowrap"
+        button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "me" ? "push.acText" : "push.t1")
+          svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
+            path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke=(nav.tab == "me" ? "push.acText" : "push.t1") stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+          text "나" class=tab white-space="nowrap"
       A2uiTestHarness()
