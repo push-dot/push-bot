@@ -93,6 +93,20 @@ fn google_starts_pkce_opens_the_auth_session_on_push_callback_and_exchanges_the_
 }
 
 #[test]
+fn a_created_social_account_asks_for_the_private_profile_and_an_existing_one_does_not() {
+    let created = reply(
+        200,
+        json!({ "data": { "accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": true } }),
+    );
+    let mut newly = oauth_world(callback(200, "push://auth/callback?code=c1&state=s1"), created);
+    assert_eq!(answer(newly.run(OAuthSignIn::new(Provider::Google))), (true, String::new()));
+    assert!(newly.app.auth.profile_default_pending);
+    let mut existing = oauth_world(callback(200, "push://auth/callback?code=c1&state=s1"), session());
+    assert_eq!(answer(existing.run(OAuthSignIn::new(Provider::Google))), (true, String::new()));
+    assert!(!existing.app.auth.profile_default_pending);
+}
+
+#[test]
 fn a_dismissed_auth_session_is_quiet_and_signs_nobody_in() {
     let mut world = oauth_world(callback(499, "cancelled"), session());
     assert_eq!(answer(world.run(OAuthSignIn::new(Provider::Google))), (false, String::new()));

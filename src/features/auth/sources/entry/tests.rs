@@ -449,6 +449,66 @@ fn a_right_code_saves_the_session_and_a_wrong_or_expired_one_says_so_in_the_fo_m
 }
 
 #[test]
+fn a_new_account_turns_its_profile_private_once_before_the_first_entry_read() {
+    let mut world = World::new(
+        &[],
+        router(vec![
+            (
+                "POST /auth/phone/verify",
+                reply(
+                    200,
+                    json!({ "data": { "accessToken": "A", "refreshToken": "R", "expiresIn": 900, "created": true } }),
+                ),
+            ),
+            ("PATCH /me/settings", reply(200, json!({ "data": { "profilePublic": false } }))),
+            ("GET /me/consents", consent(terms())),
+            ("GET /me/bot-access", access("ADMITTED")),
+        ]),
+    );
+    assert!(
+        phone_of(world.run(VerifyCode {
+            phone: "p".into(),
+            code: "c".into(),
+        }))
+        .ok
+    );
+    read_access(&mut world).unwrap();
+    assert_eq!(
+        world.paths(),
+        ["POST /auth/phone/verify", "PATCH /me/settings", "GET /me/consents", "GET /me/bot-access"]
+    );
+    assert_eq!(world.calls[1].body, json!({ "profilePublic": false }));
+    let again = world.spawn(AccessFlow::default());
+    world.settle();
+    assert!(world.done.contains_key(&again));
+    assert_eq!(world.paths().iter().filter(|p| *p == "PATCH /me/settings").count(), 1);
+}
+
+#[test]
+fn an_existing_account_never_touches_its_profile_visibility_on_sign_in() {
+    let mut world = World::new(
+        &[],
+        router(vec![
+            (
+                "POST /auth/phone/verify",
+                reply(
+                    200,
+                    json!({ "data": { "accessToken": "A", "refreshToken": "R", "expiresIn": 900, "created": false } }),
+                ),
+            ),
+            ("GET /me/consents", consent(terms())),
+            ("GET /me/bot-access", access("ADMITTED")),
+        ]),
+    );
+    world.run(VerifyCode {
+        phone: "p".into(),
+        code: "c".into(),
+    });
+    read_access(&mut world).unwrap();
+    assert_eq!(world.paths(), ["POST /auth/phone/verify", "GET /me/consents", "GET /me/bot-access"]);
+}
+
+#[test]
 fn a_sign_in_starts_a_new_sign_in_so_the_old_accounts_admission_is_not_kept() {
     let mut world = World::new(
         &signed_in(),
