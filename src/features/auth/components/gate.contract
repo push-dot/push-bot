@@ -42,11 +42,11 @@ component ProviderButton
     testId: string
   slot
   view
-    button press=press disabled=disabled appearance="none" testId=testId display="flex" flex-direction="row" align-items="center" justify-content="flex-start" height=56 box-sizing="border-box" padding-left=96 gap=10 border-radius=28 background-color=bg opacity=(disabled ? 0.45 : 1)
+    button press=press disabled=disabled appearance="none" testId=testId display="flex" flex-direction="row" align-items="center" justify-content="flex-start" min-height=56 box-sizing="border-box" padding-left=96 gap=10 border-radius=28 background-color=bg opacity=(disabled ? 0.45 : 1)
       :active
         -exact-press-scale = 0.97
       children
-      text label class=h3 color=fg
+      text label class=h3 font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" color=fg
 
 component SignedOutScreen
   props
@@ -307,7 +307,7 @@ component SignedOutScreen
           column display="flex" flex-direction="column" align-items="center" margin-top=(compact ? 48 : 132) padding="0 28px" gap=20 testId="signed-out-hero"
             column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
               BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=true, delay=0)
-            text "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" text-align="center" white-space="pre-line" testId="title-signed-out"
+            text "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size="min(1.5rem, 34px)" letter-spacing=-0.72 line-height="min(2.0625rem, 44px)" text-align="center" white-space="pre-line" testId="title-signed-out"
         column padding="14px 20px 24px" gap=12 testId="sign-in-actions"
           ProviderButton(label="Google로 시작하기", bg="push.fill", fg="push.t1", disabled=pending(signed), press=signIn("google"), testId="start-google")
             svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"

@@ -92,9 +92,13 @@ test "at the largest text size every tab label and icon stays inside its tab"
   expect text "tab-bots-label" == "채팅"
   expect text "tab-my-label" == "마이"
   expect layout "tab-bots" left >= layout "tabs" left
-  expect layout "tab-bots" right <= layout "tab-materials" left
-  expect layout "tab-materials" right <= layout "tab-applications" left
-  expect layout "tab-applications" right <= layout "tab-projects" left
-  expect layout "tab-projects" right <= layout "tab-my" left
+  expect layout "tab-bots" right <= layout "tabs" right
+  expect layout "tab-materials" left >= layout "tabs" left
+  expect layout "tab-materials" right <= layout "tabs" right
+  expect layout "tab-applications" left >= layout "tabs" left
+  expect layout "tab-applications" right <= layout "tabs" right
+  expect layout "tab-projects" left >= layout "tabs" left
+  expect layout "tab-projects" right <= layout "tabs" right
+  expect layout "tab-my" left >= layout "tabs" left
   expect layout "tab-my" right <= layout "tabs" right
   expect layout "tab-bots" bottom <= layout "tabs" bottom

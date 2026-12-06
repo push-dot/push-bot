@@ -33,7 +33,7 @@ component CreditBannerView
     go: action
   view
     row role="alert" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="chat-credit-banner"
-      image "symbol:alert" color="push.t2" width=20 height=20 aria-hidden=true
+      image "symbol:alert" color="push.t2" font-size="1.25rem" aria-hidden=true
       text banner.text class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0 white-space="pre-wrap" testId="chat-credit-text"
       if banner.label != ""
         button press=go height=36 padding="0 14px" border-radius=18 background-color="push.t1" testId="chat-credit-action"
