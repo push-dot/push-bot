@@ -418,26 +418,27 @@ component ChatScreen
             image "symbol:search" color="push.t1" aria-hidden=true
             input id="find" type="search" value=query input=editFind placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" border="none" background-color="transparent" flex=1 min-width=0 class=b1 testId="find-input"
             text findLabel(hit, hitIds.length) class=c1 font-weight=700 color="push.t3" testId="find-label"
-          row height=44 border-radius=999 backgroundMaterial="glass" box-shadow="push.shadow.glass" align-items="center"
+          row height=44 border-radius=999 backgroundMaterial="glass" align-items="center"
             button press=olderHit aria-label="이전 결과" testId="find-older" width=44 height=44
               svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
                 path d="M6 15l6-6 6 6" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
             button press=newerHit aria-label="다음 결과" testId="find-newer" width=44 height=44
               svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
                 path d="M6 9l6 6 6-6" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
-          button press=closeFind aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
+          button press=closeFind aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 backgroundMaterial="glass"
             image "symbol:close"
       else
         row align-items="center" gap=8 padding="0 16px" min-height=44 testId="chat-header"
-          button press=back aria-label="뒤로" testId="chat-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" display="flex" align-items="center" justify-content="center"
+          button press=back aria-label="뒤로" testId="chat-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
             image "symbol:back" font-size=20 font-weight=600
           row flex=1 min-width=0 justify-content="center"
-            button appearance="none" press=open(path("botProfile", botId)) aria-label=`${head.profileLabel}${lampSaid(light)}` testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" box-sizing="border-box" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" color="push.t1"
-              column position="relative" width=32 height=32 flex-shrink=0
-                Mascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=false, delay=0)
-                HeaderLamp(light=light)
-              text head.name class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="chat-title"
-          button popovertarget="chat-menu" aria-label="더 보기" testId="chat-more" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
+            row height=44 max-width=210 min-width=0 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
+              button appearance="none" press=open(path("botProfile", botId)) aria-label=`${head.profileLabel}${lampSaid(light)}` testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=8 height=44 max-width=210 padding="0 14px 0 6px" box-sizing="border-box" border-radius=22 color="push.t1"
+                column position="relative" width=32 height=32 flex-shrink=0
+                  Mascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=false, delay=0)
+                  HeaderLamp(light=light)
+                text head.name class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="chat-title"
+          button popovertarget="chat-menu" aria-label="더 보기" testId="chat-more" width=44 height=44 border-radius=22 backgroundMaterial="glass"
             image "symbol:ellipsis" font-size=22 font-weight=600
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
@@ -459,7 +460,7 @@ component ChatScreen
                 ChatRowView(r=r, current=(r.id == older.focusId and finding), answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4
-              button press=toEnd pointer-events="auto" display="flex" flex-direction="row" align-items="center" gap=6 height=40 padding="0 16px" box-sizing="border-box" border-radius=999 border="1px solid push.line" backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="chat-new-pill"
+              button press=toEnd pointer-events="auto" display="flex" flex-direction="row" align-items="center" gap=6 height=40 padding="0 16px" box-sizing="border-box" border-radius=999 backgroundMaterial="glass" testId="chat-new-pill"
                 svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
                   path d="M12 5v14M5.5 12.5 12 19l6.5-6.5" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
                 text `새 메시지 ${unseen}개` font-size=14 line-height="18px" font-weight=600 color="push.t1" testId="chat-new-pill-text"
