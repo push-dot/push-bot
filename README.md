@@ -36,7 +36,18 @@ bun run xtask exact ios --run
 ```text
 src/app/            흐름 실행과 공용 상태 처리
 src/screens/        탭별 라우트와 화면 연결
-src/features/       화면·요청·규칙: a2ui applications auth billing bots chat files materials my projects terms
+src/features/
+  a2ui/             A2UI 카드 렌더링과 편집
+  applications/     지원 목록과 단계
+  auth/             로그인, 약관, 입장, 푸시
+  billing/          App Store 결제와 영수증 검증
+  bots/             Bot 목록, 만들기, 프로필
+  chat/             채팅, 스트림, 빠른 시작 시트
+  files/            서류 업로드와 다운로드
+  materials/        자료함과 서류 관리
+  my/               마이, 프로필, 설정, 결제 화면
+  projects/         프로젝트 목록, 상태와 진행률
+  terms/            약관 본문 파싱과 동의 막대
 src/shared/         공용 컴포넌트와 API, 인프라
 src/theme/          디자인 토큰과 앱 테마
 src/tests/          Exact 런타임까지 도는 통합 테스트
