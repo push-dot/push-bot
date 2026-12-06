@@ -15,7 +15,7 @@ App Store Connect "앱 개인정보 보호" 칸에 옮겨 적을 초안이에요
 | 식별자 > 사용자 ID | 계정 ID | 모든 API 요청의 계정 식별 (`users`) | 예 | 앱 기능, 계정 관리 |
 | 사용자 콘텐츠 > 기타 사용자 콘텐츠 | Bot 대화 내용 | 채팅 (`conversations`, `messages`, `chat_events`) | 예 | 앱 기능 |
 | 사용자 콘텐츠 > 기타 사용자 콘텐츠 | 업로드한 서류, 첨부 파일(Apple 범주에 "파일"이 없어 기타로 적어요) | 자료함, 첨부 (`documents`, `conversation_attachments`, `material_bin`) | 예 | 앱 기능 |
-| 사용자 콘텐츠 > 기타 사용자 콘텐츠 | 저장한 링크, Bot 기억, 예약 | 자료함 링크, 나 > 기억, Bot 예약 (`me/links`, `user_memories`, `bot_schedules`) | 예 | 앱 기능 |
+| 사용자 콘텐츠 > 기타 사용자 콘텐츠 | 저장한 링크, Bot 기억 | 자료함 링크, 나 > 기억 (`me/links`, `user_memories`) | 예 | 앱 기능 |
 | 사용 데이터 > 상호작용 | 사용량(크레딧, AI 사용량) | 나 > 사용량 (`ai_usage`) | 예 | 앱 기능, 요금 계산 |
 | 구매 | 구매 기록 | 플랜 구독과 크레딧 구매. 앱이 App Store 거래(signedTransaction)를 `POST billing/iap/verify` 로 보내고 서버가 `iap_subscriptions` 에 남겨요 | 예 | 앱 기능 |
 | 식별자 > 기기 ID | 푸시 토큰 | 알림 권한을 허용하면 Expo 푸시 서비스에서 받은 토큰을 서버에 등록해요 (`user_devices`, `POST me/devices`). 로그아웃하면 지워요 | 예 | 알림 발송 |
