@@ -49,7 +49,7 @@ component MyInviteScreen
       else
         column padding="16px 20px 0 20px" gap=4 display="flex" flex-direction="column"
           text invites.leftText class=b1 font-weight=700 testId="invite-left"
-          text "링크는 한 번만 쓸 수 있어요. 받은 사람이 앱에서 열면 입장해요." color="push.t3" class=c1
+          text "링크 하나로 2명까지 초대할 수 있어요. 받은 사람이 앱에서 열면 입장해요." color="push.t3" class=c1
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyButton(label="초대 링크 만들기", kind="primary", disabled=(invites.left == 0 or pending(made)), press=make, testId="invite-make")
         if reason != ""
