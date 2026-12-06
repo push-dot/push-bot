@@ -1,7 +1,6 @@
 use MyCheckout, MyPlan, MyUsage, PurchaseRecovery from "./components/billing.contract"
 use MyDeleteScreen from "./components/delete.contract"
 use MyHome from "./components/home.contract"
-use MyInviteScreen from "./components/invite.contract"
 use MyInviteSheet from "./components/invite_sheet.contract"
 use MyLegalScreen from "./components/legal.contract"
 use MyMemoriesScreen from "./components/memories.contract"

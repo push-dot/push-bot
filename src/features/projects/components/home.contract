@@ -1,9 +1,7 @@
-use h1, b1, b2 from "../../../theme/tokens.contract"
-use keepWords from "../../../shared/components/text.contract"
+use EmptyState from "../../../shared/components/empty_state.contract"
 
 component ProjectsHome
+  action noop
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" testId="projects-empty"
-        text "진행 중인 프로젝트가 없어요" class=b1 color="push.t2" text-align="center"
-        text keepWords("프로젝트를 시작하면 진행 상황을 여기에서 볼 수 있어요.") class=b2 color="push.t3" text-align="center"
+      EmptyState(areaId="projects-empty-area", testId="projects-empty", title="진행 중인 프로젝트가 없어요", body="프로젝트를 시작하면 진행 상황이 여기에 보여요.", actionLabel="", actionTestId="projects-empty-action", act=noop)

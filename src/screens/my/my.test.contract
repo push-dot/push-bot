@@ -1,7 +1,7 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "이번 달 사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
-answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200크레딧", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "price": "₩149,000 / 1개월", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"]}, {"key": "PRO", "price": "₩44,000 / 1개월", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금"}, {"id": "m2", "text": "스타트업 선호", "ago": "어제"}]}
 answer source meEditMemory with {"ok": true, "error": ""}
@@ -34,7 +34,7 @@ test "the 마이 tab shows the profile summary, plan and usage"
   expect text "my-role" == "백엔드 개발자"
   expect text "my-tenure" == "3년차"
   expect text "my-memories" == "기억2개"
-  expect tree has "my-invite"
+  expect tree has "my-invite-button"
   expect tree has "my-settings"
 
 test "usage shows the percent, the bar and the per-Bot split"
@@ -45,8 +45,31 @@ test "usage shows the percent, the bar and the per-Bot split"
   clock data
   expect text "title-my-usage" == "사용량"
   expect text "usage-percent" == "42%"
-  expect text "usage-bot-0" == "이력서 Bot30%"
+  expect text "usage-amount" == "630 / 1,500크레딧"
+  expect text "usage-bot-0" == "이력서 Bot200크레딧 · 30%"
   expect text "usage-refill" == "12월 5일에 다시 채워져요."
+
+test "usage: no plan credits shows an empty state, not a broken card"
+  answer source meBilling with {"plan": "", "hasUsage": false, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "이번 달", "refill": "", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect tree has "usage-empty"
+  expect tree missing "usage-percent"
+  expect tree has "usage-credits"
+
+test "usage: zero spent still shows 0 and the full allowance"
+  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "0 / 1,500크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-percent" == "0%"
+  expect text "usage-amount" == "0 / 1,500크레딧"
+  expect tree missing "usage-bot-0"
 
 test "the plan page marks the current plan and offers ULTRA"
   tap "tab-my"
@@ -116,27 +139,6 @@ test "an empty memory list says so"
   clock settle
   clock data
   expect text "memories-empty" == "아직 기억한 내용이 없어요"
-
-test "invite: the count shows and a link can be made"
-  tap "tab-my"
-  clock data
-  tap "my-invite"
-  clock settle
-  clock data
-  expect text "invite-left" == "남은 초대 2개"
-  expect enabled "invite-make"
-  tap "invite-make"
-  clock data
-
-test "invite: no invites left disables the button"
-  answer source meInvites with {"loaded": true, "admitted": true, "left": 0, "leftText": "남은 초대 0개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
-  tap "tab-my"
-  clock data
-  tap "my-invite"
-  clock settle
-  clock data
-  expect disabled "invite-make"
-  expect tree has "invite-share-0"
 
 test "invite: the header 초대 opens a sheet with the reusable link"
   answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
@@ -321,7 +323,7 @@ test "usage: a failed read says so and retries"
   clock settle
   clock data
   expect tree has "usage-failed"
-  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200크레딧", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   clock data
   expect text "usage-percent" == "42%"
 

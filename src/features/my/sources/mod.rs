@@ -160,7 +160,7 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
         tenure: tenure_text(profile.as_ref().and_then(tenure)),
         plan: billing
             .as_ref()
-            .map(|b| b.billing.plan.map_or("FREE", |p| p.as_str()).to_string())
+            .map(|b| b.billing.plan.map_or("", |p| p.as_str()).to_string())
             .unwrap_or_default(),
         usage: if percent < 0.0 { String::new() } else { usage_line_text(percent) },
         tone_key: settings.as_ref().and_then(|s| opt_text(s, "defaultTone")).unwrap_or_else(|| "as_is".into()),

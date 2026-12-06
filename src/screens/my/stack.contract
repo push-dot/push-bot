@@ -1,7 +1,7 @@
-use MyHome, MyMemoriesScreen, MyProfileScreen, MyProfileEdit, MyInviteScreen, MyInviteSheet, MySettingsScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
+use MyHome, MyMemoriesScreen, MyProfileScreen, MyProfileEdit, MyInviteSheet, MySettingsScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
 
-fn ownsMy(route: string): bool = ["my", "profileSection", "plan", "usage", "memory", "settings", "inviteSend", "inviteLink", "deleteAccount", "terms"].includes(route)
+fn ownsMy(route: string): bool = ["my", "profileSection", "plan", "usage", "memory", "settings", "inviteLink", "deleteAccount", "terms"].includes(route)
 fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
 fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
 fn myGrabber(route: string): string = isMySheet(route) ? "visible" : "auto"
@@ -29,8 +29,6 @@ component MyScreens
         MyProfileScreen(back=back)
       else if route == "profileSection"
         MyProfileEdit(section=section, back=back)
-      else if route == "inviteSend"
-        MyInviteScreen(back=back)
       else if route == "inviteLink"
         MyInviteSheet(back=back)
       else if route == "settings"
