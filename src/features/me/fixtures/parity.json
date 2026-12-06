@@ -1479,6 +1479,7 @@
         ],
         "marketing": false,
         "reference": true,
+        "conversationMemory": false,
         "readFiles": true,
         "localeKey": "en",
         "localeLabel": "English",
@@ -1561,6 +1562,286 @@
       {
         "ok": false,
         "error": "잠시 뒤에 다시 시도해 주세요."
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
+  },
+  {
+    "name": "conversation-memory",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/settings",
+        "status": 200,
+        "body": {
+          "data": {
+            "notifyDeadline": true,
+            "notifyOffer": false,
+            "notifyComment": true,
+            "notifyAiDone": true,
+            "notifyApplicationStage": false,
+            "defaultTone": "friendly",
+            "aiAccessMode": "AUTO",
+            "allowAiReadMyFiles": true,
+            "profilePublic": true,
+            "locale": "en"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "referenceData": true,
+            "updatedAt": null,
+            "terms": {
+              "version": "1.0",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": false,
+              "marketingAt": null
+            },
+            "conversationMemory": {
+              "enabled": true,
+              "version": "1.0",
+              "at": "2026-12-06T10:00:00Z"
+            }
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "status": 200,
+        "body": {
+          "data": {
+            "userId": "U1",
+            "displayName": "김푸시",
+            "avatarUrl": null,
+            "headline": "백엔드 개발자",
+            "tenureYears": 3,
+            "intro": "안녕하세요",
+            "careers": [
+              {
+                "company": "푸시",
+                "role": "개발자",
+                "startedOn": "2020-03-01",
+                "endedOn": null,
+                "description": ""
+              },
+              {
+                "company": "이전",
+                "role": "인턴",
+                "startedOn": "2019-01-01",
+                "endedOn": "2019-12-01",
+                "description": "배움"
+              }
+            ],
+            "skills": ["Go", "Rust"]
+          }
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/me/consents",
+        "status": 200,
+        "body": {
+          "data": {
+            "referenceData": true,
+            "updatedAt": null,
+            "terms": {
+              "version": "1.0",
+              "age14At": "x",
+              "serviceTermsAt": "x",
+              "privacyAt": "x",
+              "marketing": false,
+              "marketingAt": null
+            },
+            "conversationMemory": {
+              "enabled": false,
+              "version": "1.0",
+              "at": "2026-12-06T10:01:00Z"
+            }
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/me/conversation-memories",
+        "status": 204,
+        "body": null
+      }
+    ],
+    "calls": [
+      {
+        "source": "meSettings",
+        "args": []
+      },
+      {
+        "source": "meSetConversationMemory",
+        "args": [false]
+      },
+      {
+        "source": "meClearConversationMemories",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/settings",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/profile",
+        "authorization": "Bearer t",
+        "body": null
+      },
+      {
+        "method": "PUT",
+        "path": "/me/consents",
+        "authorization": "Bearer t",
+        "body": {
+          "conversationMemory": false
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/me/conversation-memories",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "loaded": true,
+        "name": "김푸시",
+        "initial": "김",
+        "profilePublic": true,
+        "notifications": [
+          {
+            "key": "notifyDeadline",
+            "label": "마감 임박 공고",
+            "sub": "북마크한 공고 마감 3일 전",
+            "on": true
+          },
+          {
+            "key": "notifyOffer",
+            "label": "제안 받음",
+            "sub": "",
+            "on": false
+          },
+          {
+            "key": "notifyComment",
+            "label": "댓글과 답글",
+            "sub": "",
+            "on": true
+          },
+          {
+            "key": "notifyAiDone",
+            "label": "Bot 작업 완료",
+            "sub": "앱을 닫아도 끝나면 알려 드려요",
+            "on": true
+          },
+          {
+            "key": "notifyApplicationStage",
+            "label": "지원 상태 변경",
+            "sub": "",
+            "on": false
+          }
+        ],
+        "marketing": false,
+        "reference": true,
+        "conversationMemory": true,
+        "readFiles": true,
+        "localeKey": "en",
+        "localeLabel": "English",
+        "localeOptions": [
+          {
+            "key": "ko",
+            "label": "한국어"
+          },
+          {
+            "key": "en",
+            "label": "English"
+          }
+        ],
+        "themeOptions": [
+          {
+            "key": "light",
+            "label": "라이트"
+          },
+          {
+            "key": "dark",
+            "label": "다크"
+          },
+          {
+            "key": "system",
+            "label": "시스템"
+          }
+        ],
+        "toneKey": "friendly",
+        "toneLabel": "말투 친근한",
+        "toneOptions": [
+          {
+            "key": "as_is",
+            "label": "그대로"
+          },
+          {
+            "key": "professional",
+            "label": "전문적인"
+          },
+          {
+            "key": "confident",
+            "label": "자신감 있는"
+          },
+          {
+            "key": "concise",
+            "label": "간결한"
+          },
+          {
+            "key": "technical",
+            "label": "기술 중심"
+          },
+          {
+            "key": "friendly",
+            "label": "친근한"
+          }
+        ],
+        "supportUrl": "mailto:support@push.devcyjoon.tech",
+        "business": [
+          "상호 데브씨와이준",
+          "대표자 채영준",
+          "사업자등록번호 488-29-02010",
+          "통신판매업 신고번호 제2026-서울강서-3512호",
+          "주소 서울특별시 강서구 초록마을로 9-8 401호",
+          "대표전화 010-5913-6475",
+          "이메일 support@push.devcyjoon.tech"
+        ]
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": ""
       }
     ],
     "secretsAfter": {

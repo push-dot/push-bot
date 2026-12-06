@@ -7,10 +7,12 @@ answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "�
 answer source meEditMemory with {"ok": true, "error": ""}
 answer source meRemoveMemory with {"ok": true, "error": ""}
 answer source meClearMemories with {"ok": true, "error": ""}
+answer source meClearConversationMemories with {"ok": true, "error": ""}
 answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
 answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
-answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
 answer source meSetReference with {"ok": true, "error": ""}
+answer source meSetConversationMemory with {"ok": true, "error": ""}
 answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
 answer source meSetNotify with {"ok": true, "error": ""}
 answer source meLogout with {"ok": true, "error": ""}
@@ -76,6 +78,33 @@ test "a memory is opened, fixed and saved; clearing all asks first"
   clock settle
   tap "memories-clear-confirm"
   clock data
+
+test "conversation memory is cleared from the memory screen after a confirm"
+  tap "tab-me"
+  clock data
+  tap "me-memories"
+  clock settle
+  clock data
+  expect tree has "conversation-memory-intro"
+  tap "conversation-memory-clear"
+  expect tree has "conversation-memory-clear-confirm"
+  clock settle
+  tap "conversation-memory-clear-confirm"
+  clock data
+  expect text "toast" == "대화 기억을 지웠어요"
+
+test "a refused conversation memory clear says so"
+  answer source meClearConversationMemories with {"ok": false, "error": "대화 기억을 지우지 못했어요"}
+  tap "tab-me"
+  clock data
+  tap "me-memories"
+  clock settle
+  clock data
+  tap "conversation-memory-clear"
+  clock settle
+  tap "conversation-memory-clear-confirm"
+  clock data
+  expect text "toast" == "대화 기억을 지우지 못했어요"
 
 test "an empty memory list says so"
   answer source meMemories with {"loaded": true, "items": []}
@@ -365,13 +394,35 @@ test "settings: a refused reference switch says so in a toast"
   clock data
   expect text "toast" == "동의를 바꾸지 못했어요"
 
+test "settings: the conversation memory switch is off by default and turns on"
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  expect tree has "settings-memory-note"
+  type "settings-conversation-memory" "true"
+  clock data
+  expect tree missing "toast"
+
+test "settings: a refused conversation memory switch says so in a toast"
+  answer source meSetConversationMemory with {"ok": false, "error": "동의를 바꾸지 못했어요"}
+  tap "tab-me"
+  clock data
+  tap "me-settings"
+  clock settle
+  clock data
+  type "settings-conversation-memory" "true"
+  clock data
+  expect text "toast" == "동의를 바꾸지 못했어요"
+
 test "settings: picking a language writes it and the row shows the saved one"
   tap "tab-me"
   clock data
   tap "me-settings"
   clock settle
   clock data
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
   tap "settings-locale"
   tap "settings-locale-en"
   clock data
@@ -474,7 +525,7 @@ test "settings: the account row names the person and opens the basic profile for
   expect text "title-me-profile-edit" == "기본 정보"
 
 test "settings: without a name the account row is left out instead of showing an empty name"
-  answer source meSettings with {"loaded": true, "name": "", "initial": "", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
+  answer source meSettings with {"loaded": true, "name": "", "initial": "", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
   tap "tab-me"
   clock data
   tap "me-settings"
@@ -549,7 +600,7 @@ test "delete: a code that failed the delete can be asked for again, and the fiel
   expect tree missing "delete-error"
 
 test "settings: 내 자료 읽기 허용 is not a notification and never asks for the notification permission"
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "readFiles": false, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": false, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
   answer source pushPermissionState with {"available": true, "state": "prompt"}
   answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
   tap "tab-me"
