@@ -53,7 +53,6 @@ src/theme/          디자인 토큰과 앱 테마
 src/tests/          Exact 런타임까지 도는 통합 테스트
 assets/             앱 아이콘과 글꼴 파일
 strings/            권한 문구 영어·한국어 JSON
-.xtask/             Exact 고정과 린트 도구
 ```
 
 계층은 뷰, 소스 답, 순수 규칙, I/O로 나뉘어요.
