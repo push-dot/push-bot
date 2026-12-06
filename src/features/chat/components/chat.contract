@@ -1,6 +1,7 @@
 use h2, h3, b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
 use Mascot, BlinkingMascot from "../../../shared/components/mascot.contract"
 use ChatRow, ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, ChatMotion, MentionAt from "./shapes.contract"
+use ChatConversationHeader from "./header.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
@@ -301,6 +302,11 @@ component ChatScreen
     finding = false
     query = ""
     hit = 0
+  action closeHeader
+    if finding
+      closeFind()
+    else
+      back()
   action editFind(v: string)
     query = v
     hit = 0
@@ -400,21 +406,7 @@ component ChatScreen
     open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
-      if finding
-        row align-items="center" gap=8 padding="8px 16px" min-height=60 testId="find-bar"
-          row flex=1 min-width=0 height=44 align-items="center" gap=8 padding="0 14px" border-radius=999 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-            image "symbol:search" color="push.t1" aria-hidden=true
-            input id="find" type="search" value=query input=editFind placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" border="none" background-color="transparent" flex=1 min-width=0 class=b1 testId="find-input"
-            text findLabel(hit, hitIds.length) class=c1 font-weight=700 color="push.t3" testId="find-label"
-          row height=44 border-radius=999 backgroundMaterial="glass" align-items="center"
-            button press=olderHit aria-label="이전 결과" testId="find-older" width=44 height=44
-              svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
-                path d="M6 15l6-6 6 6" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
-            button press=newerHit aria-label="다음 결과" testId="find-newer" width=44 height=44
-              svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
-                path d="M6 9l6 6 6-6" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
-          button press=closeFind aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 backgroundMaterial="glass"
-            image "symbol:close"
+      ChatConversationHeader(botId=botId, head=head, back=back, open=open, finding=finding, query=query, label=findLabel(hit, hitIds.length), editFind=editFind, olderHit=olderHit, newerHit=newerHit, close=closeHeader)
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
