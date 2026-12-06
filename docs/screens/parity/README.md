@@ -154,7 +154,7 @@ fo-mobile 은 저장소 코드를 읽기만 했고, 캡처 중 `git status` 가 
 | 채팅 스트리밍 중, 승인 카드, 첨부 결과(서류 검토·파일) | 모델 답이 없어요. fo-mobile 은 mock 이 줄 대본(`src/mock/bot-scripts`)으로 보여 줘요. push-bot 쪽은 `docs/screens/chat*`, `a2ui-*` 의 웹 캡처가 있어요. `light-chat-card`·`dark-chat-card` 는 fo-mobile 만 있어요 |
 | 채팅 대화 기록 | 넣은 `messages` 행은 Bot 홈의 마지막 줄에는 나오지만 채팅 화면 transcript 로는 읽히지 않아 대화가 비어 있어요. Bot 홈의 상태 배지는 실행 상태가 있어야 해서 못 맞췄어요 |
 | 사용량 64%, PRO 플랜 | 결제·사용량 기록을 넣지 않았어요 |
-| 예약한 일 시트, 허용 사이트 시트 | fo 라이트 캡처가 렌더 지연으로 어긋나 비교 쌍을 못 만들었고(`dark-bot-schedules` 는 fo 만 있어요), push-bot 은 찍지 못했어요 |
+| 허용 사이트 시트 | fo 라이트 캡처가 렌더 지연으로 어긋나 비교 쌍을 못 만들었어요. push-bot 은 찍지 못했어요 |
 | 로그인 다크(push-bot), 약관 라이트(fo-mobile) | 로그아웃 상태를 다시 만들지 못했어요 |
 
 ### fo-mobile 코드·토큰 대조

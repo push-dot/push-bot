@@ -225,7 +225,7 @@ fn every_post_but_a_stream_carries_a_new_idempotency_key_and_other_verbs_carry_n
         (Method::Post, "bots/b1/messages/stream"),
         (Method::Get, "bots"),
         (Method::Patch, "bots/b1"),
-        (Method::Put, "bots/b1/schedule"),
+        (Method::Put, "me/consents"),
         (Method::Delete, "bots/b1"),
     ];
     let keyed: Vec<Option<String>> = calls

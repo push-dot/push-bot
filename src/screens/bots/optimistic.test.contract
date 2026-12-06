@@ -122,7 +122,6 @@ test "a refused profile switch says why in a toast"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null, "posting": {"id": "p1", "title": "서버 개발자", "deadline": "2026-12-25", "closed": false}, "fit": null, "allowedSites": [{"id": "s1", "host": "toss.im", "allowedAt": "2026-12-02T00:00:00Z", "kind": "posting"}, {"id": "s2", "host": "toss.im/careers", "allowedAt": "2026-12-02T00:00:00Z", "kind": "company"}]}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": [{"id": "sc1", "botId": "b1", "prompt": "새 공고 3개 찾아 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}]}
   clock data
   tap "bot-b1" contextmenu
   clock settle
@@ -140,7 +139,6 @@ test "a refused color keeps the sheet and says why; an applied one closes it"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null, "posting": {"id": "p1", "title": "서버 개발자", "deadline": "2026-12-25", "closed": false}, "fit": null, "allowedSites": [{"id": "s1", "host": "toss.im", "allowedAt": "2026-12-02T00:00:00Z", "kind": "posting"}, {"id": "s2", "host": "toss.im/careers", "allowedAt": "2026-12-02T00:00:00Z", "kind": "company"}]}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": [{"id": "sc1", "botId": "b1", "prompt": "새 공고 3개 찾아 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}]}
   clock data
   tap "bot-b1" contextmenu
   clock settle
@@ -167,7 +165,6 @@ test "a revoked site is gone once the server has it, and a refusal brings it bac
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null, "posting": {"id": "p1", "title": "서버 개발자", "deadline": "2026-12-25", "closed": false}, "fit": null, "allowedSites": [{"id": "s1", "host": "toss.im", "allowedAt": "2026-12-02T00:00:00Z", "kind": "posting"}, {"id": "s2", "host": "toss.im/careers", "allowedAt": "2026-12-02T00:00:00Z", "kind": "company"}]}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": [{"id": "sc1", "botId": "b1", "prompt": "새 공고 3개 찾아 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}]}
   clock data
   tap "bot-b1" contextmenu
   clock settle
@@ -192,40 +189,6 @@ test "a revoked site is gone once the server has it, and a refusal brings it bac
   clock settle
   expect tree has "site-s2"
   expect text "toast" == "처리하지 못했어요"
-
-test "a deleted schedule is gone once the server has it, and a refusal puts it back and says why"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" with 200 {"data": [{"id": "push", "kind": "push", "displayName": "Push Bot", "companyName": "토스", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}, {"id": "b2", "kind": "company", "displayName": "당근", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null}]}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "violet", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": {"preview": "서류 마감이 내일이에요", "at": "2026-12-03T00:00:00Z", "fromBot": true}, "unread": false, "activity": null, "outcome": null, "posting": {"id": "p1", "title": "서버 개발자", "deadline": "2026-12-25", "closed": false}, "fit": null, "allowedSites": [{"id": "s1", "host": "toss.im", "allowedAt": "2026-12-02T00:00:00Z", "kind": "posting"}, {"id": "s2", "host": "toss.im/careers", "allowedAt": "2026-12-02T00:00:00Z", "kind": "company"}]}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": [{"id": "sc1", "botId": "b1", "prompt": "새 공고 3개 찾아 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}, {"id": "sc2", "botId": "b1", "prompt": "지원 현황 정리해 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}]}
-  clock data
-  tap "bot-b1" contextmenu
-  clock settle
-  tap "menu-profile"
-  clock settle
-  clock data
-  tap "row-schedules"
-  clock settle
-  expect tree has "schedule-sc2"
-  clock +400
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules/sc2" with 200 {"data": {}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": [{"id": "sc1", "botId": "b1", "prompt": "새 공고 3개 찾아 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}]}
-  tap "schedule-delete-sc2"
-  clock settle
-  expect tree missing "schedule-sc2"
-  expect tree has "schedule-sc1"
-  clock data
-  clock settle
-  expect tree missing "schedule-sc2"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules" with 200 {"data": [{"id": "sc1", "botId": "b1", "prompt": "새 공고 3개 찾아 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}, {"id": "sc2", "botId": "b1", "prompt": "지원 현황 정리해 줘", "cadence": "DAILY", "hour": 9, "weekday": null, "enabled": true, "nextRunAt": "2026-12-04T00:00:00Z", "lastRunAt": null, "lastError": null}]}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/schedules/sc1" with 500 {"error": {"code": "INTERNAL", "message": "x"}}
-  clock data
-  tap "schedule-delete-sc1"
-  clock data
-  clock settle
-  expect tree has "schedule-sc1"
-  expect text "toast" == "삭제하지 못했어요. 잠시 뒤에 다시 해 주세요."
 
 test "a write whose re-read fails keeps the list and the write, as fo-mobile does"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

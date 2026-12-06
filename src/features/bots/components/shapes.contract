@@ -99,18 +99,6 @@ shape ProfileData
   swatches: SwatchView[]
   companies: string[]
 
-shape ScheduleView
-  id: string
-  prompt: string
-  timing: string
-  error: string
-  enabled: bool
-
-shape SchedulesData
-  loaded: bool
-  failed: bool
-  rows: ScheduleView[]
-
 shape PostingRowView
   postingId: string
   company: string

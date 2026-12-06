@@ -263,7 +263,7 @@ test "settings: 약관 및 정책 is one screen with a tab for each document"
   clock settle
   clock data
   expect text "title-my-legal" == "약관 및 정책"
-  expect text "terms-effective" == "시행일 2026년 11월 9일 · 버전 1.0"
+  expect text "terms-effective" == "시행일 공개한 날 · 버전 1.1"
   expect tree missing "terms-agree"
   expect text "terms-article-0" == "제1조 (목적)"
   tap "legal-tab-privacyPolicy"

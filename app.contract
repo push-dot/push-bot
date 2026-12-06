@@ -43,7 +43,6 @@ routes nav
     newBotConsent "/new-bot/:postingId/:color/consent"
     botColor "/bots/:botId/color"
     botAllowed "/bots/:botId/allowed"
-    botSchedules "/bots/:botId/schedules"
     botProfile "/bots/:botId/profile"
     companies "/companies"
     chat "/bots/:botId"

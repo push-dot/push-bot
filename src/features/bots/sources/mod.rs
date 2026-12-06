@@ -8,22 +8,21 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::api::{
-    allow_read_files, delete_bot, delete_schedule, delete_site_grant, get_bot, get_bots, get_notice, get_schedules, patch_bot, patch_schedule_enabled,
-    post_bot, post_bot_read, post_link_preview, post_schedule, put_reference_consent, search_bots, search_postings,
+    allow_read_files, delete_bot, delete_site_grant, get_bot, get_bots, get_notice, patch_bot, post_bot, post_bot_read, post_link_preview, put_reference_consent,
+    search_bots, search_postings,
 };
 use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
-use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS, SCHEDULE};
+use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS};
 use crate::features::bots::visible_notice;
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
 use crate::features::bots::{bot_reply_of, ok_bot_reply, BotReply};
 use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, Bot, BotRow};
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
 use crate::features::bots::{palette_of, Palette};
-use crate::features::bots::{schedule_body, schedule_row, schedule_save_error, ScheduleDraft};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{self, list};
 use crate::shared::api::contract::{BotColor, BotKind};
@@ -34,7 +33,7 @@ use crate::shared::utils::links::posting_links;
 use crate::shared::utils::text::{js_trim, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
-pub const SOURCES: [&str; 20] = [
+pub const SOURCES: [&str; 16] = [
     "bots",
     "botSwatches",
     "botSearch",
@@ -42,7 +41,6 @@ pub const SOURCES: [&str; 20] = [
     "markBotRead",
     "deleteBot",
     "botProfile",
-    "botSchedules",
     "botLimitTitles",
     "newSearch",
     "createBot",
@@ -50,9 +48,6 @@ pub const SOURCES: [&str; 20] = [
     "newBotOpened",
     "takeCreateOutcome",
     "revokeSite",
-    "createSchedule",
-    "setScheduleEnabled",
-    "deleteSchedule",
     "currentNotice",
     "dismissNotice",
 ];
@@ -281,7 +276,7 @@ fn paint(p: Palette) -> (String, String, String) {
     (p.body.into(), p.fold_dark.into(), p.fold_light.into())
 }
 
-fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: Option<Fetched>) -> Result<Value, ApiFailure> {
+fn profile_data(app: &App, id: &str, detail: Fetched, home: Option<Fetched>) -> Result<Value, ApiFailure> {
     let failed = |failed: bool| shapes::ProfileData { failed, ..Default::default() }.to_value();
     let detail = match detail {
         Ok(detail) => detail.unwrap_or_default(),
@@ -294,11 +289,6 @@ fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: 
         .and_then(|h| h.ok().flatten())
         .map(|e| company_names(&bots_of(app, e.get("data"))))
         .unwrap_or_default();
-    let schedules = schedules
-        .ok()
-        .flatten()
-        .filter(|s| !s.is_null())
-        .map(|s| list(Some(&s), read::schedule).len() as f64);
     let bot = &profile.bot;
     let posting = profile.posting.as_ref();
     let groups = profile_groups(&ProfileGroupsInput {
@@ -309,7 +299,6 @@ fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: 
         material_count: profile.material_count,
         company_count: companies.len() as f64,
         allowed_count: profile.allowed_sites.as_ref().map_or(0.0, |s| s.len() as f64),
-        schedule_count: schedules,
     });
     let links = posting.map(|p| posting_links(&p.id));
     let (body, fold_dark, fold_light) = paint(palette_of(bot.color));
@@ -360,33 +349,6 @@ fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: 
         companies,
     }
     .to_value())
-}
-
-fn schedules_data(got: Fetched) -> Result<Value, ApiFailure> {
-    match got {
-        Ok(rows) if !listed(rows.as_ref()) => Ok(shapes::SchedulesData {
-            failed: true,
-            ..Default::default()
-        }
-        .to_value()),
-        Ok(rows) => Ok(shapes::SchedulesData {
-            loaded: true,
-            failed: false,
-            rows: list(rows.as_ref(), read::schedule)
-                .iter()
-                .map(schedule_row)
-                .map(|r| shapes::ScheduleView {
-                    id: r.id,
-                    prompt: r.prompt,
-                    timing: r.timing,
-                    error: r.error,
-                    enabled: r.enabled,
-                })
-                .collect(),
-        }
-        .to_value()),
-        Err(failure) => rethrown(failure).map(|failed| shapes::SchedulesData { failed, ..Default::default() }.to_value()),
-    }
 }
 
 fn posting_view(row: PostingRow) -> shapes::PostingRowView {
@@ -571,16 +533,15 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             if id.is_empty() {
                 return now_value(shapes::ProfileData::default().to_value());
             }
-            let mut fetches = vec![get_bot(&id).or_stop(), get_schedules(&id)];
+            let mut fetches = vec![get_bot(&id).or_stop()];
             if id == "push" {
                 fetches.push(get_bots().whole());
             }
             flow(
                 Steps::new(fetches, move |app, store, _, mut got| {
                     let _ = app.time_zone(store);
-                    let home = (got.len() > 2).then(|| got.remove(2));
-                    let schedules = if got.len() > 1 { got.remove(1) } else { Ok(None) };
-                    profile_data(app, &id, got.remove(0), schedules, home)
+                    let home = (got.len() > 1).then(|| got.remove(1));
+                    profile_data(app, &id, got.remove(0), home)
                 })
                 .parallel(),
             )
@@ -609,12 +570,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 })
                 .parallel(),
             )
-        }
-        "botSchedules" => {
-            if id.is_empty() {
-                return now_value(shapes::SchedulesData::default().to_value());
-            }
-            flow(Steps::new(vec![get_schedules(&id)], |_, _, _, mut got| schedules_data(got.remove(0))))
         }
         "newSearch" => {
             let query = js_trim(&id).to_string();
@@ -656,11 +611,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "deleteBot" => flow(write(delete_bot(&id))),
         "markBotRead" => flow(write(post_bot_read(&id))),
         "revokeSite" => flow(write(delete_site_grant(&id, &text(args, 1)))),
-        "setScheduleEnabled" => {
-            let enabled = args.get(2).and_then(Value::as_bool).unwrap_or_default();
-            flow(write(patch_schedule_enabled(&id, &text(args, 1), enabled)))
-        }
-        "deleteSchedule" => flow(write(delete_schedule(&id, &text(args, 1)))),
         "currentNotice" => flow(Steps::new(vec![get_notice().whole()], |_, store, _, mut got| notice_data(store, got.remove(0)))),
         "dismissNotice" => {
             if !id.is_empty() {
@@ -703,31 +653,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 ..Default::default()
             });
             now_value(taken.to_value())
-        }
-        "createSchedule" => {
-            let draft = ScheduleDraft {
-                prompt: text(args, 1),
-                cadence: text(args, 2),
-                hour: number(args, 3),
-                weekday: number(args, 4),
-            };
-            let refused = |body: String| {
-                reply_value(BotReply {
-                    ok: false,
-                    code: SCHEDULE.into(),
-                    title: String::new(),
-                    body,
-                })
-            };
-            match schedule_body(&draft) {
-                None => now_value(refused(schedule_save_error(None))),
-                Some(body) => flow(Steps::new(vec![post_schedule(&id, body)], move |_, _, _, got| {
-                    Ok(match &got[0] {
-                        Ok(_) => reply_value(ok_bot_reply()),
-                        Err(failure) => refused(schedule_save_error(Some(failure))),
-                    })
-                })),
-            }
         }
         _ => None,
     }

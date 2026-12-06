@@ -20,9 +20,11 @@ fn secret_text(app: &mut App, store: &Store) -> String {
 }
 
 fn finish(app: &mut App, store: &mut Store, now: f64, got: Got, provider: Provider) -> Next {
-    let saved = data_of(got)
-        .and_then(|v| session_of(&v.unwrap_or_default(), now))
-        .map(|session| app.auth.sessions.save(store, &session));
+    let value = data_of(got).map(|v| v.unwrap_or_default());
+    if let Ok(v) = &value {
+        app.auth.profile_default_pending = v.get("created").and_then(Value::as_bool).unwrap_or(false);
+    }
+    let saved = value.and_then(|v| session_of(&v, now)).map(|session| app.auth.sessions.save(store, &session));
     match saved {
         Ok(Ok(())) => signed_in(true, String::new()),
         _ => signed_in(false, login_failed(provider)),

@@ -5,5 +5,4 @@ test "t"
   tap "qs-doc"
   tap "a"
   clock settle
-  tap "schedule-add"
   tap "a"

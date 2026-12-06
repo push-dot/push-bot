@@ -50,7 +50,7 @@ mod tests {
     #[test]
     fn every_shipped_table_has_the_same_cell_count_on_each_row() {
         let tables: Vec<_> = documents().iter().flat_map(|doc| doc.blocks.iter().filter_map(|b| table_of(b))).collect();
-        assert_eq!(tables.len(), 14);
+        assert_eq!(tables.len(), 15);
         for table in tables {
             assert!(table.rows.iter().all(|row| row.len() == table.header.len()));
         }

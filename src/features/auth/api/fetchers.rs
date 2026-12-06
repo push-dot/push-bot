@@ -45,6 +45,10 @@ pub fn allow_read_files() -> Next {
     api(Method::Patch, "me/settings", Some(json!({ "allowAiReadMyFiles": true })))
 }
 
+pub fn hide_new_profile() -> Next {
+    api(Method::Patch, "me/settings", Some(json!({ "profilePublic": false })))
+}
+
 pub fn get_bot_access() -> Next {
     api(Method::Get, "me/bot-access", None)
 }

@@ -44,7 +44,6 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 새 Bot 동의 | `/new-bot/:postingId/:color/consent` | 완료 | 제3자 AI 동의(#144) |
 | Bot 색상 | `/bots/:botId/color` | 완료 | |
 | 허용 사이트 | `/bots/:botId/allowed` | 완료 | iOS 재시도 테스트가 간헐 실패(아래 결함) |
-| 스케줄 | `/bots/:botId/schedules` | 완료 | |
 | Bot 프로필 | `/bots/:botId/profile` | 완료 | |
 | 회사 | `/companies` | 완료 | |
 | 채팅 | `/bots/:botId` | 완료 | 스트리밍, 첨부, 북마크. 검색창 키보드가 열려도 헤더와 목록은 그대로예요. iOS 3글자 스트리밍 결함(아래) |
@@ -90,7 +89,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 플랜 | `/my/plan` | 완료 | 결제 고지(#146), 샌드박스 구매 미검증 |
 | 사용량 | `/my/usage` | 완료 | 크레딧 구매 포함 |
 | 기억 | `/my/memory` | 완료 | 스위치와 전체 삭제(#148) |
-| 설정 | `/my/settings` | 완료 | 테마, 알림, 로그아웃 |
+| 설정 | `/my/settings` | 완료 | 테마, 알림, 프로필 공개(가입 계정은 기본 비공개), 로그아웃 |
 | 초대 | `/my/invite` | 완료 | |
 | 탈퇴 | `/my/delete` | 완료 | 실제 기기 확인 대기 |
 | 약관 | `/my/terms/:section` | 완료 | |

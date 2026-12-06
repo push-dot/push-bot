@@ -58,3 +58,39 @@ pub fn overlay(source: &str, answer: &Value, writes: &[Write<'_>]) -> Option<Ove
         keep: vec![],
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write<'a>(source: &'a str, args: &'a [Value], reply: Option<&'a Value>) -> Write<'a> {
+        Write {
+            id: 1,
+            mutation: "m",
+            source,
+            args,
+            reply,
+            answered: false,
+        }
+    }
+
+    fn shown(writes: &[Write<'_>]) -> shapes::MeSettings {
+        let answer = shapes::MeSettings {
+            loaded: true,
+            profile_public: true,
+            ..Default::default()
+        }
+        .to_value();
+        shapes::MeSettings::from_value(&overlay("meSettings", &answer, writes).unwrap().value).unwrap()
+    }
+
+    #[test]
+    fn a_profile_visibility_switch_shows_at_once_and_a_refused_write_leaves_the_server_value() {
+        let hidden = [Value::str("profilePublic"), Value::Bool(false)];
+        let ok = Value::Record(vec![Value::Bool(true)].into());
+        let no = Value::Record(vec![Value::Bool(false)].into());
+        assert!(!shown(&[write("meSetNotify", &hidden, Some(&ok))]).profile_public);
+        assert!(shown(&[write("meSetNotify", &hidden, Some(&no))]).profile_public);
+        assert!(shown(&[]).profile_public);
+    }
+}

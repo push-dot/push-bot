@@ -42,22 +42,6 @@ pub fn delete_site_grant(id: &str, site: &str) -> Fetch {
     Fetch::new(Method::Delete, format!("{}/site-grants/{}", bot_path(id), encode_uri_component(site)))
 }
 
-pub fn get_schedules(id: &str) -> Fetch {
-    Fetch::new(Method::Get, format!("{}/schedules", bot_path(id)))
-}
-
-pub fn post_schedule(id: &str, body: Value) -> Fetch {
-    Fetch::new(Method::Post, format!("{}/schedules", bot_path(id))).body(body)
-}
-
-pub fn patch_schedule_enabled(id: &str, schedule: &str, enabled: bool) -> Fetch {
-    Fetch::new(Method::Patch, format!("{}/schedules/{}", bot_path(id), encode_uri_component(schedule))).body(json!({ "enabled": enabled }))
-}
-
-pub fn delete_schedule(id: &str, schedule: &str) -> Fetch {
-    Fetch::new(Method::Delete, format!("{}/schedules/{}", bot_path(id), encode_uri_component(schedule)))
-}
-
 pub fn post_link_preview(url: &str) -> Fetch {
     Fetch::new(Method::Post, "bots/link-preview").body(json!({ "url": url }))
 }
