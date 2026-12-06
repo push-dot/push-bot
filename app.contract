@@ -201,18 +201,18 @@ component PushBot
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
       row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/chat.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
+          image "assets/icons/tabs/chat.png" width=22 height=22 aria-hidden=true color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
           text "Chat" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-projects" aria-selected=(nav.tab == "projects") press=pick("projects") testId="tab-projects" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "projects" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/projects.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "projects" ? "push.acText" : "push.t1") testId="tab-projects-icon"
+          image "assets/icons/tabs/projects.png" width=22 height=22 aria-hidden=true color=(nav.tab == "projects" ? "push.acText" : "push.t1") testId="tab-projects-icon"
           text "프로젝트" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/materials.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
+          image "assets/icons/tabs/materials.png" width=22 height=22 aria-hidden=true color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
           text "자료함" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "applications" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/applications.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "applications" ? "push.acText" : "push.t1") testId="tab-applications-icon"
+          image "assets/icons/tabs/applications.png" width=22 height=22 aria-hidden=true color=(nav.tab == "applications" ? "push.acText" : "push.t1") testId="tab-applications-icon"
           text "지원함" class=tab white-space="nowrap"
         button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "me" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/me.svg" width=22 height=22 aria-hidden=true color=(nav.tab == "me" ? "push.acText" : "push.t1") testId="tab-me-icon"
+          image "assets/icons/tabs/me.png" width=22 height=22 aria-hidden=true color=(nav.tab == "me" ? "push.acText" : "push.t1") testId="tab-me-icon"
           text "나" class=tab white-space="nowrap"
       A2uiTestHarness()
