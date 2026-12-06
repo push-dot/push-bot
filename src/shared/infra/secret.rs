@@ -43,7 +43,7 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::infra::constants::{INVITE_SECRET, PUSH_TOKEN_SECRET};
+    use crate::shared::infra::constants::{INVITE_SECRET, NOTICE_SECRET, PUSH_TOKEN_SECRET};
     use crate::shared::testing::store;
 
     fn session(access_token: &str) -> Session {
@@ -84,7 +84,7 @@ mod tests {
     #[test]
     fn every_secret_this_crate_keeps_is_granted_so_a_write_is_never_refused() {
         let grants = exact_runner::DataSource::grants(&crate::PushBot::default()).to_string();
-        for name in [SESSION_SECRET, INVITE_SECRET, PUSH_TOKEN_SECRET] {
+        for name in [SESSION_SECRET, INVITE_SECRET, PUSH_TOKEN_SECRET, NOTICE_SECRET] {
             assert!(grants.lines().any(|l| l == format!("secret.keep {name}")), "{name}");
             let mut s = store(&[]);
             assert_eq!((s.set(name, "x"), s.forget(name)), (Ok(()), Ok(())));

@@ -8,8 +8,9 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::api::{
-    allow_read_files, delete_bot, delete_schedule, delete_site_grant, get_bot, get_bots, get_notifications, get_schedules, patch_bot, patch_schedule_enabled,
-    post_bot, post_bot_read, post_link_preview, post_notifications_read, post_schedule, put_reference_consent, search_bots, search_postings,
+    allow_read_files, delete_bot, delete_schedule, delete_site_grant, get_bot, get_bots, get_notice, get_notifications, get_schedules, patch_bot,
+    patch_schedule_enabled, post_bot, post_bot_read, post_link_preview, post_notifications_read, post_schedule, put_reference_consent, search_bots,
+    search_postings,
 };
 use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
@@ -18,7 +19,7 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS, SCHEDULE};
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
-use crate::features::bots::{bell_label, notification_rows, unread_count, TargetKind};
+use crate::features::bots::{bell_label, notification_rows, unread_count, visible_notice, TargetKind};
 use crate::features::bots::{bot_reply_of, ok_bot_reply, BotReply};
 use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, Bot, BotRow};
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
@@ -28,11 +29,13 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{self, list};
 use crate::shared::api::contract::{BotColor, BotKind};
 use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::infra::constants::NOTICE_SECRET;
+use crate::shared::infra::secret::kept;
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::text::{js_trim, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
-pub const SOURCES: [&str; 21] = [
+pub const SOURCES: [&str; 23] = [
     "bots",
     "botSwatches",
     "botSearch",
@@ -54,6 +57,8 @@ pub const SOURCES: [&str; 21] = [
     "deleteSchedule",
     "readNotification",
     "readAllNotifications",
+    "currentNotice",
+    "dismissNotice",
 ];
 
 #[derive(Debug, Default)]
@@ -455,6 +460,26 @@ fn new_search_data(app: &App, link: bool, got: Fetched) -> Result<Value, ApiFail
     .to_value())
 }
 
+fn notice_data(store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
+    let envelope = match got {
+        Ok(envelope) => envelope.unwrap_or_default(),
+        Err(failure) => {
+            rethrown(failure)?;
+            return Ok(shapes::NoticeData::default().to_value());
+        }
+    };
+    let dismissed = kept(store, NOTICE_SECRET);
+    Ok(match visible_notice(envelope.get("data"), dismissed.as_deref()) {
+        Some(notice) => shapes::NoticeData {
+            shown: true,
+            key: notice.key,
+            title: keep_hangul_words(&notice.title),
+        },
+        None => shapes::NoticeData::default(),
+    }
+    .to_value())
+}
+
 fn notifications_data(now: &Local, got: Fetched) -> Result<Value, ApiFailure> {
     let envelope = match got {
         Ok(envelope) => envelope.unwrap_or_default(),
@@ -569,7 +594,7 @@ fn sync(app: &mut App) -> &mut Bots {
     bots
 }
 
-pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     let id = text(args, 0);
     match source {
         "botSwatches" => now_value(Value::List(swatches().iter().map(ContractValue::to_value).collect())),
@@ -697,6 +722,13 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "deleteSchedule" => flow(write(delete_schedule(&id, &text(args, 1)))),
         "readNotification" => flow(write(post_notifications_read(json!([id])))),
+        "currentNotice" => flow(Steps::new(vec![get_notice().whole()], |_, store, _, mut got| notice_data(store, got.remove(0)))),
+        "dismissNotice" => {
+            if !id.is_empty() {
+                let _ = store.set(NOTICE_SECRET, &id);
+            }
+            now_value(reply_value(ok_bot_reply()))
+        }
         "readAllNotifications" => {
             let unread: Vec<String> = id.split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
             if unread.is_empty() {

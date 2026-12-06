@@ -73,6 +73,11 @@ shape NotificationRowView
   appUrl: string
   webUrl: string
 
+shape NoticeData
+  shown: bool
+  key: string
+  title: string
+
 shape NotificationsData
   loaded: bool
   failed: bool

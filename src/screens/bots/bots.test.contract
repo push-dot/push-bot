@@ -289,3 +289,40 @@ test "알림 설정 asks iOS while it has not been asked"
   tap "notifications-settings"
   clock data
   expect sent subscribePush times == 1
+
+test "the operator notice banner opens the terms, as fo-mobile's NoticeBanner"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}]}
+  answer source currentNotice with {"shown": true, "key": "terms-1.1", "title": "약관과 개인정보 처리방침이 2027년 1월 5일에 바뀌어요"}
+  clock data
+  expect text "notice-title" == "약관과 개인정보 처리방침이 2027년 1월 5일에 바뀌어요"
+  expect text "notice-open" == "변경 내용 보기"
+  expect tree has "hero"
+  tap "notice-open"
+  clock settle
+  expect text "title-me-legal" == "약관 및 정책"
+
+test "closing the notice banner keeps it closed"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 0, "label": "알림", "rows": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}]}
+  answer source currentNotice with {"shown": true, "key": "terms-1.1", "title": "약관과 개인정보 처리방침이 2027년 1월 5일에 바뀌어요"}
+  answer source dismissNotice with {"ok": true, "code": "", "title": "", "body": ""}
+  clock data
+  expect tree has "notice-banner"
+  tap "notice-close"
+  answer source currentNotice with {"shown": false, "key": "", "title": ""}
+  clock settle
+  expect tree missing "notice-banner"
+  expect tree has "hero"
+
+test "a NOTICE notification opens the terms"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source botNotifications with {"loaded": true, "failed": false, "unread": 1, "label": "알림 1개", "rows": [{"id": "n9", "group": "오늘", "groupStart": true, "title": "약관과 개인정보 처리방침이 2027년 1월 5일에 바뀌어요", "body": "바뀌는 내용을 확인해 보세요.", "time": "10분 전", "unread": true, "a11y": "안 읽음, 약관이 바뀌어요", "targetKind": "route", "targetId": "", "path": "/me/terms/termsOfService", "appUrl": "", "webUrl": ""}]}
+  answer source readNotification with {"ok": true, "code": "", "title": "", "body": ""}
+  at "/notifications"
+  clock data
+  tap "notification-n9"
+  clock settle
+  expect text "title-me-legal" == "약관 및 정책"
