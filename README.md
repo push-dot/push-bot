@@ -6,13 +6,31 @@
 
 ## 화면
 
-- 채팅(`/`): Bot 목록, 대화, 검색
-- 프로젝트(`/projects`): 진행 중인 프로젝트, 상태와 진행률
-- 자료함(`/materials`): 링크·서류·북마크
-- 지원함(`/applications`): 지원 목록과 단계
-- 마이(`/my`): 프로필, 플랜, 설정
+| 탭 | 라우트 | 설명 |
+|---|---|---|
+| 채팅 | `/` | Bot 목록·검색, 대화 |
+| 자료함 | `/materials` | 링크·서류·북마크 |
+| 지원함 | `/applications` | 지원 목록과 단계 |
+| 프로젝트 | `/projects` | 진행 중인 프로젝트, 상태와 진행률 |
+| 마이 | `/my` | 프로필, 플랜, 설정 |
 
-채팅 대화와 시트는 탭 바 없이 전체 화면으로 열려요. 로그인 전에는 전화번호 OTP, Google·Apple·GitHub 로그인, 약관 동의, 입장 대기 화면이 있어요.
+## 기능
+
+`src/features/` 아래 기능 모듈이에요. 기능마다 화면(`components/`), 요청(`api/`), 순수 규칙(`utils/`)을 같이 둬요.
+
+| 모듈 | 하는 일 |
+|---|---|
+| `a2ui` | Bot 답에 오는 A2UI 카드(문서·플랜·할 일·공고·적합도·선택 등)를 레벨별로 그리고 편집·효과를 다뤄요 |
+| `applications` | 지원한 공고 목록과 단계, 페이지 더 불러오기 |
+| `auth` | Google·Apple·GitHub·휴대폰 로그인, 약관 동의, 입장 대기·초대, 푸시 기기 등록, 알림 이동 |
+| `billing` | App Store 상품 정의, 영수증 검증·정산, 구매 복원 |
+| `bots` | Bot 목록·검색, 만들기, 프로필, 색·허용 사이트, 회사, AI 처리 동의 |
+| `chat` | Bot 채팅, SSE 스트림 해석·이어받기, 빠른 시작·자료 고르기·검토·조건 변경 시트 |
+| `files` | 서류 파일 업로드·다운로드와 경로·이름 규칙 |
+| `materials` | 자료함 목록·검색, 링크·파일 추가, 서류 보기·이름 변경, Bot 전송, 지원용 프로필 |
+| `my` | 마이 홈, 프로필 보기·편집, 기억, 설정, 초대, 탈퇴, 플랜·사용량 결제 화면 |
+| `projects` | 프로젝트 탭의 빈 상태 화면. 데이터 계층은 아직 없어요 |
+| `terms` | 약관 본문 파싱과 동의 막대 |
 
 ## 요구 사항
 
@@ -49,8 +67,8 @@ app.test.contract  화면 테스트
 app.json           앱 매니페스트
 lib.rs             소스 연결
 app/               상태·흐름 실행
-screens/<기능>/    라우트와 화면
-features/<기능>/   화면·요청·규칙
+screens/           라우트와 화면: a2ui applications auth bots chat materials my projects shared
+features/          화면·요청·규칙: a2ui applications auth billing bots chat files materials my projects terms
 shared/            공용 코드
 theme/             토큰
 ```
