@@ -7,7 +7,7 @@ use ProjectsScreens, ownsProjects from "./src/screens/projects/stack.contract"
 use MeScreens, ownsMe from "./src/screens/me/stack.contract"
 use PurchaseRecovery from "./src/features/me/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
-use ChatHomeHeader, CompaniesHeader, NewBotHeader, NotificationsHeader from "./src/screens/bots/header.contract"
+use ChatHomeHeader, CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use TitleHeader from "./src/screens/shared/header.contract"
 use ChatConversationHeader from "./src/screens/chat/header.contract"
@@ -46,7 +46,6 @@ routes nav
     botSchedules "/bots/:botId/schedules"
     botProfile "/bots/:botId/profile"
     companies "/companies"
-    notifications "/notifications"
     chat "/bots/:botId"
     chatConsent "/bots/:botId/consent"
     quickStart "/bots/:botId/quick/:qs"
@@ -87,11 +86,8 @@ component PushBot
     setScheme(theme)
   resource access = access() as shape Access
   state organizingNewBot = false
-  state notificationsEpoch = 0
   action setOrganizingNewBot(v: bool)
     organizingNewBot = v
-  action bumpNotifications
-    notificationsEpoch = notificationsEpoch + 1
   task sessionWatch when access.kind != "signedOut"
     every(5000, sessionChanged)
   task resetOnLeave when access.kind != "admitted" and top(nav).name != "invite" and top(nav).name != "notificationOpen"
@@ -168,8 +164,6 @@ component PushBot
                     CompaniesHeader()
                   else if e.name == "newBot"
                     NewBotHeader(organizing=organizingNewBot, back=back, setOrganizing=setOrganizingNewBot)
-                  else if e.name == "notifications"
-                    NotificationsHeader(bump=bumpNotifications)
                   else if e.name == "projects"
                     TitleHeader(title="프로젝트", testId="title-projects")
                   else if e.name == "applications"
@@ -195,7 +189,7 @@ component PushBot
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush)
                   else if ownsBots(e.name)
-                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, notificationsEpoch=notificationsEpoch)
+                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot)
                   else if ownsProjects(e.name)
                     ProjectsScreens(route=e.name)
                   else if ownsMaterials(e.name)

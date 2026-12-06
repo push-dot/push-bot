@@ -335,6 +335,5 @@ mod tests {
         .unwrap();
         let shown = shapes::SchedulesData::from_value(&shown.value).unwrap();
         assert_eq!(shown.rows.iter().map(|r| (r.id.as_str(), r.enabled)).collect::<Vec<_>>(), [("a", false)]);
-        assert!(overlay("botNotifications", &[], &rows, &[]).is_none());
     }
 }

@@ -684,101 +684,13 @@ mod schedules {
 
 mod notifications {
     use super::KST;
-    use crate::features::bots::{bell_label, notification_rows, time_label, unread_count, TargetKind};
-    use crate::shared::api::contract::{AppNotification, NotificationTarget};
-    use crate::shared::utils::text::keep_hangul_words;
-    use crate::shared::utils::time::Local;
-
-    fn now() -> Local {
-        KST.parse("2026-12-03T15:00:00").unwrap()
-    }
-
-    fn n(id: &str, created_at: &str) -> AppNotification {
-        AppNotification {
-            id: id.into(),
-            notification_type: "AI_DONE".into(),
-            title: "토스 Bot".into(),
-            body: "작업을 마쳤어요".into(),
-            target: NotificationTarget {
-                kind: "bot".into(),
-                id: "b1".into(),
-            },
-            read_at: None,
-            created_at: created_at.into(),
-        }
-    }
-
-    fn to(id: &str, kind: &str, target: &str) -> AppNotification {
-        AppNotification {
-            target: NotificationTarget {
-                kind: kind.into(),
-                id: target.into(),
-            },
-            ..n(id, "2026-12-03T14:50:00")
-        }
-    }
+    use crate::features::bots::time_label;
 
     #[test]
-    fn rows_group_by_day_with_the_first_of_each_group_marked() {
-        let rows = notification_rows(
-            &[
-                n("1", "2026-12-03T14:50:00"),
-                n("2", "2026-12-03T09:00:00"),
-                n("3", "2026-12-01T09:00:00"),
-                n("4", "2026-11-01T09:00:00"),
-            ],
-            &now(),
-        );
-        let got: Vec<(&str, &str, bool)> = rows.iter().map(|r| (r.id.as_str(), r.group.as_str(), r.group_start)).collect();
-        assert_eq!(got, [("1", "오늘", true), ("2", "오늘", false), ("3", "이번 주", true), ("4", "이전", true)]);
-    }
-
-    #[test]
-    fn rows_carry_the_route_a_tap_opens_or_the_posting_that_leaves_the_app() {
-        let rows = notification_rows(
-            &[
-                to("1", "bot", "b1"),
-                to("2", "posting", "p9"),
-                to("3", "post", "x"),
-                to("4", "conversation", "c"),
-            ],
-            &now(),
-        );
-        let got: Vec<(TargetKind, &str, &str)> = rows.iter().map(|r| (r.target_kind, r.target_id.as_str(), r.path.as_str())).collect();
-        assert_eq!(
-            got,
-            [
-                (TargetKind::Route, "", "/bots/b1"),
-                (TargetKind::Posting, "p9", ""),
-                (TargetKind::None, "", ""),
-                (TargetKind::Route, "", "/")
-            ]
-        );
-    }
-
-    #[test]
-    fn a_deadline_notification_gets_the_fixed_title_and_unread_ones_are_spoken_first() {
-        let deadline = AppNotification {
-            notification_type: "DEADLINE".into(),
-            ..to("1", "posting", "p")
-        };
-        let row = notification_rows(&[deadline], &now()).remove(0);
-        assert_eq!(row.title, keep_hangul_words("마감 임박 공고"));
-        assert_eq!(row.a11y, "안 읽음, 마감 임박 공고, 작업을 마쳤어요, 10분 전");
-        assert_eq!(row.target_kind, TargetKind::Posting);
-    }
-
-    #[test]
-    fn time_labels_and_bell_label() {
-        assert_eq!(time_label("2026-12-03T09:05:00", &now()), "오전 9:05");
-        assert_eq!(time_label("2026-12-02T09:05:00", &now()), "어제");
-        assert_eq!(time_label("2026-11-20T09:05:00", &now()), "11월 20일");
-        let read = AppNotification {
-            read_at: Some("2026-12-03T14:55:00".into()),
-            ..n("2", "2026-12-03T14:50:00")
-        };
-        assert_eq!(unread_count(&[n("1", "2026-12-03T14:50:00"), read]), 1);
-        assert_eq!(bell_label(0), "알림");
-        assert_eq!(bell_label(2), "알림 2개");
+    fn time_labels() {
+        let now = KST.parse("2026-12-03T15:00:00").unwrap();
+        assert_eq!(time_label("2026-12-03T09:05:00", &now), "오전 9:05");
+        assert_eq!(time_label("2026-12-02T09:05:00", &now), "어제");
+        assert_eq!(time_label("2026-11-20T09:05:00", &now), "11월 20일");
     }
 }

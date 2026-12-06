@@ -746,7 +746,7 @@
         "path": "/bots/b1?at=a1"
       },
       {
-        "path": "/notifications"
+        "path": "/"
       },
       {
         "path": "/me/usage"

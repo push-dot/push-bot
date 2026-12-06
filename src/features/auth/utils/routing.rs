@@ -1,4 +1,4 @@
-use crate::shared::utils::constants::{BOT_HOME_PATH, INVITE_CODE_LENGTH, LEGAL_PATH, LINK_SCHEME, NOTIFICATIONS_PATH};
+use crate::shared::utils::constants::{BOT_HOME_PATH, INVITE_CODE_LENGTH, LEGAL_PATH, LINK_SCHEME};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Destination {
@@ -103,7 +103,7 @@ pub fn path_of(dest: &Destination) -> String {
 
 pub fn link_path(dest: &Destination, link: &str) -> String {
     match dest {
-        Destination::Posting { .. } => NOTIFICATIONS_PATH.into(),
+        Destination::Posting { .. } => BOT_HOME_PATH.into(),
         _ => Some(path_of(dest)).filter(|p| !p.is_empty()).unwrap_or_else(|| link.into()),
     }
 }
@@ -176,7 +176,7 @@ mod tests {
         assert_eq!(open("/notification/bot/b1"), "/bots/b1");
         assert_eq!(open("pushbot://notification/bot/b1"), "/bots/b1");
         assert_eq!(open("/notification/conversation/c1"), "/");
-        assert_eq!(open("/notification/posting/p1"), "/notifications");
+        assert_eq!(open("/notification/posting/p1"), "/");
         assert_eq!(open("/notification/notice/terms-1.1"), "/me/terms/termsOfService");
         for link in ["/notification/offer/o1", "/notification/bot/", "/notification/x/1"] {
             assert_eq!(open(link), "/", "{link}");

@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use crate::app::steps::Fetch;
-use crate::features::bots::constants::{NOTIFICATION_LIMIT, POSTING_SEARCH_LIMIT};
+use crate::features::bots::constants::POSTING_SEARCH_LIMIT;
 use crate::shared::infra::http::Method;
 use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 use crate::shared::utils::text::encode_uri_component;
@@ -66,18 +66,8 @@ pub fn search_postings(query: &str) -> Fetch {
     Fetch::new(Method::Get, "postings").query("q", query).query("limit", POSTING_SEARCH_LIMIT)
 }
 
-pub fn get_notifications() -> Fetch {
-    Fetch::new(Method::Get, "me/notifications")
-        .query("source", "bot")
-        .query("limit", NOTIFICATION_LIMIT)
-}
-
 pub fn get_notice() -> Fetch {
     Fetch::new(Method::Get, "me/notice")
-}
-
-pub fn post_notifications_read(ids: Value) -> Fetch {
-    Fetch::new(Method::Post, "me/notifications/read").body(json!({ "ids": ids }))
 }
 
 pub fn put_reference_consent() -> Fetch {

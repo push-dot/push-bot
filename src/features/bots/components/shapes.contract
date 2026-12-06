@@ -58,32 +58,10 @@ shape Reply
   title: string
   body: string
 
-shape NotificationRowView
-  id: string
-  group: string
-  groupStart: bool
-  title: string
-  body: string
-  time: string
-  unread: bool
-  a11y: string
-  targetKind: string
-  targetId: string
-  path: string
-  appUrl: string
-  webUrl: string
-
 shape NoticeData
   shown: bool
   key: string
   title: string
-
-shape NotificationsData
-  loaded: bool
-  failed: bool
-  unread: number
-  label: string
-  rows: NotificationRowView[]
 
 shape ProfileRowView
   id: string

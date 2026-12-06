@@ -1,12 +1,11 @@
 use h3, b1 from "../../theme/tokens.contract"
 use MeProfile from "../../features/me/index.contract"
-use NotificationsData, BotsData, Reply from "../../features/bots/index.contract"
+use BotsData from "../../features/bots/index.contract"
 
 component ChatHomeHeader
   props
     open: action
   resource me = meProfile() as shape MeProfile else empty()
-  resource notes = botNotifications() as shape NotificationsData else empty()
   view
     header display="flex" align-items="center" gap=8
       button press=open(path("profileSection", "basic")) aria-label="내 프로필" testId="chat-profile" backgroundMaterial="glass" width=44 height=44 padding=0
@@ -18,8 +17,6 @@ component ChatHomeHeader
       text "" role="heading" aria-level=2 flex=1 testId="chat-home-title"
       button buttonStyle="glass" press=open(path("newBot")) aria-label="새 회사 Bot 만들기" testId="new-bot"
         image "symbol:add"
-      button buttonStyle="glass" press=open(path("notifications")) aria-label=notes.label testId="bell"
-        image "symbol:notifications"
 
 component NewBotHeader
   props
@@ -35,23 +32,6 @@ component NewBotHeader
         button id="close" buttonStyle="glass" press=back aria-label="닫기" testId="new-close"
           image "symbol:close"
       text (organizing ? "Bot 삭제" : "Bot 만들기") role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="new-title"
-
-component NotificationsHeader
-  props
-    bump: action
-  resource data = botNotifications() as shape NotificationsData else empty()
-  mutation readEvery as shape Reply refreshes data then afterRead
-  derive unreadIds = data.rows.filter(n => n.unread).map(n => n.id).join(",")
-  action readAll
-    if unreadIds != "" and not pending(readEvery)
-      send readEvery = readAllNotifications(unreadIds)
-  action afterRead
-    bump()
-  view
-    header display="flex" align-items="center" gap=8
-      text "알림" role="heading" aria-level=2 class=h3 flex=1 testId="notifications-title"
-      button buttonStyle="glass" press=readAll disabled=(unreadIds == "" or pending(readEvery)) testId="notifications-read-all"
-        text "모두 읽음"
 
 component CompaniesHeader
   resource data = bots() as shape BotsData else empty()

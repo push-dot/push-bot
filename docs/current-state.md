@@ -13,7 +13,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 
 | 탭 | 라우트 | 내용 |
 |---|---|---|
-| Chat | `/` | Chat 홈, 회사 Bot, 새 Bot, 알림, 채팅 |
+| Chat | `/` | Chat 홈, 회사 Bot, 새 Bot, 채팅 |
 | 자료함 | `/materials` | 링크·서류·북마크, Bot에 보내기 |
 | 지원함 | `/applications` | 지원 목록과 단계 |
 | 프로젝트 | `/projects` | 프로젝트 목록. 목록 API가 없어 빈 상태만 보여 줘요(#152) |
@@ -39,7 +39,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 
 | 화면 | 라우트 | 상태 | 비고 |
 |---|---|---|---|
-| Chat 홈 | `/` | 진행 | 검색 페이지, 운영자 안내 배너(#149), 프로필 사진·`+`·알림 네이티브 헤더 |
+| Chat 홈 | `/` | 진행 | 검색 페이지, 운영자 안내 배너(#149), 프로필 사진·`+` 네이티브 헤더 |
 | 새 Bot | `/new-bot` | 완료 | 네이티브 헤더 |
 | 새 Bot 동의 | `/new-bot/:postingId/:color/consent` | 완료 | 제3자 AI 동의(#144) |
 | Bot 색상 | `/bots/:botId/color` | 완료 | |
@@ -47,7 +47,6 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 스케줄 | `/bots/:botId/schedules` | 완료 | |
 | Bot 프로필 | `/bots/:botId/profile` | 완료 | |
 | 회사 | `/companies` | 완료 | |
-| 알림 | `/notifications` | 완료 | 네이티브 헤더, 모두 읽음 |
 | 채팅 | `/bots/:botId` | 완료 | 스트리밍, 첨부, 북마크. 검색창 키보드가 열려도 헤더와 목록은 그대로예요. iOS 3글자 스트리밍 결함(아래) |
 | 채팅 동의 | `/bots/:botId/consent` | 완료 | |
 | 빠른 시작 | `/bots/:botId/quick/:qs` | 완료 | |
@@ -101,7 +100,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 화면 | 라우트 | 상태 | 비고 |
 |---|---|---|---|
 | 초대 링크 | `/invite/:code` | 완료 | 입장 전이면 입장 뒤에 열어요 |
-| 알림 링크 | `/notification/:kind/:id` | 완료 | `posting`은 알림 목록으로 열어요 |
+| 알림 링크 | `/notification/:kind/:id` | 완료 | `posting`은 화면이 없어 Bot 홈으로 열어요 |
 
 ## 최근 머지된 주요 변경
 
@@ -130,7 +129,7 @@ open PR에만 있어요. develop에는 아직 없어요.
 
 ## 미구현
 
-- 공고 상세 화면이 없어요. 알림의 `posting`은 알림 목록으로 열어요.
+- 공고 상세 화면이 없어요. 알림 링크의 `posting`은 Bot 홈으로 열어요.
 - 프로젝트 목록 API가 없어요. `GET /api/v1/projects?status=in_progress`가 필요해요(#152).
 - 지원 URL `https://push.devcyjoon.tech/support`가 404예요. fo-web에 페이지가 필요해요.
 - 일부 파일 형식은 문서 미리보기를 지원하지 않아요. 화면에 "미리보기는 곧 볼 수 있어요"를 보여 줘요.
