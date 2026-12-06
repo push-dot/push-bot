@@ -53,9 +53,6 @@ src/theme/          디자인 토큰과 앱 테마
 src/tests/          Exact 런타임까지 도는 통합 테스트
 assets/             앱 아이콘과 글꼴 파일
 strings/            권한 문구 영어·한국어 JSON
-app.contract        라우트·탭·게이트 계약 정의
-app.test.contract   게이트와 탭 화면 테스트
-app.json            앱 매니페스트와 권한 설정
 .xtask/             Exact 고정과 린트 도구
 ```
 
