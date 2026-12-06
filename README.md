@@ -289,7 +289,9 @@ bunx eas build --platform ios --profile development --non-interactive
 ```
 
 - `preview`·`production` 은 EAS 환경(`preview`, `production`)에 파일 시크릿 `CI_IOS_P12`(배포 인증서와 개인 키)·`EXACT_PROFILE`(프로비저닝 프로파일)과 문자열 시크릿 `CI_IOS_P12_PASSWORD` 가 있어야 해요. `preview` 는 Ad Hoc 프로파일, `production` 은 App Store 프로파일이에요. `eas credentials` 로 만들고 내려받을 수 있어요. 커밋하지 마세요.
-- `eas submit` 과 `eas update` 는 쓰지 않아요. `deploy.store.ios` 가 `"0"` 이라 OTA 를 받지 않아요.
+- TestFlight 에는 `bunx eas submit -p ios --profile production --id <빌드 id> --non-interactive` 로 올려요(`submit.production.ios.ascAppId`). App Store 심사 제출은 owner 가 App Store Connect 에서 해요. `eas update` 는 쓰지 않아요. `deploy.store.ios` 가 `"0"` 이라 OTA 를 받지 않아요.
+- projectId 는 `app.config.js`(EAS CLI 가 읽어요)와 `eas.json` 의 `PUSH_BOT_EAS_PROJECT_ID`(앱에 들어가요) 두 곳에 있어요. 수출 규정 답도 `app.config.js` 의 `ITSAppUsesNonExemptEncryption`(EAS CLI)과 `eas.json` 의 `EXACT_NON_EXEMPT_ENCRYPTION`(Exact 가 Info.plist 에 넣어요) 두 곳이에요. Exact 는 `app.config.js` 를 읽지 않고 EAS CLI 는 `eas.json` env 를 앱 설정으로 읽지 않아서 둘 다 필요해요. 바꿀 때는 두 곳을 같이 바꿔요.
+- `.ci/sign-ios.sh` 는 EAS 워커에서만 돌려요. `security list-keychains -d user -s` 로 사용자 키체인 검색 목록을 임시 키체인 하나로 바꾸고 되돌리지 않아서, 개발자 맥에서 돌리면 로그인 키체인이 검색 목록에서 빠져요.
 - `bunx eas build` 는 `node_modules` 의 `expo-modules-autolinking` 을 읽어요. 먼저 `bun run setup` 을 돌려요.
 
 ### 로컬 스모크와 디자인 일치 판정
