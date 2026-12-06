@@ -178,7 +178,7 @@ component MeUsage
   props
     back: action
   resource items = getDetails(itemIds=["push.bot.credits.topup"]) as shape ItemDetails[] else empty()
-  resource billing = meBilling("", "", priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) as shape MeBilling else empty()
+  resource billing = meBilling("", "", priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MeBilling else empty()
   action reload
     refresh billing
   view
@@ -240,7 +240,7 @@ component MePlan
   props
     back: action
   resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty()
-  resource plans = mePlans(priceOf(items, "push.bot.ultra.monthly"), priceOf(items, "push.bot.pro.monthly"), priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) as shape MePlans else empty()
+  resource plans = mePlans(priceOf(items, "push.bot.ultra.monthly"), priceOf(items, "push.bot.pro.monthly"), priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MePlans else empty()
   action reload
     refresh plans
   view
