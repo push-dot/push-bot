@@ -42,7 +42,7 @@ fo-mobile은 네이티브 모듈(unistyles, expo-glass-effect)이 필요한 dev 
 | 글라스는 `backgroundMaterial="glass"` | iOS 26에서는 UIGlassEffect, web에서는 틴트와 블러 근사예요. 그림의 흰 알약이 web 근사예요. fo-mobile 의 `GlassContainer` 병합은 `glassGroup` 으로 같게 했어요. |
 | 마스코트 움직임은 CSS 키프레임 | 몸 흔들기·숨 쉬기·눌림, 눈 깜빡임, 점 깜빡임(200ms 간격), 반짝임을 같은 길이와 곡선으로 옮겼어요. 처음 8행만 움직이고 행마다 160ms 어긋나요. 줄이기 모션 설정이면 멈춰요. |
 | 생각 중 눈이 위를 보는 300ms 전환 없음 | 처음부터 위를 본 모양으로 그려요. |
-| 마스코트 상태가 바뀔 때 300ms 깜빡임 억제(`useSettledState`) 없음 | Contract 에는 상태 변화를 늦추는 훅이 없어요. |
+| 마스코트 상태가 바뀔 때 300ms 깜빡임 억제(`useSettledState`)는 채팅 상태 줄만 | 목록 마스코트는 데이터 크기 `for` 안이라 `BlinkingMascot` 이 할 일(tasks)을 가질 수 없어요. 채팅 상태 줄은 `ChatScreen` 이 `shownMascot` 으로 `think`·`work` 사이 전환을 300ms 늦춰요. |
 | 검색 막대 모핑 | 닫기 버튼 폭·여백·투명도를 350ms 로 늘려요(`-exact-layout-transition`). 폭은 CSS `transition` 으로 못 움직여서 레이아웃 전환을 써요. |
 | 행 메뉴 미리보기 카드 | `contextPreview` 행으로 fo-mobile `BotHomePreview` 카드(마스코트 64, 이름, 시간, 마지막 줄 5줄, 비면 `아직 나눈 대화가 없어요`, 너비 300)를 그려요. UIKit 미리보기는 iOS 실기에서만 보여서 web 은 팝오버 첫 행으로 보여요. 길게 눌러 뜨는 모양은 iOS 실기 확인 전이에요. |
 | 시트가 Exact modal 라우트 | fo-mobile 의 `ios-sheet` 대신 플랫폼의 시트예요. |

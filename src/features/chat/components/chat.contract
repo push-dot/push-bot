@@ -43,6 +43,16 @@ fn changeStateOf(changes: ChangeView[], id: string): string = match changes.filt
 
 fn findLabel(i: number, total: number): string = total == 0 ? "" : `${i + 1}/${total}`
 
+fn lightOf(limit: bool, failed: bool, unseen: number): string = limit ? "limit" : failed ? "error" : unseen > 0 ? "new" : "none"
+
+component HeaderLamp
+  props
+    light: string
+  view
+    if light != "none"
+      column position="absolute" top=-5 right=-5 width=15 height=15 border-radius=999 background-color="push.bg" align-items="center" justify-content="center" pointer-events="none" aria-hidden=true testId=`chat-lamp-${light}`
+        column width=11 height=11 border-radius=999 background-color=(light == "new" ? "push.green" : "push.red") box-shadow=(light == "new" ? "0 0 8px push.green" : "0 0 8px push.red")
+
 component ChatRowView
   props
     r: ChatRow
@@ -152,9 +162,20 @@ component ChatScreen
   state away = false
   state quickFailed = false
   state seenId = ""
+  state shownMascot = "idle"
+  derive settlingMascot = shownMascot != view.mascot and (shownMascot == "think" or shownMascot == "work") and (view.mascot == "think" or view.mascot == "work")
+  derive faceMascot = settlingMascot ? shownMascot : view.mascot
+  task adoptMascotFast when shownMascot != view.mascot and not ((shownMascot == "think" or shownMascot == "work") and (view.mascot == "think" or view.mascot == "work"))
+    after(1, adoptMascot)
+  task adoptMascotSlow when shownMascot != view.mascot and ((shownMascot == "think" or shownMascot == "work") and (view.mascot == "think" or view.mascot == "work"))
+    after(300, adoptMascot)
+
+  action adoptMascot
+    shownMascot = view.mascot
   derive seenAt = rows.map(r => r.id).indexOf(seenId)
   derive lastId = match rows.at(-1) { case some(r) => r.id, case none => "" }
   derive unseen = away and seenAt >= 0 ? rows.slice(seenAt + 1).filter(r => r.kind == "bot").length : 0
+  derive light = lightOf(limitOut, view.failed or view.awaiting, unseen)
   state asked = false
   state shownFor = -1
   state sheetOpened = false
@@ -400,6 +421,17 @@ component ChatScreen
     open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
+      row align-items="center" gap=4 min-height=52 padding="6px 8px" testId="chat-header"
+        button press=back aria-label="뒤로" testId="chat-back" width=44 height=44 display="flex" align-items="center" justify-content="center"
+          image "symbol:back" font-size="min(1.375rem, 24px)" color="push.t1"
+        row flex=1 min-width=0 justify-content="center"
+          button press=open(path("botProfile", botId)) aria-label=head.profileLabel testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=6 min-height=36 max-width="13.125rem" padding="0 14px 0 6px" box-sizing="border-box" border-radius=999 backgroundMaterial="glass"
+            column position="relative" width=22 height=22 flex-shrink=0
+              BlinkingMascot(size=22, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
+              HeaderLamp(light=light)
+            text head.name class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId="chat-title"
+        button width=44 height=44 border-radius=22 backgroundMaterial="glass" popovertarget="chat-menu" aria-label="더 보기" testId="chat-more" display="flex" align-items="center" justify-content="center"
+          image "symbol:ellipsis" color="push.t1"
       if finding
         row align-items="center" gap=8 padding="8px 16px" min-height=60 testId="find-bar"
           row flex=1 min-width=0 height=44 align-items="center" gap=8 padding="0 14px" border-radius=999 backgroundMaterial="glass" box-shadow="push.shadow.glass"
@@ -441,7 +473,7 @@ component ChatScreen
                 text `새 메시지 ${unseen}개` font-size="0.875rem" line-height="1.125rem" font-weight=600 color="push.t1" testId="chat-new-pill-text"
       if working or view.awaiting
         row align-items="center" gap=10 min-height=40 padding="0 20px" role="status" aria-live="polite" testId="chat-status"
-          BlinkingMascot(size=24, state=(stopping ? "idle" : view.mascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
+          BlinkingMascot(size=24, state=(stopping ? "idle" : faceMascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
           row flex=1 min-width=0 align-items="baseline" gap=8
             text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId="chat-status-text"
             if view.elapsed >= 0 and not stopping
