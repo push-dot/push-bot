@@ -251,6 +251,8 @@ test "find in chat counts the matches it got and steps through them"
   clock settle
   tap "menu-find"
   clock settle
+  expect tree has "find-bar"
+  expect tree missing "chat-header"
   type "find-input" "마감"
   clock data
   expect text "find-label" == "1/2"
@@ -258,7 +260,17 @@ test "find in chat counts the matches it got and steps through them"
   clock data
   expect text "find-label" == "2/2"
   tap "find-close"
+  clock settle
   expect tree has "chat-header"
+  expect tree missing "find-bar"
+  tap "chat-more"
+  clock settle
+  tap "menu-find"
+  clock settle
+  back
+  clock settle
+  expect tree has "chat-header"
+  expect tree missing "find-bar"
 
 test "a material staged in the materials tab shows above the composer"
   answer source chatStaged with {"items": [{"key": "document-d1", "title": "이력서"}]}
@@ -975,6 +987,9 @@ test "서류 첨부 in the read-off bubble opens 자료 고르기 for this chat"
 test "the header name opens the Bot profile, and going back finds the chat again"
   at "/bots/b1"
   clock data
+  expect layout "chat-back" height == 44 within 0.5
+  expect layout "chat-name" height == 44 within 0.5
+  expect layout "chat-more" height == 44 within 0.5
   tap "Push Bot 프로필 보기"
   clock data
   clock settle

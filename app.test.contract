@@ -18,7 +18,6 @@ test "an admitted person moves between the five tabs"
   expect tree has "tab-applications-icon"
   expect tree has "tab-my-icon"
   expect text "tab-my-label" == "마이"
-  expect tree has "tab-bots-pill"
   tap "tab-projects"
   expect state nav.tab == "projects"
   expect tree has "projects-empty"
@@ -34,6 +33,19 @@ test "an admitted person moves between the five tabs"
   expect layout "title-my" x <= 60
   tap "tab-bots"
   expect state nav.tab == "bots"
+
+test "the tab bar shows on tab roots and leaves a pushed screen"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  expect layout "tabs" width >= 1
+  tap "tab-materials"
+  expect layout "tabs" width >= 1
+  type "root" "pushbot://bots/b1"
+  clock settle
+  expect tree has "chat"
+  expect layout "tabs" width == 0
+  back
+  clock settle
+  expect layout "tabs" width >= 1
 
 test "a session that ends unmounts the tabs and resets navigation"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

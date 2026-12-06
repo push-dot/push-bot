@@ -199,25 +199,20 @@ component PushBot
         WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
       else
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
-      row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
+      row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
-          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "bots" ? "push.fill2" : "transparent") testId="tab-bots-pill"
-            image "symbol:messages" font-size="min(1.375rem, 26px)" aria-hidden=true color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
+          image "assets/icons/tabs/chat.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
           text "채팅" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-bots-label"
         button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
-          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "materials" ? "push.fill2" : "transparent") testId="tab-materials-pill"
-            image "assets/icons/tabs/materials@3x.png" font-size="min(1.375rem, 26px)" aria-hidden=true testId="tab-materials-icon"
+          image "assets/icons/tabs/materials.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
           text "자료함" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-materials-label"
         button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "applications" ? "push.acText" : "push.t1")
-          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "applications" ? "push.fill2" : "transparent") testId="tab-applications-pill"
-            image "assets/icons/tabs/applications@3x.png" font-size="min(1.375rem, 26px)" aria-hidden=true testId="tab-applications-icon"
+          image "assets/icons/tabs/applications.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "applications" ? "push.acText" : "push.t1") testId="tab-applications-icon"
           text "지원함" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-applications-label"
         button role="tab" aria-controls="panel-projects" aria-selected=(nav.tab == "projects") press=pick("projects") testId="tab-projects" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "projects" ? "push.acText" : "push.t1")
-          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "projects" ? "push.fill2" : "transparent") testId="tab-projects-pill"
-            image "assets/icons/tabs/projects@3x.png" font-size="min(1.375rem, 26px)" aria-hidden=true testId="tab-projects-icon"
+          image "assets/icons/tabs/projects.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "projects" ? "push.acText" : "push.t1") testId="tab-projects-icon"
           text "프로젝트" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-projects-label"
         button role="tab" aria-controls="panel-my" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
-          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "my" ? "push.fill2" : "transparent") testId="tab-my-pill"
-            image "symbol:person" font-size="min(1.375rem, 26px)" aria-hidden=true color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
+          image "assets/icons/tabs/my.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
           text "마이" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-my-label"
       A2uiTestHarness()
