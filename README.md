@@ -4,32 +4,6 @@
 
 공고마다 요구 사항이 달라 무엇부터 준비할지 판단하기 어려워요. Push Bot은 공고를 보내면 요구 사항과 준비할 점을 정리해 주고, 그 대화로 서류를 쓰고 다듬으며 지원 현황을 관리해요. 화면은 [Exact](https://github.com/expo/exact)의 `.contract`, 데이터는 Rust data crate가 답해요.
 
-## 화면
-
-| 탭 | 라우트 | 구현된 화면 |
-|---|---|---|
-| 채팅 | `/` | Bot 목록·검색, 새 Bot, Bot 프로필, 회사 목록, 채팅 |
-| 프로젝트 | `/projects` | 프로젝트 목록, 상태, 진행률 |
-| 자료함 | `/materials` | 자료함 목록, 자료 상세, 서류 보기, 링크 추가 |
-| 지원함 | `/applications` | 지원 목록, 단계 배지, 당겨서 새로고침 |
-| 마이 | `/my` | 프로필, 플랜, 사용량, 설정, 초대 |
-
-## 기능
-
-| 모듈 | 하는 일 |
-|---|---|
-| `a2ui` | Bot 답에 오는 A2UI 카드(문서·플랜·할 일·공고·적합도·선택 등)를 레벨별로 그리고 편집·효과를 다뤄요 |
-| `applications` | 지원한 공고 목록과 단계, 페이지 더 불러오기 |
-| `auth` | Google·Apple·GitHub·휴대폰 로그인, 약관 동의, 입장 대기·초대, 푸시 기기 등록, 알림 이동 |
-| `billing` | App Store 상품 정의, 영수증 검증·정산, 구매 복원 |
-| `bots` | Bot 목록·검색, 만들기, 프로필, 색·허용 사이트, 회사, AI 처리 동의 |
-| `chat` | Bot 채팅, SSE 스트림 해석·이어받기, 빠른 시작·자료 고르기·검토·조건 변경 시트 |
-| `files` | 서류 파일 업로드·다운로드와 경로·이름 규칙 |
-| `materials` | 자료함 목록·검색, 링크·파일 추가, 서류 보기·이름 변경, Bot 전송, 지원용 프로필 |
-| `my` | 마이 홈, 프로필 보기·편집, 기억, 설정, 초대, 탈퇴, 플랜·사용량 결제 화면 |
-| `projects` | 진행 중인 프로젝트의 목록, 상태와 진행률 |
-| `terms` | 약관 본문 파싱과 동의 막대 |
-
 ## 요구 사항
 
 - Bun 1.4.2
@@ -60,15 +34,18 @@ bun run xtask exact ios --run
 ## 구조
 
 ```text
-app.contract       라우트·탭·게이트
-app.test.contract  화면 테스트
-app.json           앱 매니페스트
-lib.rs             소스 연결
-app/               상태·흐름 실행
-screens/           라우트와 화면: a2ui applications auth bots chat materials my projects shared
-features/          화면·요청·규칙: a2ui applications auth billing bots chat files materials my projects terms
-shared/            공용 코드
-theme/             토큰
+src/app/            흐름 실행과 공용 상태 처리
+src/screens/        탭별 라우트와 화면 연결
+src/features/       화면·요청·규칙: a2ui applications auth billing bots chat files materials my projects terms
+src/shared/         공용 컴포넌트와 API, 인프라
+src/theme/          디자인 토큰과 앱 테마
+src/tests/          Exact 런타임까지 도는 통합 테스트
+assets/             앱 아이콘과 글꼴 파일
+strings/            권한 문구 영어·한국어 JSON
+app.contract        라우트·탭·게이트 계약 정의
+app.test.contract   게이트와 탭 화면 테스트
+app.json            앱 매니페스트와 권한 설정
+.xtask/             Exact 고정과 린트 도구
 ```
 
 계층은 뷰, 소스 답, 순수 규칙, I/O로 나뉘어요.
@@ -83,3 +60,11 @@ theme/             토큰
 | `bun run check` | types, lint, Contract 검사, TS 0줄, Rust 테스트 |
 
 CI는 `.github/workflows/ci.yml`이 맡고, `check`, `web`, `linux`, `ios`, `secrets`, `naming` job이 있어요. 화면이나 기능이 바뀌면 `docs/current-state.md`도 함께 갱신해요.
+
+## 관련 링크
+
+- [Exact](https://github.com/expo/exact): 화면과 데이터 계약을 만드는 도구
+- [docs/structure.md](docs/structure.md): 폴더 구조와 이름 규칙
+- [docs/current-state.md](docs/current-state.md): 화면과 기능의 현재 상태
+- [docs/release](docs/release): 출시 문서와 심사 메모
+- [docs/exact-issues](docs/exact-issues): Exact 버그 기록과 우회
