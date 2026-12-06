@@ -303,10 +303,11 @@ component SignedOutScreen
           button press=agree disabled=(not requiredOk or pending(agreed)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(requiredOk ? 1 : 0.45) testId="terms-start"
             text "동의하고 시작하기" class=button color="push.onFill"
       else if page == "start" and not contact
-        column flex=1 min-height=0 display="flex" flex-direction="column" align-items="center" margin-top=(compact ? 48 : 132) padding="0 28px" gap=20 testId="signed-out-hero"
-          column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
-            BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=true, delay=0)
-          text "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" text-align="center" white-space="pre-line" testId="title-signed-out"
+        scroll flex=1 min-height=0
+          column display="flex" flex-direction="column" align-items="center" margin-top=(compact ? 48 : 132) padding="0 28px" gap=20 testId="signed-out-hero"
+            column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
+              BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=true, delay=0)
+            text "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" text-align="center" white-space="pre-line" testId="title-signed-out"
         column padding="14px 20px 24px" gap=12 testId="sign-in-actions"
           ProviderButton(label="Google로 시작하기", bg="push.fill", fg="push.t1", disabled=pending(signed), press=signIn("google"), testId="start-google")
             svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"
@@ -411,11 +412,12 @@ component WaitingScreen
     sessionChanged()
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-waiting"
-      column flex=1 min-height=0 padding="76px 24px 0"
-        text "입장 대기 중이에요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-waiting"
-        text keepWords("지금은 자리가 다 찼어요. 초대 링크를 받으면 바로 들어올 수 있어요.") class=b2 color="push.t2" margin-top=8
-        if inviteFailed
-          text "초대 링크를 쓸 수 없어요. 이미 쓴 링크이거나 없는 링크예요." class=c1 color="push.red" role="alert" margin-top=16 testId="invite-failed"
+      scroll flex=1 min-height=0
+        column padding="76px 24px 0"
+          text "입장 대기 중이에요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-waiting"
+          text keepWords("지금은 자리가 다 찼어요. 초대 링크를 받으면 바로 들어올 수 있어요.") class=b2 color="push.t2" margin-top=8
+          if inviteFailed
+            text "초대 링크를 쓸 수 없어요. 이미 쓴 링크이거나 없는 링크예요." class=c1 color="push.red" role="alert" margin-top=16 testId="invite-failed"
       column padding="14px 16px 6px" gap=8
         button press=recheck appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="waiting-recheck"
           text "다시 확인하기" class=button color="push.onFill"
@@ -427,9 +429,10 @@ component AccessErrorScreen
     retry: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-access-error"
-      column flex=1 min-height=0 padding="76px 24px 0"
-        text "연결에 문제가 있어요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-access-error"
-        text keepWords("잠시 후 다시 시도해 주세요.") class=b2 color="push.t2" margin-top=8
+      scroll flex=1 min-height=0
+        column padding="76px 24px 0"
+          text "연결에 문제가 있어요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-access-error"
+          text keepWords("잠시 후 다시 시도해 주세요.") class=b2 color="push.t2" margin-top=8
       column padding="14px 16px 6px"
         button press=retry appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="access-retry"
           text "다시 시도" class=button color="push.onFill"

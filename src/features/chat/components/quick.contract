@@ -14,7 +14,7 @@ component QuickChips
     pick: action
   resource chips = chatChips(botKind) as shape Chips else empty()
   view
-    scroll overflow-x="auto" overflow-y="hidden" testId="chat-quick-start" aria-label="빠른 시작" margin="0 -12px -16px"
+    scroll overflow-x="scroll" overflow-y="hidden" testId="chat-quick-start" aria-label="빠른 시작" margin="0 -12px -16px"
       row gap=8 padding="16px 16px"
         for c in chips.items key=c.key
           button press=pick(c.key, c.instant) aria-label=c.label testId=`chip-${c.key}` flex-shrink=0 min-height=52 border-radius=26 backgroundMaterial="glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 20px 0 12px"

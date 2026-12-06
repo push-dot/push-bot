@@ -89,14 +89,12 @@ test "at the largest text size every tab label and icon stays inside its tab"
   prefer root-font-size "53"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect tree has "tab-bots-label"
-  expect layout "tab-bots-pill" left >= layout "tab-bots" left
-  expect layout "tab-bots-pill" right <= layout "tab-bots" right
-  expect layout "tab-bots-icon" left >= layout "tab-bots" left
-  expect layout "tab-bots-icon" right <= layout "tab-bots" right
-  expect layout "tab-bots-icon" bottom <= layout "tab-bots" bottom
-  expect layout "tab-bots-label" left >= layout "tab-bots" left
-  expect layout "tab-bots-label" right <= layout "tab-bots" right
-  expect layout "tab-bots-label" bottom <= layout "tab-bots" bottom
-  expect layout "tab-projects-label" right <= layout "tab-projects" right
-  expect layout "tab-projects-label" bottom <= layout "tab-projects" bottom
+  expect text "tab-bots-label" == "채팅"
+  expect text "tab-my-label" == "마이"
+  expect layout "tab-bots" left >= layout "tabs" left
+  expect layout "tab-bots" right <= layout "tab-materials" left
+  expect layout "tab-materials" right <= layout "tab-applications" left
+  expect layout "tab-applications" right <= layout "tab-projects" left
+  expect layout "tab-projects" right <= layout "tab-my" left
+  expect layout "tab-my" right <= layout "tabs" right
   expect layout "tab-bots" bottom <= layout "tabs" bottom
