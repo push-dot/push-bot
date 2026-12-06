@@ -138,6 +138,36 @@ test "invite: no invites left disables the button"
   expect disabled "invite-make"
   expect tree has "invite-share-0"
 
+test "invite: the header 초대 opens a sheet with the reusable link"
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  tap "tab-my"
+  clock data
+  tap "my-invite-button"
+  clock settle
+  clock data
+  expect text "invite-sheet-title" == "초대"
+  expect text "invite-sheet-left" == "남은 초대 2개"
+  expect text "invite-sheet-url" == "pushbot://invite/ABCD2345"
+  expect tree has "invite-sheet-share"
+  tap "invite-sheet-copy"
+  expect text "invite-sheet-copy-label" == "복사했어요"
+
+test "invite: the sheet stays inside the screen at the largest text size"
+  prefer root-font-size "53"
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
+  tap "tab-my"
+  clock data
+  tap "my-invite-button"
+  clock settle
+  clock data
+  expect layout "invite-sheet" left >= layout "root" left
+  expect layout "invite-sheet" right <= layout "root" right
+  expect layout "invite-sheet" bottom <= layout "root" bottom
+  expect layout "invite-sheet-url" left >= layout "invite-sheet" left
+  expect layout "invite-sheet-url" right <= layout "invite-sheet" right
+  expect layout "invite-sheet-copy" right <= layout "invite-sheet" right
+  expect layout "invite-sheet-share" right <= layout "invite-sheet" right
+
 test "settings: notification switch, terms and logout back to the login gate"
   tap "tab-my"
   clock data

@@ -4,12 +4,13 @@ use ChatScreens, isChatSheet, ownsChat, chatDetent, chatGrabber from "./src/scre
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./src/screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
 use ProjectsScreens, ownsProjects from "./src/screens/projects/stack.contract"
-use MyScreens, ownsMy from "./src/screens/my/stack.contract"
+use MyScreens, ownsMy, isMySheet, myDetent, myGrabber from "./src/screens/my/stack.contract"
 use PurchaseRecovery from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use ChatHomeHeader, CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use TitleHeader, TabTitleHeader from "./src/screens/shared/header.contract"
+use MyHeader from "./src/screens/my/header.contract"
 use ChatConversationHeader from "./src/screens/chat/header.contract"
 use tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
@@ -69,6 +70,7 @@ routes nav
     memory "/my/memory"
     settings "/my/settings"
     inviteSend "/my/invite"
+    inviteLink "/my/invite/link"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
   invite "/invite/:code"
@@ -152,7 +154,7 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(e.name == "docView" or e.name == "chat" ? "none" : "auto") navigationDetent=(e.name == "material" ? "fit-content" : ownsChat(e.name) ? chatDetent(e.name) : botsDetent(e.name)) navigationGrabber=(e.name == "material" ? "visible" : ownsChat(e.name) ? chatGrabber(e.name) : botsGrabber(e.name)) position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationBar=(e.name == "docView" or e.name == "chat" ? "none" : "auto") navigationDetent=(e.name == "material" ? "fit-content" : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber=(e.name == "material" ? "visible" : ownsChat(e.name) ? chatGrabber(e.name) : ownsMy(e.name) ? myGrabber(e.name) : botsGrabber(e.name)) position="absolute" inset=0 display="flex" flex-direction="column"
                   if e.name == "bots"
                     ChatHomeHeader(open=follow)
                   else if e.name == "chat"
@@ -168,7 +170,7 @@ component PushBot
                   else if e.name == "applications"
                     TabTitleHeader(title="지원함", testId="title-applications")
                   else if e.name == "my"
-                    TabTitleHeader(title="마이", testId="title-my")
+                    MyHeader(open=follow)
                   else if e.name == "profileSection"
                     TitleHeader(title=(e.params.section == "view" ? "허브 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
                   else if e.name == "plan"
