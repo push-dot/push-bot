@@ -21,6 +21,7 @@ fn refused(write: &Write<'_>) -> bool {
 fn applied(mut shown: shapes::MeSettings, write: &Write<'_>) -> shapes::MeSettings {
     match write.source {
         "meSetReference" => shown.reference = flag(write.args, 0),
+        "meSetConversationMemory" => shown.conversation_memory = flag(write.args, 0),
         "meSetMarketing" => shown.marketing = flag(write.args, 0),
         "meSetTalk" => {
             let (key, value) = (text(write.args, 0), text(write.args, 1));
