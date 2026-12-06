@@ -9,7 +9,7 @@ use PurchaseRecovery from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use ChatHomeHeader, CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
-use TitleHeader from "./src/screens/shared/header.contract"
+use TitleHeader, TabTitleHeader from "./src/screens/shared/header.contract"
 use ChatConversationHeader from "./src/screens/chat/header.contract"
 use tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
@@ -164,11 +164,11 @@ component PushBot
                   else if e.name == "newBot"
                     NewBotHeader(organizing=organizingNewBot, back=back, setOrganizing=setOrganizingNewBot)
                   else if e.name == "projects"
-                    TitleHeader(title="프로젝트", testId="title-projects")
+                    TabTitleHeader(title="프로젝트", testId="title-projects")
                   else if e.name == "applications"
-                    TitleHeader(title="지원함", testId="title-applications")
+                    TabTitleHeader(title="지원함", testId="title-applications")
                   else if e.name == "my"
-                    TitleHeader(title="마이", testId="title-my")
+                    TabTitleHeader(title="마이", testId="title-my")
                   else if e.name == "profileSection"
                     TitleHeader(title=(e.params.section == "view" ? "허브 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
                   else if e.name == "plan"

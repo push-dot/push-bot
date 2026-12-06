@@ -7,3 +7,12 @@ component TitleHeader
   view
     header display="flex" align-items="center" gap=8
       text title role="heading" aria-level=2 class=h3 color="push.t1" flex=1 testId=testId
+
+component TabTitleHeader
+  props
+    title: string
+    testId: string
+  view
+    header display="flex" align-items="center" gap=8
+      text title role="status" class=h3 color="push.t1" testId=testId
+      text "" role="heading" aria-level=2 flex=1
