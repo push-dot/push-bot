@@ -34,18 +34,18 @@ test "an admitted person moves between the five tabs"
   tap "tab-bots"
   expect state nav.tab == "bots"
 
-test "the tab bar stays on tab roots and leaves a pushed screen"
+test "the tab bar shows on tab roots and leaves a pushed screen"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  expect tree has "tabs"
+  expect layout "tabs" width >= 1
   tap "tab-materials"
-  expect tree has "tabs"
+  expect layout "tabs" width >= 1
   type "root" "pushbot://bots/b1"
   clock settle
   expect tree has "chat"
-  expect tree missing "tabs"
+  expect layout "tabs" width == 0
   back
   clock settle
-  expect tree has "tabs"
+  expect layout "tabs" width >= 1
 
 test "a session that ends unmounts the tabs and resets navigation"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
