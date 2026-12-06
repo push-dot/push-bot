@@ -142,7 +142,7 @@ component PushBot
   action openInTab(url: string)
     nav = open(back(nav), url)
   view
-    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
+    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" interactive-widget="resizes-content" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
       if access.kind == "admitted"
         PushDevice()
         PurchaseRecovery()

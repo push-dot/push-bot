@@ -491,10 +491,11 @@ impl PageBack {
             Paged::Older => {
                 let mut all = older.clone();
                 all.extend(rows_of(&s.state.items, &CardContext::default()));
+                let focus = s.focus_of(&all, &self.want);
                 answer(shapes::OlderView {
-                    rows: super::view::rows(&older),
+                    rows: super::view::rows(older),
                     has_more: s.cursor.is_some(),
-                    focus_id: s.focus_of(&all, &self.want),
+                    focus_id: focus,
                 })
             }
             Paged::Marked { query, ordinal } => {
@@ -507,7 +508,7 @@ impl PageBack {
                     .map(|r| mark_row(r, query, if r.id == focus { *ordinal as i64 } else { -1 }))
                     .collect();
                 rows.extend(s.queued_rows());
-                let view = super::view::rows(&rows);
+                let view = super::view::rows(rows);
                 answer(shapes::MarkedView { rows: view })
             }
         }

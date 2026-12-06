@@ -1,13 +1,28 @@
 use serde_json::{json, Value};
 
-use crate::app::flow::{api, Next};
+use crate::app::flow::{api, Got, Need, Next};
 use crate::features::auth::constants::{AUTH_CALLBACK, PUSH_APP};
 use crate::features::auth::Provider;
-use crate::shared::infra::http::Method;
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::http::{data, Method, Options};
 use crate::shared::utils::constants::{AI_TRANSFER_VERSION, LEGAL_VERSION};
 
 pub fn get_consents() -> Next {
     api(Method::Get, "me/consents", None)
+}
+
+pub fn get_entry() -> Next {
+    Next::Need(Need::All(vec![
+        (Method::Get, "me/consents".into(), Options::default()),
+        (Method::Get, "me/bot-access".into(), Options::default()),
+    ]))
+}
+
+pub fn entry_answers(got: Got) -> Vec<Result<Option<Value>, ApiFailure>> {
+    match got {
+        Got::All(answers) => answers.into_iter().map(|answer| answer.and_then(|response| data(&response))).collect(),
+        _ => vec![],
+    }
 }
 
 pub fn put_terms(marketing: bool) -> Next {
