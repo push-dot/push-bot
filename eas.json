@@ -1,0 +1,62 @@
+{
+  "cli": {
+    "version": ">= 28.2.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "base": {
+      "withoutCredentials": true,
+      "env": {
+        "EXACT_VERSION": "1.0.0",
+        "EXACT_NON_EXEMPT_ENCRYPTION": "false",
+        "PUSH_BOT_EAS_PROJECT_ID": "82ebdded-fb2d-4e56-9c1f-ada90e33244b"
+      },
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.2"
+      }
+    },
+    "development": {
+      "extends": "base",
+      "environment": "development",
+      "distribution": "internal",
+      "env": {
+        "PUSH_BOT_API_ORIGIN": "https://push-be-staging.youngjoon568.workers.dev",
+        "APNS_SANDBOX": "1"
+      },
+      "ios": {
+        "simulator": true,
+        "config": "eas-ios-simulator.yml"
+      }
+    },
+    "preview": {
+      "extends": "base",
+      "environment": "preview",
+      "distribution": "internal",
+      "env": {
+        "PUSH_BOT_API_ORIGIN": "https://push-be-staging.youngjoon568.workers.dev"
+      },
+      "ios": {
+        "config": "eas-ios.yml"
+      }
+    },
+    "production": {
+      "extends": "base",
+      "environment": "production",
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": {
+        "PUSH_BOT_API_ORIGIN": "https://push-be.youngjoon568.workers.dev"
+      },
+      "ios": {
+        "config": "eas-ios.yml"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6843635252"
+      }
+    }
+  }
+}
