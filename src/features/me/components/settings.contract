@@ -115,7 +115,7 @@ component MeSettingsScreen
   action afterLogout
     sessionChanged()
   view
-    MePage(back=back, title="설정", testId="title-me-settings", toast=toast)
+    MePage(toast=toast)
       if failed(settings)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="settings-failed"

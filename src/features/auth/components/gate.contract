@@ -238,7 +238,7 @@ component SignedOutScreen
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="screen-signed-out"
       if step == "terms" and viewing != ""
-        TermsDocument(kind=viewing, canAgree=(viewing != "privacyPolicy"), close=closeDoc, agree=agreeDoc)
+        TermsDocument(kind=viewing, canAgree=(viewing != "privacyPolicy"), showBar=true, close=closeDoc, agree=agreeDoc)
       else if step == "terms"
         header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=leave appearance="none" aria-label="뒤로" testId="terms-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"

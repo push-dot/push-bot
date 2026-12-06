@@ -1,0 +1,15 @@
+use ChatHeader from "../../features/chat/index.contract"
+
+component ChatConversationHeader
+  props
+    botId: string
+    open: action
+  resource head = chatBot(botId) as shape ChatHeader else empty()
+  view
+    header display="flex" align-items="center" gap=8 testId="chat-header"
+      button press=open(path("botProfile", botId)) aria-label=head.profileLabel testId="chat-name" backgroundMaterial="glass"
+        column width=32 height=32 border-radius=999 background-color="push.bg2" display="flex" align-items="center" justify-content="center"
+          image "symbol:person-fill" width=20 height=20 color="push.t2" aria-hidden=true
+      text head.name role="heading" aria-level=2 flex=1 testId="chat-title"
+      button buttonStyle="glass" popovertarget="chat-menu" aria-label="더 보기" testId="chat-more"
+        image "symbol:ellipsis"

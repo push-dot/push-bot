@@ -1,8 +1,6 @@
 use MeHome, MeMemoriesScreen, MeProfileScreen, MeProfileEdit, MeInviteScreen, MeSettingsScreen, MeDeleteScreen, MeLegalScreen, MeUsage, MePlan from "../../features/me/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
 
-fn hasOwnHeader(route: string): bool = ["profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
-
 fn ownsMe(route: string): bool = ["me", "profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
 
 component MeScreens
@@ -37,6 +35,6 @@ component MeScreens
       else if route == "terms" and (section == "termsOfService" or section == "privacyPolicy")
         MeLegalScreen(section=section, back=back)
       else if route == "terms"
-        TermsDocument(kind=section, canAgree=false, close=back, agree=back)
+        TermsDocument(kind=section, canAgree=false, showBar=false, close=back, agree=back)
       else
         MeHome(active=active)
