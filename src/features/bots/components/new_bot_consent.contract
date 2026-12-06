@@ -27,4 +27,4 @@ component NewBotConsent
   action readMore
     open(path("terms", "privacyConsent"))
   view
-    ConsentView(failed=failed, busy=pending(created), agree=agree, readMore=readMore)
+    ConsentView(failed=failed, busy=pending(created), agree=agree, decline=back, readMore=readMore)
