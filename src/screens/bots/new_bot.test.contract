@@ -151,7 +151,7 @@ test "a Bot refused for missing consent opens the consent sheet, and agreeing cr
   tap "new-create"
   clock data
   clock settle
-  expect text "consent-title" == "Bot을 쓰려면 동의가 필요해요"
+  expect text "consent-title" == "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": true, "terms": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method POST with 201 {"data": {"id": "new1", "kind": "company", "displayName": "토스", "companyName": "토스", "color": "teal", "postingId": "p1", "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null}}
@@ -183,7 +183,7 @@ test "a create that fails after agreeing closes the sheet and shows the retry al
   tap "new-create"
   clock data
   clock settle
-  expect text "consent-title" == "Bot을 쓰려면 동의가 필요해요"
+  expect text "consent-title" == "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": true, "terms": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method POST with 500 {"error": {"code": "INTERNAL", "message": "x"}}
@@ -210,7 +210,7 @@ test "a create that hits the Bot limit after agreeing closes the sheet and shows
   tap "new-create"
   clock data
   clock settle
-  expect text "consent-title" == "Bot을 쓰려면 동의가 필요해요"
+  expect text "consent-title" == "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": true, "terms": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method POST with 403 {"error": {"code": "BOT_LIMIT", "message": "x", "details": {"plan": "FREE", "limit": 3}}}

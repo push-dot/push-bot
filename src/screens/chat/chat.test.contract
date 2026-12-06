@@ -328,8 +328,10 @@ test "a send the server refuses for the consent opens the sheet, and agreeing se
   clock data
   clock +1
   clock +400
-  expect text "consent-title" == "Bot을 쓰려면 동의가 필요해요"
-  expect text "consent-body" == "내 서류를 다른 Bot이 참고 자료로 써요."
+  expect text "consent-title" == "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?"
+  expect text "consent-reference" == "내 서류를 다른 Bot이 참고 자료로 써요. Bot을 쓰려면 함께 동의해야 해요."
+  expect tree has "consent-recipients"
+  expect tree has "consent-decline"
   expect tree missing "consent-later"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": true}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
@@ -365,6 +367,22 @@ test "자세히 보기 opens the privacy consent over the sheet, and going back 
   clock +400
   expect tree has "consent-sheet"
   expect tree has "consent-agree"
+
+test "declining the AI consent closes the sheet and sends nothing"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
+  type "composer" "하나"
+  tap "composer-send"
+  clock data
+  clock data
+  clock +1
+  clock +400
+  expect tree has "consent-sheet"
+  tap "consent-decline"
+  clock data
+  clock +400
+  expect tree missing "consent-sheet"
 
 test "closing the sheet keeps the message, and the next send opens the sheet again"
   at "/bots/b1"
@@ -411,7 +429,7 @@ test "a Push Bot asks for the consent when the account has not given it"
   at "/bots/b1"
   clock data
   clock +1
-  expect text "consent-title" == "Bot을 쓰려면 동의가 필요해요"
+  expect text "consent-title" == "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?"
   expect tree has "consent-agree"
 
 test "a busy queue says how many seconds to wait"

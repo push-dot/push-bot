@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use crate::app::flow::{api, Next};
 use crate::features::auth::constants::PUSH_APP;
 use crate::shared::infra::http::Method;
-use crate::shared::utils::constants::LEGAL_VERSION;
+use crate::shared::utils::constants::{AI_TRANSFER_VERSION, LEGAL_VERSION};
 
 pub fn get_consents() -> Next {
     api(Method::Get, "me/consents", None)
@@ -18,7 +18,11 @@ pub fn put_terms(marketing: bool) -> Next {
 }
 
 pub fn put_reference_consent() -> Next {
-    api(Method::Put, "me/consents", Some(json!({ "referenceData": true })))
+    api(
+        Method::Put,
+        "me/consents",
+        Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })),
+    )
 }
 
 pub fn allow_read_files() -> Next {
