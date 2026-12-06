@@ -20,5 +20,5 @@ component SearchDock
     row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "8px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" gap=8 testId=`${testId}-bar`
       SearchField(value=value, input=input, focus=focus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)
       if open
-        button press=close aria-label="검색 닫기" testId=`${testId}-close` min-height=44 padding="0 4px" display="flex" align-items="center"
+        button press=close aria-label="검색 닫기" testId=`${testId}-close` min-height=44 padding="0 4px" margin-right=1 display="flex" align-items="center"
           text "취소" class=b1 font-size="min(1rem, 20px)" color="push.acText"
