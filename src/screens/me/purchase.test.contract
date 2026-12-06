@@ -1,5 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 
+answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
 
@@ -130,6 +131,9 @@ test "a plan from the Push app's App Store subscription shows where to change it
   expect disabled "plan-ULTRA"
   expect disabled "plan-PRO"
   expect enabled "plan-credits"
+  expect tree missing "plan-subscription-terms"
+  expect text "plan-credit-terms-0" == "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요."
+  expect enabled "plan-restore"
 
 test "a plan bought on the web shows the notice without the subscriptions link"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "source": "STRIPE", "sourceBundleId": null}}
@@ -156,7 +160,7 @@ test "크레딧 구매 on the plan page tops up through verify"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "PRO", "periodEndsAt": null}}
   at "/me/plan"
   clock data
-  expect text "plan-credits" == "크레딧 구매"
+  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000"
   tap "plan-credits"
   clock data
   clock settle
@@ -169,6 +173,10 @@ test "크레딧 구매 on the usage page buys credits too"
   at "/me/usage"
   clock data
   expect text "usage-percent" == "50%"
+  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000"
+  expect text "usage-credit-terms-1" == "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요."
+  expect text "usage-legal-terms" == "이용약관"
+  expect text "usage-legal-privacy" == "개인정보 처리방침"
   tap "usage-credits"
   clock data
   clock settle
@@ -241,3 +249,57 @@ test "an App Store buy whose account cannot be read opens no sheet and says it f
   clock settle
   expect sent purchase times == 0
   expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
+
+test "the plan page shows the StoreKit price for one month, how it renews and is cancelled, the limits on withdrawal, the links and restore"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/me/plan"
+  clock data
+  expect text "plan-price-ULTRA" == "₩149,000 / 1개월"
+  expect text "plan-price-PRO" == "₩44,000 / 1개월"
+  expect text "plan-price-FREE" == "무료"
+  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000"
+  expect text "plan-subscription-terms-0" == "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요."
+  expect text "plan-subscription-terms-1" == "해지는 iPhone 설정 › Apple ID › 구독에서 할 수 있어요. 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요."
+  expect text "plan-subscription-terms-2" == "결제한 날부터 7일 안에 청약을 철회할 수 있어요. 다만 이미 쓴 사용량은 디지털 콘텐츠라서 철회할 수 없어요."
+  expect text "plan-subscription-terms-4" == "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요."
+  expect text "plan-credit-terms-2" == "환불되면 그 결제로 받은 크레딧만큼 잔액에서 회수해요."
+  expect text "plan-legal-terms" == "이용약관"
+  expect text "plan-legal-privacy" == "개인정보 처리방침"
+  expect text "plan-restore" == "구매 복원"
+  tap "plan-restore"
+  clock data
+  clock settle
+  expect sent meSettle.0 == true
+  expect text "plan-restore-alert-text" == ""
+
+test "the plan page's 개인정보 처리방침 opens the privacy policy"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/me/plan"
+  clock data
+  tap "plan-legal-privacy"
+  clock settle
+  clock data
+  expect text "title-me-legal" == "약관 및 정책"
+
+test "without StoreKit prices every price says so and no buy button works, restore still does"
+  answer source getDetails with []
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/me/plan"
+  clock data
+  expect text "plan-price-ULTRA" == "가격을 불러오지 못했어요"
+  expect text "plan-price-PRO" == "가격을 불러오지 못했어요"
+  expect text "plan-credits-price" == "가격을 불러오지 못했어요"
+  expect disabled "plan-ULTRA"
+  expect disabled "plan-PRO"
+  expect disabled "plan-upgrade"
+  expect disabled "plan-credits"
+  expect enabled "plan-restore"
+  expect tree has "plan-subscription-terms-0"
+
+test "without a StoreKit price the usage page's 크레딧 구매 does not work"
+  answer source getDetails with []
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/me/usage"
+  clock data
+  expect text "usage-credits-price" == "가격을 불러오지 못했어요"
+  expect disabled "usage-credits"

@@ -2,7 +2,7 @@ use h1, h2, h3, b1, b2, c1, radiusCard, button from "../../../theme/tokens.contr
 use MePage, MeGroup, MeTitle, MeNote from "./parts.contract"
 use Reply from "./shapes.contract"
 use Chevron from "../../../shared/components/chevron.contract"
-use purchase, restorePurchases, purchasesStatus, PurchaseDetails, PurchasesStatus from "@exact/purchases"
+use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, PurchasesStatus, ItemDetails from "@exact/purchases"
 
 shape MeBotUsage
   name: string
@@ -17,6 +17,12 @@ shape MeBilling
   refill: string
   open: bool
   bots: MeBotUsage[]
+  credits: MeCredits
+
+shape MeCredits
+  price: string
+  buyable: bool
+  terms: string[]
 
 shape MePlanCard
   key: string
@@ -36,6 +42,8 @@ shape MePlans
   noticeTitle: string
   noticeBody: string
   manageUrl: string
+  subscriptionTerms: string[]
+  credits: MeCredits
 
 shape MeAccount
   id: string
@@ -141,10 +149,36 @@ component MeCheckout
       button commandfor=`${testId}-alert` command="close" testId=`${testId}-alert-close`
         text "닫기"
 
+component MePurchaseTerms
+  props
+    terms: string[]
+    testId: string
+  view
+    column gap=6 padding="12px 24px 0 24px" display="flex" flex-direction="column" testId=testId
+      for t, i in terms key=t
+        text t color="push.t3" class=c1 testId=`${testId}-${i}`
+
+component MeLegalLinks
+  props
+    testId: string
+  view
+    row gap=16 padding="12px 24px 0 24px" display="flex" align-items="center"
+      link href=path("terms", "termsOfService") testId=`${testId}-terms`
+        text "이용약관" color="push.t2" class=c1 text-decoration="underline"
+      link href=path("terms", "privacyPolicy") testId=`${testId}-privacy`
+        text "개인정보 처리방침" color="push.t2" class=c1 text-decoration="underline"
+
+fn itemOf(items: ItemDetails[], id: string): option<ItemDetails> = first(items.filter(i => i.itemId == id))
+
+fn priceOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.displayPrice, case none => "" }
+
+fn titleOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.title, case none => "" }
+
 component MeUsage
   props
     back: action
-  resource billing = meBilling() as shape MeBilling else empty()
+  resource items = getDetails(itemIds=["push.bot.credits.topup"]) as shape ItemDetails[] else empty()
+  resource billing = meBilling("", "", priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) as shape MeBilling else empty()
   action reload
     refresh billing
   view
@@ -177,9 +211,12 @@ component MeUsage
         if billing.refill != ""
           MeNote(text=billing.refill, testId="usage-refill")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MeCheckout(itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=false, label="크레딧 구매", testId="usage-credits", done=reload)
-            row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex"
+          MeCheckout(itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), label="크레딧 구매", testId="usage-credits", done=reload)
+            column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
               text "크레딧 구매" class=button color="push.t1"
+              text billing.credits.price class=c1 color="push.t2" testId="usage-credits-price"
+        MePurchaseTerms(terms=billing.credits.terms, testId="usage-credit-terms")
+        MeLegalLinks(testId="usage-legal")
 
 fn cardAt(plans: MePlans, i: number): MePlanCard = match plans.cards.at(i) { case some(c) => c, case none => MePlanCard(key="", price="", badge="", current=false, buyable=false, itemId="", features=[]) }
 
@@ -192,7 +229,7 @@ component MePlanCardView
         text p.key class=h3 color="push.t1"
         if p.badge != ""
           text p.badge color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 testId=`plan-badge-${p.key}`
-        text p.price flex=1 text-align="right" font-weight=700 class=b2 color="push.t1"
+        text p.price flex=1 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}`
       column gap=4 display="flex" flex-direction="column"
         for f in p.features key=f
           row display="flex" align-items="center" gap=8
@@ -202,7 +239,8 @@ component MePlanCardView
 component MePlan
   props
     back: action
-  resource plans = mePlans() as shape MePlans else empty()
+  resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty()
+  resource plans = mePlans(priceOf(items, "push.bot.ultra.monthly"), priceOf(items, "push.bot.pro.monthly"), priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) as shape MePlans else empty()
   action reload
     refresh plans
   view
@@ -232,9 +270,10 @@ component MePlan
               MeCheckout(itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload)
                 MePlanCardView(p=cardAt(plans, 2))
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MeCheckout(itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=false, label="크레딧 구매", testId="plan-credits", done=reload)
+              MeCheckout(itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), label="크레딧 구매", testId="plan-credits", done=reload)
                 row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
                   text "크레딧 구매" flex=1 class=b2 font-weight=700 color="push.t1"
+                  text plans.credits.price class=c1 color="push.t2" testId="plan-credits-price"
                   Chevron(size=18, color="push.t3")
             if plans.noticeTitle != ""
               column margin="24px 20px 0 20px" gap=4 display="flex" flex-direction="column" testId="plan-notice"
@@ -243,9 +282,17 @@ component MePlan
                 if plans.manageUrl != ""
                   link href=plans.manageUrl testId="plan-manage"
                     text "구독 관리 열기" color="push.acText" class=b2 font-weight=700
+            if plans.subscriptionTerms.length > 0
+              MePurchaseTerms(terms=plans.subscriptionTerms, testId="plan-subscription-terms")
+            MePurchaseTerms(terms=plans.credits.terms, testId="plan-credit-terms")
+            MeLegalLinks(testId="plan-legal")
+            column margin="12px 20px 0 20px" display="flex" flex-direction="column"
+              MeCheckout(itemId="", plan=plans.plan, open=true, disabled=false, label="구매 복원", testId="plan-restore", done=reload)
+                row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
+                  text "구매 복원" class=b2 color="push.t2"
       if plans.footer == "upgrade"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
-          MeCheckout(itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=false, label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload)
+          MeCheckout(itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload)
             row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
               text "ULTRA로 업그레이드" class=button color="push.onFill"
       else if plans.footer == "ultraActive"
