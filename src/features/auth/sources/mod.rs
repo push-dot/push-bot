@@ -146,6 +146,7 @@ pub struct Auth {
     pub entry: Entry,
     pub push: PushDevices,
     pub base: String,
+    pub profile_default_pending: bool,
     keys: Box<dyn FnMut(&Store) -> String + Send>,
 }
 
@@ -157,6 +158,7 @@ impl Auth {
             entry: Entry::default(),
             push: PushDevices::default(),
             base: base.into(),
+            profile_default_pending: false,
             keys: Box::new(keys),
         }
     }

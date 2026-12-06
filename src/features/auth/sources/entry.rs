@@ -75,6 +75,7 @@ fn ok_reply(retry_after_sec: f64) -> PhoneReply {
 #[derive(Debug, Clone, PartialEq)]
 enum AccessStep {
     Start,
+    Private,
     Entry,
     Redeem(Value),
     Apply(bool),
@@ -141,6 +142,11 @@ impl Flow for AccessFlow {
             if !signed_in {
                 return Next::Done(Reply::Access(Ok(needs_phone())));
             }
+            if auth.profile_default_pending {
+                auth.profile_default_pending = false;
+                self.0 = AccessStep::Private;
+                return hide_new_profile();
+            }
             if entry.admitted {
                 return Next::Done(Reply::Access(Ok(access_of(BotAccessStatus::Admitted, false))));
             }
@@ -151,6 +157,10 @@ impl Flow for AccessFlow {
             return get_entry();
         }
         let step = self.0.clone();
+        if step == AccessStep::Private {
+            self.0 = AccessStep::Entry;
+            return get_entry();
+        }
         if step == AccessStep::Entry {
             let mut answers = entry_answers(got).into_iter();
             let consents = match answers.next() {
@@ -183,7 +193,7 @@ impl Flow for AccessFlow {
             AccessStep::Redeem(_) if status_of(&value) == BotAccessStatus::Admitted => admitted(auth, store, now),
             AccessStep::Redeem(_) => self.line_up(auth, now, &value, false),
             AccessStep::Apply(failed) => finish(auth, now, access_of(status_of(&value), failed)),
-            AccessStep::Start | AccessStep::Entry => unreachable!(),
+            AccessStep::Start | AccessStep::Private | AccessStep::Entry => unreachable!(),
         }
     }
 }
@@ -213,9 +223,11 @@ impl Flow for VerifyCode {
         if got == Got::Start {
             return post_phone_verify(&self.phone, &self.code);
         }
-        let saved = data_of(got)
-            .and_then(|v| session_of(&v.unwrap_or_default(), now))
-            .map(|session| auth.sessions.save(store, &session));
+        let value = data_of(got).map(|v| v.unwrap_or_default());
+        if let Ok(v) = &value {
+            auth.profile_default_pending = v.get("created").and_then(Value::as_bool).unwrap_or(false);
+        }
+        let saved = value.and_then(|v| session_of(&v, now)).map(|session| auth.sessions.save(store, &session));
         Next::Done(Reply::Phone(match saved {
             Ok(_) => ok_reply(0.0),
             Err(failure) => phone_reply(&failure),
@@ -338,6 +350,7 @@ impl ClearShared {
 
 fn forget(auth: &mut Auth, store: &mut Store) {
     auth.push.forget(store);
+    auth.profile_default_pending = false;
     let _ = store.forget(INVITE_SECRET);
     let _ = auth.sessions.clear(store);
 }
