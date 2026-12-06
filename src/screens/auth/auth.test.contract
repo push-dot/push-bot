@@ -178,6 +178,7 @@ test "checking a term leaves every row and box the same size"
   expect layout "term-age14" height == 48 within 0.5
   expect layout "term-age14-box" width == 24 within 0.5
   expect layout "term-age14-box" height == 24 within 0.5
+  expect layout "term-marketing" height == 48 within 0.5
 
 test "the send button says it is sending until the code request answers"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}} after 500
