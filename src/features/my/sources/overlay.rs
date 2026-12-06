@@ -74,14 +74,14 @@ mod tests {
         }
     }
 
-    fn shown(writes: &[Write<'_>]) -> shapes::MeSettings {
-        let answer = shapes::MeSettings {
+    fn shown(writes: &[Write<'_>]) -> shapes::MySettings {
+        let answer = shapes::MySettings {
             loaded: true,
             profile_public: true,
             ..Default::default()
         }
         .to_value();
-        shapes::MeSettings::from_value(&overlay("meSettings", &answer, writes).unwrap().value).unwrap()
+        shapes::MySettings::from_value(&overlay("meSettings", &answer, writes).unwrap().value).unwrap()
     }
 
     #[test]

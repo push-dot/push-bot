@@ -5,14 +5,14 @@ use serde_json::{json, Value as Json};
 
 use crate::app::flow::Reply;
 use crate::app::App;
-use crate::features::{billing, me};
+use crate::features::{billing, my};
 
 fn start(app: &mut App, store: &mut exact_runner::Store, source: &str, args: &[Value]) -> Option<Result<Start, exact_runner::DataError>> {
-    me::start(app, store, source, args).or_else(|| billing::start(app, store, source, args))
+    my::start(app, store, source, args).or_else(|| billing::start(app, store, source, args))
 }
 
 fn shape(reply: Reply) -> Result<Value, exact_runner::DataError> {
-    me::shape(reply)
+    my::shape(reply)
 }
 use crate::app::runtime::Start;
 use crate::app::world::{World, BASE};
