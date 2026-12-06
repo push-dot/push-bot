@@ -1,6 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 test "the start screen asks for a phone number, which must be complete before a code is sent"
-  expect text "title-signed-out" == "AI와 함께 하는 커리어,\nPush에서 시작하기"
+  expect text "title-signed-out" == "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기"
   tap "start-phone"
   expect text "title-phone" == "휴대폰 번호를 입력해 주세요"
   expect disabled "send-code"
@@ -371,7 +371,7 @@ test "each provider button asks its own sign-in, and a dismissed one leaves the 
   tap "start-github"
   clock data
   expect sent signInWith.0 == "github"
-  expect text "title-signed-out" == "AI와 함께 하는 커리어,\nPush에서 시작하기"
+  expect text "title-signed-out" == "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기"
   expect enabled "start-google"
 
 test "the Apple button asks Apple's sign-in where the host offers it" on web, ios
@@ -390,7 +390,7 @@ test "a failed sign-in says which provider failed in an alert that closes back t
   clock data
   expect text "login-failed-body" == "잠시 후 다시 시도해 주세요."
   tap "login-failed-close"
-  expect text "title-signed-out" == "AI와 함께 하는 커리어,\nPush에서 시작하기"
+  expect text "title-signed-out" == "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기"
 
 test "a signed-in social account with no verified phone is asked for one and links it to the account"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
