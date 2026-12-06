@@ -1,0 +1,207 @@
+use exact_runner::{Outcome, Request, Response};
+use serde_json::{json, Value};
+
+use super::*;
+use crate::app::world::{World, BASE};
+use crate::shared::infra::secret::Sessions;
+use crate::shared::testing::reply;
+
+const AUTHORIZE: &str = "https://accounts.google.com/o/oauth2/v2/auth?client_id=g&state=s1";
+
+fn session() -> Outcome {
+    reply(
+        200,
+        json!({ "data": { "accessToken": "a", "refreshToken": "r", "expiresIn": 900, "user": { "id": "u" } } }),
+    )
+}
+
+fn native(body: Value) -> Outcome {
+    Outcome::Response(Response {
+        status: 200,
+        headers: vec![],
+        body: body.to_string().into_bytes(),
+    })
+}
+
+fn callback(status: u16, body: &str) -> Outcome {
+    Outcome::Response(Response {
+        status,
+        headers: vec![],
+        body: body.as_bytes().to_vec(),
+    })
+}
+
+fn answer(reply: Reply) -> (bool, String) {
+    let Reply::Answer(Ok(value)) = reply else {
+        panic!("expected an answer, got {reply:?}")
+    };
+    let parsed = crate::shared::testing::shape_json("SignInReply", &value);
+    (
+        parsed["ok"].as_bool().unwrap_or_default(),
+        parsed["message"].as_str().unwrap_or_default().to_string(),
+    )
+}
+
+fn query(url: &str, name: &str) -> String {
+    url::Url::parse(&format!("{BASE}/{url}"))
+        .unwrap()
+        .query_pairs()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.into_owned())
+        .unwrap_or_default()
+}
+
+fn oauth_world(auth: Outcome, exchange: Outcome) -> World {
+    World::new(&[], move |r: &Request| {
+        let path = r.url.replace(BASE, "");
+        Some(if path.starts_with("/auth/google/start") {
+            reply(200, json!({ "data": { "authorizationUrl": AUTHORIZE, "state": "s1", "expiresAt": "x" } }))
+        } else if r.is_auth() {
+            auth.clone()
+        } else if path == "/auth/exchange" {
+            exchange.clone()
+        } else {
+            reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } }))
+        })
+    })
+}
+
+#[test]
+fn google_starts_pkce_opens_the_auth_session_on_push_callback_and_exchanges_the_code() {
+    let mut world = oauth_world(callback(200, "push://auth/callback?code=c1&state=s1"), session());
+    assert_eq!(answer(world.run(OAuthSignIn::new(Provider::Google))), (true, String::new()));
+    let start = world.calls[0].path.trim_start_matches('/').to_string();
+    assert!(start.starts_with("auth/google/start?"), "{start}");
+    assert_eq!(query(&start, "codeChallengeMethod"), "S256");
+    assert_eq!(query(&start, "redirectUri"), "push://auth/callback");
+    let auth: Value = world.calls[1].body.clone();
+    assert_eq!(
+        (
+            world.calls[1].path.as_str(),
+            auth["url"].as_str(),
+            auth["callback"].as_str(),
+            auth["state"].as_str()
+        ),
+        ("exact-auth:", Some(AUTHORIZE), Some(AUTH_CALLBACK), Some("s1"))
+    );
+    let exchange = &world.calls[2];
+    assert_eq!(exchange.path, "/auth/exchange");
+    assert_eq!(exchange.body["code"], "c1");
+    let verifier = exchange.body["codeVerifier"].as_str().unwrap();
+    assert_eq!(pkce_challenge(verifier), query(&start, "codeChallenge"));
+    assert_eq!(Sessions::read(&world.store).unwrap().map(|s| s.access_token), Some("a".into()));
+}
+
+#[test]
+fn a_dismissed_auth_session_is_quiet_and_signs_nobody_in() {
+    let mut world = oauth_world(callback(499, "cancelled"), session());
+    assert_eq!(answer(world.run(OAuthSignIn::new(Provider::Google))), (false, String::new()));
+    assert_eq!(world.paths().len(), 2);
+    assert_eq!(Sessions::read(&world.store).unwrap(), None);
+}
+
+#[test]
+fn an_error_callback_or_a_refused_exchange_says_the_providers_sign_in_failed() {
+    let mut refused = oauth_world(
+        callback(200, "push://auth/callback?code=c1&state=s1"),
+        reply(401, json!({ "error": { "code": "UNAUTHENTICATED", "message": "invalid code" } })),
+    );
+    assert_eq!(
+        answer(refused.run(OAuthSignIn::new(Provider::Google))),
+        (false, "Google 로그인에 실패했어요".into())
+    );
+    let mut blocked = oauth_world(callback(200, "push://auth/callback?error=EMPLOYER_WORKSPACE_REQUIRED&state=s1"), session());
+    assert_eq!(
+        answer(blocked.run(OAuthSignIn::new(Provider::Google))),
+        (false, "Google 로그인에 실패했어요".into())
+    );
+    assert_eq!(Sessions::read(&blocked.store).unwrap(), None);
+}
+
+fn apple_world(credential: Value) -> World {
+    let mut world = World::new(&[], |r: &Request| {
+        Some(if r.url.ends_with("/auth/apple/native") {
+            session()
+        } else {
+            reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } }))
+        })
+    });
+    world.native = Box::new(move |r: &Request| {
+        let call: Value = serde_json::from_slice(&r.body).unwrap_or_default();
+        Some(native(if call["send"] == "identity" {
+            credential.clone()
+        } else {
+            json!({ "error": "NotSupportedError" })
+        }))
+    });
+    world
+}
+
+fn sent_nonce(world: &World) -> String {
+    world
+        .calls
+        .iter()
+        .find(|c| c.path == "/auth/apple/native")
+        .map(|c| c.body["nonce"].as_str().unwrap_or_default().to_string())
+        .unwrap_or_default()
+}
+
+#[test]
+fn apple_asks_the_system_sheet_with_the_hashed_nonce_and_posts_the_token_with_the_raw_one() {
+    let token =
+        json!({ "authorization": { "id_token": "apple-jwt", "code": "c", "state": "" }, "user": { "name": { "firstName": "영준", "lastName": "채" } } });
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Value::Null));
+    let seen = asked.clone();
+    let mut world = World::new(&[], |r: &Request| {
+        Some(if r.url.ends_with("/auth/apple/native") {
+            session()
+        } else {
+            reply(404, json!({}))
+        })
+    });
+    world.native = Box::new(move |r: &Request| {
+        *seen.borrow_mut() = serde_json::from_slice(&r.body).unwrap_or_default();
+        Some(native(
+            json!({ "type": "identity", "id": "", "configURL": APPLE_CONFIG_URL, "isAutoSelected": false, "token": token, "handle": "h" }),
+        ))
+    });
+    assert_eq!(answer(world.run(AppleSignIn::default())), (true, String::new()));
+    let asked = asked.borrow();
+    let provider = &asked["args"]["identity"]["providers"][0];
+    assert_eq!(
+        (asked["send"].as_str(), provider["configURL"].as_str(), provider["clientId"].as_str()),
+        (Some("identity"), Some(APPLE_CONFIG_URL), Some(APPLE_CLIENT_ID))
+    );
+    let posted = world.calls.iter().find(|c| c.path == "/auth/apple/native").unwrap();
+    assert_eq!(posted.body["identityToken"], "apple-jwt");
+    assert_eq!(posted.body["fullName"], json!({ "givenName": "영준", "familyName": "채" }));
+    assert_eq!(
+        provider["params"]["nonce"].as_str().unwrap(),
+        sha256_hex(posted.body["nonce"].as_str().unwrap())
+    );
+}
+
+#[test]
+fn a_token_the_host_sends_as_text_is_read_as_its_json() {
+    let token = json!({ "authorization": { "id_token": "apple-jwt" } }).to_string();
+    let mut world = apple_world(json!({ "type": "identity", "id": "", "configURL": APPLE_CONFIG_URL, "isAutoSelected": false, "token": token, "handle": "h" }));
+    assert_eq!(answer(world.run(AppleSignIn::default())), (true, String::new()));
+    assert!(!sent_nonce(&world).is_empty());
+}
+
+#[test]
+fn a_dismissed_apple_sheet_is_quiet_and_an_apple_failure_says_so() {
+    let mut dismissed = apple_world(json!({ "error": "NetworkError" }));
+    assert_eq!(answer(dismissed.run(AppleSignIn::default())), (false, String::new()));
+    let mut failed = apple_world(json!({ "error": "IdentityCredentialError" }));
+    assert_eq!(answer(failed.run(AppleSignIn::default())), (false, "Apple 로그인에 실패했어요".into()));
+    assert!(failed.calls.is_empty());
+}
+
+#[test]
+fn the_body_of_the_exchange_is_the_code_and_verifier_only() {
+    let mut world = oauth_world(callback(200, "push://auth/callback?code=c1&state=s1"), session());
+    world.run(OAuthSignIn::new(Provider::Google));
+    let keys: Vec<String> = world.calls[2].body.as_object().unwrap().keys().cloned().collect();
+    assert_eq!(keys, ["code", "codeVerifier"]);
+}

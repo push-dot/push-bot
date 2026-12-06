@@ -1,0 +1,177 @@
+use exact_data::auth::{open_auth_session, reply as auth_reply};
+use exact_runner::{Outcome, Store};
+use serde_json::{json, Value};
+
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::app::App;
+use crate::features::auth::api::{get_oauth_start, post_apple_native, post_exchange};
+use crate::features::auth::constants::{APPLE_CANCELLED, APPLE_CLIENT_ID, APPLE_CONFIG_URL, AUTH_CALLBACK, AUTH_CANCELLED};
+use crate::features::auth::{callback_code, login_failed, pkce_challenge, sha256_hex, Provider};
+use crate::shapes::{self, ContractValue};
+use crate::shared::api::session::session_of;
+use crate::shared::infra::native::sign_in::{IdentityCredentialRequestOptions, IdentityOptions, IdentityProviderParams, IdentityProviderRequestOptions};
+
+fn signed_in(ok: bool, message: String) -> Next {
+    Next::Done(Reply::Answer(Ok(shapes::SignInReply { ok, message }.to_value())))
+}
+
+fn secret_text(app: &mut App, store: &Store) -> String {
+    format!("{}{}", app.auth.key(store), app.auth.key(store))
+}
+
+fn finish(app: &mut App, store: &mut Store, now: f64, got: Got, provider: Provider) -> Next {
+    let saved = data_of(got)
+        .and_then(|v| session_of(&v.unwrap_or_default(), now))
+        .map(|session| app.auth.sessions.save(store, &session));
+    match saved {
+        Ok(Ok(())) => signed_in(true, String::new()),
+        _ => signed_in(false, login_failed(provider)),
+    }
+}
+
+#[derive(Debug)]
+enum OAuthStep {
+    Start,
+    Started(String),
+    Authorizing(String),
+    Exchanging,
+}
+
+#[derive(Debug)]
+pub struct OAuthSignIn {
+    provider: Provider,
+    step: OAuthStep,
+}
+
+impl OAuthSignIn {
+    pub fn new(provider: Provider) -> OAuthSignIn {
+        OAuthSignIn {
+            provider,
+            step: OAuthStep::Start,
+        }
+    }
+
+    fn failed(&self) -> Next {
+        signed_in(false, login_failed(self.provider))
+    }
+}
+
+impl Flow for OAuthSignIn {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        match (std::mem::replace(&mut self.step, OAuthStep::Exchanging), got) {
+            (OAuthStep::Start, _) => {
+                let verifier = secret_text(app, store);
+                let next = get_oauth_start(self.provider, &pkce_challenge(&verifier));
+                self.step = OAuthStep::Started(verifier);
+                next
+            }
+            (OAuthStep::Started(verifier), got) => {
+                let started = data_of(got).ok().flatten().unwrap_or_default();
+                let (Some(url), Some(state)) = (started["authorizationUrl"].as_str(), started["state"].as_str()) else {
+                    return self.failed();
+                };
+                let session = open_auth_session(url, AUTH_CALLBACK, state, false);
+                self.step = OAuthStep::Authorizing(verifier);
+                Next::Need(Need::Native(session))
+            }
+            (OAuthStep::Authorizing(verifier), Got::Native(outcome)) => match auth_reply(&outcome) {
+                Ok(callback) => match callback_code(&callback) {
+                    Some(code) => post_exchange(&code, &verifier),
+                    None => self.failed(),
+                },
+                Err((AUTH_CANCELLED, _)) => signed_in(false, String::new()),
+                Err(_) => self.failed(),
+            },
+            (OAuthStep::Authorizing(_), _) => self.failed(),
+            (OAuthStep::Exchanging, got) => finish(app, store, now, got, self.provider),
+        }
+    }
+}
+
+fn apple_request(nonce: &str) -> Option<exact_runner::Request> {
+    let options = IdentityOptions {
+        identity: IdentityCredentialRequestOptions {
+            mode: Some("active".into()),
+            providers: vec![IdentityProviderRequestOptions {
+                config_u_r_l: APPLE_CONFIG_URL.into(),
+                client_id: APPLE_CLIENT_ID.into(),
+                params: Some(IdentityProviderParams {
+                    nonce: Some(sha256_hex(nonce)),
+                    code_challenge: None,
+                }),
+                ..IdentityProviderRequestOptions::default()
+            }],
+            ..IdentityCredentialRequestOptions::default()
+        },
+    };
+    crate::shared::infra::native::sign_in::identity(&options).ok()
+}
+
+pub fn apple_token(credential: &Value) -> Value {
+    match &credential["token"] {
+        Value::String(text) => serde_json::from_str(text).unwrap_or_default(),
+        token => token.clone(),
+    }
+}
+
+pub fn apple_full_name(token: &Value) -> Value {
+    let name = &token["user"]["name"];
+    json!({ "givenName": name["firstName"], "familyName": name["lastName"] })
+}
+
+#[derive(Debug)]
+enum AppleStep {
+    Start,
+    Asking(String),
+    Exchanging,
+}
+
+#[derive(Debug)]
+pub struct AppleSignIn(AppleStep);
+
+impl Default for AppleSignIn {
+    fn default() -> AppleSignIn {
+        AppleSignIn(AppleStep::Start)
+    }
+}
+
+fn apple_failed() -> Next {
+    signed_in(false, login_failed(Provider::Apple))
+}
+
+fn apple_answer(outcome: &Outcome, nonce: &str) -> Next {
+    match exact_data::modules::reply("sign-in.identity", outcome) {
+        Ok(credential) => {
+            let token = apple_token(&credential);
+            match token["authorization"]["id_token"].as_str().filter(|t| !t.is_empty()) {
+                Some(identity_token) => post_apple_native(identity_token, nonce, apple_full_name(&token)),
+                None => apple_failed(),
+            }
+        }
+        Err(error) if APPLE_CANCELLED.contains(&error.code.as_str()) => signed_in(false, String::new()),
+        Err(_) => apple_failed(),
+    }
+}
+
+impl Flow for AppleSignIn {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        match (std::mem::replace(&mut self.0, AppleStep::Exchanging), got) {
+            (AppleStep::Start, _) => {
+                let nonce = secret_text(app, store);
+                match apple_request(&nonce) {
+                    Some(request) => {
+                        self.0 = AppleStep::Asking(nonce);
+                        Next::Need(Need::Native(request))
+                    }
+                    None => apple_failed(),
+                }
+            }
+            (AppleStep::Asking(nonce), Got::Native(outcome)) => apple_answer(&outcome, &nonce),
+            (AppleStep::Asking(_), _) => apple_failed(),
+            (AppleStep::Exchanging, got) => finish(app, store, now, got, Provider::Apple),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

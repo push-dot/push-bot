@@ -63,7 +63,9 @@
       "packages": [
         "@exact/purchases",
         "@exact/push",
-        "@exact/clipboard"
+        "@exact/clipboard",
+        "@exact/passkeys",
+        "@exact/sign-in"
       ]
     }
   }

@@ -101,6 +101,46 @@ fn an_admitted_account_goes_in_and_sends_the_push_bot_header() {
 }
 
 #[test]
+fn a_social_account_without_a_verified_phone_owes_the_contact_step_before_it_lines_up_or_redeems() {
+    let unverified = reply(
+        200,
+        json!({ "data": { "status": "NONE", "source": null, "invitesLeft": 0, "phoneVerified": false, "joinedAt": null, "admittedAt": null } }),
+    );
+    let mut world = World::new(
+        &with(&[("invite", "INV1")]),
+        router(vec![("GET /me/consents", consent(terms())), ("GET /me/bot-access", unverified)]),
+    );
+    assert_eq!(read_access(&mut world), Ok(needs_contact()));
+    assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access"]);
+}
+
+#[test]
+fn linking_a_phone_posts_it_with_the_code_and_a_taken_number_says_so() {
+    let mut world = World::new(
+        &signed_in(),
+        router(vec![("POST /me/contact/phone", reply(200, json!({ "data": { "phone": "+821012345678" } })))]),
+    );
+    let linked = phone_of(world.run(LinkPhone {
+        phone: "+821012345678".into(),
+        code: "123456".into(),
+    }));
+    assert!(linked.ok);
+    assert_eq!(world.calls[0].body, json!({ "phone": "+821012345678", "code": "123456" }));
+    let mut taken = World::new(
+        &signed_in(),
+        router(vec![(
+            "POST /me/contact/phone",
+            error_with(409, "PHONE_TAKEN", "this phone belongs to another account", json!({ "conflict": "PHONE" })),
+        )]),
+    );
+    let refused = phone_of(taken.run(LinkPhone {
+        phone: "+821012345678".into(),
+        code: "123456".into(),
+    }));
+    assert_eq!((refused.ok, refused.kind), (false, "taken"));
+}
+
+#[test]
 fn a_new_account_asks_for_a_seat_and_is_admitted_when_one_is_open() {
     let mut world = World::new(
         &signed_in(),

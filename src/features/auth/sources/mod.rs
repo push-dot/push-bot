@@ -1,8 +1,10 @@
 mod entry;
 mod push_devices;
+mod social;
 
 pub use entry::*;
 pub use push_devices::*;
+pub use social::*;
 
 use exact_runner::failure::FailureCode;
 use exact_runner::{DataError, Store, Value};
@@ -12,15 +14,17 @@ use crate::app::flow::{PhoneReply, Reply};
 use crate::app::runtime::Start;
 use crate::app::App;
 use crate::features::auth::api::Refresher;
-use crate::features::auth::Access;
+use crate::features::auth::{Access, Provider};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 8] = [
+pub const SOURCES: [&str; 10] = [
     "access",
     "sendCode",
     "verifyCode",
+    "linkPhone",
+    "signInWith",
     "agreeTerms",
     "recheck",
     "signOut",
@@ -63,6 +67,15 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             phone: text(args, 0),
             code: text(args, 1),
         })),
+        "linkPhone" => flow(Box::new(LinkPhone {
+            phone: text(args, 0),
+            code: text(args, 1),
+        })),
+        "signInWith" => match Provider::from_name(&text(args, 0)) {
+            Some(Provider::Apple) => flow(Box::new(AppleSignIn::default())),
+            Some(provider) => flow(Box::new(OAuthSignIn::new(provider))),
+            None => Some(Err(failed("unknown sign-in provider"))),
+        },
         "agreeTerms" => flow(Box::new(AgreeTerms(args.first().and_then(Value::as_bool).unwrap_or_default()))),
         "signOut" => flow(Box::new(SignOut::default())),
         "pushRegister" => {

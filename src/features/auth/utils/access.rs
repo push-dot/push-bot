@@ -11,6 +11,7 @@ pub enum AccessKind {
 pub enum Step {
     Phone,
     Terms,
+    Contact,
     None,
 }
 
@@ -36,6 +37,7 @@ impl Step {
         match self {
             Step::Phone => "phone",
             Step::Terms => "terms",
+            Step::Contact => "contact",
             Step::None => "",
         }
     }
@@ -53,6 +55,14 @@ pub const fn needs_consent() -> Access {
     Access {
         kind: AccessKind::SignedOut,
         step: Step::Terms,
+        invite_failed: false,
+    }
+}
+
+pub const fn needs_contact() -> Access {
+    Access {
+        kind: AccessKind::SignedOut,
+        step: Step::Contact,
         invite_failed: false,
     }
 }
@@ -87,5 +97,6 @@ mod tests {
             ("signedOut", "phone", false)
         );
         assert_eq!((needs_consent().kind.as_str(), needs_consent().step.as_str()), ("signedOut", "terms"));
+        assert_eq!((needs_contact().kind.as_str(), needs_contact().step.as_str()), ("signedOut", "contact"));
     }
 }

@@ -23,6 +23,10 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
         [
             net.as_str(),
             "net.fetch https://exp.host",
+            "auth.session https://accounts.google.com",
+            "auth.session https://github.com",
+            "auth.callback push://auth/callback",
+            "auth.apple app.push.bot",
             "device.notifications purpose.notifications",
             "device.push",
             "secret.keep session",

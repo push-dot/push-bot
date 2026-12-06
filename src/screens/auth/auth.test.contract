@@ -1,7 +1,7 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
 test "the start screen asks for a phone number, which must be complete before a code is sent"
-  expect text "title-signed-out" == "AI와 함께 하는 커리어,\nPush에서 시작하기"
+  expect text "title-signed-out" == "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기"
   tap "start-phone"
   expect text "title-phone" == "휴대폰 번호를 입력해 주세요"
   expect disabled "send-code"
@@ -21,6 +21,13 @@ test "a regular window keeps the start logo 148 high, 132 from the top"
   size 393x852
   expect layout "mascot-logo" height == 148 within 0.5
   expect layout "signed-out-hero" y == 132 within 0.5
+
+test "the start mascot blinks its eyes as the clock moves"
+  expect tree has "mascot-eye-open"
+  clock +4000
+  expect tree has "mascot-eye-closed"
+  clock +200
+  expect tree has "mascot-eye-open"
 
 test "a right code logs in a returning person, who goes straight to the tabs"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -352,3 +359,58 @@ test "a resend held back counts down, and a later refusal says why instead of th
   clock data
   expect tree missing "otp-countdown"
   expect text "otp-error" == "잠시 후 다시 시도해 주세요."
+
+test "the start screen offers Google, Apple and GitHub above the phone link, as fo-mobile's sign-in does" on web, ios
+  size 393x852
+  expect text "start-google" == "Google로 시작하기"
+  expect text "start-apple" == "Apple로 시작하기"
+  expect text "start-github" == "GitHub로 시작하기"
+  expect text "start-phone" == "휴대폰 번호로 시작하기"
+  expect layout "start-google" height == 56 within 0.5
+  expect layout "start-apple" y == 648 within 0.5
+  expect layout "start-github" y == 716 within 0.5
+  expect layout "start-phone" height == 44 within 0.5
+
+test "each provider button asks its own sign-in, and a dismissed one leaves the start screen as it was"
+  answer source signInWith with {"ok": false, "message": ""}
+  tap "start-google"
+  clock data
+  expect sent signInWith.0 == "google"
+  tap "start-github"
+  clock data
+  expect sent signInWith.0 == "github"
+  expect text "title-signed-out" == "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기"
+  expect enabled "start-google"
+
+test "the Apple button asks Apple's sign-in where the host offers it" on web, ios
+  answer source signInWith with {"ok": false, "message": ""}
+  tap "start-apple"
+  clock data
+  expect sent signInWith.0 == "apple"
+
+test "a host with no Apple sign-in shows no Apple button, as fo-mobile hides it off iOS" on linux
+  expect tree has "start-google"
+  expect tree missing "start-apple"
+
+test "a failed sign-in says which provider failed in an alert that closes back to the start screen"
+  answer source signInWith with {"ok": false, "message": "GitHub 로그인에 실패했어요"}
+  tap "start-github"
+  clock data
+  expect text "login-failed-body" == "잠시 후 다시 시도해 주세요."
+  tap "login-failed-close"
+  expect text "title-signed-out" == "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기"
+
+test "a signed-in social account with no verified phone is asked for one and links it to the account"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  expect text "title-phone" == "휴대폰 번호를 입력해 주세요"
+  expect tree missing "start-google"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 200 {"data": {"phone": "+821012345678"}}
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  expect sent linkPhone.0 == "+821012345678"
+  expect sent linkPhone.1 == "123456"

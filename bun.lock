@@ -6,8 +6,10 @@
       "name": "push-bot",
       "dependencies": {
         "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
+        "@exact/passkeys": "file:.exact/checkout/packages/passkeys",
         "@exact/purchases": "file:.exact/checkout/packages/purchases",
         "@exact/push": "file:.exact/checkout/packages/push",
+        "@exact/sign-in": "file:.exact/checkout/packages/sign-in",
       },
       "devDependencies": {
         "@biomejs/biome": "2.6.9",
@@ -83,9 +85,13 @@
 
     "@exact/clipboard": ["@exact/clipboard@file:.exact/checkout/packages/clipboard", {}],
 
+    "@exact/passkeys": ["@exact/passkeys@file:.exact/checkout/packages/passkeys", {}],
+
     "@exact/purchases": ["@exact/purchases@file:.exact/checkout/packages/purchases", {}],
 
     "@exact/push": ["@exact/push@file:.exact/checkout/packages/push", {}],
+
+    "@exact/sign-in": ["@exact/sign-in@file:.exact/checkout/packages/sign-in", {}],
 
     "@expo/apple-utils": ["@expo/apple-utils@2.4.0", "", { "bin": { "apple-utils": "bin.js" } }, "sha512-/DFdupapLBy8nVGRB/m4qYHI0B1UBUNnDvCwlz9EWVGBSi/Ky6orxoKLNZwmz74XVwc39QbhfYvRFgFHcp+gAA=="],
 
