@@ -11,3 +11,4 @@
 /.cargo/config.toml
 /.xtask/target/
 /.contract-comments/target/
+/target
