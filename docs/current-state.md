@@ -1,19 +1,20 @@
 # Push Bot 현재 상태
 
-- 기준: develop `04799a50f457b5ae3bca40773a93bc071254b10a` · 2026-12-07
+- 기준: develop `01cd1d2403d98857e4097ddd756f6069b764f1c0` · 2026-12-07
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
 
-Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요.
+Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152).
 
 ## 탭 구성
 
-하단 탭은 4개예요. 채팅과 시트는 Bot 탭 안에서 modal로 열려요.
+하단 탭은 5개예요. 채팅 대화와 시트는 탭 바 없이 전체 화면으로 열려요.
 
 | 탭 | 라우트 | 내용 |
 |---|---|---|
-| Bot | `/` | Bot 목록, 새 Bot, 채팅, 프로필, 알림 |
+| Chat | `/` | Chat 홈, 회사 Bot, 새 Bot, 알림, 채팅 |
+| 프로젝트 | `/projects` | 프로젝트 목록. 목록 API가 없어 빈 상태만 보여 줘요(#152) |
 | 자료함 | `/materials` | 링크·서류·북마크, Bot에 보내기 |
 | 지원함 | `/applications` | 지원 목록과 단계 |
 | 나 | `/me` | 프로필, 플랜, 사용량, 기억, 설정, 초대, 탈퇴, 약관 |
@@ -34,11 +35,11 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 접근 오류 | — | 완료 | 재시도 |
 | 푸시 기기 등록 | — | 완료 | EAS 프로젝트 ID 연결(#140), 실제 토큰 교환은 미검증 |
 
-### Bot 탭
+### Chat 탭
 
 | 화면 | 라우트 | 상태 | 비고 |
 |---|---|---|---|
-| Bot 홈 | `/` | 완료 | 검색, 운영자 안내 배너(#149), 빈 목록 |
+| Chat 홈 | `/` | 진행 | 검색, 운영자 안내 배너(#149), 프로필·`+`·알림 네이티브 헤더(#152) |
 | 새 Bot | `/new-bot` | 완료 | |
 | 새 Bot 동의 | `/new-bot/:postingId/:color/consent` | 완료 | 제3자 AI 동의(#144) |
 | Bot 색상 | `/bots/:botId/color` | 완료 | |
@@ -54,6 +55,12 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 검토 | `/bots/:botId/review` | 완료 | |
 | 자료 선택 | `/bots/:botId/pick` | 완료 | |
 | 단계 변경 | `/bots/:botId/change/:qs` | 완료 | |
+
+### 프로젝트
+
+| 화면 | 라우트 | 상태 | 비고 |
+|---|---|---|---|
+| 프로젝트 홈 | `/projects` | 진행 | 목록 API가 없어 빈 상태만 보여 줘요(#152) |
 
 ### 자료함
 
@@ -123,6 +130,7 @@ open PR에만 있어요. develop에는 아직 없어요.
 ## 미구현
 
 - 공고 상세 화면이 없어요. 알림의 `posting`은 알림 목록으로 열어요.
+- 프로젝트 목록 API가 없어요. `GET /api/v1/projects?status=in_progress`가 필요해요(#152).
 - 지원 URL `https://push.devcyjoon.tech/support`가 404예요. fo-web에 페이지가 필요해요.
 - 일부 파일 형식은 문서 미리보기를 지원하지 않아요. 화면에 "미리보기는 곧 볼 수 있어요"를 보여 줘요.
 
