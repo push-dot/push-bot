@@ -130,6 +130,12 @@
         "path": "/me/consents",
         "authorization": "Bearer a",
         "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "authorization": "Bearer a",
+        "body": null
       }
     ],
     "answers": [
@@ -352,6 +358,12 @@
         "body": null
       },
       {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
         "method": "POST",
         "path": "/auth/refresh",
         "authorization": null,
@@ -362,12 +374,6 @@
       {
         "method": "GET",
         "path": "/me/consents",
-        "authorization": "Bearer a2",
-        "body": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/bot-access",
         "authorization": "Bearer a2",
         "body": null
       }
@@ -412,6 +418,12 @@
       {
         "method": "GET",
         "path": "/me/consents",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
         "authorization": "Bearer a",
         "body": null
       }

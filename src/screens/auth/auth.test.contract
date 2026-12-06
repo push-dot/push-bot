@@ -51,6 +51,25 @@ test "a right code logs in a returning person, who goes straight to the tabs"
   expect tree has "new-bot"
   expect tree missing "title-otp"
 
+test "a right code reaches the tabs after one more round trip, not two"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}} after 300
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 200 {"data": {"status": "ADMITTED", "source": "OPEN", "invitesLeft": 2, "phoneVerified": true, "joinedAt": "x", "admittedAt": "x"}} after 300
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  type "otp-input" "123456"
+  tap "otp-confirm"
+  clock data
+  clock +300
+  clock data
+  clock +300
+  clock data
+  expect tree has "new-bot"
+  expect tree missing "title-otp"
+
 test "a wrong code says so under the boxes, an expired one offers a new code"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 400 {"error": {"code": "PHONE_CODE_INVALID", "message": "wrong code"}}
@@ -308,14 +327,29 @@ test "the keyboard's return key cannot send a second code check while the first 
   clock +500
   expect sent verifyCode times == 1
 
-test "the keyboard's return key cannot send a second code request while the first is out"
+test "the otp screen opens before the code request answers, and one enter sends once"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}} after 500
   tap "start-phone"
   type "phone-input" "01012345678"
   type "phone-input" key "Enter"
-  type "phone-input" key "Enter"
+  expect text "title-otp" == "인증번호를 입력해 주세요"
+  expect tree missing "title-phone"
   clock +500
+  clock data
+  expect text "otp-countdown" == "1:00 후에 다시 받을 수 있어요"
   expect sent sendCode times == 1
+
+test "a code request the server refuses returns to the phone screen with its reason"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 500 {"error": {"code": "INTERNAL", "message": "x"}} after 500
+  tap "start-phone"
+  type "phone-input" "01012345678"
+  tap "send-code"
+  clock data
+  expect tree has "title-otp"
+  clock +500
+  clock settle
+  expect tree has "title-phone"
+  expect text "phone-error" == "잠시 후 다시 시도해 주세요."
 
 test "a blocked code can ask for a new one at once (fo-mobile), and a resend the server holds back keeps the blocked screen"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
