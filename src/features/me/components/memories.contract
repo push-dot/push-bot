@@ -17,6 +17,8 @@ component MeMemoriesScreen
     back: action
   resource memories = meMemories() as shape MeMemories else empty()
   mutation changed as shape Reply refreshes memories
+  mutation forgot as shape Reply then afterForgot
+  state toast = ""
   state editing = ""
   state draft = ""
   state original = ""
@@ -45,8 +47,22 @@ component MeMemoriesScreen
   action clear
     editing = ""
     send changed = meClearMemories()
+  action askForget
+    showModal("forget-conversations")
+  action forget
+    send forgot = meClearConversationMemories()
+  action afterForgot
+    match forgot
+      case some(r)
+        toast = r.ok ? "대화 기억을 지웠어요" : r.error
+      case none
+        toast = toast
+  action hideToast
+    toast = ""
+  task dismiss when toast != "" key=toast
+    after(2500, hideToast)
   view
-    MePage(back=back, title="기억", testId="title-me-memories", toast="")
+    MePage(back=back, title="기억", testId="title-me-memories", toast=toast)
       if failed(memories)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "기억을 불러오지 못했어요." color="push.t2" class=b1 testId="memories-failed"
@@ -87,9 +103,19 @@ component MeMemoriesScreen
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MeButton(label="모두 지우기", kind="quiet", disabled=pending(changed), press=askClear, testId="memories-clear")
+      if current(memories)
+        MeNote(text="다른 대화에서 나눈 내용(대화 기억)은 이 목록과 따로 저장돼요.", testId="conversation-memory-intro")
+        column padding="8px 20px 0 20px" display="flex" flex-direction="column"
+          MeButton(label="대화 기억 지우기", kind="quiet", disabled=pending(forgot), press=askForget, testId="conversation-memory-clear")
       dialog id="clear-memories" role="alertdialog" aria-label="기억을 모두 지울까요?"
         text "지운 기억은 되돌릴 수 없어요."
         button press=clear destructive=true commandfor="clear-memories" command="close" testId="memories-clear-confirm"
           text "모두 지우기"
         button commandfor="clear-memories" command="close" testId="memories-clear-cancel"
+          text "취소"
+      dialog id="forget-conversations" role="alertdialog" aria-label="대화 기억을 지울까요?"
+        text "대화는 그대로 두고, Bot이 찾아 참고하던 사본만 지워요. 되돌릴 수 없어요."
+        button press=forget destructive=true commandfor="forget-conversations" command="close" testId="conversation-memory-clear-confirm"
+          text "지우기"
+        button commandfor="forget-conversations" command="close" testId="conversation-memory-clear-cancel"
           text "취소"

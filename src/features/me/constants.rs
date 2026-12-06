@@ -39,5 +39,6 @@ pub const FAILED_MARKETING: &str = "알림 수신 설정을 바꾸지 못했어�
 pub const FAILED_REFERENCE: &str = "동의를 바꾸지 못했어요";
 pub const FAILED_MEMORY_UPDATE: &str = "기억을 고치지 못했어요";
 pub const FAILED_MEMORY_REMOVE: &str = "기억을 지우지 못했어요";
+pub const FAILED_CONVERSATION_MEMORY_REMOVE: &str = "대화 기억을 지우지 못했어요";
 pub const RETRY_BODY: &str = "잠시 뒤에 다시 해 주세요.";
 pub const MAILTO: &str = "mailto:";
