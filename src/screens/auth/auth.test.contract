@@ -352,7 +352,7 @@ test "a resend held back counts down, and a later refusal says why instead of th
   expect tree missing "otp-countdown"
   expect text "otp-error" == "잠시 후 다시 시도해 주세요."
 
-test "the start screen offers Google, Apple and GitHub above the phone link, as fo-mobile's sign-in does"
+test "the start screen offers Google, Apple and GitHub above the phone link, as fo-mobile's sign-in does" on web, ios
   size 393x852
   expect text "start-google" == "Google로 시작하기"
   expect text "start-apple" == "Apple로 시작하기"
@@ -368,14 +368,21 @@ test "each provider button asks its own sign-in, and a dismissed one leaves the 
   tap "start-google"
   clock data
   expect sent signInWith.0 == "google"
-  tap "start-apple"
-  clock data
-  expect sent signInWith.0 == "apple"
   tap "start-github"
   clock data
   expect sent signInWith.0 == "github"
   expect text "title-signed-out" == "AI와 함께 하는 커리어,\nPush에서 시작하기"
   expect enabled "start-google"
+
+test "the Apple button asks Apple's sign-in where the host offers it" on web, ios
+  answer source signInWith with {"ok": false, "message": ""}
+  tap "start-apple"
+  clock data
+  expect sent signInWith.0 == "apple"
+
+test "a host with no Apple sign-in shows no Apple button, as fo-mobile hides it off iOS" on linux
+  expect tree has "start-google"
+  expect tree missing "start-apple"
 
 test "a failed sign-in says which provider failed in an alert that closes back to the start screen"
   answer source signInWith with {"ok": false, "message": "GitHub 로그인에 실패했어요"}
