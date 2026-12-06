@@ -45,7 +45,7 @@ component Mascot
     delay: number
     eyes: string
   view
-    svg width=size height=size viewBox="0 0 100 100" overflow="visible" aria-hidden="true"
+    svg width=size height=size viewBox="0 0 100 100" overflow="visible" aria-hidden="true" testId=(state == "think" ? "mascot-think" : state == "work" ? "mascot-work" : "")
       g animation=bodyMotion(state, move, delay) transform-origin=(state == "help" ? "50px 100px" : "50px 90px")
         path d="M36 10H68L90 32V78a12 12 0 0 1-12 12H22a12 12 0 0 1-12-12V36A26 26 0 0 1 36 10Z" fill=body
         path d="M68 10 90 32H76a8 8 0 0 1-8-8Z" fill=foldDark

@@ -14,7 +14,7 @@ use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::my::get_profile;
-use crate::features::my::{month_day_text, percent_text, refill_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
+use crate::features::my::{month_day_text, percent_text, refill_text, usage_amount_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::native::purchases;
@@ -77,12 +77,13 @@ fn credits_shape(c: CreditsView) -> shapes::MyCredits {
 fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure> {
     let b = billing(&got?.unwrap_or_default());
     let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
-    let plan = b.billing.plan.map_or("FREE", |p| p.as_str());
+    let plan = b.billing.plan.map_or("", |p| p.as_str());
     Ok(shapes::MyBilling {
         plan: plan.into(),
         has_usage: percent >= 0.0,
         percent: percent.max(0.0),
         percent_text: percent_text(percent.max(0.0)),
+        amount_text: usage_amount_text(b.billing.spent_micro_credits, b.billing.monthly_micro_credits),
         plan_line: usage_plan_text(plan),
         refill: refill_text(&month_day_text(b.billing.credits_refill_at.as_deref(), app.time_zone(store))),
         open: payments_open(&b.billing),
@@ -90,6 +91,7 @@ fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) 
             .into_iter()
             .map(|u| shapes::MyBotUsage {
                 name: u.name,
+                used: u.used,
                 percent: percent_text(u.percent),
             })
             .collect(),

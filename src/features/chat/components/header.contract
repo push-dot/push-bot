@@ -2,6 +2,14 @@ use b1, c1 from "../../../theme/tokens.contract"
 use ChatHeader from "./shapes.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 
+component HeaderLamp
+  props
+    light: string
+  view
+    if light != "none"
+      column position="absolute" top=-5 right=-5 width=15 height=15 border-radius=999 background-color="push.bg" align-items="center" justify-content="center" pointer-events="none" aria-hidden=true testId=`chat-lamp-${light}`
+        column width=11 height=11 border-radius=999 background-color=(light == "new" ? "push.green" : "push.red") box-shadow=(light == "new" ? "0 0 8px push.green" : "0 0 8px push.red")
+
 component ChatConversationHeader
   props
     botId: string
@@ -15,6 +23,7 @@ component ChatConversationHeader
     olderHit: action
     newerHit: action
     close: action
+    light: string
   view
     button id="close" press=close display="none"
       text "닫기"
@@ -39,7 +48,9 @@ component ChatConversationHeader
           image "symbol:back" font-size="min(1.375rem, 24px)"
         row flex=1 min-width=0 justify-content="center"
           button press=open(path("botProfile", botId)) aria-label=head.profileLabel testId="chat-name" display="flex" flex-direction="row" align-items="center" gap=6 height=44 max-width="13.125rem" padding="0 14px 0 6px" box-sizing="border-box" border-radius=22 backgroundMaterial="glass"
-            BlinkingMascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
+            column position="relative" width=32 height=32 flex-shrink=0
+              BlinkingMascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
+              HeaderLamp(light=light)
             text head.name class=b1 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId="chat-title"
         button appearance="auto" buttonStyle="glass" width=44 height=44 popovertarget="chat-menu" aria-label="더 보기" testId="chat-more"
           image "symbol:ellipsis"

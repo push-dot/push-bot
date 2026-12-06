@@ -173,6 +173,7 @@ test "크레딧 구매 on the usage page buys credits too"
   at "/my/usage"
   clock data
   expect text "usage-percent" == "50%"
+  expect text "usage-amount" == "750 / 1,500크레딧"
   expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000"
   expect text "usage-credit-terms-1" == "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요."
   expect text "usage-legal-terms" == "이용약관"

@@ -44,6 +44,8 @@ fn changeStateOf(changes: ChangeView[], id: string): string = match changes.filt
 
 fn findLabel(i: number, total: number): string = total == 0 ? "" : `${i + 1}/${total}`
 
+fn lightOf(limit: bool, failed: bool, unseen: number): string = limit ? "limit" : failed ? "error" : unseen > 0 ? "new" : "none"
+
 component ChatRowView
   props
     r: ChatRow
@@ -153,9 +155,20 @@ component ChatScreen
   state away = false
   state quickFailed = false
   state seenId = ""
+  state shownMascot = "idle"
+  derive settlingMascot = shownMascot != view.mascot and (shownMascot == "think" or shownMascot == "work") and (view.mascot == "think" or view.mascot == "work")
+  derive faceMascot = settlingMascot ? shownMascot : view.mascot
+  task adoptMascotFast when shownMascot != view.mascot and not ((shownMascot == "think" or shownMascot == "work") and (view.mascot == "think" or view.mascot == "work"))
+    after(1, adoptMascot)
+  task adoptMascotSlow when shownMascot != view.mascot and ((shownMascot == "think" or shownMascot == "work") and (view.mascot == "think" or view.mascot == "work"))
+    after(300, adoptMascot)
+
+  action adoptMascot
+    shownMascot = view.mascot
   derive seenAt = rows.map(r => r.id).indexOf(seenId)
   derive lastId = match rows.at(-1) { case some(r) => r.id, case none => "" }
   derive unseen = away and seenAt >= 0 ? rows.slice(seenAt + 1).filter(r => r.kind == "bot").length : 0
+  derive light = lightOf(limitOut, view.failed or view.awaiting, unseen)
   state asked = false
   state shownFor = -1
   state sheetOpened = false
@@ -406,7 +419,7 @@ component ChatScreen
     open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
-      ChatConversationHeader(botId=botId, head=head, back=back, open=open, finding=finding, query=query, label=findLabel(hit, hitIds.length), editFind=editFind, olderHit=olderHit, newerHit=newerHit, close=closeHeader)
+      ChatConversationHeader(botId=botId, head=head, back=back, open=open, finding=finding, query=query, label=findLabel(hit, hitIds.length), editFind=editFind, olderHit=olderHit, newerHit=newerHit, close=closeHeader, light=light)
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
@@ -433,7 +446,7 @@ component ChatScreen
                 text `새 메시지 ${unseen}개` font-size="0.875rem" line-height="1.125rem" font-weight=600 color="push.t1" testId="chat-new-pill-text"
       if working or view.awaiting
         row align-items="center" gap=10 min-height=40 padding="0 20px" role="status" aria-live="polite" testId="chat-status"
-          BlinkingMascot(size=24, state=(stopping ? "idle" : view.mascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
+          BlinkingMascot(size=24, state=(stopping ? "idle" : faceMascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
           row flex=1 min-width=0 align-items="baseline" gap=8
             text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId="chat-status-text"
             if view.elapsed >= 0 and not stopping
