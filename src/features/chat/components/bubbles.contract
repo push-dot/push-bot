@@ -24,7 +24,7 @@ component RichText
     weight: number
     color: string
   view
-    text font-size=(size == "b2" ? 15 : size == "h3" ? 17 : size == "cell" ? 14 : 16) line-height=(size == "b2" ? "22px" : size == "h3" ? "24px" : size == "cell" ? "20px" : size == "user" ? "23px" : "24px") letter-spacing=(size == "h3" ? -0.34 : -0.32) font-weight=weight color=color white-space="pre-wrap" overflow-wrap="break-word"
+    text font-size=(size == "b2" ? "0.9375rem" : size == "h3" ? "1.0625rem" : size == "cell" ? "0.875rem" : "1rem") line-height=(size == "b2" ? "1.375rem" : size == "h3" ? "1.5rem" : size == "cell" ? "1.25rem" : size == "user" ? "1.4375rem" : "1.5rem") letter-spacing=(size == "h3" ? -0.34 : -0.32) font-weight=weight color=color white-space="pre-wrap" overflow-wrap="break-word"
       // exact-accept lower-key-position
       for p, i in line.parts key=i
         if p.route != ""
@@ -46,7 +46,7 @@ component MdTable
           tr
             // exact-accept lower-key-position
             for h, i in block.head key=i
-              th scope="col" width=widthAt(block.widths, i) text-align="left" padding=(i == block.head.length - 1 ? "6px 0" : "6px 14px 6px 0") border-bottom="1px solid push.line" font-weight=600 color="push.t3" class=c1 line-height="20px"
+              th scope="col" width=widthAt(block.widths, i) text-align="left" padding=(i == block.head.length - 1 ? "6px 0" : "6px 14px 6px 0") border-bottom="1px solid push.line" font-weight=600 color="push.t3" class=c1 line-height="1.25rem"
                 text h
         tbody
           // exact-accept lower-key-position
@@ -74,7 +74,7 @@ component BotBlockView
         link appearance="none" href=block.route color="push.t3"
           RichText(line=l, size="cell", weight=400, color="push.t3")
     else if block.kind == "link"
-      text font-size=14 line-height="20px" color="push.t3"
+      text font-size="0.875rem" line-height="1.25rem" color="push.t3"
         // exact-accept lower-key-position
         for l, li in block.lines key=li
           // exact-accept lower-key-position
@@ -94,7 +94,7 @@ component BotBlockView
         // exact-accept lower-key-position
         for l, i in block.lines key=i
           row align-items="flex-start"
-            text `${i + 1}.` class=b1 color="push.t1" width=24 flex-shrink=0
+            text `${i + 1}.` class=b1 color="push.t1" width="1.5rem" flex-shrink=0
             column flex=1 min-width=0
               RichText(line=l, size="b1", weight=400, color="push.t1")
     else
@@ -119,8 +119,8 @@ component UserBubble
             RichText(line=row.marked, size="user", weight=400, color="push.t1")
           if row.label != ""
             row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
-              image "symbol:document" color="push.t2" width=16 height=16 aria-hidden=true
-              text keepWords(row.label) class=c1 font-weight=600 line-height="23px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0
+              image "symbol:document" color="push.t2" font-size="1rem" aria-hidden=true
+              text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" flex-shrink=1 min-width=0
 
 component BotBubble
   props
@@ -141,9 +141,9 @@ component BotBubble
             ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo)
           if row.sources.length > 0
             row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
-              text "출처:" font-size=14 line-height="20px" color="push.t2"
+              text "출처:" font-size="0.875rem" line-height="1.25rem" color="push.t2"
               for s in row.sources key=s.key
-                link appearance="none" href=s.path font-size=14 line-height="20px" color="push.t1" text-decoration-line="underline" testId=`source-${s.key}`
+                link appearance="none" href=s.path font-size="0.875rem" line-height="1.25rem" color="push.t1" text-decoration-line="underline" testId=`source-${s.key}`
                   text s.title
 
 component NoticeBubble
@@ -166,9 +166,9 @@ component ReadOffBubble
         text drawn(row) class=b1 white-space="pre-wrap" testId=`read-off-text-${row.id}`
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
-            text "서류 첨부" class=c1 font-size=14 font-weight=700 color="push.t1"
+            text "서류 첨부" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
           button press=open(path("settings")) min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-settings-${row.id}`
-            text "설정 열기" class=c1 font-size=14 font-weight=700 color="push.t1"
+            text "설정 열기" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
 
 component QueuedBubble
   props
@@ -178,7 +178,7 @@ component QueuedBubble
     row justify-content="flex-end" testId=`row-${row.id}`
       row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" box-sizing="border-box" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
         image "symbol:history" color="push.t2" aria-hidden=true width=16 height=16
-        text drawn(row) font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
+        text drawn(row) font-size="0.875rem" line-height="1.25rem" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
 
 component ProfileUndo
   props
@@ -203,9 +203,9 @@ component FileCard
   view
     row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" animation=rowMotion(live) testId=`file-${row.id}`
       column flex=1 min-width=0 gap=4
-        text keepWords(row.label) class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
+        text keepWords(row.label) class=b2 font-weight=700 testId=`file-name-${row.id}`
       button press=save(row.url, row.text) disabled=busy min-height=40 padding="0 14px" background-color="push.fill" class=radiusButtonSmIos testId=`file-preview-${row.id}`
-        text "미리보기" class=c1 font-size=14 font-weight=700 color="push.t1"
+        text "미리보기" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
       button press=save(row.url, row.text) disabled=busy aria-label="공유" width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`file-share-${row.id}`
         image "symbol:share" color="push.t2" width=20 height=20
 

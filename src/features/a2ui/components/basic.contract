@@ -34,7 +34,7 @@ component A2uiIcon
     id: string
     media: A2uiMedia
   view
-    image media.symbol color="push.t1" font-size=20 aria-label=media.description testId=`a2ui-${id}`
+    image media.symbol color="push.t1" font-size="1.25rem" aria-label=media.description testId=`a2ui-${id}`
 
 component A2uiVideo
   props
@@ -119,7 +119,7 @@ component A2uiChoicePicker
         for o in picker.options key=o.value
           button press=press(o.press) display="flex" align-items="center" gap=8 padding=0 aria-pressed=o.on testId=`a2ui-${id}-${o.value}`
             // exact-accept lower-symbol-platform
-            image (o.on ? (picker.multiple ? "symbol:sf/checkmark.square.fill" : "symbol:sf/largecircle.fill.circle") : (picker.multiple ? "symbol:sf/square" : "symbol:circle")) color=(o.on ? "push.ac" : "push.t3") font-size=20 aria-hidden=true
+            image (o.on ? (picker.multiple ? "symbol:sf/checkmark.square.fill" : "symbol:sf/largecircle.fill.circle") : (picker.multiple ? "symbol:sf/square" : "symbol:circle")) color=(o.on ? "push.ac" : "push.t3") font-size="1.25rem" aria-hidden=true
             text o.label class=b2 color="push.t1"
 
 component A2uiSliderView
@@ -141,5 +141,5 @@ component A2uiUnsupportedView
     id: string
   view
     row gap=8 align-items="center" padding=12 width="100%" box-sizing="border-box" background-color="push.card" class=radiusSm testId=`a2ui-${id}-unsupported`
-      image "symbol:smartphone" color="push.t2" font-size=16 aria-hidden=true
+      image "symbol:smartphone" color="push.t2" font-size="1rem" aria-hidden=true
       text "이 카드는 Push 앱에서 볼 수 있어요" class=c1 color="push.t2" flex=1 min-width=0

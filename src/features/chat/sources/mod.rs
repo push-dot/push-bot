@@ -18,7 +18,7 @@ use std::collections::HashMap;
 
 use crate::features::chat::ReviewLine;
 use crate::features::chat::{MentionGroup, QsData};
-use crate::features::me::BillingLike;
+use crate::features::my::BillingLike;
 
 pub use sources::{shape, SOURCES};
 

@@ -161,8 +161,8 @@ fn library(source: &str, args: &[Value]) -> Option<Result<app::runtime::Start, D
 fn shape(source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
     if features::bots::SOURCES.contains(&source) {
         features::bots::shape(reply)
-    } else if features::me::SOURCES.contains(&source) {
-        features::me::shape(reply)
+    } else if features::my::SOURCES.contains(&source) {
+        features::my::shape(reply)
     } else if features::billing::SOURCES.contains(&source) {
         features::billing::shape(reply)
     } else if features::chat::SOURCES.contains(&source) {
@@ -225,7 +225,7 @@ impl DataSource for PushBot {
         let app = &mut self.0.app;
         match features::auth::start(app, store, source, args)
             .or_else(|| features::bots::start(app, store, source, args))
-            .or_else(|| features::me::start(app, store, source, args))
+            .or_else(|| features::my::start(app, store, source, args))
             .or_else(|| features::billing::start(app, store, source, args))
             .or_else(|| library(source, args))
             .or_else(|| features::chat::start(app, store, source, args))
@@ -258,7 +258,7 @@ impl DataSource for PushBot {
     }
 
     fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {
-        Ok(features::bots::overlay(source, args, answer, writes).or_else(|| features::me::overlay(source, answer, writes)))
+        Ok(features::bots::overlay(source, args, answer, writes).or_else(|| features::my::overlay(source, answer, writes)))
     }
 
     fn dispatch(&mut self, token: u64, _store: &Store) -> Dispatch {

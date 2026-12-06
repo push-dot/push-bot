@@ -1,4 +1,9 @@
 use h3, c1, radiusPill from "../../../theme/tokens.contract"
+use SheetHeader from "../../../shared/components/sheet_header.contract"
+
+
+shape SheetViewport
+  keyboardHeight: number
 
 shape LinkReply
   ok: bool
@@ -27,12 +32,10 @@ component LinkAddSheet
   action afterAdd
     if error == ""
       back()
+  resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column flex=1 min-height=0 padding="24px 16px 16px" gap=12 background-color="push.bg" color="push.t1" testId="link-sheet"
-      row justify-content="flex-end"
-        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-          image "symbol:close"
-      text "링크 추가" role="heading" aria-level=2 class=h3 text-align="center"
+    column flex=1 min-height=0 padding="24px 16px 16px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "16px") gap=12 background-color="push.bg" color="push.t1" testId="link-sheet"
+      SheetHeader(title="링크 추가", titleId="link-title", closeId="link-close", page=false, close=back, inset="0")
       input value=url input=edit placeholder="https://" aria-label="링크 주소" autofocus=true inputmode="url" testId="link-url"
       row flex-wrap="wrap" gap=6
         for k in ["job", "github", "portfolio", "blog", "other"] key=k

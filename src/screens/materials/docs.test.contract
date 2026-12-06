@@ -500,7 +500,7 @@ test "a Push document of a posting offers edit, export, section edits and its po
   tap "doc-posting"
   tap "doc-edit-basic"
   clock settle
-  expect tree has "title-me-profile-edit"
+  expect tree has "title-my-profile-edit"
 
 test "기본 프로필로 설정 asks first and goes away once it is set; a failure says so"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

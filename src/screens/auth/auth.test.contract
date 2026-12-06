@@ -294,9 +294,9 @@ test "signing in opens the tabs while the purchase recovery's verify is still ou
   tap "otp-confirm"
   clock data
   clock settle
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-plan"
+  tap "my-plan"
   clock settle
   clock data
   tap "plan-upgrade"
@@ -307,7 +307,7 @@ test "signing in opens the tabs while the purchase recovery's verify is still ou
   clock settle
   back
   clock settle
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   tap "settings-logout"

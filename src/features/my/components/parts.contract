@@ -1,9 +1,9 @@
-use MeOption from "./shapes.contract"
+use MyOption from "./shapes.contract"
 use h1, h2, h3, b1, b2, c1, c2, radiusCard, button from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 
-component MePage
+component MyPage
   props
     toast: string
   slot
@@ -15,26 +15,26 @@ component MePage
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           children
 
-component MeGroup
+component MyGroup
   slot
   view
     column margin="0 20px" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
       children
 
-component MeTitle
+component MyTitle
   props
     label: string
   view
     text label color="push.t3" font-weight=700 padding="22px 24px 8px 24px" class=c1
 
-component MeNote
+component MyNote
   props
     text: string
     testId: string
   view
-    text text color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="17px" testId=testId
+    text text color="push.t3" padding="8px 24px 0 24px" class=c2 line-height="1.0625rem" testId=testId
 
-component MeRow
+component MyRow
   props
     label: string
     value: string
@@ -52,7 +52,7 @@ component MeRow
           text value color="push.t2" class=b2
         Chevron(size=16, color="push.t3")
 
-component MeButton
+component MyButton
   props
     label: string
     kind: string
@@ -63,13 +63,13 @@ component MeButton
     button press=press disabled=disabled testId=testId display="flex" align-items="center" justify-content="center" min-height=52 padding="0 16px" class=radiusCard background-color=(kind == "primary" ? "push.ac" : kind == "danger" ? "push.redSoft" : "push.fill") opacity=(disabled ? 0.4 : 1)
       text label class=button color=(kind == "primary" ? "push.onFill" : kind == "danger" ? "push.red" : "push.t1")
 
-component MePick
+component MyPick
   props
     label: string
     name: string
     shown: string
     title: string
-    options: MeOption[]
+    options: MyOption[]
     value: string
     menuId: string
     first: bool
@@ -87,7 +87,7 @@ component MePick
         if chevron
           Chevron(size=16, color="push.t3")
         else
-          image "symbol:chooser" color="push.t3" font-size=14 aria-hidden=true
+          image "symbol:chooser" color="push.t3" font-size="0.875rem" aria-hidden=true
       column id=menuId popover="auto" role="menu" aria-label=title
         for o in options key=o.key
           button role="menuitemradio" aria-checked=(o.key == value) press=pick(o.key) popovertarget=menuId popovertargetaction="hide" testId=`${testId}-${o.key}`

@@ -90,22 +90,22 @@ component PaperHeading
   props
     title: string
   view
-    text title class=c1 font-weight=800 color="push.acText" line-height="20px" border-bottom="1px solid" border-color="push.line" padding-bottom=4 margin-top=4
+    text title class=c1 font-weight=800 color="push.acText" line-height="1.25rem" border-bottom="1px solid" border-color="push.line" padding-bottom=4 margin-top=4
 
 component ResumePaper
   props
     d: Preview
   view
     column margin="4px 6px 0 6px" color-scheme="light" background-color="push.paper" border-radius=3 box-shadow="push.shadow.paperLifted" padding="30px 24px" gap=8 box-sizing="border-box" min-height="calc(100vw * 1.414)" role="group" aria-label=d.label testId="doc-paper"
-      text d.name font-size=22 line-height="33px" font-weight=800 letter-spacing=-0.44 color="push.t1" class=h3
+      text d.name font-size="1.375rem" line-height="2.0625rem" font-weight=800 letter-spacing=-0.44 color="push.t1" class=h3
       text d.contact class=c1 color="push.t3" line-height="19.5px" min-height=19.5
-      text keepWords(d.intro) class=b2 font-size=14.5 line-height="21px" color="push.t2"
+      text keepWords(d.intro) class=b2 font-size="0.90625rem" line-height="1.3125rem" color="push.t2"
       PaperHeading(title="경력")
       for c in d.careers key=`${c.company}-${c.period}`
         column gap=8
-          text `${c.company} · ${c.role} ${c.period}` class=b2 font-size=14.5 line-height="22px" font-weight=700 color="push.t1"
+          text `${c.company} · ${c.role} ${c.period}` class=b2 font-size="0.90625rem" line-height="1.375rem" font-weight=700 color="push.t1"
           if c.bullets != ""
-            text keepWords(c.bullets) class=b2 font-size=13.5 line-height="20px" color="push.t2"
+            text keepWords(c.bullets) class=b2 font-size="0.84375rem" line-height="1.25rem" color="push.t2"
           else
             PaperBar(width="92%")
             PaperBar(width="70%")
@@ -287,7 +287,7 @@ component DocViewer
                     DocBadge(label="지원용 프로필", testId="doc-profile-badge")
                 if doc.hasPosting
                   row gap=8 margin-top=10 display="flex"
-                    button press=open("/me/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
+                    button press=open("/my/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
                       text "기본 정보 편집" class=c1 font-weight=700
                     button press=shareIt disabled=pending(saved) padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
                       text "내보내기" class=c1 font-weight=700
@@ -304,10 +304,10 @@ component DocViewer
                 text "아직 보여 줄 내용이 없어요" class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
               column gap=24 padding-top=24 display="flex" flex-direction="column"
                 if doc.intro != "" and not doc.making
-                  ProfileSection(title="소개", editPath=(doc.hasPosting ? "/me/profile/intro" : ""), open=open)
+                  ProfileSection(title="소개", editPath=(doc.hasPosting ? "/my/profile/intro" : ""), open=open)
                     text keepWords(doc.intro) class=b2 color="push.t2" testId="doc-intro"
                 if doc.careers.length > 0
-                  ProfileSection(title="경력", editPath=(doc.hasPosting ? "/me/profile/career" : ""), open=open)
+                  ProfileSection(title="경력", editPath=(doc.hasPosting ? "/my/profile/career" : ""), open=open)
                     for c in doc.careers key=`${c.company}-${c.role}-${c.period}`
                       row gap=16 testId="doc-career"
                         column align-items="center" padding-top=8 display="flex" flex-direction="column"
@@ -320,13 +320,13 @@ component DocViewer
                           if c.description != ""
                             text keepWords(c.description) class=b2 color="push.t2"
                 if doc.skills.length > 0
-                  ProfileSection(title="기술 스택", editPath=(doc.hasPosting ? "/me/profile/skills" : ""), open=open)
+                  ProfileSection(title="기술 스택", editPath=(doc.hasPosting ? "/my/profile/skills" : ""), open=open)
                     row flex-wrap="wrap" gap=8
                       for k in doc.skills key=k
                         text k class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
         if file and pv.state == "ready" and pv.pageCount > 0
           row position="absolute" left=0 right=0 bottom=92 justify-content="center" pointer-events="none"
-            text `1 / ${pv.pageCount}` class=c1 font-weight=600 color="push.onFill" background-color="push.scrimPill" height=28 line-height="28px" padding="0 12px" border-radius=14 testId="doc-pages"
+            text `1 / ${pv.pageCount}` class=c1 font-weight=600 color="push.onFill" background-color="push.scrimPill" min-height=28 line-height="1.75rem" padding="0 12px" border-radius=14 testId="doc-pages"
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
             row gap=8

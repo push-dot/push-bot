@@ -1,7 +1,7 @@
-use MePage from "./parts.contract"
+use MyPage from "./parts.contract"
 use TermsBody from "../../terms/index.contract"
 
-component MeLegalScreen
+component MyLegalScreen
   props
     section: string
     back: action
@@ -9,8 +9,8 @@ component MeLegalScreen
   action pickTab(k: string)
     tab = k
   view
-    MePage(toast="")
-      column padding="4px 20px 0 20px" display="flex" flex-direction="column" testId="me-legal"
+    MyPage(toast="")
+      column padding="4px 20px 0 20px" display="flex" flex-direction="column" testId="my-legal"
         row role="radiogroup" aria-label="약관 및 정책"
           button role="radio" aria-checked=(tab == "termsOfService") press=pickTab("termsOfService") flex=1 appearance="none" padding="8px 0" border-radius=10 background-color=(tab == "termsOfService" ? "push.fill" : "push.bg") font-weight=(tab == "termsOfService" ? 700 : 400) testId="legal-tab-termsOfService"
             text "서비스 이용약관"

@@ -1,16 +1,16 @@
 use h2, c2, h3, b1, b2, c1, radiusCard, radiusButtonSmIos from "../../../theme/tokens.contract"
-use MePage, MeGroup, MeTitle, MeNote, MeButton from "./parts.contract"
+use MyPage, MyGroup, MyTitle, MyNote, MyButton from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use Reply from "./shapes.contract"
 use SavedFile from "../../files/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 
-shape MeCareer
+shape MyCareer
   role: string
   company: string
   period: string
 
-shape MeCareerDraft
+shape MyCareerDraft
   key: string
   company: string
   role: string
@@ -19,7 +19,7 @@ shape MeCareerDraft
   current: bool
   description: string
 
-shape MeProfile
+shape MyProfile
   loaded: bool
   name: string
   initial: string
@@ -31,13 +31,13 @@ shape MeProfile
   intro: string
   skills: string[]
   skillsText: string
-  careers: MeCareer[]
-  careerDrafts: MeCareerDraft[]
+  careers: MyCareer[]
+  careerDrafts: MyCareerDraft[]
 
-component MeProfileScreen
+component MyProfileScreen
   props
     back: action
-  resource profile = meProfile() as shape MeProfile else empty()
+  resource profile = meProfile() as shape MyProfile else empty()
   mutation exported as shape SavedFile then afterExport
   action reload
     refresh profile
@@ -52,7 +52,7 @@ component MeProfileScreen
       case none
         refresh profile
   view
-    MePage(toast="")
+    MyPage(toast="")
       if failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-failed"
@@ -63,32 +63,32 @@ component MeProfileScreen
           progress aria-label="프로필을 불러오는 중이에요"
       else
         column align-items="center" gap=8 padding="8px 20px" display="flex" flex-direction="column"
-          column width=76 height=76 border-radius=38 background-color="push.acSoft" align-items="center" justify-content="center" display="flex"
-            text profile.initial color="push.acText" font-size=30 font-weight=700
+          column width="4.75rem" height="4.75rem" border-radius=38 background-color="push.acSoft" align-items="center" justify-content="center" display="flex"
+            text profile.initial color="push.acText" font-size="1.875rem" font-weight=700
           text profile.name class=h2 testId="profile-name"
           if profile.headline != ""
             text profile.headline color="push.t2" class=b2 testId="profile-headline"
           if profile.loaded
             button press=exportPdf disabled=pending(exported) aria-busy=pending(exported) min-height=40 padding="0 16px" margin-top=8 background-color="push.fill" class=radiusButtonSmIos testId="profile-export"
-              text "내보내기" class=c1 font-size=14 font-weight=700 color="push.t1"
+              text "내보내기" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
           match exported
             case some(f)
               if not f.ok
                 text f.errorBody class=c1 color="push.red" role="alert" testId="profile-export-error"
             case none
               column display="none"
-        MeTitle(label="기본 정보")
-        MeGroup()
+        MyTitle(label="기본 정보")
+        MyGroup()
           link href=path("profileSection", "basic") display="flex" align-items="center" gap=12 min-height=56 testId="profile-edit-basic"
             text profile.tenure flex=1 class=b1
             Chevron(size=16, color="push.t3")
-        MeTitle(label="소개")
-        MeGroup()
+        MyTitle(label="소개")
+        MyGroup()
           link href=path("profileSection", "intro") display="flex" align-items="center" gap=12 min-height=56 padding="12px 0" testId="profile-edit-intro"
             text (profile.intro == "" ? "소개를 적어 보세요" : keepWords(profile.intro)) flex=1 class=b1 color=(profile.intro == "" ? "push.t3" : "push.t1")
             Chevron(size=16, color="push.t3")
-        MeTitle(label="경력")
-        MeGroup()
+        MyTitle(label="경력")
+        MyGroup()
           for c, i in profile.careers key=`${i}`
             column display="flex" flex-direction="column"
               column height=1 background-color="push.line" display=(i > 0 ? "flex" : "none")
@@ -99,13 +99,13 @@ component MeProfileScreen
           link href=path("profileSection", "career") display="flex" align-items="center" gap=12 min-height=56 testId="profile-edit-career"
             text (profile.careers.length == 0 ? "경력을 추가해 보세요" : "경력 고치기") flex=1 class=b1 color=(profile.careers.length == 0 ? "push.t3" : "push.acText")
             Chevron(size=16, color="push.t3")
-        MeTitle(label="기술 스택")
-        MeGroup()
+        MyTitle(label="기술 스택")
+        MyGroup()
           link href=path("profileSection", "skills") display="flex" align-items="center" gap=12 min-height=56 padding="12px 0" testId="profile-edit-skills"
             text (profile.skillsText == "" ? "기술을 추가해 보세요" : profile.skillsText) flex=1 class=b1 color=(profile.skillsText == "" ? "push.t3" : "push.t1")
             Chevron(size=16, color="push.t3")
 
-component MeProfileForm
+component MyProfileForm
   props
     section: string
     name: string
@@ -118,7 +118,7 @@ component MeProfileForm
   state yearsDraft = tenureYears
   state introDraft = intro
   state skillsDraft = skillsText
-  resource profile = meProfile() as shape MeProfile else empty()
+  resource profile = meProfile() as shape MyProfile else empty()
   mutation saved as shape Reply refreshes profile
   derive yearsOk = yearsDraft.trim() == "" or match parseNumber(yearsDraft) { case some(n) => n >= 0 and n <= 20, case none => false }
   derive canSave = (section == "basic" ? nameDraft.trim() != "" and (nameDraft.trim().length <= 20 or nameDraft == name) and (headlineDraft.length <= 40 or headlineDraft == headline) and yearsOk : section == "intro" ? (introDraft.length <= 500 or introDraft == intro) : true) and not pending(saved)
@@ -160,29 +160,29 @@ component MeProfileForm
         text reason color="push.red" class=c1 testId="edit-error"
       if ok
         text "프로필을 고쳤어요." color="push.green" class=c1 testId="edit-saved"
-      MeButton(label="저장", kind="primary", disabled=(not canSave), press=save, testId="edit-save")
+      MyButton(label="저장", kind="primary", disabled=(not canSave), press=save, testId="edit-save")
 
-component MeCareerForm
+component MyCareerForm
   props
-    initial: MeCareerDraft[]
+    initial: MyCareerDraft[]
   state items = initial
   state added = 0
-  resource profile = meProfile() as shape MeProfile else empty()
+  resource profile = meProfile() as shape MyProfile else empty()
   mutation saved as shape Reply refreshes profile
   derive complete = items.filter(it => it.company.trim() == "" or it.role.trim() == "" or (it.start.trim() == "" and not it.key.startsWith("nostart-")) or (not it.current and it.end.trim() == "")).length == 0
   derive reason = match saved { case some(r) => r.error, case none => "" }
   action editCompany(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=v, role=it.role, start=it.start, end=it.end, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MyCareerDraft(key=it.key, company=v, role=it.role, start=it.start, end=it.end, current=it.current, description=it.description) : it)
   action editRole(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=v, start=it.start, end=it.end, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MyCareerDraft(key=it.key, company=it.company, role=v, start=it.start, end=it.end, current=it.current, description=it.description) : it)
   action editStart(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=v, end=it.end, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MyCareerDraft(key=it.key, company=it.company, role=it.role, start=v, end=it.end, current=it.current, description=it.description) : it)
   action editEnd(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=v, current=it.current, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MyCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=v, current=it.current, description=it.description) : it)
   action editCurrent(i: number, on: bool)
-    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=it.end, current=on, description=it.description) : it)
+    items = items.map((it, j) => j == i ? MyCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=it.end, current=on, description=it.description) : it)
   action editDescription(i: number, v: string)
-    items = items.map((it, j) => j == i ? MeCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=it.end, current=it.current, description=v) : it)
+    items = items.map((it, j) => j == i ? MyCareerDraft(key=it.key, company=it.company, role=it.role, start=it.start, end=it.end, current=it.current, description=v) : it)
   action up(i: number)
     if i > 0
       items = sortBy(items, (it, j) => j == i ? j - 1.5 : j)
@@ -193,7 +193,7 @@ component MeCareerForm
     items = items.filter((it, j) => j != i)
   action add
     if items.length < 30
-      items = items.concat([MeCareerDraft(key=`new-${added}`, company="", role="", start="", end="", current=true, description="")])
+      items = items.concat([MyCareerDraft(key=`new-${added}`, company="", role="", start="", end="", current=true, description="")])
       added = added + 1
   action save
     if complete and not pending(saved)
@@ -220,24 +220,24 @@ component MeCareerForm
             column flex=1
             button press=remove(i) testId=`career-remove-${i}`
               text "이 경력 삭제하기" color="push.red"
-      MeButton(label="경력 추가", kind="quiet", disabled=(items.length >= 30), press=add, testId="career-add")
+      MyButton(label="경력 추가", kind="quiet", disabled=(items.length >= 30), press=add, testId="career-add")
       if reason != ""
         text reason color="push.red" class=c1 testId="career-error"
       if ok
         text "프로필을 고쳤어요." color="push.green" class=c1 testId="career-saved"
       if not complete
         text "회사, 직무, 기간을 채워 주세요" color="push.t3" class=c1 testId="career-missing"
-      MeButton(label="저장", kind="primary", disabled=(not complete or pending(saved)), press=save, testId="career-save")
+      MyButton(label="저장", kind="primary", disabled=(not complete or pending(saved)), press=save, testId="career-save")
 
-component MeProfileEdit
+component MyProfileEdit
   props
     back: action
     section: string
-  resource profile = meProfile() as shape MeProfile else empty()
+  resource profile = meProfile() as shape MyProfile else empty()
   action reload
     refresh profile
   view
-    MePage(toast="")
+    MyPage(toast="")
       if failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-edit-failed"
@@ -247,6 +247,6 @@ component MeProfileEdit
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-edit-loading"
           progress aria-label="프로필을 불러오는 중이에요"
       else if profile.loaded and section == "career"
-        MeCareerForm(initial=profile.careerDrafts)
+        MyCareerForm(initial=profile.careerDrafts)
       else if profile.loaded
-        MeProfileForm(section=section, name=profile.name, headline=profile.headline, tenureYears=profile.tenureYears, intro=profile.intro, skillsText=profile.skillsText)
+        MyProfileForm(section=section, name=profile.name, headline=profile.headline, tenureYears=profile.tenureYears, intro=profile.intro, skillsText=profile.skillsText)

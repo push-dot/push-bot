@@ -4,8 +4,8 @@ use ChatScreens, isChatSheet, ownsChat, chatDetent, chatGrabber from "./src/scre
 use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./src/screens/materials/stack.contract"
 use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
 use ProjectsScreens, ownsProjects from "./src/screens/projects/stack.contract"
-use MeScreens, ownsMe from "./src/screens/me/stack.contract"
-use PurchaseRecovery from "./src/features/me/index.contract"
+use MyScreens, ownsMy from "./src/screens/my/stack.contract"
+use PurchaseRecovery from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use ChatHomeHeader, CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
@@ -63,15 +63,15 @@ routes nav
     docToProfile "/docs/:id/to-profile"
   tab applications "/applications"
   tab projects "/projects"
-  tab me "/me"
-    profileSection "/me/profile/:section"
-    plan "/me/plan"
-    usage "/me/usage"
-    memory "/me/memory"
-    settings "/me/settings"
-    inviteSend "/me/invite"
-    deleteAccount "/me/delete"
-    terms "/me/terms/:section"
+  tab my "/my"
+    profileSection "/my/profile/:section"
+    plan "/my/plan"
+    usage "/my/usage"
+    memory "/my/memory"
+    settings "/my/settings"
+    inviteSend "/my/invite"
+    deleteAccount "/my/delete"
+    terms "/my/terms/:section"
   invite "/invite/:code"
   notificationOpen "/notification/:kind/:id"
 
@@ -141,7 +141,7 @@ component PushBot
   action openBotClosingSheet(id: string)
     nav = replace(back(nav), path("chat", id))
   action toPlan
-    nav = select(nav, "me")
+    nav = select(nav, "my")
   action openInTab(url: string)
     nav = open(back(nav), url)
   view
@@ -168,24 +168,24 @@ component PushBot
                     TitleHeader(title="프로젝트", testId="title-projects")
                   else if e.name == "applications"
                     TitleHeader(title="지원함", testId="title-applications")
-                  else if e.name == "me"
-                    TitleHeader(title="나", testId="title-me")
+                  else if e.name == "my"
+                    TitleHeader(title="마이", testId="title-my")
                   else if e.name == "profileSection"
-                    TitleHeader(title=(e.params.section == "view" ? "허브 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "view" ? "title-me-profile" : "title-me-profile-edit"))
+                    TitleHeader(title=(e.params.section == "view" ? "허브 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
                   else if e.name == "plan"
-                    TitleHeader(title="플랜", testId="title-me-plan")
+                    TitleHeader(title="플랜", testId="title-my-plan")
                   else if e.name == "usage"
-                    TitleHeader(title="사용량", testId="title-me-usage")
+                    TitleHeader(title="사용량", testId="title-my-usage")
                   else if e.name == "memory"
-                    TitleHeader(title="기억", testId="title-me-memories")
+                    TitleHeader(title="기억", testId="title-my-memories")
                   else if e.name == "settings"
-                    TitleHeader(title="설정", testId="title-me-settings")
+                    TitleHeader(title="설정", testId="title-my-settings")
                   else if e.name == "inviteSend"
-                    TitleHeader(title="초대 보내기", testId="title-me-invite")
+                    TitleHeader(title="초대 보내기", testId="title-my-invite")
                   else if e.name == "deleteAccount"
-                    TitleHeader(title="회원 탈퇴", testId="title-me-delete")
+                    TitleHeader(title="회원 탈퇴", testId="title-my-delete")
                   else if e.name == "terms" and (e.params.section == "termsOfService" or e.params.section == "privacyPolicy")
-                    TitleHeader(title="약관 및 정책", testId="title-me-legal")
+                    TitleHeader(title="약관 및 정책", testId="title-my-legal")
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush)
                   else if ownsBots(e.name)
@@ -196,8 +196,8 @@ component PushBot
                     MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab)
                   else if ownsApplications(e.name)
                     ApplicationsScreens(route=e.name, sessionChanged=sessionChanged, active=(top(nav).name == e.name))
-                  else if ownsMe(e.name)
-                    MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), pushState=pushPermission.state, askPush=askPush)
+                  else if ownsMy(e.name)
+                    MyScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), pushState=pushPermission.state, askPush=askPush)
       else if failed(access) and access.kind != "admitted"
         AccessErrorScreen(retry=sessionChanged)
       else if access.kind == "waiting"
@@ -206,18 +206,23 @@ component PushBot
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
       row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
-          image "symbol:sf/messages" width=22 height=22 aria-hidden=true color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
-          text "Chat" class=tab white-space="nowrap"
+          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "bots" ? "push.fill2" : "transparent") testId="tab-bots-pill"
+            image "symbol:messages" font-size="min(1.375rem, 26px)" aria-hidden=true color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
+          text "채팅" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-bots-label"
         button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/materials@3x.png" width=22 height=22 aria-hidden=true testId="tab-materials-icon"
-          text "자료함" class=tab white-space="nowrap"
+          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "materials" ? "push.fill2" : "transparent") testId="tab-materials-pill"
+            image "assets/icons/tabs/materials@3x.png" font-size="min(1.375rem, 26px)" aria-hidden=true testId="tab-materials-icon"
+          text "자료함" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-materials-label"
         button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "applications" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/applications@3x.png" width=22 height=22 aria-hidden=true testId="tab-applications-icon"
-          text "지원함" class=tab white-space="nowrap"
+          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "applications" ? "push.fill2" : "transparent") testId="tab-applications-pill"
+            image "assets/icons/tabs/applications@3x.png" font-size="min(1.375rem, 26px)" aria-hidden=true testId="tab-applications-icon"
+          text "지원함" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-applications-label"
         button role="tab" aria-controls="panel-projects" aria-selected=(nav.tab == "projects") press=pick("projects") testId="tab-projects" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "projects" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/projects@3x.png" width=22 height=22 aria-hidden=true testId="tab-projects-icon"
-          text "프로젝트" class=tab white-space="nowrap"
-        button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "me" ? "push.acText" : "push.t1")
-          image "symbol:sf/person" width=22 height=22 aria-hidden=true color=(nav.tab == "me" ? "push.acText" : "push.t1") testId="tab-me-icon"
-          text "나" class=tab white-space="nowrap"
+          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "projects" ? "push.fill2" : "transparent") testId="tab-projects-pill"
+            image "assets/icons/tabs/projects@3x.png" font-size="min(1.375rem, 26px)" aria-hidden=true testId="tab-projects-icon"
+          text "프로젝트" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-projects-label"
+        button role="tab" aria-controls="panel-my" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
+          column border-radius=999 padding="2px 12px" background-color=(nav.tab == "my" ? "push.fill2" : "transparent") testId="tab-my-pill"
+            image "symbol:person" font-size="min(1.375rem, 26px)" aria-hidden=true color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
+          text "마이" class=tab font-size="min(0.6875rem, 15px)" white-space="nowrap" testId="tab-my-label"
       A2uiTestHarness()

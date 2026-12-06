@@ -1,7 +1,7 @@
 use exact_runner::{Overlaid, Value, Write};
 
-use crate::features::me::TONES;
-use crate::features::me::{tone_row_label, LANGS, READ_FILES_KEY};
+use crate::features::my::TONES;
+use crate::features::my::{tone_row_label, LANGS, READ_FILES_KEY};
 use crate::shapes::{self, ContractValue};
 
 fn text(args: &[Value], at: usize) -> String {
@@ -18,7 +18,7 @@ fn refused(write: &Write<'_>) -> bool {
         .is_some_and(|reply| matches!(reply, Value::Record(fields) if fields.first().and_then(Value::as_bool) == Some(false)))
 }
 
-fn applied(mut shown: shapes::MeSettings, write: &Write<'_>) -> shapes::MeSettings {
+fn applied(mut shown: shapes::MySettings, write: &Write<'_>) -> shapes::MySettings {
     match write.source {
         "meSetReference" => shown.reference = flag(write.args, 0),
         "meSetConversationMemory" => shown.conversation_memory = flag(write.args, 0),
@@ -52,7 +52,7 @@ pub fn overlay(source: &str, answer: &Value, writes: &[Write<'_>]) -> Option<Ove
     if source != "meSettings" {
         return None;
     }
-    let shown = writes.iter().filter(|w| !refused(w)).fold(shapes::MeSettings::from_value(answer)?, applied);
+    let shown = writes.iter().filter(|w| !refused(w)).fold(shapes::MySettings::from_value(answer)?, applied);
     Some(Overlaid {
         value: shown.to_value(),
         keep: vec![],

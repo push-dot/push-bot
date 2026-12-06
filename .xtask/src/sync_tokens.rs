@@ -542,11 +542,18 @@ pub fn tracking(font_size: f64, em: f64) -> f64 {
     )
 }
 
+// Text sizes are authored in points at the 16 pt web root; `rem` keeps them
+// growing with the reader's text size on every host.
+fn rem(value: f64) -> String {
+    let v = (value / 16.0 * 100_000.0).round() / 100_000.0;
+    format!("\"{}rem\"", num(v))
+}
+
 fn type_style(name: &str, font_size: f64, line_height: f64, weight: f64, em: f64) -> String {
     format!(
-        "style {name}\n  font-size={} line-height=\"{}px\" font-weight={} letter-spacing={}\n",
-        num(font_size),
-        num(line_height),
+        "style {name}\n  font-size={} line-height={} font-weight={} letter-spacing={}\n",
+        rem(font_size),
+        rem(line_height),
         num(weight),
         num(tracking(font_size, em))
     )

@@ -105,7 +105,7 @@ test "search shows bots and message hits, and an empty result says so"
   answer source botSearch with {"loaded": true, "failed": false, "botTitle": "Bot 1", "messageTitle": "대화 1", "bots": [{"row": {"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, "line": "토스"}], "messages": [{"botId": "b1", "messageId": "m1", "name": "토스", "snippet": "면접 일정 알려줘", "time": "", "done": false, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "a11y": "토스 Bot, 면접 일정 알려줘"}], "empty": false}
   clock data
   type "search-input" "토스"
-  expect tree has "search-input-page"
+  expect tree has "search-input-close"
   expect tree has "search-input-clear"
   expect tree missing "bots-list"
   clock +300
@@ -119,7 +119,8 @@ test "search shows bots and message hits, and an empty result says so"
   expect tree has "search-empty"
   tap "search-input-clear"
   clock settle
-  expect tree has "search-input-clear"
+  expect tree missing "search-input-clear"
+  expect tree has "search-input-close"
   tap "search-input-close"
   expect tree has "hero"
   expect tree has "bots-list"
@@ -181,7 +182,7 @@ test "the operator notice banner opens the terms, as fo-mobile's NoticeBanner"
   expect tree has "hero"
   tap "notice-open"
   clock settle
-  expect text "title-me-legal" == "약관 및 정책"
+  expect text "title-my-legal" == "약관 및 정책"
 
 test "closing the notice banner keeps it closed"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -196,3 +197,30 @@ test "closing the notice banner keeps it closed"
   expect tree missing "notice-banner"
   expect tree has "hero"
 
+test "the Chat header profile button keeps a 44pt touch area and a 2pt inset"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "https://example.com/a.png", "photo": true, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": []}
+  clock data
+  expect layout "chat-profile" width == 44 within 0.5
+  expect layout "chat-profile" height == 44 within 0.5
+  expect layout "chat-profile-image" width == 40 within 0.5
+  expect layout "chat-profile-image" height == 40 within 0.5
+
+test "at the largest text size the search field and cancel stay inside the bar"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "https://example.com/a.png", "photo": true, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": []}
+  answer source botSearch with {"loaded": true, "failed": false, "botTitle": "Bot 1", "messageTitle": "", "bots": [{"row": {"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, "line": "토스"}], "messages": [], "empty": false}
+  clock data
+  type "search-input" "토스"
+  clock +300
+  clock data
+  expect tree has "search-input-close"
+  expect layout "search-input-field" left >= layout "search-input-bar" left
+  expect layout "search-input-field" right <= layout "search-input-close" left
+  expect layout "search-input-close" right <= layout "search-input-bar" right
+  expect layout "search-input-bar" left >= layout "root" left
+  expect layout "search-input-bar" right <= layout "root" right
+  expect layout "search-input-bar" bottom <= layout "root" bottom

@@ -89,7 +89,7 @@ component ApplicationsHome
             text countText(view.total) class=c1 color="push.t3" font-weight=600 testId="applications-count"
           for r in view.rows key=r.id
             button press=openPosting(r.appUrl, r.webUrl, r.sourceUrl) disabled=(r.appUrl == "" and r.sourceUrl == "") aria-label=r.label testId=`application-${r.id}` display="flex" flex-direction="row" align-items="center" gap=14 padding="14px 20px" border-radius=6
-              column width=48 height=48 align-items="center" justify-content="center" background-color=r.brand border-radius=15
+              column width="3rem" height="3rem" align-items="center" justify-content="center" background-color=r.brand border-radius=15
                 text r.initial class=h3 font-weight=800 color="push.onFill"
               column flex=1 min-width=0 align-items="flex-start"
                 text r.title line-clamp=1 text-align="left" class=b1 font-weight=700 color="push.t1" testId=`application-title-${r.id}`

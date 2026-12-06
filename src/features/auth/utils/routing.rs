@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn an_operator_notice_opens_the_terms_like_fo_mobile() {
         assert_eq!(target_destination("notice", "terms-1.1"), Destination::Legal);
-        assert_eq!(path_of(&target_destination("notice", "")), "/me/terms/termsOfService");
+        assert_eq!(path_of(&target_destination("notice", "")), "/my/terms/termsOfService");
     }
 
     #[test]
@@ -177,7 +177,7 @@ mod tests {
         assert_eq!(open("pushbot://notification/bot/b1"), "/bots/b1");
         assert_eq!(open("/notification/conversation/c1"), "/");
         assert_eq!(open("/notification/posting/p1"), "/");
-        assert_eq!(open("/notification/notice/terms-1.1"), "/me/terms/termsOfService");
+        assert_eq!(open("/notification/notice/terms-1.1"), "/my/terms/termsOfService");
         for link in ["/notification/offer/o1", "/notification/bot/", "/notification/x/1"] {
             assert_eq!(open(link), "/", "{link}");
         }

@@ -13,8 +13,8 @@ use crate::app::seq::Then;
 use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
-use crate::features::me::get_profile;
-use crate::features::me::{month_day_text, percent_text, refill_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
+use crate::features::my::get_profile;
+use crate::features::my::{month_day_text, percent_text, refill_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::native::purchases;
@@ -66,8 +66,8 @@ fn now_value(value: Value) -> Option<Result<Start, DataError>> {
     Some(Ok(Start::Now(value)))
 }
 
-fn credits_shape(c: CreditsView) -> shapes::MeCredits {
-    shapes::MeCredits {
+fn credits_shape(c: CreditsView) -> shapes::MyCredits {
+    shapes::MyCredits {
         price: c.price,
         buyable: c.buyable,
         terms: c.terms,
@@ -78,7 +78,7 @@ fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) 
     let b = billing(&got?.unwrap_or_default());
     let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
     let plan = b.billing.plan.map_or("FREE", |p| p.as_str());
-    Ok(shapes::MeBilling {
+    Ok(shapes::MyBilling {
         plan: plan.into(),
         has_usage: percent >= 0.0,
         percent: percent.max(0.0),
@@ -88,7 +88,7 @@ fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) 
         open: payments_open(&b.billing),
         bots: usage_by_bot(&b.billing)
             .into_iter()
-            .map(|u| shapes::MeBotUsage {
+            .map(|u| shapes::MyBotUsage {
                 name: u.name,
                 percent: percent_text(u.percent),
             })
@@ -100,14 +100,14 @@ fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) 
 
 fn plans_value(got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure> {
     let view = plan_view(&billing(&got?.unwrap_or_default()), prices);
-    Ok(shapes::MePlans {
+    Ok(shapes::MyPlans {
         header: view.header,
         plan: view.plan.as_str().into(),
         open: view.open,
         cards: view
             .cards
             .into_iter()
-            .map(|c| shapes::MePlanCard {
+            .map(|c| shapes::MyPlanCard {
                 key: c.key.as_str().into(),
                 price: c.price,
                 badge: c.badge,
@@ -197,7 +197,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             asked: false,
         }),
         "meAccount" => flow(Steps::new(vec![get_profile()], |_, _, _, got| {
-            Ok(shapes::MeAccount {
+            Ok(shapes::MyAccount {
                 id: got[0].clone().ok().flatten().map(|p| user_id(&p)).unwrap_or_default(),
             }
             .to_value())
@@ -223,12 +223,12 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 settle: Settle::new(flag(args, 0)),
                 finish: Box::new(move |_, result| {
                     let value = match result {
-                        Ok(s) => shapes::MeSettle {
+                        Ok(s) => shapes::MySettle {
                             ok: s.ok,
                             notice: if s.ok { deferred_notice(&item, &plan).into() } else { String::new() },
                             error: s.error,
                         },
-                        Err(_) => shapes::MeSettle {
+                        Err(_) => shapes::MySettle {
                             ok: false,
                             error: BILLING_FAILED.into(),
                             notice: String::new(),

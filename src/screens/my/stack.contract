@@ -1,0 +1,40 @@
+use MyHome, MyMemoriesScreen, MyProfileScreen, MyProfileEdit, MyInviteScreen, MySettingsScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
+use TermsDocument from "../../features/terms/index.contract"
+
+fn ownsMy(route: string): bool = ["my", "profileSection", "plan", "usage", "memory", "settings", "inviteSend", "deleteAccount", "terms"].includes(route)
+
+component MyScreens
+  props
+    route: string
+    sessionChanged: action
+    back: action
+    section: string
+    theme: string
+    pickTheme: action
+    active: bool
+    pushState: string
+    askPush: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if route == "plan"
+        MyPlan(back=back)
+      else if route == "usage"
+        MyUsage(back=back)
+      else if route == "memory"
+        MyMemoriesScreen(back=back)
+      else if route == "profileSection" and section == "view"
+        MyProfileScreen(back=back)
+      else if route == "profileSection"
+        MyProfileEdit(section=section, back=back)
+      else if route == "inviteSend"
+        MyInviteScreen(back=back)
+      else if route == "settings"
+        MySettingsScreen(back=back, sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme, pushState=pushState, askPush=askPush, active=active)
+      else if route == "deleteAccount"
+        MyDeleteScreen(back=back, sessionChanged=sessionChanged)
+      else if route == "terms" and (section == "termsOfService" or section == "privacyPolicy")
+        MyLegalScreen(section=section, back=back)
+      else if route == "terms"
+        TermsDocument(kind=section, canAgree=false, showBar=false, close=back, agree=back)
+      else
+        MyHome(active=active)

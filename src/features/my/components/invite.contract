@@ -1,28 +1,28 @@
 use b1, b2, c1 from "../../../theme/tokens.contract"
-use MePage, MeGroup, MeNote, MeButton from "./parts.contract"
+use MyPage, MyGroup, MyNote, MyButton from "./parts.contract"
 
-shape MeInviteLink
+shape MyInviteLink
   code: string
   url: string
   used: bool
 
-shape MeInvites
+shape MyInvites
   loaded: bool
   admitted: bool
   left: number
   leftText: string
-  links: MeInviteLink[]
+  links: MyInviteLink[]
 
-shape MeInviteReply
+shape MyInviteReply
   ok: bool
   error: string
   url: string
 
-component MeInviteScreen
+component MyInviteScreen
   props
     back: action
-  resource invites = meInvites() as shape MeInvites else empty()
-  mutation made as shape MeInviteReply refreshes invites then afterMake
+  resource invites = meInvites() as shape MyInvites else empty()
+  mutation made as shape MyInviteReply refreshes invites then afterMake
   derive reason = match made { case some(r) => r.error, case none => "" }
   action reload
     refresh invites
@@ -35,7 +35,7 @@ component MeInviteScreen
   action shareLink(url: string)
     share(title="Push Bot 초대", text=`Push Bot에 초대할게요. ${url}`)
   view
-    MePage(toast="")
+    MyPage(toast="")
       if failed(invites)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="invite-failed"
@@ -51,12 +51,12 @@ component MeInviteScreen
           text invites.leftText class=b1 font-weight=700 testId="invite-left"
           text "링크는 한 번만 쓸 수 있어요. 받은 사람이 앱에서 열면 입장해요." color="push.t3" class=c1
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MeButton(label="초대 링크 만들기", kind="primary", disabled=(invites.left == 0 or pending(made)), press=make, testId="invite-make")
+          MyButton(label="초대 링크 만들기", kind="primary", disabled=(invites.left == 0 or pending(made)), press=make, testId="invite-make")
         if reason != ""
           text reason color="push.red" class=c1 padding="8px 24px 0 24px" testId="invite-error"
         if invites.links.length > 0
           column margin-top=16 display="flex" flex-direction="column"
-            MeGroup()
+            MyGroup()
               for l, i in invites.links key=l.code
                 column display="flex" flex-direction="column"
                   if i > 0

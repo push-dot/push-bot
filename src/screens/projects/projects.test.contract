@@ -6,4 +6,5 @@ test "the projects tab shows its empty state while there is no project list API"
   expect state nav.tab == "projects"
   expect text "tab-projects" == "프로젝트"
   expect tree has "title-projects"
+  expect layout "title-projects" x <= 60
   expect tree has "projects-empty"

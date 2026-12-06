@@ -17,7 +17,7 @@ component A2uiPushLink
     testId: string
   view
     button press=press testId=testId align-self="flex-start" padding=0
-      text label font-size=14 line-height="20px" font-weight=600 color="push.acText"
+      text label font-size="0.875rem" line-height="1.25rem" font-weight=600 color="push.acText"
 
 component A2uiTitle
   props

@@ -20,12 +20,12 @@ use crate::features::auth::{status_of, BotAccessStatus};
 use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
-use crate::features::me::{
+use crate::features::my::{
     ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, parse_tenure, reply_for, skills_fit, skills_from_text,
     tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT,
     REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
 };
-use crate::features::me::{
+use crate::features::my::{
     business_lines, failed_text, marketing_result, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING, FAILED_MEMORY_REMOVE,
     FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
@@ -104,9 +104,9 @@ fn invalid(code: &str) -> ApiFailure {
     }
 }
 
-fn options(rows: &[(&str, &str)]) -> Vec<shapes::MeOption> {
+fn options(rows: &[(&str, &str)]) -> Vec<shapes::MyOption> {
     rows.iter()
-        .map(|(key, label)| shapes::MeOption {
+        .map(|(key, label)| shapes::MyOption {
             key: (*key).into(),
             label: (*label).into(),
         })
@@ -153,7 +153,7 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
         .map(|p| current_role(&json_text(p, "headline"), &careers(p)))
         .filter(|r| !r.is_empty())
         .unwrap_or_else(|| "희망 직무".into());
-    Ok(shapes::MeHomeData {
+    Ok(shapes::MyHomeData {
         initial: initial_of(&name),
         name,
         role,
@@ -181,7 +181,7 @@ fn profile_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
     let careers = careers(&p);
     let skills = skills(&p);
     let tenure = tenure(&p);
-    Ok(shapes::MeProfile {
+    Ok(shapes::MyProfile {
         loaded: true,
         initial: initial_of(&name),
         name,
@@ -195,7 +195,7 @@ fn profile_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
         skills,
         careers: careers
             .iter()
-            .map(|c| shapes::MeCareer {
+            .map(|c| shapes::MyCareer {
                 role: c.role.clone(),
                 company: c.company.clone(),
                 period: career_period(c.started_on.as_deref(), c.ended_on.as_deref()),
@@ -206,7 +206,7 @@ fn profile_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
             .enumerate()
             .map(|(i, c)| {
                 let d = to_career_draft(c, i);
-                shapes::MeCareerDraft {
+                shapes::MyCareerDraft {
                     key: d.key,
                     company: d.company,
                     role: d.role,
@@ -232,14 +232,14 @@ fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
         .unwrap_or(&TONES[0]);
     let locale = LANGS.iter().find(|l| Some(l.0) == s.get("locale").and_then(Json::as_str)).unwrap_or(&LANGS[0]);
     let name = profile.as_ref().map(|p| json_text(p, "displayName")).unwrap_or_default();
-    Ok(shapes::MeSettings {
+    Ok(shapes::MySettings {
         loaded: true,
         initial: initial_of(&name),
         name,
         profile_public: on(&s, "profilePublic"),
         notifications: NOTIFY_ROWS
             .iter()
-            .map(|(key, label, sub)| shapes::MeNotify {
+            .map(|(key, label, sub)| shapes::MyNotify {
                 key: (*key).into(),
                 label: (*label).into(),
                 sub: (*sub).into(),
@@ -264,7 +264,7 @@ fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
 }
 
 fn draft_of(value: &Value) -> Option<CareerDraft> {
-    let d = shapes::MeCareerDraft::from_value(value)?;
+    let d = shapes::MyCareerDraft::from_value(value)?;
     Some(CareerDraft {
         key: d.key,
         company: d.company,
@@ -375,10 +375,10 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
         "meMemories" => flow(Steps::new(vec![get_memories()], |app, store, now, mut got| {
             let zone = app.time_zone(store);
             let rows = got.remove(0)?;
-            Ok(shapes::MeMemories {
+            Ok(shapes::MyMemories {
                 loaded: true,
                 items: list(rows.as_ref(), |m| {
-                    Some(shapes::MeMemory {
+                    Some(shapes::MyMemory {
                         id: json_text(m, "id"),
                         text: json_text(m, "text"),
                         ago: ago_text(&json_text(m, "updatedAt"), now, zone),
@@ -444,12 +444,12 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
         }),
         "meCreateInvite" => flow(Steps::new(vec![post_invite()], |_, _, _, got| {
             Ok(match &got[0] {
-                Ok(invite) => shapes::MeInviteReply {
+                Ok(invite) => shapes::MyInviteReply {
                     ok: true,
                     error: String::new(),
                     url: invite.as_ref().map(|i| json_text(i, "url")).unwrap_or_default(),
                 },
-                Err(f) => shapes::MeInviteReply {
+                Err(f) => shapes::MyInviteReply {
                     ok: false,
                     error: reply_for(Some(f), REPLY_LATER, REPLY_LATER).error,
                     url: String::new(),
@@ -512,8 +512,8 @@ struct Invites {
 
 impl Flow for Invites {
     fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        let done = |admitted: bool, left: f64, links: Vec<shapes::MeInviteLink>| {
-            Next::Done(Reply::Answer(Ok(shapes::MeInvites {
+        let done = |admitted: bool, left: f64, links: Vec<shapes::MyInviteLink>| {
+            Next::Done(Reply::Answer(Ok(shapes::MyInvites {
                 loaded: true,
                 admitted,
                 left,
@@ -550,7 +550,7 @@ impl Flow for Invites {
                     true,
                     self.left,
                     list(links.as_ref(), |l| {
-                        Some(shapes::MeInviteLink {
+                        Some(shapes::MyInviteLink {
                             code: json_text(l, "code"),
                             url: json_text(l, "url"),
                             used: l.get("usedAt").is_some_and(|u| !u.is_null()),

@@ -1,14 +1,14 @@
 use h1, h2, h3, b1, b2, c1, radiusCard, button from "../../../theme/tokens.contract"
-use MePage, MeGroup, MeTitle, MeNote from "./parts.contract"
+use MyPage, MyGroup, MyTitle, MyNote from "./parts.contract"
 use Reply from "./shapes.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, PurchasesStatus, ItemDetails from "@exact/purchases"
 
-shape MeBotUsage
+shape MyBotUsage
   name: string
   percent: string
 
-shape MeBilling
+shape MyBilling
   plan: string
   hasUsage: bool
   percent: number
@@ -16,15 +16,15 @@ shape MeBilling
   planLine: string
   refill: string
   open: bool
-  bots: MeBotUsage[]
-  credits: MeCredits
+  bots: MyBotUsage[]
+  credits: MyCredits
 
-shape MeCredits
+shape MyCredits
   price: string
   buyable: bool
   terms: string[]
 
-shape MePlanCard
+shape MyPlanCard
   key: string
   price: string
   badge: string
@@ -33,22 +33,22 @@ shape MePlanCard
   itemId: string
   features: string[]
 
-shape MePlans
+shape MyPlans
   header: string
   plan: string
   open: bool
-  cards: MePlanCard[]
+  cards: MyPlanCard[]
   footer: string
   noticeTitle: string
   noticeBody: string
   manageUrl: string
   subscriptionTerms: string[]
-  credits: MeCredits
+  credits: MyCredits
 
-shape MeAccount
+shape MyAccount
   id: string
 
-shape MeSettle
+shape MySettle
   ok: bool
   error: string
   notice: string
@@ -64,7 +64,7 @@ component PurchaseRecovery
 
 fn storeFailText(code: string): string = (code == "AbortError" or code == "") ? "" : "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
 
-component MeCheckout
+component MyCheckout
   props
     itemId: string
     plan: string
@@ -77,11 +77,11 @@ component MeCheckout
   state alert = ""
   state tries = 0
   resource store = purchasesStatus() as shape PurchasesStatus else empty()
-  mutation account as shape MeAccount then afterAccount
+  mutation account as shape MyAccount then afterAccount
   mutation bought as shape PurchaseDetails then afterBuy
   mutation restored as shape PurchaseDetails[] then afterRestore
   mutation faked as shape Reply then afterFake
-  mutation settled as shape MeSettle then afterSettle
+  mutation settled as shape MySettle then afterSettle
   derive busy = pending(store) or pending(account) or pending(bought) or pending(restored) or pending(faked) or pending(settled)
   derive web = store.store == "none"
   derive storeError = match failure(bought) { case some(f) => storeFailText(f.code), case none => match failure(restored) { case some(g) => storeFailText(g.code), case none => "" } }
@@ -149,7 +149,7 @@ component MeCheckout
       button commandfor=`${testId}-alert` command="close" testId=`${testId}-alert-close`
         text "닫기"
 
-component MePurchaseTerms
+component MyPurchaseTerms
   props
     terms: string[]
     testId: string
@@ -158,7 +158,7 @@ component MePurchaseTerms
       for t, i in terms key=t
         text t color="push.t3" class=c1 testId=`${testId}-${i}`
 
-component MeLegalLinks
+component MyLegalLinks
   props
     testId: string
   view
@@ -174,15 +174,15 @@ fn priceOf(items: ItemDetails[], id: string): string = match itemOf(items, id) {
 
 fn titleOf(items: ItemDetails[], id: string): string = match itemOf(items, id) { case some(i) => i.title, case none => "" }
 
-component MeUsage
+component MyUsage
   props
     back: action
   resource items = getDetails(itemIds=["push.bot.credits.topup"]) as shape ItemDetails[] else empty()
-  resource billing = meBilling("", "", priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MeBilling else empty()
+  resource billing = meBilling("", "", priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MyBilling else empty()
   action reload
     refresh billing
   view
-    MePage(toast="")
+    MyPage(toast="")
       if failed(billing)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="usage-failed"
@@ -194,13 +194,13 @@ component MeUsage
       else if billing.hasUsage
         column margin="16px 20px 0 20px" padding="18px 16px" gap=10 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
           row display="flex" align-items="baseline" justify-content="space-between"
-            text billing.percentText class=h1 font-size=34 line-height="40px" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
+            text billing.percentText class=h1 font-size="2.125rem" line-height="2.5rem" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
             text billing.planLine color="push.t3" class=c1 testId="usage-plan"
           column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=billing.percent aria-valuemin=0 aria-valuemax=100 aria-label="이번 달 사용량" testId="usage-track"
             column height=6 border-radius=3 background-color="push.ac" width=billing.percentText
         if billing.bots.length > 0
-          MeTitle(label="Bot별")
-          MeGroup()
+          MyTitle(label="Bot별")
+          MyGroup()
             for b, i in billing.bots key=b.name
               column display="flex" flex-direction="column"
                 if i > 0
@@ -209,20 +209,20 @@ component MeUsage
                   text b.name flex=1 class=b1
                   text b.percent color="push.t2" class=b2 font-variant-numeric="tabular-nums"
         if billing.refill != ""
-          MeNote(text=billing.refill, testId="usage-refill")
+          MyNote(text=billing.refill, testId="usage-refill")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MeCheckout(itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), label="크레딧 구매", testId="usage-credits", done=reload)
+          MyCheckout(itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), label="크레딧 구매", testId="usage-credits", done=reload)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
               text "크레딧 구매" class=button color="push.t1"
               text billing.credits.price class=c1 color="push.t2" testId="usage-credits-price"
-        MePurchaseTerms(terms=billing.credits.terms, testId="usage-credit-terms")
-        MeLegalLinks(testId="usage-legal")
+        MyPurchaseTerms(terms=billing.credits.terms, testId="usage-credit-terms")
+        MyLegalLinks(testId="usage-legal")
 
-fn cardAt(plans: MePlans, i: number): MePlanCard = match plans.cards.at(i) { case some(c) => c, case none => MePlanCard(key="", price="", badge="", current=false, buyable=false, itemId="", features=[]) }
+fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", price="", badge="", current=false, buyable=false, itemId="", features=[]) }
 
-component MePlanCardView
+component MyPlanCardView
   props
-    p: MePlanCard
+    p: MyPlanCard
   view
     column padding="14.5px" gap=8 background-color=(p.current ? "push.acSoft" : "push.bg2") class=radiusCard display="flex" flex-direction="column" border-width=1.5 border-style="solid" border-color=(p.current ? "push.ac" : "transparent") testId=`plan-card-${p.key}`
       row display="flex" align-items="center" gap=8
@@ -233,14 +233,14 @@ component MePlanCardView
       column gap=4 display="flex" flex-direction="column"
         for f in p.features key=f
           row display="flex" align-items="center" gap=8
-            image "symbol:checkmark" color="push.t1" width=14 height=14
+            image "symbol:checkmark" color="push.t1" font-size="0.875rem"
             text f color="push.t2" class=c1
 
-component MePlan
+component MyPlan
   props
     back: action
   resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty()
-  resource plans = mePlans(priceOf(items, "push.bot.ultra.monthly"), priceOf(items, "push.bot.pro.monthly"), priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MePlans else empty()
+  resource plans = mePlans(priceOf(items, "push.bot.ultra.monthly"), priceOf(items, "push.bot.pro.monthly"), priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MyPlans else empty()
   action reload
     refresh plans
   view
@@ -258,14 +258,14 @@ component MePlan
           else if plans.plan != ""
             text plans.header class=h2 white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
-              MeCheckout(itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload)
-                MePlanCardView(p=cardAt(plans, 0))
-              MeCheckout(itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload)
-                MePlanCardView(p=cardAt(plans, 1))
-              MeCheckout(itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload)
-                MePlanCardView(p=cardAt(plans, 2))
+              MyCheckout(itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload)
+                MyPlanCardView(p=cardAt(plans, 0))
+              MyCheckout(itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload)
+                MyPlanCardView(p=cardAt(plans, 1))
+              MyCheckout(itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload)
+                MyPlanCardView(p=cardAt(plans, 2))
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MeCheckout(itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), label="크레딧 구매", testId="plan-credits", done=reload)
+              MyCheckout(itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), label="크레딧 구매", testId="plan-credits", done=reload)
                 row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
                   text "크레딧 구매" flex=1 class=b2 font-weight=700 color="push.t1"
                   text plans.credits.price class=c1 color="push.t2" testId="plan-credits-price"
@@ -278,16 +278,16 @@ component MePlan
                   link href=plans.manageUrl testId="plan-manage"
                     text "구독 관리 열기" color="push.acText" class=b2 font-weight=700
             if plans.subscriptionTerms.length > 0
-              MePurchaseTerms(terms=plans.subscriptionTerms, testId="plan-subscription-terms")
-            MePurchaseTerms(terms=plans.credits.terms, testId="plan-credit-terms")
-            MeLegalLinks(testId="plan-legal")
+              MyPurchaseTerms(terms=plans.subscriptionTerms, testId="plan-subscription-terms")
+            MyPurchaseTerms(terms=plans.credits.terms, testId="plan-credit-terms")
+            MyLegalLinks(testId="plan-legal")
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MeCheckout(itemId="", plan=plans.plan, open=true, disabled=false, label="구매 복원", testId="plan-restore", done=reload)
+              MyCheckout(itemId="", plan=plans.plan, open=true, disabled=false, label="구매 복원", testId="plan-restore", done=reload)
                 row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
                   text "구매 복원" class=b2 color="push.t2"
       if plans.footer == "upgrade"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
-          MeCheckout(itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload)
+          MyCheckout(itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload)
             row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
               text "ULTRA로 업그레이드" class=button color="push.onFill"
       else if plans.footer == "ultraActive"

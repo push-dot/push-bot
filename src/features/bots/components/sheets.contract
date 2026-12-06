@@ -1,7 +1,12 @@
 use h3, b1, b2, c1, segLabel, button, radiusButtonIos from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
+use SheetHeader from "../../../shared/components/sheet_header.contract"
 use ProfileData, Reply, SchedulesData, SwatchView from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
+
+
+shape SheetViewport
+  keyboardHeight: number
 
 fn hourName(h: number): string = h < 12 ? `오전 ${h == 0 ? 12 : h}시` : `오후 ${h == 12 ? 12 : h - 12}시`
 
@@ -14,11 +19,11 @@ component Segmented
     label: string
     testPrefix: string
   view
-    row role="radiogroup" appearance="none" aria-label=label position="relative" height=44 box-sizing="border-box" padding=4 border-radius=22 backgroundMaterial="glass"
+    row role="radiogroup" appearance="none" aria-label=label position="relative" min-height=44 box-sizing="border-box" padding=4 border-radius=22 backgroundMaterial="glass"
       column position="absolute" top=4 bottom=4 left=`calc(4px + ${keys.indexOf(value)} * (100% - 8px) / ${keys.length})` width=`calc((100% - 8px) / ${keys.length})` border-radius=18 background-color="push.fill" box-shadow="0 2px 8px rgba(0,0,0,.08)" -exact-layout-transition="250ms ease-out" aria-hidden=true
       for k, i in keys key=k
-        button appearance="none" role="radio" aria-checked=(k == value) press=pick(k) flex=1 height=36 border-radius=18 position="relative" display="flex" align-items="center" justify-content="center" testId=`${testPrefix}-${k}`
-          text (match labels.at(i) { case some(l) => l, case none => k }) class=segLabel color=(k == value ? "push.t1" : "push.t3") white-space="nowrap"
+        button appearance="none" role="radio" aria-checked=(k == value) press=pick(k) flex=1 min-height=36 border-radius=18 position="relative" display="flex" align-items="center" justify-content="center" testId=`${testPrefix}-${k}`
+          text (match labels.at(i) { case some(l) => l, case none => k }) class=segLabel font-size="min(0.9375rem, 22px)" color=(k == value ? "push.t1" : "push.t3") white-space="nowrap"
 
 component HourWheel
   props
@@ -72,7 +77,7 @@ component BotColorSheet
     after(2500, hideToast)
   view
     column display="flex" flex-direction="column" color="push.t1" padding="33px 16px 0" gap=16 testId="color-sheet"
-      text "Bot 색" role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
+      SheetHeader(title="Bot 색", titleId="color-title", closeId="color-close", page=false, close=back, inset="0")
       if p.failed
         column align-items="center" gap=8 padding="24px 0" role="alert" testId="color-error"
           text "Bot 정보를 불러오지 못했어요" class=h3 text-align="center"
@@ -227,8 +232,9 @@ component BotSchedulesSheet
     toast = ""
   task dismiss when toast != "" key=toastSeq
     after(2500, hideToast)
+  resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" gap=8 testId="schedules-sheet"
+    column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "0") gap=8 testId="schedules-sheet"
       if adding
         text "새로 예약하기" role="heading" aria-level=2 class=h3 padding-top=4 testId="schedules-title"
         text keepWords("무언가를 바꾸기 전에는 꼭 먼저 물어봐요.") class=b2 color="push.t2"

@@ -1,21 +1,21 @@
 use b1, c1, c2, radiusCard from "../../../theme/tokens.contract"
-use MePage, MeGroup, MeNote, MeButton from "./parts.contract"
+use MyPage, MyGroup, MyNote, MyButton from "./parts.contract"
 use Reply from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
 
-shape MeMemory
+shape MyMemory
   id: string
   text: string
   ago: string
 
-shape MeMemories
+shape MyMemories
   loaded: bool
-  items: MeMemory[]
+  items: MyMemory[]
 
-component MeMemoriesScreen
+component MyMemoriesScreen
   props
     back: action
-  resource memories = meMemories() as shape MeMemories else empty()
+  resource memories = meMemories() as shape MyMemories else empty()
   mutation changed as shape Reply refreshes memories
   mutation forgot as shape Reply then afterForgot
   state toast = ""
@@ -62,7 +62,7 @@ component MeMemoriesScreen
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
   view
-    MePage(toast=toast)
+    MyPage(toast=toast)
       if failed(memories)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "기억을 불러오지 못했어요." color="push.t2" class=b1 testId="memories-failed"
@@ -76,9 +76,9 @@ component MeMemoriesScreen
           text "아직 기억한 내용이 없어요" class=b1 font-weight=700 testId="memories-empty"
           text "원하는 조건이나 취향을 말해 주면 Bot이 기억해 둬요." color="push.t3" class=c1 text-align="center"
       else
-        MeNote(text="Bot이 대화하면서 기억해 둔 내용이에요. 모든 Bot이 함께 봐요.", testId="memories-intro")
+        MyNote(text="Bot이 대화하면서 기억해 둔 내용이에요. 모든 Bot이 함께 봐요.", testId="memories-intro")
         column margin-top=12 display="flex" flex-direction="column"
-          MeGroup()
+          MyGroup()
             for m, i in memories.items key=m.id
               column display="flex" flex-direction="column"
                 if i > 0
@@ -98,15 +98,15 @@ component MeMemoriesScreen
                   button press=edit(m.id, m.text) testId=`memory-${i}` display="flex" flex-direction="column" align-items="flex-start" gap=4 min-height=56 box-sizing="border-box" padding="12px 0" justify-content="center"
                     text keepWords(m.text) class=b1 color="push.t1" text-align="left"
                     text m.ago color="push.t3" class=c1
-          MeNote(text="눌러서 고치거나 지울 수 있어요.", testId="memories-hint")
+          MyNote(text="눌러서 고치거나 지울 수 있어요.", testId="memories-hint")
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MeButton(label="모두 지우기", kind="quiet", disabled=pending(changed), press=askClear, testId="memories-clear")
+          MyButton(label="모두 지우기", kind="quiet", disabled=pending(changed), press=askClear, testId="memories-clear")
       if current(memories)
-        MeNote(text="다른 대화에서 나눈 내용(대화 기억)은 이 목록과 따로 저장돼요.", testId="conversation-memory-intro")
+        MyNote(text="다른 대화에서 나눈 내용(대화 기억)은 이 목록과 따로 저장돼요.", testId="conversation-memory-intro")
         column padding="8px 20px 0 20px" display="flex" flex-direction="column"
-          MeButton(label="대화 기억 지우기", kind="quiet", disabled=pending(forgot), press=askForget, testId="conversation-memory-clear")
+          MyButton(label="대화 기억 지우기", kind="quiet", disabled=pending(forgot), press=askForget, testId="conversation-memory-clear")
       dialog id="clear-memories" role="alertdialog" aria-label="기억을 모두 지울까요?"
         text "지운 기억은 되돌릴 수 없어요."
         button press=clear destructive=true commandfor="clear-memories" command="close" testId="memories-clear-confirm"

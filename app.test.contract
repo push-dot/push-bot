@@ -16,27 +16,33 @@ test "an admitted person moves between the five tabs"
   expect tree has "tab-projects-icon"
   expect tree has "tab-materials-icon"
   expect tree has "tab-applications-icon"
-  expect tree has "tab-me-icon"
+  expect tree has "tab-my-icon"
+  expect text "tab-my-label" == "마이"
+  expect tree has "tab-bots-pill"
   tap "tab-projects"
   expect state nav.tab == "projects"
   expect tree has "projects-empty"
+  expect layout "title-projects" x <= 60
   tap "tab-materials"
   expect state nav.tab == "materials"
+  expect layout "title-materials" x <= 60
   tap "tab-applications"
   expect state nav.tab == "applications"
-  tap "tab-me"
-  expect state nav.tab == "me"
+  expect layout "title-applications" x <= 60
+  tap "tab-my"
+  expect state nav.tab == "my"
+  expect layout "title-my" x <= 60
   tap "tab-bots"
   expect state nav.tab == "bots"
 
 test "a session that ends unmounts the tabs and resets navigation"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-me"
-  expect state nav.tab == "me"
+  tap "tab-my"
+  expect state nav.tab == "my"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   clock +1
   expect tree has "title-signed-out"
-  expect tree missing "title-me"
+  expect tree missing "title-my"
   expect state nav.tab == "bots"
 
 test "the session watch re-reads access while signed in"
@@ -52,7 +58,7 @@ test "a pushbot://bots link at launch opens that chat in the Bot tab"
 
 test "a pushbot://bots link while the app runs opens that chat, from any tab"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-me"
+  tap "tab-my"
   type "root" "pushbot://bots/b1"
   clock settle
   expect state nav.tab == "bots"
@@ -60,7 +66,7 @@ test "a pushbot://bots link while the app runs opens that chat, from any tab"
 
 test "a pushbot://invite link while the app runs is kept and lands on Bot home"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-me"
+  tap "tab-my"
   type "root" "pushbot://invite/abcd1234"
   clock settle
   expect state nav.tab == "bots"
@@ -78,3 +84,19 @@ test "a link to a screen the app does not have lands on Bot home"
   at "/nope"
   expect state nav.tab == "bots"
   expect tree has "bots-list"
+
+test "at the largest text size every tab label and icon stays inside its tab"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  expect tree has "tab-bots-label"
+  expect layout "tab-bots-pill" left >= layout "tab-bots" left
+  expect layout "tab-bots-pill" right <= layout "tab-bots" right
+  expect layout "tab-bots-icon" left >= layout "tab-bots" left
+  expect layout "tab-bots-icon" right <= layout "tab-bots" right
+  expect layout "tab-bots-icon" bottom <= layout "tab-bots" bottom
+  expect layout "tab-bots-label" left >= layout "tab-bots" left
+  expect layout "tab-bots-label" right <= layout "tab-bots" right
+  expect layout "tab-bots-label" bottom <= layout "tab-bots" bottom
+  expect layout "tab-projects-label" right <= layout "tab-projects" right
+  expect layout "tab-projects-label" bottom <= layout "tab-projects" bottom
+  expect layout "tab-bots" bottom <= layout "tabs" bottom

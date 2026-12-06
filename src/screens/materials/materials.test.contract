@@ -9,6 +9,7 @@ test "the materials tab lists sections and rows read from materials"
   clock data
   clock settle
   expect text "title-materials" == "자료함"
+  expect layout "title-materials" x <= 60
   expect tree has "section-doc"
   expect tree has "section-link"
   expect text "open-file-f1" == "서준_이력서11월 2일 · 직접 올림"
@@ -32,7 +33,7 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree missing "open-file-f1"
   expect tree has "materials-search-field"
   type "materials-search" "토스"
-  expect tree has "materials-search-page"
+  expect tree has "materials-search-close"
   expect tree has "materials-search-clear"
   expect tree missing "tab-doc"
   expect tree has "open-file-f2"
@@ -43,7 +44,7 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree missing "open-file-f2"
   tap "materials-search-close"
   expect tree has "tab-doc"
-  expect tree missing "materials-search-page"
+  expect tree missing "materials-search-close"
 
 test "more reads only the next page and keeps the first; a failed more keeps the list and can retry"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -134,7 +135,7 @@ test "empty tabs: 서류 올리기 is offered, 링크 추가 opens its sheet, �
   tap "materials-empty-action"
   clock settle
   expect tree has "link-sheet"
-  tap "sheet-close"
+  back
   clock settle
   tap "tab-bookmark"
   clock data
@@ -353,3 +354,21 @@ test "a search longer than 200 characters is kept as typed, as in fo-mobile"
   clock settle
   type "materials-search" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   expect text "materials-search" == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+test "at the largest text size the search field and cancel stay inside the bar"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  type "materials-search" "토스"
+  expect tree has "materials-search-close"
+  expect layout "materials-search-field" left >= layout "materials-search-bar" left
+  expect layout "materials-search-field" right <= layout "materials-search-close" left
+  expect layout "materials-search-close" right <= layout "materials-search-bar" right
+  expect layout "materials-search-bar" left >= layout "root" left
+  expect layout "materials-search-bar" right <= layout "root" right
+  expect layout "materials-search-bar" bottom <= layout "root" bottom

@@ -1,6 +1,6 @@
 use serde_json::Value as Json;
 
-use crate::features::me::Career;
+use crate::features::my::Career;
 use crate::shared::api::contract::read::{flag, list, opt_number, opt_text, text};
 
 pub fn careers(v: &Json) -> Vec<Career> {

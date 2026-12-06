@@ -40,7 +40,7 @@ component TermsDocument
       if showBar
         header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=close appearance="none" aria-label="닫기" testId="terms-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
-            image "symbol:back" font-size=22
+            image "symbol:back" font-size="1.375rem"
       scroll flex=1 min-height=0
         TermsBody(kind=kind, bottom=(canAgree ? 120 : 24))
       if canAgree
@@ -57,7 +57,7 @@ component TermsBody
   view
     column padding=`8px 24px ${bottom}px` gap=24 display="flex" flex-direction="column"
       column gap=6
-        text doc.title role="heading" aria-level=1 class=h1 font-size=24 line-height="32px" letter-spacing=-0.72 testId="terms-title"
+        text doc.title role="heading" aria-level=1 class=h1 font-size="1.5rem" line-height="2rem" letter-spacing=-0.72 testId="terms-title"
         text doc.effective class=c1 color="push.t3" testId="terms-effective"
       for block in doc.intro key=block.id
         TermsBlockView(block=block)
@@ -78,12 +78,12 @@ component TermsBlockView
             column gap=4 padding="14px 0" border-top=(r.id == 0 ? "0px solid push.line" : "0.5px solid push.line")
               text r.name class=b2 font-weight=600 testId=`terms-row-${block.id}-${r.id}`
               for d, i in r.details key=i
-                text d class=c1 color="push.t2" line-height="21px"
+                text d class=c1 color="push.t2" line-height="1.3125rem"
       else if block.kind == "list"
         column gap=10 testId=`terms-list-${block.id}`
           for item in block.items key=item.id
             row align-items="flex-start"
-              text item.marker class=b2 color="push.t2" line-height="24px" width=35 margin-left=-20 padding-right=13 text-align="right" flex-shrink=0
-              text item.text class=b2 color="push.t2" line-height="24px" flex=1
+              text item.marker class=b2 color="push.t2" line-height="1.5rem" width="2.1875rem" margin-left=-20 padding-right=13 text-align="right" flex-shrink=0
+              text item.text class=b2 color="push.t2" line-height="1.5rem" flex=1
       else
-        text block.text class=b2 color="push.t2" line-height="24px" testId=`terms-block-${block.id}`
+        text block.text class=b2 color="push.t2" line-height="1.5rem" testId=`terms-block-${block.id}`

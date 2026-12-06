@@ -1,4 +1,4 @@
-use crate::features::me::*;
+use crate::features::my::*;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::time::Zone;
 

@@ -1,8 +1,8 @@
 use b1, b2, c1 from "../../../theme/tokens.contract"
-use MePage, MeButton from "./parts.contract"
+use MyPage, MyButton from "./parts.contract"
 use Reply from "./shapes.contract"
 
-component MeDeleteScreen
+component MyDeleteScreen
   props
     back: action
     sessionChanged: action
@@ -39,7 +39,7 @@ component MeDeleteScreen
       case none
         deleteError = deleteError
   view
-    MePage(toast="")
+    MyPage(toast="")
       column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"
         text "Push 계정도 함께 삭제됩니다." class=b1 font-weight=700 testId="delete-notice"
         text "30일 안에 다시 로그인하면 복구돼요." color="push.t2" class=b2
@@ -50,15 +50,15 @@ component MeDeleteScreen
         if sent
           text "문자로 받은 인증번호 6자리를 입력해 주세요." color="push.t2" class=c1
           input value=code input=editCode aria-label="인증번호" maxlength=6 inputmode="numeric" autocomplete="one-time-code" testId="delete-code"
-          MeButton(label="탈퇴하기", kind="danger", disabled=(not codeReady or pending(deleting)), press=askDelete, testId="delete-submit")
+          MyButton(label="탈퇴하기", kind="danger", disabled=(not codeReady or pending(deleting)), press=askDelete, testId="delete-submit")
           if deleteError != ""
             text deleteError color="push.red" class=c1 testId="delete-error"
-          MeButton(label="인증번호 다시 받기", kind="quiet", disabled=(pending(sending) or pending(deleting)), press=sendCode, testId="delete-resend")
+          MyButton(label="인증번호 다시 받기", kind="quiet", disabled=(pending(sending) or pending(deleting)), press=sendCode, testId="delete-resend")
           if sendError != ""
             text sendError color="push.red" class=c1 testId="delete-send-error"
         else
           text "탈퇴하려면 먼저 본인 확인이 필요해요." color="push.t2" class=c1
-          MeButton(label="인증번호 받기", kind="primary", disabled=pending(sending), press=sendCode, testId="delete-send")
+          MyButton(label="인증번호 받기", kind="primary", disabled=pending(sending), press=sendCode, testId="delete-send")
           if sendError != ""
             text sendError color="push.red" class=c1 testId="delete-send-error"
       dialog id="delete-account" role="alertdialog" aria-label="회원 탈퇴할까요?"

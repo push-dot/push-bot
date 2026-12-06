@@ -3,9 +3,9 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 test "settings: coming back to the screen reads the settings again"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" with 200 {"data": {"locale": "ko", "defaultTone": "as_is"}}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   expect text "settings-locale" == "한국어"
@@ -14,7 +14,7 @@ test "settings: coming back to the screen reads the settings again"
   expect text "settings-locale" == "한국어"
   tap "tab-bots"
   clock settle
-  tap "tab-me"
+  tap "tab-my"
   clock settle
   clock data
   expect text "settings-locale" == "English"

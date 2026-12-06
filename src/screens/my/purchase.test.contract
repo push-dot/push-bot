@@ -7,9 +7,9 @@ answer source meHome with {"name": "김푸시", "initial": "김", "role": "백�
 test "FREE: ULTRA로 업그레이드 buys ULTRA, push-be verifies it and the page shows ULTRA in use"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": "2027-01-03T00:00:00Z"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
-  expect text "title-me-plan" == "플랜"
+  expect text "title-my-plan" == "플랜"
   expect text "plan-badge-FREE" == "지금 쓰는 중"
   expect text "plan-badge-ULTRA" == "추천"
   expect disabled "plan-FREE"
@@ -31,7 +31,7 @@ test "FREE: ULTRA로 업그레이드 buys ULTRA, push-be verifies it and the pag
 test "a purchase tied to another account says so and the plan stays"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "CONFLICT", "message": "purchase belongs to another account"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   tap "plan-PRO"
   clock data
@@ -44,7 +44,7 @@ test "a purchase tied to another account says so and the plan stays"
 test "payments closed by push-be at verify say so"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 503 {"error": {"code": "PAYMENTS_DISABLED", "message": "payments are not open yet"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   tap "plan-upgrade"
   clock data
@@ -54,7 +54,7 @@ test "payments closed by push-be at verify say so"
 test "any other refusal is the plain failure"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 400 {"error": {"code": "VALIDATION_ERROR", "message": "purchase is not valid"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   tap "plan-upgrade"
   clock data
@@ -64,7 +64,7 @@ test "any other refusal is the plain failure"
 test "ALREADY_SUBSCRIBED for a plan push-be did not apply keeps the purchase and says it failed"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "ALREADY_SUBSCRIBED", "message": "already subscribed"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   tap "plan-upgrade"
   clock data
@@ -75,7 +75,7 @@ test "ALREADY_SUBSCRIBED for a plan push-be did not apply keeps the purchase and
 test "ALREADY_SUBSCRIBED for the plan billing already holds from push-bot is finished quietly"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "ALREADY_SUBSCRIBED", "message": "already subscribed"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
   tap "plan-PRO"
@@ -87,7 +87,7 @@ test "ALREADY_SUBSCRIBED for the plan billing already holds from push-bot is fin
 test "a 502 while push-be asks Stripe keeps the purchase and says it failed (push-be #492)"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 502 {"error": {"code": "PROVIDER_ERROR", "message": "stripe subscription lookup failed"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   tap "plan-upgrade"
   clock data
@@ -98,13 +98,13 @@ test "a purchase recovery that fails leaves the tabs working"
   fail source meRecover
   clock data
   clock settle
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  expect state nav.tab == "me"
+  expect state nav.tab == "my"
 
 test "closed payments keep the buttons, and a press says so without buying (fo-mobile usePaidAction)"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": false}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   expect enabled "plan-upgrade"
   tap "plan-upgrade"
@@ -120,7 +120,7 @@ test "closed payments keep the buttons, and a press says so without buying (fo-m
 
 test "a plan from the Push app's App Store subscription shows where to change it instead of buy buttons"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.mobile"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   expect text "plan-badge-PRO" == "지금 쓰는 중"
   expect text "plan-notice-title" == "Push 앱에서 구독 중이에요"
@@ -137,7 +137,7 @@ test "a plan from the Push app's App Store subscription shows where to change it
 
 test "a plan bought on the web shows the notice without the subscriptions link"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "source": "STRIPE", "sourceBundleId": null}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   expect text "plan-notice-title" == "Push에서 구독 중이에요"
   expect tree missing "plan-manage"
@@ -146,7 +146,7 @@ test "a plan bought on the web shows the notice without the subscriptions link"
 test "ULTRA bought here: PRO is a downgrade from the next renewal"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "ULTRA", "periodEndsAt": "2027-01-03T00:00:00Z"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   expect text "plan-ultra-active" == "지금 ULTRA를 쓰고 있어요"
   tap "plan-PRO"
@@ -158,7 +158,7 @@ test "ULTRA bought here: PRO is a downgrade from the next renewal"
 test "크레딧 구매 on the plan page tops up through verify"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 9000000, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "PRO", "periodEndsAt": null}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000"
   tap "plan-credits"
@@ -170,7 +170,7 @@ test "크레딧 구매 on the plan page tops up through verify"
 test "크레딧 구매 on the usage page buys credits too"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "PRO", "periodEndsAt": null}}
-  at "/me/usage"
+  at "/my/usage"
   clock data
   expect text "usage-percent" == "50%"
   expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000"
@@ -185,7 +185,7 @@ test "크레딧 구매 on the usage page buys credits too"
 
 test "구매 복원 in settings settles what the store holds"
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
-  at "/me/settings"
+  at "/my/settings"
   clock data
   expect text "settings-restore" == "구매 복원"
   tap "settings-restore"
@@ -198,17 +198,17 @@ test "구매 복원 verifies the plan the store holds again"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "PRO", "periodEndsAt": "2027-01-03T00:00:00Z"}}
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   tap "plan-PRO"
   clock data
   clock settle
   expect text "plan-PRO-alert-text" == ""
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "CONFLICT", "message": "purchase belongs to another account"}}
-  tap "tab-me"
+  tap "tab-my"
   clock settle
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   tap "settings-restore"
@@ -219,7 +219,7 @@ test "구매 복원 verifies the plan the store holds again"
 
 test "a FREE plan with a stale Push app store row still offers the plans"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "source": "APP_STORE", "sourceBundleId": "app.push.mobile"}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   expect tree missing "plan-notice"
   expect text "plan-upgrade" == "ULTRA로 업그레이드"
@@ -230,7 +230,7 @@ test "an App Store buy names the signed-in account, so its transaction settles f
   answer source meAccount with {"id": "6f1c2a4e-0000-4000-8000-00000000000b"}
   answer source purchase with {"itemId": "push.bot.ultra.monthly", "purchaseToken": "t1", "purchaseState": "pending", "purchaseTime": 0, "acknowledged": false, "quantity": 1, "apple": null, "android": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   tap "plan-upgrade"
   clock data
@@ -242,7 +242,7 @@ test "an App Store buy whose account cannot be read opens no sheet and says it f
   answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
   answer source meAccount with {"id": ""}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   tap "plan-upgrade"
   clock data
@@ -252,7 +252,7 @@ test "an App Store buy whose account cannot be read opens no sheet and says it f
 
 test "the plan page shows the StoreKit price for one month, how it renews and is cancelled, the limits on withdrawal, the links and restore"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   expect text "plan-price-ULTRA" == "₩149,000 / 1개월"
   expect text "plan-price-PRO" == "₩44,000 / 1개월"
@@ -274,17 +274,17 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
 
 test "the plan page's 개인정보 처리방침 opens the privacy policy"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   tap "plan-legal-privacy"
   clock settle
   clock data
-  expect text "title-me-legal" == "약관 및 정책"
+  expect text "title-my-legal" == "약관 및 정책"
 
 test "without StoreKit prices every price says so and no buy button works, restore still does"
   answer source getDetails with []
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  at "/me/plan"
+  at "/my/plan"
   clock data
   expect text "plan-price-ULTRA" == "가격을 불러오지 못했어요"
   expect text "plan-price-PRO" == "가격을 불러오지 못했어요"
@@ -299,7 +299,7 @@ test "without StoreKit prices every price says so and no buy button works, resto
 test "without a StoreKit price the usage page's 크레딧 구매 does not work"
   answer source getDetails with []
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
-  at "/me/usage"
+  at "/my/usage"
   clock data
   expect text "usage-credits-price" == "가격을 불러오지 못했어요"
   expect disabled "usage-credits"

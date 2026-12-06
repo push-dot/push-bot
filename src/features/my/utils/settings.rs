@@ -1,4 +1,4 @@
-use crate::features::me::constants::*;
+use crate::features::my::constants::*;
 use crate::features::terms::{Business, LegalOperator};
 use crate::shared::utils::time::Local;
 

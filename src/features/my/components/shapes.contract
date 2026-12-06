@@ -1,4 +1,4 @@
-shape MeOption
+shape MyOption
   key: string
   label: string
 

@@ -1,17 +1,17 @@
 use h3, b1 from "../../theme/tokens.contract"
-use MeProfile from "../../features/me/index.contract"
+use MyProfile from "../../features/my/index.contract"
 use BotsData from "../../features/bots/index.contract"
 
 component ChatHomeHeader
   props
     open: action
-  resource me = meProfile() as shape MeProfile else empty()
+  resource me = meProfile() as shape MyProfile else empty()
   view
     header display="flex" align-items="center" gap=8
-      button press=open(path("profileSection", "basic")) aria-label="내 프로필" testId="chat-profile" backgroundMaterial="glass" width=44 height=44 padding=0
-        column width=44 height=44 border-radius=999 overflow="hidden" background-color="push.acSoft" display="flex" align-items="center" justify-content="center"
+      button press=open(path("profileSection", "basic")) aria-label="내 프로필" testId="chat-profile" backgroundMaterial="glass" width="2.75rem" height="2.75rem" padding=2 box-sizing="border-box"
+        column width="100%" height="100%" border-radius=999 overflow="hidden" background-color="push.acSoft" display="flex" align-items="center" justify-content="center"
           if me.avatar != ""
-            image me.avatar width=44 height=44 object-fit="cover" aria-hidden=true testId="chat-profile-image"
+            image me.avatar width="100%" height="100%" object-fit="cover" aria-hidden=true testId="chat-profile-image"
           else
             text me.initial class=b1 font-weight=700 color="push.acText" text-align="center" testId="chat-profile-image"
       text "" role="heading" aria-level=2 flex=1 testId="chat-home-title"

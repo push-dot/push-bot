@@ -82,7 +82,7 @@ component MaterialsList
                 row delete=remove(r.kind, r.id, r.title, r.askTitle, r.done) min-height=68 box-sizing="border-box" align-items="center" gap=12 padding="10px 16px 10px 20px" border-bottom="none" testId=`material-${r.kind}-${r.id}`
                   button press=open(`/materials/${r.kind}/${r.id}`) flex=1 min-width=0 text-align="left" testId=`open-${r.kind}-${r.id}`
                     column gap=2 min-width=0 align-items="flex-start"
-                      text r.title class=b1 font-weight=600 line-height="22px" line-clamp=1 text-align="left"
+                      text r.title class=b1 font-weight=600 line-height="1.375rem" line-clamp=1 text-align="left"
                       text r.sub class=c1 color="push.t3" line-clamp=1 text-align="left"
                   button press=open(`/materials/send/${r.kind}/${r.id}`) aria-label=`${r.title} 보내기` testId=`send-${r.kind}-${r.id}` min-height=34 box-sizing="border-box" padding="0 13px" display="flex" flex-direction="column" justify-content="center" background-color="push.fill" border-radius=17
                     text "보내기" class=c1 font-weight=700

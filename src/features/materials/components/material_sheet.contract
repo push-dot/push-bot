@@ -46,8 +46,8 @@ component MaterialSheet
           text detail.title role="heading" aria-level=2 class=h3 font-weight=600 text-align="center" testId="material-title"
         column display="grid" grid-template-columns="max-content minmax(0, 1fr)" row-gap=8 column-gap=12 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
           for f in detail.facts key=f.label
-            text f.label class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 color="push.t3"
-            text keepWords(f.value) class=c1 font-size=14 line-height="20px" letter-spacing=-0.32 min-width=0
+            text f.label class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 color="push.t3"
+            text keepWords(f.value) class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 min-width=0
         row gap=8
           if kind == "file" or kind == "document"
             button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.iosSheetButtonFill" class=radiusPill testId="material-open"

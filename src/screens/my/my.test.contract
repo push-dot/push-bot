@@ -23,44 +23,46 @@ answer source meSaveProfile with {"ok": true, "error": ""}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
 answer source meSetTalk with {"ok": true, "error": ""}
 
-test "the 나 tab shows the profile summary, plan and usage"
-  tap "tab-me"
+test "the 마이 tab shows the profile summary, plan and usage"
+  tap "tab-my"
   clock data
-  expect text "me-name" == "김푸시"
-  expect text "me-plan" == "PRO"
-  expect text "me-usage" == "이번 달 사용량 42%"
-  expect text "me-role" == "백엔드 개발자"
-  expect text "me-tenure" == "3년차"
-  expect text "me-memories" == "기억2개"
-  expect tree has "me-invite"
-  expect tree has "me-settings"
+  expect text "title-my" == "마이"
+  expect layout "title-my" x <= 60
+  expect text "my-name" == "김푸시"
+  expect text "my-plan" == "PRO"
+  expect text "my-usage" == "이번 달 사용량 42%"
+  expect text "my-role" == "백엔드 개발자"
+  expect text "my-tenure" == "3년차"
+  expect text "my-memories" == "기억2개"
+  expect tree has "my-invite"
+  expect tree has "my-settings"
 
 test "usage shows the percent, the bar and the per-Bot split"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-usage"
+  tap "my-usage"
   clock settle
   clock data
-  expect text "title-me-usage" == "사용량"
+  expect text "title-my-usage" == "사용량"
   expect text "usage-percent" == "42%"
   expect text "usage-bot-0" == "이력서 Bot30%"
   expect text "usage-refill" == "12월 5일에 다시 채워져요."
 
 test "the plan page marks the current plan and offers ULTRA"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-plan"
+  tap "my-plan"
   clock settle
   clock data
-  expect text "title-me-plan" == "플랜"
+  expect text "title-my-plan" == "플랜"
   expect text "plan-badge-PRO" == "지금 쓰는 중"
   expect text "plan-upgrade" == "ULTRA로 업그레이드"
   expect disabled "plan-PRO"
 
 test "a memory is opened, fixed and saved; clearing all asks first"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-memories"
+  tap "my-memories"
   clock settle
   clock data
   expect text "memory-0" == "서⁠울 근⁠무⁠를 원⁠해⁠요방금"
@@ -80,9 +82,9 @@ test "a memory is opened, fixed and saved; clearing all asks first"
   clock data
 
 test "conversation memory is cleared from the memory screen after a confirm"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-memories"
+  tap "my-memories"
   clock settle
   clock data
   expect tree has "conversation-memory-intro"
@@ -95,9 +97,9 @@ test "conversation memory is cleared from the memory screen after a confirm"
 
 test "a refused conversation memory clear says so"
   answer source meClearConversationMemories with {"ok": false, "error": "대화 기억을 지우지 못했어요"}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-memories"
+  tap "my-memories"
   clock settle
   clock data
   tap "conversation-memory-clear"
@@ -108,17 +110,17 @@ test "a refused conversation memory clear says so"
 
 test "an empty memory list says so"
   answer source meMemories with {"loaded": true, "items": []}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-memories"
+  tap "my-memories"
   clock settle
   clock data
   expect text "memories-empty" == "아직 기억한 내용이 없어요"
 
 test "invite: the count shows and a link can be made"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-invite"
+  tap "my-invite"
   clock settle
   clock data
   expect text "invite-left" == "남은 초대 2개"
@@ -128,21 +130,21 @@ test "invite: the count shows and a link can be made"
 
 test "invite: no invites left disables the button"
   answer source meInvites with {"loaded": true, "admitted": true, "left": 0, "leftText": "남은 초대 0개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-invite"
+  tap "my-invite"
   clock settle
   clock data
   expect disabled "invite-make"
   expect tree has "invite-share-0"
 
 test "settings: notification switch, terms and logout back to the login gate"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
-  expect text "title-me-settings" == "설정"
+  expect text "title-my-settings" == "설정"
   expect tree has "notify-notifyAiDone"
   expect tree has "settings-legal"
   tap "settings-logout"
@@ -154,9 +156,9 @@ test "settings: notification switch, terms and logout back to the login gate"
   expect tree has "title-signed-out"
 
 test "delete: sends a code, then deletes only after the code and a confirm"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   tap "settings-delete"
@@ -179,9 +181,9 @@ test "delete: sends a code, then deletes only after the code and a confirm"
 
 test "delete: a refused delete keeps the page and says why"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   tap "settings-delete"
@@ -197,22 +199,22 @@ test "delete: a refused delete keeps the page and says why"
   expect tree missing "title-signed-out"
 
 test "home: the role line is read again after the profile changed and the tab comes back"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  expect text "me-role" == "백엔드 개발자"
+  expect text "my-role" == "백엔드 개발자"
   tap "tab-bots"
   clock settle
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "플랫폼 엔지니어", "tenure": "4년차", "plan": "PRO", "usage": "이번 달 사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
-  tap "tab-me"
+  tap "tab-my"
   clock settle
   clock data
-  expect text "me-role" == "플랫폼 엔지니어"
-  expect text "me-tenure" == "4년차"
+  expect text "my-role" == "플랫폼 엔지니어"
+  expect text "my-tenure" == "4년차"
 
 test "profile: sections open from the profile and a career is edited and saved"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-hub"
+  tap "my-hub"
   clock settle
   clock data
   expect text "profile-name" == "김푸시"
@@ -220,7 +222,7 @@ test "profile: sections open from the profile and a career is edited and saved"
   tap "profile-edit-career"
   clock settle
   clock data
-  expect text "title-me-profile-edit" == "경력"
+  expect text "title-my-profile-edit" == "경력"
   expect tree has "career-company-0"
   expect enabled "career-save"
   type "career-company-0" ""
@@ -238,9 +240,9 @@ test "profile: sections open from the profile and a career is edited and saved"
 
 test "profile: a refused career save keeps the form and says why"
   answer source meSaveCareers with {"ok": false, "error": "기간은 2024.02 형식으로, 시작이 종료보다 앞서게 적어 주세요."}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-hub"
+  tap "my-hub"
   clock settle
   clock data
   tap "profile-edit-career"
@@ -252,15 +254,15 @@ test "profile: a refused career save keeps the form and says why"
   expect tree has "career-company-0"
 
 test "settings: 약관 및 정책 is one screen with a tab for each document"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   tap "settings-legal"
   clock settle
   clock data
-  expect text "title-me-legal" == "약관 및 정책"
+  expect text "title-my-legal" == "약관 및 정책"
   expect text "terms-effective" == "시행일 2026년 11월 9일 · 버전 1.0"
   expect tree missing "terms-agree"
   expect text "terms-article-0" == "제1조 (목적)"
@@ -273,19 +275,19 @@ test "settings: 약관 및 정책 is one screen with a tab for each document"
 
 test "home: a failed read says so and retries"
   fail source meHome
-  tap "tab-me"
+  tap "tab-my"
   clock data
   expect tree has "home-failed"
-  expect tree missing "me-name"
+  expect tree missing "my-name"
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "이번 달 사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
   clock data
-  expect text "me-name" == "김푸시"
+  expect text "my-name" == "김푸시"
 
 test "usage: a failed read says so and retries"
   fail source meBilling
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-usage"
+  tap "my-usage"
   clock settle
   clock data
   expect tree has "usage-failed"
@@ -295,9 +297,9 @@ test "usage: a failed read says so and retries"
 
 test "plan: a failed read says so and retries"
   fail source mePlans
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-plan"
+  tap "my-plan"
   clock settle
   clock data
   expect tree has "plan-failed"
@@ -307,9 +309,9 @@ test "plan: a failed read says so and retries"
 
 test "memories: a refused write says why"
   answer source meEditMemory with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-memories"
+  tap "my-memories"
   clock settle
   clock data
   tap "memory-0"
@@ -320,9 +322,9 @@ test "memories: a refused write says why"
 
 test "settings: a refused switch says why"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   type "notify-notifyOffer" "true"
@@ -331,9 +333,9 @@ test "settings: a refused switch says why"
 
 test "profile: 내보내기 downloads the profile PDF for the share sheet, and a failed one says why"
   answer source saveFile with {"ok": false, "path": "", "name": "김푸시.pdf", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-hub"
+  tap "my-hub"
   clock settle
   clock data
   expect text "profile-export" == "내보내기"
@@ -347,9 +349,9 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
   expect tree missing "profile-export-error"
 
 test "settings: language, theme and Bot rows, the business info and the support mail"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   expect text "settings-locale" == "한국어"
@@ -363,9 +365,9 @@ test "settings: language, theme and Bot rows, the business info and the support 
   expect state theme == "dark"
 
 test "settings: the marketing switch answers with a toast naming the day"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   type "notify-marketing" "true"
@@ -374,9 +376,9 @@ test "settings: the marketing switch answers with a toast naming the day"
 
 test "settings: a refused marketing switch says so in a toast"
   answer source meSetMarketing with {"ok": false, "error": "알림 수신 설정을 바꾸지 못했어요", "message": ""}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   type "notify-marketing" "true"
@@ -385,9 +387,9 @@ test "settings: a refused marketing switch says so in a toast"
 
 test "settings: a refused reference switch says so in a toast"
   answer source meSetReference with {"ok": false, "error": "동의를 바꾸지 못했어요"}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   type "settings-reference" "false"
@@ -395,9 +397,9 @@ test "settings: a refused reference switch says so in a toast"
   expect text "toast" == "동의를 바꾸지 못했어요"
 
 test "settings: the conversation memory switch is off by default and turns on"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   expect tree has "settings-memory-note"
@@ -407,9 +409,9 @@ test "settings: the conversation memory switch is off by default and turns on"
 
 test "settings: a refused conversation memory switch says so in a toast"
   answer source meSetConversationMemory with {"ok": false, "error": "동의를 바꾸지 못했어요"}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   type "settings-conversation-memory" "true"
@@ -417,9 +419,9 @@ test "settings: a refused conversation memory switch says so in a toast"
   expect text "toast" == "동의를 바꾸지 못했어요"
 
 test "settings: picking a language writes it and the row shows the saved one"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
@@ -433,9 +435,9 @@ test "settings: picking a language writes it and the row shows the saved one"
 test "settings: a notification switch turned on asks for notifications while undecided, and only then"
   answer source pushPermissionState with {"available": true, "state": "prompt"}
   answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   type "notify-notifyAiDone" "false"
@@ -449,9 +451,9 @@ test "settings: a notification switch turned on asks for notifications while und
 
 test "settings: notifications turned off in the system settings show 알림 설정, and turning a switch on asks nothing"
   answer source pushPermissionState with {"available": true, "state": "granted"}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   expect tree missing "settings-push-denied"
@@ -463,58 +465,58 @@ test "settings: notifications turned off in the system settings show 알림 설�
   expect sent subscribePush times == 0
 
 test "the 나 tab's tone row names only the tone, 실행 방식 keeps its name and value"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  expect text "me-tone" == "친근한 말투"
-  expect text "me-access" == "실행 방식자동"
+  expect text "my-tone" == "친근한 말투"
+  expect text "my-access" == "실행 방식자동"
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
   tap "tab-bots"
   clock data
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  expect text "me-tone" == "그대로"
+  expect text "my-tone" == "그대로"
 
 test "every 나 sub screen has a back button that returns to the 나 tab"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-usage"
+  tap "my-usage"
   clock settle
   clock data
-  expect text "title-me-usage" == "사용량"
+  expect text "title-my-usage" == "사용량"
   back
   clock settle
-  expect tree has "title-me"
-  tap "me-plan"
-  clock settle
-  clock data
-  back
-  clock settle
-  expect tree has "title-me"
-  tap "me-memories"
+  expect tree has "title-my"
+  tap "my-plan"
   clock settle
   clock data
   back
   clock settle
-  expect tree has "title-me"
-  tap "me-settings"
+  expect tree has "title-my"
+  tap "my-memories"
   clock settle
   clock data
   back
   clock settle
-  expect tree has "title-me"
+  expect tree has "title-my"
+  tap "my-settings"
+  clock settle
+  clock data
+  back
+  clock settle
+  expect tree has "title-my"
 
 test "the plan header is two lines"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-plan"
+  tap "my-plan"
   clock settle
   clock data
   expect text "plan-header" == "플랜마다\n쓸 수 있는 양이 달라요"
 
 test "settings: the account row names the person and opens the basic profile form"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   expect text "settings-account-name" == "김푸시"
@@ -522,13 +524,13 @@ test "settings: the account row names the person and opens the basic profile for
   tap "settings-account"
   clock settle
   clock data
-  expect text "title-me-profile-edit" == "기본 정보"
+  expect text "title-my-profile-edit" == "기본 정보"
 
 test "settings: without a name the account row is left out instead of showing an empty name"
   answer source meSettings with {"loaded": true, "name": "", "initial": "", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:a@b.c", "business": []}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   expect tree missing "settings-account"
@@ -536,9 +538,9 @@ test "settings: without a name the account row is left out instead of showing an
 
 test "settings: 프로필 공개 writes profilePublic and a refused write says why"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   type "settings-profile-public" "false"
@@ -548,22 +550,22 @@ test "settings: 프로필 공개 writes profilePublic and a refused write says w
   expect tree has "settings-error"
 
 test "settings: 약관 및 정책 draws the same centred header as the other 나 routes"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   tap "settings-legal"
   clock settle
   clock data
-  expect text "title-me-legal" == "약관 및 정책"
+  expect text "title-my-legal" == "약관 및 정책"
   expect tree missing "terms-close"
 
 test "settings: a refused switch keeps its message when the next switch is accepted"
   answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   type "notify-notifyOffer" "true"
@@ -576,9 +578,9 @@ test "settings: a refused switch keeps its message when the next switch is accep
 
 test "delete: a code that failed the delete can be asked for again, and the field starts empty"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   tap "settings-delete"
@@ -603,9 +605,9 @@ test "settings: 내 자료 읽기 허용 is not a notification and never asks fo
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": false, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
   answer source pushPermissionState with {"available": true, "state": "prompt"}
   answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   type "settings-read-files" "true"
@@ -615,9 +617,9 @@ test "settings: 내 자료 읽기 허용 is not a notification and never asks fo
   expect sent meSetNotify.1 == true
 
 test "profile: 연차 stops at fo-mobile's 20 (the name and headline inputs cap at 20 and 40 characters)"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-hub"
+  tap "my-hub"
   clock settle
   clock data
   tap "profile-edit-basic"
@@ -629,9 +631,9 @@ test "profile: 연차 stops at fo-mobile's 20 (the name and headline inputs cap 
   expect disabled "edit-save"
 
 test "career: 경력 추가 stops at push-be's 30 rows"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-hub"
+  tap "my-hub"
   clock settle
   clock data
   tap "profile-edit-career"
@@ -672,9 +674,9 @@ test "career: 경력 추가 stops at push-be's 30 rows"
 test "구매 복원 that the store fails says so instead of doing nothing"
   answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
   fail source restorePurchases "store down"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-settings"
+  tap "my-settings"
   clock settle
   clock data
   tap "settings-restore"
@@ -684,9 +686,9 @@ test "구매 복원 that the store fails says so instead of doing nothing"
 
 test "profile: a headline the Bot wrote past 40 still lets 연차 be changed"
   answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자로 일하며 결제와 정산 시스템을 만들고 운영하는 일을 오래 해 왔습니다", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-hub"
+  tap "my-hub"
   clock settle
   clock data
   tap "profile-edit-basic"
@@ -696,9 +698,9 @@ test "profile: a headline the Bot wrote past 40 still lets 연차 be changed"
   expect enabled "edit-save"
 
 test "career: a saved row that had a start cannot be saved with the start cleared"
-  tap "tab-me"
+  tap "tab-my"
   clock data
-  tap "me-hub"
+  tap "my-hub"
   clock settle
   clock data
   tap "profile-edit-career"
