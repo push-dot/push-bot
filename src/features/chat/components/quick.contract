@@ -13,7 +13,7 @@ component QuickChips
     scroll overflow-x="auto" overflow-y="hidden" testId="chat-quick-start" aria-label="빠른 시작" margin="0 -12px -16px"
       row gap=8 padding="16px 16px"
         for c in chips.items key=c.key
-          button press=pick(c.key, c.instant) aria-label=c.label testId=`chip-${c.key}` flex-shrink=0 height=52 border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 20px 0 12px"
+          button press=pick(c.key, c.instant) aria-label=c.label testId=`chip-${c.key}` flex-shrink=0 height=52 border-radius=26 backgroundMaterial="glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 20px 0 12px"
             image `assets/icons/${c.icon}.svg` width=30 height=30 aria-hidden=true
             text c.label class=b2 font-weight=600 white-space="nowrap"
 
