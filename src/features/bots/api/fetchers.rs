@@ -71,6 +71,10 @@ pub fn get_notifications() -> Fetch {
         .query("limit", NOTIFICATION_LIMIT)
 }
 
+pub fn get_notice() -> Fetch {
+    Fetch::new(Method::Get, "me/notice")
+}
+
 pub fn post_notifications_read(ids: Value) -> Fetch {
     Fetch::new(Method::Post, "me/notifications/read").body(json!({ "ids": ids }))
 }

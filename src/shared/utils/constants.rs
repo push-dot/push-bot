@@ -24,5 +24,6 @@ pub const TRY_AGAIN: &str = "잠시 후 다시 시도해 주세요.";
 pub const TOO_MANY_ATTEMPTS: &str = "too many attempts";
 pub const BOT_HOME_PATH: &str = "/";
 pub const NOTIFICATIONS_PATH: &str = "/notifications";
+pub const LEGAL_PATH: &str = "/me/terms/termsOfService";
 pub const LINK_SCHEME: &str = "pushbot://";
 pub const INVITE_CODE_LENGTH: usize = 8;

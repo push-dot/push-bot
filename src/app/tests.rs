@@ -28,6 +28,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "secret.keep session",
             "secret.keep invite",
             "secret.keep push-token",
+            "secret.keep notice",
             "fs.read app:/tmp/picked",
             "fs.read app:/cache/share",
             "fs.write app:/cache/share",
