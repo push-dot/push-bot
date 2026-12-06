@@ -628,6 +628,14 @@ test "an empty chat offers the quick start chips, and they go once there is a dr
   type "composer" "안녕"
   expect tree missing "chat-quick-start"
 
+test "the quick start chips stay on one line and scroll sideways instead of wrapping"
+  prefer root-font-size "53"
+  at "/bots/b1"
+  clock data
+  expect tree has "chat-quick-scroll"
+  expect layout "chip-link" top == layout "chip-coffee" top within 0.5
+  expect layout "chip-coffee" right >= layout "chat-quick-scroll" right
+
 test "an instant chip sends its message at once, with no sheet"
   at "/bots/b1"
   clock data

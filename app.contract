@@ -89,6 +89,10 @@ component PushBot
   state organizingNewBot = false
   action setOrganizingNewBot(v: bool)
     organizingNewBot = v
+  state searchTab = ""
+  derive searching = searchTab != "" and searchTab == nav.tab
+  action setSearching(v: bool)
+    searchTab = v ? nav.tab : ""
   task sessionWatch when access.kind != "signedOut"
     every(5000, sessionChanged)
   task resetOnLeave when access.kind != "admitted" and top(nav).name != "invite" and top(nav).name != "notificationOpen"
@@ -155,12 +159,14 @@ component PushBot
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
                 column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationBar=(e.name == "docView" or e.name == "chat" ? "none" : "auto") navigationDetent=(e.name == "material" ? "fit-content" : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber=(e.name == "material" ? "visible" : ownsChat(e.name) ? chatGrabber(e.name) : ownsMy(e.name) ? myGrabber(e.name) : botsGrabber(e.name)) position="absolute" inset=0 display="flex" flex-direction="column"
-                  if e.name == "bots"
+                  if e.name == "bots" and not searching
                     ChatHomeHeader(open=follow)
                   else if e.name == "chat"
                     ChatConversationHeader(botId=e.params.botId, back=back, open=follow)
-                  else if e.name == "materials"
+                  else if e.name == "materials" and not searching
                     MaterialsHeader()
+                  else if e.name == "bots" or e.name == "materials"
+                    text "" display="none"
                   else if e.name == "companies"
                     CompaniesHeader()
                   else if e.name == "newBot"
@@ -190,11 +196,11 @@ component PushBot
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush)
                   else if ownsBots(e.name)
-                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot)
+                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsProjects(e.name)
                     ProjectsScreens(route=e.name)
                   else if ownsMaterials(e.name)
-                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab)
+                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching)
                   else if ownsApplications(e.name)
                     ApplicationsScreens(route=e.name, sessionChanged=sessionChanged, active=(top(nav).name == e.name))
                   else if ownsMy(e.name)
@@ -205,7 +211,7 @@ component PushBot
         WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
       else
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
-      row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
+      row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) and not searching ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
           column border-radius=999 padding="2px 12px" background-color=(nav.tab == "bots" ? "push.fill2" : "transparent") testId="tab-bots-pill"
             image "symbol:messages" font-size="min(1.375rem, 26px)" aria-hidden=true color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
