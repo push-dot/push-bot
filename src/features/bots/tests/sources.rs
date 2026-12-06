@@ -254,3 +254,39 @@ fn a_reply_for_a_fetch_no_call_owns_is_refused_and_the_newer_call_on_its_target_
     }
     assert!(matches!(last, Some(Answer::Now(_))), "{last:?}");
 }
+
+fn notice_answer(world: &mut World) -> shapes::NoticeData {
+    let id = run(world, "currentNotice", &[]).unwrap();
+    world.settle();
+    shapes::NoticeData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap()
+}
+
+#[test]
+fn the_banner_shows_the_server_notice_until_that_notice_is_closed() {
+    let body =
+        json!({ "data": { "key": "terms-1.1", "title": "약관이 바뀌어요", "body": "", "url": "https://push.example/terms", "effectiveOn": "2027-01-05" } });
+    let mut world = World::new(&signed_in(), move |r: &exact_runner::Request| {
+        r.url.ends_with("/me/notice").then(|| reply(200, body.clone()))
+    });
+    let shown = notice_answer(&mut world);
+    assert_eq!((shown.shown, shown.key.as_str()), (true, "terms-1.1"));
+    assert!(shown.title.starts_with('약'));
+    assert!(matches!(
+        start(&mut world.app, &mut world.store, "dismissNotice", &[Value::str("terms-1.1")])
+            .unwrap()
+            .unwrap(),
+        Start::Now(_)
+    ));
+    assert_eq!(world.store.get("notice"), Some("terms-1.1"));
+    assert!(!notice_answer(&mut world).shown);
+}
+
+#[test]
+fn no_notice_or_a_failed_read_shows_no_banner() {
+    let mut empty = World::new(&signed_in(), |_: &exact_runner::Request| Some(reply(200, json!({ "data": null }))));
+    assert_eq!(notice_answer(&mut empty), shapes::NoticeData::default());
+    let mut failed = World::new(&signed_in(), |_: &exact_runner::Request| {
+        Some(reply(500, json!({ "error": { "code": "INTERNAL", "message": "x" } })))
+    });
+    assert_eq!(notice_answer(&mut failed), shapes::NoticeData::default());
+}

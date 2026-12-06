@@ -17,5 +17,6 @@ pub const NETWORK_ERROR_MESSAGE: &str = "network error";
 pub const SESSION_SECRET: &str = "session";
 pub const INVITE_SECRET: &str = "invite";
 pub const PUSH_TOKEN_SECRET: &str = "push-token";
+pub const NOTICE_SECRET: &str = "notice";
 pub const EXPO_TOKEN_URL: &str = "https://exp.host/--/api/v2/push/getExpoPushToken";
 pub const PASSED_SETTINGS: [&str; 2] = ["PUSH_BOT_EAS_PROJECT_ID", "APNS_SANDBOX"];

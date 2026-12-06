@@ -33,6 +33,10 @@ pub fn delete_memories() -> Fetch {
     Fetch::new(Method::Delete, "me/memories")
 }
 
+pub fn delete_conversation_memories() -> Fetch {
+    Fetch::new(Method::Delete, "me/conversation-memories")
+}
+
 pub fn patch_profile(body: Json) -> Fetch {
     Fetch::new(Method::Patch, "me/profile").body(body)
 }

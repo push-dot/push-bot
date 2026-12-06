@@ -6,9 +6,9 @@ mod overlay;
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_invites, get_memories, get_profile, get_settings,
-    has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify, put_consents, put_terms_consent, skills,
-    tenure,
+    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_invites, get_memories,
+    get_profile, get_settings, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify, put_consents,
+    put_terms_consent, skills, tenure,
 };
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
@@ -25,8 +25,8 @@ use crate::features::me::{
     REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
 };
 use crate::features::me::{
-    business_lines, failed_text, marketing_result, support_mail, tone_row_label, FAILED_MARKETING, FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE,
-    FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
+    business_lines, failed_text, marketing_result, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING, FAILED_MEMORY_REMOVE,
+    FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
@@ -34,13 +34,14 @@ use crate::shared::api::contract::read::{list, opt_text, text as json_text};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 
-pub const SOURCES: [&str; 18] = [
+pub const SOURCES: [&str; 20] = [
     "meHome",
     "meSetTalk",
     "meMemories",
     "meEditMemory",
     "meRemoveMemory",
     "meClearMemories",
+    "meClearConversationMemories",
     "meProfile",
     "meSaveProfile",
     "meSaveCareers",
@@ -48,6 +49,7 @@ pub const SOURCES: [&str; 18] = [
     "meCreateInvite",
     "meSettings",
     "meSetReference",
+    "meSetConversationMemory",
     "meSetMarketing",
     "meSetNotify",
     "meLogout",
@@ -244,6 +246,7 @@ fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
             .collect(),
         marketing: consent.as_ref().and_then(|c| c.get("terms")).is_some_and(|t| on(t, "marketing")),
         reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
+        conversation_memory: consent.as_ref().and_then(|c| c.get("conversationMemory")).is_some_and(|m| on(m, "enabled")),
         read_files: on(&s, READ_FILES_KEY),
         locale_key: locale.0.into(),
         locale_label: locale.1.into(),
@@ -391,6 +394,10 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())),
         )),
         "meClearMemories" => flow(write(delete_memories(), Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())))),
+        "meClearConversationMemories" => flow(write(
+            delete_conversation_memories(),
+            Some(Box::leak(failed_text(FAILED_CONVERSATION_MEMORY_REMOVE).into_boxed_str())),
+        )),
         "meProfile" => flow(Steps::new(vec![get_profile()], |_, _, _, mut got| profile_value(got.remove(0)))),
         "meSaveProfile" => {
             let section = text(args, 0);
@@ -455,6 +462,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             .parallel(),
         ),
         "meSetReference" => flow(write(put_consents(json!({ "referenceData": flag(args, 0) })), Some(FAILED_REFERENCE))),
+        "meSetConversationMemory" => flow(write(put_consents(json!({ "conversationMemory": flag(args, 0) })), Some(FAILED_REFERENCE))),
         "meSetMarketing" => {
             let on = flag(args, 0);
             flow(Steps::new(vec![put_terms_consent(json!({ "marketing": on }))], move |app, store, now, got| {
