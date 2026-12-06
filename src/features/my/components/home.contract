@@ -74,5 +74,4 @@ component MyHome
               text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"
             MyTitle(label="계정")
             MyGroup()
-              MyRow(label="초대 보내기", value="", href=path("inviteSend"), first=true, bold=false, testId="my-invite")
-              MyRow(label="설정", value="", href=path("settings"), first=false, bold=false, testId="my-settings")
+              MyRow(label="설정", value="", href=path("settings"), first=true, bold=false, testId="my-settings")

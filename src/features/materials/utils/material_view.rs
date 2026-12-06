@@ -109,26 +109,10 @@ pub fn add_label(action: AddAction) -> &'static str {
 
 fn empty_of(tab: MaterialTab) -> (&'static str, &'static str, AddAction) {
     match tab {
-        MaterialTab::All => (
-            "아직 자료가 없어요",
-            "서류를 올리거나 공고를 북마크하고, 링크를 추가하면\n여기 모여요. Bot이 만든 서류도 자동으로 들어와요.",
-            AddAction::Upload,
-        ),
-        MaterialTab::Section(MaterialSection::Doc) => (
-            "아직 서류가 없어요",
-            "이력서나 경력기술서를 올리면 모든 Bot이\n함께 써요. Bot이 고친 서류도 여기에 저장돼요.",
-            AddAction::Upload,
-        ),
-        MaterialTab::Section(MaterialSection::Bookmark) => (
-            "북마크한 공고가 없어요",
-            "채용공고에서 북마크하면 여기 모여요.\nBot한테 공고를 바로 보낼 수 있어요.",
-            AddAction::Browse,
-        ),
-        MaterialTab::Section(MaterialSection::Link) => (
-            "저장한 링크가 없어요",
-            "GitHub, 블로그, 포트폴리오 주소를 저장해\n두면 Bot이 서류를 고칠 때 참고해요.",
-            AddAction::Link,
-        ),
+        MaterialTab::All => ("아직 자료가 없어요", "서류, 링크, 북마크한 공고가 여기 모여요.", AddAction::Upload),
+        MaterialTab::Section(MaterialSection::Doc) => ("아직 서류가 없어요", "올린 서류는 모든 Bot이 함께 써요.", AddAction::Upload),
+        MaterialTab::Section(MaterialSection::Bookmark) => ("북마크한 공고가 없어요", "공고를 북마크하면 여기 모여요.", AddAction::Browse),
+        MaterialTab::Section(MaterialSection::Link) => ("저장한 링크가 없어요", "링크는 Bot이 서류를 고칠 때 참고해요.", AddAction::Link),
     }
 }
 
