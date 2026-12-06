@@ -15,7 +15,7 @@ component MePage
       if toast != ""
         Toast(message=toast)
       header display="flex" align-items="center" gap=8 padding="8px 16px"
-        button press=back aria-label="뒤로" testId="me-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" display="flex" align-items="center" justify-content="center"
+        button press=back aria-label="뒤로" testId="me-back" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
           image "symbol:back"
         text title role="heading" aria-level=2 flex=1 text-align="center" testId=testId class=h3
         column width=44

@@ -92,7 +92,7 @@ TS·JS 는 0줄이에요. Contract 의 모든 소스는 Rust data crate 가 답�
 2. `src/screens/<기능>/stack.contract` 의 `<기능>Screens` 에서 `if route == "<라우트>"` 로 그 화면을 그려요. 기능 밖에서는 `index.contract` 만 `use` 해요. 새 라우트면 같은 파일의 `owns<기능>` 목록에도 넣어요.
 3. 라우트가 아직 없으면 `app.contract` 의 `routes nav` 에서 자기 기능 탭 아래에 한 줄 더해요. 라우트(`chat`, `botProfile`, `newBot`, `companies`, `notifications`, `material`, `profileSection`, `plan`, `usage`, `memory`, `settings`)는 이미 있어요. 매개변수 이름은 `botId`, `kind`, `id`, `section` 만 루트가 넘겨요. 다른 매개변수가 필요하면 루트를 고치기 전에 먼저 알려 주세요.
 4. 서버 데이터가 필요하면 그 기능 폴더에 더해요. 요청은 `api/fetchers.rs`, 순수 규칙은 `utils/`, 소스 답은 `sources`(서버를 부르면 `crate::app::flow::Flow`)에 두고 `#[cfg(test)]` 로 테스트해요. 밖에 쓸 이름은 기능 `mod.rs` 에서 `pub use` 해요. 새 소스 이름은 `src/lib.rs` 의 `RUST_SOURCES` 에 넣고 `PushBot::answer_for` 에서 그 기능의 `start` 로 이어요. 쓰기를 답보다 먼저 보여 주려면 기능의 `overlay` 를 `PushBot::overlay` 가 이어요.
-5. 화면 테스트는 `src/screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun run xtask exact test web src/screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요. 화면 테스트 파일은 첫 줄에 `fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"` 를 두어요(빠진 파일은 테스트 한 번마다 실제 staging 으로 요청이 나가 Cloudflare Workers 하루 한도를 먹어요. `xtask lint fetch-guard` 가 막아요). `answer fetch` 로 답하지 않은 요청이 실제 네트워크로 나가 부하에 따라 늦게 답하거나 `unarranged` 로 흔들리지 않게, 답이 없는 요청은 늘 같은 거절로 끝나요(`answer fetch` 로 답한 요청은 그대로 답을 받아요). 응답이 아직 오지 않은 상태(로딩)를 보려면 `answer fetch … after 5000` 으로 늦게 오는 답을 줘요. 시트·메뉴·알림·라우트를 여는 탭(`*-more`, `menu-*`, `contextmenu` 롱프레스 등) 바로 뒤에 `clock settle`(또는 `clock +300` 이상) 없이 다음 `tap`·`type` 을 두면 부하에서 '화면 밖'·'전환 중'으로 흔들려요. `clock data` 는 답만 넣고 움직임을 끝내지 않아요. `bun run check` 의 `bun run xtask lint` 가 이 실수를 막아요(열기 탭 목록은 `.xtask/src/lint/settle.rs` 의 `OPENER_*`).
+5. 화면 테스트는 `src/screens/<기능>/<기능>.test.contract` (또는 같은 폴더의 다른 `*.test.contract`)에 쓰고 `bun run test:web` 으로 돌려요. 한 파일만 돌릴 때는 `bun run xtask exact test web src/screens/<기능>/<파일>.test.contract` 예요. `app.test.contract` 는 게이트와 탭 전환만 다뤄요. 화면 테스트 파일은 첫 줄에 `fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"` 를 두어요(빠진 파일은 테스트 한 번마다 실제 staging 으로 요청이 나가 Cloudflare Workers 하루 한도를 먹어요. `xtask lint fetch-guard` 가 막아요). `answer fetch` 로 답하지 않은 요청이 실제 네트워크로 나가 부하에 따라 늦게 답하거나 `unarranged` 로 흔들리지 않게, 답이 없는 요청은 늘 같은 거절로 끝나요(`answer fetch` 로 답한 요청은 그대로 답을 받아요). 응답이 아직 오지 않은 상태(로딩)를 보려면 `answer fetch … after 5000` 으로 늦게 오는 답을 줘요. 시트·메뉴·알림·라우트를 여는 탭(`*-more`, `menu-*`, `contextmenu` 롱프레스 등) 바로 뒤에 `clock settle`(또는 `clock +300` 이상) 없이 다음 `tap`·`type` 을 두면 부하에서 '화면 밖'·'전환 중'으로 흔들려요. `clock data` 는 답만 넣고 움직임을 끝내지 않아요. `bun run check` 의 `bun run xtask lint` 가 이 실수를 막아요(열기 탭 목록은 `.xtask/src/lint/settle.rs` 의 `OPENER_*`). 글래스(`backgroundMaterial="glass"`)에는 배경·보더·아웃라인을 주지 않고 누르는 글래스에는 그림자도 주지 않아요(owner 규칙, fo-mobile 기준). `bun run xtask lint glass` 가 같은 줄에 `background*`·`border*`(radius 제외)·`outline*` 가 붙으면, 글래스 `button`·`link` 에는 `box-shadow` 도 붙으면 실패시켜요(글자 입력 칸·알약처럼 누르지 않는 글래스의 그림자는 fo-mobile `Glass` 와 같이 둬요)(`.xtask/src/lint/glass.rs`).
 6. fo-mobile의 같은 화면과 나란히 비교한 스크린샷을 PR에 남겨요. 같은 상태(데이터, 라이트·다크)로 두 앱을 찍어 왼쪽에 fo-mobile, 오른쪽에 push-bot을 놓고, 다르게 그린 곳이 있으면 이유를 적어요.
 
 로그인이 필요한 화면을 테스트할 때는 `answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}` 로 입장 상태를 정해요(세 필드가 모두 필요해요).
@@ -272,6 +272,27 @@ EXACT_EXPERIMENTAL=1 EXACT_BUILD=1 bun exact.mjs share --login <숫자> --json
 - 올리는 파일은 `.gitignore` 와 상관없이 앱 폴더 전체예요(`node_modules`, `.exact`, `.git`, `target`, `dist` 만 빼요). `.env.local` 같은 파일에 시크릿이 있으면 공유 전에 치워요.
 - `app.json` 의 `deploy.store.ios` 가 `"0"` 이라 OTA 업데이트를 받지 않는 빌드예요. OTA를 쓰려면 `deploy.signing.keys` 에 검증 키를 적어요.
 - 화면 테스트와 `types:check` 는 `web` job(ubuntu-latest)이 돌려요. Exact 체크아웃·cargo target·Playwright Chromium은 `exact.mjs` 해시가 키인 캐시에 저장해서, 캐시가 있으면 약 9분, 없으면 약 15분 걸려요. 실패하면 `web-logs` artifact에 `types-check.log`·`test-web.log` 가 올라가요. 로컬에서는 맥이 달아오르니 바꾼 화면 파일만 `bun run xtask exact test web <파일>` 로 돌려도 돼요.
+
+### EAS 빌드
+
+Expo 프로젝트는 `@cyjoon/push-bot`(projectId `82ebdded-fb2d-4e56-9c1f-ada90e33244b`)이에요. Exact 앱은 Expo 설정이 `app.json` 이 아니라서 EAS 전용 `app.config.js` 를 따로 둬요(Exact `docs/reference.md` "Native CI preparation"). 이 파일은 앱 코드가 아니라서 `ts-zero` 가 세지 않아요. 빌드는 `eas/build` 대신 `.eas/build/*.yml` 커스텀 빌드가 `.ci/prepare-native.sh` 로 Exact 를 받고 `bun exact.mjs ios` 를 불러요.
+
+| 프로필 | 결과물 | 서버 | 서명 |
+|---|---|---|---|
+| `development` | 시뮬레이터 `.app`(`tar.gz`), `APNS_SANDBOX=1` | staging | 필요 없어요 |
+| `preview` | 내부 배포 `.ipa` | staging | `.ci/sign-ios.sh` |
+| `production` | 스토어 `.ipa`, 빌드 번호 자동 증가 | production | `.ci/sign-ios.sh` |
+
+```sh
+bun run setup
+bunx eas build --platform ios --profile development --non-interactive
+```
+
+- `preview`·`production` 은 EAS 환경(`preview`, `production`)에 파일 시크릿 `CI_IOS_P12`(배포 인증서와 개인 키)·`EXACT_PROFILE`(프로비저닝 프로파일)과 문자열 시크릿 `CI_IOS_P12_PASSWORD` 가 있어야 해요. `preview` 는 Ad Hoc 프로파일, `production` 은 App Store 프로파일이에요. `eas credentials` 로 만들고 내려받을 수 있어요. 커밋하지 마세요.
+- TestFlight 에는 `bunx eas submit -p ios --profile production --id <빌드 id> --non-interactive` 로 올려요(`submit.production.ios.ascAppId`). App Store 심사 제출은 owner 가 App Store Connect 에서 해요. `eas update` 는 쓰지 않아요. `deploy.store.ios` 가 `"0"` 이라 OTA 를 받지 않아요.
+- projectId 는 `app.config.js`(EAS CLI 가 읽어요)와 `eas.json` 의 `PUSH_BOT_EAS_PROJECT_ID`(앱에 들어가요) 두 곳에 있어요. 수출 규정 답도 `app.config.js` 의 `ITSAppUsesNonExemptEncryption`(EAS CLI)과 `eas.json` 의 `EXACT_NON_EXEMPT_ENCRYPTION`(Exact 가 Info.plist 에 넣어요) 두 곳이에요. Exact 는 `app.config.js` 를 읽지 않고 EAS CLI 는 `eas.json` env 를 앱 설정으로 읽지 않아서 둘 다 필요해요. 바꿀 때는 두 곳을 같이 바꿔요.
+- `.ci/sign-ios.sh` 는 EAS 워커에서만 돌려요. `security list-keychains -d user -s` 로 사용자 키체인 검색 목록을 임시 키체인 하나로 바꾸고 되돌리지 않아서, 개발자 맥에서 돌리면 로그인 키체인이 검색 목록에서 빠져요.
+- `bunx eas build` 는 `node_modules` 의 `expo-modules-autolinking` 을 읽어요. 먼저 `bun run setup` 을 돌려요.
 
 ### 로컬 스모크와 디자인 일치 판정
 

@@ -15,7 +15,9 @@
     "types:check": "bun run xtask exact contract types --check app.contract"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9"
+    "@biomejs/biome": "2.6.9",
+    "eas-cli": "28.2.0",
+    "expo-modules-autolinking": "58.1.0"
   },
   "dependencies": {
     "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
