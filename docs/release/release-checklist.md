@@ -42,7 +42,7 @@
 | G1 | POST SSE 스트리밍 (Bearer, JSON 본문) | 됨 | 됨 (staging 모델은 `PROVIDER_ERROR`, 토큰 스트림은 게이트 프록시) |
 | G2 | `GET stream?after=` 이어받기 | 미검증 | 됨 |
 | G3 | `secret.keep` Keychain 왕복 | 됨 (web은 localStorage라 보안 아님) | 됨 (재설치 뒤에도 남음) |
-| G4 | 푸시 토큰 (APNs를 Expo 토큰으로 바꿀 수 있는지) | 미검증 | 판정 불가 (EAS 프로젝트 ID 없음, 권한 창은 됨) |
+| G4 | 푸시 토큰 (APNs를 Expo 토큰으로 바꿀 수 있는지) | 미검증 | 판정 불가 (게이트 때 EAS 프로젝트 ID 없음, 권한 창은 됨). 지금은 `@cyjoon/push-bot` 프로젝트 ID와 push key 가 있어요(#140). 다시 확인해야 해요 |
 | G5 | `@exact/purchases` 샌드박스 구매, JWS 얻기 | 미검증 | 판정 불가 (상품·샌드박스 계정 필요) |
 | G6 | `push://postings/<id>` 열기 성공 여부 | 미검증 | 됨 (실패를 알고 웹으로) |
 | G7 | multipart 업로드 (`exactBodyFrom`) | 미검증 | 됨 (6.3 MB 원본과 같은 바이트) |

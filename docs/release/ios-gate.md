@@ -20,7 +20,7 @@
 | G1 | `POST bots/:id/messages/stream` 을 `exactStream` 으로 읽기 | **됨** (staging 모델은 고장) | Bearer·JSON 본문으로 staging에 닿고, 프레임이 점진 도착하고, 401은 `unauthorized` 로 분류돼요. staging 모델이 매번 `PROVIDER_ERROR` 라 토큰 스트림은 게이트 프록시로 확인했어요 |
 | G2 | `GET bots/:id/stream?after=` 이어받기 | **됨** | 끊긴 지 1.5초 뒤 `after=1004` 로 다시 붙어 나머지 5프레임을 받고 답이 끝까지 이어졌어요 |
 | G3 | `secret.keep` Keychain 왕복 | **됨** | 앱을 다시 켜도, 지우고 다시 깔아도 로그인이 남아요. Keychain 접근 그룹 `SIMULATORX.app.push.bot` 에 항목 2개 |
-| G4 | 푸시 토큰 | **판정 불가** (권한 창은 됨) | 첫 송신 뒤 알림 권한 창이 떠요. push-bot 전용 EAS 프로젝트 ID가 없어(`PUSH_BOT_EAS_PROJECT_ID` 비어 있음) Expo 토큰 교환과 `POST me/devices` 는 일어나지 않아요 |
+| G4 | 푸시 토큰 | **판정 불가** (권한 창은 됨) | 첫 송신 뒤 알림 권한 창이 떠요. 이 게이트 때는 push-bot 전용 EAS 프로젝트 ID가 없어 Expo 토큰 교환과 `POST me/devices` 가 일어나지 않았어요. 지금은 `@cyjoon/push-bot`(`82ebdded-…`)이 생겨 EAS 빌드에 `PUSH_BOT_EAS_PROJECT_ID` 가 들어가요(#140). 다시 확인해야 해요 |
 | G5 | `@exact/purchases` 샌드박스 구매, JWS 얻기 | **판정 불가** | App Store Connect 상품이 없고 Exact 빌드는 StoreKit 구성 파일을 붙일 수 없어서 구매가 거절돼요. 거절 알림(본문만, 버튼 하나)은 확인했어요 |
 | G6 | `push://postings/<id>` 열기 성공 여부 | **됨** | Push 앱이 없는 시뮬레이터에서 `openURL(…, "opener")` 가 `failed` 를 돌려주고 웹으로 열었어요 |
 | G7 | multipart 업로드 (`exactBodyFrom`) | **됨** | 6,292,121바이트 PDF가 `exactBodyFrom` 으로 `POST sources` 201, 서버에서 받은 바이트가 원본과 같아요. 586바이트 파일은 바이트 본문으로 201 |
@@ -97,10 +97,10 @@ PUSH_BOT_API_ORIGIN=http://127.0.0.1:4799 bun exact.mjs ios --run
 **판정: 판정 불가.** 확인한 것과 못 한 것을 나눠요.
 
 - 됨: 첫 Bot 송신 뒤 `'Push Bot'에서 알림을 보내고자 합니다.` 시스템 창이 떠요(#29 첫 항목). [17](ios-gate/17-g1-staging-provider-error.jpg)
-- 못 함: `PUSH_BOT_EAS_PROJECT_ID` 가 비어 있어서 `getExpoPushTokenAsync` 가 보낼 프로젝트가 없어요. `POST me/devices` 는 staging 로그에도 프록시 로그에도 없어요. Push 앱의 EAS 프로젝트로 교환해 보는 것은 다른 앱의 프로젝트에 토큰을 남기는 일이라 하지 않았어요.
+- 못 함(이 게이트 때): `PUSH_BOT_EAS_PROJECT_ID` 가 비어 있어서 `getExpoPushTokenAsync` 가 보낼 프로젝트가 없어요. `POST me/devices` 는 staging 로그에도 프록시 로그에도 없어요. Push 앱의 EAS 프로젝트로 교환해 보는 것은 다른 앱의 프로젝트에 토큰을 남기는 일이라 하지 않았어요.
 - Exact 문서(`reference.md` "getExpoPushTokenAsync")는 APNs 토큰을 Expo 토큰으로 바꾸는 길을 공식으로 제공해요. 시뮬레이터 토큰은 sandbox라 `APNS_SANDBOX=1` 로 빌드해야 해요.
 
-다음 단계: push-bot 전용 EAS 프로젝트를 만들어 ID를 `.env.local` 에 넣고, 시뮬레이터(`APNS_SANDBOX=1`)와 실기기 development 빌드에서 `POST me/devices` 와 `xcrun simctl push` 수신을 확인해요.
+다음 단계: push-bot 전용 EAS 프로젝트 `@cyjoon/push-bot`(projectId `82ebdded-fb2d-4e56-9c1f-ada90e33244b`)과 push key 는 준비됐어요(#140). `eas.json` 프로필이 `PUSH_BOT_EAS_PROJECT_ID` 를 넣어요. 로컬 빌드는 같은 값을 `.env.local` 에 넣어요. 시뮬레이터(`development` 프로필, `APNS_SANDBOX=1`)와 실기기 빌드에서 `POST me/devices` 와 `xcrun simctl push` 수신을 확인해요.
 
 ## G5. 구매
 

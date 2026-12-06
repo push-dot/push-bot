@@ -273,6 +273,27 @@ EXACT_EXPERIMENTAL=1 EXACT_BUILD=1 bun exact.mjs share --login <숫자> --json
 - `app.json` 의 `deploy.store.ios` 가 `"0"` 이라 OTA 업데이트를 받지 않는 빌드예요. OTA를 쓰려면 `deploy.signing.keys` 에 검증 키를 적어요.
 - 화면 테스트와 `types:check` 는 `web` job(ubuntu-latest)이 돌려요. Exact 체크아웃·cargo target·Playwright Chromium은 `exact.mjs` 해시가 키인 캐시에 저장해서, 캐시가 있으면 약 9분, 없으면 약 15분 걸려요. 실패하면 `web-logs` artifact에 `types-check.log`·`test-web.log` 가 올라가요. 로컬에서는 맥이 달아오르니 바꾼 화면 파일만 `bun run xtask exact test web <파일>` 로 돌려도 돼요.
 
+### EAS 빌드
+
+Expo 프로젝트는 `@cyjoon/push-bot`(projectId `82ebdded-fb2d-4e56-9c1f-ada90e33244b`)이에요. Exact 앱은 Expo 설정이 `app.json` 이 아니라서 EAS 전용 `app.config.js` 를 따로 둬요(Exact `docs/reference.md` "Native CI preparation"). 이 파일은 앱 코드가 아니라서 `ts-zero` 가 세지 않아요. 빌드는 `eas/build` 대신 `.eas/build/*.yml` 커스텀 빌드가 `.ci/prepare-native.sh` 로 Exact 를 받고 `bun exact.mjs ios` 를 불러요.
+
+| 프로필 | 결과물 | 서버 | 서명 |
+|---|---|---|---|
+| `development` | 시뮬레이터 `.app`(`tar.gz`), `APNS_SANDBOX=1` | staging | 필요 없어요 |
+| `preview` | 내부 배포 `.ipa` | staging | `.ci/sign-ios.sh` |
+| `production` | 스토어 `.ipa`, 빌드 번호 자동 증가 | production | `.ci/sign-ios.sh` |
+
+```sh
+bun run setup
+bunx eas build --platform ios --profile development --non-interactive
+```
+
+- `preview`·`production` 은 EAS 환경(`preview`, `production`)에 파일 시크릿 `CI_IOS_P12`(배포 인증서와 개인 키)·`EXACT_PROFILE`(프로비저닝 프로파일)과 문자열 시크릿 `CI_IOS_P12_PASSWORD` 가 있어야 해요. `preview` 는 Ad Hoc 프로파일, `production` 은 App Store 프로파일이에요. `eas credentials` 로 만들고 내려받을 수 있어요. 커밋하지 마세요.
+- TestFlight 에는 `bunx eas submit -p ios --profile production --id <빌드 id> --non-interactive` 로 올려요(`submit.production.ios.ascAppId`). App Store 심사 제출은 owner 가 App Store Connect 에서 해요. `eas update` 는 쓰지 않아요. `deploy.store.ios` 가 `"0"` 이라 OTA 를 받지 않아요.
+- projectId 는 `app.config.js`(EAS CLI 가 읽어요)와 `eas.json` 의 `PUSH_BOT_EAS_PROJECT_ID`(앱에 들어가요) 두 곳에 있어요. 수출 규정 답도 `app.config.js` 의 `ITSAppUsesNonExemptEncryption`(EAS CLI)과 `eas.json` 의 `EXACT_NON_EXEMPT_ENCRYPTION`(Exact 가 Info.plist 에 넣어요) 두 곳이에요. Exact 는 `app.config.js` 를 읽지 않고 EAS CLI 는 `eas.json` env 를 앱 설정으로 읽지 않아서 둘 다 필요해요. 바꿀 때는 두 곳을 같이 바꿔요.
+- `.ci/sign-ios.sh` 는 EAS 워커에서만 돌려요. `security list-keychains -d user -s` 로 사용자 키체인 검색 목록을 임시 키체인 하나로 바꾸고 되돌리지 않아서, 개발자 맥에서 돌리면 로그인 키체인이 검색 목록에서 빠져요.
+- `bunx eas build` 는 `node_modules` 의 `expo-modules-autolinking` 을 읽어요. 먼저 `bun run setup` 을 돌려요.
+
 ### 로컬 스모크와 디자인 일치 판정
 
 `scripts/smoke`(실제 push-be 대상 계약 확인)와 `scripts/parity`(fo-mobile 디자인 일치 판정)는 TS 였어서 3c-6(TS 0줄)에서 지웠어요. 마지막 결과는 `docs/screens/parity/README.md` 에 있어요. 데이터 계층의 요청·답은 `src/*/fixtures/parity` 재생 테스트와 linux 화면 테스트가 지켜요.
