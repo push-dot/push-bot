@@ -69,7 +69,6 @@ routes nav
     usage "/my/usage"
     memory "/my/memory"
     settings "/my/settings"
-    inviteSend "/my/invite"
     inviteLink "/my/invite/link"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
@@ -181,8 +180,6 @@ component PushBot
                     TitleHeader(title="기억", testId="title-my-memories")
                   else if e.name == "settings"
                     TitleHeader(title="설정", testId="title-my-settings")
-                  else if e.name == "inviteSend"
-                    TitleHeader(title="초대 보내기", testId="title-my-invite")
                   else if e.name == "deleteAccount"
                     TitleHeader(title="회원 탈퇴", testId="title-my-delete")
                   else if e.name == "terms" and (e.params.section == "termsOfService" or e.params.section == "privacyPolicy")

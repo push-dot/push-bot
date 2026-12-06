@@ -6,6 +6,7 @@ use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, Pu
 
 shape MyBotUsage
   name: string
+  used: string
   percent: string
 
 shape MyBilling
@@ -13,6 +14,7 @@ shape MyBilling
   hasUsage: bool
   percent: number
   percentText: string
+  amountText: string
   planLine: string
   refill: string
   open: bool
@@ -191,23 +193,29 @@ component MyUsage
       else if not current(billing)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="usage-loading"
           progress aria-label="사용량을 불러오는 중이에요"
-      else if billing.hasUsage
-        column margin="16px 20px 0 20px" padding="18px 16px" gap=10 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
-          row display="flex" align-items="baseline" justify-content="space-between"
-            text billing.percentText class=h1 font-size="2.125rem" line-height="2.5rem" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
-            text billing.planLine color="push.t3" class=c1 testId="usage-plan"
-          column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=billing.percent aria-valuemin=0 aria-valuemax=100 aria-label="이번 달 사용량" testId="usage-track"
-            column height=6 border-radius=3 background-color="push.ac" width=billing.percentText
-        if billing.bots.length > 0
-          MyTitle(label="Bot별")
-          MyGroup()
-            for b, i in billing.bots key=b.name
-              column display="flex" flex-direction="column"
-                if i > 0
-                  column height=1 background-color="push.line"
-                row display="flex" align-items="center" gap=12 min-height=56 testId=`usage-bot-${i}`
-                  text b.name flex=1 class=b1
-                  text b.percent color="push.t2" class=b2 font-variant-numeric="tabular-nums"
+      else
+        if billing.hasUsage
+          column margin="16px 20px 0 20px" padding="18px 16px" gap=10 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
+            row display="flex" align-items="baseline" justify-content="space-between"
+              text billing.percentText class=h1 font-size="2.125rem" line-height="2.5rem" letter-spacing=-1.02 font-variant-numeric="tabular-nums" testId="usage-percent"
+              text billing.planLine color="push.t3" class=c1 testId="usage-plan"
+            column height=6 border-radius=3 background-color="push.fill2" overflow="hidden" role="progressbar" aria-valuenow=billing.percent aria-valuemin=0 aria-valuemax=100 aria-label="이번 달 사용량" testId="usage-track"
+              column height=6 border-radius=3 background-color="push.ac" width=billing.percentText
+            text billing.amountText color="push.t3" class=c1 font-variant-numeric="tabular-nums" testId="usage-amount"
+          if billing.bots.length > 0
+            MyTitle(label="Bot별")
+            MyGroup()
+              for b, i in billing.bots key=b.name
+                column display="flex" flex-direction="column"
+                  if i > 0
+                    column height=1 background-color="push.line"
+                  row display="flex" align-items="center" gap=12 min-height=56 testId=`usage-bot-${i}`
+                    text b.name flex=1 class=b1
+                    text `${b.used} · ${b.percent}` color="push.t2" class=b2 font-variant-numeric="tabular-nums"
+        else
+          column align-items="center" gap=8 padding="60px 24px" display="flex" flex-direction="column" testId="usage-empty"
+            text "이번 달 사용량이 없어요" class=b1 color="push.t2" text-align="center"
+            text "플랜을 시작하면 사용량이 여기에 보여요." class=b2 color="push.t3" text-align="center"
         if billing.refill != ""
           MyNote(text=billing.refill, testId="usage-refill")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"

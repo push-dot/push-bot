@@ -626,12 +626,14 @@
         "hasUsage": true,
         "percent": 42,
         "percentText": "42%",
+        "amountText": "630 / 1,500크레딧",
         "planLine": "PRO · 이번 달",
         "refill": "12월 5일에 다시 채워져요.",
         "open": true,
         "bots": [
           {
             "name": "토스",
+            "used": "200크레딧",
             "percent": "13%"
           }
         ],

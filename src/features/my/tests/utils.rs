@@ -36,6 +36,22 @@ fn a_plan_without_monthly_credits_has_no_percent() {
 }
 
 #[test]
+fn credit_numbers_carry_their_unit_and_thousands() {
+    assert_eq!(credits_text(0.0), "0크레딧");
+    assert_eq!(credits_text(6_000.0 * 1_500.0), "1,500크레딧");
+    assert_eq!(credits_text(6_000.0 * 18_000.0), "18,000크레딧");
+    assert_eq!(credits_text(-6_000.0), "0크레딧");
+    assert_eq!(usage_amount_text(6_000.0 * 630.0, 6_000.0 * 1_500.0), "630 / 1,500크레딧");
+    assert_eq!(usage_amount_text(0.0, 0.0), "");
+}
+
+#[test]
+fn the_usage_period_names_the_plan_only_when_there_is_one() {
+    assert_eq!(usage_plan_text("PRO"), "PRO · 이번 달");
+    assert_eq!(usage_plan_text(""), "이번 달");
+}
+
+#[test]
 fn per_bot_percent_follows_the_same_total() {
     let usage = |name: &str, used| {
         Some(vec![BotUsageWire {
@@ -54,6 +70,7 @@ fn per_bot_percent_follows_the_same_total() {
         rows,
         [BotUsage {
             name: "Bot A".into(),
+            used: "25크레딧".into(),
             percent: 25.0
         }]
     );

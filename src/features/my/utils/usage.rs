@@ -49,6 +49,7 @@ pub struct BillingLike {
 #[derive(Debug, Clone, PartialEq)]
 pub struct BotUsage {
     pub name: String,
+    pub used: String,
     pub percent: f64,
 }
 
@@ -69,6 +70,37 @@ fn to_credits(micro: f64) -> f64 {
     js_round(micro / MICRO_CREDITS_PER_CREDIT)
 }
 
+fn with_commas(n: i64) -> String {
+    let digits = n.abs().to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 1);
+    if n < 0 {
+        out.push('-');
+    }
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+pub fn credits_text(micro: f64) -> String {
+    let credits = to_credits(micro);
+    if !credits.is_finite() {
+        return "0크레딧".into();
+    }
+    format!("{}크레딧", with_commas(credits.max(0.0) as i64))
+}
+
+pub fn usage_amount_text(spent_micro: f64, monthly_micro: f64) -> String {
+    if to_credits(monthly_micro) <= 0.0 {
+        return String::new();
+    }
+    let spent = with_commas(to_credits(spent_micro).max(0.0) as i64);
+    format!("{spent} / {}", credits_text(monthly_micro))
+}
+
 pub fn usage_percent(spent_micro: f64, monthly_micro: f64) -> f64 {
     let total = to_credits(monthly_micro);
     if total <= 0.0 {
@@ -87,6 +119,7 @@ pub fn usage_by_bot(b: &BillingLike) -> Vec<BotUsage> {
         .flatten()
         .map(|u| BotUsage {
             name: u.name.clone(),
+            used: credits_text(u.used_micro_credits),
             percent: js_round(to_credits(u.used_micro_credits) / total * PERCENT_MAX).min(PERCENT_MAX),
         })
         .collect()
@@ -101,7 +134,11 @@ pub fn usage_line_text(n: f64) -> String {
 }
 
 pub fn usage_plan_text(plan: &str) -> String {
-    format!("{plan} · 이번 달")
+    if plan.is_empty() {
+        "이번 달".into()
+    } else {
+        format!("{plan} · 이번 달")
+    }
 }
 
 pub fn tenure_text(years: Option<f64>) -> String {
