@@ -1,9 +1,9 @@
-use h3 from "../../theme/tokens.contract"
+use h1 from "../../theme/tokens.contract"
 
 component MaterialsHeader
   view
     header display="flex" align-items="center" gap=8
-      text "자료함" role="status" class=h3 color="push.t1" testId="title-materials"
+      text "자료함" role="status" class=h1 color="push.t1" testId="title-materials"
       text "" role="heading" aria-level=2 flex=1 testId="title-materials-heading"
       button buttonStyle="glass" popovertarget="add-menu" aria-label="자료 추가" testId="add-material"
         image "symbol:add"

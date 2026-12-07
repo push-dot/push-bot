@@ -1,4 +1,4 @@
-use h3 from "../../theme/tokens.contract"
+use h1, h3 from "../../theme/tokens.contract"
 
 component TitleHeader
   props
@@ -14,5 +14,5 @@ component TabTitleHeader
     testId: string
   view
     header display="flex" align-items="center" gap=8
-      text title role="status" class=h3 color="push.t1" testId=testId
+      text title role="status" class=h1 color="push.t1" testId=testId
       text "" role="heading" aria-level=2 flex=1
