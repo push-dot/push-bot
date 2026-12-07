@@ -23,10 +23,11 @@ component BotsScreens
     askPush: action
     organizing: bool
     setOrganizing: action
+    onSearch: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
-        ChatHome(active=active, open=open)
+        ChatHome(active=active, open=open, onSearch=onSearch)
       else if route == "botProfile"
         BotProfile(id=botId, active=active, back=back, open=open)
       else if route == "botColor"

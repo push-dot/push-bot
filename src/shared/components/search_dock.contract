@@ -14,11 +14,13 @@ component SearchDock
     label: string
     testId: string
     clear: action
-    close: action
+    cancel: action
   resource media = exactViewport() as shape DockViewport else empty()
+  action dismiss
+    blur(testId)
+    cancel()
   view
-    row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "8px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" gap=8 testId=`${testId}-bar`
+    row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "0" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" gap=8 testId=`${testId}-bar` -exact-layout-transition="260ms ease"
       SearchField(value=value, input=input, focus=focus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)
-      if open
-        button press=close aria-label="검색 닫기" testId=`${testId}-close` min-height=44 padding="0 4px" margin-right=1 display="flex" align-items="center"
-          text "취소" class=b1 font-size="min(1rem, 20px)" color="push.acText"
+      button appearance="none" press=dismiss aria-label="검색 닫기" testId=`${testId}-close` flex-shrink=0 min-width=0 min-height=44 margin-right=1 display="flex" align-items="center" justify-content="center" width=(open ? "auto" : "0px") padding=(open ? "0 12px" : "0") overflow="hidden" opacity=(open ? 1 : 0) inert=(not open) backgroundMaterial="glass" border-radius=22 -exact-layout-transition="260ms ease" transition="opacity 200ms ease"
+        text "취소" class=b1 font-size="min(1rem, 20px)" color="push.acText" white-space="nowrap"

@@ -53,6 +53,7 @@ component ChatHome
   props
     active: bool
     open: action
+    onSearch: action
   state text = ""
   state q = ""
   state searchOpen = false
@@ -107,10 +108,12 @@ component ChatHome
     text = v
   action openSearch
     searchOpen = true
+    onSearch(true)
   action closeSearch
     searchOpen = false
     text = ""
     q = ""
+    onSearch(false)
   action clearSearch
     text = ""
     q = ""
@@ -152,7 +155,7 @@ component ChatHome
             text keepWords("Bot 이름이나 대화 내용으로 찾아보세요") color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-hint"
           column height=80
       else
-        scroll refresh=reload refreshing=(pending(data) and data.pollMs == 0) flex=1 min-height=0 padding-top=10 scrollbar-width="none" testId="bots-list"
+        scroll refresh=reload refreshing=(pending(data) and data.pollMs == 0) flex=1 min-height=0 padding-top=30 scrollbar-width="none" testId="bots-list"
           if notice.shown
             row role="alert" margin="0 16px 8px" box-sizing="border-box" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="notice-banner"
               image "symbol:alert"
@@ -181,7 +184,7 @@ component ChatHome
             for r, i in data.companies key=r.id
               BotRow(row=r, aim=aim, index=i, still=media.prefersReducedMotion)
           column height=150
-      SearchDock(value=text, input=type, focus=openSearch, open=searchOpen, placeholder="검색", label="검색", testId="search-input", clear=clearSearch, close=closeSearch)
+      SearchDock(value=text, input=type, focus=openSearch, open=searchOpen, placeholder="검색", label="검색", testId="search-input", clear=clearSearch, cancel=closeSearch)
       column id="menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="row-menu"
         for r in aimedList key=r.id
           column contextPreview=true press=open(path("chat", r.id)) role="button" aria-label=r.a11y width="min(100%, 18.75rem)" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="row-preview"

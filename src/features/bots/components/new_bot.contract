@@ -191,9 +191,9 @@ component NewBot
             if found.empty and not waiting
               text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 32px 0" testId="posting-empty"
         row align-items="center" gap=10 padding="0 16px 10px"
-          row flex=1 align-items="center" gap=8 min-height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass"
+          row flex=1 align-items="center" gap=8 min-height=44 padding="0 6px 0 16px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
             image "symbol:search"
-            input value=text input=type placeholder="회사, 공고, 링크로 찾아보세요" aria-label="회사, 공고, 링크로 찾아보세요" flex=1 min-width=0 testId="posting-input"
+            input value=text input=type placeholder="회사, 공고, 링크로 찾아보세요" aria-label="회사, 공고, 링크로 찾아보세요" flex=1 min-width=0 class=b1 border="none" outline="none" background-color="transparent" testId="posting-input"
           button appearance="none" color="push.t1" text-align="left" press=closeSearch aria-label="검색 닫기" testId="posting-close" padding=10 border-radius=999 backgroundMaterial="glass"
             image "symbol:close"
       else
@@ -211,11 +211,11 @@ component NewBot
                     column width=34 height=34 border-radius=17 background-color=s.body
         column padding="28px 16px 12px"
           if picked
-            row align-items="center" gap=8 min-height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="posting-field"
+            row align-items="center" gap=8 min-height=44 padding="0 6px 0 16px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="posting-field"
               image "symbol:search"
               text `${company} · ${title}` flex=1 min-width=0 class=b1 white-space="nowrap" text-overflow="ellipsis"
-              button press=clearPosting disabled=creating aria-label="지우기" testId="posting-clear"
-                image "symbol:close"
+              button press=clearPosting disabled=creating aria-label="지우기" testId="posting-clear" width=32 height=32 display="flex" align-items="center" justify-content="center"
+                image "symbol:close" width=16 height=16 color="push.t3"
           else
             button appearance="none" color="push.t1" text-align="left" press=openSearch testId="posting-field" min-height=44 border-radius=22 backgroundMaterial="glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 16px"
               image "symbol:search"

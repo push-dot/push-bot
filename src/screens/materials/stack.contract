@@ -14,10 +14,11 @@ component MaterialsScreens
     back: action
     open: action
     openInTab: action
+    onSearch: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "materials"
-        MaterialsHome(active=active, open=open)
+        MaterialsHome(active=active, open=open, onSearch=onSearch)
       else if route == "material"
         MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab)
       else if route == "docView"

@@ -43,8 +43,9 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree has "open-file-f3"
   expect tree missing "open-file-f2"
   tap "materials-search-close"
+  clock settle
   expect tree has "tab-doc"
-  expect tree missing "materials-search-close"
+  expect layout "materials-search-close" width == 0
 
 test "more reads only the next page and keeps the first; a failed more keeps the list and can retry"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -365,6 +366,7 @@ test "at the largest text size the search field and cancel stay inside the bar"
   clock data
   clock settle
   type "materials-search" "토스"
+  clock settle
   expect tree has "materials-search-close"
   expect layout "materials-search-field" left >= layout "materials-search-bar" left
   expect layout "materials-search-field" right <= layout "materials-search-close" left
