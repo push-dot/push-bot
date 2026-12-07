@@ -8,6 +8,7 @@ test "the home lists the Push Bot hero and company rows, and a row opens its cha
   expect tree has "chat-profile"
   expect tree has "chat-profile-image"
   expect text "bot-b1" == "토스30분 전서류 마감이 내일이에요"
+  expect layout "bot-b1" height == 76 within 0.5
   expect tree has "bot-b2"
   tap "bot-b1"
   clock settle
@@ -22,6 +23,26 @@ test "a failed list shows the error and a retry"
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}]}
   clock data
   expect tree has "hero"
+  expect tree missing "home-error"
+
+test "a tab switch refreshes the Bot list, and a failed refresh keeps it"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": ["토스"], "existing": []}
+  clock data
+  expect tree has "bot-b1"
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": ["당근"], "existing": []}
+  tap "tab-materials"
+  clock settle
+  tap "tab-bots"
+  clock settle
+  expect tree has "bot-b2"
+  expect tree missing "bot-b1"
+  fail source bots
+  tap "tab-materials"
+  clock settle
+  tap "tab-bots"
+  clock settle
+  expect tree has "bot-b2"
   expect tree missing "home-error"
 
 test "the row menu: a company bot gets five actions and the Push Bot two"
@@ -118,9 +139,12 @@ test "search shows bots and message hits, and an empty result says so"
   clock +300
   clock data
   expect tree has "search-empty"
+  expect tree has "search-empty-area"
   tap "search-input-clear"
   clock settle
   expect tree missing "search-input-clear"
+  expect tree has "search-hint"
+  expect tree has "search-hint-area"
   expect tree has "search-input-close"
   tap "search-input-close"
   clock settle
@@ -254,3 +278,14 @@ test "at the largest text size the search field and cancel stay inside the bar"
   expect layout "search-input-bar" left >= layout "root" left
   expect layout "search-input-bar" right <= layout "root" right
   expect layout "search-input-bar" bottom <= layout "root" bottom
+
+test "the home shows fo-mobile's skeleton until the list arrives"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": false, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": []}
+  clock data
+  expect tree has "home-loading"
+  expect layout "loading-row-1" height == 76 within 0.5
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": []}
+  clock data
+  expect tree missing "home-loading"
+  expect tree has "hero"

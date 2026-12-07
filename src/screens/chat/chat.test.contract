@@ -13,6 +13,18 @@ test "a chat opens at its address inside the Bot tab with the greeting and the g
   expect tree has "composer-send"
   expect tree missing "composer-stop"
 
+test "the chat stays blank while its transcript loads, as fo-mobile does"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}} after 500
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null} after 500
+  before data
+  at "/bots/b1"
+  expect tree has "chat-loading"
+  expect tree missing "chat-greeting"
+  expect tree missing "chat-status"
+  clock settle
+  expect tree missing "chat-loading"
+  expect tree has "chat-greeting"
+
 test "a stored transcript draws bubbles, a table, links, sources and a card fallback"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "토스 공고 비교해 줘", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "## 비교\n**토스**가 더 맞아요.\n| 항목 | 토스 |\n| --- | --- |\n| 경력 | **5년** |\n- [공고](/materials/posting/p1) 보기", "seq": 1, "at": "2026-12-03T00:00:01Z"}, {"type": "a2ui", "kind": "choice", "surfaceId": "s1", "messages": [], "seq": 2, "at": "2026-12-03T00:00:02Z"}], "assistant": {"messageId": "a1", "text": "비교", "sources": [{"kind": "file", "id": "f1", "title": "이력서.pdf"}]}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
@@ -487,6 +499,7 @@ test "a run counts its seconds next to the status text"
   tap "composer-send"
   clock data
   expect text "chat-status-text" == "공고 읽는 중"
+  expect layout "chat-status" height == 40 within 0.5
   expect text "chat-status-tail" == "0초"
   clock +3000
   expect text "chat-status-tail" == "3초"
@@ -508,6 +521,7 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock data
   clock +500
   expect text "chat-new-pill-text" == "새 메시지 1개"
+  expect layout "chat-new-pill" height == 40 within 0.5
   expect tree has "chat-lamp-new"
   tap "Push Bot 프로필 보기"
   clock data

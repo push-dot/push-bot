@@ -18,6 +18,8 @@ test "a posting search picks a posting and creates a Bot that opens its chat"
   clock data
   expect layout "posting-input-close" width == 44 within 0.5
   tap "posting-p1"
+  expect layout "posting-clear" width == 44 within 0.5
+  expect layout "posting-clear" height == 44 within 0.5
   expect text "preview-name" == "토스"
   expect text "preview-sub" == "서버 개발자"
   expect enabled "new-create"
@@ -45,6 +47,20 @@ test "a pasted link shows its posting, and a link that is no posting says so"
   expect tree has "link-result"
   tap "link-result"
   expect text "preview-name" == "당근"
+
+test "a link whose posting cannot be read says to try again"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [], "companyNames": [], "existing": []}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": true, "linkStatus": "error", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [], "empty": false}
+  clock data
+  tap "new-bot"
+  clock settle
+  tap "posting-input"
+  type "posting-input" "https://example.com/jobs/1"
+  clock +300
+  clock data
+  expect tree has "link-retry"
+  expect tree missing "link-result"
 
 test "a posting that already has a Bot opens that Bot"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -102,6 +118,20 @@ test "a posting search that fails says so"
   clock data
   expect tree has "posting-error"
   expect tree missing "posting-empty"
+
+test "a posting search with no results says so"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": []}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [], "empty": true}
+  clock data
+  tap "new-bot"
+  clock settle
+  tap "posting-input"
+  type "posting-input" "없는공고"
+  clock +300
+  clock data
+  expect tree has "posting-empty"
+  expect tree missing "posting-error"
 
 test "a Bot that cannot be deleted on the limit screen says so and stays listed"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

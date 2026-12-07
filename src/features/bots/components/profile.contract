@@ -5,6 +5,19 @@ use Chevron from "../../../shared/components/chevron.contract"
 use ProfileData, BotsData, Reply from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
 
+component ProfileSkeletonGroup
+  props
+    w1: number
+    w2: number
+    gap: bool
+  view
+    column margin=(gap ? "12px 20px 0" : "0 20px") background-color="push.bg2" border-radius=20 padding="0 16px"
+      column min-height=56 justify-content="center"
+        text "" width=w1 height=14 border-radius=8 background-color="push.fill2"
+      if w2 > 0
+        column min-height=56 justify-content="center" border-top-width=1 border-top-style="solid" border-top-color="push.line"
+          text "" width=w2 height=14 border-radius=8 background-color="push.fill2"
+
 component BotProfile
   props
     id: string
@@ -61,14 +74,23 @@ component BotProfile
       column id="opener" change=opened display="none"
       scroll flex=1 min-height=0 testId="profile-scroll"
         if p.failed
-          column align-items="center" gap=8 padding="48px 36px" role="alert" testId="profile-error-state"
+          column align-items="center" gap=8 padding="24px 36px" role="alert" testId="profile-error-state"
             text "Bot 정보를 불러오지 못했어요" class=h3 text-align="center"
             text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") color="push.t3" class=b2 text-align="center"
-            button press=reload testId="profile-retry"
+            button press=reload testId="profile-retry" margin-top=12
               text "다시 시도"
         else if not p.loaded
-          column align-items="center" padding="48px 32px" testId="profile-loading"
-            progress aria-label="Bot 프로필을 불러오는 중이에요"
+          column role="progressbar" aria-label="Bot 프로필을 불러오는 중이에요" testId="profile-loading"
+            column align-items="center" gap=4 padding="4px 28px 20px"
+              column margin-bottom=10
+                text "" width=104 height=104 border-radius=36 background-color="push.fill2"
+              text "" width=120 height=22 border-radius=8 background-color="push.fill2"
+              column margin-top=6
+                text "" width=180 height=14 border-radius=8 background-color="push.fill2"
+            ProfileSkeletonGroup(w1=60, w2=80, gap=false)
+            ProfileSkeletonGroup(w1=60, w2=0, gap=true)
+            ProfileSkeletonGroup(w1=40, w2=60, gap=true)
+            ProfileSkeletonGroup(w1=80, w2=0, gap=true)
         else
           column align-items="center" gap=4 padding="4px 28px 20px"
             column margin-bottom=6
