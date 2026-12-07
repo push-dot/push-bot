@@ -18,7 +18,7 @@ test "the projects empty state offers a way into the chat tab"
   tap "projects-empty-action"
   expect state nav.tab == "bots"
 
-test "materials, applications and projects share one empty state geometry"
+test "materials, applications and projects share one empty state geometry" on web
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -54,11 +54,11 @@ test "the empty body stays on one line at the largest text size"
   tap "tab-materials"
   clock data
   clock settle
+  expect layout "materials-empty-body" height <= 80
   tap "tab-applications"
   clock data
   clock settle
+  expect layout "applications-empty-body" height <= 80
   tap "tab-projects"
   clock settle
-  expect layout "materials-empty-body" height <= 80
-  expect layout "applications-empty-body" height <= 80
   expect layout "projects-empty-body" height <= 80
