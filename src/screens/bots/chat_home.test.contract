@@ -144,6 +144,18 @@ test "typing in search hides the header and the tabs until the search closes"
   expect tree has "chat-profile"
   expect layout "tabs" height >= 40
 
+test "tapping the search input focuses it and opens search"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": []}
+  answer source botSearch with {"loaded": true, "failed": false, "botTitle": "", "messageTitle": "", "bots": [], "messages": [], "empty": true}
+  clock data
+  tap "search-input"
+  clock settle
+  expect focused "search-input"
+  expect tree has "search-input-close"
+  expect tree missing "chat-profile"
+  expect layout "tabs" height == 0
+
 test "deleting a Bot from its profile removes its home row, through the real data layer"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/notifications" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
