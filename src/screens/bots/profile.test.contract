@@ -151,3 +151,15 @@ test "the color sheet says when the Bot could not be read, and a retry shows the
   clock settle
   expect tree missing "color-error"
   expect tree has "swatch-sky"
+
+test "the profile shows fo-mobile's skeleton until the Bot arrives"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": []}
+  answer source botProfile with {"loaded": false, "failed": false, "id": "", "name": "", "sub": "", "push": false, "hasPosting": false, "postingId": "", "appUrl": "", "webUrl": "", "muted": false, "revision": 0, "colorName": "", "body": "", "foldDark": "", "foldLight": "", "groups": [], "sites": [], "swatches": [], "companies": []}
+  at "/bots/b1/profile"
+  clock data
+  expect tree has "profile-loading"
+  answer source botProfile with {"loaded": true, "failed": false, "id": "b1", "name": "토스", "sub": "서버 개발자", "push": false, "hasPosting": true, "postingId": "p1", "appUrl": "push://postings/p1", "webUrl": "https://example.test/postings/p1", "muted": false, "revision": 3, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [{"key": "notify", "rows": [{"id": "notify", "label": "알림", "value": ""}]}], "sites": [], "swatches": [], "companies": []}
+  clock data
+  expect tree missing "profile-loading"
+  expect text "profile-name" == "토스"
