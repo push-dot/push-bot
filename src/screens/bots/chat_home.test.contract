@@ -284,6 +284,7 @@ test "the home shows fo-mobile's skeleton until the list arrives"
   answer source bots with {"loaded": false, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": []}
   clock data
   expect tree has "home-loading"
+  expect layout "loading-row-1" height == 76 within 0.5
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": []}
   clock data
   expect tree missing "home-loading"

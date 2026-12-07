@@ -54,8 +54,9 @@ component LoadingRow
   props
     name: number
     line: number
+    index: number
   view
-    row align-items="center" gap=14 padding="10px 20px" min-height=56
+    row align-items="center" gap=14 padding="10px 20px" min-height=56 testId=`loading-row-${index}`
       text "" width=52 height=52 border-radius=18 background-color="push.fill2"
       column flex=1 gap=8
         text "" width=name height=14 border-radius=8 background-color="push.fill2"
@@ -191,12 +192,12 @@ component ChatHome
                 text "" width=96 height=96 border-radius=34 background-color="push.fill2"
                 column margin-top=6
                   text "" width=72 height=16 border-radius=8 background-color="push.fill2"
-              LoadingRow(name=96, line=210)
-              LoadingRow(name=120, line=180)
-              LoadingRow(name=80, line=230)
-              LoadingRow(name=110, line=160)
-              LoadingRow(name=90, line=200)
-              LoadingRow(name=130, line=0)
+              LoadingRow(name=96, line=210, index=1)
+              LoadingRow(name=120, line=180, index=2)
+              LoadingRow(name=80, line=230, index=3)
+              LoadingRow(name=110, line=160, index=4)
+              LoadingRow(name=90, line=200, index=5)
+              LoadingRow(name=130, line=0, index=6)
           else
             if data.hasPush
               link appearance="none" color="push.t1" text-align="left" href=path("chat", data.push.id) contextmenu=aim(data.push.id) contextPopover="menu" aria-label=(data.push.unreadDot ? "Push Bot 대화 열기, 새 활동 있음" : "Push Bot 대화 열기") testId="hero" display="flex" flex-direction="column" align-items="center" padding="2px 32px 14px"
