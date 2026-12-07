@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use crate::walk::files_under;
 
 const GLASS: &str = "backgroundMaterial=\"glass\"";
+const GLASS_STYLE: &str = "buttonStyle=\"glass\"";
 
 fn tokens(line: &str) -> Vec<&str> {
     let mut found = Vec::new();
@@ -43,13 +44,59 @@ fn paint_of(token: &str, interactive: bool) -> Option<&str> {
     painted.then_some(name)
 }
 
+fn control_paint_of(token: &str) -> Option<&str> {
+    let (name, value) = token.split_once('=').unwrap_or((token, ""));
+    let blocked = name == "color"
+        || name == "-exact-tint-color"
+        || name == "overflow"
+        || name == "transform"
+        || name == "scale"
+        || name == "-exact-press-scale"
+        || name == "transition"
+            && (value.contains("transform")
+                || value.contains("scale")
+                || value.contains("background")
+                || value.contains("filter"));
+    blocked.then_some(name)
+}
+
+fn label_paint_of(token: &str) -> Option<&str> {
+    let (name, value) = token.split_once('=').unwrap_or((token, ""));
+    let blocked = name == "color"
+        || name == "-exact-tint-color"
+        || (name == "stroke" || name == "fill") && value != "\"none\"";
+    blocked.then_some(name)
+}
+
+fn covers(all: &[&str]) -> bool {
+    all.contains(&"width=\"100%\"") && all.contains(&"height=\"100%\"")
+        || all.contains(&"inset=0")
+        || all.contains(&"inset=\"0\"")
+}
+
+fn overlay_of<'a>(all: &[&'a str]) -> Option<&'a str> {
+    all.iter().copied().find(|t| {
+        let (name, value) = t.split_once('=').unwrap_or((t, ""));
+        name == "background-color" && value != "\"transparent\"" && value != "\"none\""
+    })
+}
+
+fn indent_of(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+fn is_glass_control(all: &[&str]) -> bool {
+    matches!(all.first().copied(), Some("button" | "link"))
+        && (all.contains(&GLASS) || all.contains(&GLASS_STYLE))
+}
+
 pub fn painted_glass(source: &str, file: &str) -> Vec<String> {
     source
         .split('\n')
         .enumerate()
         .filter_map(|(i, line)| {
             let all = tokens(line);
-            if !all.contains(&GLASS) {
+            if !all.contains(&GLASS) && !all.contains(&GLASS_STYLE) {
                 return None;
             }
             let interactive = matches!(all.first().copied(), Some("button" | "link"));
@@ -65,6 +112,96 @@ pub fn painted_glass(source: &str, file: &str) -> Vec<String> {
         .collect()
 }
 
+pub fn glass_controls(source: &str, file: &str) -> Vec<String> {
+    let lines: Vec<&str> = source.split('\n').collect();
+    let mut found = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let all = tokens(line);
+        if !is_glass_control(&all) {
+            continue;
+        }
+        let mut names: Vec<String> = all
+            .iter()
+            .filter_map(|t| control_paint_of(t))
+            .map(str::to_string)
+            .collect();
+        let base = indent_of(line);
+        for child in lines.iter().skip(i + 1) {
+            if child.trim().is_empty() {
+                continue;
+            }
+            if indent_of(child) <= base {
+                break;
+            }
+            let nested = tokens(child);
+            names.extend(
+                nested
+                    .iter()
+                    .filter_map(|t| label_paint_of(t))
+                    .map(str::to_string),
+            );
+            if covers(&nested) {
+                names.extend(overlay_of(&nested).map(str::to_string));
+            }
+        }
+        let mut floor = base;
+        for previous in lines[..i].iter().rev() {
+            if previous.trim().is_empty() {
+                continue;
+            }
+            let above = indent_of(previous);
+            if above < floor {
+                floor = above;
+                if tokens(previous).contains(&"overflow=\"hidden\"") {
+                    names.push("overflow=\"hidden\" ancestor".to_string());
+                }
+            }
+        }
+        if !names.is_empty() {
+            found.push(format!(
+                "{file}:{}: glass button with {} (owner rule: a glass button keeps the default material and its whole surface stays free to expand)",
+                i + 1,
+                names.join(", ")
+            ));
+        }
+    }
+    found
+}
+
+pub fn search_morph(dock: &str, field: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let close = dock
+        .split('\n')
+        .find(|line| line.contains("testId=`${testId}-close`"));
+    match close {
+        Some(line) => {
+            for keep in [
+                "-exact-layout-transition=",
+                "width=(open ? 44 : 0)",
+                "backgroundMaterial=\"glass\"",
+                "aria-label=",
+            ] {
+                if !line.contains(keep) {
+                    found.push(format!("search_dock close button must keep {keep}"));
+                }
+            }
+            if line.contains("overflow=") || line.contains("color=") {
+                found.push("search_dock close button must not clip or tint its glass".to_string());
+            }
+        }
+        None => found.push("search_dock has no `${testId}-close` button".to_string()),
+    }
+    match field
+        .split('\n')
+        .find(|line| line.contains("testId=`${testId}-field`"))
+    {
+        Some(line) if line.contains("-exact-layout-transition=") => {}
+        Some(_) => found.push("search field row must keep -exact-layout-transition".to_string()),
+        None => found.push("search_field has no `${testId}-field` row".to_string()),
+    }
+    found
+}
+
 pub fn run(root: &Path) -> ExitCode {
     let skip = |path: &Path| {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -74,7 +211,7 @@ pub fn run(root: &Path) -> ExitCode {
             || path == root.join("target")
     };
     let keep = |name: &str| name.ends_with(".contract") && !name.ends_with(".test.contract");
-    let found: Vec<String> = files_under(root, &skip, &keep)
+    let mut found: Vec<String> = files_under(root, &skip, &keep)
         .iter()
         .flat_map(|path| {
             let rel = path
@@ -82,9 +219,18 @@ pub fn run(root: &Path) -> ExitCode {
                 .unwrap_or(path)
                 .to_string_lossy()
                 .into_owned();
-            painted_glass(&fs::read_to_string(path).unwrap_or_default(), &rel)
+            let source = fs::read_to_string(path).unwrap_or_default();
+            let mut issues = painted_glass(&source, &rel);
+            issues.extend(glass_controls(&source, &rel));
+            issues
         })
         .collect();
+    found.extend(search_morph(
+        &fs::read_to_string(root.join("src/shared/components/search_dock.contract"))
+            .unwrap_or_default(),
+        &fs::read_to_string(root.join("src/shared/components/search_field.contract"))
+            .unwrap_or_default(),
+    ));
     for line in &found {
         eprintln!("{line}");
     }
@@ -97,10 +243,14 @@ pub fn run(root: &Path) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::painted_glass;
+    use super::{glass_controls, painted_glass, search_morph};
 
     fn names(line: &str) -> usize {
         painted_glass(line, "f").len()
+    }
+
+    fn controls(source: &str) -> usize {
+        glass_controls(source, "f").len()
     }
 
     #[test]
@@ -181,5 +331,82 @@ mod tests {
         );
         assert_eq!(got.len(), 1);
         assert!(got[0].starts_with("p.contract:2: glass with border, outline"));
+    }
+
+    #[test]
+    fn colored_glass_buttons_fail() {
+        assert_eq!(
+            controls("button buttonStyle=\"glass\" color=\"push.t1\""),
+            1
+        );
+        assert_eq!(
+            controls("button press=go backgroundMaterial=\"glass\" -exact-tint-color=\"x\""),
+            1
+        );
+        assert_eq!(
+            controls("button buttonStyle=\"glass\" transition=\"transform 200ms\""),
+            1
+        );
+        assert_eq!(
+            controls("button buttonStyle=\"glass\" transform=\"scale(1.1)\""),
+            1
+        );
+    }
+
+    #[test]
+    fn a_glass_button_keeps_its_whole_surface_free() {
+        assert_eq!(
+            controls("button buttonStyle=\"glass\" overflow=\"hidden\""),
+            1
+        );
+        assert_eq!(
+            controls("row overflow=\"hidden\"\n  button buttonStyle=\"glass\" press=go"),
+            1
+        );
+    }
+
+    #[test]
+    fn labels_and_icons_inside_a_glass_button_carry_no_color() {
+        assert_eq!(
+            controls("button buttonStyle=\"glass\"\n  text \"초대\" color=\"push.t1\""),
+            1
+        );
+        assert_eq!(
+            controls("button backgroundMaterial=\"glass\"\n  svg\n    path d=\"M0 0\" fill=\"none\" stroke=\"push.t1\""),
+            1
+        );
+    }
+
+    #[test]
+    fn an_opaque_layer_over_the_glass_fails() {
+        assert_eq!(
+            controls("button buttonStyle=\"glass\"\n  column width=\"100%\" height=\"100%\" background-color=\"push.acSoft\""),
+            1
+        );
+        assert_eq!(
+            controls("button buttonStyle=\"glass\"\n  column width=32 height=32 background-color=\"#fff\""),
+            0
+        );
+    }
+
+    #[test]
+    fn the_search_morph_keeps_its_transition_and_width() {
+        assert_eq!(controls("button backgroundMaterial=\"glass\" width=(open ? 44 : 0) -exact-layout-transition=\"350ms ease-out\" transition=\"opacity 350ms ease-out\""), 0);
+        let dock = "button backgroundMaterial=\"glass\" width=(open ? 44 : 0) -exact-layout-transition=\"x\" aria-label=\"검색 닫기\" testId=`${testId}-close`";
+        let field = "row backgroundMaterial=\"glass\" testId=`${testId}-field` -exact-layout-transition=\"x\"";
+        assert!(search_morph(dock, field).is_empty());
+        let no_transition = dock.replace(" -exact-layout-transition=\"x\"", "");
+        assert_eq!(search_morph(&no_transition, field).len(), 1);
+        let no_width = dock.replace("width=(open ? 44 : 0)", "width=0");
+        assert_eq!(search_morph(&no_width, field).len(), 1);
+        let clipped = dock.replace("backgroundMaterial=\"glass\"", "overflow=\"hidden\"");
+        assert!(!search_morph(&clipped, field).is_empty());
+        let no_field_transition = field.replace(" -exact-layout-transition=\"x\"", "");
+        assert_eq!(search_morph(dock, &no_field_transition).len(), 1);
+    }
+
+    #[test]
+    fn plain_glass_surfaces_keep_their_own_colors() {
+        assert_eq!(controls("row backgroundMaterial=\"glass\" color=\"push.t3\"\n  text \"x\" color=\"push.t3\""), 0);
     }
 }
