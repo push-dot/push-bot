@@ -109,7 +109,7 @@ pub fn add_label(action: AddAction) -> &'static str {
 
 fn empty_of(tab: MaterialTab) -> (&'static str, &'static str, AddAction) {
     match tab {
-        MaterialTab::All => ("아직 자료가 없어요", "서류, 링크, 북마크한 공고가 여기 모여요.", AddAction::Upload),
+        MaterialTab::All => ("아직 자료가 없어요", "서류, 링크, 북마크가 여기 모여요.", AddAction::Upload),
         MaterialTab::Section(MaterialSection::Doc) => ("아직 서류가 없어요", "올린 서류는 모든 Bot이 함께 써요.", AddAction::Upload),
         MaterialTab::Section(MaterialSection::Bookmark) => ("북마크한 공고가 없어요", "공고를 북마크하면 여기 모여요.", AddAction::Browse),
         MaterialTab::Section(MaterialSection::Link) => ("저장한 링크가 없어요", "링크는 Bot이 서류를 고칠 때 참고해요.", AddAction::Link),

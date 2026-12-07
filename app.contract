@@ -192,7 +192,7 @@ component PushBot
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsProjects(e.name)
-                    ProjectsScreens(route=e.name)
+                    ProjectsScreens(route=e.name, goChat=pick("bots"))
                   else if ownsMaterials(e.name)
                     MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching)
                   else if ownsApplications(e.name)

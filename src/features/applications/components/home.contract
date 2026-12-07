@@ -81,7 +81,7 @@ component ApplicationsHome
                 column width="60%" height=16 background-color="push.fill" class=radiusXs
                 column width="40%" height=12 background-color="push.fill" class=radiusXs
       else if view.rows.length == 0
-        EmptyState(areaId="applications-empty-area", testId="applications-empty", title="아직 지원한 공고가 없어요", body="", actionLabel="채용공고 보기", actionTestId="applications-jobs", act=browseJobs)
+        EmptyState(areaId="applications-empty-area", testId="applications-empty", title="아직 지원한 공고가 없어요", body="지원하면 진행 상황이 여기 보여요.", actionLabel="채용공고 보기", actionTestId="applications-jobs", act=browseJobs)
       else
         list id="applications" testId="applications" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=80 refresh=reload refreshing=refreshing reachend=loadMore
           row justify-content="space-between" align-items="baseline" padding="16px 20px 4px"
