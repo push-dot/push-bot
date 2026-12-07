@@ -18,6 +18,8 @@ test "a posting search picks a posting and creates a Bot that opens its chat"
   clock data
   expect layout "posting-input-close" width == 44 within 0.5
   tap "posting-p1"
+  expect layout "posting-clear" width == 44 within 0.5
+  expect layout "posting-clear" height == 44 within 0.5
   expect text "preview-name" == "토스"
   expect text "preview-sub" == "서버 개발자"
   expect enabled "new-create"

@@ -210,11 +210,13 @@ component NewBot
                       column width=34 height=34 border-radius=17 background-color=s.body
         column padding=(searching ? "0 16px 10px" : "28px 16px 12px")
           if picked
-            row align-items="center" gap=8 min-height=44 padding="0 6px 0 16px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="posting-field"
-              image "symbol:search"
+            row align-items="center" gap=8 min-height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="posting-field"
+              image "symbol:search" width=20 height=20 color="push.t3"
               text `${company} · ${title}` flex=1 min-width=0 class=b1 white-space="nowrap" text-overflow="ellipsis"
-              button press=clearPosting disabled=creating aria-label="지우기" testId="posting-clear" width=32 height=32 display="flex" align-items="center" justify-content="center"
-                image "symbol:close" width=16 height=16 color="push.t3"
+              if not creating
+                button press=clearPosting aria-label="지우기" testId="posting-clear" width=44 height=44 margin-right=-14 display="flex" align-items="center" justify-content="center"
+                  column width=20 height=20 border-radius=10 background-color="push.fill2" display="flex" align-items="center" justify-content="center"
+                    image "symbol:close" width=12 height=12 color="push.t2"
           else
             SearchRow(value=text, input=type, focus=openSearch, open=searching, placeholder="회사, 공고, 링크로 찾아보세요", label="회사, 공고, 링크로 찾아보세요", testId="posting-input", clear=clearText, cancel=closeSearch)
         if not searching
