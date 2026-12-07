@@ -1,4 +1,5 @@
-use h2, h3, b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../../theme/tokens.contract"
+use h3, b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../../theme/tokens.contract"
+use SheetHeader from "../../../shared/components/sheet_header.contract"
 use Chip, Chips, QsItem, QsDoc, QuickView, Done, CopiedLink from "./shapes.contract"
 
 
@@ -167,10 +168,8 @@ component QuickStartSheet
         failedStart = false
   resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column flex-grow=(all ? 1 : 0) flex-shrink=1 min-height=0 padding="24px 16px 16px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "16px") gap=12 background-color="push.bg" color="push.t1" testId=(all ? "quick-all" : "quick-sheet")
-      row justify-content="flex-end"
-        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-          image "symbol:close"
+    column flex-grow=(all ? 1 : 0) flex-shrink=1 min-height=0 padding="0 16px 4px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "4px") gap=12 background-color="push.bg" color="push.t1" testId=(all ? "quick-all" : "quick-sheet")
+      SheetHeader(title=q.title, titleId="qs-title", closeId="sheet-close", page=all, close=back)
       if not ready
         text (failed(q) ? "불러오지 못했어요." : "불러오는 중이에요") class=b2 color="push.t3" text-align="center" padding="24px 0 8px" testId="qs-loading"
         if failed(q)
@@ -179,10 +178,8 @@ component QuickStartSheet
       else
         scroll flex-grow=(all ? 1 : 0) max-height=(all ? "none" : "60vh") min-height=0 testId="qs-body"
           column gap=12 padding="0 0 16px"
-            column gap=4
-              text q.title role="heading" aria-level=2 class=h2 testId="qs-title"
-              if q.description != ""
-                text q.description class=b2 color="push.t3"
+            if q.description != ""
+              text q.description class=b2 color="push.t3"
             if q.layout == "link"
               input value=url input=editUrl placeholder="https://" aria-label="공고 링크" inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=16 background-color="push.bg2"
               if clip.url != "" and url != clip.url

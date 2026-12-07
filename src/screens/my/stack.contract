@@ -4,7 +4,6 @@ use TermsDocument from "../../features/terms/index.contract"
 fn ownsMy(route: string): bool = ["my", "profileSection", "plan", "usage", "memory", "settings", "inviteLink", "deleteAccount", "terms"].includes(route)
 fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
 fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
-fn myGrabber(route: string): string = isMySheet(route) ? "visible" : "auto"
 
 component MyScreens
   props

@@ -7,14 +7,31 @@ component SheetHeader
     closeId: string
     page: bool
     close: action
-    inset: string
   view
-    // exact-accept lower-list-beside-fixed
-    row align-items="center" gap=8 min-height=44 padding=inset
-      if page
-        button press=close aria-label="닫기" testId=closeId width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-          image "symbol:close"
-      else
+    column padding-top=17
+      // exact-accept lower-list-beside-fixed
+      row align-items="center" gap=8 min-height=52 testId=`${titleId}-bar`
+        if page
+          button press=close aria-label="닫기" testId=closeId width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
+            image "symbol:close"
+        else
+          column width=44 height=44
+        text title role="heading" aria-level=2 class=h3 flex=1 text-align="center" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=titleId
         column width=44 height=44
-      text title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId=titleId
-      column width=44 height=44
+
+component Sheet
+  props
+    title: string
+    titleId: string
+    closeId: string
+    page: bool
+    close: action
+    testId: string
+    bodyId: string
+  slot
+  view
+    column display="flex" flex-direction="column" flex-grow=(page ? 1 : 0) flex-shrink=1 min-height=0 padding="0 16px 4px" background-color="push.bg" color="push.t1" testId=testId
+      SheetHeader(title=title, titleId=titleId, closeId=closeId, page=page, close=close)
+      scroll flex-grow=(page ? 1 : 0) min-height=0 testId=bodyId
+        column display="flex" flex-direction="column" gap=12 padding-top=8
+          children

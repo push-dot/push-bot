@@ -8,9 +8,9 @@ component ConsentView
     decline: action
     readMore: action
   view
-    column background-color="push.bg" color="push.t1" testId="consent-sheet"
+    column background-color="push.bg" color="push.t1" padding="17px 16px 4px" testId="consent-sheet"
       scroll max-height="60vh"
-        column padding="32px 20px 12px" gap=12
+        column padding="0 0 12px" gap=12
           text "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?" role="heading" aria-level=2 class=h2 testId="consent-title"
           text "Bot은 외부 AI 회사의 서버에서 일해요. 동의하면 아래 정보가 미국에 있는 업체로 전해져요." class=b2 color="push.t2" testId="consent-body"
           text "보내는 정보" class=h3 margin-top=8
@@ -25,7 +25,7 @@ component ConsentView
           text "Bot을 쓸 수 없어요. 다른 기능은 그대로 쓸 수 있어요. 동의한 뒤에도 마이 › 설정에서 언제든 끌 수 있어요." class=b2 color="push.t2" testId="consent-decline-note"
           button press=readMore aria-label="자세히 보기" testId="consent-detail" align-self="flex-start" padding="4px 0"
             text "자세히 보기" class=c1 font-weight=600 text-decoration-line="underline"
-      column padding="8px 20px 20px" gap=8
+      column padding="8px 0 0" gap=8
         if failed
           text "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요." class=c1 color="push.red" role="alert" testId="consent-error"
         button press=agree disabled=busy padding="14px 0" border-radius=999 background-color="push.ac" testId="consent-agree"

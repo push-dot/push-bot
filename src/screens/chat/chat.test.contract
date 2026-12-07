@@ -600,6 +600,10 @@ test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a past
   clock settle
   expect tree has "pick-sheet"
   expect tree has "pick-s4"
+  expect layout "pick-sheet" left == layout "root" left within 0.5
+  expect layout "pick-sheet" right == layout "root" right within 0.5
+  expect layout "pick-sheet" bottom <= layout "root" bottom
+  expect layout "pick-title-bar" height == 52 within 0.5
 
 test "a refused answer opens the card again with fo-mobile's error text and the card answers again"
   at "/bots/b1"

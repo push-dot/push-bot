@@ -50,10 +50,10 @@ component ReviewSheet
     back: action
   resource page = chatReview(botId) as shape ReviewPage else empty()
   view
-    column flex=1 min-height=0 padding-top=16 background-color="push.iosSheetFill" color="push.t1" testId="review-sheet"
-      SheetHeader(title=page.title, titleId="review-title", closeId="review-close", page=true, close=back, inset="0 16px 8px")
+    column flex=1 min-height=0 padding="0 16px 4px" background-color="push.iosSheetFill" color="push.t1" testId="review-sheet"
+      SheetHeader(title=page.title, titleId="review-title", closeId="review-close", page=true, close=back)
       scroll flex=1 min-height=0
-        column margin="4px 16px 0" padding="20px 18px 60px" gap=4 border-radius=14 background-color="push.card" testId="review-card"
+        column margin="4px 0 0" padding="20px 18px 60px" gap=4 border-radius=14 background-color="push.card" testId="review-card"
           for r in page.rows key=r.key
             if r.sign == ""
               ReviewPlain(r=r)

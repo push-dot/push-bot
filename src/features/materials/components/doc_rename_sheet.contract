@@ -49,8 +49,8 @@ component DocRenameSheet
       back()
   resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column flex=1 min-height=0 padding="16px 16px 16px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "16px") gap=12 background-color="push.bg" color="push.t1" testId="doc-rename-sheet"
-      SheetHeader(title="서류 이름 바꾸기", titleId="doc-rename-title", closeId="doc-rename-close", page=false, close=back, inset="0")
+    column flex=1 min-height=0 padding="0 16px 4px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "4px") gap=12 background-color="push.bg" color="push.t1" testId="doc-rename-sheet"
+      SheetHeader(title="서류 이름 바꾸기", titleId="doc-rename-title", closeId="doc-rename-close", page=false, close=back)
       if loaded
         column gap=8 padding="0 4px"
           text "서류 목록과 지원할 때 이 이름으로 보여요." class=b2 color="push.t2"
