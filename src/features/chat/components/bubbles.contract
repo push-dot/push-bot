@@ -177,7 +177,7 @@ component QueuedBubble
   view
     row justify-content="flex-end" testId=`row-${row.id}`
       row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" box-sizing="border-box" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
-        image "symbol:history" color="push.t2" aria-hidden=true font-size="0.875rem"
+        image "symbol:timer" color="push.t2" aria-hidden=true font-size="1rem"
         text drawn(row) font-size="0.875rem" line-height="1.25rem" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
 
 component ProfileUndo

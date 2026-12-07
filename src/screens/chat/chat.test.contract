@@ -487,6 +487,7 @@ test "a run counts its seconds next to the status text"
   tap "composer-send"
   clock data
   expect text "chat-status-text" == "공고 읽는 중"
+  expect layout "chat-status" height == 40 within 0.5
   expect text "chat-status-tail" == "0초"
   clock +3000
   expect text "chat-status-tail" == "3초"
@@ -508,6 +509,7 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock data
   clock +500
   expect text "chat-new-pill-text" == "새 메시지 1개"
+  expect layout "chat-new-pill" height == 40 within 0.5
   expect tree has "chat-lamp-new"
   tap "Push Bot 프로필 보기"
   clock data

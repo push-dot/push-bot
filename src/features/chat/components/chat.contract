@@ -426,8 +426,7 @@ component ChatScreen
           button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44
             text "다시 시도" font-size="min(1.0625rem, 17px)" font-weight=700
       else if not loaded
-        column flex=1 align-items="center" justify-content="center" testId="chat-loading"
-          progress aria-label="대화를 불러오는 중이에요"
+        column flex=1 testId="chat-loading"
       else if rows.length == 0 and not working
         scroll flex=1 min-height=0 padding="16px 20px" testId="chat-empty"
           row justify-content="flex-start"
@@ -444,7 +443,7 @@ component ChatScreen
                 image "symbol:download" font-size=18
                 text `새 메시지 ${unseen}개` font-size="0.875rem" line-height="1.125rem" font-weight=600 testId="chat-new-pill-text"
       if working or view.awaiting
-        row align-items="center" gap=10 min-height=40 padding="0 20px" role="status" aria-live="polite" testId="chat-status"
+        row align-items="center" gap=10 min-height=40 padding="0 12px" role="status" aria-live="polite" testId="chat-status"
           BlinkingMascot(size=24, state=(stopping ? "idle" : faceMascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
           row flex=1 min-width=0 align-items="baseline" gap=8
             text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId="chat-status-text"
