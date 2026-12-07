@@ -1,8 +1,27 @@
-use b1 from "../../theme/tokens.contract"
 use SearchField from "./search_field.contract"
 
 shape DockViewport
   keyboardHeight: number
+
+component SearchRow
+  props
+    value: string
+    input: action
+    focus: action
+    open: bool
+    placeholder: string
+    label: string
+    testId: string
+    clear: action
+    cancel: action
+  action dismiss
+    blur(testId)
+    cancel()
+  view
+    row width="100%" min-width=0 align-items="center" gap=8 testId=`${testId}-bar`
+      SearchField(value=value, input=input, focus=focus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)
+      button appearance="none" press=dismiss aria-label="검색 닫기" testId=`${testId}-close` flex-shrink=0 min-width=0 width=(open ? 44 : 0) height=44 box-sizing="border-box" padding=0 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" border-radius=22 opacity=(open ? 1 : 0) inert=(not open) -exact-layout-transition="350ms ease-out" transition="opacity 350ms ease-out"
+        image "symbol:close" font-size="min(1.375rem, 24px)"
 
 component SearchDock
   props
@@ -16,11 +35,6 @@ component SearchDock
     clear: action
     cancel: action
   resource media = exactViewport() as shape DockViewport else empty()
-  action dismiss
-    blur(testId)
-    cancel()
   view
-    row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "0" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" gap=8 testId=`${testId}-bar` -exact-layout-transition="260ms ease"
-      SearchField(value=value, input=input, focus=focus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)
-      button appearance="none" press=dismiss aria-label="검색 닫기" testId=`${testId}-close` flex-shrink=0 min-width=0 min-height=44 margin-right=1 display="flex" align-items="center" justify-content="center" width=(open ? "auto" : "0px") padding=(open ? "0 12px" : "0") overflow="hidden" opacity=(open ? 1 : 0) inert=(not open) backgroundMaterial="glass" border-radius=22 -exact-layout-transition="260ms ease" transition="opacity 200ms ease"
-        text "취소" class=b1 font-size="min(1rem, 20px)" color="push.acText" white-space="nowrap"
+    row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "0" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" gap=8
+      SearchRow(value=value, input=input, focus=focus, open=open, placeholder=placeholder, label=label, testId=testId, clear=clear, cancel=cancel)

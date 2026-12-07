@@ -10,10 +10,11 @@ test "a posting search picks a posting and creates a Bot that opens its chat"
   expect text "new-title" == "Bot 만들기"
   expect disabled "new-create"
   tap "swatch-sky"
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
+  expect layout "posting-input-close" width == 44 within 0.5
   tap "posting-p1"
   expect text "preview-name" == "토스"
   expect text "preview-sub" == "서버 개발자"
@@ -30,7 +31,7 @@ test "a pasted link shows its posting, and a link that is no posting says so"
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "https://example.com/blog"
   clock +300
   clock data
@@ -50,7 +51,7 @@ test "a posting that already has a Bot opens that Bot"
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "당근"
   clock +300
   clock data
@@ -68,7 +69,7 @@ test "hitting the Bot limit shows the plans, then deleting a Bot makes room"
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
@@ -93,7 +94,7 @@ test "a posting search that fails says so"
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
@@ -110,7 +111,7 @@ test "a Bot that cannot be deleted on the limit screen says so and stays listed"
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
@@ -136,7 +137,7 @@ test "a Bot refused for missing consent opens the consent sheet, and agreeing cr
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
@@ -167,7 +168,7 @@ test "a create that fails after agreeing closes the sheet and shows the retry al
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
@@ -193,7 +194,7 @@ test "a create that hits the Bot limit after agreeing closes the sheet and shows
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
@@ -219,7 +220,7 @@ test "a consent that cannot be saved says so in the sheet, and closing the sheet
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
@@ -245,7 +246,7 @@ test "any other create failure is an alert with 닫기 and 다시 시도, which 
   clock data
   tap "new-bot"
   clock settle
-  tap "posting-field"
+  tap "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
@@ -257,3 +258,22 @@ test "any other create failure is an alert with 닫기 and 다시 시도, which 
   tap "create-error-retry"
   clock data
   expect sent createBot times == 2
+
+test "the posting search opens with a glass X and closing it shrinks the field back"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": []}
+  answer source newSearch with {"loaded": true, "failed": false, "isLink": false, "linkStatus": "idle", "link": {"postingId": "", "company": "", "title": "", "meta": "", "line": "", "host": ""}, "rows": [{"postingId": "p1", "company": "토스", "title": "서버 개발자", "meta": "", "line": "토스 · 서버 개발자", "host": ""}], "empty": false}
+  clock data
+  tap "new-bot"
+  clock settle
+  expect layout "posting-input-close" width == 0
+  tap "posting-input"
+  clock +300
+  expect layout "posting-input-close" width == 44 within 0.5
+  type "posting-input" "토스"
+  clock +300
+  expect layout "posting-input-close" width == 44 within 0.5
+  tap "posting-input-close"
+  clock settle
+  expect layout "posting-input-close" width == 0
+  expect tree has "new-create"

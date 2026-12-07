@@ -34,6 +34,7 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree has "materials-search-field"
   type "materials-search" "토스"
   expect tree has "materials-search-close"
+  expect layout "materials-search-close" width == 44 within 0.5
   expect tree has "materials-search-clear"
   expect tree missing "tab-doc"
   expect tree has "open-file-f2"

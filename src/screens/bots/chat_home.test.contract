@@ -106,6 +106,7 @@ test "search shows bots and message hits, and an empty result says so"
   clock data
   type "search-input" "토스"
   expect tree has "search-input-close"
+  expect layout "search-input-close" width == 44 within 0.5
   expect tree has "search-input-clear"
   expect tree missing "bots-list"
   clock +300
@@ -122,6 +123,8 @@ test "search shows bots and message hits, and an empty result says so"
   expect tree missing "search-input-clear"
   expect tree has "search-input-close"
   tap "search-input-close"
+  clock settle
+  expect layout "search-input-close" width == 0
   expect tree has "hero"
   expect tree has "bots-list"
 
@@ -230,7 +233,7 @@ test "at the largest text size the search field and cancel stay inside the bar"
   answer source botSearch with {"loaded": true, "failed": false, "botTitle": "Bot 1", "messageTitle": "", "bots": [{"row": {"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, "line": "토스"}], "messages": [], "empty": false}
   clock data
   type "search-input" "토스"
-  clock +300
+  clock +400
   clock data
   expect tree has "search-input-close"
   expect layout "search-input-field" left >= layout "search-input-bar" left

@@ -1,5 +1,6 @@
 use h2, h3, b1, b2, c1, c2, button, radiusButtonIos from "../../../theme/tokens.contract"
 use Mascot from "../../../shared/components/mascot.contract"
+use SearchRow from "../../../shared/components/search_dock.contract"
 use BotsData, CreateReply, LimitTitle, LimitTitles, NewSearchData, Reply, SwatchView from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
 
@@ -73,6 +74,9 @@ component NewBot
     searching = true
   action closeSearch
     searching = false
+    text = ""
+    q = ""
+  action clearText
     text = ""
     q = ""
   action pickColor(name: string)
@@ -166,50 +170,45 @@ component NewBot
             text "플랜 업그레이드" class=button color="push.onFill" text-align="center"
           button appearance="none" press=organize min-height=56 background-color="push.fill" class=radiusButtonIos testId="limit-organize"
             text "Bot 삭제하기" class=button color="push.t1" text-align="center"
-      else if searching
-        scroll flex=1 min-height=0 testId="posting-search-results"
-          if q != "" and found.isLink and found.linkStatus == "found"
-            button appearance="none" color="push.t1" text-align="left" press=choose(found.link.postingId, found.link.company, found.link.title) testId="link-result" margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2
-              text found.link.line font-size="1.0625rem" line-height="1.375rem" font-weight=600 letter-spacing=-0.34 line-clamp=2
-              text found.link.meta class=c1 color="push.t3"
-              text found.link.host class=c2 color="push.t3" white-space="nowrap" text-overflow="ellipsis"
-          else if waiting and looksLink
-            column gap=8 padding="14px 20px 6px" testId="link-wait"
-              column width="70%" height=12 border-radius=6 background-color="push.fill"
-              column width="45%" height=12 border-radius=6 background-color="push.fill"
-          else if q != "" and found.isLink and found.linkStatus == "notAPosting"
-            text "공고를 찾지 못한 링크예요.\n채용 공고 링크를 붙여 넣어 주세요." class=b2 text-align="center" padding="40px 32px 28px" testId="link-bad"
-          else if q != "" and found.isLink and found.linkStatus == "error"
-            text "잠시 후 다시 시도해 주세요." class=b2 color="push.t3" text-align="center" padding="40px 32px 28px" testId="link-retry"
-          else if q != "" and not found.isLink
-            if found.failed
-              text keepWords("검색하지 못했어요. 잠시 후 다시 시도해 주세요.") class=b2 color="push.t3" text-align="center" padding="40px 32px 0" role="alert" testId="posting-error"
-            for r in found.rows key=r.postingId
-              button appearance="none" color="push.t1" text-align="left" press=choose(r.postingId, r.company, r.title) testId=`posting-${r.postingId}` margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2
-                text r.line font-size="1.0625rem" line-height="1.375rem" font-weight=600 letter-spacing=-0.34
-                text r.meta class=c1 color="push.t3"
-            if found.empty and not waiting
-              text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 32px 0" testId="posting-empty"
-        row align-items="center" gap=10 padding="0 16px 10px"
-          row flex=1 align-items="center" gap=8 min-height=44 padding="0 6px 0 16px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass"
-            image "symbol:search"
-            input value=text input=type placeholder="회사, 공고, 링크로 찾아보세요" aria-label="회사, 공고, 링크로 찾아보세요" flex=1 min-width=0 class=b1 border="none" outline="none" background-color="transparent" testId="posting-input"
-          button appearance="none" color="push.t1" text-align="left" press=closeSearch aria-label="검색 닫기" testId="posting-close" padding=10 border-radius=999 backgroundMaterial="glass"
-            image "symbol:close"
       else
-        scroll flex=1 min-height=0
-          column min-height="100%" display="flex" flex-direction="column" gap=28 padding-top=4
-            column margin-top="auto" align-items="center" gap=8 padding="2px 24px 0"
-              Mascot(size=120, state=(creating ? "work" : "idle"), body=body, foldDark=foldDark, foldLight=foldLight, unread=false, move=creating, delay=0, eyes="auto")
-              text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) letter-spacing=-0.48 color=(picked ? "push.t1" : "push.t3") text-align="center" width="100%" max-width="20rem" line-clamp=2 testId="preview-name"
-              if picked
-                text title color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 text-align="center" testId="preview-sub"
-            row justify-content="center" column-gap=8 row-gap=4 flex-wrap="wrap" margin-bottom="auto" padding="0 16px" role="radiogroup" aria-label="Bot 색" testId="swatches"
-              for s in swatches key=s.name
-                button appearance="none" role="radio" aria-checked=(color == s.name) aria-label=s.a11y press=pickColor(s.name) testId=`swatch-${s.name}` width=46 height=46 display="flex" align-items="center" justify-content="center"
-                  column width=44 height=44 box-sizing="border-box" border-radius=22 border-width=2 border-style="solid" border-color=(color == s.name ? "push.t1" : "transparent") display="flex" align-items="center" justify-content="center"
-                    column width=34 height=34 border-radius=17 background-color=s.body
-        column padding="28px 16px 12px"
+        if searching
+          scroll flex=1 min-height=0 testId="posting-search-results"
+            if q != "" and found.isLink and found.linkStatus == "found"
+              button appearance="none" color="push.t1" text-align="left" press=choose(found.link.postingId, found.link.company, found.link.title) testId="link-result" margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2
+                text found.link.line font-size="1.0625rem" line-height="1.375rem" font-weight=600 letter-spacing=-0.34 line-clamp=2
+                text found.link.meta class=c1 color="push.t3"
+                text found.link.host class=c2 color="push.t3" white-space="nowrap" text-overflow="ellipsis"
+            else if waiting and looksLink
+              column gap=8 padding="14px 20px 6px" testId="link-wait"
+                column width="70%" height=12 border-radius=6 background-color="push.fill"
+                column width="45%" height=12 border-radius=6 background-color="push.fill"
+            else if q != "" and found.isLink and found.linkStatus == "notAPosting"
+              text "공고를 찾지 못한 링크예요.\n채용 공고 링크를 붙여 넣어 주세요." class=b2 text-align="center" padding="40px 32px 28px" testId="link-bad"
+            else if q != "" and found.isLink and found.linkStatus == "error"
+              text "잠시 후 다시 시도해 주세요." class=b2 color="push.t3" text-align="center" padding="40px 32px 28px" testId="link-retry"
+            else if q != "" and not found.isLink
+              if found.failed
+                text keepWords("검색하지 못했어요. 잠시 후 다시 시도해 주세요.") class=b2 color="push.t3" text-align="center" padding="40px 32px 0" role="alert" testId="posting-error"
+              for r in found.rows key=r.postingId
+                button appearance="none" color="push.t1" text-align="left" press=choose(r.postingId, r.company, r.title) testId=`posting-${r.postingId}` margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2
+                  text r.line font-size="1.0625rem" line-height="1.375rem" font-weight=600 letter-spacing=-0.34
+                  text r.meta class=c1 color="push.t3"
+              if found.empty and not waiting
+                text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 32px 0" testId="posting-empty"
+        else
+          scroll flex=1 min-height=0
+            column min-height="100%" display="flex" flex-direction="column" gap=28 padding-top=4
+              column margin-top="auto" align-items="center" gap=8 padding="2px 24px 0"
+                Mascot(size=120, state=(creating ? "work" : "idle"), body=body, foldDark=foldDark, foldLight=foldLight, unread=false, move=creating, delay=0, eyes="auto")
+                text (picked ? company : "이름") font-size="1.5rem" line-height="2rem" font-weight=(picked ? 800 : 700) letter-spacing=-0.48 color=(picked ? "push.t1" : "push.t3") text-align="center" width="100%" max-width="20rem" line-clamp=2 testId="preview-name"
+                if picked
+                  text title color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 text-align="center" testId="preview-sub"
+              row justify-content="center" column-gap=8 row-gap=4 flex-wrap="wrap" margin-bottom="auto" padding="0 16px" role="radiogroup" aria-label="Bot 색" testId="swatches"
+                for s in swatches key=s.name
+                  button appearance="none" role="radio" aria-checked=(color == s.name) aria-label=s.a11y press=pickColor(s.name) testId=`swatch-${s.name}` width=46 height=46 display="flex" align-items="center" justify-content="center"
+                    column width=44 height=44 box-sizing="border-box" border-radius=22 border-width=2 border-style="solid" border-color=(color == s.name ? "push.t1" : "transparent") display="flex" align-items="center" justify-content="center"
+                      column width=34 height=34 border-radius=17 background-color=s.body
+        column padding=(searching ? "0 16px 10px" : "28px 16px 12px")
           if picked
             row align-items="center" gap=8 min-height=44 padding="0 6px 0 16px" border-radius=22 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="posting-field"
               image "symbol:search"
@@ -217,12 +216,11 @@ component NewBot
               button press=clearPosting disabled=creating aria-label="지우기" testId="posting-clear" width=32 height=32 display="flex" align-items="center" justify-content="center"
                 image "symbol:close" width=16 height=16 color="push.t3"
           else
-            button appearance="none" color="push.t1" text-align="left" press=openSearch testId="posting-field" min-height=44 border-radius=22 backgroundMaterial="glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 16px"
-              image "symbol:search"
-              text "회사, 공고, 링크로 찾아보세요" color="push.t3" class=b1
-        column padding="4px 16px 8px"
-          button press=create disabled=(not picked or creating) min-height=56 background-color=(picked ? "push.ac" : "push.fill2") opacity=(creating ? 0.75 : 1) class=radiusButtonIos testId="new-create"
-            text (creating ? "만드는 중" : "만들기") class=button color=(picked ? "push.onFill" : "push.t3") text-align="center"
+            SearchRow(value=text, input=type, focus=openSearch, open=searching, placeholder="회사, 공고, 링크로 찾아보세요", label="회사, 공고, 링크로 찾아보세요", testId="posting-input", clear=clearText, cancel=closeSearch)
+        if not searching
+          column padding="4px 16px 8px"
+            button press=create disabled=(not picked or creating) min-height=56 background-color=(picked ? "push.ac" : "push.fill2") opacity=(creating ? 0.75 : 1) class=radiusButtonIos testId="new-create"
+              text (creating ? "만드는 중" : "만들기") class=button color=(picked ? "push.onFill" : "push.t3") text-align="center"
       dialog id="create-error" role="alertdialog" aria-label="Bot을 만들지 못했어요"
         text "잠시 후 다시 시도해 주세요." testId="create-error-text"
         button commandfor="create-error" command="close" testId="create-error-close"
