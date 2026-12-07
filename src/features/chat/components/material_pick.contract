@@ -91,8 +91,8 @@ component MaterialPickSheet
         text = text
   resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column flex-shrink=1 min-height=0 padding="16px 16px 16px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "16px") gap=12 background-color="push.bg" color="push.t1" testId="pick-sheet"
-      SheetHeader(title="자료 고르기", titleId="pick-title", closeId="pick-close", page=false, close=back, inset="0")
+    column flex-shrink=1 min-height=0 padding="0 16px 4px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "4px") gap=12 background-color="push.bg" color="push.t1" testId="pick-sheet"
+      SheetHeader(title="자료 고르기", titleId="pick-title", closeId="pick-close", page=false, close=back)
       if pasting
         column padding="0 4px"
           input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label="링크" inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" padding="14px 16px" border-radius=16 background-color="push.bg2"

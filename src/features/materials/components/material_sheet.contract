@@ -1,5 +1,6 @@
 use h3, b2, c1, radiusPill, radiusCard from "../../../theme/tokens.contract"
 use keepWords from "../../../shared/components/text.contract"
+use Sheet from "../../../shared/components/sheet_header.contract"
 
 shape Fact
   label: string
@@ -37,13 +38,11 @@ component MaterialSheet
     if result == "failed"
       openURL(webUrl)
   view
-    column padding="8px 16px 16px" gap=12 color="push.t1" testId="material-sheet"
+    Sheet(title=(detail.found ? detail.title : ""), titleId="material-title", closeId="material-close", page=false, close=back, testId="material-sheet", bodyId="material-body")
       column id="opener" change=opened display="none"
       button id="close" press=back aria-label="닫기" display="none"
         text "닫기"
       if detail.found
-        row min-height=52 align-items="center" justify-content="center" padding="4px 0 8px"
-          text detail.title role="heading" aria-level=2 class=h3 font-weight=600 text-align="center" testId="material-title"
         column display="grid" grid-template-columns="max-content minmax(0, 1fr)" row-gap=8 column-gap=12 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
           for f in detail.facts key=f.label
             text f.label class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 color="push.t3"

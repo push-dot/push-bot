@@ -34,8 +34,8 @@ component LinkAddSheet
       back()
   resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column flex=1 min-height=0 padding="24px 16px 16px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "16px") gap=12 background-color="push.bg" color="push.t1" testId="link-sheet"
-      SheetHeader(title="링크 추가", titleId="link-title", closeId="link-close", page=false, close=back, inset="0")
+    column flex=1 min-height=0 padding="0 16px 4px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "4px") gap=12 background-color="push.bg" color="push.t1" testId="link-sheet"
+      SheetHeader(title="링크 추가", titleId="link-title", closeId="link-close", page=false, close=back)
       input value=url input=edit placeholder="https://" aria-label="링크 주소" autofocus=true inputmode="url" testId="link-url"
       row flex-wrap="wrap" gap=6
         for k in ["job", "github", "portfolio", "blog", "other"] key=k

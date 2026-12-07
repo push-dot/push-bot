@@ -4,7 +4,6 @@ fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", 
 fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
 fn fitsContent(route: string): bool = ["chatConsent", "quickStart", "chatPick", "chatChange"].includes(route)
 fn chatDetent(route: string): string = fitsContent(route) ? "fit-content" : ""
-fn chatGrabber(route: string): string = fitsContent(route) ? "visible" : "auto"
 
 component ChatScreens
   props
