@@ -251,7 +251,7 @@ test "closing the notice banner keeps it closed"
   expect tree missing "notice-banner"
   expect tree has "hero"
 
-test "the Chat header profile button keeps a 44pt touch area and a 1pt inset"
+test "the Chat header profile button keeps a 44pt touch area and a 1pt inset" on web, linux
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "https://example.com/a.png", "photo": true, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": []}
@@ -260,6 +260,17 @@ test "the Chat header profile button keeps a 44pt touch area and a 1pt inset"
   expect layout "chat-profile" height == 44 within 0.5
   expect layout "chat-profile-image" width == 42 within 0.5
   expect layout "chat-profile-image" height == 42 within 0.5
+
+test "the Chat header profile button opens my profile"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "https://example.com/a.png", "photo": true, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": []}
+  clock data
+  tap "chat-profile"
+  clock settle
+  clock data
+  expect text "title-my-profile-edit" == "기본 정보"
+  expect tree has "edit-name"
 
 test "at the largest text size the search field and cancel stay inside the bar"
   prefer root-font-size "53"
