@@ -12,10 +12,13 @@ component EmptyState
     act: action
   view
     EmptyArea(areaId=areaId, testId=testId)
-      column align-items="center" gap=8 padding="0 40px" testId=`${testId}-note`
-        text title class=b1 color="push.t2" text-align="center" testId=`${testId}-title`
-        if body != ""
-          text body class=b2 color="push.t3" text-align="center"
-        if actionLabel != ""
-          button press=act margin-top=12 min-height=44 padding="0 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId=actionTestId
-            text actionLabel class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32 color="push.t1"
+      column align-items="center" padding="0 40px" testId=`${testId}-note`
+        row height="1.5rem" align-items="center" justify-content="center"
+          text title class=b1 color="push.t2" text-align="center" white-space="nowrap" testId=`${testId}-title`
+        row height="1.375rem" align-items="center" justify-content="center" margin-top=8
+          if body != ""
+            text body class=b2 color="push.t3" text-align="center" white-space="nowrap" testId=`${testId}-body`
+        row height="2.75rem" align-items="center" justify-content="center" margin-top=20
+          if actionLabel != ""
+            button press=act min-height=44 padding="0 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId=actionTestId
+              text actionLabel class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32 color="push.t1" white-space="nowrap"
