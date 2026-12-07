@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use super::palette::{color_of, palette_of, Palette};
 use crate::features::bots::constants::{
     BOT_SUFFIX, DAY, FAILED_LINE, HOURS_AGO, LIVE_POLL_MS, MINUTES_AGO, MONTH, NOW, ROW_TIME_DAY_MS, ROW_TIME_HOUR_MS, ROW_TIME_MINUTE_MS, YESTERDAY,
@@ -125,14 +127,22 @@ pub fn mascot_of(activity: &Activity, failed: bool, unread: bool) -> MascotState
     }
 }
 
-fn line_of(bot: &Bot) -> String {
+fn line_of(bot: &Bot) -> &str {
     match &bot.activity {
-        Activity::Waiting { card_title } => card_title.clone(),
-        Activity::Working { label } => label.clone(),
-        Activity::Thinking { label: Some(label) } if !label.is_empty() => label.clone(),
-        Activity::Idle if bot.failed => FAILED_LINE.into(),
-        _ => bot.last_preview.clone(),
+        Activity::Waiting { card_title } => card_title,
+        Activity::Working { label } => label,
+        Activity::Thinking { label: Some(label) } if !label.is_empty() => label,
+        Activity::Idle if bot.failed => FAILED_LINE,
+        _ => &bot.last_preview,
     }
+}
+
+const NUMBER_ROOM: usize = 24;
+
+fn number_line(value: impl std::fmt::Display, suffix: &str) -> String {
+    let mut out = String::with_capacity(NUMBER_ROOM + suffix.len());
+    let _ = write!(out, "{value}{suffix}");
+    out
 }
 
 pub fn row_time(at: &Local, now: &Local) -> String {
@@ -141,19 +151,21 @@ pub fn row_time(at: &Local, now: &Local) -> String {
         return NOW.into();
     }
     if diff < ROW_TIME_HOUR_MS {
-        return format!("{}{MINUTES_AGO}", (diff / ROW_TIME_MINUTE_MS).floor());
+        return number_line((diff / ROW_TIME_MINUTE_MS).floor(), MINUTES_AGO);
     }
     if diff < ROW_TIME_DAY_MS {
-        return format!("{}{HOURS_AGO}", (diff / ROW_TIME_HOUR_MS).floor());
+        return number_line((diff / ROW_TIME_HOUR_MS).floor(), HOURS_AGO);
     }
     if diff < 2.0 * ROW_TIME_DAY_MS {
         return YESTERDAY.into();
     }
+    let mut out = String::with_capacity(3 * NUMBER_ROOM + MONTH.len() + DAY.len() + 7);
     if at.year == now.year {
-        format!("{}{MONTH}{}{DAY}", at.month, at.day)
+        let _ = write!(out, "{}{MONTH}{}{DAY}", at.month, at.day);
     } else {
-        format!("{}. {}. {}.", at.year, at.month, at.day)
+        let _ = write!(out, "{}. {}. {}.", at.year, at.month, at.day);
     }
+    out
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -175,14 +187,30 @@ pub struct BotRow {
 
 fn a11y_of(bot: &Bot, mascot: MascotState, line: &str, time: &str) -> String {
     if bot.kind == BotKind::Push {
-        return format!("{}, {}", bot.name, mascot.label());
+        let label = mascot.label();
+        let mut out = String::with_capacity(bot.name.len() + 2 + label.len());
+        out.push_str(&bot.name);
+        out.push_str(", ");
+        out.push_str(label);
+        return out;
     }
-    let name = format!("{}{BOT_SUFFIX}", bot.name);
-    [name.as_str(), mascot.spoken(), line, time]
-        .into_iter()
-        .filter(|p| !p.is_empty())
-        .collect::<Vec<_>>()
-        .join(", ")
+    let parts = [mascot.spoken(), line, time];
+    let mut capacity = bot.name.len() + BOT_SUFFIX.len();
+    for part in parts {
+        if !part.is_empty() {
+            capacity += 2 + part.len();
+        }
+    }
+    let mut out = String::with_capacity(capacity);
+    out.push_str(&bot.name);
+    out.push_str(BOT_SUFFIX);
+    for part in parts {
+        if !part.is_empty() {
+            out.push_str(", ");
+            out.push_str(part);
+        }
+    }
+    out
 }
 
 pub fn bot_row(bot: &Bot, now: &Local) -> BotRow {
@@ -190,6 +218,8 @@ pub fn bot_row(bot: &Bot, now: &Local) -> BotRow {
     let read_mascot = mascot_of(&bot.activity, bot.failed, false);
     let line = line_of(bot);
     let time = row_time(&bot.last_activity_at, now);
+    let read_a11y = a11y_of(bot, read_mascot, line, &time);
+    let a11y = a11y_of(bot, mascot, line, &time);
     BotRow {
         id: bot.id.clone(),
         name: bot.name.clone(),
@@ -197,9 +227,9 @@ pub fn bot_row(bot: &Bot, now: &Local) -> BotRow {
         mascot,
         unread_dot: mascot == MascotState::Done,
         read_mascot,
-        read_a11y: a11y_of(bot, read_mascot, &line, &time),
-        a11y: a11y_of(bot, mascot, &line, &time),
-        line: keep_hangul_words(&line),
+        read_a11y,
+        a11y,
+        line: keep_hangul_words(line),
         time,
         muted: bot.muted,
         revision: bot.revision,

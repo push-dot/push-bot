@@ -24,14 +24,41 @@ fn joins(a: char, b: char) -> bool {
     is_letter(a) && is_letter(b) && (is_hangul(a) || is_hangul(b)) && !continues(b) && a != ZERO_WIDTH_JOINER
 }
 
-pub fn keep_hangul_words(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() * 2);
+fn joiners_in(text: &str) -> usize {
+    let mut chars = text.chars().peekable();
+    let mut count = 0;
+    while let Some(a) = chars.next() {
+        if chars.peek().is_some_and(|&b| joins(a, b)) {
+            count += 1;
+        }
+    }
+    count
+}
+
+fn push_kept(out: &mut String, text: &str) {
     let mut chars = text.chars().peekable();
     while let Some(a) = chars.next() {
         out.push(a);
         if chars.peek().is_some_and(|&b| joins(a, b)) {
             out.push(WORD_JOINER);
         }
+    }
+}
+
+pub fn keep_hangul_words(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + joiners_in(text) * WORD_JOINER.len_utf8());
+    push_kept(&mut out, text);
+    out
+}
+
+pub fn keep_hangul_joined(parts: &[&str], sep: &str) -> String {
+    let capacity = sep.len() * parts.len().saturating_sub(1) + parts.iter().map(|p| p.len() + joiners_in(p) * WORD_JOINER.len_utf8()).sum::<usize>();
+    let mut out = String::with_capacity(capacity);
+    for (index, part) in parts.iter().enumerate() {
+        if index > 0 {
+            out.push_str(sep);
+        }
+        push_kept(&mut out, part);
     }
     out
 }
@@ -93,6 +120,17 @@ mod tests {
     fn latin_runs_and_spaces_stay_as_they_were() {
         assert_eq!(keep_hangul_words("see https://push.app/x now"), "see https://push.app/x now");
         assert_eq!(keep_hangul_words("Push서비스"), joined(&["Push", "서", "비", "스"]));
+    }
+
+    #[test]
+    fn joined_parts_match_keeping_their_concatenation_with_the_separator() {
+        for (parts, sep) in [
+            (["토스", "서버"].as_slice(), " · "),
+            (["서류 마감이 내일이에요", ""].as_slice(), " · "),
+            (["Push서비스", "채용"].as_slice(), " · "),
+        ] {
+            assert_eq!(keep_hangul_joined(parts, sep), keep_hangul_words(&parts.join(sep)));
+        }
     }
 
     #[test]

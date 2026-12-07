@@ -2,9 +2,10 @@ use crate::features::bots::constants::{
     ALWAYS, CAREER, COLOR, COUNT, DAY, DEADLINE, EN_DASH, LIMIT_BODY_HEAD, LIMIT_BODY_TAIL, LIMIT_TITLE_HEAD, LIMIT_TITLE_TAIL, LIMIT_UNLIMITED_BODY,
     LIMIT_UNLIMITED_TITLE, MONTH, NEWCOMER, PLAN_ORDER, UNLIMITED, YEARS, YEARS_OR_MORE,
 };
+use std::fmt::Write as _;
+
 use crate::shared::api::contract::{BotLimit, LinkPreview, PostingWire};
-use crate::shared::utils::text::is_js_space;
-use crate::shared::utils::text::keep_hangul_words;
+use crate::shared::utils::text::{is_js_space, keep_hangul_joined, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -45,32 +46,58 @@ pub struct LimitCopy {
     pub rows: Vec<LimitRow>,
 }
 
-fn deadline_line(deadline: Option<&Local>) -> String {
-    match deadline {
-        Some(d) => format!("{DEADLINE}{}{MONTH}{}{DAY}", d.month, d.day),
-        None => ALWAYS.into(),
+const NUMBER_ROOM: usize = 24;
+
+fn push_career(out: &mut String, min: f64, max: Option<f64>) {
+    if min == 0.0 && max.is_none_or(|m| m == 0.0) {
+        out.push_str(NEWCOMER);
+        return;
+    }
+    out.push_str(CAREER);
+    let _ = write!(out, "{min}");
+    match max {
+        None => out.push_str(YEARS_OR_MORE),
+        Some(max) if max == min => out.push_str(YEARS),
+        Some(max) => {
+            out.push_str(EN_DASH);
+            let _ = write!(out, "{max}");
+            out.push_str(YEARS);
+        }
     }
 }
 
 pub fn career_line(min: Option<f64>, max: Option<f64>) -> Option<String> {
     let min = min?;
-    if min == 0.0 && max.is_none_or(|m| m == 0.0) {
-        return Some(NEWCOMER.into());
-    }
-    Some(match max {
-        None => format!("{CAREER}{min}{YEARS_OR_MORE}"),
-        Some(max) if max == min => format!("{CAREER}{min}{YEARS}"),
-        Some(max) => format!("{CAREER}{min}{EN_DASH}{max}{YEARS}"),
-    })
+    let mut out = String::with_capacity(CAREER.len() + 2 * NUMBER_ROOM + EN_DASH.len() + YEARS_OR_MORE.len());
+    push_career(&mut out, min, max);
+    Some(out)
 }
 
 pub fn posting_meta(facts: &PostingFacts, with_location: bool) -> String {
-    let mut parts = vec![deadline_line(facts.deadline.as_ref())];
-    parts.extend(career_line(facts.career_min, facts.career_max));
-    if with_location {
-        parts.extend(facts.location.clone().filter(|l| !l.is_empty()));
+    let mut capacity = (DEADLINE.len() + MONTH.len() + DAY.len() + 2 * NUMBER_ROOM).max(ALWAYS.len());
+    if facts.career_min.is_some() {
+        capacity += 4 + CAREER.len() + 2 * NUMBER_ROOM + EN_DASH.len() + YEARS.len();
     }
-    parts.join(" · ")
+    let location = with_location.then_some(facts.location.as_deref()).flatten().filter(|l| !l.is_empty());
+    if let Some(location) = location {
+        capacity += 4 + location.len();
+    }
+    let mut out = String::with_capacity(capacity);
+    match facts.deadline.as_ref() {
+        Some(d) => {
+            let _ = write!(out, "{DEADLINE}{}{MONTH}{}{DAY}", d.month, d.day);
+        }
+        None => out.push_str(ALWAYS),
+    }
+    if let Some(min) = facts.career_min {
+        out.push_str(" · ");
+        push_career(&mut out, min, facts.career_max);
+    }
+    if let Some(location) = location {
+        out.push_str(" · ");
+        out.push_str(location);
+    }
+    out
 }
 
 pub fn as_link(query: &str) -> Option<String> {
@@ -86,7 +113,7 @@ pub fn as_link(query: &str) -> Option<String> {
 }
 
 fn line_of(company: &str, title: &str) -> String {
-    keep_hangul_words(&format!("{company} · {title}"))
+    keep_hangul_joined(&[company, title], " · ")
 }
 
 pub fn posting_row(p: &PostingWire, zone: Zone) -> PostingRow {
