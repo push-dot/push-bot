@@ -1,11 +1,11 @@
 # Push Bot 현재 상태
 
-- 기준: develop `c328a19289af749585cebc0abc4ddac276daf8ba` · 2026-12-07
+- 기준: develop `434090713ac4444893494f2062a2f55bc3920923` · 2026-12-07
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
 
-Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요.
+Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 화면 폭 전체로 하단에 붙고 위 모서리만 둥글며, 상단 가운데 드래그 핸들 아래 17pt에서 52pt 헤더가 시작해요(fo-mobile `PAGE_MODAL_SHEET`). 내용은 시트 안에서 스크롤돼요.
 
 ## 탭 구성
 
@@ -16,7 +16,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 채팅 | `/` | 채팅 홈, 회사 Bot, 새 Bot, 대화 |
 | 자료함 | `/materials` | 링크·서류·북마크, Bot에 보내기 |
 | 지원함 | `/applications` | 지원 목록과 단계 |
-| 프로젝트 | `/projects` | 프로젝트 목록. 목록 API가 없어 공용 빈 상태만 보여 줘요 |
+| 프로젝트 | `/projects` | 프로젝트 목록. 목록 API가 없어 공용 빈 상태와 채팅에서 만들기 버튼을 보여 줘요 |
 | 마이 | `/my` | 프로필, 플랜, 사용량, 기억, 설정, 초대, 탈퇴, 약관 |
 
 ## 화면 상태

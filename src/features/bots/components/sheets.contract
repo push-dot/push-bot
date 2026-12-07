@@ -1,6 +1,6 @@
 use h3, b2, c1, button, radiusButtonIos, b1 from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
-use SheetHeader from "../../../shared/components/sheet_header.contract"
+use Sheet from "../../../shared/components/sheet_header.contract"
 use ProfileData, Reply, SwatchView from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
 
@@ -37,8 +37,7 @@ component BotColorSheet
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
   view
-    column display="flex" flex-direction="column" color="push.t1" padding="33px 16px 0" gap=16 testId="color-sheet"
-      SheetHeader(title="Bot 색", titleId="color-title", closeId="color-close", page=false, close=back, inset="0")
+    Sheet(title="Bot 색", titleId="color-title", closeId="color-close", page=false, close=back, testId="color-sheet", bodyId="color-body")
       if p.failed
         column align-items="center" gap=8 padding="24px 0" role="alert" testId="color-error"
           text "Bot 정보를 불러오지 못했어요" class=h3 text-align="center"
@@ -56,7 +55,7 @@ component BotColorSheet
           row justify-content="center" gap=6
             for s in p.swatches.slice(6) key=s.name
               ColorDot(swatch=s, on=(shown == s.name), pick=pick)
-      button press=apply disabled=pending(patched) min-height=56 margin-top=4 margin-bottom="calc(20px - var(--exact-safe-area-inset-bottom))" background-color="push.ac" class=radiusButtonIos testId="color-apply"
+      button press=apply disabled=pending(patched) min-height=56 margin-top=4 background-color="push.ac" class=radiusButtonIos testId="color-apply"
         text "적용" class=button color="push.onFill" text-align="center"
       if toast != ""
         Toast(message=toast)
@@ -98,8 +97,7 @@ component BotAllowedSheet
   action reload
     refresh p
   view
-    column display="flex" flex-direction="column" color="push.t1" padding="25px 16px 0" gap=8 testId="allowed-sheet"
-      text (p.loaded ? `허용한 사이트 ${p.sites.length}` : "허용한 사이트") role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
+    Sheet(title=(p.loaded ? `허용한 사이트 ${p.sites.length}` : "허용한 사이트"), titleId="allowed-title", closeId="allowed-close", page=false, close=back, testId="allowed-sheet", bodyId="allowed-body")
       text keepWords("Bot이 묻지 않고 읽는 사이트예요.") class=b2 color="push.t2"
       if p.failed
         column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
@@ -110,7 +108,7 @@ component BotAllowedSheet
       else if not p.loaded
         column align-items="center" padding="24px 0" testId="allowed-loading"
           progress aria-label="불러오는 중이에요"
-      scroll margin-top=8 max-height="60vh"
+      column margin-top=8
         for s in p.sites key=s.id
           row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
             column flex=1 min-width=0 gap=2

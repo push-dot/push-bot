@@ -1,6 +1,7 @@
 use h2, b1, b2, c1 from "../../../theme/tokens.contract"
 use Mascot from "../../../shared/components/mascot.contract"
 use MaterialDetailView from "./material_sheet.contract"
+use SheetHeader from "../../../shared/components/sheet_header.contract"
 
 shape BotChoice
   id: string
@@ -25,17 +26,12 @@ component BotPickList
   action reload
     refresh bots
   view
-    column flex=1 min-height=0 padding="16px 16px 0" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
-      row justify-content="flex-end"
-        button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-          image "symbol:close"
+    column flex=1 min-height=0 padding="0 16px 4px" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
+      SheetHeader(title=title, titleId="bot-pick-title", closeId="sheet-close", page=true, close=back)
+      if subtitle != ""
+        text subtitle class=b2 color="push.t3" line-clamp=1
       list id="bot-pick-list" appearance="auto" listStyle="plain" flex=1 min-height=0
         section
-          header
-            column gap=4
-              text title role="heading" aria-level=2 class=h2 testId="bot-pick-title"
-              if subtitle != ""
-                text subtitle class=b2 color="push.t3" line-clamp=1
           if failed(bots)
             column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
               text "Bot 목록을 불러오지 못했어요" class=h2 text-align="center"
@@ -73,11 +69,8 @@ component SendBotSheet
     if head.found
       BotPickList(title="어느 Bot한테 보낼까요?", subtitle=head.title, pick=pick, back=back)
     else
-      column flex=1 min-height=0 padding="16px 16px 0" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
-        row justify-content="flex-end"
-          button id="close" press=back aria-label="닫기" testId="sheet-close" width=44 height=44 border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-            image "symbol:close"
-        text "어느 Bot한테 보낼까요?" role="heading" aria-level=2 class=h2 testId="bot-pick-title"
+      column flex=1 min-height=0 padding="0 16px 4px" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
+        SheetHeader(title="어느 Bot한테 보낼까요?", titleId="bot-pick-title", closeId="sheet-close", page=true, close=back)
         if pending(head)
           column align-items="center" padding="32px 24px" testId="bot-pick-loading"
             progress aria-label="자료를 불러오는 중이에요"

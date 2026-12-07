@@ -1,7 +1,8 @@
 use EmptyState from "../../../shared/components/empty_state.contract"
 
 component ProjectsHome
-  action noop
+  props
+    goChat: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      EmptyState(areaId="projects-empty-area", testId="projects-empty", title="진행 중인 프로젝트가 없어요", body="프로젝트를 시작하면 진행 상황이 여기에 보여요.", actionLabel="", actionTestId="projects-empty-action", act=noop)
+      EmptyState(areaId="projects-empty-area", testId="projects-empty", title="진행 중인 프로젝트가 없어요", body="프로젝트를 시작하면 여기 보여요.", actionLabel="채팅에서 만들기", actionTestId="projects-empty-action", act=goChat)
