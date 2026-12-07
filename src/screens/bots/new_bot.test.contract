@@ -11,6 +11,8 @@ test "a posting search picks a posting and creates a Bot that opens its chat"
   expect disabled "new-create"
   tap "swatch-sky"
   tap "posting-input"
+  clock settle
+  expect focused "posting-input"
   type "posting-input" "토스"
   clock +300
   clock data
