@@ -77,8 +77,8 @@ component BotProfile
           column align-items="center" gap=8 padding="24px 36px" role="alert" testId="profile-error-state"
             text "Bot 정보를 불러오지 못했어요" class=h3 text-align="center"
             text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") color="push.t3" class=b2 text-align="center"
-            button press=reload testId="profile-retry" margin-top=12
-              text "다시 시도"
+            button press=reload testId="profile-retry" margin-top=12 min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+              text "다시 시도" font-size="0.875rem" line-height="1.375rem" font-weight=600 color="push.t1"
         else if not p.loaded
           column role="progressbar" aria-label="Bot 프로필을 불러오는 중이에요" testId="profile-loading"
             column align-items="center" gap=4 padding="4px 28px 20px"
@@ -118,25 +118,25 @@ component BotProfile
                   button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("botAllowed", p.id)) testId="row-allowed"
                     text r.label class=b1 line-height="1.375rem" flex=1
                     row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
+                      text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3"
                       Chevron(size=16, color="push.t3")
                 else if r.id == "companies"
                   button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("companies")) testId="row-companies"
                     text r.label class=b1 line-height="1.375rem" flex=1
                     row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
+                      text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3"
                       Chevron(size=16, color="push.t3")
                 else if (r.id == "posting" or r.id == "fit") and p.hasPosting
                   button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=openPosting testId=`row-${r.id}`
                     text r.label class=b1 line-height="1.375rem" flex=1
                     row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
+                      text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3"
                       Chevron(size=16, color="push.t3")
                 else
                   row min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" testId=`row-${r.id}`
                     text r.label class=b1 line-height="1.375rem" flex=1
                     row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
+                      text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3"
                       Chevron(size=16, color="push.t3")
           column height=24
       dialog id="profile-delete" role="alertdialog" aria-label=`${p.name} Bot을 삭제할까요?`
@@ -154,6 +154,6 @@ component BotCompanies
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       scroll flex=1 min-height=0
         column margin="0 20px 24px" background-color="push.bg2" border-radius=20 padding="0 16px"
-          for n in data.companyNames key=n
-            row min-height=56 box-sizing="border-box" align-items="center" padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`company-${n}`
-              text n class=b1
+          for n, i in data.companyNames key=n
+            row min-height=56 box-sizing="border-box" align-items="center" padding="8px 0" border-top-width=(i > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" testId=`company-${n}`
+              text n class=b1 font-weight=400 flex=1

@@ -1,4 +1,4 @@
-use h3, b1, b2, c1 from "../../../theme/tokens.contract"
+use h3, b1, b2, c1, button from "../../../theme/tokens.contract"
 use ChangeSheetView, Mentioned from "./shapes.contract"
 use Uploaded from "../../files/index.contract"
 use SheetHeader from "../../../shared/components/sheet_header.contract"
@@ -74,10 +74,10 @@ component ChangeSheet
               text "전체 보기" class=h3 font-weight=400 flex=1
               text "›" class=b2 color="push.t3" aria-hidden=true
           if step == "link"
-            input value=text input=edit submit=insert placeholder="https://" aria-label="https://" inputmode="url" autocapitalize="none" autocorrect="off" autofocus=true testId="change-url" padding="14px 16px" border-radius=16 background-color="push.bg2"
+            input value=text input=edit submit=insert placeholder="https://" aria-label="https://" inputmode="url" autocapitalize="none" autocorrect="off" autofocus=true testId="change-url" min-height=56 padding="0 16px" border-radius=16 background-color="push.bg2"
       if step == "link"
-        button press=insert disabled=(not canInsert) padding="14px 0" border-radius=999 background-color=(canInsert ? "push.ac" : "push.fill2") testId="change-insert"
-          text "넣기" class=h3 color=(canInsert ? "push.onFill" : "push.t4") text-align="center"
+        button press=insert disabled=(not canInsert) min-height=52 border-radius=26 background-color=(canInsert ? "push.ac" : "push.fill2") display="flex" align-items="center" justify-content="center" testId="change-insert" -exact-press-scale=0.97
+          text "넣기" class=button color=(canInsert ? "push.onFill" : "push.t4") text-align="center"
       input type="file" id="change-input" change=picked display="none" aria-label="첨부할 파일" testId="change-input"
       dialog id="change-alert" role="alertdialog" aria-label=alertTitle
         text alertTitle role="heading" aria-level=2 class=h3 testId="change-alert-title"
