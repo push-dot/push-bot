@@ -46,7 +46,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 허용 사이트 | `/bots/:botId/allowed` | 완료 | iOS 재시도 테스트가 간헐 실패(아래 결함) |
 | Bot 프로필 | `/bots/:botId/profile` | 완료 | 불러오는 동안 머리·목록 스켈레톤을 보여 줘요 |
 | 회사 | `/companies` | 완료 | |
-| 채팅 | `/bots/:botId` | 완료 | 화면 UI를 지우고 라우트와 데이터 소스만 남겼어요 |
+| 채팅 | `/bots/:botId` | 진행 | 채팅방 헤더·말풍선·컴포저·퀵칩 UI 복원(Wave 3). 화면 테스트는 아직 없어요 |
 | 채팅 동의 | `/bots/:botId/consent` | 완료 | |
 | 빠른 시작 | `/bots/:botId/quick/:qs` | 완료 | |
 | 빠른 시작 전체 | `/bots/:botId/quick/:qs/all` | 완료 | |
