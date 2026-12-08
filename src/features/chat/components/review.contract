@@ -53,8 +53,8 @@ component ReviewSheet
       // exact-accept lower-list-beside-fixed
       column padding-top=17
         row align-items="center" gap=8 min-height=52 testId="review-title-bar"
-          button press=back aria-label="닫기" testId="review-close" width=44 height=44 border-radius=22 background-color="push.ac" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
-            image "symbol:close" font-size=20 color="push.onFill"
+          button press=back aria-label="닫기" testId="review-close" width=44 height=44 border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
+            image "symbol:close" font-size=20 color="push.t1"
           text page.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="review-title"
           column width=44 height=44
       scroll flex=1 min-height=0
