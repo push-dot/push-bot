@@ -4,7 +4,7 @@ component Highlight
     q: string
     weight: number
     testId: string
-  derive at = q == "" ? -1 : text.indexOf(q)
+  derive at = q == "" ? -1 : text.toLowerCase().indexOf(q.toLowerCase())
   view
     if at < 0
       text text font-weight=weight testId=testId

@@ -19,9 +19,9 @@ component SheetBody
       scroll flex-grow=1 min-height=0 testId=bodyId
         column display="flex" flex-direction="column" gap=14
           children
-      if secondaryLabel != ""
-        button press=secondary appearance="none" min-height=(slimAction ? 52 : 56) border-radius=(slimAction ? 26 : 28) background-color="push.iosSheetButtonFill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
-          text secondaryLabel color="push.t1" font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 white-space="nowrap"
       if actionLabel != ""
         button press=action appearance="none" min-height=(slimAction ? 52 : 56) border-radius=(slimAction ? 26 : 28) background-color="push.ac" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
           text actionLabel color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 white-space="nowrap"
+      if secondaryLabel != ""
+        button press=secondary appearance="none" min-height=(slimAction ? 52 : 56) border-radius=(slimAction ? 26 : 28) background-color="push.iosSheetButtonFill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
+          text secondaryLabel color="push.t1" font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 white-space="nowrap"

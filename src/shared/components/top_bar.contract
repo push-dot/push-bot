@@ -19,4 +19,4 @@ component HeaderPill
 
 component HeaderFade
   view
-    column position="absolute" left=0 right=0 top=0 height=12 pointer-events="none" background-color="push.bg2" mask-image="linear-gradient(to bottom, black, transparent)" aria-hidden=true
+    column position="absolute" left=0 right=0 top=0 height=12 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, black, transparent)" aria-hidden=true
