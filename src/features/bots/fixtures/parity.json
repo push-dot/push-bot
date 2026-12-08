@@ -121,9 +121,9 @@
           "a11y": "Push Bot, 대기",
           "muted": false,
           "revision": 3,
-          "body": "push.t1",
-          "foldDark": "push.fill2",
-          "foldLight": "push.t2"
+          "body": "push.botBody",
+          "foldDark": "push.botFoldDark",
+          "foldLight": "push.botFoldLight"
         },
         "companies": [
           {
@@ -885,9 +885,9 @@
         "muted": false,
         "revision": 3,
         "colorName": "",
-        "body": "push.t1",
-        "foldDark": "push.fill2",
-        "foldLight": "push.t2",
+        "body": "push.botBody",
+        "foldDark": "push.botFoldDark",
+        "foldLight": "push.botFoldLight",
         "groups": [
           {
             "key": "companies",
@@ -1841,9 +1841,9 @@
         "muted": false,
         "revision": 3,
         "colorName": "",
-        "body": "push.t1",
-        "foldDark": "push.fill2",
-        "foldLight": "push.t2",
+        "body": "push.botBody",
+        "foldDark": "push.botFoldDark",
+        "foldLight": "push.botFoldLight",
         "groups": [
           {
             "key": "notify",

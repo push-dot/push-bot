@@ -113,9 +113,12 @@ pub fn to_bot(dto: &c::Bot, zone: Zone) -> Option<Bot> {
 }
 
 pub fn to_bots(dtos: &[c::Bot], zone: Zone) -> Vec<Bot> {
-    dtos.iter().filter_map(|dto| to_bot(dto, zone)).collect()
+    let mut bots = Vec::with_capacity(dtos.len());
+    bots.extend(dtos.iter().filter_map(|dto| to_bot(dto, zone)));
+    bots
 }
 
+#[inline]
 pub fn mascot_of(activity: &Activity, failed: bool, unread: bool) -> MascotState {
     match activity {
         Activity::Waiting { .. } => MascotState::Help,
@@ -244,9 +247,11 @@ pub struct HomeView {
 }
 
 pub fn home_view(bots: &[Bot], now: &Local) -> HomeView {
+    let mut companies = Vec::with_capacity(bots.len());
+    companies.extend(bots.iter().filter(|b| b.kind != BotKind::Push).map(|b| bot_row(b, now)));
     HomeView {
         push: bots.iter().find(|b| b.kind == BotKind::Push).map(|b| bot_row(b, now)),
-        companies: bots.iter().filter(|b| b.kind != BotKind::Push).map(|b| bot_row(b, now)).collect(),
+        companies,
     }
 }
 

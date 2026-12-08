@@ -1317,9 +1317,9 @@
           "name": "Push",
           "kind": "push",
           "color": "",
-          "body": "push.t1",
-          "foldDark": "push.fill2",
-          "foldLight": "push.t2"
+          "body": "push.botBody",
+          "foldDark": "push.botFoldDark",
+          "foldLight": "push.botFoldLight"
         },
         {
           "id": "b1",
@@ -1335,9 +1335,9 @@
           "name": "당근 Bot",
           "kind": "company",
           "color": "",
-          "body": "push.t1",
-          "foldDark": "push.fill2",
-          "foldLight": "push.t2"
+          "body": "push.botBody",
+          "foldDark": "push.botFoldDark",
+          "foldLight": "push.botFoldLight"
         }
       ]
     ]

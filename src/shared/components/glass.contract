@@ -1,0 +1,41 @@
+component Glass
+  props
+    radius: number
+  slot
+  view
+    column backgroundMaterial="glass" border-radius=radius
+      children
+
+component GlassPressable
+  props
+    press: action
+    radius: number
+    testId: string
+  slot
+  view
+    button press=press backgroundMaterial="glass" border-radius=radius display="flex" align-items="center" justify-content="center" min-height=44 testId=testId
+      children
+
+component GlassField
+  props
+    testId: string
+  slot
+  view
+    row backgroundMaterial="glass" box-shadow="push.shadow.glass" border-radius=22 min-height=44 padding="0 6px 0 16px" align-items="center" gap=8 testId=testId
+      children
+
+component GlassButton
+  props
+    symbol: string
+    label: string
+    press: action
+    size: string
+    filled: bool
+    testId: string
+  view
+    if filled
+      button press=press appearance="none" aria-label=label testId=testId width=(size == "xl" ? 52 : 44) height=(size == "xl" ? 52 : 44) border-radius=(size == "xl" ? 26 : 22) background-color="push.ac" display="flex" align-items="center" justify-content="center" -exact-hit-slop=4 -exact-press-scale=0.97
+        image symbol font-size=16
+    else
+      button press=press backgroundMaterial="glass" aria-label=label testId=testId width=(size == "xl" ? 52 : 44) height=(size == "xl" ? 52 : 44) border-radius=(size == "xl" ? 26 : 22) display="flex" align-items="center" justify-content="center" -exact-hit-slop=4
+        image symbol font-size=22

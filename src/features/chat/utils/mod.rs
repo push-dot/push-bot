@@ -28,6 +28,6 @@ pub use reducer::{empty_chat, reduce};
 pub use resume::{close_link, fail, IDLE};
 pub use review::*;
 pub use sse::{event_of, parse_data};
-pub use table_columns::{column_percents, table_columns, text_width, Weight, TABLE_WIDTH};
+pub use table_columns::{column_percents, column_percents_at, table_columns, text_width, Weight, TABLE_WIDTH};
 pub use thread::*;
 pub use transcript::{message_ids_of, restore_turns};

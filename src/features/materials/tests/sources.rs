@@ -295,7 +295,7 @@ fn bot_choices_name_each_bot_with_its_palette_and_push_by_its_alias() {
             .collect::<Vec<_>>(),
         [("push", "Push", "push", ""), ("b1", "토스 Bot", "company", "blue"),]
     );
-    assert_eq!(list[0].body, "push.t1");
+    assert_eq!(list[0].body, "push.botBody");
     assert_ne!(list[1].body, list[0].body);
     assert_eq!(w.paths(), ["GET /bots"]);
     assert_eq!(fails(&mut world(|_, _, _| error(500, "X")), "botChoices", &[]).status, 500);
