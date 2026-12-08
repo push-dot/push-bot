@@ -5,7 +5,7 @@
 
 ## 앱 개요
 
-Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 채팅 홈과 자료함 홈의 헤더만 검색 포커스에 맞춰 위아래로 움직이도록 화면이 직접 그려요. 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 화면 폭 전체로 하단에 붙고 위 모서리만 둥글며, 상단 가운데 드래그 핸들 아래 17pt에서 52pt 헤더가 시작해요(fo-mobile `PAGE_MODAL_SHEET`). 내용은 시트 안에서 스크롤돼요.
+Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 채팅 홈과 자료함 홈의 헤더만 검색 포커스에 맞춰 위아래로 움직이도록 화면이 직접 그려요. 페이지를 옮기는 동안에는 헤더가 따로 움직이지 않고 화면 전환이 헤더를 날라요. 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 화면 폭 전체로 하단에 붙고 위 모서리만 둥글며, 상단 가운데 드래그 핸들 아래 17pt에서 52pt 헤더가 시작해요(fo-mobile `PAGE_MODAL_SHEET`). 내용은 시트 안에서 스크롤돼요.
 
 ## 탭 구성
 

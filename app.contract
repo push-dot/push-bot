@@ -163,12 +163,12 @@ component PushBot
               for e in t.stack key=e.id
                 column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(e.name == "docView" or e.name == "chat" or e.name == "bots" or e.name == "materials" ? "none" : "auto") navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" border-radius=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? 28 : 0) position="absolute" inset=0 display="flex" flex-direction="column"
                   if e.name == "bots"
-                    column testId="chat-header-slot" overflow="hidden" height=(searching ? "0px" : "44px") box-sizing="border-box" -exact-layout-transition=(still ? "none" : "350ms ease-out")
-                      column translate=(searching ? "0px -44px" : "0px 0px") transition=(still ? "none" : "translate 350ms ease-out")
+                    column testId="chat-header-slot" overflow="hidden" height=(searching ? "0px" : "44px") box-sizing="border-box" -exact-layout-transition=(still or top(nav).id != e.id ? "none" : "350ms ease-out")
+                      column inert=searching translate=(searching ? "0px -44px" : "0px 0px") transition=(still or top(nav).id != e.id ? "none" : "translate 350ms ease-out")
                         ChatHomeHeader(open=follow)
                   else if e.name == "materials"
-                    column testId="materials-header-slot" overflow="hidden" height=(searching ? "0px" : "44px") box-sizing="border-box" -exact-layout-transition=(still ? "none" : "350ms ease-out")
-                      column translate=(searching ? "0px -44px" : "0px 0px") transition=(still ? "none" : "translate 350ms ease-out")
+                    column testId="materials-header-slot" overflow="hidden" height=(searching ? "0px" : "44px") box-sizing="border-box" -exact-layout-transition=(still or top(nav).id != e.id ? "none" : "350ms ease-out")
+                      column inert=searching translate=(searching ? "0px -44px" : "0px 0px") transition=(still or top(nav).id != e.id ? "none" : "translate 350ms ease-out")
                         MaterialsHeader()
                   else if e.name == "companies"
                     CompaniesHeader()
