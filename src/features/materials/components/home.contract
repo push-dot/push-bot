@@ -48,6 +48,8 @@ component MaterialsHome
 
   task reload when active key=active
     after(1, reload)
+  task closeOnLeave when not active and searchOpen
+    after(1, closeSearch)
 
   action pickTab(next: string)
     tab = next

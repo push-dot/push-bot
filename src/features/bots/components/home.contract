@@ -90,6 +90,8 @@ component ChatHome
   derive rowPush = match aimedRow { case some(r) => r.push, case none => false }
   task showRefresh when active key=active
     after(1, reload)
+  task closeOnLeave when not active and searchOpen
+    after(1, closeSearch)
   task poll when active and data.pollMs > 0
     every(3000, reload)
   task debounce key=text
