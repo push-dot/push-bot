@@ -48,7 +48,7 @@ test "a right code logs in a returning person, who goes straight to the tabs"
   expect enabled "otp-confirm"
   tap "otp-confirm"
   clock data
-  expect tree has "new-bot"
+  expect tree has "bots-list"
   expect tree missing "title-otp"
 
 test "a right code reaches the tabs after one more round trip, not two"
@@ -67,7 +67,7 @@ test "a right code reaches the tabs after one more round trip, not two"
   clock data
   clock +300
   clock data
-  expect tree has "new-bot"
+  expect tree has "bots-list"
   expect tree missing "title-otp"
 
 test "going back while the code request is out keeps the phone screen and says why"
@@ -151,7 +151,7 @@ test "a new account must agree to the three required terms before it gets in"
   clock settle
   clock +2000
   clock data
-  expect tree has "new-bot"
+  expect tree has "bots-list"
 
 test "the all-agree row checks every term and marketing stays optional"
   answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
@@ -223,7 +223,7 @@ test "an invite link opened while signed out is kept, then redeemed at login ins
   clock data
   clock data
   clock settle
-  expect tree has "new-bot"
+  expect tree has "bots-list"
 
 test "a waiting person can check again"
   answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
@@ -251,7 +251,7 @@ test "a failed access read after login shows the error screen, and retry reads a
   tap "access-retry"
   clock data
   clock data
-  expect tree has "new-bot"
+  expect tree has "bots-list"
 
 test "the terms detail opens inside the app, scrolls a long document and closes back to the form"
   answer source access with {"kind": "signedOut", "step": "terms", "inviteFailed": false}
@@ -356,7 +356,7 @@ test "signing in opens the tabs while the purchase recovery's verify is still ou
   clock data
   clock data
   clock data
-  expect tree has "new-bot"
+  expect tree has "bots-list"
   expect tree missing "title-otp"
 
 test "the keyboard's return key cannot send a second code check while the first is out"

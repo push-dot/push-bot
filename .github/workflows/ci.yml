@@ -75,7 +75,7 @@ jobs:
       # files fail there by design and run for the record (docs/rust-cutover.md, "웹 JS 호스트 한계"). linux gates them.
       - run: |
           printf '%s\n' src/screens/my/my_data.test.contract src/screens/my/purchase.test.contract src/screens/materials/upload.test.contract \
-            src/screens/chat/chat.test.contract src/screens/chat/attach.test.contract > web-only.txt
+            > web-only.txt
           bun run xtask exact test web $(ls app.test.contract src/screens/*/*.test.contract | grep -vxF -f web-only.txt) \
             2>&1 | tee test-web.log
         shell: bash
@@ -147,18 +147,16 @@ jobs:
       # Every test in these files passes on the Linux host, auth's session refresh and sign-out and push's registration among them.
       - run: |
           bun run xtask exact test linux app.test.contract src/screens/applications/applications.test.contract src/screens/auth/*.test.contract \
-            src/screens/bots/chat_home.test.contract src/screens/bots/new_bot.test.contract src/screens/bots/optimistic.test.contract \
-            src/screens/bots/poll.test.contract src/screens/bots/profile.test.contract src/screens/chat/*.test.contract src/screens/materials/*.test.contract src/screens/my/*.test.contract \
+            src/screens/bots/new_bot.test.contract src/screens/bots/profile.test.contract src/screens/materials/*.test.contract src/screens/my/*.test.contract \
             src/screens/projects/*.test.contract \
             src/screens/a2ui/*.test.contract 2>&1 | tee test-linux.log
         shell: bash
       # These run for the record and do not fail the job; test:web and test ios cover them (docs/rust-cutover.md).
       # pull-refresh: the headless Linux host loses a list drag's contact on its first move (Exact QUEUE.md, "Keep a
-      # headless Linux list drag through lift"). row-preview: its context menu is built without the `contextPreview` row
-      # (Exact host/painted/src/presenter/top/shape.rs, `menu`).
+      # headless Linux list drag through lift").
       - continue-on-error: true
         run: |
-          bun run xtask exact test linux src/screens/applications/pull_refresh.test.contract src/screens/bots/row_preview.test.contract \
+          bun run xtask exact test linux src/screens/applications/pull_refresh.test.contract \
             2>&1 | tee test-linux-known.log
         shell: bash
       - if: failure()
@@ -220,7 +218,7 @@ jobs:
         # A first launch can miss Exact's 20 s wait for the app's agent socket (scripts/agent-ios.mjs) before any test runs;
         # only that failure is retried, once, on a rebooted simulator (docs/exact-issues/ios-agent-socket-first-launch.md).
         run: |
-          files="src/screens/bots/chat_home.test.contract src/screens/applications/applications.test.contract"
+          files="src/screens/applications/applications.test.contract"
           log="$RUNNER_TEMP/test-ios.log"
           set +e
           bun run xtask exact test ios $files --sim "$SIM" 2>&1 | tee "$log"

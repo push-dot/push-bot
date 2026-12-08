@@ -7,7 +7,7 @@ use ProjectsScreens, ownsProjects from "./src/screens/projects/stack.contract"
 use MyScreens, ownsMy, isMySheet, myDetent from "./src/screens/my/stack.contract"
 use PurchaseRecovery from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
-use ChatHomeHeader, CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
+use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use TitleHeader, TabTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
@@ -157,9 +157,7 @@ component PushBot
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
                 column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(e.name == "docView" or e.name == "chat" ? "none" : "auto") navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" border-radius=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? 28 : 0) position="absolute" inset=0 display="flex" flex-direction="column"
-                  if e.name == "bots" and not searching
-                    ChatHomeHeader(open=follow)
-                  else if e.name == "materials" and not searching
+                  if e.name == "materials" and not searching
                     MaterialsHeader()
                   else if e.name == "bots" or e.name == "materials"
                     text "" display="none"
