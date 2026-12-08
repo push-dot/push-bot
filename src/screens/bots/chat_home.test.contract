@@ -152,20 +152,32 @@ test "search shows bots and message hits, and an empty result says so"
   expect tree has "hero"
   expect tree has "bots-list"
 
-test "typing in search hides the header and the tabs until the search closes"
+test "focusing the search slides the header up and the tabs go"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": []}
   clock data
-  expect tree has "chat-profile"
+  expect layout "chat-profile" top == layout "chat-header-slot" top within 0.5
+  expect layout "chat-header-slot" height == 44 within 0.5
   expect layout "tabs" height >= 40
   type "search-input" "토스"
-  expect tree missing "chat-profile"
-  expect tree missing "new-bot"
-  expect layout "tabs" height == 0
-  clock settle
-  tap "search-input-close"
   clock settle
   expect tree has "chat-profile"
+  expect layout "chat-header-slot" height == 0
+  expect layout "chat-profile" bottom == layout "chat-header-slot" top within 0.5
+  expect layout "tabs" height == 0
+
+test "closing the search slides the header back down"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스"], "existing": []}
+  clock data
+  type "search-input" "토스"
+  clock settle
+  expect layout "chat-header-slot" height == 0
+  tap "search-input-close"
+  clock settle
+  expect layout "chat-header-slot" height == 44 within 0.5
+  expect layout "chat-profile" top == layout "chat-header-slot" top within 0.5
+  expect layout "chat-profile" bottom == layout "bots-list" top within 0.5
   expect layout "tabs" height >= 40
 
 test "a page push and back without search keeps the header and the tabs"
@@ -211,8 +223,9 @@ test "searching, opening a chat and coming back shows the header and the tabs"
   type "search-input" "토스"
   clock +300
   clock data
+  clock settle
   expect tree has "search-results"
-  expect tree missing "chat-profile"
+  expect layout "chat-profile" bottom == layout "chat-header-slot" top within 0.5
   expect layout "tabs" height == 0
   tap "bot-b1"
   clock settle
@@ -234,7 +247,7 @@ test "tapping the search input focuses it and opens search"
   clock settle
   expect focused "search-input"
   expect tree has "search-input-close"
-  expect tree missing "chat-profile"
+  expect layout "chat-header-slot" height == 0
   expect layout "tabs" height == 0
 
 test "deleting a Bot from its profile removes its home row, through the real data layer"

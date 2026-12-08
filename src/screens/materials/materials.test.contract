@@ -61,12 +61,14 @@ test "a search ends when its row opens and the tab comes back with the header"
   tap "tab-doc"
   clock data
   clock settle
+  expect layout "materials-header" top == layout "materials-header-slot" top within 0.5
   type "materials-search" "토스"
   clock +300
   clock data
   clock settle
   expect tree has "open-file-f3"
-  expect tree missing "title-materials"
+  expect layout "materials-header-slot" height == 0
+  expect layout "materials-header" bottom == layout "materials-header-slot" top within 0.5
   expect layout "tabs" height == 0
   tap "open-file-f3"
   clock settle
@@ -74,6 +76,7 @@ test "a search ends when its row opens and the tab comes back with the header"
   clock settle
   expect text "title-materials" == "자료함"
   expect tree has "tab-doc"
+  expect layout "materials-header-slot" height == 44 within 0.5
   expect layout "tabs" height >= 40
 
 test "more reads only the next page and keeps the first; a failed more keeps the list and can retry"
