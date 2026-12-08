@@ -1,8 +1,25 @@
 use h3, b2, c1, button, radiusButtonIos, b1 from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
-use Sheet from "../../../shared/components/sheet_header.contract"
+use SheetHeader from "../../../shared/components/sheet_header.contract"
 use ProfileData, Reply, SwatchView from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
+
+component BotSheet
+  props
+    title: string
+    titleId: string
+    closeId: string
+    close: action
+    testId: string
+    bodyId: string
+    gap: number
+  slot
+  view
+    column display="flex" flex-direction="column" min-height=0 padding="0 16px 4px" background-color="push.bg" color="push.t1" testId=testId
+      SheetHeader(title=title, titleId=titleId, closeId=closeId, page=false, close=close)
+      scroll max-height="60vh" min-height=0 testId=bodyId
+        column display="flex" flex-direction="column" gap=gap padding-top=8
+          children
 
 component BotColorSheet
   props
@@ -37,7 +54,7 @@ component BotColorSheet
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
   view
-    Sheet(title="Bot 색", titleId="color-title", closeId="color-close", page=false, close=back, testId="color-sheet", bodyId="color-body")
+    BotSheet(title="Bot 색", titleId="color-title", closeId="color-close", close=back, testId="color-sheet", bodyId="color-body", gap=16)
       if p.failed
         column align-items="center" gap=8 padding="24px 0" role="alert" testId="color-error"
           text "Bot 정보를 불러오지 못했어요" class=h3 text-align="center"
@@ -97,7 +114,7 @@ component BotAllowedSheet
   action reload
     refresh p
   view
-    Sheet(title=(p.loaded ? `허용한 사이트 ${p.sites.length}` : "허용한 사이트"), titleId="allowed-title", closeId="allowed-close", page=false, close=back, testId="allowed-sheet", bodyId="allowed-body")
+    BotSheet(title=(p.loaded ? `허용한 사이트 ${p.sites.length}` : "허용한 사이트"), titleId="allowed-title", closeId="allowed-close", close=back, testId="allowed-sheet", bodyId="allowed-body", gap=8)
       text keepWords("Bot이 묻지 않고 읽는 사이트예요.") class=b2 color="push.t2"
       if p.failed
         column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
