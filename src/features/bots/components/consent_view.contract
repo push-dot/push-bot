@@ -1,4 +1,5 @@
-use h2, h3, b2, c1, button from "../../../theme/tokens.contract"
+use h3, b2, c1, button from "../../../theme/tokens.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 component ConsentView
   props
@@ -8,8 +9,7 @@ component ConsentView
     decline: action
     readMore: action
   view
-    column background-color="push.bg" color="push.t1" padding="17px 16px 4px" gap=14 testId="consent-sheet"
-      text "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?" role="heading" aria-level=2 class=h2 testId="consent-title"
+    SheetBody(title="Bot이 AI로 처리하도록 내 정보를 보내도 될까요?", description="", titleId="consent-title", testId="consent-sheet", gap=14, page=false, closeId="", close=decline, actionLabel="동의", action=agree, actionId="consent-agree", actionDisabled=busy, secondaryLabel="동의하지 않아요", secondary=decline, secondaryId="consent-decline", secondaryDisabled=busy, slimAction=false)
       scroll max-height="60vh" min-height=0
         column padding="0 0 12px" gap=12
           text "Bot은 외부 AI 회사의 서버에서 일해요. 동의하면 아래 정보가 미국에 있는 업체로 전해져요." class=b2 color="push.t2" testId="consent-body"
@@ -25,10 +25,5 @@ component ConsentView
           text "Bot을 쓸 수 없어요. 다른 기능은 그대로 쓸 수 있어요. 동의한 뒤에도 마이 › 설정에서 언제든 끌 수 있어요." class=b2 color="push.t2" testId="consent-decline-note"
           button press=readMore aria-label="자세히 보기" testId="consent-detail" align-self="flex-start" margin-top=5 padding=0 -exact-hit-slop=12
             text "자세히 보기" class=c1 font-weight=600 text-decoration-line="underline"
-      column gap=8
-        if failed
-          text "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요." class=c1 color="push.red" role="alert" testId="consent-error"
-        button press=decline disabled=busy min-height=56 border-radius=28 background-color="push.iosSheetButtonFill" display="flex" align-items="center" justify-content="center" testId="consent-decline" -exact-press-scale=0.97
-          text "동의하지 않아요" class=button color="push.t1" text-align="center"
-        button press=agree disabled=busy min-height=56 border-radius=28 background-color="push.ac" display="flex" align-items="center" justify-content="center" testId="consent-agree" -exact-press-scale=0.97
-          text "동의" class=button color="push.onFill" text-align="center"
+      if failed
+        text "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요." class=c1 color="push.red" role="alert" testId="consent-error"

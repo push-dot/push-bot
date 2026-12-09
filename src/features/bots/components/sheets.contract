@@ -1,25 +1,8 @@
-use h3, b2, c1, button, radiusButtonIos, b1 from "../../../theme/tokens.contract"
+use h3, b2, c1, button, b1 from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
-use SheetHeader from "../../../shared/components/sheet_header.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 use ProfileData, Reply, SwatchView from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
-
-component BotSheet
-  props
-    title: string
-    titleId: string
-    closeId: string
-    close: action
-    testId: string
-    bodyId: string
-    gap: number
-  slot
-  view
-    column display="flex" flex-direction="column" min-height=0 padding="0 16px 4px" background-color="push.bg" color="push.t1" testId=testId
-      SheetHeader(title=title, titleId=titleId, closeId=closeId, page=false, close=close)
-      scroll max-height="60vh" min-height=0 testId=bodyId
-        column display="flex" flex-direction="column" gap=gap padding-top=8
-          children
 
 component BotColorSheet
   props
@@ -54,7 +37,9 @@ component BotColorSheet
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
   view
-    BotSheet(title="Bot 색", titleId="color-title", closeId="color-close", close=back, testId="color-sheet", bodyId="color-body", gap=16)
+    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, closeId="color-close", close=back, actionLabel="적용", action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+      row justify-content="center" align-items="center" min-height=52
+        text "Bot 색" role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
       if p.failed
         column align-items="center" gap=8 padding="24px 0" role="alert" testId="color-error"
           text "Bot 정보를 불러오지 못했어요" class=h3 text-align="center"
@@ -72,8 +57,6 @@ component BotColorSheet
           row justify-content="center" gap=6
             for s in p.swatches.slice(6) key=s.name
               ColorDot(swatch=s, on=(shown == s.name), pick=pick)
-      button press=apply disabled=pending(patched) min-height=56 margin-top=4 background-color="push.ac" class=radiusButtonIos testId="color-apply"
-        text "적용" class=button color="push.onFill" text-align="center"
       if toast != ""
         Toast(message=toast)
 
@@ -114,24 +97,26 @@ component BotAllowedSheet
   action reload
     refresh p
   view
-    BotSheet(title=(p.loaded ? `허용한 사이트 ${p.sites.length}` : "허용한 사이트"), titleId="allowed-title", closeId="allowed-close", close=back, testId="allowed-sheet", bodyId="allowed-body", gap=8)
+    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, closeId="allowed-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+      text (p.loaded ? `허용한 사이트 ${p.sites.length}` : "허용한 사이트") role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
       text keepWords("Bot이 묻지 않고 읽는 사이트예요.") class=b2 color="push.t2"
-      if p.failed
-        column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
-          text "Bot 정보를 불러오지 못했어요" class=h3
-          text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") class=b2 color="push.t3"
-          button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="allowed-retry"
-            text "다시 시도" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
-      else if not p.loaded
-        column align-items="center" padding="24px 0" testId="allowed-loading"
-          progress aria-label="불러오는 중이에요"
-      column margin-top=8
-        for s in p.sites key=s.id
-          row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
-            column flex=1 min-width=0 gap=2
-              text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
-              text s.line class=c1 color="push.t3"
-            button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=`${s.host} 허용 해제` testId=`revoke-${s.id}` min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
-              text "허용 해제" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
+      scroll max-height="60vh" min-height=0 testId="allowed-body"
+        if p.failed
+          column align-items="flex-start" gap=8 padding="12px 0" role="alert" testId="allowed-error"
+            text "Bot 정보를 불러오지 못했어요" class=h3
+            text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") class=b2 color="push.t3"
+            button appearance="none" color="push.t1" press=reload min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="allowed-retry"
+              text "다시 시도" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
+        else if not p.loaded
+          column align-items="center" padding="24px 0" testId="allowed-loading"
+            progress aria-label="불러오는 중이에요"
+        column margin-top=8
+          for s in p.sites key=s.id
+            row min-height=64 align-items="center" gap=12 border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`site-${s.id}`
+              column flex=1 min-width=0 gap=2
+                text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
+                text s.line class=c1 color="push.t3"
+              button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=`${s.host} 허용 해제` testId=`revoke-${s.id}` min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+                text "허용 해제" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
       if toast != ""
         Toast(message=toast)

@@ -1,11 +1,7 @@
-use h3, b1, b2, c1, button from "../../../theme/tokens.contract"
+use h3, b1, c1 from "../../../theme/tokens.contract"
 use PickRow, PickView, Mentioned from "./shapes.contract"
 use Uploaded from "../../files/index.contract"
-use SheetHeader from "../../../shared/components/sheet_header.contract"
-
-
-shape SheetViewport
-  keyboardHeight: number
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 fn addLabel(n: number): string = `${n}개 추가`
 
@@ -89,10 +85,8 @@ component MaterialPickSheet
           showModal("pick-alert")
       case none
         text = text
-  resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column flex-shrink=1 min-height=0 padding="0 16px 4px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "4px") gap=12 background-color="push.bg" color="push.t1" testId="pick-sheet"
-      SheetHeader(title="자료 고르기", titleId="pick-title", closeId="pick-close", page=false, close=back)
+    SheetBody(title="자료 고르기", description="", titleId="pick-title", testId="pick-sheet", gap=12, page=false, closeId="pick-close", close=back, actionLabel=(pasting ? "넣기" : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       if pasting
         column padding="0 4px"
           input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label="링크" inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" min-height=56 padding="0 16px" border-radius=16 background-color="push.bg2"
@@ -107,8 +101,6 @@ component MaterialPickSheet
             PickGroupTitle(label="다른 곳에서", count="")
             PickNavRow(label="파일에서 고르기", go=pickFile, disabled=pending(attached), id="attach-file")
             PickNavRow(label="링크 붙여넣기", go=paste, disabled=false, id="pick-paste")
-      button press=go disabled=(not canGo) min-height=56 border-radius=28 background-color=(canGo ? "push.ac" : "push.fill2") display="flex" align-items="center" justify-content="center" testId="pick-go" -exact-press-scale=0.97
-        text (pasting ? "넣기" : addLabel(picks.length)) class=button color=(canGo ? "push.onFill" : "push.t4") text-align="center"
       input type="file" id="attach-input" change=picked display="none" aria-label="첨부할 파일" testId="attach-input"
       dialog id="pick-alert" role="alertdialog" aria-label=alertTitle
         text alertTitle role="heading" aria-level=2 class=h3 testId="pick-alert-title"
