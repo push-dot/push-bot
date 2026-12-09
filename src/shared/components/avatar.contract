@@ -6,4 +6,4 @@ component Avatar
     testId: string
   view
     column width=size height=size min-width=size min-height=size border-radius=(square ? size * 0.28 : size / 2) background-color="push.t1" display="flex" align-items="center" justify-content="center" aria-hidden=true testId=testId
-      text initial color="push.bg" font-size=(square ? size * 0.4 : size * 0.36) line-height=size font-weight=(square ? 800 : 700)
+      text initial color="push.bg" font-size=(square ? size * 0.4 : size * 0.36) line-height=`${size}px` font-weight=(square ? 800 : 700)

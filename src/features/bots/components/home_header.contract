@@ -13,7 +13,7 @@ component ChatHomeHeader
     column position="absolute" left=0 right=0 top=0 z-index=4 height="calc(var(--exact-safe-area-inset-top) + 60px)" padding-top="var(--exact-safe-area-inset-top)" box-sizing="border-box"
       if scrolled
         column position="absolute" left=0 right=0 top=0 bottom=-12 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, black, transparent)" aria-hidden=true
-      row height=60 box-sizing="border-box" padding="0 16px" display="flex" align-items="center" justify-content="space-between"
+      row height=44 box-sizing="border-box" padding="0 16px" display="flex" align-items="center" justify-content="space-between"
         button press=onAccount aria-label=label appearance="none" width=44 height=44 padding=0 border-radius=22 display="flex" align-items="center" justify-content="center" -exact-hit-slop=4 testId="home-account"
           Avatar(initial=initial, size=44, square=false, testId="home-avatar")
         if not hideNew

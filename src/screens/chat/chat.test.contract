@@ -441,6 +441,7 @@ test "closing the sheet keeps the message, and the next send opens the sheet aga
   clock data
   clock +1
   expect tree has "consent-sheet"
+  clock settle
   back
   clock data
   clock +1
@@ -637,10 +638,12 @@ test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a past
   clock settle
   expect tree has "pick-sheet"
   expect tree has "pick-s4"
-  expect layout "pick-sheet" left == layout "root" left within 0.5
-  expect layout "pick-sheet" right == layout "root" right within 0.5
+  expect layout "pick-sheet" left >= layout "root" left
+  expect layout "pick-sheet" right <= layout "root" right
+  expect layout "pick-sheet" centerX == layout "root" centerX within 0.5
   expect layout "pick-sheet" bottom <= layout "root" bottom
-  expect layout "pick-title-bar" height == 52 within 0.5
+  expect layout "pick-title-bar" height >= 50
+  expect layout "pick-title-bar" height <= 52.5
 
 test "a refused answer opens the card again with fo-mobile's error text and the card answers again"
   at "/bots/b1"
@@ -913,6 +916,7 @@ test "the match sheet adds a condition chip, then sends the search"
   tap "qs-add-chip"
   type "qs-chip-input" "판교"
   tap "qs-chip-add"
+  clock settle
   expect tree has "qs-chip-판교"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"}

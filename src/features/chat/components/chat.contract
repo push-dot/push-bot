@@ -514,15 +514,15 @@ component ChatScreen
                     column flex=1 min-width=0
                       text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                       text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-        row flex-wrap=(box ? "wrap" : "nowrap") align-items=(box ? "stretch" : "flex-end") min-height=52 padding=4 border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
-          textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "10px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
+        row flex-wrap=(box ? "wrap" : "nowrap") align-items=(box ? "stretch" : "flex-end") min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
+          textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
           button press=attach order=(box ? 1 : 0) aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
-            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"
+            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
               image "symbol:add" font-size=20 color="push.t1"
           if box
             column flex=1 order=2
           button press=startMention order=(box ? 3 : 2) aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
-            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.fill2"
+            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
               image "symbol:at" font-size=20 color="push.t1"
           if working and draft.trim() == ""
             button press=stop order=(box ? 4 : 3) aria-label="중지" retainFocus=true testId="composer-stop" width=44 height=44 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.92

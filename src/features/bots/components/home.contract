@@ -106,7 +106,7 @@ component HomeLoading
   state nameWidths = [96, 120, 80, 110, 90, 130]
   state lineWidths = [210, 180, 230, 160, 200, 0]
   view
-    column role="progressbar" aria-label="Bot 목록을 불러오는 중이에요" padding-top="calc(var(--exact-safe-area-inset-top) + 60px)" testId="bots-loading"
+    column role="progressbar" aria-label="Bot 목록을 불러오는 중이에요" padding-top=60 testId="bots-loading"
       column align-items="center" gap=10 padding="2px 32px 14px"
         Skeleton(width="96px", height=96, radius=34)
         column margin-top=6
@@ -130,10 +130,11 @@ component HomeBar
     onMaterials: action
   view
     row position="absolute" left=16 right=16 bottom=(keyboardHeight > 0 ? "8px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") z-index=5 display="flex" align-items="center" glassGroup=10
-      column width=(open ? 0 : 44) height=44 min-width=0 box-sizing="border-box" overflow="hidden" opacity=(open ? 0 : 1) margin-right=(open ? 0 : 10) inert=open -exact-layout-transition="350ms cubic-bezier(0.215, 0.61, 0.355, 1)" transition="opacity 350ms cubic-bezier(0.215, 0.61, 0.355, 1)"
+      column width=(open ? 0 : 44) height=44 min-width=0 box-sizing="border-box" overflow=(open ? "hidden" : "visible") opacity=(open ? 0 : 1) margin-right=(open ? 0 : 10) inert=open -exact-layout-transition="350ms cubic-bezier(0.215, 0.61, 0.355, 1)" transition="opacity 350ms cubic-bezier(0.215, 0.61, 0.355, 1)"
         column width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
           button press=onMaterials aria-label="자료" appearance="none" width=44 height=44 padding=0 display="flex" align-items="center" justify-content="center" -exact-hit-slop=4 testId="home-materials"
-            image "symbol:document" font-size=22
+            svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
+              path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="push.t1" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
       row flex=1 min-width=0 height=44 box-sizing="border-box" padding="0 6px 0 16px" backgroundMaterial="glass" border-radius=22 display="flex" align-items="center" gap=8 -exact-layout-transition="350ms cubic-bezier(0.215, 0.61, 0.355, 1)" testId="home-search-field"
         if open
           svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
@@ -144,7 +145,7 @@ component HomeBar
             svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
               path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35" fill="none" stroke="push.t3" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
             text "검색" font-size=16 line-height="22px" color="push.t3"
-      column width=(open ? 44 : 0) height=44 min-width=0 box-sizing="border-box" overflow="hidden" opacity=(open ? 1 : 0) margin-left=(open ? 10 : 0) inert=(not open) -exact-layout-transition="350ms cubic-bezier(0.215, 0.61, 0.355, 1)" transition="opacity 350ms cubic-bezier(0.215, 0.61, 0.355, 1)"
+      column width=(open ? 44 : 0) height=44 min-width=0 box-sizing="border-box" overflow=(open ? "visible" : "hidden") opacity=(open ? 1 : 0) margin-left=(open ? 10 : 0) inert=(not open) -exact-layout-transition="350ms cubic-bezier(0.215, 0.61, 0.355, 1)" transition="opacity 350ms cubic-bezier(0.215, 0.61, 0.355, 1)"
         column width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
           button press=onClose aria-label="검색 닫기" appearance="none" width=44 height=44 padding=0 display="flex" align-items="center" justify-content="center" -exact-hit-slop=4 testId="home-search-close"
             image "symbol:close" font-size=20
@@ -260,7 +261,7 @@ component ChatHome
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="bots-list"
       ChatHomeHeader(label=(me.name != "" ? me.name : "계정"), initial=me.initial, scrolled=scrolled, hideNew=false, onAccount=openAccount, onNew=openNew)
       if searchOpen
-        column flex=1 min-height=0 display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 68px)"
+        column flex=1 min-height=0 display="flex" flex-direction="column" padding-top=68
           if centred
             EmptyArea(areaId="bot-search-area", testId="bot-search")
               column align-items="center" padding="0 24px"
@@ -285,7 +286,7 @@ component ChatHome
         HomeLoading()
       else
         scroll flex=1 min-height=0 scroll=moved keyboardDismissMode="on-drag" testId="bots-home-scroll"
-          column display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 60px)" padding-bottom=150
+          column display="flex" flex-direction="column" padding-top=60 padding-bottom=150
             if notice.shown
               row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
                 image "symbol:alert" font-size=18 color="push.t2" aria-hidden=true
