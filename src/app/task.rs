@@ -216,9 +216,7 @@ impl Task {
                     ..request
                 })
             }
-            Need::Token(_) if mock::enabled() => {
-                self.resume(app, store, now, Got::Access(access_token(store)))
-            }
+            Need::Token(_) if mock::enabled() => self.resume(app, store, now, Got::Access(access_token(store))),
             Need::Token(renew) => match app.auth.refresher.fresh(store, &app.auth.sessions, &app.auth.base, now, renew, self.id) {
                 Ask::Now(_) => self.resume(app, store, now, Got::Access(access_token(store))),
                 Ask::Start(flight, request) => {
@@ -230,9 +228,7 @@ impl Task {
                     Want::Hold
                 }
             },
-            Need::ExpoToken(_) if mock::enabled() => {
-                self.resume(app, store, now, Got::Token(Ok("ExponentPushToken[mock]".into())))
-            }
+            Need::ExpoToken(_) if mock::enabled() => self.resume(app, store, now, Got::Token(Ok("ExponentPushToken[mock]".into()))),
             Need::ExpoToken(subscription) => match expo::request(&subscription, &app.expo) {
                 Ok(request) => {
                     self.wait = Wait::Expo;

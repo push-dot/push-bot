@@ -74,10 +74,22 @@ fn bot_of(url: &str) -> &str {
 
 fn reply_of(bot: &str) -> (&'static str, &'static str) {
     match bot {
-        "toss" => ("토스 공고와 이력서를 비교해 봤어요. ", "결제·정산 경험이 잘 맞아요. 자기소개서에 트래픽 개선 경험을 한 줄 더 넣을까요?"),
-        "carrot" => ("당근에서 새 공고 2건을 찾았어요. ", "백엔드 엔지니어 공고가 지금 경력과 가장 잘 맞아요. 적합도를 볼까요?"),
-        "musinsa" => ("자기소개서 초안을 다듬었어요. ", "성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요."),
-        "kakao" => ("카카오 면접 예상 질문을 정리했어요. ", "기술 질문 다섯 개와 경험 질문 세 개예요. 하나씩 답변을 연습해 볼까요?"),
+        "toss" => (
+            "토스 공고와 이력서를 비교해 봤어요. ",
+            "결제·정산 경험이 잘 맞아요. 자기소개서에 트래픽 개선 경험을 한 줄 더 넣을까요?",
+        ),
+        "carrot" => (
+            "당근에서 새 공고 2건을 찾았어요. ",
+            "백엔드 엔지니어 공고가 지금 경력과 가장 잘 맞아요. 적합도를 볼까요?",
+        ),
+        "musinsa" => (
+            "자기소개서 초안을 다듬었어요. ",
+            "성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요.",
+        ),
+        "kakao" => (
+            "카카오 면접 예상 질문을 정리했어요. ",
+            "기술 질문 다섯 개와 경험 질문 세 개예요. 하나씩 답변을 연습해 볼까요?",
+        ),
         _ => ("확인했어요. ", "자료함과 프로필을 함께 보고 다음에 할 일을 정리해 드릴게요."),
     }
 }
@@ -119,7 +131,11 @@ fn body(method: &str, path: &str, now: f64) -> Value {
         ("GET", "applications") => applications(now),
         _ => {
             if path.starts_with("me/profile/changes/") {
-                return if method == "POST" { json!({ "data": { "undone": true } }) } else { json!({ "data": { "undone": false } }) };
+                return if method == "POST" {
+                    json!({ "data": { "undone": true } })
+                } else {
+                    json!({ "data": { "undone": false } })
+                };
             }
             if path.starts_with("documents/") && method == "POST" {
                 return json!({ "data": { "documentId": "doc-hub" } });
