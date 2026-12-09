@@ -75,7 +75,7 @@ component HomeRow
     testId: string
   view
     if menu
-      button press=open(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
+      button press=open(row.id) pointerdown=aim(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 0" min-height=76 box-sizing="border-box" text-align="left" testId=testId
         HomeRowBody(row=row, line=line, query=query, live=live, index=index)
     else
       button press=open(row.id) aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
@@ -290,21 +290,23 @@ component ChatHome
                 button press=closeNotice aria-label="공지 닫기" width=36 height=36 display="flex" align-items="center" justify-content="center" testId="bot-notice-close"
                   image "symbol:close" font-size=14 color="push.t3"
             if data.hasPush
-              button press=openChat(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 32px 14px" testId="bot-hero"
-                Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
-                row align-items="center" gap=6 margin-top=10
-                  text "Push Bot" font-size=17 line-height="24px" font-weight=700
-                  if data.push.unreadDot
-                    column width=8 height=8 border-radius=4 background-color="push.ac" aria-hidden=true testId="bot-hero-dot"
+              column width="100%" box-sizing="border-box" padding="0 20px"
+                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 12px 14px" testId="bot-hero"
+                  Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
+                  row align-items="center" gap=6 margin-top=10
+                    text "Push Bot" font-size=17 line-height="24px" font-weight=700
+                    if data.push.unreadDot
+                      column width=8 height=8 border-radius=4 background-color="push.ac" aria-hidden=true testId="bot-hero-dot"
             for r, i in data.companies key=r.id
-              HomeRow(row=r, line=r.line, query="", index=i, live=(move and i < 8), menu=true, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
+              column width="100%" box-sizing="border-box" padding="0 20px"
+                HomeRow(row=r, line=r.line, query="", index=i, live=(move and i < 8), menu=true, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
       if toast != ""
         Toast(message=toast)
       if media.keyboardHeight == 0
         column position="absolute" left=0 right=0 bottom=0 height=200 z-index=3 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, transparent, rgba(0,0,0,0.7) 45%, rgba(0,0,0,0.92))" aria-hidden=true
       HomeBar(open=searchOpen, text=text, keyboardHeight=media.keyboardHeight, onOpenSearch=openSearch, onClose=closeSearch, onType=type, onMaterials=openMaterials)
-      column id="bot-menu" popover="auto" role="menu" aria-label="Bot 메뉴" width="18.75rem" gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
-        button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
+      column id="bot-menu" popover="auto" role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
+        button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"
             Mascot(size=64, state=rowMascot, body=rowBody, foldDark=rowFoldDark, foldLight=rowFoldLight, unread=rowUnread, move=move, delay=0, eyes="auto")
             column flex=1 min-width=0 gap=2
@@ -313,15 +315,20 @@ component ChatHome
           text (rowLine != "" ? rowLine : "아직 나눈 대화가 없어요") class=b2 color=(rowLine != "" ? "push.t2" : "push.t3") line-clamp=5
         if not rowPush
           button press=openProfile popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-profile"
+            image "symbol:sf/person" aria-hidden=true
             text "Bot 프로필 보기"
         button press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-find"
+          image "symbol:sf/magnifyingglass" aria-hidden=true
           text "채팅에서 찾기"
         button press=markRead popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-read"
+          image "symbol:sf/checkmark.circle" aria-hidden=true
           text "읽음으로 표시"
         if not rowPush
           button press=toggleMute popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-mute"
+            image (rowMuted ? "symbol:sf/bell" : "symbol:sf/bell.slash") aria-hidden=true
             text (rowMuted ? "알림 켜기" : "알림 끄기")
           button press=askDelete destructive=true popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-delete"
+            image "symbol:sf/trash" aria-hidden=true
             text "삭제"
       dialog id="bot-delete" role="alertdialog" aria-label="Bot을 삭제할까요?"
         text "대화 기록이 지워지고 되돌릴 수 없어요."
