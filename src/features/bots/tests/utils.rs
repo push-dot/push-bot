@@ -144,7 +144,7 @@ fn company_rows_carry_their_palette_and_the_push_bot_follows_the_theme() {
         }),
         &now(),
     );
-    assert_eq!(push.palette.body, "push.t1");
+    assert_eq!(push.palette.body, "push.botBody");
     assert_eq!(push.a11y, "Push Bot, 대기");
 }
 
@@ -503,7 +503,7 @@ fn a_write_shows_on_the_home_before_its_reply() {
             color: Some(BotColor::Red),
         }],
     );
-    assert_eq!(push.push.palette.body, "push.t1");
+    assert_eq!(push.push.palette.body, "push.botBody");
     let deleted = edit_home(&home, &[BotEdit::Delete { id: "b1".into() }]);
     assert_eq!(deleted.companies.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["b2"]);
     assert_eq!((deleted.company_names.clone(), deleted.existing.len()), (vec!["당근".to_string()], 1));

@@ -38,6 +38,7 @@ fn other(weight: Weight, c: char) -> Option<f64> {
     }
 }
 
+#[inline]
 pub fn text_width(text: &str, size: f64, weight: Weight, tracking: f64) -> f64 {
     let ascii = if weight == Weight::Semibold { &SEMIBOLD } else { &REGULAR };
     let mut units = 0.0;
@@ -54,6 +55,7 @@ pub fn text_width(text: &str, size: f64, weight: Weight, tracking: f64) -> f64 {
     units * size / EM + tracking * count
 }
 
+#[inline]
 fn cell_width(text: &str, head: bool) -> f64 {
     let size = if head { CELL_HEAD } else { CELL_BODY };
     text_width(text, size, if head { Weight::Semibold } else { Weight::Regular }, CELL_TRACKING * size)
@@ -117,11 +119,16 @@ pub fn table_columns(head: &[String], rows: &[Vec<String>], avail: f64) -> Vec<f
     widths
 }
 
-pub fn column_percents(head: &[String], rows: &[Vec<String>]) -> Vec<String> {
-    table_columns(head, rows, TABLE_WIDTH)
+pub fn column_percents_at(head: &[String], rows: &[Vec<String>], avail: f64) -> Vec<String> {
+    let avail = avail.max(1.0);
+    table_columns(head, rows, avail)
         .into_iter()
-        .map(|w| format!("{}%", js_round(w / TABLE_WIDTH * 100.0 * 10.0) / 10.0))
+        .map(|w| format!("{}%", js_round(w / avail * 100.0 * 10.0) / 10.0))
         .collect()
+}
+
+pub fn column_percents(head: &[String], rows: &[Vec<String>]) -> Vec<String> {
+    column_percents_at(head, rows, TABLE_WIDTH)
 }
 
 #[cfg(test)]
@@ -165,5 +172,17 @@ mod tests {
         let blocks = split_bot_text("| 항목 | 내 이력 |\n| --- | --- |\n| 경력 | **5년** |");
         assert_eq!(blocks[0].widths, column_percents(&strings(&["항목", "내 이력"]), &[strings(&["경력", "5년"])]));
         assert!(blocks[0].widths.last().unwrap().ends_with('%'));
+    }
+
+    #[test]
+    fn a_viewport_width_drives_the_split_and_still_sums_to_a_table() {
+        let head = strings(&["항목", "내 이력"]);
+        let rows = [strings(&["경력", "5년"])];
+        let percent = |ws: Vec<String>| -> f64 { ws.iter().map(|w| w.trim_end_matches('%').parse::<f64>().unwrap()).sum() };
+        let narrow = column_percents_at(&head, &rows, 278.0);
+        let wide = column_percents_at(&head, &rows, 343.0);
+        assert!((percent(narrow.clone()) - 100.0).abs() < 0.2);
+        assert!((percent(wide.clone()) - 100.0).abs() < 0.2);
+        assert_ne!(narrow, wide);
     }
 }

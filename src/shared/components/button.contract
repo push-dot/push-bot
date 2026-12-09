@@ -1,0 +1,15 @@
+component Button
+  props
+    label: string
+    variant: string
+    size: string
+    icon: string
+    press: action
+    disabled: bool
+    pending: bool
+    testId: string
+  view
+    button press=press disabled=(disabled or pending) appearance="none" testId=testId display="flex" align-items="center" justify-content="center" gap=6 box-sizing="border-box" min-height=(size == "lg" ? 56 : size == "md" ? 48 : size == "pill" ? 44 : 40) padding=(size == "sm" ? "0 14px" : "0 20px") border-radius=(size == "lg" or size == "md" ? 28 : size == "pill" ? 22 : 20) background-color=(variant == "primary" ? "push.ac" : variant == "danger" ? "push.red" : "push.fill") color=(variant == "secondary" ? "push.t1" : "push.onFill") opacity=(disabled ? 0.4 : pending ? 0.45 : 1) -exact-press-scale=0.97
+      if icon != ""
+        image icon font-size=(size == "lg" ? 18 : 16)
+      text label color=(variant == "secondary" ? "push.t1" : "push.onFill") font-size=(size == "lg" ? "1.0625rem" : size == "md" ? "0.9375rem" : "0.875rem") line-height=(size == "lg" ? "1.5rem" : size == "md" ? "1.375rem" : "1.125rem") font-weight=700 letter-spacing=(size == "lg" ? -0.34 : -0.32) white-space="nowrap"

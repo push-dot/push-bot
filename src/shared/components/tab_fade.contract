@@ -1,0 +1,13 @@
+keyframes tabFade
+  from opacity=0
+  to opacity=1
+
+shape TabFadeMedia
+  prefersReducedMotion: bool
+
+component TabFade
+  slot
+  resource media = exactViewport() as shape TabFadeMedia else empty()
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" animation=(media.prefersReducedMotion ? "none" : "tabFade 200ms ease-out")
+      children

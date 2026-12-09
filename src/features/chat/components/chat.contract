@@ -1,12 +1,94 @@
-use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, Chips, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, ChatMotion, MentionAt from "./shapes.contract"
+use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
+use h3, b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
+use BlinkingMascot from "../../../shared/components/mascot.contract"
+use ChatConversationHeader from "./header.contract"
+use QuickChips from "./quick.contract"
+use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
 use ClipboardItem from "@exact/clipboard"
 
+shape ChatMotion
+  prefersReducedMotion: bool
+  accessibilityTextSize: bool
+  keyboardHeight: number
+
+keyframes mentionIn
+  0% opacity=0 translate="0px 10px"
+  100% opacity=1 translate="0px 0px"
+keyframes greetingIn
+  0% opacity=0 translate="0px 18px" scale=0.94
+  100% opacity=1 translate="0px 0px" scale=1
+
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 
+fn elapsedLabel(s: number): string = s >= 60 ? `${floor(s / 60)}분 ${s % 60}초` : `${s}초`
+
 fn lightOf(limit: bool, failed: bool, unseen: number): string = limit ? "limit" : failed ? "error" : unseen > 0 ? "new" : "none"
+
+component StatusTail
+  props
+    base: number
+  state ticks = 0
+  task tick mount
+    every(1000, bump)
+  task resync key=base
+    change(rebase)
+  action bump
+    ticks = ticks + 1
+  action rebase
+    ticks = 0
+  view
+    text elapsedLabel(base + ticks) class=c1 color="push.t3" font-variant-numeric="tabular-nums" white-space="nowrap" testId="chat-status-tail"
+
+component CreditBannerView
+  props
+    banner: CreditBanner
+    go: action
+  view
+    row role="alert" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="chat-credit-banner"
+      image "symbol:alert" color="push.t2" font-size=20 aria-hidden=true
+      text banner.text class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0 white-space="pre-wrap" testId="chat-credit-text"
+      if banner.label != ""
+        button press=go height=36 padding="0 14px" border-radius=18 background-color="push.t1" testId="chat-credit-action"
+          text banner.label class=c1 font-size="0.875rem" font-weight=700 color="push.bg"
+
+fn changeStateOf(changes: ChangeView[], id: string): string = match changes.filter(c => c.id == id).at(0) { case some(c) => c.state, case none => "" }
+
+fn findLabel(i: number, total: number): string = total == 0 ? "" : `${i + 1}/${total}`
+
+component ChatRowView
+  props
+    r: ChatRow
+    xl: bool
+    answered: action
+    edit: action
+    local: action
+    save: action
+    saving: bool
+    changeState: string
+    undoBusy: bool
+    undo: action
+    attach: action
+    open: action
+    live: bool
+  state fresh = live
+  view
+    if r.kind == "user"
+      UserBubble(row=r, live=fresh, xl=xl)
+    else if r.kind == "bot"
+      BotBubble(row=r, live=fresh, xl=xl, changeState=changeState, undoBusy=undoBusy, undo=undo)
+    else if r.kind == "surface"
+      SurfaceRow(row=r, live=fresh, answered=answered, edit=edit, local=local)
+    else if r.kind == "file"
+      FileCard(row=r, live=fresh, save=save, busy=saving)
+    else if r.kind == "queued"
+      QueuedBubble(row=r, live=fresh)
+    else if r.kind == "readOff"
+      ReadOffBubble(row=r, live=fresh, xl=xl, attach=attach, open=open)
+    else
+      NoticeBubble(row=r, live=fresh, xl=xl)
 
 component ChatScreen
   props
@@ -20,13 +102,16 @@ component ChatScreen
   state epoch = 0
   state pages = 0
   state draft = ""
+  state box = false
+  state wrapLength = 0
   state finding = false
   state query = ""
   state hit = 0
   state played: string[] = []
   resource motion = exactViewport() as shape ChatMotion else empty()
+  derive xl = motion.accessibilityTextSize
+  derive headerH = xl ? 52 : 44
   resource head = chatBot(botId) as shape ChatHeader else empty()
-  resource chips = chatChips(head.kind) as shape Chips else empty()
   resource chat = chatThread(botId, step) as shape ChatView else empty()
   resource matches = chatMatches(botId, query.trim()) when finding and query.trim() != "" as shape Matches else empty()
   derive hitIds = matches.items.map(m => m.messageId)
@@ -149,10 +234,25 @@ component ChatScreen
         away = false
   action edit(v: string)
     draft = v
+  action grow(w: number, h: number)
+    let lines = max(1, round(h / 24))
+    if draft == ""
+      box = false
+      wrapLength = 0
+    else if not box
+      if lines > 1
+        box = true
+        wrapLength = draft.length
+    else if lines <= 1 and draft.length < wrapLength
+      box = false
+      wrapLength = 0
   action submit
     if canSend
+      haptic("selection")
       send sent = chatSend(botId, draft.trim())
       draft = ""
+      box = false
+      wrapLength = 0
   action notePlayed
     played = played.concat(unplayed)
   action answerCard(surfaceId: string, optionId: string, optionIds: string[])
@@ -350,3 +450,117 @@ component ChatScreen
     open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
+      ChatConversationHeader(botId=botId, head=head, back=back, open=open, finding=finding, query=query, label=findLabel(hit, hitIds.length), editFind=editFind, olderHit=olderHit, newerHit=newerHit, close=closeHeader, light=light)
+      if not loaded and failed(chat)
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
+          text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
+          button press=resume buttonStyle="bordered" testId="chat-retry" min-height=44
+            text "다시 시도" font-size="min(1.0625rem, 17px)" font-weight=700
+      else if not loaded
+        column flex=1 testId="chat-loading"
+      else if rows.length == 0 and not working
+        scroll flex=1 min-height=0 padding-top=(headerH + 16) padding-right=20 padding-bottom=16 padding-left=20 testId="chat-empty"
+          row justify-content="flex-start"
+            column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" animation=(motion.prefersReducedMotion ? "none" : "greetingIn 400ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both") transform-origin="right bottom"
+              text head.greeting class=b1 white-space="pre-wrap" testId="chat-greeting"
+      else
+        column flex=1 min-height=0 position="relative" display="flex" flex-direction="column"
+          list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding-top=(headerH + 16) padding-right=20 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 16) padding-left=20 testId="transcript"
+            for r in rows key=r.id
+              column margin-bottom=18
+                ChatRowView(r=r, xl=xl, answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))
+          if unseen > 0
+            row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4
+              row pointer-events="auto" display="flex" backgroundMaterial="glass" border-radius=999
+                button press=toEnd display="flex" flex-direction="row" align-items="center" gap=6 min-height=40 padding="0 16px" box-sizing="border-box" border-radius=999 testId="chat-new-pill"
+                  svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
+                    path d="m6 9.5 6 6 6-6" fill="none" stroke="push.t1" stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
+                  text `새 메시지 ${unseen}개` font-size="0.875rem" line-height="1.125rem" font-weight=600 testId="chat-new-pill-text"
+      if working or view.awaiting
+        row align-items="center" gap=10 min-height=40 padding="0 12px" role="status" aria-live="polite" testId="chat-status"
+          BlinkingMascot(size=(xl ? 28 : 24), state=(stopping ? "idle" : faceMascot), body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=true, delay=0)
+          row flex=1 min-width=0 align-items="baseline" gap=8
+            text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId="chat-status-text"
+            if view.elapsed >= 0 and not stopping
+              StatusTail(base=view.elapsed)
+      if limitOut and credits.text != ""
+        CreditBannerView(banner=credits, go=open(path("plan")))
+      else if limitOut
+        CreditBannerView(banner=CreditBanner(spent=true, text="사용량을 모두 썼어요", label="", cleared=false), go=open(path("plan")))
+      if actionError != ""
+        text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
+      column gap=8 padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 6)
+        if staged.items.length > 0
+          row flex-wrap="wrap" gap=8 testId="chat-staged"
+            for a in staged.items key=a.key
+              row align-items="center" gap=8 min-height=40 padding="0 10px 0 14px" box-sizing="border-box" border-radius=20 background-color="push.bg" box-shadow="push.shadow.composerAttachment" max-width="70%"
+                text a.title class=c1 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`staged-${a.key}`
+                button press=unstage(a.key) aria-label=`${a.title} 첨부 빼기` width=28 height=28 border-radius=14 display="flex" align-items="center" justify-content="center" flex-shrink=0 testId=`unstage-${a.key}`
+                  image "symbol:close" color="push.t3" width=14 height=14
+        if rows.length == 0 and not working and draft == ""
+          QuickChips(botKind=head.kind, pick=quick)
+        if mentionAt.open and mention.open and current(mention) and not limitOut
+          column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" animation=(motion.prefersReducedMotion ? "none" : "mentionIn 250ms ease-out both") testId="mention-list"
+            scroll padding=8
+              if mention.empty != ""
+                text mention.empty class=b2 color="push.t3" padding=10 testId="mention-empty"
+              for g in mention.groups key=g.title
+                text g.title class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
+                for m in g.items key=m.id
+                  button press=pickMention(m.kind, m.id, m.title) aria-label=`${g.title}, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left" background-color=(m.id == mention.firstId ? "push.fill" : "transparent")
+                    if m.kind == "posting"
+                      column width="2.25rem" height="2.25rem" flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
+                        text m.mark class=b2 font-weight=800 color="push.onFill"
+                    column flex=1 min-width=0
+                      text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                      text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+        row flex-wrap=(box ? "wrap" : "nowrap") align-items=(box ? "stretch" : "flex-end") min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
+          textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
+          button press=attach order=(box ? 1 : 0) aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
+            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
+              image "symbol:add" font-size=20 color="push.t1"
+          if box
+            column flex=1 order=2
+          button press=startMention order=(box ? 3 : 2) aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
+            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
+              image "symbol:at" font-size=20 color="push.t1"
+          if working and draft.trim() == ""
+            button press=stop order=(box ? 4 : 3) aria-label="중지" retainFocus=true testId="composer-stop" width=44 height=44 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.92
+              column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.t1"
+                column width=11 height=11 border-radius=3 background-color="push.bg"
+          else
+            button press=submit order=(box ? 4 : 3) disabled=(not canSend) aria-label="보내기" retainFocus=true testId="composer-send" width=44 height=44 display="flex" align-items="center" justify-content="center"
+              column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color=(canSend ? "push.ac" : "push.fill2")
+                svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
+                  path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke=(canSend ? "push.onFill" : "push.t4") stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
+      column id="chat-menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="chat-menu"
+        button press=open(path("botProfile", botId)) popovertarget="chat-menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"
+          text "프로필 보기" class=b1
+        button press=openFind popovertarget="chat-menu" popovertargetaction="hide" testId="menu-find" padding="12px 16px"
+          text "채팅에서 찾기" class=b1
+        if head.kind == "push"
+          button press=askClear popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-clear" padding="12px 16px"
+            text "대화 지우기" class=b1 color="push.red"
+        else
+          button press=askDelete popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-delete" padding="12px 16px"
+            text "삭제" class=b1 color="push.red"
+      column id="chat-opener" change=postingOpened display="none"
+      dialog id="chat-alert" role="alertdialog" aria-label=alertTitle
+        text alertTitle role="heading" aria-level=2 class=h3 testId="chat-alert-title"
+        text alertBody testId="chat-alert-body"
+        button commandfor="chat-alert" command="close" testId="chat-alert-ok"
+          text "확인"
+      dialog id="chat-clear" role="alertdialog" aria-label=head.clearTitle
+        text head.clearTitle role="heading" aria-level=2 class=h3 testId="chat-clear-title"
+        text "대화 내용이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일과 자료는 그대로 남아요."
+        button press=confirmClear destructive=true commandfor="chat-clear" command="close" testId="chat-clear-confirm"
+          text "지우기"
+        button commandfor="chat-clear" command="close"
+          text "취소"
+      dialog id="chat-delete" role="alertdialog" aria-label=head.deleteTitle
+        text head.deleteTitle role="heading" aria-level=2 class=h3 testId="chat-delete-title"
+        text "이 Bot과 나눈 대화와 작업 기록이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일은 그대로 남아요."
+        button press=confirmDelete destructive=true commandfor="chat-delete" command="close" testId="chat-delete-confirm"
+          text "삭제"
+        button commandfor="chat-delete" command="close"
+          text "취소"

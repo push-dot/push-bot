@@ -1,0 +1,18 @@
+use ModalHeader, ModalFade from "./modal.contract"
+
+component PageModal
+  props
+    title: string
+    titleId: string
+    closeId: string
+    close: action
+    testId: string
+    bodyId: string
+  slot
+  view
+    column position="relative" flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId=testId
+      ModalHeader(title=title, titleId=titleId, closeId=closeId, close=close, page=true)
+      scroll flex=1 min-height=0 testId=bodyId
+        column display="flex" flex-direction="column" gap=14 padding="8px 16px 24px"
+          children
+      ModalFade()

@@ -1,6 +1,6 @@
 use h3, b1, b2, c1, c2, radiusPill, radiusCard, radiusMd from "../../../theme/tokens.contract"
 use SheetHeader from "../../../shared/components/sheet_header.contract"
-use Chip, QsItem, QsDoc, QuickView, Done, CopiedLink from "./shapes.contract"
+use Chip, Chips, QsItem, QsDoc, QuickView, Done, CopiedLink from "./shapes.contract"
 
 
 
@@ -8,6 +8,19 @@ shape SheetViewport
   keyboardHeight: number
 
 fn countLabel(n: number): string = `${n}개 정리하기`
+
+component QuickChips
+  props
+    botKind: string
+    pick: action
+  resource chips = chatChips(botKind) as shape Chips else empty()
+  view
+    column testId="chat-quick-start" aria-label="빠른 시작" margin="0 -12px -16px"
+      row overflow-x="auto" gap=8 padding="16px 16px" scrollbar-width="none" testId="chat-quick-scroll"
+        for c in chips.items key=c.key
+          button press=pick(c.key, c.instant) aria-label=c.label testId=`chip-${c.key}` flex-shrink=0 height=52 border-radius=999 backgroundMaterial="glass" display="flex" flex-direction="row" align-items="center" gap=8 padding="0 20px 0 12px"
+            image `assets/icons/${c.icon}.svg` width=30 height=30 aria-hidden=true
+            text c.label class=b2 font-size="min(0.9375rem, 17px)" font-weight=600 white-space="nowrap"
 
 component PickMark
   props

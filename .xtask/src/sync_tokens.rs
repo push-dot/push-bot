@@ -8,6 +8,7 @@ const DESIGN_TOKENS: &str = "packages/design-system/src/tokens.ts";
 const FO_MOBILE: &str = "apps/fo-mobile";
 const MOBILE_TOKENS: &str = "src/theme/tokens.ts";
 const CHAT_CONSTANTS: &str = "src/features/chat/constants.ts";
+const MOBILE_CONSTANTS: &str = "src/theme/constants.ts";
 const TOKEN_PREFIX: &str = "push.";
 
 type Mode = Vec<(String, String)>;
@@ -304,6 +305,153 @@ pub fn mobile_groups(source: &str) -> Vec<(String, Mode)> {
     out
 }
 
+fn object_at<'a>(text: &'a str, open: usize) -> Option<&'a str> {
+    let mut depth = 1;
+    for (i, c) in text[open..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(&text[open..open + i]);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn export_object<'a>(source: &'a str, name: &str) -> Option<&'a str> {
+    let at = source.find(&format!("export const {name}"))? + name.len() + "export const ".len();
+    let open = at + source[at..].find("= {")? + "= {".len();
+    object_at(source, open)
+}
+
+fn sub_object<'a>(body: &'a str, key: &str) -> Option<&'a str> {
+    let needle = format!("{key}: {{");
+    let start = body.find(&needle)? + needle.len();
+    object_at(body, start)
+}
+
+fn number_consts(source: &str) -> Mode {
+    let mut out = Mode::new();
+    for (name, value) in each_export(source, |s| {
+        let name = s.word()?;
+        s.lit(" = ").then_some(())?;
+        let rest = &s.text[s.at..];
+        let n = rest
+            .find(|c: char| !(c.is_ascii_digit() || c == '-' || c == '.'))
+            .unwrap_or(rest.len());
+        (n > 0).then(|| {
+            s.at += n;
+            (name.to_string(), rest[..n].to_string())
+        })
+    }) {
+        set(&mut out, name, value);
+    }
+    out
+}
+
+fn flat_fields(body: &str) -> Mode {
+    let mut out = Mode::new();
+    let mut at = 0;
+    while at < body.len() {
+        let mut scan = Scan { text: body, at };
+        let field = (|| {
+            let key = scan.word()?;
+            scan.lit(":").then_some(())?;
+            let rest = &scan.text[scan.at..];
+            let n = rest.find([',', '}']).unwrap_or(rest.len());
+            let value = rest[..n].trim();
+            if value.is_empty() {
+                return None;
+            }
+            scan.at += n;
+            Some((key.to_string(), value.to_string()))
+        })();
+        match field {
+            Some((key, value)) => {
+                set(&mut out, key, value);
+                at = scan.at;
+            }
+            None => at += body[at..].chars().next().map_or(1, char::len_utf8),
+        }
+    }
+    out
+}
+
+fn field_number(fields: &Mode, key: &str, consts: &Mode) -> Option<f64> {
+    let value = lookup(fields, key)?;
+    value
+        .parse()
+        .ok()
+        .or_else(|| lookup(consts, value)?.parse().ok())
+}
+
+fn xl_style(name: &str, size: f64, line: f64, tracking: f64) -> String {
+    format!(
+        "style {name}\n  font-size={} line-height={} font-weight=400 letter-spacing={}\n",
+        rem_of_points(size),
+        rem_of_points(line),
+        num(tracking)
+    )
+}
+
+pub fn chat_xl_styles(source: &str) -> Vec<String> {
+    let consts = number_consts(source);
+    let specs = [
+        ("chatBotXl", "XL_LINE", "fontSize", "lineHeight"),
+        (
+            "chatUserXl",
+            "USER_LAYOUT",
+            "textXlFontSize",
+            "textXlLineHeight",
+        ),
+    ];
+    specs
+        .into_iter()
+        .filter_map(|(name, export, size_key, line_key)| {
+            let fields = flat_fields(export_object(source, export)?);
+            let size = field_number(&fields, size_key, &consts)?;
+            let line = field_number(&fields, line_key, &consts)?;
+            let tracking = field_number(&fields, "letterSpacing", &consts).unwrap_or(-0.315);
+            Some(xl_style(name, size, line, tracking))
+        })
+        .collect()
+}
+
+pub fn push_palette(constants: &str) -> Vec<String> {
+    let Some(palette) = export_object(constants, "PUSH_BOT_PALETTE") else {
+        return vec![];
+    };
+    let light = sub_object(palette, "light")
+        .map(string_fields)
+        .unwrap_or_default();
+    let dark = sub_object(palette, "dark")
+        .map(string_fields)
+        .unwrap_or_default();
+    let face = export_object(constants, "MASCOT_FACE")
+        .map(string_fields)
+        .unwrap_or_default();
+    let mut lines = Vec::new();
+    for (field, name) in [
+        ("body", "botBody"),
+        ("foldDark", "botFoldDark"),
+        ("foldLight", "botFoldLight"),
+    ] {
+        if let (Some(l), Some(d)) = (lookup(&light, field), lookup(&dark, field)) {
+            lines.push(token_line(&format!("{TOKEN_PREFIX}{name}"), l, d));
+        }
+    }
+    for (field, name) in [("eye", "mascotFace"), ("pupil", "mascotPupil")] {
+        if let Some(v) = lookup(&face, field) {
+            lines.push(token_line(&format!("{TOKEN_PREFIX}{name}"), v, v));
+        }
+    }
+    lines
+}
+
 fn camel(snake: &str) -> String {
     let lower = snake.to_lowercase();
     let mut out = String::new();
@@ -436,7 +584,7 @@ fn upper_first(name: &str) -> String {
         .unwrap_or_default()
 }
 
-pub fn forma_body(tokens: &Tokens, mobile: &str, chat: &str) -> String {
+pub fn forma_body(tokens: &Tokens, mobile: &str, chat: &str, constants: &str) -> String {
     let (light, dark) = (&tokens.light, &tokens.dark);
     let named = |name: &str| format!("{TOKEN_PREFIX}{name}");
     let colors = light
@@ -517,6 +665,7 @@ pub fn forma_body(tokens: &Tokens, mobile: &str, chat: &str) -> String {
     lines.extend(colors);
     lines.extend(pairs);
     lines.extend(singles);
+    lines.extend(push_palette(constants));
     lines.extend(groups);
     lines.extend(spacing);
     lines.extend(shadows);
@@ -557,12 +706,13 @@ fn type_style(name: &str, font_size: f64, line_height: f64, weight: f64, em: f64
     )
 }
 
-pub fn styles_body(tokens: &Tokens) -> String {
+pub fn styles_body(tokens: &Tokens, chat: &str) -> String {
     let mut parts: Vec<String> = tokens
         .typography
         .iter()
         .map(|(n, (fs, lh, w, em))| type_style(n, *fs, *lh, *w, *em))
         .collect();
+    parts.extend(chat_xl_styles(chat));
     for (name, (fs, lh)) in &tokens.large_text {
         if let Some((_, (_, _, w, em))) = tokens.typography.iter().find(|(n, _)| n == name) {
             parts.push(type_style(&format!("{name}Large"), *fs, *lh, *w, *em));
@@ -584,6 +734,7 @@ pub fn run(root: &Path, write: bool) -> Result<ExitCode, String> {
     let tokens = load_tokens(&up.show(DESIGN_TOKENS)?)?;
     let mobile = up.show_submodule(FO_MOBILE, MOBILE_TOKENS)?;
     let chat = up.show_submodule(FO_MOBILE, CHAT_CONSTANTS)?;
+    let constants = up.show_submodule(FO_MOBILE, MOBILE_CONSTANTS)?;
     let note = |file: &str| {
         format!("// Generated from push-fe {file} at {commit} by xtask sync tokens.\n// Do not edit. Run `bun run xtask sync tokens --write` to generate again.\n")
     };
@@ -594,12 +745,12 @@ pub fn run(root: &Path, write: bool) -> Result<ExitCode, String> {
                 "{DESIGN_TOKENS} and fo-mobile {MOBILE_TOKENS}, {CHAT_CONSTANTS} ({})",
                 up.submodule_commit(FO_MOBILE)?
             )),
-            body: forma_body(&tokens, &mobile, &chat),
+            body: forma_body(&tokens, &mobile, &chat, &constants),
         },
         Output {
             target: root.join("src/theme/tokens.contract"),
             header: note(DESIGN_TOKENS),
-            body: styles_body(&tokens),
+            body: styles_body(&tokens, &chat),
         },
     ];
     Ok(write_or_check(&outputs, write, &up.reference))
@@ -664,5 +815,43 @@ mod tests {
     fn small_text_is_tightened_below_sixteen_px() {
         assert_eq!(tracking(16.0, -0.02), -0.32);
         assert_eq!(tracking(12.0, -0.02), -0.31);
+    }
+
+    #[test]
+    fn chat_xl_styles_come_from_the_shared_line_and_user_layout() {
+        let chat = r#"
+export const XL_CHAT_TRACKING = -0.315
+export const XL_LINE = { fontSize: 21, lineHeight: 31, letterSpacing: XL_CHAT_TRACKING } as const
+export const USER_LAYOUT = { textLineHeight: 23, textXlFontSize: 21, textXlLineHeight: 30 } as const
+"#;
+        assert_eq!(
+            chat_xl_styles(chat),
+            [
+                "style chatBotXl\n  font-size=\"1.3125rem\" line-height=\"1.9375rem\" font-weight=400 letter-spacing=-0.315\n",
+                "style chatUserXl\n  font-size=\"1.3125rem\" line-height=\"1.875rem\" font-weight=400 letter-spacing=-0.315\n"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_push_bot_palette_and_face_become_theme_tokens() {
+        let constants = r#"
+export const MASCOT_PALETTES: Record<string, string> = {}
+export const PUSH_BOT_PALETTE: Record<'light' | 'dark', MascotPalette> = {
+  light: { body: '#16191D', foldDark: '#D9DDE2', foldLight: '#4B525C' },
+  dark: { body: '#FFFFFF', foldDark: '#33373E', foldLight: '#C2C7CE' },
+}
+export const MASCOT_FACE = { eye: '#5B4CF0', pupil: '#FFFFFF', mouth: '#5B4CF0' } as const
+"#;
+        assert_eq!(
+            push_palette(constants),
+            [
+                "  push.botBody = light-dark(#16191D, #FFFFFF)",
+                "  push.botFoldDark = light-dark(#D9DDE2, #33373E)",
+                "  push.botFoldLight = light-dark(#4B525C, #C2C7CE)",
+                "  push.mascotFace = #5B4CF0  scheme=fixed",
+                "  push.mascotPupil = #FFFFFF  scheme=fixed"
+            ]
+        );
     }
 }
