@@ -9,8 +9,8 @@ use PurchaseRecovery, MyProfile from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
-use ChatNativeHeader from "./src/screens/chat/native_header.contract"
-use ChatHeader from "./src/features/chat/index.contract"
+use ChatNativeHeader, ChatFindNativeHeader from "./src/screens/chat/native_header.contract"
+use ChatHeader, Matches from "./src/features/chat/index.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use TitleHeader, TabTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
@@ -97,12 +97,33 @@ component PushBot
   action setSearching(v: bool)
     searchTab = v ? nav.tab : ""
   state findChat = false
+  state findQuery = ""
+  state findHit = 0
+  resource findMatches = chatMatches(top(nav).params.botId, findQuery.trim()) when findChat and top(nav).name == "chat" and findQuery.trim() != "" as shape Matches else empty()
+  derive findHitIds = findMatches.items.map(m => m.messageId)
+  derive findHitId = match findHitIds.at(findHit) { case some(id) => id, case none => "" }
+  derive findOrdinal = findHitIds.filter(id => id == findHitId).length - 1 - findHitIds.slice(0, findHit).filter(id => id == findHitId).length
+  derive findWant = match findMatches.items.at(findHit) { case some(m) => m.messageId, case none => "" }
+  derive findLabel = findHitIds.length == 0 ? "" : `${findHit + 1}/${findHitIds.length}`
   action setFinding(v: bool)
     findChat = v
+    findQuery = ""
+    findHit = 0
+    if v
+      focus("find")
+  action editFinding(v: string)
+    findQuery = v
+    findHit = 0
+  action olderFinding
+    findHit = findHitIds.length == 0 ? 0 : (findHit + 1) % findHitIds.length
+  action newerFinding
+    findHit = findHitIds.length == 0 ? 0 : (findHit - 1 + findHitIds.length) % findHitIds.length
   task clearFinding when findChat and top(nav).name != "chat"
     after(1, dropFinding)
   action dropFinding
     findChat = false
+    findQuery = ""
+    findHit = 0
   task sessionWatch when access.kind != "signedOut"
     every(5000, sessionChanged)
   task resetOnLeave when access.kind != "admitted" and top(nav).name != "invite" and top(nav).name != "notificationOpen"
@@ -168,14 +189,16 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(e.name == "docView" or (e.name == "chat" and findChat) or ((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" border-radius=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? 28 : 0) position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(e.name == "docView" or ((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" border-radius=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? 28 : 0) position="absolute" inset=0 display="flex" flex-direction="column"
                   if e.name == "materials" and not searching
                     MaterialsHeader()
                   else if e.name == "bots" and not searching
                     HomeNativeHeader(label=(me.name != "" ? me.name : "계정"), initial=me.initial, onAccount=follow(path("my")), onNew=follow(path("newBot")))
-                  else if e.name == "chat" and not findChat
+                  else if e.name == "chat" and findChat
+                    ChatFindNativeHeader(query=findQuery, label=findLabel, back=back, editFind=editFinding, olderHit=olderFinding, newerHit=newerFinding, closeFind=setFinding(false))
+                  else if e.name == "chat"
                     ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), foldDark=(chatHead.foldDark != "" ? chatHead.foldDark : "push.botFoldDark"), foldLight=(chatHead.foldLight != "" ? chatHead.foldLight : "push.botFoldLight"), back=back)
-                  else if e.name == "materials" or e.name == "bots" or e.name == "chat"
+                  else if e.name == "materials" or e.name == "bots"
                     text "" display="none"
                   else if e.name == "companies"
                     CompaniesHeader()
@@ -202,7 +225,7 @@ component PushBot
                   else if e.name == "terms" and (e.params.section == "termsOfService" or e.params.section == "privacyPolicy")
                     TitleHeader(title="약관 및 정책", testId="title-my-legal")
                   if ownsChat(e.name)
-                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding)
+                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length)
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsProjects(e.name)

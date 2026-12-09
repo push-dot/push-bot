@@ -18,10 +18,15 @@ component ChatScreens
     active: bool
     botSent: action
     onFind: action
+    finding: bool
+    findQuery: string
+    findWant: string
+    findOrdinal: number
+    findCount: number
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "chat"
-        ChatScreen(botId=botId, at=at, back=back, open=open, active=active, botSent=botSent, onFind=onFind)
+        ChatScreen(botId=botId, at=at, back=back, open=open, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount)
       else if route == "chatConsent"
         ConsentSheet(botId=botId, back=back, open=open)
       else if route == "chatReview"
