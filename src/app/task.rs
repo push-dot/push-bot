@@ -10,6 +10,7 @@ use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::expo;
 use crate::shared::infra::http::{Exchange, Method, Options, Step};
+use crate::shared::infra::mock;
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
@@ -151,6 +152,10 @@ impl Task {
     fn need(&mut self, app: &mut App, store: &mut Store, now: f64, need: Need) -> Want {
         match need {
             Need::Api(method, path, options) => {
+                if mock::enabled() {
+                    let response = mock::response(method.as_str(), &path, &options.query, now);
+                    return self.resume(app, store, now, Got::Api(Ok(response)));
+                }
                 let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
                 let request = exchange.send(&app.auth.base, access_token(store).as_deref());
                 self.wait = Wait::Call(exchange);
@@ -162,6 +167,13 @@ impl Task {
                     results: vec![],
                 });
                 self.next_in_serial(app, store, now)
+            }
+            Need::All(calls) if mock::enabled() => {
+                let results: Vec<Result<exact_runner::Response, ApiFailure>> = calls
+                    .into_iter()
+                    .map(|(method, path, options)| Ok(mock::response(method.as_str(), &path, &options.query, now)))
+                    .collect();
+                self.resume(app, store, now, Got::All(results))
             }
             Need::All(calls) => {
                 let token = access_token(store);
@@ -191,12 +203,21 @@ impl Task {
                 Want::Send(request)
             }
             Need::Stream(request) => {
-                self.wait = Wait::Stream;
                 self.streams += 1;
+                if mock::enabled() {
+                    for message in mock::frames(&request, now) {
+                        self.resume(app, store, now, Got::Message(message));
+                    }
+                    return self.resume(app, store, now, Got::Ended(mock::stream_end()));
+                }
+                self.wait = Wait::Stream;
                 Want::Stream(Request {
                     fetch: Some(self.stream_fetch()),
                     ..request
                 })
+            }
+            Need::Token(_) if mock::enabled() => {
+                self.resume(app, store, now, Got::Access(access_token(store)))
             }
             Need::Token(renew) => match app.auth.refresher.fresh(store, &app.auth.sessions, &app.auth.base, now, renew, self.id) {
                 Ask::Now(_) => self.resume(app, store, now, Got::Access(access_token(store))),
@@ -209,6 +230,9 @@ impl Task {
                     Want::Hold
                 }
             },
+            Need::ExpoToken(_) if mock::enabled() => {
+                self.resume(app, store, now, Got::Token(Ok("ExponentPushToken[mock]".into())))
+            }
             Need::ExpoToken(subscription) => match expo::request(&subscription, &app.expo) {
                 Ok(request) => {
                     self.wait = Wait::Expo;

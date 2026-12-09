@@ -5,6 +5,7 @@ pub const IDEMPOTENCY_KEY_HEADER: &str = "Idempotency-Key";
 pub const STREAM_SUFFIX: &str = "/stream";
 pub const ORIGIN_SETTING: &str = "PUSH_BOT_API_ORIGIN";
 pub const TRUST_SETTING: &str = "EXACT_UPDATE_TRUST";
+pub const MOCK_SETTING: &str = "PUSH_BOT_MOCK";
 pub const PRODUCTION_TRUST: &str = "production";
 include!("../utils/push_be.rs");
 pub const STAGING_ORIGIN: &str = PUSH_BE_STAGING;

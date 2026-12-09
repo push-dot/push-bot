@@ -1,0 +1,680 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use exact_runner::{Message, Response};
+use serde_json::{json, Value};
+
+use crate::shared::api::session::Session;
+use crate::shared::infra::secret::Sessions;
+use crate::shared::utils::constants::LEGAL_VERSION;
+use crate::shared::utils::time::iso_string;
+
+const MINUTE: f64 = 60_000.0;
+const HOUR: f64 = 60.0 * MINUTE;
+const DAY: f64 = 24.0 * HOUR;
+const NEVER_EXPIRES: f64 = 4_102_444_800_000.0;
+
+pub fn enabled() -> bool {
+    !cfg!(test) && matches!(option_env!("PUSH_BOT_MOCK"), Some("1"))
+}
+
+pub fn seed(sessions: &mut Sessions, store: &mut exact_runner::Store) {
+    static SEEDED: AtomicBool = AtomicBool::new(false);
+    if SEEDED.load(Ordering::Relaxed) {
+        return;
+    }
+    match Sessions::read(store) {
+        Ok(None) => {
+            let _ = sessions.save(store, &session());
+            SEEDED.store(true, Ordering::Relaxed);
+        }
+        Ok(Some(_)) => SEEDED.store(true, Ordering::Relaxed),
+        Err(_) => {}
+    }
+}
+
+fn session() -> Session {
+    Session {
+        access_token: "mock-access".into(),
+        refresh_token: "mock-refresh".into(),
+        access_expires_at: NEVER_EXPIRES,
+    }
+}
+
+pub fn response(method: &str, path: &str, _query: &[(String, String)], now: f64) -> Response {
+    Response {
+        status: 200,
+        headers: vec![],
+        body: body(method, path, now).to_string().into_bytes(),
+    }
+}
+
+pub fn stream_end() -> exact_runner::Outcome {
+    exact_runner::Outcome::Response(Response {
+        status: 204,
+        headers: vec![],
+        body: vec![],
+    })
+}
+
+pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
+    let (first, rest) = reply_of(bot_of(&request.url));
+    let at = iso_string(now);
+    [(1.0, first), (2.0, rest)]
+        .into_iter()
+        .map(|(seq, text)| Message {
+            data: json!({ "type": "token", "text": text, "seq": seq, "at": &at, "turn": "mock-turn" }).to_string(),
+            ..Message::default()
+        })
+        .collect()
+}
+
+fn bot_of(url: &str) -> &str {
+    url.split("/bots/").nth(1).and_then(|rest| rest.split('/').next()).unwrap_or("")
+}
+
+fn reply_of(bot: &str) -> (&'static str, &'static str) {
+    match bot {
+        "toss" => ("토스 공고와 이력서를 비교해 봤어요. ", "결제·정산 경험이 잘 맞아요. 자기소개서에 트래픽 개선 경험을 한 줄 더 넣을까요?"),
+        "carrot" => ("당근에서 새 공고 2건을 찾았어요. ", "백엔드 엔지니어 공고가 지금 경력과 가장 잘 맞아요. 적합도를 볼까요?"),
+        "musinsa" => ("자기소개서 초안을 다듬었어요. ", "성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요."),
+        "kakao" => ("카카오 면접 예상 질문을 정리했어요. ", "기술 질문 다섯 개와 경험 질문 세 개예요. 하나씩 답변을 연습해 볼까요?"),
+        _ => ("확인했어요. ", "자료함과 프로필을 함께 보고 다음에 할 일을 정리해 드릴게요."),
+    }
+}
+
+fn body(method: &str, path: &str, now: f64) -> Value {
+    let path = path.trim_start_matches('/');
+    if let Some(rest) = path.strip_prefix("bots/") {
+        return bot_route(method, rest, now);
+    }
+    if let Some(rest) = path.strip_prefix("materials/") {
+        let mut parts = rest.split('/');
+        let (kind, id) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+        if method == "GET" && !kind.is_empty() && !id.is_empty() {
+            return json!({ "data": material_of(kind, id, now) });
+        }
+        return json!({ "data": null });
+    }
+    match (method, path) {
+        ("GET", "me/consents") | ("PUT", "me/consents") | ("PUT", "me/consents/terms") => consents(now),
+        ("GET", "me/bot-access") => admitted(),
+        ("POST", "me/bot-access") | ("POST", "me/bot-access/redeem") => admitted(),
+        ("GET", "me/bot-access/invites") => json!({ "data": [] }),
+        ("POST", "me/bot-access/invites") => json!({ "data": { "url": "push://invite/mock-invite" } }),
+        ("GET", "me/profile") => profile(),
+        ("GET", "me/settings") | ("PATCH", "me/settings") => settings(),
+        ("GET", "me/memories") => memories(now),
+        ("GET", "me/notice") => json!({ "data": null }),
+        ("GET", "me/contact") => json!({ "data": { "phone": "01012345678" } }),
+        ("GET", "me/offers") => offers(now),
+        ("GET", "me/bookmarks") | ("GET", "me/posting-views") | ("GET", "postings") => json!({ "data": postings(now) }),
+        ("GET", "me/follows") => json!({ "data": persons() }),
+        ("GET", "me/links") => json!({ "data": links(now) }),
+        ("GET", "billing") => billing(now),
+        ("GET", "bots") => bots(now),
+        ("POST", "bots") => json!({ "data": bot_json(&BOTS[1], now) }),
+        ("GET", "documents") => json!({ "data": [documents(now)] }),
+        ("GET", "sources") => json!({ "data": [sources(now)] }),
+        ("GET", "materials") => materials(now),
+        ("GET", "applications") => applications(now),
+        _ => {
+            if path.starts_with("me/profile/changes/") {
+                return if method == "POST" { json!({ "data": { "undone": true } }) } else { json!({ "data": { "undone": false } }) };
+            }
+            if path.starts_with("documents/") && method == "POST" {
+                return json!({ "data": { "documentId": "doc-hub" } });
+            }
+            json!({ "data": null })
+        }
+    }
+}
+
+fn bot_route(method: &str, rest: &str, now: f64) -> Value {
+    let mut parts = rest.split('/');
+    let first = parts.next().unwrap_or("");
+    let second = parts.next().unwrap_or("");
+    let third = parts.next().unwrap_or("");
+    match (method, first, second, third) {
+        ("GET", "search", _, _) => json!({ "data": { "bots": [], "messages": [], "botTotal": 0, "messageTotal": 0 } }),
+        ("POST", "link-preview", _, _) => json!({ "data": { "status": "not_found" } }),
+        ("GET", id, "", _) if !id.is_empty() => json!({ "data": bot_json(bot_of_id(id), now) }),
+        ("PATCH", id, "", _) if !id.is_empty() => json!({ "data": bot_json(bot_of_id(id), now) }),
+        ("DELETE", id, "", _) if !id.is_empty() => json!({ "data": null }),
+        ("POST", id, "read", _) => json!({ "data": null }),
+        ("GET", id, "transcript", "") => transcript(id, now),
+        ("GET", _, "transcript", "matches") => json!({ "data": { "total": 0, "items": [] } }),
+        ("DELETE", _, "transcript", _) => json!({ "data": null }),
+        ("POST", _, "stream", "cancel") => json!({ "data": { "resumable": false } }),
+        _ => json!({ "data": null }),
+    }
+}
+
+fn admitted() -> Value {
+    json!({ "data": { "status": "ADMITTED", "phoneVerified": true, "invitesLeft": 2 } })
+}
+
+fn consents(now: f64) -> Value {
+    let at = iso_string(now - 30.0 * DAY);
+    json!({
+        "data": {
+            "terms": {
+                "version": LEGAL_VERSION,
+                "age14At": at,
+                "serviceTermsAt": at,
+                "privacyAt": at,
+                "marketing": false,
+                "marketingAt": null
+            },
+            "referenceData": true,
+            "conversationMemory": { "enabled": true }
+        }
+    })
+}
+
+fn profile() -> Value {
+    json!({
+        "data": {
+            "userId": "mock-user",
+            "displayName": "영준",
+            "headline": "5년차 백엔드 개발자",
+            "intro": "결제와 정산 시스템을 만들어 왔어요. 지금은 검색 API를 다듬고 있어요.",
+            "tenureYears": 5,
+            "avatarUrl": null,
+            "skills": ["Kotlin", "Spring Boot", "PostgreSQL", "Kafka", "AWS"],
+            "careers": [
+                {
+                    "company": "토스",
+                    "role": "서버 개발자",
+                    "startedOn": "2021-03-02",
+                    "endedOn": null,
+                    "description": "결제 정산 배치를 하루 두 번에서 실시간으로 바꿨어요."
+                },
+                {
+                    "company": "당근",
+                    "role": "백엔드 엔지니어",
+                    "startedOn": "2019-01-07",
+                    "endedOn": "2021-02-26",
+                    "description": "중고거래 검색 API 응답 시간을 절반으로 줄였어요."
+                }
+            ]
+        }
+    })
+}
+
+fn settings() -> Value {
+    json!({
+        "data": {
+            "defaultTone": "as_is",
+            "aiAccessMode": "AUTO",
+            "locale": "ko",
+            "profilePublic": true,
+            "notifyDeadline": true,
+            "notifyOffer": true,
+            "notifyComment": false,
+            "notifyAiDone": true,
+            "notifyApplicationStage": true,
+            "allowAiReadMyFiles": true
+        }
+    })
+}
+
+fn memories(now: f64) -> Value {
+    json!({
+        "data": [
+            { "id": "mem-1", "text": "결제·정산 백엔드 5년차예요.", "updatedAt": iso_string(now - 2.0 * DAY) },
+            { "id": "mem-2", "text": "다음 이직은 핀테크나 커머스 백엔드를 보고 있어요.", "updatedAt": iso_string(now - 9.0 * DAY) },
+            { "id": "mem-3", "text": "이력서는 간결한 문장을 좋아해요.", "updatedAt": iso_string(now - 21.0 * DAY) }
+        ]
+    })
+}
+
+fn billing(now: f64) -> Value {
+    json!({
+        "data": {
+            "plan": "PRO",
+            "monthlyMicroCredits": 600000,
+            "spentMicroCredits": 234000,
+            "creditsRefillAt": iso_string(now + 11.0 * DAY),
+            "paymentsEnabled": true,
+            "usageByBot": [
+                { "id": "toss", "name": "토스", "usedMicroCredits": 96000 },
+                { "id": "carrot", "name": "당근", "usedMicroCredits": 60000 },
+                { "id": "musinsa", "name": "무신사", "usedMicroCredits": 48000 },
+                { "id": "push", "name": "Push Bot", "usedMicroCredits": 30000 }
+            ]
+        }
+    })
+}
+
+struct MockBot {
+    id: &'static str,
+    name: &'static str,
+    color: Option<&'static str>,
+    preview: &'static str,
+    unread: bool,
+    minutes_ago: f64,
+    posting: Option<(&'static str, &'static str)>,
+    fit: Option<f64>,
+}
+
+static BOTS: [MockBot; 5] = [
+    MockBot {
+        id: "push",
+        name: "Push Bot",
+        color: None,
+        preview: "",
+        unread: false,
+        minutes_ago: 1.0,
+        posting: None,
+        fit: None,
+    },
+    MockBot {
+        id: "toss",
+        name: "토스",
+        color: Some("violet"),
+        preview: "서류 마감이 내일이에요",
+        unread: true,
+        minutes_ago: 3.0,
+        posting: Some(("posting-toss", "서버 개발자")),
+        fit: Some(82.0),
+    },
+    MockBot {
+        id: "carrot",
+        name: "당근",
+        color: Some("coral"),
+        preview: "새 공고 2건을 찾았어요",
+        unread: true,
+        minutes_ago: 42.0,
+        posting: Some(("posting-carrot", "백엔드 엔지니어")),
+        fit: Some(74.0),
+    },
+    MockBot {
+        id: "musinsa",
+        name: "무신사",
+        color: Some("gray"),
+        preview: "자기소개서 초안을 다듬었어요",
+        unread: false,
+        minutes_ago: 3.0 * 60.0,
+        posting: Some(("posting-musinsa", "플랫폼 개발자")),
+        fit: Some(68.0),
+    },
+    MockBot {
+        id: "kakao",
+        name: "카카오",
+        color: Some("amber"),
+        preview: "면접 예상 질문을 정리했어요",
+        unread: false,
+        minutes_ago: 30.0 * 60.0,
+        posting: Some(("posting-kakao", "서버 개발자")),
+        fit: Some(61.0),
+    },
+];
+
+fn bot_of_id(id: &str) -> &'static MockBot {
+    BOTS.iter().find(|bot| bot.id == id).unwrap_or(&BOTS[1])
+}
+
+fn bot_json(bot: &MockBot, now: f64) -> Value {
+    let push = bot.color.is_none();
+    let (kind, company) = if push { ("push", "") } else { ("company", bot.name) };
+    let activity_at = iso_string(now - bot.minutes_ago * MINUTE);
+    json!({
+        "id": bot.id,
+        "kind": kind,
+        "displayName": bot.name,
+        "companyName": company,
+        "color": bot.color,
+        "postingId": bot.posting.map(|p| p.0),
+        "notificationsMuted": false,
+        "revision": 3,
+        "createdAt": iso_string(now - 40.0 * DAY),
+        "lastActivityAt": &activity_at,
+        "lastMessage": { "preview": bot.preview, "at": &activity_at, "fromBot": true },
+        "unread": bot.unread,
+        "activity": null,
+        "outcome": null,
+        "posting": bot.posting.map(|(id, title)| json!({
+            "id": id,
+            "title": title,
+            "deadline": iso_string(now + 5.0 * DAY),
+            "closed": false
+        })),
+        "fit": bot.fit.map(|score| json!({ "score": score })),
+        "materialCount": 5,
+        "allowedSites": [
+            { "id": "site-toss", "host": "toss.im", "allowedAt": iso_string(now - 6.0 * DAY), "kind": "posting" }
+        ]
+    })
+}
+
+fn bots(now: f64) -> Value {
+    json!({
+        "data": BOTS.iter().map(|bot| bot_json(bot, now)).collect::<Vec<_>>(),
+        "limit": { "plan": "PRO", "max": 10, "used": 4, "table": { "FREE": 3, "PRO": 10, "ULTRA": 50 } }
+    })
+}
+
+fn turn(id: &str, user: &str, answer: &str, at: f64) -> Value {
+    let at = iso_string(at);
+    json!({
+        "id": id,
+        "status": "DONE",
+        "createdAt": &at,
+        "user": { "messageId": format!("{id}-u"), "text": user, "attachments": [] },
+        "answer": null,
+        "events": [{ "type": "token", "text": answer, "seq": 1, "at": &at }],
+        "assistant": { "messageId": format!("{id}-a"), "text": answer, "sources": [] }
+    })
+}
+
+fn transcript(bot: &str, now: f64) -> Value {
+    let turns = match bot {
+        "push" => vec![turn(
+            "turn-push-1",
+            "이번 주에 지원할 공고 정리해 줘",
+            "## 이번 주 지원\n- **토스** 서버 개발자 · 목요일 마감\n- **당근** 백엔드 엔지니어 · 다음 주 월요일 마감\n\n토스 공고부터 서류를 맞춰 볼까요?",
+            now - 26.0 * HOUR,
+        )],
+        "toss" => vec![turn(
+            "turn-toss-1",
+            "내 이력서랑 공고 비교해 줘",
+            "토스 서버 개발자 공고와 이력서를 비교했어요.\n\n- **맞는 부분** 결제·정산 경험\n- **보완할 부분** 대용량 트래픽 경험\n\n자기소개서에 트래픽 개선 경험을 한 줄 더 넣을까요?",
+            now - 3.0 * HOUR,
+        )],
+        "carrot" => vec![
+            turn(
+                "turn-carrot-1",
+                "새 공고 찾아 줘",
+                "당근에서 백엔드 공고 두 건을 찾았어요. 지금 경력과 가장 잘 맞는 건 **백엔드 엔지니어** 공고예요.",
+                now - 5.0 * HOUR,
+            ),
+            turn(
+                "turn-carrot-2",
+                "적합도도 볼래",
+                "적합도는 **74점**이에요. 검색 API 경험이 강점으로 잡혔어요.",
+                now - 42.0 * MINUTE,
+            ),
+        ],
+        "musinsa" => vec![turn(
+            "turn-musinsa-1",
+            "자기소개서 초안 써 줘",
+            "무신사 플랫폼 개발자 공고에 맞춰 초안을 썼어요.\n\n> 결제 정산 배치를 실시간으로 바꾸며 하루 200만 건의 정산을 안정적으로 처리했습니다.\n\n숫자를 더 넣을까요?",
+            now - 3.0 * HOUR,
+        )],
+        "kakao" => vec![turn(
+            "turn-kakao-1",
+            "면접 예상 질문 정리해 줘",
+            "카카오 서버 개발자 면접 예상 질문이에요.\n\n1. 정산 지연을 어떻게 찾아냈나요?\n2. 검색 응답 시간을 어떻게 줄였나요?\n3. 장애를 겪고 바꾼 설계가 있나요?",
+            now - 30.0 * HOUR,
+        )],
+        _ => vec![],
+    };
+    json!({ "data": turns, "page": { "nextCursor": null, "hasMore": false }, "live": null })
+}
+
+fn offers(now: f64) -> Value {
+    json!({
+        "data": [
+            {
+                "id": "offer-toss",
+                "status": "SENT",
+                "message": "안녕하세요! 토스에서 결제 정산 시스템을 함께 만들 서버 개발자를 찾고 있어요. 편하실 때 이야기 나눌 수 있을까요?",
+                "createdAt": iso_string(now - 2.0 * HOUR),
+                "sender": { "displayName": "김민수" },
+                "posting": { "id": "posting-toss", "company": "토스", "title": "서버 개발자" }
+            },
+            {
+                "id": "offer-carrot",
+                "status": "READ",
+                "message": "당근 백엔드 팀에서 커피챗 제안드려요. 중고거래 검색 경험을 듣고 싶어요.",
+                "createdAt": iso_string(now - 9.0 * HOUR),
+                "sender": { "displayName": "박지영" },
+                "posting": { "id": "posting-carrot", "company": "당근", "title": "백엔드 엔지니어" }
+            },
+            {
+                "id": "offer-musinsa",
+                "status": "SENT",
+                "message": "무신사 플랫폼 팀에서 함께 일하고 싶어 연락드렸어요. 짧게 통화 가능하실까요?",
+                "createdAt": iso_string(now - 2.0 * DAY),
+                "sender": { "displayName": "이도현" },
+                "posting": { "id": "posting-musinsa", "company": "무신사", "title": "플랫폼 개발자" }
+            }
+        ]
+    })
+}
+
+fn postings(now: f64) -> Vec<Value> {
+    [
+        ("posting-toss", "토스", "서버 개발자", "서울", 3.0, 8.0, 5.0),
+        ("posting-carrot", "당근", "백엔드 엔지니어", "서울", 2.0, 6.0, 12.0),
+        ("posting-musinsa", "무신사", "플랫폼 개발자", "서울", 4.0, 9.0, 20.0),
+    ]
+    .into_iter()
+    .map(|(id, company, title, location, career_min, career_max, days)| {
+        json!({
+            "id": id,
+            "company": company,
+            "title": title,
+            "location": location,
+            "careerMin": career_min,
+            "careerMax": career_max,
+            "deadline": iso_string(now + days * DAY)
+        })
+    })
+    .collect()
+}
+
+fn persons() -> Vec<Value> {
+    vec![
+        json!({ "userId": "person-1", "displayName": "김민수", "headline": "토스 서버 개발자" }),
+        json!({ "userId": "person-2", "displayName": "박지영", "headline": "당근 백엔드 엔지니어" }),
+    ]
+}
+
+fn links(now: f64) -> Vec<Value> {
+    vec![json!({
+        "id": "link-github",
+        "title": "youngjun-dev",
+        "url": "https://github.com/youngjun-dev",
+        "kind": "github",
+        "addedAt": iso_string(now - 12.0 * DAY)
+    })]
+}
+
+fn sources(now: f64) -> Value {
+    json!({
+        "id": "source-resume",
+        "fileName": "이력서_영준.pdf",
+        "size": 182_400,
+        "createdAt": iso_string(now - 4.0 * DAY),
+        "origin": "UPLOAD"
+    })
+}
+
+fn documents(now: f64) -> Value {
+    json!({
+        "id": "doc-hub",
+        "fileName": "허브 프로필",
+        "size": 4_096,
+        "createdAt": iso_string(now - 1.0 * DAY),
+        "origin": "AI"
+    })
+}
+
+fn material(kind: &str, id: &str, title: &str, now: f64) -> Value {
+    match kind {
+        "posting" => json!({
+            "kind": "posting",
+            "id": id,
+            "title": title,
+            "company": "토스",
+            "deadline": iso_string(now + 5.0 * DAY),
+            "closed": false,
+            "careerMin": 3.0,
+            "careerMax": 8.0,
+            "employmentType": "정규직",
+            "location": "서울",
+            "bookmarkedAt": iso_string(now - 2.0 * DAY)
+        }),
+        "link" => json!({
+            "kind": "link",
+            "id": id,
+            "title": title,
+            "url": "https://github.com/youngjun-dev",
+            "host": "github.com",
+            "linkKind": "github",
+            "addedAt": iso_string(now - 12.0 * DAY),
+            "lastCheckedAt": iso_string(now - 1.0 * DAY),
+            "lastCheckOk": true
+        }),
+        "file" => json!({
+            "kind": "file",
+            "id": id,
+            "title": title,
+            "mimeType": "application/pdf",
+            "size": 182_400,
+            "pageCount": 4,
+            "origin": "UPLOAD",
+            "createdBy": null,
+            "updatedAt": iso_string(now - 4.0 * DAY)
+        }),
+        _ => json!({
+            "kind": "document",
+            "id": id,
+            "title": title,
+            "docKind": "resume",
+            "origin": "AI",
+            "createdBy": { "id": "push", "kind": "push", "displayName": "Push Bot" },
+            "updatedAt": iso_string(now - 1.0 * DAY)
+        }),
+    }
+}
+
+fn material_of(kind: &str, id: &str, now: f64) -> Value {
+    let title = match id {
+        "doc-resume" => "이력서 v3",
+        "file-portfolio" => "포트폴리오.pdf",
+        "posting-toss" => "서버 개발자",
+        "link-github" => "youngjun-dev",
+        _ => "자료",
+    };
+    material(kind, id, title, now)
+}
+
+fn materials(now: f64) -> Value {
+    json!({
+        "data": {
+            "counts": { "doc": 2, "bookmark": 1, "link": 1 },
+            "sections": [
+                {
+                    "section": "doc",
+                    "items": [
+                        material("document", "doc-resume", "이력서 v3", now),
+                        material("file", "file-portfolio", "포트폴리오.pdf", now)
+                    ],
+                    "nextCursor": null
+                },
+                {
+                    "section": "bookmark",
+                    "items": [material("posting", "posting-toss", "서버 개발자", now)],
+                    "nextCursor": null
+                },
+                {
+                    "section": "link",
+                    "items": [material("link", "link-github", "youngjun-dev", now)],
+                    "nextCursor": null
+                }
+            ]
+        }
+    })
+}
+
+fn applications(now: f64) -> Value {
+    json!({
+        "data": [
+            {
+                "id": "app-toss",
+                "jobId": "job-toss",
+                "postingId": "posting-toss",
+                "sourceUrl": "https://toss.im/careers/server",
+                "company": "토스",
+                "title": "서버 개발자",
+                "stage": "INTERVIEW",
+                "appliedAt": iso_string(now - 6.0 * DAY),
+                "createdAt": iso_string(now - 8.0 * DAY)
+            },
+            {
+                "id": "app-carrot",
+                "jobId": "job-carrot",
+                "postingId": "posting-carrot",
+                "sourceUrl": "https://about.daangn.com/jobs/backend",
+                "company": "당근",
+                "title": "백엔드 엔지니어",
+                "stage": "SCREENING",
+                "appliedAt": iso_string(now - 3.0 * DAY),
+                "createdAt": iso_string(now - 4.0 * DAY)
+            },
+            {
+                "id": "app-musinsa",
+                "jobId": "job-musinsa",
+                "postingId": "posting-musinsa",
+                "sourceUrl": "https://musinsa.careers/platform",
+                "company": "무신사",
+                "title": "플랫폼 개발자",
+                "stage": "READY",
+                "appliedAt": null,
+                "createdAt": iso_string(now - 1.0 * DAY)
+            }
+        ],
+        "page": { "hasMore": false, "nextCursor": null, "total": 3 }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: f64 = 1_795_000_000_000.0;
+
+    fn data(method: &str, path: &str) -> Value {
+        let response = response(method, path, &[], NOW);
+        serde_json::from_slice::<Value>(&response.body).expect("mock json")
+    }
+
+    #[test]
+    fn the_home_and_a_chat_open_from_mock_data() {
+        let bots = data("GET", "bots");
+        assert!(bots["data"].as_array().is_some_and(|list| list.len() >= 4));
+        assert_eq!(bots["data"][0]["kind"], "push");
+        assert!(data("GET", "bots/toss/transcript")["data"].as_array().is_some_and(|turns| !turns.is_empty()));
+        assert_eq!(data("GET", "me/offers")["data"].as_array().map(Vec::len), Some(3));
+        assert_eq!(data("GET", "materials")["data"]["sections"].as_array().map(Vec::len), Some(3));
+    }
+
+    #[test]
+    fn every_read_the_screens_start_with_carries_data() {
+        for path in ["me/profile", "me/settings", "me/memories", "billing", "applications"] {
+            let value = data("GET", path);
+            assert!(value["data"].is_object() || value["data"].is_array(), "{path}");
+        }
+        assert_eq!(data("GET", "me/bot-access")["data"]["status"], "ADMITTED");
+        assert!(data("GET", "bots/toss")["data"]["posting"].is_object());
+    }
+
+    #[test]
+    fn a_stream_reply_is_frames_the_chat_parser_reads() {
+        let request = exact_runner::Request::get("https://api.test/api/v1/bots/toss/messages/stream");
+        let frames = frames(&request, NOW);
+        assert_eq!(frames.len(), 2);
+        for frame in frames {
+            let value: Value = serde_json::from_str(&frame.data).expect("a json frame");
+            assert_eq!(value["type"], "token");
+            assert!(value["seq"].as_f64().is_some() && value["at"].as_str().is_some() && value["turn"].as_str().is_some());
+        }
+    }
+
+    #[test]
+    fn tests_never_enable_the_mock() {
+        assert!(!enabled());
+    }
+}

@@ -15,6 +15,7 @@ use crate::app::runtime::Runtime;
 use crate::app::App;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
+use crate::shared::infra::mock;
 
 pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
@@ -213,6 +214,9 @@ impl DataSource for PushBot {
     }
 
     fn answer_for(&mut self, target: Target, store: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
+        if mock::enabled() {
+            mock::seed(&mut self.0.app.auth.sessions, store);
+        }
         if source == "setTimeOffset" {
             let minutes = args.first().and_then(Value::as_number).unwrap_or(f64::NAN);
             let ok = self.0.app.set_time_offset(minutes, &self.1);
