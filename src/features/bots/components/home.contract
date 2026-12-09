@@ -75,7 +75,7 @@ component HomeRow
     testId: string
   view
     if menu
-      button press=open(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
+      button press=open(row.id) pointerdown=aim(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
         HomeRowBody(row=row, line=line, query=query, live=live, index=index)
     else
       button press=open(row.id) aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
@@ -290,7 +290,7 @@ component ChatHome
                 button press=closeNotice aria-label="공지 닫기" width=36 height=36 display="flex" align-items="center" justify-content="center" testId="bot-notice-close"
                   image "symbol:close" font-size=14 color="push.t3"
             if data.hasPush
-              button press=openChat(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 32px 14px" testId="bot-hero"
+              button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 32px 14px" testId="bot-hero"
                 Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
                 row align-items="center" gap=6 margin-top=10
                   text "Push Bot" font-size=17 line-height="24px" font-weight=700
@@ -303,7 +303,7 @@ component ChatHome
       if media.keyboardHeight == 0
         column position="absolute" left=0 right=0 bottom=0 height=200 z-index=3 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, transparent, rgba(0,0,0,0.7) 45%, rgba(0,0,0,0.92))" aria-hidden=true
       HomeBar(open=searchOpen, text=text, keyboardHeight=media.keyboardHeight, onOpenSearch=openSearch, onClose=closeSearch, onType=type, onMaterials=openMaterials)
-      column id="bot-menu" popover="auto" role="menu" aria-label="Bot 메뉴" width="18.75rem" gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
+      column id="bot-menu" popover="auto" role="menu" aria-label="Bot 메뉴" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
         button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"
             Mascot(size=64, state=rowMascot, body=rowBody, foldDark=rowFoldDark, foldLight=rowFoldLight, unread=rowUnread, move=move, delay=0, eyes="auto")
