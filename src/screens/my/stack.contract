@@ -8,6 +8,7 @@ fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
 component MyScreens
   props
     route: string
+    scope: string
     sessionChanged: action
     back: action
     section: string
@@ -19,11 +20,11 @@ component MyScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "plan"
-        MyPlan(back=back)
+        MyPlan(scope=scope, back=back)
       else if route == "usage"
-        MyUsage(back=back)
+        MyUsage(scope=scope, back=back)
       else if route == "memory"
-        MyMemoriesScreen(back=back)
+        MyMemoriesScreen(scope=scope, back=back)
       else if route == "profileSection" and section == "view"
         MyProfileScreen(back=back)
       else if route == "profileSection"
@@ -31,9 +32,9 @@ component MyScreens
       else if route == "inviteLink"
         MyInviteSheet(back=back)
       else if route == "settings"
-        MySettingsScreen(back=back, sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme, pushState=pushState, askPush=askPush, active=active)
+        MySettingsScreen(scope=scope, back=back, sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme, pushState=pushState, askPush=askPush, active=active)
       else if route == "deleteAccount"
-        MyDeleteScreen(back=back, sessionChanged=sessionChanged)
+        MyDeleteScreen(scope=scope, back=back, sessionChanged=sessionChanged)
       else if route == "terms" and (section == "termsOfService" or section == "privacyPolicy")
         MyLegalScreen(section=section, back=back)
       else if route == "terms"

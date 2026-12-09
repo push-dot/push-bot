@@ -151,6 +151,7 @@ fn a_stream_asked_again_lets_the_old_one_go_and_its_late_messages_never_reach_th
         args: &args,
         fetch: Some(new),
         continuation: None,
+        call: None,
     }];
     runtime.forgotten(&listed, |_| false);
     assert!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)).starts_with("err"));
@@ -232,6 +233,7 @@ fn a_let_go_streams_late_message_and_end_never_reach_a_new_call_still_renewing_i
         args: &args,
         fetch: Some(refresh),
         continuation: None,
+        call: None,
     }];
     runtime.forgotten(&listed, |_| false);
     assert!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)).starts_with("err"));

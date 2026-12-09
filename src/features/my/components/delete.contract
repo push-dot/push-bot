@@ -4,6 +4,7 @@ use Reply from "./shapes.contract"
 
 component MyDeleteScreen
   props
+    scope: string
     back: action
     sessionChanged: action
   state sent = false
@@ -25,7 +26,7 @@ component MyDeleteScreen
     code = v
   action askDelete
     if codeReady and not pending(deleting)
-      showModal("delete-account")
+      showModal(`delete-account-${scope}`)
   action deleteAccount
     deleteError = ""
     send deleting = meDeleteAccount(code.trim())
@@ -61,9 +62,9 @@ component MyDeleteScreen
           MyButton(label="인증번호 받기", kind="primary", disabled=pending(sending), press=sendCode, testId="delete-send")
           if sendError != ""
             text sendError color="push.red" class=c1 testId="delete-send-error"
-      dialog id="delete-account" role="alertdialog" aria-label="회원 탈퇴할까요?"
+      dialog id=`delete-account-${scope}` role="alertdialog" aria-label="회원 탈퇴할까요?"
         text "Push 계정도 함께 삭제돼요."
-        button press=deleteAccount destructive=true commandfor="delete-account" command="close" testId="delete-confirm"
+        button press=deleteAccount destructive=true commandfor=`delete-account-${scope}` command="close" testId="delete-confirm"
           text "탈퇴"
-        button commandfor="delete-account" command="close" testId="delete-cancel"
+        button commandfor=`delete-account-${scope}` command="close" testId="delete-cancel"
           text "취소"

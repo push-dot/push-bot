@@ -13,6 +13,7 @@ shape MoreDone
 
 component MaterialsHome
   props
+    scope: string
     active: bool
     open: action
     onSearch: action
@@ -82,12 +83,12 @@ component MaterialsHome
     if lib.action == "link"
       open("/materials/link")
     else if lib.action == "upload"
-      showModal("import-menu")
+      showModal(`import-menu-${scope}`)
     else if lib.action == "browse"
       webUrl = lib.webUrl
       openURL(lib.appUrl, "opener")
   action askImport
-    showModal("import-menu")
+    showModal(`import-menu-${scope}`)
   action pickDoc
     showPicker("material-input")
   action pickedDoc(files: Picked[])
@@ -110,7 +111,7 @@ component MaterialsHome
         else
           alertTitle = u.errorTitle
           alertBody = u.errorBody
-          showModal("upload-alert")
+          showModal(`upload-alert-${scope}`)
       case none
         epoch = epoch + 1
   task upNext when waiting.length > 0 and not pending(uploaded) key=waiting.length
@@ -133,7 +134,7 @@ component MaterialsHome
     aimedTitle = title
     aimedAsk = askTitle
     aimedDone = done
-    showModal("remove")
+    showModal(`remove-${scope}`)
   action confirmRemove
     if not pending(removed)
       send removed = removeMaterial(aimedKind, aimedId, aimedTitle)
@@ -185,10 +186,10 @@ component MaterialsHome
           text `${uploading} 올리는 중` class=c1 flex=1 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
       column id="opener" change=opened display="none"
       input type="file" id="material-input" change=pickedDoc display="none" aria-label="올릴 서류" testId="material-input"
-      dialog id="upload-alert" role="alertdialog" aria-label=alertTitle
+      dialog id=`upload-alert-${scope}` role="alertdialog" aria-label=alertTitle
         text alertTitle role="heading" aria-level=2 class=h3 testId="upload-alert-title"
         text alertBody testId="upload-alert-body"
-        button commandfor="upload-alert" command="close" testId="upload-alert-ok"
+        button commandfor=`upload-alert-${scope}` command="close" testId="upload-alert-ok"
           text "확인"
       column id="add-menu" popover="auto" role="menu"
         button role="menuitem" press=open("/materials/link") popovertarget="add-menu" popovertargetaction="hide" testId="add-link"
@@ -197,18 +198,18 @@ component MaterialsHome
         button role="menuitem" press=askImport popovertarget="add-menu" popovertargetaction="hide" testId="add-upload"
           image "symbol:share"
           text "서류 올리기"
-      dialog id="import-menu" aria-label="서류 가져오기" width="100%" box-sizing="border-box"
+      dialog id=`import-menu-${scope}` aria-label="서류 가져오기" width="100%" box-sizing="border-box"
         SheetBody(title="", description="", titleId="", testId="import-sheet", gap=8, page=false, closeId="", close=emptyAction, actionLabel="", action=emptyAction, actionId="", actionDisabled=false, secondaryLabel="", secondary=emptyAction, secondaryId="", secondaryDisabled=false, slimAction=false)
           text "서류 가져오기" role="heading" aria-level=2 class=h3 text-align="center" padding="0 0 4px" testId="import-title"
-          button press=pickDoc commandfor="import-menu" command="close" testId="import-file" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left"
+          button press=pickDoc commandfor=`import-menu-${scope}` command="close" testId="import-file" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left"
             text "파일에서 고르기" class=h3 font-weight=400 flex=1
             image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
-          button press=open("/materials/create-bot") commandfor="import-menu" command="close" testId="import-bot" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left" border-top-width=1 border-top-style="solid" border-top-color="push.line"
+          button press=open("/materials/create-bot") commandfor=`import-menu-${scope}` command="close" testId="import-bot" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left" border-top-width=1 border-top-style="solid" border-top-color="push.line"
             text "Bot 채팅에서 새로 만들기" class=h3 font-weight=400 flex=1
             image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
-      dialog id="remove" role="alertdialog" aria-label=aimedAsk
+      dialog id=`remove-${scope}` role="alertdialog" aria-label=aimedAsk
         text "30일 뒤 완전히 지워져요."
-        button press=confirmRemove destructive=true commandfor="remove" command="close" testId="remove-confirm"
+        button press=confirmRemove destructive=true commandfor=`remove-${scope}` command="close" testId="remove-confirm"
           text "삭제"
-        button commandfor="remove" command="close" testId="remove-cancel"
+        button commandfor=`remove-${scope}` command="close" testId="remove-cancel"
           text "취소"

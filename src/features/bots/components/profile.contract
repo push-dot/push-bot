@@ -55,7 +55,7 @@ component BotProfile
   task dismiss when toast != "" key=toastSeq
     after(2500, hideToast)
   action askDelete
-    showModal("profile-delete")
+    showModal(`profile-delete-${id}`)
   action confirmDelete
     if not pending(removed)
       send removed = deleteBot(p.id)
@@ -139,11 +139,11 @@ component BotProfile
                       text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3"
                       Chevron(size=16, color="push.t3")
           column height=24
-      dialog id="profile-delete" role="alertdialog" aria-label=`${p.name} Bot을 삭제할까요?`
+      dialog id=`profile-delete-${id}` role="alertdialog" aria-label=`${p.name} Bot을 삭제할까요?`
         text "기록이 지워지고 되돌릴 수 없어요."
-        button press=confirmDelete destructive=true commandfor="profile-delete" command="close" testId="profile-delete-confirm"
+        button press=confirmDelete destructive=true commandfor=`profile-delete-${id}` command="close" testId="profile-delete-confirm"
           text "삭제"
-        button commandfor="profile-delete" command="close"
+        button commandfor=`profile-delete-${id}` command="close"
           text "취소"
       if toast != ""
         Toast(message=toast)

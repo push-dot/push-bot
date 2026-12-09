@@ -14,6 +14,7 @@ shape MyMemories
 
 component MyMemoriesScreen
   props
+    scope: string
     back: action
   resource memories = meMemories() as shape MyMemories else empty()
   mutation changed as shape Reply refreshes memories
@@ -43,12 +44,12 @@ component MyMemoriesScreen
       send changed = meRemoveMemory(editing)
       editing = ""
   action askClear
-    showModal("clear-memories")
+    showModal(`clear-memories-${scope}`)
   action clear
     editing = ""
     send changed = meClearMemories()
   action askForget
-    showModal("forget-conversations")
+    showModal(`forget-conversations-${scope}`)
   action forget
     send forgot = meClearConversationMemories()
   action afterForgot
@@ -107,15 +108,15 @@ component MyMemoriesScreen
         MyNote(text="다른 대화에서 나눈 내용(대화 기억)은 이 목록과 따로 저장돼요.", testId="conversation-memory-intro")
         column padding="8px 20px 0 20px" display="flex" flex-direction="column"
           MyButton(label="대화 기억 지우기", kind="quiet", disabled=pending(forgot), press=askForget, testId="conversation-memory-clear")
-      dialog id="clear-memories" role="alertdialog" aria-label="기억을 모두 지울까요?"
+      dialog id=`clear-memories-${scope}` role="alertdialog" aria-label="기억을 모두 지울까요?"
         text "지운 기억은 되돌릴 수 없어요."
-        button press=clear destructive=true commandfor="clear-memories" command="close" testId="memories-clear-confirm"
+        button press=clear destructive=true commandfor=`clear-memories-${scope}` command="close" testId="memories-clear-confirm"
           text "모두 지우기"
-        button commandfor="clear-memories" command="close" testId="memories-clear-cancel"
+        button commandfor=`clear-memories-${scope}` command="close" testId="memories-clear-cancel"
           text "취소"
-      dialog id="forget-conversations" role="alertdialog" aria-label="대화 기억을 지울까요?"
+      dialog id=`forget-conversations-${scope}` role="alertdialog" aria-label="대화 기억을 지울까요?"
         text "대화는 그대로 두고, Bot이 찾아 참고하던 사본만 지워요. 되돌릴 수 없어요."
-        button press=forget destructive=true commandfor="forget-conversations" command="close" testId="conversation-memory-clear-confirm"
+        button press=forget destructive=true commandfor=`forget-conversations-${scope}` command="close" testId="conversation-memory-clear-confirm"
           text "지우기"
-        button commandfor="forget-conversations" command="close" testId="conversation-memory-clear-cancel"
+        button commandfor=`forget-conversations-${scope}` command="close" testId="conversation-memory-clear-cancel"
           text "취소"

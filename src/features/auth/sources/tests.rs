@@ -222,6 +222,7 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
             args: &[],
             fetch: second.fetch,
             continuation: None,
+            call: None,
         },
         exact_runner::InFlight {
             target,
@@ -229,6 +230,7 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
             args: &[],
             fetch: newer[0].fetch,
             continuation: None,
+            call: None,
         },
     ];
     bot.forgotten(&s, &still);
@@ -257,6 +259,7 @@ fn the_native_runner_calls_forgotten_once_per_let_go_and_the_newer_call_still_ta
         args: &[],
         fetch: second.fetch,
         continuation: None,
+        call: None,
     };
     bot.forgotten(&s, std::slice::from_ref(&still));
     assert!(bot.parse_fetch_for(target, first.fetch, &mut s, "access", &[], ok(json!({}))).is_err());
