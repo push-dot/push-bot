@@ -1,0 +1,14 @@
+component HomeNativeHeader
+  props
+    label: string
+    initial: string
+    onAccount: action
+    onNew: action
+  view
+    header display="flex" align-items="center" gap=8
+      button press=onAccount aria-label=label testId="home-account"
+        column width=44 height=44 border-radius=22 background-color="push.t1" display="flex" align-items="center" justify-content="center" aria-hidden=true testId="home-avatar"
+          text initial color="push.bg" font-size=16 font-weight=700
+      text "" role="heading" aria-level=2 flex=1
+      button buttonStyle="glass" press=onNew aria-label="새 회사 Bot 만들기" testId="home-new-bot"
+        image "symbol:add" font-size=22

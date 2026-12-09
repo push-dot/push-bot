@@ -111,6 +111,7 @@ component ChatScreen
   resource motion = exactViewport() as shape ChatMotion else empty()
   derive xl = motion.accessibilityTextSize
   derive headerH = xl ? 52 : 44
+  derive clearance = finding ? "calc(var(--exact-safe-area-inset-top) + 68px)" : "calc(var(--exact-safe-area-inset-top) + 8px)"
   resource head = chatBot(botId) as shape ChatHeader else empty()
   resource chat = chatThread(botId, step) as shape ChatView else empty()
   resource matches = chatMatches(botId, query.trim()) when finding and query.trim() != "" as shape Matches else empty()
@@ -450,7 +451,8 @@ component ChatScreen
     open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
-      ChatConversationHeader(botId=botId, head=head, back=back, open=open, finding=finding, query=query, label=findLabel(hit, hitIds.length), editFind=editFind, olderHit=olderHit, newerHit=newerHit, close=closeHeader, light=light)
+      if finding
+        ChatConversationHeader(query=query, label=findLabel(hit, hitIds.length), editFind=editFind, olderHit=olderHit, newerHit=newerHit, close=closeHeader)
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
@@ -459,13 +461,13 @@ component ChatScreen
       else if not loaded
         column flex=1 testId="chat-loading"
       else if rows.length == 0 and not working
-        scroll flex=1 min-height=0 padding-top=(headerH + 16) padding-right=20 padding-bottom=16 padding-left=20 testId="chat-empty"
+        scroll flex=1 min-height=0 padding-top=clearance padding-right=20 padding-bottom=16 padding-left=20 testId="chat-empty"
           row justify-content="flex-start"
             column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" animation=(motion.prefersReducedMotion ? "none" : "greetingIn 400ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both") transform-origin="right bottom"
               text head.greeting class=b1 white-space="pre-wrap" testId="chat-greeting"
       else
         column flex=1 min-height=0 position="relative" display="flex" flex-direction="column"
-          list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding-top=(headerH + 16) padding-right=20 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 16) padding-left=20 testId="transcript"
+          list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 16) padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=18
                 ChatRowView(r=r, xl=xl, answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))

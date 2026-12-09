@@ -5,8 +5,6 @@ use Button from "../../../shared/components/button.contract"
 use EmptyArea from "../../../shared/components/empty_area.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Highlight from "../../../shared/components/highlight.contract"
-use ChatHomeHeader from "./home_header.contract"
-use MyProfile from "../../my/index.contract"
 use BotRowView, BotsData, NoticeData, Reply from "./shapes.contract"
 
 shape SearchBotView
@@ -164,7 +162,6 @@ component ChatHome
   state toastSeq = 0
   resource data = bots() as shape BotsData else empty()
   resource media = exactViewport() as shape Media else empty()
-  resource me = meProfile() as shape MyProfile else empty()
   resource found = botSearch(q) as shape SearchData else empty()
   resource notice = currentNotice() as shape NoticeData else empty()
   mutation changed as shape Reply queue refreshes data then afterChanged
@@ -259,9 +256,8 @@ component ChatHome
     send removed = deleteBot(aimed)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="bots-list"
-      ChatHomeHeader(label=(me.name != "" ? me.name : "계정"), initial=me.initial, scrolled=scrolled, hideNew=false, onAccount=openAccount, onNew=openNew)
       if searchOpen
-        column flex=1 min-height=0 display="flex" flex-direction="column" padding-top=68
+        column flex=1 min-height=0 display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 12px)"
           if centred
             EmptyArea(areaId="bot-search-area", testId="bot-search")
               column align-items="center" padding="0 24px"
@@ -286,7 +282,7 @@ component ChatHome
         HomeLoading()
       else
         scroll flex=1 min-height=0 scroll=moved keyboardDismissMode="on-drag" testId="bots-home-scroll"
-          column display="flex" flex-direction="column" padding-top=60 padding-bottom=150
+          column display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 4px)" padding-bottom=150
             if notice.shown
               row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
                 image "symbol:alert" font-size=18 color="push.t2" aria-hidden=true
