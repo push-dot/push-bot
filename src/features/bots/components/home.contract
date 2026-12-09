@@ -303,8 +303,8 @@ component ChatHome
       if media.keyboardHeight == 0
         column position="absolute" left=0 right=0 bottom=0 height=200 z-index=3 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, transparent, rgba(0,0,0,0.7) 45%, rgba(0,0,0,0.92))" aria-hidden=true
       HomeBar(open=searchOpen, text=text, keyboardHeight=media.keyboardHeight, onOpenSearch=openSearch, onClose=closeSearch, onType=type, onMaterials=openMaterials)
-      column id="bot-menu" popover="auto" role="menu" aria-label="Bot 메뉴" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
-        button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
+      column id="bot-menu" popover="auto" role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
+        button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"
             Mascot(size=64, state=rowMascot, body=rowBody, foldDark=rowFoldDark, foldLight=rowFoldLight, unread=rowUnread, move=move, delay=0, eyes="auto")
             column flex=1 min-width=0 gap=2
@@ -313,15 +313,20 @@ component ChatHome
           text (rowLine != "" ? rowLine : "아직 나눈 대화가 없어요") class=b2 color=(rowLine != "" ? "push.t2" : "push.t3") line-clamp=5
         if not rowPush
           button press=openProfile popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-profile"
+            image "symbol:sf/person" aria-hidden=true
             text "Bot 프로필 보기"
         button press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-find"
+          image "symbol:sf/magnifyingglass" aria-hidden=true
           text "채팅에서 찾기"
         button press=markRead popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-read"
+          image "symbol:sf/checkmark.circle" aria-hidden=true
           text "읽음으로 표시"
         if not rowPush
           button press=toggleMute popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-mute"
+            image (rowMuted ? "symbol:sf/bell" : "symbol:sf/bell.slash") aria-hidden=true
             text (rowMuted ? "알림 켜기" : "알림 끄기")
           button press=askDelete destructive=true popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-delete"
+            image "symbol:sf/trash" aria-hidden=true
             text "삭제"
       dialog id="bot-delete" role="alertdialog" aria-label="Bot을 삭제할까요?"
         text "대화 기록이 지워지고 되돌릴 수 없어요."
