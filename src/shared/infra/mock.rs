@@ -156,7 +156,7 @@ fn bot_route(method: &str, rest: &str, now: f64) -> Value {
         ("GET", id, "", _) if !id.is_empty() => json!({ "data": bot_json(bot_of_id(id), now) }),
         ("PATCH", id, "", _) if !id.is_empty() => json!({ "data": bot_json(bot_of_id(id), now) }),
         ("DELETE", id, "", _) if !id.is_empty() => json!({ "data": null }),
-        ("POST", id, "read", _) => json!({ "data": null }),
+        ("POST", _id, "read", _) => json!({ "data": null }),
         ("GET", id, "transcript", "") => transcript(id, now),
         ("GET", _, "transcript", "matches") => json!({ "data": { "total": 0, "items": [] } }),
         ("DELETE", _, "transcript", _) => json!({ "data": null }),
