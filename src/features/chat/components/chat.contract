@@ -98,6 +98,7 @@ component ChatScreen
     open: action
     active: bool
     botSent: action
+    onFind: action
   state step = 0
   state epoch = 0
   state pages = 0
@@ -342,11 +343,13 @@ component ChatScreen
     finding = true
     query = ""
     hit = 0
+    onFind(true)
     focus("find")
   action closeFind
     finding = false
     query = ""
     hit = 0
+    onFind(false)
   action closeHeader
     if finding
       closeFind()

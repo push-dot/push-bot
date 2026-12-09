@@ -5,6 +5,7 @@ use Button from "../../../shared/components/button.contract"
 use EmptyArea from "../../../shared/components/empty_area.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Highlight from "../../../shared/components/highlight.contract"
+use SearchDock from "../../../shared/components/search_dock.contract"
 use BotRowView, BotsData, NoticeData, Reply from "./shapes.contract"
 
 shape SearchBotView
@@ -117,37 +118,6 @@ component HomeLoading
             if widthAt(lineWidths, i) > 0
               Skeleton(width=`${widthAt(lineWidths, i)}px`, height=12, radius=6)
 
-component HomeBar
-  props
-    open: bool
-    text: string
-    keyboardHeight: number
-    onOpenSearch: action
-    onClose: action
-    onType: action
-    onMaterials: action
-  view
-    row position="absolute" left=16 right=16 bottom=(keyboardHeight > 0 ? "8px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") z-index=5 display="flex" align-items="center" glassGroup=10
-      column width=(open ? 0 : 44) height=44 min-width=0 box-sizing="border-box" overflow=(open ? "hidden" : "visible") opacity=(open ? 0 : 1) margin-right=(open ? 0 : 10) inert=open -exact-layout-transition="350ms cubic-bezier(0.215, 0.61, 0.355, 1)" transition="opacity 350ms cubic-bezier(0.215, 0.61, 0.355, 1)"
-        column width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
-          button press=onMaterials aria-label="자료" appearance="none" width=44 height=44 padding=0 display="flex" align-items="center" justify-content="center" -exact-hit-slop=4 testId="home-materials"
-            svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
-              path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="push.t1" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
-      row flex=1 min-width=0 height=44 box-sizing="border-box" padding="0 6px 0 16px" backgroundMaterial="glass" border-radius=22 display="flex" align-items="center" gap=8 -exact-layout-transition="350ms cubic-bezier(0.215, 0.61, 0.355, 1)" testId="home-search-field"
-        if open
-          svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
-            path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35" fill="none" stroke="push.t3" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
-          input type="search" value=text input=onType autofocus=true placeholder="검색" aria-label="검색" flex=1 min-width=0 border="none" background-color="transparent" font-size=16 line-height="22px" color="push.t1" padding=0 testId="home-search-input"
-        else
-          button press=onOpenSearch appearance="none" aria-label="검색" flex=1 height=44 padding=0 display="flex" align-items="center" justify-content="flex-start" gap=8 testId="home-search-open"
-            svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
-              path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35" fill="none" stroke="push.t3" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
-            text "검색" font-size=16 line-height="22px" color="push.t3"
-      column width=(open ? 44 : 0) height=44 min-width=0 box-sizing="border-box" overflow=(open ? "visible" : "hidden") opacity=(open ? 1 : 0) margin-left=(open ? 10 : 0) inert=(not open) -exact-layout-transition="350ms cubic-bezier(0.215, 0.61, 0.355, 1)" transition="opacity 350ms cubic-bezier(0.215, 0.61, 0.355, 1)"
-        column width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
-          button press=onClose aria-label="검색 닫기" appearance="none" width=44 height=44 padding=0 display="flex" align-items="center" justify-content="center" -exact-hit-slop=4 testId="home-search-close"
-            image "symbol:close" font-size=20
-
 component ChatHome
   props
     active: bool
@@ -238,8 +208,6 @@ component ChatHome
     open(path("my"))
   action openNew
     open(path("newBot"))
-  action openMaterials
-    open(path("materials"))
   action openProfile
     open(path("botProfile", aimed))
   action openMessage(botId: string)
@@ -304,7 +272,7 @@ component ChatHome
         Toast(message=toast)
       if media.keyboardHeight == 0
         column position="absolute" left=0 right=0 bottom=0 height=200 z-index=3 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, transparent, rgba(0,0,0,0.7) 45%, rgba(0,0,0,0.92))" aria-hidden=true
-      HomeBar(open=searchOpen, text=text, keyboardHeight=media.keyboardHeight, onOpenSearch=openSearch, onClose=closeSearch, onType=type, onMaterials=openMaterials)
+      SearchDock(value=text, input=type, focus=openSearch, open=searchOpen, placeholder="Bot 이름이나 대화 내용으로 검색", label="Bot 검색", testId="home-search", clear=clearSearch, cancel=closeSearch)
       column id="bot-menu" popover="auto" role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
         button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"

@@ -298,7 +298,7 @@ test "the posting search opens with a glass X and closing it shrinks the field b
   at "/new-bot"
   clock data
   clock settle
-  expect layout "posting-input-close" width == 0
+  expect tree missing "posting-input-close"
   tap "posting-input"
   clock +300
   expect layout "posting-input-close" width == 44 within 0.5
@@ -307,5 +307,5 @@ test "the posting search opens with a glass X and closing it shrinks the field b
   expect layout "posting-input-close" width == 44 within 0.5
   tap "posting-input-close"
   clock settle
-  expect layout "posting-input-close" width == 0
+  expect tree missing "posting-input-close"
   expect tree has "new-create"

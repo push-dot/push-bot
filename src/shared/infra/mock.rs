@@ -40,11 +40,11 @@ fn session() -> Session {
     }
 }
 
-pub fn response(method: &str, path: &str, _query: &[(String, String)], now: f64) -> Response {
+pub fn response(method: &str, path: &str, query: &[(String, String)], now: f64) -> Response {
     Response {
         status: 200,
         headers: vec![],
-        body: body(method, path, now).to_string().into_bytes(),
+        body: body(method, path, query, now).to_string().into_bytes(),
     }
 }
 
@@ -94,7 +94,7 @@ fn reply_of(bot: &str) -> (&'static str, &'static str) {
     }
 }
 
-fn body(method: &str, path: &str, now: f64) -> Value {
+fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value {
     let path = path.trim_start_matches('/');
     if let Some(rest) = path.strip_prefix("bots/") {
         return bot_route(method, rest, now);
@@ -111,7 +111,7 @@ fn body(method: &str, path: &str, now: f64) -> Value {
         ("GET", "me/consents") | ("PUT", "me/consents") | ("PUT", "me/consents/terms") => consents(now),
         ("GET", "me/bot-access") => admitted(),
         ("POST", "me/bot-access") | ("POST", "me/bot-access/redeem") => admitted(),
-        ("GET", "me/bot-access/invites") => json!({ "data": [] }),
+        ("GET", "me/bot-access/invites") => json!({ "data": [{ "code": "mock-invite", "url": "push://invite/mock-invite", "usedAt": null }] }),
         ("POST", "me/bot-access/invites") => json!({ "data": { "url": "push://invite/mock-invite" } }),
         ("GET", "me/profile") => profile(),
         ("GET", "me/settings") | ("PATCH", "me/settings") => settings(),
@@ -127,7 +127,7 @@ fn body(method: &str, path: &str, now: f64) -> Value {
         ("POST", "bots") => json!({ "data": bot_json(&BOTS[1], now) }),
         ("GET", "documents") => json!({ "data": [documents(now)] }),
         ("GET", "sources") => json!({ "data": [sources(now)] }),
-        ("GET", "materials") => materials(now),
+        ("GET", "materials") => materials(now, query),
         ("GET", "applications") => applications(now),
         _ => {
             if path.starts_with("me/profile/changes/") {
@@ -577,32 +577,32 @@ fn material_of(kind: &str, id: &str, now: f64) -> Value {
     material(kind, id, title, now)
 }
 
-fn materials(now: f64) -> Value {
-    json!({
-        "data": {
-            "counts": { "doc": 2, "bookmark": 1, "link": 1 },
-            "sections": [
-                {
-                    "section": "doc",
-                    "items": [
-                        material("document", "doc-resume", "이력서 v3", now),
-                        material("file", "file-portfolio", "포트폴리오.pdf", now)
-                    ],
-                    "nextCursor": null
-                },
-                {
-                    "section": "bookmark",
-                    "items": [material("posting", "posting-toss", "서버 개발자", now)],
-                    "nextCursor": null
-                },
-                {
-                    "section": "link",
-                    "items": [material("link", "link-github", "youngjun-dev", now)],
-                    "nextCursor": null
-                }
-            ]
-        }
-    })
+fn materials(now: f64, query: &[(String, String)]) -> Value {
+    let tab = query.iter().find(|(k, _)| k == "tab").map(|(_, v)| v.as_str()).unwrap_or("all");
+    let needle = query.iter().find(|(k, _)| k == "q").map(|(_, v)| v.trim().to_lowercase()).unwrap_or_default();
+    let sections: [(&str, Vec<Value>); 3] = [
+        (
+            "doc",
+            vec![
+                material("document", "doc-resume", "이력서 v3", now),
+                material("file", "file-portfolio", "포트폴리오.pdf", now),
+            ],
+        ),
+        ("bookmark", vec![material("posting", "posting-toss", "서버 개발자", now)]),
+        ("link", vec![material("link", "link-github", "youngjun-dev", now)]),
+    ];
+    let mut counts = serde_json::Map::new();
+    let mut kept = Vec::new();
+    for (section, items) in sections {
+        let items: Vec<Value> = items
+            .into_iter()
+            .filter(|item| needle.is_empty() || item["title"].as_str().is_some_and(|title| title.to_lowercase().contains(&needle)))
+            .filter(|_| tab == "all" || tab == section)
+            .collect();
+        counts.insert(section.to_string(), json!(items.len()));
+        kept.push(json!({ "section": section, "items": items, "nextCursor": null }));
+    }
+    json!({ "data": { "counts": counts, "sections": kept } })
 }
 
 fn applications(now: f64) -> Value {

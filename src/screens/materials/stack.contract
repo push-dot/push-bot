@@ -1,7 +1,7 @@
 use MaterialsHome, MaterialSheet, LinkAddSheet, DocViewer, DocRenameSheet, DocToProfileSheet, SendBotSheet, CreateBotSheet from "../../features/materials/index.contract"
 
 fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "botPick", "botCreate", "docRename", "docToProfile"].includes(route)
-fn fitsMaterials(route: string): bool = ["material", "linkAdd", "docRename", "docToProfile"].includes(route)
+fn fitsMaterials(route: string): bool = ["material", "linkAdd", "docRename", "docToProfile", "botPick", "botCreate"].includes(route)
 fn materialsDetent(route: string): string = fitsMaterials(route) ? "fit-content" : ""
 fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "botPick", "botCreate", "docView", "docRename", "docToProfile"].includes(route)
 

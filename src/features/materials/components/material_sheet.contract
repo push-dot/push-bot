@@ -49,12 +49,12 @@ component MaterialSheet
             text keepWords(f.value) class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 min-width=0
         row gap=8
           if kind == "file" or kind == "document"
-            button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.iosSheetButtonFill" class=radiusPill testId="material-open"
+            button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.iosSheetButtonFill" border-radius=26 class=radiusPill testId="material-open"
               text detail.openLabel class=h3 text-align="center"
           else if detail.openUrl != ""
-            button press=openIt flex=1 padding="14px 0" background-color="push.iosSheetButtonFill" class=radiusPill testId="material-open"
+            button press=openIt flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.iosSheetButtonFill" border-radius=26 class=radiusPill testId="material-open"
               text detail.openLabel class=h3 text-align="center"
-          button press=open(`/materials/send/${kind}/${id}`) flex=1 padding="14px 0" background-color="push.ac" class=radiusPill testId="material-send"
+          button press=open(`/materials/send/${kind}/${id}`) flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.ac" border-radius=26 class=radiusPill testId="material-send"
             text "보내기" class=h3 color="push.onFill" text-align="center"
       else if pending(detail)
         progress aria-label="불러오는 중" testId="material-loading"

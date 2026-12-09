@@ -175,18 +175,19 @@ pub fn search_morph(dock: &str, field: &str) -> Vec<String> {
         .find(|line| line.contains("testId=`${testId}-close`"));
     match close {
         Some(line) => {
-            for keep in [
-                "-exact-layout-transition=",
-                "width=(open ? 44 : 0)",
-                "backgroundMaterial=\"glass\"",
-                "aria-label=",
-            ] {
+            for keep in ["width=44", "backgroundMaterial=\"glass\"", "aria-label="] {
                 if !line.contains(keep) {
                     found.push(format!("search_dock close button must keep {keep}"));
                 }
             }
             if line.contains("overflow=") || line.contains("color=") {
                 found.push("search_dock close button must not clip or tint its glass".to_string());
+            }
+            if line.contains("-exact-layout-transition=")
+                || line.contains("transition=")
+                || line.contains("opacity=")
+            {
+                found.push("search_dock close button must not animate out".to_string());
             }
         }
         None => found.push("search_dock has no `${testId}-close` button".to_string()),
@@ -390,15 +391,14 @@ mod tests {
     }
 
     #[test]
-    fn the_search_morph_keeps_its_transition_and_width() {
-        assert_eq!(controls("button backgroundMaterial=\"glass\" width=(open ? 44 : 0) -exact-layout-transition=\"350ms ease-out\" transition=\"opacity 350ms ease-out\""), 0);
-        let dock = "button backgroundMaterial=\"glass\" width=(open ? 44 : 0) -exact-layout-transition=\"x\" aria-label=\"검색 닫기\" testId=`${testId}-close`";
+    fn the_search_morph_drops_the_x_without_a_slide() {
+        let dock = "button backgroundMaterial=\"glass\" width=44 aria-label=\"검색 닫기\" testId=`${testId}-close`";
         let field = "row backgroundMaterial=\"glass\" testId=`${testId}-field` -exact-layout-transition=\"x\"";
         assert!(search_morph(dock, field).is_empty());
-        let no_transition = dock.replace(" -exact-layout-transition=\"x\"", "");
-        assert_eq!(search_morph(&no_transition, field).len(), 1);
-        let no_width = dock.replace("width=(open ? 44 : 0)", "width=0");
-        assert_eq!(search_morph(&no_width, field).len(), 1);
+        let animated_width = dock.replace("width=44", "width=(open ? 44 : 0)");
+        assert_eq!(search_morph(&animated_width, field).len(), 1);
+        let animated_out = format!("{dock} -exact-layout-transition=\"x\"");
+        assert_eq!(search_morph(&animated_out, field).len(), 1);
         let clipped = dock.replace("backgroundMaterial=\"glass\"", "overflow=\"hidden\"");
         assert!(!search_morph(&clipped, field).is_empty());
         let no_field_transition = field.replace(" -exact-layout-transition=\"x\"", "");
