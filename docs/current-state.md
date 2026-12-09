@@ -1,11 +1,11 @@
 # Push Bot 현재 상태
 
-- 기준: develop `e140fab8642773f8e4443c459c5aa75e639f04d7` · 2026-12-09
+- 기준: develop `1a32297e68b83e408c50596fed345f0911a6bc96` · 2026-12-09
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
 
-Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 화면 폭 전체로 하단에 붙고 위 모서리만 둥글며, 상단 가운데 드래그 핸들 아래 17pt에서 52pt 헤더가 시작해요(fo-mobile `PAGE_MODAL_SHEET`). 내용은 시트 안에서 스크롤돼요.
+Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 화면 폭 전체로 하단에 붙고 위 모서리만 둥글어요. 채팅·Bot의 fit-content 시트는 공용 `src/shared/components/sheet_body.contract`(fo-mobile `SheetBody`)를 써서 드래그 핸들 아래 17pt에서 제목(h2)과 설명(b2)을 왼쪽에 붙여 놓고, 본문은 60vh까지 스크롤한 뒤 56pt CTA와 보조 버튼을 둬요. 페이지형 모달은 상단 가운데 드래그 핸들 아래 17pt에서 52pt 헤더가 시작해요(fo-mobile `PAGE_MODAL_SHEET`). 내용은 시트 안에서 스크롤돼요.
 
 ## 탭 구성
 
@@ -42,17 +42,17 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 채팅 홈 | `/` | 완료 | 투명 네이티브 `UINavigationBar`(route 첫 child `header`)에 왼쪽 계정 아바타(이니셜)와 오른쪽 + 글래스 아이템, Push Bot 히어로와 회사 Bot 목록, 공지 배너. 히어로와 헤더는 안전 영역을 한 번만 더해 fo-mobile과 같은 높이에 놓여요. 하단 검색 바는 탭하면 자료(폴더) 버튼이 접히고 닫기 버튼이 350ms로 펼쳐지며 목록이 검색 결과로 바뀌어요. 행을 길게 누르면 Bot 프로필 보기·채팅에서 찾기·읽음으로 표시 메뉴가 열려요 |
 | 새 Bot | `/new-bot` | 완료 | 네이티브 헤더. 공고 검색은 채팅·자료함과 같은 공용 글래스 필드와 X 버튼을 쓰고, 인풋을 탭하면 바로 포커스돼 키보드가 올라와요 |
 | 새 Bot 동의 | `/new-bot/:postingId/:color/consent` | 완료 | 제3자 AI 동의(#144) |
-| Bot 색상 | `/bots/:botId/color` | 완료 | |
-| 허용 사이트 | `/bots/:botId/allowed` | 완료 | iOS 재시도 테스트가 간헐 실패(아래 결함) |
+| Bot 색상 | `/bots/:botId/color` | 완료 | 공용 `SheetBody`로 제목 가운데, CTA 56pt |
+| 허용 사이트 | `/bots/:botId/allowed` | 완료 | 공용 `SheetBody`로 제목·설명을 고정하고 사이트 목록만 60vh까지 스크롤. iOS 재시도 테스트가 간헐 실패(아래 결함) |
 | Bot 프로필 | `/bots/:botId/profile` | 완료 | 불러오는 동안 머리·목록 스켈레톤을 보여 줘요 |
 | 회사 | `/companies` | 완료 | |
 | 채팅 | `/bots/:botId` | 완료 | 투명 네이티브 `UINavigationBar`에 시스템 뒤로·중앙 인라인 제목·오른쪽 … 글래스 아이템이에요. 마스코트 글래스 알약과 찾기 바는 Exact 바가 담지 못해 화면이 직접 그려요. 말풍선·컴포저·퀵칩을 fo-mobile에 맞춰 다시 만들고 화면 테스트를 복원했어요. 컴포저 필은 한 줄에 52pt이고 `+`·`@`는 36pt 글래스 디스크예요. 키보드가 올라오면 컴포저 아래 여백이 8pt가 돼요 |
-| 채팅 동의 | `/bots/:botId/consent` | 완료 | |
-| 빠른 시작 | `/bots/:botId/quick/:qs` | 완료 | |
-| 빠른 시작 전체 | `/bots/:botId/quick/:qs/all` | 완료 | |
+| 채팅 동의 | `/bots/:botId/consent` | 완료 | 공용 `SheetBody`, 동의 CTA와 보조 버튼 56pt |
+| 빠른 시작 | `/bots/:botId/quick/:qs` | 완료 | 공용 `SheetBody`: 제목·설명 왼쪽 정렬, 본문 60vh 스크롤, CTA 56pt |
+| 빠른 시작 전체 | `/bots/:botId/quick/:qs/all` | 완료 | 페이지형 모달은 52pt 가운데 헤더 유지 |
 | 검토 | `/bots/:botId/review` | 완료 | |
-| 자료 선택 | `/bots/:botId/pick` | 완료 | |
-| 단계 변경 | `/bots/:botId/change/:qs` | 완료 | |
+| 자료 선택 | `/bots/:botId/pick` | 완료 | 공용 `SheetBody`로 제목·목록·CTA 높이 통일 |
+| 단계 변경 | `/bots/:botId/change/:qs` | 완료 | 공용 `SheetBody`, 제목 가운데, 링크 단계 CTA 52pt |
 
 ### 프로젝트
 

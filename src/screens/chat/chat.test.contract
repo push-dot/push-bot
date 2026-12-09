@@ -642,8 +642,8 @@ test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a past
   expect layout "pick-sheet" right <= layout "root" right
   expect layout "pick-sheet" centerX == layout "root" centerX within 0.5
   expect layout "pick-sheet" bottom <= layout "root" bottom
-  expect layout "pick-title-bar" height >= 50
-  expect layout "pick-title-bar" height <= 52.5
+  expect layout "pick-title" left >= layout "pick-sheet" left
+  expect layout "pick-title" right <= layout "pick-sheet" right
 
 test "a refused answer opens the card again with fo-mobile's error text and the card answers again"
   at "/bots/b1"
