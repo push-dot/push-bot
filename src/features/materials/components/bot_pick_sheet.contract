@@ -1,7 +1,7 @@
-use h2, b1, b2, c1 from "../../../theme/tokens.contract"
+use h2, b2, c1 from "../../../theme/tokens.contract"
 use Mascot from "../../../shared/components/mascot.contract"
 use MaterialDetailView from "./material_sheet.contract"
-use SheetHeader from "../../../shared/components/sheet_header.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 shape BotChoice
   id: string
@@ -25,13 +25,12 @@ component BotPickList
   resource bots = botChoices() as shape BotChoice[] else empty()
   action reload
     refresh bots
+  action noop
+    refresh bots
   view
-    column flex=1 min-height=0 padding="0 16px 4px" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
-      SheetHeader(title=title, titleId="bot-pick-title", closeId="sheet-close", page=true, close=back)
-      if subtitle != ""
-        text subtitle class=b2 color="push.t3" line-clamp=1
-      list id="bot-pick-list" appearance="auto" listStyle="plain" flex=1 min-height=0
-        section
+    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+      scroll max-height="60vh" min-height=0 testId="bot-pick-scroll"
+        column display="flex" flex-direction="column"
           if failed(bots)
             column align-items="center" gap=8 padding="32px 24px" role="alert" testId="bot-pick-error"
               text "Bot 목록을 불러오지 못했어요" class=h2 text-align="center"
@@ -45,8 +44,8 @@ component BotPickList
             row testId=`bot-${b.id}`
               button press=pick(b.id) text-align="left" flex=1 display="flex" align-items="center" gap=12 padding="10px 8px" aria-label=b.name testId=`pick-${b.id}`
                 Mascot(size=40, state="idle", body=b.body, foldDark=b.foldDark, foldLight=b.foldLight, unread=false, move=false, delay=0, eyes="auto")
-                text b.name class=b1 font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
-                image "symbol:forward-chevron"
+                text b.name font-size="1rem" line-height="1.5rem" font-weight=700 text-align="left" flex=1 min-width=0 line-clamp=1
+                image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
 
 component SendBotSheet
   props
@@ -59,6 +58,8 @@ component SendBotSheet
   mutation staged as shape StageReply then afterStage
   action retry
     refresh head
+  action noop
+    refresh head
   action pick(chosen: string)
     if head.title != "" and not pending(staged)
       botId = chosen
@@ -69,8 +70,7 @@ component SendBotSheet
     if head.found
       BotPickList(title="어느 Bot한테 보낼까요?", subtitle=head.title, pick=pick, back=back)
     else
-      column flex=1 min-height=0 padding="0 16px 4px" gap=8 background-color="push.bg" color="push.t1" testId="bot-pick-sheet"
-        SheetHeader(title="어느 Bot한테 보낼까요?", titleId="bot-pick-title", closeId="sheet-close", page=true, close=back)
+      SheetBody(title="어느 Bot한테 보낼까요?", description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
         if pending(head)
           column align-items="center" padding="32px 24px" testId="bot-pick-loading"
             progress aria-label="자료를 불러오는 중이에요"
