@@ -134,6 +134,9 @@ impl Flow for AccessFlow {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let auth = &mut app.auth;
         if self.0 == AccessStep::Start {
+            if crate::shared::infra::mock::enabled() {
+                crate::shared::infra::mock::seed(&mut auth.sessions, store);
+            }
             let (Ok(session), Ok(_)) = (Sessions::read(store), store.read(INVITE_SECRET)) else {
                 return Next::Need(Need::Retry);
             };

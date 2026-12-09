@@ -6,13 +6,19 @@ mod origin;
 
 use std::path::Path;
 
-use constants::{ENV_FILES, ORIGIN_SETTING, PASSED_SETTINGS, TRUST_SETTING};
+use constants::{ENV_FILES, MOCK_SETTING, ORIGIN_SETTING, PASSED_SETTINGS, TRUST_SETTING};
 
 fn main() {
     contract::build_rust(Path::new("../app.contract")).expect("contract rust");
     contract::build_module_rust(Path::new("../app.contract")).expect("module bindings");
     println!("cargo:rerun-if-env-changed={ORIGIN_SETTING}");
     println!("cargo:rerun-if-env-changed={TRUST_SETTING}");
+    println!("cargo:rerun-if-env-changed={MOCK_SETTING}");
+    let mock = std::env::var(MOCK_SETTING).ok();
+    let trust = std::env::var(TRUST_SETTING).ok();
+    if mock.as_deref() == Some("1") && trust.as_deref() == Some(constants::PRODUCTION_TRUST) {
+        panic!("{MOCK_SETTING}=1 is development-only: unset it for a production build");
+    }
     println!("cargo:rerun-if-changed=..");
     let files: Vec<String> = ENV_FILES
         .iter()

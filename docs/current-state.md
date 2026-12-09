@@ -1,6 +1,6 @@
 # Push Bot 현재 상태
 
-- 기준: develop `1a32297e68b83e408c50596fed345f0911a6bc96` · 2026-12-09
+- 기준: develop `86e153ff8ec305b95f2e6127ae0309690ed42a40` · 2026-12-10
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
@@ -147,6 +147,21 @@ open PR에만 있어요. develop에는 아직 없어요.
 - 실제 기기: 틴트 아이콘, 계정 삭제, 구독 해지 화면.
 - App Store: 샌드박스 구매(G5), EAS 프로젝트의 푸시 토큰 교환(G4).
 - 심사용 계정: push-dot/push-be#490 머지 대기.
+
+## 개발용 mock 모드
+
+로그인 없이 화면을 보려면 빌드할 때 `PUSH_BOT_MOCK=1`을 붙여요.
+
+```sh
+PUSH_BOT_MOCK=1 bun exact.mjs ios --run
+```
+
+- 채팅 홈: Push Bot 히어로와 회사 Bot 4개(토스, 당근, 무신사, 카카오), 안 읽은 표시·미리보기·시각
+- 채팅: Bot마다 이전 대화가 있어요. 메시지를 보내면 목 답장이 스트림처럼 붙어요
+- 빠른 시작 "제안 답장 쓰기": 받은 제안 3개
+- 자료함·마이: 서류·북마크·링크, 프로필, 플랜, 사용량, 기억, 설정
+
+목 데이터는 `src/shared/infra/mock.rs`에 있어요. 데이터 모듈이 앱 안에서 실행돼서 실행 시점 환경 변수를 읽지 못해요. 그래서 `PUSH_BOT_MOCK`은 빌드할 때 붙여야 하고 `SIMCTL_CHILD_PUSH_BOT_MOCK`로는 켜지지 않아요. `EXACT_UPDATE_TRUST=production` 빌드에 `PUSH_BOT_MOCK=1`이 붙으면 `build.rs`가 빌드를 멈춰요.
 
 ## 갱신 방법
 
