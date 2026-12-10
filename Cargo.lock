@@ -737,6 +737,7 @@ dependencies = [
  "exact-color",
  "exact-forma",
  "exact-kernel",
+ "exact-markdown",
  "exact-motion",
  "exact-num",
  "exact-plan",
