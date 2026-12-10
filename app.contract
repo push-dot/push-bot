@@ -227,15 +227,15 @@ component PushBot
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding)
                   else if ownsBots(e.name)
-                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
+                    BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsProjects(e.name)
                     ProjectsScreens(route=e.name, goChat=pick("bots"))
                   else if ownsMaterials(e.name)
-                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching)
+                    MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching)
                   else if ownsApplications(e.name)
                     ApplicationsScreens(route=e.name, sessionChanged=sessionChanged, active=(top(nav).name == e.name))
                   else if ownsMy(e.name)
-                    MyScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), pushState=pushPermission.state, askPush=askPush)
+                    MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), pushState=pushPermission.state, askPush=askPush)
       else if failed(access) and access.kind != "admitted"
         AccessErrorScreen(retry=sessionChanged)
       else if access.kind == "waiting"

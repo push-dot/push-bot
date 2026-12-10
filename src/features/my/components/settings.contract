@@ -34,6 +34,7 @@ fn themeLabel(key: string): string = (key == "light" ? "라이트 테마" : key 
 
 component MySettingsScreen
   props
+    scope: string
     back: action
     sessionChanged: action
     theme: string
@@ -109,7 +110,7 @@ component MySettingsScreen
   task dismiss when toast != "" key=toast
     after(2500, hideToast)
   action askLogout
-    showModal("logout")
+    showModal(`logout-${scope}`)
   action logout
     send leaving = meLogout()
   action afterLogout
@@ -201,7 +202,7 @@ component MySettingsScreen
             text "약관 및 정책" flex=1 class=b1 line-height="1.375rem"
             Chevron(size=16, color="push.t1")
           column height=1 background-color="push.line"
-          MyCheckout(itemId="", plan="", open=true, disabled=false, label="구매 복원", testId="settings-restore", done=reload)
+          MyCheckout(scope=scope, itemId="", plan="", open=true, disabled=false, label="구매 복원", testId="settings-restore", done=reload)
             row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
               text "구매 복원" flex=1 class=b1 line-height="1.375rem" color="push.t1"
           column height=1 background-color="push.line"
@@ -215,8 +216,8 @@ component MySettingsScreen
             text "사업자 정보" color="push.t3" font-weight=700 class=c1
             for line in settings.business key=line
               text line color="push.t3" class=c1 user-select="text"
-      dialog id="logout" role="alertdialog" aria-label="로그아웃할까요?"
-        button press=logout destructive=true commandfor="logout" command="close" testId="logout-confirm"
+      dialog id=`logout-${scope}` role="alertdialog" aria-label="로그아웃할까요?"
+        button press=logout destructive=true commandfor=`logout-${scope}` command="close" testId="logout-confirm"
           text "로그아웃"
-        button commandfor="logout" command="close" testId="logout-cancel"
+        button commandfor=`logout-${scope}` command="close" testId="logout-cancel"
           text "취소"

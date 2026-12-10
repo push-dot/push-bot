@@ -46,7 +46,7 @@ component ChangeSheet
         else
           alertTitle = u.errorTitle
           alertBody = u.errorBody
-          showModal("change-alert")
+          showModal(`change-alert-${botId}`)
       case none
         text = text
   view
@@ -72,8 +72,8 @@ component ChangeSheet
           if step == "link"
             input value=text input=edit submit=insert placeholder="https://" aria-label="https://" inputmode="url" autocapitalize="none" autocorrect="off" autofocus=true testId="change-url" min-height=56 padding="0 16px" border-radius=16 background-color="push.bg2"
       input type="file" id="change-input" change=picked display="none" aria-label="첨부할 파일" testId="change-input"
-      dialog id="change-alert" role="alertdialog" aria-label=alertTitle
+      dialog id=`change-alert-${botId}` role="alertdialog" aria-label=alertTitle
         text alertTitle role="heading" aria-level=2 class=h3 testId="change-alert-title"
         text alertBody testId="change-alert-body"
-        button commandfor="change-alert" command="close"
+        button commandfor=`change-alert-${botId}` command="close"
           text "확인"

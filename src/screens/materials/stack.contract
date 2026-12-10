@@ -8,6 +8,7 @@ fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "bo
 component MaterialsScreens
   props
     route: string
+    scope: string
     sessionChanged: action
     kind: string
     id: string
@@ -20,7 +21,7 @@ component MaterialsScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "materials"
-        MaterialsHome(active=active, open=open, onSearch=onSearch)
+        MaterialsHome(scope=scope, active=active, open=open, onSearch=onSearch)
       else if route == "material"
         MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab)
       else if route == "docView"
