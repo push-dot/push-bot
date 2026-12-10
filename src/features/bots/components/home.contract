@@ -74,12 +74,14 @@ component HomeRow
     aim: action
     open: action
     testId: string
+  action keepFocus
+    preventDefault()
   view
     if menu
       button press=open(row.id) pointerdown=aim(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 0" min-height=76 box-sizing="border-box" text-align="left" testId=testId
         HomeRowBody(row=row, line=line, query=query, live=live, index=index)
     else
-      button press=open(row.id) aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
+      button press=open(row.id) pointerdown=keepFocus aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
         HomeRowBody(row=row, line=line, query=query, live=live, index=index)
 
 component MessageRow
@@ -90,8 +92,10 @@ component MessageRow
     live: bool
     open: action
     testId: string
+  action keepFocus
+    preventDefault()
   view
-    button press=open(message.botId) aria-label=message.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
+    button press=open(message.botId) pointerdown=keepFocus aria-label=message.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
       Mascot(size=52, state=(message.done ? "done" : "idle"), body=message.body, foldDark=message.foldDark, foldLight=message.foldLight, unread=false, move=live, delay=(index * 160), eyes="auto")
       column flex=1 min-width=0 gap=3
         row align-items="center" gap=7
@@ -232,7 +236,7 @@ component ChatHome
               column align-items="center" padding="0 24px"
                 text (hint ? "Bot 이름이나 대화 내용으로 찾아보세요" : searchFailed ? "검색하지 못했어요" : "검색 결과가 없어요") color="push.t3" font-size=15 line-height="22px" text-align="center"
           else
-            scroll flex=1 min-height=0 keyboardDismissMode="on-drag" padding-bottom=150 testId="bot-search-scroll"
+            scroll flex=1 min-height=0 padding-bottom=150 testId="bot-search-scroll"
               column display="flex" flex-direction="column"
                 if found.botTitle != ""
                   text found.botTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="6px 20px 4px" testId="search-bot-title"
@@ -273,7 +277,7 @@ component ChatHome
         Toast(message=toast)
       if media.keyboardHeight == 0
         column position="absolute" left=0 right=0 bottom=0 height=200 z-index=3 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, transparent, rgba(0,0,0,0.7) 45%, rgba(0,0,0,0.92))" aria-hidden=true
-      SearchDock(value=text, input=type, focus=openSearch, open=searchOpen, placeholder="Bot 이름이나 대화 내용으로 검색", label="Bot 검색", testId="home-search", clear=clearSearch, cancel=closeSearch)
+      SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder="Bot 이름이나 대화 내용으로 검색", label="Bot 검색", testId="home-search", clear=clearSearch, cancel=closeSearch)
       column id="bot-menu" popover="auto" role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
         button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
           row align-items="center" gap=12 width="100%"

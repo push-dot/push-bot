@@ -14,12 +14,13 @@ component SearchRow
     testId: string
     clear: action
     cancel: action
+    lostFocus: action
   action dismiss
     blur(testId)
     cancel()
   view
     row width="100%" min-width=0 align-items="center" gap=8 testId=`${testId}-bar`
-      SearchField(value=value, input=input, focus=focus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)
+      SearchField(value=value, input=input, focus=focus, lostFocus=lostFocus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)
       if open
         button appearance="none" press=dismiss aria-label="검색 닫기" testId=`${testId}-close` flex-shrink=0 min-width=0 width=44 height=44 box-sizing="border-box" padding=0 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" border-radius=22
           image "symbol:close" font-size="min(1.375rem, 24px)"
@@ -35,7 +36,8 @@ component SearchDock
     testId: string
     clear: action
     cancel: action
+    lostFocus: action
   resource media = exactViewport() as shape DockViewport else empty()
   view
     row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "0" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") z-index=5 align-items="center" gap=8
-      SearchRow(value=value, input=input, focus=focus, open=open, placeholder=placeholder, label=label, testId=testId, clear=clear, cancel=cancel)
+      SearchRow(value=value, input=input, focus=focus, lostFocus=lostFocus, open=open, placeholder=placeholder, label=label, testId=testId, clear=clear, cancel=cancel)

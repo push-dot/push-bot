@@ -48,6 +48,26 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree has "tab-doc"
   expect tree missing "materials-search-close"
 
+test "a blank tap exits the materials search at once and brings the tabs back"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "materials-search-field"
+  expect tree missing "materials-search-close"
+  tap "materials-search"
+  clock settle
+  expect focused "materials-search"
+  expect tree has "materials-search-close"
+  expect tree missing "tab-doc"
+  tap "materials-bottom-space"
+  clock settle
+  expect tree missing "materials-search-close"
+  expect tree has "tab-doc"
+
 test "more reads only the next page and keeps the first; a failed more keeps the list and can retry"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
