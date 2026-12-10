@@ -58,6 +58,7 @@ routes nav
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
+    importMenu "/materials/import"
     botPick "/materials/send/:kind/:id"
     botCreate "/materials/create-bot"
     docView "/materials/view/:kind/:id"

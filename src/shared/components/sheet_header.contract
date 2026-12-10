@@ -18,20 +18,3 @@ component SheetHeader
           column width=44 height=44
         text title role="heading" aria-level=2 class=h3 flex=1 text-align="center" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=titleId
         column width=44 height=44
-
-component Sheet
-  props
-    title: string
-    titleId: string
-    closeId: string
-    page: bool
-    close: action
-    testId: string
-    bodyId: string
-  slot
-  view
-    column display="flex" flex-direction="column" flex-grow=1 flex-shrink=1 min-height=0 padding="0 16px calc(var(--exact-safe-area-inset-bottom) + 4px)" background-color="push.bg" color="push.t1" testId=testId -exact-safe-area-ignore="container bottom"
-      SheetHeader(title=title, titleId=titleId, closeId=closeId, page=page, close=close)
-      scroll flex-grow=(page ? 1 : 0) min-height=0 testId=bodyId
-        column display="flex" flex-direction="column" gap=14 padding-top=8
-          children
