@@ -197,7 +197,7 @@ component PushBot
                   else if e.name == "chat" and findChat
                     ChatFindNativeHeader(query=findQuery, back=back, editFind=editFinding, closeFind=setFinding(false))
                   else if e.name == "chat"
-                    ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), foldDark=(chatHead.foldDark != "" ? chatHead.foldDark : "push.botFoldDark"), foldLight=(chatHead.foldLight != "" ? chatHead.foldLight : "push.botFoldLight"), back=back)
+                    ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
                   else if e.name == "materials" or e.name == "bots"
                     text "" display="none"
                   else if e.name == "companies"
@@ -227,15 +227,15 @@ component PushBot
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding)
                   else if ownsBots(e.name)
-                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
+                    BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsProjects(e.name)
                     ProjectsScreens(route=e.name, goChat=pick("bots"))
                   else if ownsMaterials(e.name)
-                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching)
+                    MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching)
                   else if ownsApplications(e.name)
                     ApplicationsScreens(route=e.name, sessionChanged=sessionChanged, active=(top(nav).name == e.name))
                   else if ownsMy(e.name)
-                    MyScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), pushState=pushPermission.state, askPush=askPush)
+                    MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), pushState=pushPermission.state, askPush=askPush)
       else if failed(access) and access.kind != "admitted"
         AccessErrorScreen(retry=sessionChanged)
       else if access.kind == "waiting"
@@ -244,13 +244,13 @@ component PushBot
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
       row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-label="채팅" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/chat.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
+          image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
         button role="tab" aria-controls="panel-materials" aria-label="자료함" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/materials.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
+          image "assets/icons/tabs/materials.png" selected-image="assets/icons/tabs/materials-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
         button role="tab" aria-controls="panel-applications" aria-label="지원함" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "applications" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/applications.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "applications" ? "push.acText" : "push.t1") testId="tab-applications-icon"
+          image "assets/icons/tabs/applications.png" selected-image="assets/icons/tabs/applications-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "applications" ? "push.acText" : "push.t1") testId="tab-applications-icon"
         button role="tab" aria-controls="panel-projects" aria-label="프로젝트" aria-selected=(nav.tab == "projects") press=pick("projects") testId="tab-projects" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "projects" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/projects.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "projects" ? "push.acText" : "push.t1") testId="tab-projects-icon"
+          image "assets/icons/tabs/projects.png" selected-image="assets/icons/tabs/projects-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "projects" ? "push.acText" : "push.t1") testId="tab-projects-icon"
         button role="tab" aria-controls="panel-my" aria-label="마이" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
-          image "assets/icons/tabs/my.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
+          image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
       A2uiTestHarness()

@@ -11,6 +11,7 @@ shape NewBotViewport
 
 component NewBot
   props
+    scope: string
     openBot: action
     upgrade: action
     open: action
@@ -63,7 +64,7 @@ component NewBot
         if r.code == "BOT_LIMIT"
           limited = true
         else if r.code != "" and not r.ok
-          showModal("create-error")
+          showModal(`create-error-${scope}`)
       case none
         failedRemove = failedRemove
   action commit
@@ -109,7 +110,7 @@ component NewBot
         else if r.code == "CONSENT_REQUIRED"
           open(path("newBotConsent", postingId, color))
         else
-          showModal("create-error")
+          showModal(`create-error-${scope}`)
       case none
         failedRemove = failedRemove
   action organize
@@ -225,9 +226,9 @@ component NewBot
               if creating
                 progress width=18 height=18 aria-label="만드는 중"
               text (creating ? "만드는 중" : "만들기") class=button color=(picked ? "push.onFill" : "push.t3") text-align="center"
-      dialog id="create-error" role="alertdialog" aria-label="Bot을 만들지 못했어요"
+      dialog id=`create-error-${scope}` role="alertdialog" aria-label="Bot을 만들지 못했어요"
         text "잠시 후 다시 시도해 주세요." testId="create-error-text"
-        button commandfor="create-error" command="close" testId="create-error-close"
+        button commandfor=`create-error-${scope}` command="close" testId="create-error-close"
           text "닫기"
-        button press=create commandfor="create-error" command="close" testId="create-error-retry"
+        button press=create commandfor=`create-error-${scope}` command="close" testId="create-error-retry"
           text "다시 시도"

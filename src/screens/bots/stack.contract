@@ -8,6 +8,7 @@ fn botsDetent(route: string): string = fitsSheet(route) ? "fit-content" : ""
 component BotsScreens
   props
     route: string
+    scope: string
     sessionChanged: action
     botId: string
     postingId: string
@@ -26,7 +27,7 @@ component BotsScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
-        ChatHome(active=active, open=open, onSearch=onSearch)
+        ChatHome(active=active, scope=scope, open=open, onSearch=onSearch)
       else if route == "botProfile"
         BotProfile(id=botId, active=active, back=back, open=open)
       else if route == "botColor"
@@ -36,6 +37,6 @@ component BotsScreens
       else if route == "companies"
         BotCompanies()
       else if route == "newBot"
-        NewBot(openBot=openBot, upgrade=toPlan, open=open, active=active, organizing=organizing, setOrganizing=setOrganizing)
+        NewBot(scope=scope, openBot=openBot, upgrade=toPlan, open=open, active=active, organizing=organizing, setOrganizing=setOrganizing)
       else if route == "newBotConsent"
         NewBotConsent(postingId=postingId, color=color, back=back, openBot=openBotClosingSheet, open=open)

@@ -121,6 +121,7 @@ component HomeLoading
 component ChatHome
   props
     active: bool
+    scope: string
     open: action
     onSearch: action
   state text = ""
@@ -219,7 +220,7 @@ component ChatHome
   action closeNotice
     send noticeClosed = dismissNotice(notice.key)
   action askDelete
-    showModal("bot-delete")
+    showModal(`bot-delete-${scope}`)
   action confirmDelete
     send removed = deleteBot(aimed)
   view
@@ -298,9 +299,9 @@ component ChatHome
           button press=askDelete destructive=true popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-delete"
             image "symbol:sf/trash" aria-hidden=true
             text "삭제"
-      dialog id="bot-delete" role="alertdialog" aria-label="Bot을 삭제할까요?"
+      dialog id=`bot-delete-${scope}` role="alertdialog" aria-label="Bot을 삭제할까요?"
         text "대화 기록이 지워지고 되돌릴 수 없어요."
-        button press=confirmDelete destructive=true commandfor="bot-delete" command="close" testId="bot-delete-confirm"
+        button press=confirmDelete destructive=true commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-confirm"
           text "삭제"
-        button commandfor="bot-delete" command="close" testId="bot-delete-cancel"
+        button commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-cancel"
           text "취소"
