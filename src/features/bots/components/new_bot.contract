@@ -77,6 +77,9 @@ component NewBot
     searching = false
     text = ""
     q = ""
+  action blurSearch
+    if text == ""
+      searching = false
   action clearText
     text = ""
     q = ""
@@ -219,7 +222,7 @@ component NewBot
                   column width=20 height=20 border-radius=10 background-color="push.fill2" display="flex" align-items="center" justify-content="center"
                     image "symbol:close" width=12 height=12 color="push.t2"
           else
-            SearchRow(value=text, input=type, focus=openSearch, open=searching, placeholder="회사, 공고, 링크로 찾아보세요", label="회사, 공고, 링크로 찾아보세요", testId="posting-input", clear=clearText, cancel=closeSearch)
+            SearchRow(value=text, input=type, focus=openSearch, lostFocus=blurSearch, open=searching, placeholder="회사, 공고, 링크로 찾아보세요", label="회사, 공고, 링크로 찾아보세요", testId="posting-input", clear=clearText, cancel=closeSearch)
         if not searching
           column padding="4px 16px 8px"
             button press=create disabled=(not picked or creating) min-height=56 gap=8 background-color=(picked ? "push.ac" : "push.fill2") opacity=(creating ? 0.75 : 1) class=radiusButtonIos display="flex" align-items="center" justify-content="center" testId="new-create" -exact-press-scale=0.97
