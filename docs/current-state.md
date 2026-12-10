@@ -5,7 +5,7 @@
 
 ## 앱 개요
 
-Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 화면 폭 전체로 하단에 붙고 위 모서리만 둥글어요. 채팅·Bot의 fit-content 시트는 공용 `src/shared/components/sheet_body.contract`(fo-mobile `SheetBody`)를 써서 드래그 핸들 아래 17pt에서 제목(h2)과 설명(b2)을 왼쪽에 붙여 놓고, 본문은 60vh까지 스크롤한 뒤 56pt CTA와 보조 버튼을 둬요. 페이지형 모달은 상단 가운데 드래그 핸들 아래 17pt에서 52pt 헤더가 시작해요(fo-mobile `PAGE_MODAL_SHEET`). 내용은 시트 안에서 스크롤돼요.
+Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 iOS 26의 반투명 Liquid Glass 시트예요. 화면 가장자리에서 8pt 떠서 네 모서리가 둥글고, fit-content 시트는 배경을 칠하지 않아 글래스가 시트 끝까지 이어져요. 채팅·Bot의 fit-content 시트는 공용 `src/shared/components/sheet_body.contract`(fo-mobile `SheetBody`)를 써서 드래그 핸들 아래 17pt에서 제목(h2)과 설명(b2)을 왼쪽에 붙여 놓고, 본문은 60vh까지 스크롤한 뒤 56pt CTA와 보조 버튼을 둬요. 페이지형 모달은 상단 가운데 드래그 핸들 아래 17pt에서 52pt 헤더가 시작해요(fo-mobile `PAGE_MODAL_SHEET`). 내용은 시트 안에서 스크롤돼요.
 
 ## 탭 구성
 
