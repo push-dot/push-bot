@@ -264,8 +264,7 @@ test "find in chat counts the matches it got and steps through them"
   tap "menu-find"
   clock settle
   expect tree has "find-bar"
-  expect tree missing "chat-header"
-  expect layout "find-bar" height == 60 within 0.5
+  expect layout "find-bar" height == 44 within 0.5
   expect layout "find-field" height == 44 within 0.5
   expect layout "find-steps" width == 88 within 0.5
   expect layout "find-steps" height == 44 within 0.5
@@ -279,16 +278,16 @@ test "find in chat counts the matches it got and steps through them"
   expect text "find-label" == "2/2"
   tap "find-close"
   clock settle
-  expect tree has "chat-header"
   expect tree missing "find-bar"
+  expect tree has "chat-more"
   tap "chat-more"
   clock settle
   tap "menu-find"
   clock settle
-  back
+  tap "find-close"
   clock settle
-  expect tree has "chat-header"
   expect tree missing "find-bar"
+  expect tree has "chat-more"
 
 test "the chat header still swaps for find with reduced motion"
   prefer prefers-reduced-motion reduce
@@ -299,13 +298,11 @@ test "the chat header still swaps for find with reduced motion"
   tap "menu-find"
   clock settle
   expect tree has "find-bar"
-  expect tree missing "chat-header"
-  expect layout "find-bar" height == 60 within 0.5
+  expect layout "find-bar" height == 44 within 0.5
   tap "find-close"
   clock settle
-  expect tree has "chat-header"
   expect tree missing "find-bar"
-  expect layout "chat-header" height == 44 within 0.5
+  expect layout "chat-more" height == 44 within 0.5
 
 test "a material staged in the materials tab shows above the composer"
   answer source chatStaged with {"items": [{"key": "document-d1", "title": "이력서"}]}

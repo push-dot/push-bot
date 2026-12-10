@@ -1,7 +1,6 @@
-use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Matches, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
+use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
 use h3, b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
-use ChatConversationHeader from "./header.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
@@ -56,8 +55,6 @@ component CreditBannerView
 
 fn changeStateOf(changes: ChangeView[], id: string): string = match changes.filter(c => c.id == id).at(0) { case some(c) => c.state, case none => "" }
 
-fn findLabel(i: number, total: number): string = total == 0 ? "" : `${i + 1}/${total}`
-
 component ChatRowView
   props
     r: ChatRow
@@ -99,29 +96,30 @@ component ChatScreen
     active: bool
     botSent: action
     onFind: action
+    finding: bool
+    findQuery: string
+    findWant: string
+    findOrdinal: number
+    findCount: number
+    findLabel: string
+    olderFind: action
+    newerFind: action
   state step = 0
   state epoch = 0
   state pages = 0
   state draft = ""
   state box = false
   state wrapLength = 0
-  state finding = false
-  state query = ""
-  state hit = 0
   state played: string[] = []
   resource motion = exactViewport() as shape ChatMotion else empty()
   derive xl = motion.accessibilityTextSize
   derive headerH = xl ? 52 : 44
-  derive clearance = finding ? "calc(var(--exact-safe-area-inset-top) + 68px)" : "calc(var(--exact-safe-area-inset-top) + 8px)"
+  derive clearance = "calc(var(--exact-safe-area-inset-top) + 8px)"
   resource head = chatBot(botId) as shape ChatHeader else empty()
   resource chat = chatThread(botId, step) as shape ChatView else empty()
-  resource matches = chatMatches(botId, query.trim()) when finding and query.trim() != "" as shape Matches else empty()
-  derive hitIds = matches.items.map(m => m.messageId)
-  derive hitId = match hitIds.at(hit) { case some(id) => id, case none => "" }
-  derive hitOrdinal = hitIds.filter(id => id == hitId).length - 1 - hitIds.slice(0, hit).filter(id => id == hitId).length
-  derive want = finding ? (match matches.items.at(hit) { case some(m) => m.messageId, case none => "" }) : at
+  derive want = finding ? findWant : at
   resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
-  resource marked = chatMarked(botId, query.trim(), want, hitOrdinal, view.version, pages) when finding and query.trim() != "" and hitIds.length > 0 as shape MarkedView else empty()
+  resource marked = chatMarked(botId, findQuery.trim(), want, findOrdinal, view.version, pages) when finding and findQuery.trim() != "" and findCount > 0 as shape MarkedView else empty()
   resource staged = chatStaged(botId, step) as shape Staged else empty()
   resource consents = chatConsent(botId, epoch) when head.kind == "push" as shape ConsentState else empty()
   resource credits = chatCredits(botId, view.creditsOut, active) as shape CreditBanner else empty()
@@ -151,7 +149,7 @@ component ChatScreen
   state shareError = ""
   derive view = newer(newer(newer(newer(newer(newer(chat, sent), answeredCard), editedCard), flushed), stopped), cleared)
   derive base = older.rows.concat(view.rows)
-  derive marking = finding and query.trim() != "" and hitIds.length > 0 and current(marked)
+  derive marking = finding and findQuery.trim() != "" and findCount > 0 and current(marked)
   derive rows = marking ? marked.rows : base
   derive unplayed = rows.filter(r => r.live and not played.includes(r.id)).map(r => r.id)
   task notePlays when unplayed.length > 0 key=unplayed.join(" ")
@@ -340,28 +338,7 @@ component ChatScreen
   action toFocus
     scrollIntoView("transcript", older.focusId, block="center")
   action openFind
-    finding = true
-    query = ""
-    hit = 0
     onFind(true)
-    focus("find")
-  action closeFind
-    finding = false
-    query = ""
-    hit = 0
-    onFind(false)
-  action closeHeader
-    if finding
-      closeFind()
-    else
-      back()
-  action editFind(v: string)
-    query = v
-    hit = 0
-  action olderHit
-    hit = hitIds.length == 0 ? 0 : (hit + 1) % hitIds.length
-  action newerHit
-    hit = hitIds.length == 0 ? 0 : (hit - 1 + hitIds.length) % hitIds.length
   action askClear
     showModal("chat-clear")
   action confirmClear
@@ -454,8 +431,6 @@ component ChatScreen
     open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
-      if finding
-        ChatConversationHeader(query=query, label=findLabel(hit, hitIds.length), editFind=editFind, olderHit=olderHit, newerHit=newerHit, close=closeHeader)
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
@@ -494,6 +469,16 @@ component ChatScreen
         CreditBannerView(banner=CreditBanner(spent=true, text="사용량을 모두 썼어요", label="", cleared=false), go=open(path("plan")))
       if actionError != ""
         text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
+      if finding
+        row justify-content="flex-end" align-items="center" gap=8 padding="0 16px" height=44 testId="find-controls"
+          text findLabel class=c1 font-weight=700 color="push.t3" testId="find-label"
+          row align-items="center" height=44 padding="0 4px" border-radius=22 backgroundMaterial="glass" testId="find-steps"
+            button press=olderFind aria-label="이전 결과" testId="find-older" width="2.5rem" height=44
+              text "▲"
+            button press=newerFind aria-label="다음 결과" testId="find-newer" width="2.5rem" height=44
+              text "▼"
+          button press=onFind(false) backgroundMaterial="glass" aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center"
+            image "symbol:close" font-size=20
       column gap=8 padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 6)
         if staged.items.length > 0
           row flex-wrap="wrap" gap=8 testId="chat-staged"

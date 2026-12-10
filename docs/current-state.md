@@ -1,6 +1,6 @@
 # Push Bot 현재 상태
 
-- 기준: develop `ee8bb97ed08999dae8c92eb12da98b8eb73231ca` · 2026-12-10
+- 기준: develop `0ee4dfea6c98ff84880eddde4c48e265feaf8f45` · 2026-12-10
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
@@ -46,7 +46,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 허용 사이트 | `/bots/:botId/allowed` | 완료 | 공용 `SheetBody`로 제목·설명을 고정하고 사이트 목록만 60vh까지 스크롤. iOS 재시도 테스트가 간헐 실패(아래 결함) |
 | Bot 프로필 | `/bots/:botId/profile` | 완료 | 불러오는 동안 머리·목록 스켈레톤을 보여 줘요 |
 | 회사 | `/companies` | 완료 | |
-| 채팅 | `/bots/:botId` | 완료 | 투명 네이티브 `UINavigationBar`에 시스템 뒤로·중앙 인라인 제목·오른쪽 … 글래스 아이템이에요. 마스코트 글래스 알약과 찾기 바는 Exact 바가 담지 못해 화면이 직접 그려요. 찾기를 열면 네이티브 헤더가 위로 사라지고 찾기 바가 그 자리를 대신하며, 닫으면 헤더가 다시 내려와요. 말풍선·컴포저·퀵칩을 fo-mobile에 맞춰 다시 만들고 화면 테스트를 복원했어요. 컴포저 필은 한 줄에 52pt이고 `+`·`@`는 36pt 글래스 디스크예요. 키보드가 올라오면 컴포저 아래 여백이 8pt가 돼요 |
+| 채팅 | `/bots/:botId` | 완료 | 투명 네이티브 `UINavigationBar`에 시스템 뒤로·중앙 인라인 제목·오른쪽 … 글래스 아이템이에요. 마스코트 글래스 알약은 화면이 직접 그려요. 찾기를 열면 route 첫 child `header`의 검색 필드가 UIKit 검색 컨트롤러로 바뀌어 네이티브 바를 검색 헤더로 모핑해요. 검색 중에는 UIKit이 바를 숨기므로 결과 수·이전/다음·닫기는 컴포저 위 작은 스트립에 남아요. 말풍선·컴포저·퀵칩은 fo-mobile에 맞춰 다시 만들었고, 컴포저 필은 한 줄에 52pt이고 `+`·`@`는 36pt 글래스 디스크예요. 키보드가 올라오면 컴포저 아래 여백이 8pt가 돼요 |
 | 채팅 동의 | `/bots/:botId/consent` | 완료 | 공용 `SheetBody`, 동의 CTA와 보조 버튼 56pt |
 | 빠른 시작 | `/bots/:botId/quick/:qs` | 완료 | 공용 `SheetBody`: 제목·설명 왼쪽 정렬, 본문 60vh 스크롤, CTA 56pt |
 | 빠른 시작 전체 | `/bots/:botId/quick/:qs/all` | 완료 | 페이지형 모달은 52pt 가운데 헤더 유지 |
