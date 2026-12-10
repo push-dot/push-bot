@@ -9,8 +9,8 @@ use PurchaseRecovery, MyProfile from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
-use ChatNativeHeader, ChatFindHeader from "./src/screens/chat/native_header.contract"
-use ChatHeader, Matches from "./src/features/chat/index.contract"
+use ChatFindHeader from "./src/screens/chat/native_header.contract"
+use Matches from "./src/features/chat/index.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use TitleHeader, TabTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
@@ -88,7 +88,6 @@ component PushBot
     setScheme(theme)
   resource access = access() as shape Access
   resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty()
-  resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
   state organizingNewBot = false
   action setOrganizingNewBot(v: bool)
     organizingNewBot = v
@@ -194,10 +193,8 @@ component PushBot
                     MaterialsHeader()
                   else if e.name == "bots" and not searching
                     HomeNativeHeader(label=(me.name != "" ? me.name : "계정"), initial=me.initial, onAccount=follow(path("my")), onNew=follow(path("newBot")))
-                  else if e.name == "chat" and findChat
-                    ChatFindHeader(back=back)
                   else if e.name == "chat"
-                    ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
+                    ChatFindHeader(back=back)
                   else if e.name == "materials" or e.name == "bots"
                     text "" display="none"
                   else if e.name == "companies"

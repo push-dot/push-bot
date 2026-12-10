@@ -19,7 +19,7 @@ component SearchRow
     blur(testId)
     cancel()
   view
-    row width="100%" min-width=0 align-items="center" gap=8 testId=`${testId}-bar`
+    row width="100%" min-width=0 align-items="center" gap=12 testId=`${testId}-bar`
       SearchField(value=value, input=input, focus=focus, lostFocus=lostFocus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)
       if open
         button appearance="none" press=dismiss aria-label="검색 닫기" testId=`${testId}-close` flex-shrink=0 min-width=0 width=44 height=44 box-sizing="border-box" padding=0 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" border-radius=22
