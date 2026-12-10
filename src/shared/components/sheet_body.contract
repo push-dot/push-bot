@@ -25,7 +25,7 @@ component SheetBody
   slot
   resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column display="flex" flex-direction="column" flex-grow=1 flex-shrink=1 min-height=0 gap=gap padding=(page ? "0 16px 0" : "17px 16px 0") padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "calc(var(--exact-safe-area-inset-bottom) + 4px)") background-color="push.bg" color="push.t1" testId=testId
+    column display="flex" flex-direction="column" flex-grow=1 flex-shrink=1 min-height=0 gap=gap padding=(page ? "0 16px 0" : "17px 16px 0") padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "calc(var(--exact-safe-area-inset-bottom) + 4px)") background-color="push.bg" color="push.t1" testId=testId -exact-safe-area-ignore="container bottom"
       if page
         SheetHeader(title=title, titleId=titleId, closeId=closeId, page=true, close=close)
       else if title != "" or description != ""

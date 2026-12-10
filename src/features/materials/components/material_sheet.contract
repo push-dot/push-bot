@@ -1,6 +1,6 @@
 use h3, b2, c1, radiusPill, radiusCard from "../../../theme/tokens.contract"
 use keepWords from "../../../shared/components/text.contract"
-use Sheet from "../../../shared/components/sheet_header.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 shape Fact
   label: string
@@ -38,7 +38,7 @@ component MaterialSheet
     if result == "failed"
       openURL(webUrl)
   view
-    Sheet(title=(detail.found ? detail.title : ""), titleId="material-title", closeId="material-close", page=false, close=back, testId="material-sheet", bodyId="material-body")
+    SheetBody(title=(detail.found ? detail.title : ""), description="", titleId="material-title", testId="material-sheet", gap=14, page=false, closeId="material-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       column id="opener" change=opened display="none"
       button id="close" press=back aria-label="닫기" display="none"
         text "닫기"

@@ -1,10 +1,6 @@
-use h3, b2, c1, radiusButtonIos, radiusCard from "../../../theme/tokens.contract"
+use b2, c1, radiusCard from "../../../theme/tokens.contract"
 use DocReply from "./doc_viewer.contract"
-use SheetHeader from "../../../shared/components/sheet_header.contract"
-
-
-shape SheetViewport
-  keyboardHeight: number
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 shape DocName
   found: bool
@@ -47,10 +43,8 @@ component DocRenameSheet
   action afterRename
     if error == ""
       back()
-  resource viewport = exactViewport() as shape SheetViewport else empty()
   view
-    column flex=1 min-height=0 padding="0 16px 4px" padding-bottom=(viewport.keyboardHeight > 0 ? `calc(${viewport.keyboardHeight}px + 12px)` : "4px") gap=12 background-color="push.bg" color="push.t1" testId="doc-rename-sheet"
-      SheetHeader(title="서류 이름 바꾸기", titleId="doc-rename-title", closeId="doc-rename-close", page=false, close=back)
+    SheetBody(title="서류 이름 바꾸기", description="", titleId="doc-rename-title", testId="doc-rename-sheet", gap=12, page=false, closeId="doc-rename-close", close=back, actionLabel="적용", action=save, actionId="doc-rename-save", actionDisabled=(not ok or pending(renamed)), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       if loaded
         column gap=8 padding="0 4px"
           text "서류 목록과 지원할 때 이 이름으로 보여요." class=b2 color="push.t2"
@@ -71,5 +65,3 @@ component DocRenameSheet
               text "다시 시도" class=c1 font-weight=700
       if error != ""
         text error class=c1 color="push.red" role="alert" testId="doc-rename-error"
-      button press=save disabled=(not ok or pending(renamed)) min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-rename-save"
-        text "적용" class=h3 color="push.onFill" text-align="center"

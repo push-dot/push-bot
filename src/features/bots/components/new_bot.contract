@@ -6,9 +6,6 @@ use keepWords from "../../../shared/components/text.contract"
 
 fn limitMeta(found: LimitTitle[], time: string): string = match first(found) { case some(t) => t.title != "" ? `${t.title} · ${time}` : time, case none => time }
 
-shape NewBotViewport
-  keyboardHeight: number
-
 component NewBot
   props
     scope: string
@@ -31,7 +28,6 @@ component NewBot
   resource swatches = botSwatches() as shape SwatchView[] else empty()
   resource titles = botLimitTitles(organizing ? data.companies.map(r => r.id).join(",") : "") as shape LimitTitles else empty()
   resource found = newSearch(q) as shape NewSearchData else empty()
-  resource viewport = exactViewport() as shape NewBotViewport else empty()
   mutation created as shape CreateReply then afterCreate
   mutation taken as shape CreateReply then afterTake
   mutation opened as shape Reply
@@ -134,7 +130,7 @@ component NewBot
       case none
         limited = limited
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" padding-bottom=(viewport.keyboardHeight > 0 ? `${viewport.keyboardHeight}px` : "0")
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if limited and organizing
         scroll flex=1 min-height=0
           column gap=20 padding="8px 20px 24px"

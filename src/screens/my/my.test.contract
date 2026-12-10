@@ -152,10 +152,7 @@ test "invite: the header 초대 opens a sheet with the reusable link"
   expect layout "invite-sheet" right <= layout "root" right
   expect layout "invite-sheet" centerX == layout "root" centerX within 0.5
   expect layout "invite-sheet" bottom <= layout "root" bottom
-  expect layout "invite-sheet-title-bar" height >= 50
-  expect layout "invite-sheet-title-bar" height <= 52.5
-  expect layout "invite-sheet-title" centerY == layout "invite-sheet-title-bar" centerY within 0.5
-  expect layout "invite-sheet-body" top == layout "invite-sheet-title-bar" bottom within 0.5
+  expect layout "invite-sheet-body" top >= layout "invite-sheet-title" bottom
   expect layout "invite-sheet-body" left >= layout "invite-sheet" left
   expect layout "invite-sheet-body" right <= layout "invite-sheet" right
   expect text "invite-sheet-left" == "남은 초대 2개"

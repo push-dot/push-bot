@@ -1,6 +1,6 @@
-use h3, b2, c1, radiusButtonIos from "../../../theme/tokens.contract"
+use b2, c1 from "../../../theme/tokens.contract"
 use DocReply from "./doc_viewer.contract"
-use Sheet from "../../../shared/components/sheet_header.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 component DocToProfileSheet
   props
@@ -16,9 +16,7 @@ component DocToProfileSheet
     if match made { case some(r) => r.ok, case none => false }
       openInTab(match made { case some(r) => r.jobId == "" ? `/materials/view/document/${r.id}` : `/materials/view/document/${r.id}?jobId=${r.jobId}`, case none => "" })
   view
-    Sheet(title="지원용 프로필로 만들까요?", titleId="to-profile-title", closeId="to-profile-close", page=false, close=back, testId="doc-to-profile-sheet", bodyId="to-profile-body-slot")
+    SheetBody(title="지원용 프로필로 만들까요?", description="", titleId="to-profile-title", testId="doc-to-profile-sheet", gap=14, page=false, closeId="to-profile-close", close=back, actionLabel="만들기", action=make, actionId="to-profile-make", actionDisabled=pending(made), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       text "이 이력서로 지원용 프로필을 새로 만들어요. 내 프로필(기본)은 바뀌지 않아요." class=b2 color="push.t2" text-align="center" testId="to-profile-body"
       if error != ""
         text error class=c1 color="push.red" role="alert" text-align="center" testId="to-profile-error"
-      button press=make disabled=pending(made) min-height=56 background-color="push.ac" class=radiusButtonIos testId="to-profile-make"
-        text "만들기" class=h3 color="push.onFill" text-align="center"

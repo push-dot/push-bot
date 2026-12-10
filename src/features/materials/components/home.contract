@@ -199,8 +199,7 @@ component MaterialsHome
           image "symbol:share"
           text "서류 올리기"
       dialog id=`import-menu-${scope}` aria-label="서류 가져오기" width="100%" box-sizing="border-box"
-        SheetBody(title="", description="", titleId="", testId="import-sheet", gap=8, page=false, closeId="", close=emptyAction, actionLabel="", action=emptyAction, actionId="", actionDisabled=false, secondaryLabel="", secondary=emptyAction, secondaryId="", secondaryDisabled=false, slimAction=false)
-          text "서류 가져오기" role="heading" aria-level=2 class=h3 text-align="center" padding="0 0 4px" testId="import-title"
+        SheetBody(title="서류 가져오기", description="", titleId="import-title", testId="import-sheet", gap=8, page=false, closeId="", close=emptyAction, actionLabel="", action=emptyAction, actionId="", actionDisabled=false, secondaryLabel="", secondary=emptyAction, secondaryId="", secondaryDisabled=false, slimAction=false)
           button press=pickDoc commandfor=`import-menu-${scope}` command="close" testId="import-file" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left"
             text "파일에서 고르기" class=h3 font-weight=400 flex=1
             image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
