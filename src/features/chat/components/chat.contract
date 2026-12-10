@@ -98,6 +98,7 @@ component ChatScreen
     onFind: action
     finding: bool
     findQuery: string
+    editFind: action
     findWant: string
     findOrdinal: number
     findCount: number
@@ -114,7 +115,7 @@ component ChatScreen
   resource motion = exactViewport() as shape ChatMotion else empty()
   derive xl = motion.accessibilityTextSize
   derive headerH = xl ? 52 : 44
-  derive clearance = "calc(var(--exact-safe-area-inset-top) + 8px)"
+  derive clearance = finding ? "calc(var(--exact-safe-area-inset-top) + 68px)" : "calc(var(--exact-safe-area-inset-top) + 8px)"
   resource head = chatBot(botId) as shape ChatHeader else empty()
   resource chat = chatThread(botId, step) as shape ChatView else empty()
   derive want = finding ? findWant : at
@@ -431,6 +432,23 @@ component ChatScreen
     open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
+      column id="find-group" glassGroup=20 position="absolute" top=0 left=0 right=0 z-index=6 display="flex" flex-direction="column" padding-top="var(--exact-safe-area-inset-top)" padding-left=16 padding-right=16 pointer-events=(finding ? "auto" : "none") background-color=(finding ? "push.headerGlass" : "transparent") testId="find-group"
+        if finding
+          row align-items="center" gap=10 height=44 margin="8px 0" testId="find-bar"
+            row flex=1 min-width=0 align-items="center" gap=8 height=44 padding="0 14px" border-radius=22 backgroundMaterial="glass" testId="find-field"
+              image "symbol:search" font-size=18 color="push.t1" aria-hidden=true
+              input id="find" type="search" value=findQuery input=editFind cancel=onFind(false) placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" class=b1 flex=1 min-width=0 height=44 padding=0 border="none" outline="none" background-color="transparent" color="push.t1" testId="find-input"
+              if findLabel != ""
+                text findLabel class=c1 font-weight=700 color="push.t3" testId="find-label"
+            row align-items="center" height=44 padding="0 4px" border-radius=22 backgroundMaterial="glass" testId="find-steps"
+              button press=olderFind aria-label="이전 결과" testId="find-older" width=40 height=44 display="flex" align-items="center" justify-content="center"
+                svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
+                  path d="m6 14.5 6-6 6 6" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
+              button press=newerFind aria-label="다음 결과" testId="find-newer" width=40 height=44 display="flex" align-items="center" justify-content="center"
+                svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
+                  path d="m6 9.5 6 6 6-6" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
+            button press=onFind(false) backgroundMaterial="glass" aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center"
+              image "symbol:close" font-size=20
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
@@ -469,17 +487,7 @@ component ChatScreen
         CreditBannerView(banner=CreditBanner(spent=true, text="사용량을 모두 썼어요", label="", cleared=false), go=open(path("plan")))
       if actionError != ""
         text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
-      if finding
-        row justify-content="flex-end" align-items="center" gap=8 padding="0 16px" height=44 testId="find-controls"
-          text findLabel class=c1 font-weight=700 color="push.t3" testId="find-label"
-          row align-items="center" height=44 padding="0 4px" border-radius=22 backgroundMaterial="glass" testId="find-steps"
-            button press=olderFind aria-label="이전 결과" testId="find-older" width="2.5rem" height=44
-              text "▲"
-            button press=newerFind aria-label="다음 결과" testId="find-newer" width="2.5rem" height=44
-              text "▼"
-          button press=onFind(false) backgroundMaterial="glass" aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center"
-            image "symbol:close" font-size=20
-      column gap=8 padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 6)
+      column gap=8 padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? 10 : 6)
         if staged.items.length > 0
           row flex-wrap="wrap" gap=8 testId="chat-staged"
             for a in staged.items key=a.key

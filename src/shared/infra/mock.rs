@@ -97,7 +97,7 @@ fn reply_of(bot: &str) -> (&'static str, &'static str) {
 fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value {
     let path = path.trim_start_matches('/');
     if let Some(rest) = path.strip_prefix("bots/") {
-        return bot_route(method, rest, now);
+        return bot_route(method, rest, query, now);
     }
     if let Some(rest) = path.strip_prefix("materials/") {
         let mut parts = rest.split('/');
@@ -145,7 +145,7 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
     }
 }
 
-fn bot_route(method: &str, rest: &str, now: f64) -> Value {
+fn bot_route(method: &str, rest: &str, query: &[(String, String)], now: f64) -> Value {
     let mut parts = rest.split('/');
     let first = parts.next().unwrap_or("");
     let second = parts.next().unwrap_or("");
@@ -158,7 +158,7 @@ fn bot_route(method: &str, rest: &str, now: f64) -> Value {
         ("DELETE", id, "", _) if !id.is_empty() => json!({ "data": null }),
         ("POST", _id, "read", _) => json!({ "data": null }),
         ("GET", id, "transcript", "") => transcript(id, now),
-        ("GET", _, "transcript", "matches") => json!({ "data": { "total": 0, "items": [] } }),
+        ("GET", id, "transcript", "matches") => transcript_matches(id, query, now),
         ("DELETE", _, "transcript", _) => json!({ "data": null }),
         ("POST", _, "stream", "cancel") => json!({ "data": { "resumable": false } }),
         _ => json!({ "data": null }),
@@ -428,6 +428,29 @@ fn transcript(bot: &str, now: f64) -> Value {
     json!({ "data": turns, "page": { "nextCursor": null, "hasMore": false }, "live": null })
 }
 
+fn transcript_matches(bot: &str, query: &[(String, String)], now: f64) -> Value {
+    let needle = query.iter().find(|(k, _)| k == "q").map(|(_, v)| v.trim().to_lowercase()).unwrap_or_default();
+    let mut items = vec![];
+    if !needle.is_empty() {
+        let transcript = transcript(bot, now);
+        for turn in transcript["data"].as_array().into_iter().flatten() {
+            for side in ["user", "assistant"] {
+                let message = &turn[side];
+                let text = message["text"].as_str().unwrap_or_default().to_lowercase();
+                if text.contains(&needle) {
+                    items.push(json!({
+                        "messageId": message["messageId"],
+                        "turnId": turn["id"],
+                        "at": turn["createdAt"]
+                    }));
+                }
+            }
+        }
+    }
+    items.reverse();
+    json!({ "data": { "total": items.len(), "items": items } })
+}
+
 fn offers(now: f64) -> Value {
     json!({
         "data": [
@@ -657,6 +680,11 @@ mod tests {
         serde_json::from_slice::<Value>(&response.body).expect("mock json")
     }
 
+    fn data_with(method: &str, path: &str, query: &[(String, String)]) -> Value {
+        let response = response(method, path, query, NOW);
+        serde_json::from_slice::<Value>(&response.body).expect("mock json")
+    }
+
     #[test]
     fn the_home_and_a_chat_open_from_mock_data() {
         let bots = data("GET", "bots");
@@ -675,6 +703,20 @@ mod tests {
         }
         assert_eq!(data("GET", "me/bot-access")["data"]["status"], "ADMITTED");
         assert!(data("GET", "bots/toss")["data"]["posting"].is_object());
+    }
+
+    #[test]
+    fn a_chat_search_counts_the_mock_transcript_matches() {
+        let q = vec![("q".to_string(), "이력서".to_string())];
+        let found = data_with("GET", "bots/toss/transcript/matches", &q);
+        let items = found["data"]["items"].as_array().expect("items");
+        assert_eq!(items.len(), 2);
+        assert!(items.iter().all(|item| item["turnId"] == "turn-toss-1"));
+        assert_eq!(found["data"]["total"], 2);
+        assert_eq!(
+            data_with("GET", "bots/toss/transcript/matches", &[("q".into(), "없는말".into())])["data"]["total"],
+            0
+        );
     }
 
     #[test]

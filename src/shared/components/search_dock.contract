@@ -39,5 +39,5 @@ component SearchDock
     lostFocus: action
   resource media = exactViewport() as shape DockViewport else empty()
   view
-    row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "0" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") z-index=5 align-items="center" gap=8
+    row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "10px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") z-index=5 align-items="center" gap=8
       SearchRow(value=value, input=input, focus=focus, lostFocus=lostFocus, open=open, placeholder=placeholder, label=label, testId=testId, clear=clear, cancel=cancel)
