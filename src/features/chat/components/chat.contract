@@ -1,7 +1,6 @@
 use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
 use h3, b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
-use BlinkingMascot, Mascot from "../../../shared/components/mascot.contract"
-use GlassButton from "../../../shared/components/glass.contract"
+use BlinkingMascot from "../../../shared/components/mascot.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
@@ -24,16 +23,6 @@ keyframes greetingIn
 fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 
 fn elapsedLabel(s: number): string = s >= 60 ? `${floor(s / 60)}분 ${s % 60}초` : `${s}초`
-
-fn lightOf(limit: bool, failed: bool, unseen: number): string = limit ? "limit" : failed ? "error" : unseen > 0 ? "new" : "none"
-
-component HeaderLamp
-  props
-    light: string
-  view
-    if light != "none"
-      column position="absolute" top=-5 right=-5 width=15 height=15 border-radius=999 background-color="push.bg" align-items="center" justify-content="center" pointer-events="none" aria-hidden=true testId=`chat-lamp-${light}`
-        column width=11 height=11 border-radius=999 background-color=(light == "new" ? "push.green" : "push.red") box-shadow=(light == "new" ? "0 0 8px push.green" : "0 0 8px push.red")
 
 component StatusTail
   props
@@ -194,7 +183,6 @@ component ChatScreen
   derive seenAt = rows.map(r => r.id).indexOf(seenId)
   derive lastId = match rows.at(-1) { case some(r) => r.id, case none => "" }
   derive unseen = away and seenAt >= 0 ? rows.slice(seenAt + 1).filter(r => r.kind == "bot").length : 0
-  derive light = lightOf(limitOut, view.failed or view.awaiting, unseen)
   state asked = false
   state shownFor = -1
   state sheetOpened = false
@@ -441,38 +429,22 @@ component ChatScreen
     open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
-      column id="find-group" glassGroup=11.5 position="absolute" top=0 left=0 right=0 z-index=6 display="flex" flex-direction="column" -exact-safe-area-ignore="container top" padding-top="var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top))" padding-left=16 padding-right=16 pointer-events="auto" background-color=(finding ? "push.headerGlass" : "transparent") testId="find-group"
-        row align-items="center" gap=(finding ? 12 : 8) height=(xl ? 52 : 44) margin=(finding ? "0 0 8px" : "0") testId=(finding ? "find-bar" : "chat-header")
-          if not finding
-            GlassButton(symbol="symbol:back", label="뒤로", press=back, size=(xl ? "xl" : "md"), filled=false, testId="chat-back")
-          row flex=1 min-width=0 justify-content="center"
-            row flex=(finding ? 1 : "0 1 auto") min-width=0 max-width=(finding ? "100%" : (xl ? "13.75rem" : "13.125rem")) align-items="center" gap=8 height=(xl ? 52 : 44) padding=(finding ? "0 14px" : "0 14px 0 6px") border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId=(finding ? "find-field" : "chat-name")
-              if finding
-                image "symbol:search" font-size=18 color="push.t1" aria-hidden=true
-                input id="find" type="search" value=findQuery input=editFind cancel=onFind(false) placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" class=b1 flex=1 min-width=0 height=(xl ? 52 : 44) padding=0 border="none" outline="none" background-color="transparent" color="push.t1" testId="find-input"
-                if findLabel != ""
-                  text findLabel class=c1 font-weight=700 color="push.t3" testId="find-label"
-              else
-                button press=open(path("botProfile", botId)) aria-label=head.profileLabel flex=1 min-width=0 height="100%" display="flex" flex-direction="row" align-items="center" gap=8
-                  column position="relative" width=32 height=32 flex-shrink=0
-                    Mascot(size=32, state="idle", body=head.body, foldDark=head.foldDark, foldLight=head.foldLight, unread=false, move=false, delay=0, eyes="open")
-                    HeaderLamp(light=light)
-                  text (head.name != "" ? head.name : "Push Bot") font-size=(xl ? "1.25rem" : "1rem") line-height=(xl ? "1.75rem" : "1.5rem") letter-spacing=(xl ? -0.4 : -0.32) font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId="chat-title"
-          if finding
+      column id="find-group" glassGroup=11.5 position="absolute" top=0 left=0 right=0 z-index=6 display="flex" flex-direction="column" -exact-safe-area-ignore="container top" padding-top="var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top))" padding-left=16 padding-right=16 pointer-events=(finding ? "auto" : "none") background-color=(finding ? "push.headerGlass" : "transparent") testId="find-group"
+        if finding
+          row align-items="center" gap=12 height=(xl ? 52 : 44) margin="0 0 8px" testId="find-bar"
+            row flex=1 min-width=0 align-items="center" gap=8 height=(xl ? 52 : 44) padding="0 14px" border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId="find-field"
+              image "symbol:search" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
+              input id="find" type="search" value=findQuery input=editFind cancel=onFind(false) placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" class=b1 flex=1 min-width=0 height=(xl ? 52 : 44) padding=0 border="none" outline="none" background-color="transparent" color="push.t1" testId="find-input"
+              if findLabel != ""
+                text findLabel class=c1 font-weight=700 color="push.t3" testId="find-label"
             row align-items="center" height=(xl ? 52 : 44) padding="0 4px" border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId="find-steps"
-              button press=olderFind aria-label="이전 결과" testId="find-older" width=40 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
-                svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
-                  path d="m6 14.5 6-6 6 6" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
-              button press=newerFind aria-label="다음 결과" testId="find-newer" width=40 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
-                svg width=20 height=20 viewBox="0 0 24 24" aria-hidden="true"
-                  path d="m6 9.5 6 6 6-6" fill="none" stroke="push.t1" stroke-width=2.2 stroke-linecap="round" stroke-linejoin="round"
-          column width=(xl ? 52 : 44) height=(xl ? 52 : 44) border-radius=(xl ? 26 : 22) backgroundMaterial="glass" display="flex" align-items="center" justify-content="center" testId=(finding ? "find-close-wrap" : "chat-more-wrap")
-            if finding
+              button press=olderFind appearance="none" aria-label="이전 결과" testId="find-older" width=40 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
+                image "symbol:sf/chevron.up" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
+              button press=newerFind appearance="none" aria-label="다음 결과" testId="find-newer" width=40 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
+                image "symbol:sf/chevron.down" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
+            column width=(xl ? 52 : 44) height=(xl ? 52 : 44) border-radius=(xl ? 26 : 22) backgroundMaterial="glass" display="flex" align-items="center" justify-content="center" testId="find-close-wrap"
               button press=onFind(false) aria-label="찾기 닫기" testId="find-close" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
-                image "symbol:close" font-size=20
-            else
-              button popovertarget="chat-menu" aria-label="더 보기" testId="chat-more" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
-                image "symbol:ellipsis" font-size=22
+                image "symbol:close" font-size=16 font-weight=600
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
