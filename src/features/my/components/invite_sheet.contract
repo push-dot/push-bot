@@ -1,5 +1,5 @@
 use b1, b2, c1 from "../../../theme/tokens.contract"
-use Sheet from "../../../shared/components/sheet_header.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 use MyInvites, MyInviteReply from "./invite.contract"
 
 component MyInviteSheet
@@ -22,32 +22,33 @@ component MyInviteSheet
   action shareLink(url: string)
     share(title="Push Bot 초대", text=`Push Bot에 초대할게요. ${url}`)
   view
-    Sheet(title="초대", titleId="invite-sheet-title", closeId="invite-sheet-close", page=false, close=back, testId="invite-sheet", bodyId="invite-sheet-body")
-      if failed(invites)
-        column align-items="center" gap=12 padding="16px 0 0" display="flex" flex-direction="column"
-          text "불러오지 못했어요" color="push.t2" class=b1 testId="invite-sheet-failed"
-          button press=reload testId="invite-sheet-retry"
-            text "다시 시도"
-      else if not current(invites)
-        column align-items="center" padding="16px 0 0" display="flex" flex-direction="column" testId="invite-sheet-loading"
-          progress aria-label="불러오는 중이에요"
-      else if invites.loaded and not invites.admitted
-        text "입장한 뒤에 초대 링크를 쓸 수 있어요." color="push.t3" class=b2 testId="invite-sheet-closed"
-      else
-        column gap=12 display="flex" flex-direction="column"
-          text "링크 하나로 2명까지 초대할 수 있어요." color="push.t2" class=b2
-          text invites.leftText class=b1 font-weight=700 testId="invite-sheet-left"
-          if hasLink
-            column gap=8 display="flex" flex-direction="column"
-              column padding="14px 16px" border-radius=16 background-color="push.bg2" testId="invite-sheet-url-box"
-                text linkUrl class=c1 font-size="min(0.875rem, 15px)" line-height="min(1.25rem, 22px)" color="push.t1" overflow-wrap="break-word" testId="invite-sheet-url"
-              row gap=8 display="flex" flex-direction="row"
-                button press=copyLink(linkUrl) testId="invite-sheet-copy" flex=1 min-height=48 border-radius=14 background-color="push.fill2" display="flex" align-items="center" justify-content="center"
-                  text (copied ? "복사했어요" : "링크 복사") class=b2 font-size="min(0.9375rem, 15px)" font-weight=700 color="push.t1" testId="invite-sheet-copy-label"
-                button press=shareLink(linkUrl) testId="invite-sheet-share" flex=1 min-height=48 border-radius=14 background-color="push.ac" display="flex" align-items="center" justify-content="center"
-                  text "공유" class=b2 font-size="min(0.9375rem, 15px)" font-weight=700 color="push.onFill"
-          else
-            button press=make disabled=(invites.left == 0 or pending(made)) testId="invite-sheet-make" min-height=52 border-radius=14 background-color=(invites.left == 0 ? "push.fill2" : "push.ac") display="flex" align-items="center" justify-content="center"
-              text (invites.left == 0 ? "남은 초대가 없어요" : pending(made) ? "만드는 중이에요" : "초대 링크 만들기") class=b1 font-weight=700 color=(invites.left == 0 ? "push.t3" : "push.onFill")
-          if reason != ""
-            text reason color="push.red" class=c1 testId="invite-sheet-error"
+    SheetBody(title="초대", description="", titleId="invite-sheet-title", testId="invite-sheet", gap=12, page=false, closeId="invite-sheet-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+      column testId="invite-sheet-body" display="flex" flex-direction="column" gap=14
+        if failed(invites)
+          column align-items="center" gap=12 padding="16px 0 0" display="flex" flex-direction="column"
+            text "불러오지 못했어요" color="push.t2" class=b1 testId="invite-sheet-failed"
+            button press=reload testId="invite-sheet-retry"
+              text "다시 시도"
+        else if not current(invites)
+          column align-items="center" padding="16px 0 0" display="flex" flex-direction="column" testId="invite-sheet-loading"
+            progress aria-label="불러오는 중이에요"
+        else if invites.loaded and not invites.admitted
+          text "입장한 뒤에 초대 링크를 쓸 수 있어요." color="push.t3" class=b2 testId="invite-sheet-closed"
+        else
+          column gap=12 display="flex" flex-direction="column"
+            text "링크 하나로 2명까지 초대할 수 있어요." color="push.t2" class=b2
+            text invites.leftText class=b1 font-weight=700 testId="invite-sheet-left"
+            if hasLink
+              column gap=8 display="flex" flex-direction="column"
+                column padding="14px 16px" border-radius=16 background-color="push.bg2" testId="invite-sheet-url-box"
+                  text linkUrl class=c1 font-size="min(0.875rem, 15px)" line-height="min(1.25rem, 22px)" color="push.t1" overflow-wrap="break-word" testId="invite-sheet-url"
+                row gap=8 display="flex" flex-direction="row"
+                  button press=copyLink(linkUrl) testId="invite-sheet-copy" flex=1 min-height=48 border-radius=14 background-color="push.fill2" display="flex" align-items="center" justify-content="center"
+                    text (copied ? "복사했어요" : "링크 복사") class=b2 font-size="min(0.9375rem, 15px)" font-weight=700 color="push.t1" testId="invite-sheet-copy-label"
+                  button press=shareLink(linkUrl) testId="invite-sheet-share" flex=1 min-height=48 border-radius=14 background-color="push.ac" display="flex" align-items="center" justify-content="center"
+                    text "공유" class=b2 font-size="min(0.9375rem, 15px)" font-weight=700 color="push.onFill"
+            else
+              button press=make disabled=(invites.left == 0 or pending(made)) testId="invite-sheet-make" min-height=52 border-radius=14 background-color=(invites.left == 0 ? "push.fill2" : "push.ac") display="flex" align-items="center" justify-content="center"
+                text (invites.left == 0 ? "남은 초대가 없어요" : pending(made) ? "만드는 중이에요" : "초대 링크 만들기") class=b1 font-weight=700 color=(invites.left == 0 ? "push.t3" : "push.onFill")
+            if reason != ""
+              text reason color="push.red" class=c1 testId="invite-sheet-error"

@@ -1,5 +1,4 @@
 use h1, h3, b1, b2, c1, c2, radiusButtonIos, radiusPill, radiusXs from "../../../theme/tokens.contract"
-use SavedFile from "../../files/index.contract"
 use Reply from "./home.contract"
 use keepWords from "../../../shared/components/text.contract"
 
@@ -144,13 +143,14 @@ component DocViewer
     jobId: string
     back: action
     open: action
+    share: action
+    shareError: string
   resource doc = docView(kind, id, jobId) as shape DocView
   resource pv = docPreview(kind, id) as shape DocPreview
   state webUrl = ""
   state based = false
   state gone = false
   state toast = ""
-  mutation saved as shape SavedFile then afterSave
   mutation removed as shape Reply then afterRemove
   mutation restored as shape Reply then afterRestore
   mutation duplicated as shape DocReply then afterDuplicate
@@ -189,16 +189,6 @@ component DocViewer
   action opened(result: string)
     if result == "failed"
       openURL(webUrl)
-  action shareIt
-    if not pending(saved)
-      send saved = saveFile(file ? "source" : "document", id, doc.fileName, false)
-  action afterSave
-    match saved
-      case some(f)
-        if f.ok
-          share(title=f.name, files=[f.path])
-      case none
-        webUrl = webUrl
   action askRemove
     showModal(`remove-doc-${id}`)
   action confirmRemove
@@ -242,24 +232,9 @@ component DocViewer
         toast = ""
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color=(file ? "push.bg2" : "push.bg") color="push.t1" position="relative" testId="doc-viewer"
-      header appearance="none" display="flex" align-items="center" gap=8 padding="8px 16px" min-height=60
-        button id="close" press=back aria-label="뒤로" testId="doc-back" width=44 height=44 color="push.t1" border-radius=22 backgroundMaterial="thin" display="flex" align-items="center" justify-content="center"
-          image "symbol:back"
-        text (not doc.found ? "서류 보기" : file or doc.hasPosting ? doc.title : "지원용 프로필") role="heading" aria-level=2 class=h3 font-weight=600 flex=1 min-width=0 text-align="center" line-clamp=1 testId="doc-title"
-        row width=(menu ? 88 : 44) height=44 border-radius=22 backgroundMaterial=(doc.found ? "thin" : "none") display="flex" align-items="center"
-          if doc.found
-            button press=shareIt disabled=(pending(saved) or gone) aria-label="공유" testId="doc-share" width=44 height=44 color="push.t1" display="flex" align-items="center" justify-content="center"
-              image "symbol:share"
-            if menu
-              button popovertarget="doc-menu" disabled=gone aria-label="더 보기" testId="doc-more" width=44 height=44 color="push.t1" display="flex" align-items="center" justify-content="center"
-                image "symbol:more"
       if doc.found
-        match saved
-          case some(f)
-            if not f.ok
-              text f.errorBody class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
-          case none
-            column display="none"
+        if shareError != ""
+          text shareError class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
         scroll flex=1 min-height=0
           column padding="0 0 120px 0" display="flex" flex-direction="column"
             if file
@@ -289,7 +264,7 @@ component DocViewer
                   row gap=8 margin-top=10 display="flex"
                     button press=open("/my/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
                       text "기본 정보 편집" class=c1 font-weight=700
-                    button press=shareIt disabled=pending(saved) padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
+                    button press=share padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
                       text "내보내기" class=c1 font-weight=700
                 else if not based
                   button press=askBase disabled=pending(baseSet) padding="0 18px" min-height=40 margin-top=10 background-color="push.ac" class=radiusPill testId="doc-set-base"
@@ -330,11 +305,11 @@ component DocViewer
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
             row gap=8
-              button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.fill" class=radiusButtonIos testId="doc-send"
+              button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.iosSheetButtonFill" class=radiusButtonIos testId="doc-send"
                 text "Bot한테 보내기" class=h3
               if file
                 button press=open(`/docs/${id}/to-profile`) disabled=gone flex=1 min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-to-profile"
-                  text "지원용 프로필로 전환" class=h3 color="push.onFill" text-align="center"
+                  text "프로필로 전환" class=h3 color="push.onFill" text-align="center"
       else if pending(doc)
         progress aria-label="불러오는 중" testId="doc-loading"
       else

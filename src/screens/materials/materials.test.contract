@@ -248,7 +248,7 @@ test "a posting detail opens its page and a link detail its address"
   clock settle
   expect text "material-open" == "바로가기"
 
-test "a link is added from its sheet with the kind guessed from its address"
+test "a link starts with 공고 chosen, cannot be unchosen, and sends that kind"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
@@ -262,12 +262,14 @@ test "a link is added from its sheet with the kind guessed from its address"
   tap "add-link"
   clock settle
   expect disabled "link-submit"
+  tap "link-kind-job"
+  clock settle
   type "link-url" "github.com/seojun-kim"
   clock data
-  expect tree has "link-kind-github"
   tap "link-submit"
   clock data
   clock settle
+  expect sent addLink.1 == "job"
   expect tree missing "link-sheet"
 
 test "a refused link keeps the sheet and says why"

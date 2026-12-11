@@ -268,7 +268,7 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 | 검토 카드 다크 배경 | fo-mobile은 다크에서 `iosMaterial.dark`(#2C2C2E), 라이트에서 `card`(#FFF)예요. 두 값을 한 토큰으로 가진 게 없어 `push.card`(다크 #1C1E22)를 썼어요 |
 | 취소선 색 | fo-mobile은 빨간 줄이에요. Contract `text` 에 `text-decoration-color` 가 없어 글자색(`t3`)으로 그어요 |
 | 업로드 진행 | fo-mobile 자료함은 목록에 진행 막대 행을 그려요. 여기서는 `<이름> 올리는 중` 알림 줄이에요(Exact `exactUploadProgress` 는 iOS 검증 뒤에). 채팅은 fo-mobile처럼 보낼 때 올려서 따로 그리지 않아요 |
-| 자료함 `서류 올리기` | fo-mobile처럼 빈 목록 버튼과 `+` 메뉴 둘 다 `서류 가져오기`(파일에서 고르기 / Bot 채팅에서 새로 만들기)를 열어요. fo-mobile은 액션 시트, 여기서는 대화상자예요 |
+| 자료함 `서류 올리기` | fo-mobile처럼 빈 목록 버튼과 `+` 메뉴 둘 다 `서류 가져오기`(파일에서 고르기 / Bot 채팅에서 새로 만들기)를 열어요. fo-mobile은 액션 시트, 여기서는 공용 `SheetBody` 모달 시트예요 |
 | 선택기 형식 거르기 | fo-mobile은 선택기가 PDF·Word·텍스트만 보여 줘요. Exact `accept` 에 문서 형식을 쓰려면 app.json `file_handlers` 로 앱을 그 파일의 "열기" 대상으로 등록해야 해서, 모든 파일을 보여 주고 이름으로 막아요 |
 | 채팅 `+` | fo-mobile 처럼 자료 고르기 시트예요(아래 "자료 고르기" 절). `문서 검토`·`결과 받기` 자리는 없어요(둘 다 카드와 파일 카드에서 열려요) |
 

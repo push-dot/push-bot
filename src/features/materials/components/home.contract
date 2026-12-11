@@ -1,7 +1,6 @@
 use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
-use SheetBody from "../../../shared/components/sheet_body.contract"
 use Uploaded from "../../files/index.contract"
 
 shape Reply
@@ -83,14 +82,12 @@ component MaterialsHome
     if lib.action == "link"
       open("/materials/link")
     else if lib.action == "upload"
-      showModal(`import-menu-${scope}`)
+      open("/materials/import")
     else if lib.action == "browse"
       webUrl = lib.webUrl
       openURL(lib.appUrl, "opener")
   action askImport
-    showModal(`import-menu-${scope}`)
-  action pickDoc
-    showPicker("material-input")
+    open("/materials/import")
   action pickedDoc(files: Picked[])
     match files.at(0)
       case some(f)
@@ -198,15 +195,6 @@ component MaterialsHome
         button role="menuitem" press=askImport popovertarget="add-menu" popovertargetaction="hide" testId="add-upload"
           image "symbol:share"
           text "서류 올리기"
-      dialog id=`import-menu-${scope}` aria-label="서류 가져오기" width="100%" box-sizing="border-box"
-        SheetBody(title="", description="", titleId="", testId="import-sheet", gap=8, page=false, closeId="", close=emptyAction, actionLabel="", action=emptyAction, actionId="", actionDisabled=false, secondaryLabel="", secondary=emptyAction, secondaryId="", secondaryDisabled=false, slimAction=false)
-          text "서류 가져오기" role="heading" aria-level=2 class=h3 text-align="center" padding="0 0 4px" testId="import-title"
-          button press=pickDoc commandfor=`import-menu-${scope}` command="close" testId="import-file" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left"
-            text "파일에서 고르기" class=h3 font-weight=400 flex=1
-            image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
-          button press=open("/materials/create-bot") commandfor=`import-menu-${scope}` command="close" testId="import-bot" display="flex" flex-direction="row" align-items="center" min-height=52 padding="0 4px" text-align="left" border-top-width=1 border-top-style="solid" border-top-color="push.line"
-            text "Bot 채팅에서 새로 만들기" class=h3 font-weight=400 flex=1
-            image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
       dialog id=`remove-${scope}` role="alertdialog" aria-label=aimedAsk
         text "30일 뒤 완전히 지워져요."
         button press=confirmRemove destructive=true commandfor=`remove-${scope}` command="close" testId="remove-confirm"

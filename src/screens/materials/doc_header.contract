@@ -1,0 +1,20 @@
+use h3 from "../../theme/tokens.contract"
+
+component DocViewHeader
+  props
+    title: string
+    found: bool
+    menu: bool
+    shareDisabled: bool
+    back: action
+    share: action
+  view
+    header display="flex" align-items="center" gap=8
+      button id="close" press=back aria-label="뒤로" display="none" width=1 height=1 testId="doc-back"
+      text title role="heading" aria-level=2 class=h3 color="push.t1" flex=1 testId="doc-title"
+      if found
+        button press=share disabled=shareDisabled aria-label="공유" testId="doc-share" width=44 height=44
+          image "symbol:share"
+      if menu
+        button width=44 height=44 popovertarget="doc-menu" aria-label="더 보기" testId="doc-more"
+          image "symbol:ellipsis"

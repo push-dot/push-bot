@@ -24,8 +24,6 @@ fn newer(a: ChatView, b: option<ChatView>): ChatView = match b { case some(v) =>
 
 fn elapsedLabel(s: number): string = s >= 60 ? `${floor(s / 60)}분 ${s % 60}초` : `${s}초`
 
-fn lightOf(limit: bool, failed: bool, unseen: number): string = limit ? "limit" : failed ? "error" : unseen > 0 ? "new" : "none"
-
 component StatusTail
   props
     base: number
@@ -98,6 +96,7 @@ component ChatScreen
     onFind: action
     finding: bool
     findQuery: string
+    editFind: action
     findWant: string
     findOrdinal: number
     findCount: number
@@ -114,7 +113,7 @@ component ChatScreen
   resource motion = exactViewport() as shape ChatMotion else empty()
   derive xl = motion.accessibilityTextSize
   derive headerH = xl ? 52 : 44
-  derive clearance = "calc(var(--exact-safe-area-inset-top) + 8px)"
+  derive clearance = finding ? "calc(var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top)) + 68px)" : "calc(var(--exact-safe-area-inset-top) + 8px)"
   resource head = chatBot(botId) as shape ChatHeader else empty()
   resource chat = chatThread(botId, step) as shape ChatView else empty()
   derive want = finding ? findWant : at
@@ -184,7 +183,6 @@ component ChatScreen
   derive seenAt = rows.map(r => r.id).indexOf(seenId)
   derive lastId = match rows.at(-1) { case some(r) => r.id, case none => "" }
   derive unseen = away and seenAt >= 0 ? rows.slice(seenAt + 1).filter(r => r.kind == "bot").length : 0
-  derive light = lightOf(limitOut, view.failed or view.awaiting, unseen)
   state asked = false
   state shownFor = -1
   state sheetOpened = false
@@ -431,6 +429,22 @@ component ChatScreen
     open(path("chatReview", botId))
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="chat"
+      column id="find-group" position="absolute" top=0 left=0 right=0 z-index=6 display="flex" flex-direction="column" -exact-safe-area-ignore="container top" padding-top="var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top))" padding-left=16 padding-right=16 pointer-events=(finding ? "auto" : "none") background-color=(finding ? "push.headerGlass" : "transparent") testId="find-group"
+        if finding
+          row align-items="center" gap=12 height=(xl ? 52 : 44) margin="0 0 8px" testId="find-bar"
+            row flex=1 min-width=0 align-items="center" gap=8 height=(xl ? 52 : 44) padding="0 14px" border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId="find-field"
+              image "symbol:search" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
+              input id="find" type="search" value=findQuery input=editFind cancel=onFind(false) placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" class=b1 flex=1 min-width=0 height=(xl ? 52 : 44) padding=0 border="none" outline="none" background-color="transparent" color="push.t1" testId="find-input"
+              if findLabel != ""
+                text findLabel class=c1 font-weight=700 color="push.t3" testId="find-label"
+            row align-items="center" height=(xl ? 52 : 44) padding="0 4px" border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId="find-steps"
+              button press=olderFind appearance="none" aria-label="이전 결과" testId="find-older" width=40 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
+                image "symbol:sf/chevron.up" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
+              button press=newerFind appearance="none" aria-label="다음 결과" testId="find-newer" width=40 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
+                image "symbol:sf/chevron.down" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
+            column width=(xl ? 52 : 44) height=(xl ? 52 : 44) border-radius=(xl ? 26 : 22) backgroundMaterial="glass" display="flex" align-items="center" justify-content="center" testId="find-close-wrap"
+              button press=onFind(false) aria-label="찾기 닫기" testId="find-close" width=(xl ? 52 : 44) height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center"
+                image "symbol:close" font-size=16 font-weight=600
       if not loaded and failed(chat)
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 40px" role="alert" testId="chat-error"
           text "대화를 불러오지 못했어요" class=b1 color="push.t2" text-align="center"
@@ -469,60 +483,51 @@ component ChatScreen
         CreditBannerView(banner=CreditBanner(spent=true, text="사용량을 모두 썼어요", label="", cleared=false), go=open(path("plan")))
       if actionError != ""
         text actionError class=c1 color="push.red" padding="0 20px" role="alert" testId="chat-action-error"
-      if finding
-        row justify-content="flex-end" align-items="center" gap=8 padding="0 16px" height=44 testId="find-controls"
-          text findLabel class=c1 font-weight=700 color="push.t3" testId="find-label"
-          row align-items="center" height=44 padding="0 4px" border-radius=22 backgroundMaterial="glass" testId="find-steps"
-            button press=olderFind aria-label="이전 결과" testId="find-older" width="2.5rem" height=44
-              text "▲"
-            button press=newerFind aria-label="다음 결과" testId="find-newer" width="2.5rem" height=44
-              text "▼"
-          button press=onFind(false) backgroundMaterial="glass" aria-label="찾기 닫기" testId="find-close" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center"
-            image "symbol:close" font-size=20
-      column gap=8 padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 6)
-        if staged.items.length > 0
-          row flex-wrap="wrap" gap=8 testId="chat-staged"
-            for a in staged.items key=a.key
-              row align-items="center" gap=8 min-height=40 padding="0 10px 0 14px" box-sizing="border-box" border-radius=20 background-color="push.bg" box-shadow="push.shadow.composerAttachment" max-width="70%"
-                text a.title class=c1 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`staged-${a.key}`
-                button press=unstage(a.key) aria-label=`${a.title} 첨부 빼기` width=28 height=28 border-radius=14 display="flex" align-items="center" justify-content="center" flex-shrink=0 testId=`unstage-${a.key}`
-                  image "symbol:close" color="push.t3" width=14 height=14
-        if rows.length == 0 and not working and draft == ""
-          QuickChips(botKind=head.kind, pick=quick)
-        if mentionAt.open and mention.open and current(mention) and not limitOut
-          column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" animation=(motion.prefersReducedMotion ? "none" : "mentionIn 250ms ease-out both") testId="mention-list"
-            scroll padding=8
-              if mention.empty != ""
-                text mention.empty class=b2 color="push.t3" padding=10 testId="mention-empty"
-              for g in mention.groups key=g.title
-                text g.title class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
-                for m in g.items key=m.id
-                  button press=pickMention(m.kind, m.id, m.title) aria-label=`${g.title}, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left" background-color=(m.id == mention.firstId ? "push.fill" : "transparent")
-                    if m.kind == "posting"
-                      column width="2.25rem" height="2.25rem" flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
-                        text m.mark class=b2 font-weight=800 color="push.onFill"
-                    column flex=1 min-width=0
-                      text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-                      text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-        row flex-wrap=(box ? "wrap" : "nowrap") align-items=(box ? "stretch" : "flex-end") min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
-          textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
-          button press=attach order=(box ? 1 : 0) aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
-            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
-              image "symbol:add" font-size=20 color="push.t1"
-          if box
-            column flex=1 order=2
-          button press=startMention order=(box ? 3 : 2) aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
-            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
-              image "symbol:at" font-size=20 color="push.t1"
-          if working and draft.trim() == ""
-            button press=stop order=(box ? 4 : 3) aria-label="중지" retainFocus=true testId="composer-stop" width=44 height=44 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.92
-              column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.t1"
-                column width=11 height=11 border-radius=3 background-color="push.bg"
-          else
-            button press=submit order=(box ? 4 : 3) disabled=(not canSend) aria-label="보내기" retainFocus=true testId="composer-send" width=44 height=44 display="flex" align-items="center" justify-content="center"
-              column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color=(canSend ? "push.ac" : "push.fill2")
-                svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
-                  path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke=(canSend ? "push.onFill" : "push.t4") stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
+      if not finding
+        column gap=8 padding-left=12 padding-right=12 padding-bottom=(motion.keyboardHeight > 0 ? 10 : 6)
+          if staged.items.length > 0
+            row flex-wrap="wrap" gap=8 testId="chat-staged"
+              for a in staged.items key=a.key
+                row align-items="center" gap=8 min-height=40 padding="0 10px 0 14px" box-sizing="border-box" border-radius=20 background-color="push.bg" box-shadow="push.shadow.composerAttachment" max-width="70%"
+                  text a.title class=c1 font-weight=600 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`staged-${a.key}`
+                  button press=unstage(a.key) aria-label=`${a.title} 첨부 빼기` width=28 height=28 border-radius=14 display="flex" align-items="center" justify-content="center" flex-shrink=0 testId=`unstage-${a.key}`
+                    image "symbol:close" color="push.t3" width=14 height=14
+          if rows.length == 0 and not working and draft == ""
+            QuickChips(botKind=head.kind, pick=quick)
+          if mentionAt.open and mention.open and current(mention) and not limitOut
+            column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" animation=(motion.prefersReducedMotion ? "none" : "mentionIn 250ms ease-out both") testId="mention-list"
+              scroll padding=8
+                if mention.empty != ""
+                  text mention.empty class=b2 color="push.t3" padding=10 testId="mention-empty"
+                for g in mention.groups key=g.title
+                  text g.title class=c2 font-weight=700 color="push.t3" padding="9px 10px 5px"
+                  for m in g.items key=m.id
+                    button press=pickMention(m.kind, m.id, m.title) aria-label=`${g.title}, ${m.title}` testId=`mention-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 class=radiusSm text-align="left" background-color=(m.id == mention.firstId ? "push.fill" : "transparent")
+                      if m.kind == "posting"
+                        column width="2.25rem" height="2.25rem" flex-shrink=0 border-radius=4 align-items="center" justify-content="center" background-color=m.color
+                          text m.mark class=b2 font-weight=800 color="push.onFill"
+                      column flex=1 min-width=0
+                        text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                        text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+          row flex-wrap=(box ? "wrap" : "nowrap") align-items=(box ? "stretch" : "flex-end") min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
+            textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
+            button press=attach order=(box ? 1 : 0) aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
+              column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
+                image "symbol:add" font-size=20 color="push.t1"
+            if box
+              column flex=1 order=2
+            button press=startMention order=(box ? 3 : 2) aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
+              column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
+                image "symbol:at" font-size=20 color="push.t1"
+            if working and draft.trim() == ""
+              button press=stop order=(box ? 4 : 3) aria-label="중지" retainFocus=true testId="composer-stop" width=44 height=44 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.92
+                column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.t1"
+                  column width=11 height=11 border-radius=3 background-color="push.bg"
+            else
+              button press=submit order=(box ? 4 : 3) disabled=(not canSend) aria-label="보내기" retainFocus=true testId="composer-send" width=44 height=44 display="flex" align-items="center" justify-content="center"
+                column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color=(canSend ? "push.ac" : "push.fill2")
+                  svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
+                    path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke=(canSend ? "push.onFill" : "push.t4") stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
       column id="chat-menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="chat-menu"
         button press=open(path("botProfile", botId)) popovertarget="chat-menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"
           text "프로필 보기" class=b1

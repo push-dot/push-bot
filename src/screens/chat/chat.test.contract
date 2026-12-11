@@ -264,22 +264,29 @@ test "find in chat counts the matches it got and steps through them"
   tap "menu-find"
   clock settle
   expect tree has "find-bar"
+  expect tree missing "chat-more"
+  expect tree missing "composer"
   expect layout "find-bar" height == 44 within 0.5
   expect layout "find-field" height == 44 within 0.5
   expect layout "find-steps" width == 88 within 0.5
   expect layout "find-steps" height == 44 within 0.5
   expect layout "find-close" width == 44 within 0.5
   expect layout "find-close" height == 44 within 0.5
+  expect layout "find-steps" left >= layout "find-field" right + 12 within 0.5
+  expect layout "find-close" left >= layout "find-steps" right + 12 within 0.5
   type "find-input" "마감"
   clock data
+  clock settle
   expect text "find-label" == "1/2"
   tap "find-older"
   clock data
+  clock settle
   expect text "find-label" == "2/2"
   tap "find-close"
   clock settle
   expect tree missing "find-bar"
   expect tree has "chat-more"
+  expect tree has "composer"
   tap "chat-more"
   clock settle
   tap "menu-find"
@@ -298,6 +305,7 @@ test "the chat header still swaps for find with reduced motion"
   tap "menu-find"
   clock settle
   expect tree has "find-bar"
+  expect tree missing "chat-more"
   expect layout "find-bar" height == 44 within 0.5
   tap "find-close"
   clock settle

@@ -15,14 +15,9 @@ component ChatNativeHeader
       button buttonStyle="glass" width=44 height=44 popovertarget="chat-menu" aria-label="더 보기" testId="chat-more"
         image "symbol:ellipsis" font-size=22
 
-component ChatFindNativeHeader
+component ChatFindHeader
   props
-    query: string
     back: action
-    editFind: action
-    closeFind: action
   view
-    header display="flex" align-items="center" gap=8 testId="find-bar"
-      button id="close" press=back aria-label="뒤로" display="none" width=1 height=1
-      row gap=8 align-items="center" flex=1 backgroundMaterial="glass" height=44 border-radius=22 padding="0 14px" testId="find-field"
-        input id="find" type="search" value=query input=editFind cancel=closeFind placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" flex=1 min-width=0 testId="find-input"
+    header display="flex" align-items="center"
+      button id="close" press=back aria-label="뒤로" aria-hidden=true appearance="none" position="absolute" width=1 height=1

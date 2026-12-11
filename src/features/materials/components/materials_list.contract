@@ -98,5 +98,5 @@ component MaterialsList
                 else
                   button press=more pointerdown=keepFocus disabled=moreBusy testId="materials-more"
                     text (moreBusy ? "불러오는 중" : "더 보기") class=c1 font-weight=700 color="push.acText"
-          section
-            column height=96 testId="materials-bottom-space"
+          section aria-hidden=true
+            column height=96 aria-hidden=true testId="materials-bottom-space"

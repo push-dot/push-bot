@@ -21,11 +21,10 @@ test "a file opens in the doc viewer from its detail sheet, with its paper, shar
   expect tree has "doc-paper"
   expect text "doc-pages" == "1 / 2"
   expect text "doc-send" == "Bot한테 보내기"
-  expect text "doc-to-profile" == "지원용 프로필로 전환"
+  expect text "doc-to-profile" == "프로필로 전환"
   expect tree has "doc-share"
   expect tree has "doc-more"
-  expect tree has "doc-back"
-  tap "doc-back"
+  back
   clock settle
   expect tree has "title-materials"
 
@@ -274,7 +273,7 @@ test "a doc a record still cites says why it cannot be deleted"
   clock settle
   expect text "toast" == "경력 기록에서 쓰고 있어 지울 수 없어요"
 
-test "지원용 프로필로 전환 opens the sheet, and the new profile opens in the viewer"
+test "프로필로 전환 opens the sheet, and the new profile opens in the viewer"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "f1", "title": "서준_이력서.pdf", "mimeType": "application/pdf", "size": 312000, "pageCount": 2, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-11-02T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}

@@ -2,6 +2,7 @@ use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent from "./src/screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./src/screens/materials/stack.contract"
+use DocView from "./src/features/materials/index.contract"
 use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
 use ProjectsScreens, ownsProjects from "./src/screens/projects/stack.contract"
 use MyScreens, ownsMy, isMySheet, myDetent from "./src/screens/my/stack.contract"
@@ -9,9 +10,11 @@ use PurchaseRecovery, MyProfile from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
-use ChatNativeHeader, ChatFindNativeHeader from "./src/screens/chat/native_header.contract"
+use ChatNativeHeader, ChatFindHeader from "./src/screens/chat/native_header.contract"
 use ChatHeader, Matches from "./src/features/chat/index.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
+use DocViewHeader from "./src/screens/materials/doc_header.contract"
+use SavedFile from "./src/features/files/index.contract"
 use TitleHeader, TabTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
 use tab from "./src/theme/tokens.contract"
@@ -58,6 +61,7 @@ routes nav
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
+    importMenu "/materials/import"
     botPick "/materials/send/:kind/:id"
     botCreate "/materials/create-bot"
     docView "/materials/view/:kind/:id"
@@ -89,6 +93,26 @@ component PushBot
   resource access = access() as shape Access
   resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty()
   resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
+  resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
+  state docShareError = ""
+  mutation docSaved as shape SavedFile then afterDocSave
+  action shareDoc
+    if not pending(docSaved) and top(nav).name == "docView"
+      send docSaved = saveFile(top(nav).params.kind == "file" ? "source" : "document", top(nav).params.id, docHead.fileName, false)
+  action afterDocSave
+    match docSaved
+      case some(f)
+        if f.ok
+          share(title=f.name, files=[f.path])
+          docShareError = ""
+        else
+          docShareError = f.errorBody
+      case none
+        docShareError = docShareError
+  task clearDocShareError when top(nav).name != "docView" and docShareError != ""
+    after(1, dropDocShareError)
+  action dropDocShareError
+    docShareError = ""
   state organizingNewBot = false
   action setOrganizingNewBot(v: bool)
     organizingNewBot = v
@@ -189,17 +213,19 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(e.name == "docView" or ((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" border-radius=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? 28 : 0) position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                   if e.name == "materials" and not searching
                     MaterialsHeader()
                   else if e.name == "bots" and not searching
                     HomeNativeHeader(label=(me.name != "" ? me.name : "계정"), initial=me.initial, onAccount=follow(path("my")), onNew=follow(path("newBot")))
                   else if e.name == "chat" and findChat
-                    ChatFindNativeHeader(query=findQuery, back=back, editFind=editFinding, closeFind=setFinding(false))
+                    ChatFindHeader(back=back)
                   else if e.name == "chat"
                     ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
                   else if e.name == "materials" or e.name == "bots"
                     text "" display="none"
+                  else if e.name == "docView"
+                    DocViewHeader(title=(not docHead.found ? "서류 보기" : e.params.kind == "file" or docHead.hasPosting ? docHead.title : "지원용 프로필"), found=docHead.found, menu=(e.params.kind == "file" or docHead.hasPosting), shareDisabled=pending(docSaved), back=back, share=shareDoc)
                   else if e.name == "companies"
                     CompaniesHeader()
                   else if e.name == "newBot"
@@ -225,13 +251,13 @@ component PushBot
                   else if e.name == "terms" and (e.params.section == "termsOfService" or e.params.section == "privacyPolicy")
                     TitleHeader(title="약관 및 정책", testId="title-my-legal")
                   if ownsChat(e.name)
-                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding)
+                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding)
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsProjects(e.name)
                     ProjectsScreens(route=e.name, goChat=pick("bots"))
                   else if ownsMaterials(e.name)
-                    MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching)
+                    MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                   else if ownsApplications(e.name)
                     ApplicationsScreens(route=e.name, sessionChanged=sessionChanged, active=(top(nav).name == e.name))
                   else if ownsMy(e.name)

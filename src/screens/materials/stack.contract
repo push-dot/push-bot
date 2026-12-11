@@ -1,9 +1,9 @@
-use MaterialsHome, MaterialSheet, LinkAddSheet, DocViewer, DocRenameSheet, DocToProfileSheet, SendBotSheet, CreateBotSheet from "../../features/materials/index.contract"
+use MaterialsHome, MaterialSheet, LinkAddSheet, DocViewer, DocRenameSheet, DocToProfileSheet, SendBotSheet, CreateBotSheet, ImportSheet from "../../features/materials/index.contract"
 
-fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "botPick", "botCreate", "docRename", "docToProfile"].includes(route)
-fn fitsMaterials(route: string): bool = ["material", "linkAdd", "docRename", "docToProfile", "botPick", "botCreate"].includes(route)
+fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "importMenu", "botPick", "botCreate", "docRename", "docToProfile"].includes(route)
+fn fitsMaterials(route: string): bool = ["material", "importMenu", "docToProfile", "botPick", "botCreate"].includes(route)
 fn materialsDetent(route: string): string = fitsMaterials(route) ? "fit-content" : ""
-fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "botPick", "botCreate", "docView", "docRename", "docToProfile"].includes(route)
+fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "importMenu", "botPick", "botCreate", "docView", "docRename", "docToProfile"].includes(route)
 
 component MaterialsScreens
   props
@@ -18,6 +18,8 @@ component MaterialsScreens
     open: action
     openInTab: action
     onSearch: action
+    share: action
+    shareError: string
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "materials"
@@ -25,13 +27,15 @@ component MaterialsScreens
       else if route == "material"
         MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab)
       else if route == "docView"
-        DocViewer(kind=kind, id=id, jobId=jobId, active=active, back=back, open=open)
+        DocViewer(kind=kind, id=id, jobId=jobId, active=active, back=back, open=open, share=share, shareError=shareError)
       else if route == "docRename"
         DocRenameSheet(kind=kind, id=id, back=back)
       else if route == "docToProfile"
         DocToProfileSheet(id=id, back=back, openInTab=openInTab)
       else if route == "linkAdd"
         LinkAddSheet(back=back)
+      else if route == "importMenu"
+        ImportSheet(back=back, open=openInTab)
       else if route == "botPick"
         SendBotSheet(kind=kind, id=id, back=back, open=openInTab)
       else
