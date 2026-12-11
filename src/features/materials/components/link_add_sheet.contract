@@ -14,14 +14,14 @@ component LinkAddSheet
   props
     back: action
   state url = ""
-  state picked = ""
+  state picked = "job"
   mutation added as shape LinkReply then afterAdd
   resource draft = linkDraft(url, picked) as shape LinkDraft else empty()
   derive error = match added { case some(r) => r.error, case none => "" }
   action edit(v: string)
     url = v
   action pick(k: string)
-    picked = (picked == k ? "" : k)
+    picked = k
   action submit
     if current(draft) and draft.valid and not pending(added)
       send added = addLink(draft.full, draft.kind)
@@ -41,8 +41,8 @@ component LinkAddSheet
               image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
         row flex-wrap="wrap" gap=8
           for k in ["job", "github", "portfolio", "blog", "other"] key=k
-            button press=pick(k) aria-pressed=(draft.kind == k) testId=`link-kind-${k}` height=38 box-sizing="border-box" padding="0 14px" border-radius=19 background-color=(draft.kind == k ? "push.ac" : "push.fill") color=(draft.kind == k ? "push.onFill" : "push.t2") -exact-press-scale=0.96
-              text (k == "job" ? "공고" : k == "github" ? "GitHub" : k == "portfolio" ? "포트폴리오" : k == "blog" ? "블로그" : "기타") font-size="0.875rem" font-weight=(draft.kind == k ? 700 : 600)
+            button press=pick(k) aria-pressed=(picked == k) testId=`link-kind-${k}` height=38 box-sizing="border-box" padding="0 14px" border-radius=19 background-color=(picked == k ? "push.ac" : "push.fill") color=(picked == k ? "push.onFill" : "push.t2") -exact-press-scale=0.96
+              text (k == "job" ? "공고" : k == "github" ? "GitHub" : k == "portfolio" ? "포트폴리오" : k == "blog" ? "블로그" : "기타") font-size="0.875rem" font-weight=(picked == k ? 700 : 600)
         if error != ""
           text error class=c1 color="push.red" testId="link-error"
       column flex=1 min-height=0
