@@ -41,7 +41,7 @@ component LinkAddSheet
               image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
         row flex-wrap="wrap" gap=8
           for k in ["job", "github", "portfolio", "blog", "other"] key=k
-            button press=pick(k) aria-pressed=(picked == k) testId=`link-kind-${k}` height=38 box-sizing="border-box" padding="0 14px" border-radius=19 background-color=(picked == k ? "push.ac" : "push.fill") color=(picked == k ? "push.onFill" : "push.t2") -exact-press-scale=0.96
+            button press=pick(k) aria-pressed=(picked == k) testId=`link-kind-${k}` height=38 box-sizing="border-box" padding="0 14px" border-radius=19 background-color=(picked == k ? "push.t1" : "push.fill") color=(picked == k ? "push.bg" : "push.t2") -exact-press-scale=0.96
               text (k == "job" ? "공고" : k == "github" ? "GitHub" : k == "portfolio" ? "포트폴리오" : k == "blog" ? "블로그" : "기타") font-size="0.875rem" font-weight=(picked == k ? 700 : 600)
         if error != ""
           text error class=c1 color="push.red" testId="link-error"
