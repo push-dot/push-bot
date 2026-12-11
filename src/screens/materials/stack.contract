@@ -18,6 +18,8 @@ component MaterialsScreens
     open: action
     openInTab: action
     onSearch: action
+    share: action
+    shareError: string
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "materials"
@@ -25,7 +27,7 @@ component MaterialsScreens
       else if route == "material"
         MaterialSheet(kind=kind, id=id, back=back, open=open, openInTab=openInTab)
       else if route == "docView"
-        DocViewer(kind=kind, id=id, jobId=jobId, active=active, back=back, open=open)
+        DocViewer(kind=kind, id=id, jobId=jobId, active=active, back=back, open=open, share=share, shareError=shareError)
       else if route == "docRename"
         DocRenameSheet(kind=kind, id=id, back=back)
       else if route == "docToProfile"

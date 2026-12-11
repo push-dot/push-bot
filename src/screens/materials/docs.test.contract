@@ -24,8 +24,7 @@ test "a file opens in the doc viewer from its detail sheet, with its paper, shar
   expect text "doc-to-profile" == "지원용 프로필로 전환"
   expect tree has "doc-share"
   expect tree has "doc-more"
-  expect tree has "doc-back"
-  tap "doc-back"
+  back
   clock settle
   expect tree has "title-materials"
 

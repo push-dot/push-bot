@@ -107,6 +107,18 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
         }
         return json!({ "data": null });
     }
+    if let Some(id) = path.strip_prefix("sources/").filter(|id| !id.is_empty() && !id.contains('/')) {
+        let file = material_of("file", id, now);
+        if method == "GET" {
+            return json!({ "data": {
+                "id": id,
+                "fileName": file["title"],
+                "size": file["size"],
+                "createdAt": file["updatedAt"],
+                "origin": "UPLOAD"
+            } });
+        }
+    }
     match (method, path) {
         ("GET", "me/consents") | ("PUT", "me/consents") | ("PUT", "me/consents/terms") => consents(now),
         ("GET", "me/bot-access") => admitted(),
