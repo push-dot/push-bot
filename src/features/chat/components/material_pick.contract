@@ -88,9 +88,15 @@ component MaterialPickSheet
   view
     SheetBody(title="자료 고르기", description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, closeId="pick-close", close=back, actionLabel=(pasting ? "넣기" : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       if pasting
+        column display="flex" flex-direction="column" gap=8
+          text "링크 주소" class=c1 font-weight=600 color="push.t3" padding="0 4px"
+          row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="pick-url-field"
+            image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true
+            input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label="링크" inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
+            if text != ""
+              button press=edit("") aria-label="링크 지우기" testId="pick-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
+                image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
         column flex=1 min-height=0
-        column padding="0 4px"
-          input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label="링크" inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" min-height=56 padding="0 16px" border-radius=16 background-color="push.bg2"
       else
         scroll flex=1 min-height=0 margin="0 -16px" testId="pick-body"
           column padding="0 0 8px"

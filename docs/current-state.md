@@ -5,7 +5,7 @@
 
 ## 앱 개요
 
-Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 iOS 26의 반투명 Liquid Glass 시트예요. 화면 가장자리에서 8pt 떠서 네 모서리가 디스플레이 곡률에 맞춰 둥글고, fit-content 시트는 배경을 칠하지 않아 글래스가 시트 끝까지 이어져요. 채팅·Bot의 fit-content 시트는 공용 `src/shared/components/sheet_body.contract`(fo-mobile `SheetBody`)를 써서 드래그 핸들 아래 17pt에서 제목(h2)과 설명(b2)을 왼쪽에 붙여 놓고, 본문은 60vh까지 스크롤한 뒤 56pt CTA와 보조 버튼을 둬요. 페이지형 모달은 상단 가운데 드래그 핸들 아래 17pt에서 52pt 헤더가 시작해요(fo-mobile `PAGE_MODAL_SHEET`). 내용은 시트 안에서 스크롤돼요. 링크·이름처럼 텍스트를 입력하는 페이지형 모달은 입력 필드와 칩을 CTA 위에 붙여서, 키보드가 올라와도 아래 여백 12pt를 두고 보여요.
+Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 iOS 26의 반투명 Liquid Glass 시트예요. 화면 가장자리에서 8pt 떠서 네 모서리가 디스플레이 곡률에 맞춰 둥글고, fit-content 시트는 배경을 칠하지 않아 글래스가 시트 끝까지 이어져요. 채팅·Bot의 fit-content 시트는 공용 `src/shared/components/sheet_body.contract`(fo-mobile `SheetBody`)를 써서 드래그 핸들 아래 17pt에서 제목(h2)과 설명(b2)을 왼쪽에 붙여 놓고, 본문은 60vh까지 스크롤한 뒤 56pt CTA와 보조 버튼을 둬요. 페이지형 모달은 상단 가운데 드래그 핸들 아래 17pt에서 52pt 헤더가 시작해요(fo-mobile `PAGE_MODAL_SHEET`). 내용은 시트 안에서 스크롤돼요. 링크·이름처럼 텍스트를 입력하는 페이지형 모달은 입력 필드와 칩을 헤더 바로 아래에 두고, CTA는 키보드 위에 12pt 여백을 두고 붙여요.
 
 ## 탭 구성
 
@@ -51,8 +51,8 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 빠른 시작 | `/bots/:botId/quick/:qs` | 완료 | 공용 `SheetBody`: 제목·설명 왼쪽 정렬, 본문 60vh 스크롤, CTA 56pt |
 | 빠른 시작 전체 | `/bots/:botId/quick/:qs/all` | 완료 | 페이지형 모달은 52pt 가운데 헤더 유지 |
 | 검토 | `/bots/:botId/review` | 완료 | |
-| 자료 선택 | `/bots/:botId/pick` | 완료 | 페이지형 공용 `SheetBody`: 목록이 시트를 채우고, 링크 붙여넣기 필드는 넣기 버튼 위에 붙어요 |
-| 단계 변경 | `/bots/:botId/change/:qs` | 완료 | 페이지형 공용 `SheetBody`: 목록이 시트를 채우고, 링크 단계 필드는 넣기 버튼 위에 붙어요 |
+| 자료 선택 | `/bots/:botId/pick` | 완료 | 페이지형 공용 `SheetBody`: 목록이 시트를 채우고, 링크 붙여넣기 필드는 헤더 아래에 붙어요 |
+| 단계 변경 | `/bots/:botId/change/:qs` | 완료 | 페이지형 공용 `SheetBody`: 링크 단계 필드는 헤더 아래, 목록은 그 아래에서 시트를 채워요 |
 
 ### 프로젝트
 
@@ -66,12 +66,12 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 |---|---|---|---|
 | 자료함 홈 | `/materials` | 완료 | 링크·서류·북마크 필터, 검색 페이지, 공용 빈 상태. `+`는 `SheetBody` 시트로 링크 추가·서류 가져오기를 열고, 보내기는 `fit` 바텀시트에서 Bot을 고르면 60vh까지 스크롤해요. 검색 인풋이 포커스되면 공용 글래스 X 버튼이 즉시 나타나고 헤더·탭바를 숨기며 키보드 위에 붙어요. X를 누르거나 인풋 밖 빈 곳을 탭해 포커스가 풀리면 X가 바로 사라지고 헤더와 탭바가 다시 내려와요 |
 | 자료 시트 | `/materials/:kind/:id` | 완료 | |
-| 링크 추가 | `/materials/link` | 완료 | 페이지형 공용 `SheetBody`: 상단 ✕와 가운데 제목, 54pt 링크 필드와 종류 칩은 추가 버튼 위에 붙어요. 키보드가 올라오면 아래 여백 12pt |
+| 링크 추가 | `/materials/link` | 완료 | 페이지형 공용 `SheetBody`: 상단 ✕와 가운데 제목, 54pt 링크 필드와 종류 칩은 헤더 아래에 붙어요. 키보드가 올라오면 추가 버튼은 아래 여백 12pt |
 | 서류 가져오기 | `/materials/import` | 완료 | 공용 `SheetBody` 모달: 왼쪽 제목, 파일에서 고르기 / Bot 채팅에서 새로 만들기 |
 | Bot에 보내기 | `/materials/send/:kind/:id` | 완료 | `fit` 바텀시트, Bot 목록은 60vh까지 스크롤 |
 | Bot 만들기 | `/materials/create-bot` | 완료 | |
 | 문서 보기 | `/materials/view/:kind/:id` | 완료 | 일부 파일 형식은 미리보기 미지원 |
-| 이름 변경 | `/materials/rename/:kind/:id` | 완료 | 페이지형 공용 `SheetBody`: 이름 필드와 글자 수가 적용 버튼 위에 붙어요. 키보드가 올라오면 아래 여백 12pt |
+| 이름 변경 | `/materials/rename/:kind/:id` | 완료 | 페이지형 공용 `SheetBody`: 이름 필드와 글자 수는 헤더 아래에 붙고, 적용 버튼은 키보드 위에 12pt 여백을 둬요 |
 | 프로필로 보내기 | `/docs/:id/to-profile` | 완료 | 채팅 카드의 `convert`도 이 라우트를 써요 |
 
 ### 지원함
