@@ -86,12 +86,13 @@ component MaterialPickSheet
       case none
         text = text
   view
-    SheetBody(title="자료 고르기", description="", titleId="pick-title", testId="pick-sheet", gap=12, page=false, closeId="pick-close", close=back, actionLabel=(pasting ? "넣기" : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title="자료 고르기", description="", titleId="pick-title", testId="pick-sheet", gap=12, page=true, closeId="pick-close", close=back, actionLabel=(pasting ? "넣기" : addLabel(picks.length)), action=go, actionId="pick-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       if pasting
+        column flex=1 min-height=0
         column padding="0 4px"
           input id="pick-url" value=text input=edit submit=go placeholder="https://" aria-label="링크" inputmode="url" autocapitalize="none" autocorrect="off" testId="pick-url" min-height=56 padding="0 16px" border-radius=16 background-color="push.bg2"
       else
-        scroll max-height="60vh" min-height=0 margin="0 -16px" testId="pick-body"
+        scroll flex=1 min-height=0 margin="0 -16px" testId="pick-body"
           column padding="0 0 8px"
             for s in lists.sections key=s.title
               if s.rows.length > 0

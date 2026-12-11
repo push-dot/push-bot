@@ -50,10 +50,8 @@ component ChangeSheet
       case none
         text = text
   view
-    SheetBody(title="", description="", titleId="", testId="change-sheet", gap=4, page=false, closeId="change-close", close=back, actionLabel=(step == "link" ? "넣기" : ""), action=insert, actionId="change-insert", actionDisabled=(not canInsert), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=true)
-      row align-items="center" justify-content="center" min-height=52
-        text c.title role="heading" aria-level=2 class=h3 text-align="center" testId="change-title"
-      scroll max-height="60vh" min-height=0
+    SheetBody(title=c.title, description="", titleId="change-title", testId="change-sheet", gap=4, page=true, closeId="change-close", close=back, actionLabel=(step == "link" ? "넣기" : ""), action=insert, actionId="change-insert", actionDisabled=(not canInsert), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=true)
+      scroll flex=1 min-height=0
         column gap=6
           if c.message != ""
             text c.message class=(c.rows.length > 0 ? b2 : b1) color="push.t2" padding="0 4px" margin-bottom=(c.rows.length > 0 ? 2 : 0) testId="change-message"
@@ -69,8 +67,8 @@ component ChangeSheet
             button press=seeAll aria-label="전체 보기" testId="change-all" display="flex" flex-direction="row" align-items="center" gap=12 min-height=50 padding="0 4px" text-align="left"
               text "전체 보기" class=h3 font-weight=400 flex=1
               text "›" class=b2 color="push.t3" aria-hidden=true
-          if step == "link"
-            input value=text input=edit submit=insert placeholder="https://" aria-label="https://" inputmode="url" autocapitalize="none" autocorrect="off" autofocus=true testId="change-url" min-height=56 padding="0 16px" border-radius=16 background-color="push.bg2"
+      if step == "link"
+        input value=text input=edit submit=insert placeholder="https://" aria-label="https://" inputmode="url" autocapitalize="none" autocorrect="off" autofocus=true testId="change-url" min-height=56 padding="0 16px" border-radius=16 background-color="push.bg2"
       input type="file" id="change-input" change=picked display="none" aria-label="첨부할 파일" testId="change-input"
       dialog id=`change-alert-${botId}` role="alertdialog" aria-label=alertTitle
         text alertTitle role="heading" aria-level=2 class=h3 testId="change-alert-title"

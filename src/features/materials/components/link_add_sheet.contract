@@ -31,7 +31,8 @@ component LinkAddSheet
   action noop
     url = url
   view
-    SheetBody(title="링크 추가", description="", titleId="link-title", testId="link-sheet", gap=12, page=false, closeId="link-close", close=back, actionLabel="추가하기", action=submit, actionId="link-submit", actionDisabled=(not current(draft) or not draft.valid or pending(added)), secondaryLabel="", secondary=noop, secondaryId="", secondaryDisabled=false, slimAction=true)
+    SheetBody(title="링크 추가", description="", titleId="link-title", testId="link-sheet", gap=12, page=true, closeId="link-close", close=back, actionLabel="추가하기", action=submit, actionId="link-submit", actionDisabled=(not current(draft) or not draft.valid or pending(added)), secondaryLabel="", secondary=noop, secondaryId="", secondaryDisabled=false, slimAction=true)
+      column flex=1 min-height=0
       column display="flex" flex-direction="column" gap=12
         row align-items="center" gap=8 height=54 box-sizing="border-box" padding="0 16px" background-color="push.fill" class=radiusMd testId="link-url-field"
           image "symbol:link" font-size=18 color="push.t1" aria-hidden=true

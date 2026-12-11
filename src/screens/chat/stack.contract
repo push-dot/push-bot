@@ -2,7 +2,7 @@ use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, MaterialPickSheet, C
 
 fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
 fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
-fn fitsContent(route: string): bool = ["chatConsent", "quickStart", "chatPick", "chatChange"].includes(route)
+fn fitsContent(route: string): bool = ["chatConsent", "quickStart"].includes(route)
 fn chatDetent(route: string): string = fitsContent(route) ? "fit-content" : ""
 
 component ChatScreens

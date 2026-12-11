@@ -44,10 +44,12 @@ component DocRenameSheet
     if error == ""
       back()
   view
-    SheetBody(title="서류 이름 바꾸기", description="", titleId="doc-rename-title", testId="doc-rename-sheet", gap=12, page=false, closeId="doc-rename-close", close=back, actionLabel="적용", action=save, actionId="doc-rename-save", actionDisabled=(not ok or pending(renamed)), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title="서류 이름 바꾸기", description="", titleId="doc-rename-title", testId="doc-rename-sheet", gap=12, page=true, closeId="doc-rename-close", close=back, actionLabel="적용", action=save, actionId="doc-rename-save", actionDisabled=(not ok or pending(renamed)), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       if loaded
-        column gap=8 padding="0 4px"
+        column padding="0 4px"
           text "서류 목록과 지원할 때 이 이름으로 보여요." class=b2 color="push.t2"
+        column flex=1 min-height=0
+        column gap=8 padding="0 4px"
           row align-items="center" gap=8 padding="0 12px 0 16px" min-height=48 background-color="push.fill" class=radiusCard
             input value=shown input=edit placeholder="서류 이름을 입력하세요" aria-label="서류 이름" autofocus=true testId="doc-rename-input" flex=1 class=b2 border="none" background-color="transparent"
             if shown != ""
@@ -55,10 +57,10 @@ component DocRenameSheet
                 image "symbol:close"
           text `${info.count}/40` class=c1 color=(over ? "push.red" : "push.t3") text-align="right" padding="0 4px" testId="doc-rename-count"
       else if pending(doc)
-        column align-items="center" padding="32px 24px" testId="doc-rename-loading"
+        column flex=1 min-height=0 align-items="center" justify-content="center" padding="32px 24px" testId="doc-rename-loading"
           progress aria-label="서류 이름을 불러오는 중이에요"
       else
-        column align-items="center" gap=8 padding="32px 24px" role="alert" testId="doc-rename-load-error"
+        column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="32px 24px" role="alert" testId="doc-rename-load-error"
           text (failed(doc) ? "서류 이름을 불러오지 못했어요" : "서류를 찾을 수 없어요") class=b2 color="push.t3" text-align="center"
           if failed(doc)
             button press=retry testId="doc-rename-retry"
