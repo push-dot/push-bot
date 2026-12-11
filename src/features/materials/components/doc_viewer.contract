@@ -305,11 +305,11 @@ component DocViewer
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
             row gap=8
-              button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.fill" class=radiusButtonIos testId="doc-send"
+              button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.iosSheetButtonFill" class=radiusButtonIos testId="doc-send"
                 text "Bot한테 보내기" class=h3
               if file
                 button press=open(`/docs/${id}/to-profile`) disabled=gone flex=1 min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-to-profile"
-                  text "지원용 프로필로 전환" class=h3 color="push.onFill" text-align="center"
+                  text "프로필로 전환" class=h3 color="push.onFill" text-align="center"
       else if pending(doc)
         progress aria-label="불러오는 중" testId="doc-loading"
       else
