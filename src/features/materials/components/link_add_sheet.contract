@@ -32,21 +32,17 @@ component LinkAddSheet
     url = url
   view
     SheetBody(title="링크 추가", description="", titleId="link-title", testId="link-sheet", gap=12, page=true, closeId="link-close", close=back, actionLabel="추가하기", action=submit, actionId="link-submit", actionDisabled=(not current(draft) or not draft.valid or pending(added)), secondaryLabel="", secondary=noop, secondaryId="", secondaryDisabled=false, slimAction=false)
-      column display="flex" flex-direction="column" gap=20
-        column display="flex" flex-direction="column" gap=8
-          text "링크 주소" class=c1 font-weight=600 color="push.t3" padding="0 4px"
-          row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="link-url-field"
-            image "symbol:link" font-size=17 font-weight=600 color=(url != "" ? "push.t1" : "push.t3") aria-hidden=true
-            input value=url input=edit placeholder="https://" aria-label="링크 주소" autofocus=true inputmode="url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1" testId="link-url"
-            if url != ""
-              button press=edit("") aria-label="링크 주소 지우기" testId="link-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
-                image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
-        column display="flex" flex-direction="column" gap=8
-          text "종류" class=c1 font-weight=600 color="push.t3" padding="0 4px"
-          row flex-wrap="wrap" gap=8
-            for k in ["job", "github", "portfolio", "blog", "other"] key=k
-              button press=pick(k) aria-pressed=(draft.kind == k) testId=`link-kind-${k}` height=38 box-sizing="border-box" padding="0 14px" border-radius=19 background-color=(draft.kind == k ? "push.ac" : "push.fill") color=(draft.kind == k ? "push.onFill" : "push.t2") -exact-press-scale=0.96
-                text (k == "job" ? "공고" : k == "github" ? "GitHub" : k == "portfolio" ? "포트폴리오" : k == "blog" ? "블로그" : "기타") font-size="0.875rem" font-weight=(draft.kind == k ? 700 : 600)
+      column display="flex" flex-direction="column" gap=16
+        row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="link-url-field"
+          image "symbol:link" font-size=17 font-weight=600 color=(url != "" ? "push.t1" : "push.t3") aria-hidden=true
+          input value=url input=edit placeholder="https://" aria-label="링크 주소" autofocus=true inputmode="url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1" testId="link-url"
+          if url != ""
+            button press=edit("") aria-label="링크 주소 지우기" testId="link-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
+              image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
+        row flex-wrap="wrap" gap=8
+          for k in ["job", "github", "portfolio", "blog", "other"] key=k
+            button press=pick(k) aria-pressed=(draft.kind == k) testId=`link-kind-${k}` height=38 box-sizing="border-box" padding="0 14px" border-radius=19 background-color=(draft.kind == k ? "push.ac" : "push.fill") color=(draft.kind == k ? "push.onFill" : "push.t2") -exact-press-scale=0.96
+              text (k == "job" ? "공고" : k == "github" ? "GitHub" : k == "portfolio" ? "포트폴리오" : k == "blog" ? "블로그" : "기타") font-size="0.875rem" font-weight=(draft.kind == k ? 700 : 600)
         if error != ""
           text error class=c1 color="push.red" testId="link-error"
       column flex=1 min-height=0

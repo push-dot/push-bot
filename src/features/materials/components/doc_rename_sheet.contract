@@ -47,7 +47,6 @@ component DocRenameSheet
     SheetBody(title="서류 이름 바꾸기", description="", titleId="doc-rename-title", testId="doc-rename-sheet", gap=12, page=true, closeId="doc-rename-close", close=back, actionLabel="적용", action=save, actionId="doc-rename-save", actionDisabled=(not ok or pending(renamed)), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       if loaded
         column display="flex" flex-direction="column" gap=8
-          text "서류 이름" class=c1 font-weight=600 color="push.t3" padding="0 4px"
           row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="doc-rename-field"
             image "symbol:pencil" font-size=17 font-weight=600 color=(shown != "" ? "push.t1" : "push.t3") aria-hidden=true
             input value=shown input=edit placeholder="서류 이름을 입력하세요" aria-label="서류 이름" autofocus=true testId="doc-rename-input" flex=1 min-width=0 class=b1 color="push.t1" border="none" background-color="transparent"

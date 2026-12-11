@@ -52,14 +52,12 @@ component ChangeSheet
   view
     SheetBody(title=c.title, description="", titleId="change-title", testId="change-sheet", gap=12, page=true, closeId="change-close", close=back, actionLabel=(step == "link" ? "넣기" : ""), action=insert, actionId="change-insert", actionDisabled=(not canInsert), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       if step == "link"
-        column display="flex" flex-direction="column" gap=8
-          text "링크 주소" class=c1 font-weight=600 color="push.t3" padding="0 4px"
-          row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="change-url-field"
-            image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true
-            input value=text input=edit submit=insert placeholder="https://" aria-label="https://" inputmode="url" autocapitalize="none" autocorrect="off" autofocus=true testId="change-url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
-            if text != ""
-              button press=edit("") aria-label="링크 지우기" testId="change-url-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
-                image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
+        row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="change-url-field"
+          image "symbol:link" font-size=17 font-weight=600 color=(text != "" ? "push.t1" : "push.t3") aria-hidden=true
+          input value=text input=edit submit=insert placeholder="https://" aria-label="https://" inputmode="url" autocapitalize="none" autocorrect="off" autofocus=true testId="change-url" flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
+          if text != ""
+            button press=edit("") aria-label="링크 지우기" testId="change-url-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
+              image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
       scroll flex=1 min-height=0
         column gap=6
           if c.message != ""
