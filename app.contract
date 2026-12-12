@@ -177,7 +177,11 @@ component PushBot
   action openLaunch
     send opened = openLink(top(nav).url)
   action arrive(url: string)
-    send opened = openLink(url)
+    let backTarget = depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(e) => e.url, case none => "" }) : ""
+    if backTarget != "" and url == backTarget
+      nav = back(nav)
+    else
+      send opened = openLink(url)
   action afterOpened
     match opened
       case some(r)
