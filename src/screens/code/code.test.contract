@@ -1,0 +1,62 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200크레딧", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source getDetails with []
+answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "price": "₩149,000 / 1개월", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"]}, {"key": "PRO", "price": "₩44,000 / 1개월", "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "price": "무료", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
+
+test "a PRO person sees a pure empty Code tab with its add button"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  expect state nav.tab == "code"
+  expect tree has "tab-code-icon"
+  expect text "title-code" == "Code"
+  expect layout "title-code" x <= 60
+  expect tree has "add-code"
+  expect tree has "code-empty"
+  expect tree missing "code-pro-gate"
+
+test "an ULTRA person also sees the empty Code tab"
+  answer source meBilling with {"plan": "ULTRA", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "ULTRA · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  expect tree has "code-empty"
+  expect tree missing "code-pro-gate"
+
+test "a FREE person sees the Pro gate and upgrades from it"
+  answer source meBilling with {"plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  expect tree has "code-pro-gate"
+  expect text "code-pro-gate-title" == "Code는 Pro 전용이에요"
+  expect text "code-pro-gate-action" == "Pro로 업그레이드"
+  expect tree missing "code-empty"
+  tap "code-pro-gate-action"
+  clock settle
+  expect state nav.tab == "my"
+  expect tree has "title-my-plan"
+
+test "a FREE person who taps add goes to the plan"
+  answer source meBilling with {"plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  tap "add-code"
+  clock settle
+  expect state nav.tab == "my"
+  expect tree has "title-my-plan"
+
+test "a PRO person who taps add opens a safe draft session"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  tap "add-code"
+  clock settle
+  expect state nav.tab == "code"
+  expect tree has "title-code-session"
+  expect tree has "code-session-new"
+  expect layout "tabs" width == 0

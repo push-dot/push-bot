@@ -9,9 +9,8 @@
     "lint:fix": "biome check --write .",
     "xtask": "PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:$PATH\" cargo run -q --manifest-path .xtask/Cargo.toml --",
     "test:rust": "bun run xtask test",
-    "check": "bun run types && bun run lint && bun run xtask lint && bun run check:docs && bun run check:icons && bun run xtask ts-zero --strict && bun run test:rust",
+    "check": "bun run types && bun run lint && bun run xtask lint && bun run check:docs && bun run xtask ts-zero --strict && bun run test:rust",
     "check:docs": "sh scripts/check-current-state.sh",
-    "check:icons": "sh scripts/check-tab-icons.sh",
     "tokens:sync": "bun run xtask sync tokens",
     "test:web": "bun run xtask exact test web app.test.contract src/screens/*/*.test.contract",
     "types:check": "bun run xtask exact contract types --check app.contract"

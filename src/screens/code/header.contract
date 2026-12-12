@@ -1,0 +1,11 @@
+fn codeAddPath(plan: string): string = plan == "FREE" ? path("plan") : path("session", "new")
+
+component CodeHeader
+  props
+    plan: string
+    open: action
+  view
+    header display="flex" align-items="center" gap=8
+      text "Code" role="heading" aria-level=1 flex=1 testId="title-code"
+      button buttonStyle="glass" width=44 height=44 press=open(codeAddPath(plan)) aria-label="새 Code 세션" testId="add-code"
+        image "symbol:add"

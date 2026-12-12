@@ -11,7 +11,7 @@ test "the materials tab lists sections and rows read from materials"
   clock +10
   clock data
   clock settle
-  expect text "title-materials" == "자료함"
+  expect text "title-materials" == "보관함"
   expect layout "title-materials" x <= 60
   expect tree has "section-doc"
   expect tree has "section-link"

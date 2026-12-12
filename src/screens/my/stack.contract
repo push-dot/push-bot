@@ -1,7 +1,8 @@
 use MyHome, MyMemoriesScreen, MyProfileScreen, MyProfileEdit, MyInviteSheet, MySettingsScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
+use ApplicationsHome from "../../features/applications/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
 
-fn ownsMy(route: string): bool = ["my", "profileSection", "plan", "usage", "memory", "settings", "inviteLink", "deleteAccount", "terms"].includes(route)
+fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "settings", "inviteLink", "deleteAccount", "terms"].includes(route)
 fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
 fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
 
@@ -19,7 +20,9 @@ component MyScreens
     askPush: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
-      if route == "plan"
+      if route == "applications"
+        ApplicationsHome(active=active)
+      else if route == "plan"
         MyPlan(scope=scope, back=back)
       else if route == "usage"
         MyUsage(scope=scope, back=back)
