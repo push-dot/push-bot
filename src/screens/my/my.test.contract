@@ -28,6 +28,7 @@ test "the 마이 tab shows the profile summary, plan and usage"
   clock data
   expect text "title-my" == "마이"
   expect layout "title-my" x <= 60
+  expect tree has "title-my-heading"
   expect text "my-name" == "김푸시"
   expect text "my-plan" == "PRO"
   expect text "my-usage" == "이번 달 사용량 42%"

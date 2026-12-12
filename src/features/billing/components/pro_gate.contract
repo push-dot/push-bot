@@ -1,0 +1,12 @@
+use EmptyState from "../../../shared/components/empty_state.contract"
+
+component ProGate
+  props
+    title: string
+    body: string
+    actionLabel: string
+    testId: string
+    act: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      EmptyState(areaId=`${testId}-area`, testId=testId, title=title, body=body, actionLabel=actionLabel, actionTestId=`${testId}-action`, act=act)

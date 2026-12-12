@@ -53,6 +53,9 @@ component MyHome
               column width="4.75rem" height="4.75rem" border-radius=38 background-color="push.acSoft" align-items="center" justify-content="center" display="flex"
                 text home.initial color="push.acText" font-size="1.875rem" font-weight=700 testId="my-initial"
               text home.name class=h2 margin-top=6 testId="my-name"
+            MyTitle(label="지원 현황")
+            MyGroup()
+              MyRow(label="지원 내역", value="", href=path("applications"), first=true, bold=false, testId="my-applications")
             column margin-top=14 display=(home.plan != "" or home.usage != "" ? "flex" : "none") flex-direction="column"
               MyGroup()
                 if home.plan != ""

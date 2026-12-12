@@ -1,23 +1,22 @@
 # Push Bot 현재 상태
 
-- 기준: develop `aa2c2c6fe559c17e3b12de6a5adc3452e0488819` · 2026-12-12
+- 기준: develop `035282744d90ac16c8de87ff9f520ebc40fad486` · 2026-12-13
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
 
-Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 탭 루트 제목은 fo-mobile처럼 왼쪽에 h1(26pt, 800)로, 하위 화면 제목은 가운데에 h3(17pt, 700)로 보여 줘요. 모달 시트는 iOS 26의 반투명 Liquid Glass 시트예요. 화면 가장자리에서 8pt 떠서 네 모서리가 디스플레이 곡률에 맞춰 둥글고, fit-content 시트는 배경을 칠하지 않아 글래스가 시트 끝까지 이어져요. 채팅·Bot의 fit-content 시트는 공용 `src/shared/components/sheet_body.contract`(fo-mobile `SheetBody`)를 써서 드래그 핸들 아래 17pt에서 제목(h2)과 설명(b2)을 왼쪽에 붙여 놓고, 본문은 60vh까지 스크롤한 뒤 56pt CTA와 보조 버튼을 둬요. 페이지형 모달은 라우트 첫 child인 네이티브 `<header>`를 써요. 왼쪽은 글래스 ✕ 아이템, 가운데는 h3 제목이에요. 내용은 시트 안에서 스크롤돼요. 링크·이름처럼 텍스트를 입력하는 페이지형 모달은 입력 필드와 칩을 헤더 바로 아래에 두고, CTA는 키보드 위에 12pt 여백을 두고 붙여요.
+Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 보관함·Code·마이 탭 루트 제목은 왼쪽 인라인 제목(`role="status"` 17pt Semibold)으로, 하위 화면 제목은 가운데 인라인 제목으로 보여 줘요. 채팅 홈과 대화는 전용 네이티브 헤더(아바타·마스코트 캡슐)를 그대로 써요. 모달 시트는 iOS 26의 반투명 Liquid Glass 시트예요. 화면 가장자리에서 8pt 떠서 네 모서리가 디스플레이 곡률에 맞춰 둥글고, fit-content 시트는 배경을 칠하지 않아 글래스가 시트 끝까지 이어져요. 채팅·Bot의 fit-content 시트는 공용 `src/shared/components/sheet_body.contract`(fo-mobile `SheetBody`)를 써서 드래그 핸들 아래 17pt에서 제목(h2)과 설명(b2)을 왼쪽에 붙여 놓고, 본문은 60vh까지 스크롤한 뒤 56pt CTA와 보조 버튼을 둬요. 페이지형 모달은 라우트 첫 child인 네이티브 `<header>`를 써요. 왼쪽은 글래스 ✕ 아이템, 가운데는 h3 제목이에요. 내용은 시트 안에서 스크롤돼요. 링크·이름처럼 텍스트를 입력하는 페이지형 모달은 입력 필드와 칩을 헤더 바로 아래에 두고, CTA는 키보드 위에 12pt 여백을 두고 붙여요.
 
 ## 탭 구성
 
-하단 탭은 채팅, 자료함, 지원함, 프로젝트, 마이 순서의 5개예요. 다섯 탭 모두 24pt 그리드로 직접 그린 템플릿 PNG(`assets/icons/tabs`)를 쓰고, 라벨 없이 아이콘만 보여 줘요. 각 탭은 빈 아이콘(`<이름>.png`)을 `src`로, 채운 아이콘(`<이름>-fill.png`)을 `selected-image`로 넘겨서 UIKit이 선택·호버 글래스 전환에서 두 그림을 크로스페이드해요. 탭 바는 탭 루트에서만 보이고, 채팅 대화와 시트 같은 하위 화면에서는 숨겨요.
+하단 탭은 채팅, Code, 보관함, 마이 순서의 4개예요. 네 탭 모두 fo-mobile 톤으로 새로 그린 커스텀 SVG(`assets/icons/tabs/svg`)를 24pt 템플릿 PNG(`assets/icons/tabs`)로 구워 쓰고, 라벨 없이 아이콘만 보여 줘요. 각 탭은 빈 아이콘(`<이름>.png`)을 `src`로, 채운 아이콘(`<이름>-fill.png`)을 `selected-image`로 넘겨서 UIKit이 선택 전환에서 두 그림을 크로스페이드하고, 틴트로 선택 전에는 `t1`, 선택하면 액센트 색을 입혀요. 탭 바는 탭 루트에서만 보이고, 채팅 대화와 시트 같은 하위 화면에서는 숨겨요.
 
 | 탭 | 라우트 | 내용 |
 |---|---|---|
 | 채팅 | `/` | 채팅 홈, 회사 Bot, 새 Bot, 대화 |
-| 자료함 | `/materials` | 링크·서류·북마크, Bot에 보내기 |
-| 지원함 | `/applications` | 지원 목록과 단계 |
-| 프로젝트 | `/projects` | 프로젝트 목록. 목록 API가 없어 공용 빈 상태와 채팅에서 만들기 버튼을 보여 줘요 |
-| 마이 | `/my` | 프로필, 플랜, 사용량, 기억, 설정, 초대, 탈퇴, 약관 |
+| Code | `/code` | Code 세션 목록. FREE는 Pro 게이트, PRO/ULTRA는 세션이 없을 때 빈 화면이고 헤더 `+`로 새 세션을 열어요 |
+| 보관함 | `/materials` | 링크·서류·북마크, Bot에 보내기 |
+| 마이 | `/my` | 지원 내역, 프로필, 플랜, 사용량, 기억, 설정, 초대, 탈퇴, 약관 |
 
 ## 화면 상태
 
@@ -54,11 +53,12 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 자료 선택 | `/bots/:botId/pick` | 완료 | 페이지형 공용 `SheetBody`와 네이티브 `<header>`: 목록이 시트를 채우고, 링크 붙여넣기 필드는 헤더 아래에 붙어요 |
 | 단계 변경 | `/bots/:botId/change/:qs` | 완료 | 페이지형 공용 `SheetBody`와 네이티브 `<header>`: 링크 단계 필드는 헤더 아래, 목록은 그 아래에서 시트를 채워요 |
 
-### 프로젝트
+### Code
 
 | 화면 | 라우트 | 상태 | 비고 |
 |---|---|---|---|
-| 프로젝트 홈 | `/projects` | 완료 | 목록 API가 없어 공용 빈 상태만 보여 줘요 |
+| Code 홈 | `/code` | 완료 | PRO/ULTRA는 세션이 없을 때 순수 빈 화면, FREE는 Pro 게이트와 `/my/plan` 이동. 헤더 오른쪽 `+` 글래스 버튼은 FREE면 플랜으로, PRO/ULTRA면 초안 세션으로 가요 |
+| Code 세션 | `/code/:sessionId` | 준비 | Phase 2 백엔드 전까지 준비 안내 화면만 열어요 |
 
 ### 자료함
 
@@ -74,17 +74,12 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 이름 변경 | `/materials/rename/:kind/:id` | 완료 | 페이지형 공용 `SheetBody`와 네이티브 `<header>`: 이름 필드와 글자 수는 헤더 아래에 붙고, 적용 버튼은 키보드 위에 12pt 여백을 둬요 |
 | 프로필로 보내기 | `/docs/:id/to-profile` | 완료 | 채팅 카드의 `convert`도 이 라우트를 써요 |
 
-### 지원함
-
-| 화면 | 라우트 | 상태 | 비고 |
-|---|---|---|---|
-| 지원함 홈 | `/applications` | 완료 | 단계 배지, 당겨서 새로고침, 공용 빈 상태. 제목은 fo-mobile b1(16/24)로 한 줄 |
-
 ### 마이
 
 | 화면 | 라우트 | 상태 | 비고 |
 |---|---|---|---|
-| 마이 홈 | `/my` | 완료 | |
+| 마이 홈 | `/my` | 완료 | 상단 지원 현황에서 지원 내역으로 들어가요 |
+| 지원 내역 | `/my/applications` | 완료 | 예전 지원함 탭. 단계 배지, 당겨서 새로고침, 공용 빈 상태. 인라인 제목 `지원 내역` |
 | 프로필 보기 | `/my/profile/view` | 완료 | |
 | 프로필 수정 | `/my/profile/:section` | 완료 | |
 | 플랜 | `/my/plan` | 완료 | 결제 고지(#146), 샌드박스 구매 미검증 |
@@ -134,7 +129,7 @@ open PR에만 있어요. develop에는 아직 없어요.
 ## 미구현
 
 - 공고 상세 화면이 없어요. 알림 링크의 `posting`은 Bot 홈으로 열어요.
-- 프로젝트 목록 API가 없어요. `GET /api/v1/projects?status=in_progress`가 필요해요(#152).
+- Code 세션 목록·생성 API가 없어요. Phase 2의 `/api/v1/code/sessions` 연동 전까지 Code 탭은 빈 화면 또는 Pro 게이트만 보여 줘요.
 - 지원 URL `https://push.devcyjoon.tech/support`가 404예요. fo-web에 페이지가 필요해요.
 - 일부 파일 형식은 문서 미리보기를 지원하지 않아요. 화면에 "미리보기는 곧 볼 수 있어요"를 보여 줘요.
 

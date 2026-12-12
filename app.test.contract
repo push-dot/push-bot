@@ -1,5 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200크레딧", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 test "a signed-out person sees the login gate and no tabs"
   expect tree has "title-signed-out"
   expect tree missing "bots-list"
@@ -9,27 +10,30 @@ test "a person on the waiting list sees the waiting screen"
   expect tree has "title-waiting"
   expect tree missing "bots-list"
 
-test "an admitted person moves between the five tabs"
+test "an admitted person moves between the four tabs"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect state nav.tab == "bots"
   expect tree has "tab-bots-icon"
-  expect tree has "tab-projects-icon"
+  expect tree has "tab-code-icon"
   expect tree has "tab-materials-icon"
-  expect tree has "tab-applications-icon"
   expect tree has "tab-my-icon"
-  tap "tab-projects"
-  expect state nav.tab == "projects"
-  expect tree has "projects-empty"
-  expect layout "title-projects" x <= 60
+  expect tree missing "tab-applications-icon"
+  expect tree missing "tab-projects-icon"
+  tap "tab-code"
+  expect state nav.tab == "code"
+  clock data
+  expect tree has "code-empty"
+  expect layout "title-code" x <= 60
+  expect tree has "title-code-heading"
   tap "tab-materials"
   expect state nav.tab == "materials"
+  expect text "title-materials" == "보관함"
   expect layout "title-materials" x <= 60
-  tap "tab-applications"
-  expect state nav.tab == "applications"
-  expect layout "title-applications" x <= 60
+  expect tree has "title-materials-heading"
   tap "tab-my"
   expect state nav.tab == "my"
   expect layout "title-my" x <= 60
+  expect tree has "title-my-heading"
   tap "tab-bots"
   expect state nav.tab == "bots"
 
@@ -49,17 +53,14 @@ test "the tab bar shows on tab roots and leaves a pushed screen"
 test "each tab keeps one icon as its selection changes"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect tree has "tab-bots-icon"
+  expect tree has "tab-code-icon"
   expect tree has "tab-materials-icon"
-  expect tree has "tab-applications-icon"
-  expect tree has "tab-projects-icon"
   expect tree has "tab-my-icon"
-  expect tree missing "tab-bots-icon-fill"
-  expect tree missing "tab-materials-icon-fill"
   tap "tab-materials"
   expect tree has "tab-materials-icon"
   expect tree has "tab-bots-icon"
-  expect tree missing "tab-materials-icon-fill"
-  expect tree missing "tab-bots-icon-fill"
+  expect tree has "tab-code-icon"
+  expect tree has "tab-my-icon"
 
 test "a session that ends unmounts the tabs and resets navigation"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -117,12 +118,13 @@ test "at the largest text size every tab icon stays inside its tab"
   expect tree has "tab-bots-icon"
   expect layout "tab-bots" left >= layout "tabs" left
   expect layout "tab-bots" right <= layout "tabs" right
+  expect layout "tab-code" left >= layout "tabs" left
+  expect layout "tab-code" right <= layout "tabs" right
+  expect layout "tab-code" left >= layout "tab-bots" right
+  expect layout "tab-materials" left >= layout "tab-code" right
   expect layout "tab-materials" left >= layout "tabs" left
   expect layout "tab-materials" right <= layout "tabs" right
-  expect layout "tab-applications" left >= layout "tabs" left
-  expect layout "tab-applications" right <= layout "tabs" right
-  expect layout "tab-projects" left >= layout "tabs" left
-  expect layout "tab-projects" right <= layout "tabs" right
+  expect layout "tab-my" left >= layout "tab-materials" right
   expect layout "tab-my" left >= layout "tabs" left
   expect layout "tab-my" right <= layout "tabs" right
   expect layout "tab-bots" bottom <= layout "tabs" bottom

@@ -32,9 +32,9 @@ src/
   tests/                                                  Exact 런타임까지 도는 cargo 통합 테스트
 ```
 
-기능은 `a2ui`, `applications`, `auth`, `billing`, `bots`, `chat`, `files`, `materials`, `me`, `terms` 예요. fo-mobile 처럼 사용자가 쓰는 기능 단위로 나눠요. 기능 폴더에는 필요한 파일만 둬요.
+기능은 `a2ui`, `applications`, `auth`, `billing`, `bots`, `chat`, `code`, `files`, `materials`, `me`, `terms` 예요. fo-mobile 처럼 사용자가 쓰는 기능 단위로 나눠요. 기능 폴더에는 필요한 파일만 둬요.
 
-- `billing` 은 fo-mobile `features/billing` 처럼 Rust 만 있어요(`api`, `utils`, `sources`). 플랜·사용량·결제 버튼 화면은 fo-mobile 처럼 `me/components/billing.contract` 예요. 둘로 나누면 `me` 의 화면 틀과 `billing` 의 결제 버튼이 서로를 `use` 해서 Contract 가 거절해요(아래 "기능 사이 use").
+- `billing` 은 fo-mobile `features/billing` 처럼 결제 데이터(`api`, `utils`, `sources`)를 두고, 여러 기능이 함께 쓰는 Pro 게이트 뷰만 `components/pro_gate.contract` 에 둬요. 플랜·사용량·결제 버튼 화면은 fo-mobile 처럼 `me/components/billing.contract` 예요. 둘로 나누면 `me` 의 화면 틀과 `billing` 의 결제 버튼이 서로를 `use` 해서 Contract 가 거절해요(아래 "기능 사이 use").
 - 푸시 기기 등록은 `auth` 안이에요(`auth/sources/push_devices.rs`, `auth/components/push_device.contract`). 상태가 `Auth` 의 필드이고 로그아웃이 그 토큰을 지워요. 따로 떼면 `auth` 와 `push` 가 서로를 불러요.
 - `materials`·`applications`·`files` 가 함께 쓰는 목록 상태 `Library` 는 조합 루트 `src/app/library.rs` 예요.
 
