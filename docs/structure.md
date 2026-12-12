@@ -159,7 +159,7 @@ src/app(App, Flow 실행기)이 기능들을 조합해요
 3. 기능마다 PR 하나: codemod 커밋(`.xtask/restructure/NN_<기능>.txt`) 다음에 손으로 고친 커밋(`mod.rs`, 요청을 `api/` 로, 상수를 `constants.rs` 로). 옛 경로는 같은 PR 에서 없어져요(principle-migrate-callers-then-delete-legacy-apis). 순서: `terms`, `applications`, `files`, `me`+`billing`, `materials`, `bots`, `a2ui`, `auth`, `chat`, 그다음 `shared`(infra·domain·contract).
 4. 강제(PR): `xtask lint structure`, `xtask lint branch`, codemod 와 목록 삭제. 옛 develop 에서 실패하고 이 PR 에서 통과하는 출력을 PR 에 붙여요.
 
-각 PR 의 확인: `bun run check`(types, biome, lint, ts-zero, cargo test), CI `check`·`types`·`linux`·`web`, 옮기기 전후 `cargo test` 수가 같은지(`push-bot-data` 651, 통합 테스트 `native` 7, `send` 2, `time_offset` 2), 화면 테스트 결과가 같은지.
+각 PR 의 확인: `bun run check`(types, biome, lint, ts-zero, cargo test), CI `check`·`web`, 옮기기 전후 `cargo test` 수가 같은지(`push-bot-data` 651, 통합 테스트 `native` 7, `send` 2, `time_offset` 2), 화면 테스트 결과가 같은지.
 
 ## lint 로 지키는 것
 
