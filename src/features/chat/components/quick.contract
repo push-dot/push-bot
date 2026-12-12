@@ -212,6 +212,7 @@ component QuickStartSheet
                 column flex=1 min-width=0
                   text q.docLabel class=c2 font-weight=600 color="push.t3"
                   text docName class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="qs-doc-name"
+                image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
               if pickingDoc
                 column
                   for d in q.docs key=d.id
@@ -223,6 +224,7 @@ component QuickStartSheet
                   column flex=1 min-width=0
                     text q.listLabel class=c2 font-weight=600 color="push.t3"
                     text jobLine class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                  image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
             if q.segments.length > 1 and (q.docLabel == "" or listOpen) and isList
               row padding=2 class=radiusPill background-color="push.fill" testId="qs-segments"
                 for s, n in q.segments key=s
