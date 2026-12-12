@@ -138,7 +138,7 @@ pub const QUICK_STARTS: [QuickStart; 13] = [
     },
     QuickStart {
         key: "hub",
-        label: "허브 프로필 다듬기",
+        label: "기본 프로필 다듬기",
         icon: "qs-hub",
         title: "어떤 부분을 다듬을까요?",
         description: "바꾸기 전에 먼저 보여 드려요.",

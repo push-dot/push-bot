@@ -1,6 +1,6 @@
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
-use ChatScreens, isChatSheet, ownsChat, chatDetent from "./src/screens/chat/stack.contract"
+use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./src/screens/materials/stack.contract"
 use DocView from "./src/features/materials/index.contract"
 use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
@@ -10,7 +10,7 @@ use PurchaseRecovery, MyProfile from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
-use ChatNativeHeader, ChatFindHeader, QuickAllHeader, ChangeHeader, ReviewHeader from "./src/screens/chat/native_header.contract"
+use ChatNativeHeader, ChatFindHeader, QuickHeader, ChangeHeader, ReviewHeader from "./src/screens/chat/native_header.contract"
 use ChatHeader, Matches from "./src/features/chat/index.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use DocViewHeader from "./src/screens/materials/doc_header.contract"
@@ -213,7 +213,7 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                   if e.name == "materials" and not searching
                     MaterialsHeader()
                   else if e.name == "bots" and not searching
@@ -236,8 +236,8 @@ component PushBot
                     ModalTitleHeader(title="서류 이름 바꾸기", titleId="doc-rename-title", closeId="doc-rename-close", back=back)
                   else if e.name == "chatPick"
                     ModalTitleHeader(title="자료 고르기", titleId="pick-title", closeId="pick-close", back=back)
-                  else if e.name == "quickAll"
-                    QuickAllHeader(botId=e.params.botId, qs=e.params.qs, back=back)
+                  else if e.name == "quickAll" or (e.name == "quickStart" and isQuickInput(e.params.qs))
+                    QuickHeader(botId=e.params.botId, qs=e.params.qs, back=back)
                   else if e.name == "chatReview"
                     ReviewHeader(botId=e.params.botId, back=back)
                   else if e.name == "chatChange"
@@ -249,7 +249,7 @@ component PushBot
                   else if e.name == "my"
                     MyHeader(open=follow)
                   else if e.name == "profileSection"
-                    TitleHeader(title=(e.params.section == "view" ? "허브 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
+                    TitleHeader(title=(e.params.section == "view" ? "기본 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
                   else if e.name == "plan"
                     TitleHeader(title="플랜", testId="title-my-plan")
                   else if e.name == "usage"

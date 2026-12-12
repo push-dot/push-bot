@@ -18,7 +18,7 @@ component ChatNativeHeader
       button buttonStyle="glass" width=44 height=44 popovertarget="chat-menu" aria-label="더 보기" testId="chat-more"
         image "symbol:ellipsis" font-size=22
 
-component QuickAllHeader
+component QuickHeader
   props
     botId: string
     qs: string

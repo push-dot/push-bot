@@ -113,7 +113,7 @@ fn a_sheet_with_a_document_reads_the_uploaded_files_as_fo_mobile_does() {
     let v: shapes::QuickView = ask(&mut w, "chatQuick", &[s("b1"), s("boost")]);
     assert_eq!(
         v.docs.iter().map(|d| (d.id.as_str(), d.name.as_str())).collect::<Vec<_>>(),
-        [("hub-profile", "허브 프로필"), ("d1", "이력서")]
+        [("hub-profile", "기본 프로필"), ("d1", "이력서")]
     );
     assert_eq!(*calls.borrow(), ["GET /me/bookmarks?limit=50", "GET /sources?kind=UPLOAD&limit=100"]);
 }

@@ -5,7 +5,7 @@ use crate::features::bots::{career_line, time_label};
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::time::Local;
 
-pub const HUB_DOC: &str = "허브 프로필";
+pub const HUB_DOC: &str = "기본 프로필";
 pub const HUB_DOC_ID: &str = "hub-profile";
 const NEW_OFFER: &str = "새 제안";
 

@@ -94,7 +94,7 @@ fn the_hub_profile_leads_the_document_choices() {
             id: "d1".into(),
             file_name: "이력서.pdf".into()
         }]),
-        [(HUB_DOC_ID.to_string(), "허브 프로필".to_string()), ("d1".to_string(), "이력서".to_string())]
+        [(HUB_DOC_ID.to_string(), "기본 프로필".to_string()), ("d1".to_string(), "이력서".to_string())]
     );
 }
 
