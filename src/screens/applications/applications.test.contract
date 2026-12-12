@@ -1,4 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
 test "the applications tab opens on its home"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-applications"
@@ -65,14 +67,16 @@ test "the empty note's button is there to open the jobs list"
 
 test "coming back to the tab reads the list again"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications" with 200 {"data": [{"id": "a1", "revision": 1, "jobId": "job-a1", "postingId": "post-a1", "company": "푸시", "title": "백엔드", "stage": "APPLIED", "appliedAt": "2026-10-14T00:00:00Z", "createdAt": "2026-10-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false, "total": 1}}
+  answer source applications with {"epoch": 1, "total": 1, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "push://postings/post-a1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/post-a1"}]}
   tap "tab-applications"
   clock data
+  clock settle
   expect tree has "application-a1"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications" with 200 {"data": [{"id": "a2", "revision": 1, "jobId": "job-a2", "postingId": "post-a2", "company": "토스", "title": "프론트엔드", "stage": "APPLIED", "appliedAt": "2026-10-14T00:00:00Z", "createdAt": "2026-10-01T00:00:00Z"}, {"id": "a1", "revision": 1, "jobId": "job-a1", "postingId": "post-a1", "company": "푸시", "title": "백엔드", "stage": "APPLIED", "appliedAt": "2026-10-14T00:00:00Z", "createdAt": "2026-10-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false, "total": 2}}
+  answer source applications with {"epoch": 2, "total": 2, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a2", "sourceUrl": "", "initial": "토", "brand": "#2B8A3E", "title": "프론트엔드", "meta": "토스 · 10월 14일", "badge": "지원함", "solid": false, "label": "토스 프론트엔드 지원함", "appUrl": "push://postings/post-a2", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/post-a2"}, {"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "push://postings/post-a1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/post-a1"}]}
   tap "tab-my"
   clock settle
   tap "tab-applications"
+  clock +10
   clock data
   clock settle
   expect tree has "application-a2"
