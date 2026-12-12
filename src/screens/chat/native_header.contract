@@ -1,3 +1,6 @@
+use h3 from "../../theme/tokens.contract"
+use QuickView, ChangeSheetView, ReviewPage from "../../features/chat/index.contract"
+
 fn mascotMark(body: string): string = body == "push.botBody" ? "assets/icons/mascot/push.png" : body == "#2BB5A0" ? "assets/icons/mascot/teal.png" : body == "#5BC0EB" ? "assets/icons/mascot/sky.png" : body == "#3B82F6" ? "assets/icons/mascot/blue.png" : body == "#8B6FE8" ? "assets/icons/mascot/violet.png" : body == "#F06595" ? "assets/icons/mascot/pink.png" : body == "#E5484D" ? "assets/icons/mascot/red.png" : body == "#F2704E" ? "assets/icons/mascot/coral.png" : body == "#E0A040" ? "assets/icons/mascot/amber.png" : body == "#7FB069" ? "assets/icons/mascot/green.png" : body == "#8A6A4E" ? "assets/icons/mascot/brown.png" : "assets/icons/mascot/gray.png"
 
 component ChatNativeHeader
@@ -14,6 +17,41 @@ component ChatNativeHeader
         text title role="heading" aria-level=2 flex=1 testId="chat-title"
       button buttonStyle="glass" width=44 height=44 popovertarget="chat-menu" aria-label="더 보기" testId="chat-more"
         image "symbol:ellipsis" font-size=22
+
+component QuickAllHeader
+  props
+    botId: string
+    qs: string
+    back: action
+  resource q = chatQuick(botId, qs) as shape QuickView else empty()
+  view
+    header display="flex" align-items="center" gap=8
+      button id="close" buttonStyle="glass" press=back aria-label="닫기" testId="sheet-close"
+        image "symbol:close"
+      text q.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="qs-title"
+
+component ChangeHeader
+  props
+    botId: string
+    step: string
+    back: action
+  resource c = chatChange(botId, step) as shape ChangeSheetView else empty()
+  view
+    header display="flex" align-items="center" gap=8
+      button id="close" buttonStyle="glass" press=back aria-label="닫기" testId="change-close"
+        image "symbol:close"
+      text c.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="change-title"
+
+component ReviewHeader
+  props
+    botId: string
+    back: action
+  resource page = chatReview(botId) as shape ReviewPage else empty()
+  view
+    header display="flex" align-items="center" gap=8
+      button id="close" buttonStyle="glass" press=back aria-label="닫기" testId="review-close"
+        image "symbol:close"
+      text page.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="review-title"
 
 component ChatFindHeader
   props

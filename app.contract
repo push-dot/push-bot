@@ -10,12 +10,12 @@ use PurchaseRecovery, MyProfile from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
-use ChatNativeHeader, ChatFindHeader from "./src/screens/chat/native_header.contract"
+use ChatNativeHeader, ChatFindHeader, QuickAllHeader, ChangeHeader, ReviewHeader from "./src/screens/chat/native_header.contract"
 use ChatHeader, Matches from "./src/features/chat/index.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use DocViewHeader from "./src/screens/materials/doc_header.contract"
 use SavedFile from "./src/features/files/index.contract"
-use TitleHeader, TabTitleHeader from "./src/screens/shared/header.contract"
+use TitleHeader, TabTitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
 use tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
@@ -230,6 +230,18 @@ component PushBot
                     CompaniesHeader()
                   else if e.name == "newBot"
                     NewBotHeader(organizing=organizingNewBot, back=back, setOrganizing=setOrganizingNewBot)
+                  else if e.name == "linkAdd"
+                    ModalTitleHeader(title="링크 추가", titleId="link-title", closeId="link-close", back=back)
+                  else if e.name == "docRename"
+                    ModalTitleHeader(title="서류 이름 바꾸기", titleId="doc-rename-title", closeId="doc-rename-close", back=back)
+                  else if e.name == "chatPick"
+                    ModalTitleHeader(title="자료 고르기", titleId="pick-title", closeId="pick-close", back=back)
+                  else if e.name == "quickAll"
+                    QuickAllHeader(botId=e.params.botId, qs=e.params.qs, back=back)
+                  else if e.name == "chatReview"
+                    ReviewHeader(botId=e.params.botId, back=back)
+                  else if e.name == "chatChange"
+                    ChangeHeader(botId=e.params.botId, step=e.params.qs, back=back)
                   else if e.name == "projects"
                     TabTitleHeader(title="프로젝트", testId="title-projects")
                   else if e.name == "applications"

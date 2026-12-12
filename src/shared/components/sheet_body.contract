@@ -1,5 +1,3 @@
-use SheetHeader from "./sheet_header.contract"
-
 shape SheetViewport
   keyboardHeight: number
 
@@ -26,9 +24,7 @@ component SheetBody
   resource viewport = exactViewport() as shape SheetViewport else empty()
   view
     column display="flex" flex-direction="column" flex-grow=1 flex-shrink=1 min-height=0 gap=gap padding=(page ? "0 16px 0" : "17px 16px 0") padding-bottom=(viewport.keyboardHeight > 0 ? "12px" : "calc(var(--exact-safe-area-inset-bottom) + 4px)") background-color=(page ? "push.bg" : "transparent") color="push.t1" testId=testId -exact-safe-area-ignore="container bottom"
-      if page
-        SheetHeader(title=title, titleId=titleId, closeId=closeId, page=true, close=close)
-      else if title != "" or description != ""
+      if not page and (title != "" or description != "")
         column display="flex" flex-direction="column" gap=4
           if title != ""
             text title role="heading" aria-level=2 font-size="1.25rem" line-height="1.75rem" font-weight=700 letter-spacing=-0.5 testId=titleId
@@ -36,8 +32,8 @@ component SheetBody
             text description font-size="0.9375rem" line-height="1.375rem" font-weight=400 letter-spacing=-0.32 color="push.t3"
       children
       if actionLabel != ""
-        button press=action disabled=actionDisabled appearance="none" testId=actionId flex-shrink=0 min-height=(slimAction ? 52 : 56) border-radius=(slimAction ? 26 : 28) background-color=(actionDisabled ? "push.fill2" : "push.ac") display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
-          text actionLabel color=(actionDisabled ? "push.t4" : "push.onFill") font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 white-space="nowrap"
+        button press=action disabled=actionDisabled appearance="none" testId=actionId flex-shrink=0 min-height=(slimAction ? 52 : 56) border-radius=(slimAction ? 26 : 28) background-color="push.ac" opacity=(actionDisabled ? 0.4 : 1) display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
+          text actionLabel color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 white-space="nowrap"
       if secondaryLabel != ""
         button press=secondary disabled=secondaryDisabled appearance="none" testId=secondaryId flex-shrink=0 min-height=(slimAction ? 52 : 56) border-radius=(slimAction ? 26 : 28) background-color="push.iosSheetButtonFill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
           text secondaryLabel color="push.t1" font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 white-space="nowrap"
