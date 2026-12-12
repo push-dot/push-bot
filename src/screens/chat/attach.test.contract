@@ -1,4 +1,7 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.1", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}

@@ -1,4 +1,5 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 
 test "a mute shows on the home once the server has it"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

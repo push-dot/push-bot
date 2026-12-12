@@ -1,10 +1,11 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 
 test "the projects tab shows its empty state while there is no project list API"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-projects"
   expect state nav.tab == "projects"
-  expect text "tab-projects" == "프로젝트"
+  expect tree has "tab-projects-icon"
   expect tree has "title-projects"
   expect layout "title-projects" x <= 60
   expect tree has "projects-empty"

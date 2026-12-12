@@ -177,7 +177,6 @@ component SignedOutScreen
       case some(r)
         if r.ok
           code = ""
-          sessionChanged()
         else if r.kind == "too-many"
           blocked = true
         else if r.kind == "invalid" or r.kind == "expired"

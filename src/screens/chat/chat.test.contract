@@ -1,4 +1,7 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.1", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
 answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
@@ -528,8 +531,9 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock +500
   expect text "chat-new-pill-text" == "새 메시지 1개"
   expect layout "chat-new-pill" height == 40 within 0.5
-  expect tree has "chat-lamp-new"
-  tap "Push Bot 프로필 보기"
+  tap "chat-more"
+  clock settle
+  tap "menu-profile"
   clock data
   clock settle
   expect tree has "profile-name"
@@ -540,7 +544,6 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock data
   clock +500
   expect tree missing "chat-new-pill"
-  expect tree missing "chat-lamp-new"
 
 test "older pages loaded above the reader do not raise the new messages pill"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript?limit=30&cursor=c1" method GET with 200 {"data": [{"id": "t4", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m4", "text": "질문 4", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 4: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a4", "text": "a", "sources": []}}, {"id": "t3", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m3", "text": "질문 3", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 3: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a3", "text": "a", "sources": []}}, {"id": "t2", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m2", "text": "질문 2", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 2: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "a", "sources": []}}, {"id": "t1", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m1", "text": "질문 1", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 1: 내용을 정리했어요.", "seq": 1, "at": "2026-12-02T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "a", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -969,7 +972,9 @@ test "a send refused for spent credits shows fo-mobile's banner and locks the co
   clock data
   clock settle
   expect disabled "composer"
-  tap "Push Bot 프로필 보기"
+  tap "chat-more"
+  clock settle
+  tap "menu-profile"
   clock data
   clock settle
   expect tree has "profile-name"
@@ -1022,7 +1027,9 @@ test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
   clock data
   expect text "read-off-text-err-j1:1" == "내 자⁠료 읽⁠기⁠가 꺼⁠져 있⁠어⁠서 마⁠이 › 서⁠류⁠와 북⁠마⁠크 공⁠고⁠를 읽⁠을 수 없⁠어⁠요⁠. 서⁠류⁠를 직⁠접 첨⁠부⁠하⁠거⁠나⁠, 설⁠정⁠에⁠서 내 자⁠료 읽⁠기⁠를 켜 주⁠세⁠요⁠."
   expect text "read-off-attach-err-j1:1" == "서류 첨부"
-  tap "Push Bot 프로필 보기"
+  tap "chat-more"
+  clock settle
+  tap "menu-profile"
   clock data
   clock settle
   expect tree has "profile-name"
@@ -1042,17 +1049,14 @@ test "서류 첨부 in the read-off bubble opens 자료 고르기 for this chat"
   expect state nav.tab == "bots"
   expect tree has "pick-sheet"
 
-test "the header name opens the Bot profile, and going back finds the chat again"
+test "the header menu opens the Bot profile, and going back finds the chat again"
   at "/bots/b1"
   clock data
-  expect layout "chat-header" height == 44 within 0.5
-  expect layout "chat-back" height == 44 within 0.5
-  expect layout "chat-name" height == 44 within 0.5
   expect layout "chat-more" height == 44 within 0.5
-  expect layout "chat-name" width <= 210
-  expect layout "chat-back" centerY == layout "chat-name" centerY within 0.5
-  expect layout "chat-more" centerY == layout "chat-name" centerY within 0.5
-  tap "Push Bot 프로필 보기"
+  expect text "chat-title" == "Push Bot"
+  tap "chat-more"
+  clock settle
+  tap "menu-profile"
   clock data
   clock settle
   expect tree has "profile-name"
@@ -1074,20 +1078,21 @@ test "at the largest text size the composer keeps its field and buttons inside t
   expect layout "composer" right <= layout "composer-send" left
   expect layout "composer-send" right <= layout "composer-pill" right
 
-test "the header lamp turns red for a turn that failed"
+test "a failed turn shows its error in the chat, not the credit banner"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
-  expect tree has "chat-lamp-error"
-  expect tree missing "chat-lamp-limit"
+  expect tree has "read-off-err-j1:1"
+  expect tree missing "chat-credit-banner"
 
-test "spent credits keep the header lamp on limit even after a failed turn"
+test "spent credits keep the banner on limit even after a failed turn"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 700000, "paymentsEnabled": true}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
-  expect tree has "chat-lamp-limit"
-  expect tree missing "chat-lamp-error"
+  expect tree has "chat-credit-banner"
+  expect text "chat-credit-text" == "사용량을 모두 썼어요"
+  expect tree has "read-off-err-j1:1"
 
 test "the chat mascot holds its thinking face for 300ms when the status flickers to working"
   at "/bots/b1"
