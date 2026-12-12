@@ -1,0 +1,59 @@
+use b1, c1 from "../../../theme/tokens.contract"
+use MyPage, MyGroup, MySwitch from "./parts.contract"
+use Chevron from "../../../shared/components/chevron.contract"
+use Reply, MySettings from "./shapes.contract"
+
+component MyNotificationsScreen
+  props
+    active: bool
+    askPush: action
+    codeOn: bool
+    productOn: bool
+    setCode: action
+    setProduct: action
+  state writeError = ""
+  resource settings = meSettings() as shape MySettings else empty()
+  mutation changed as shape Reply queue refreshes settings then afterChanged
+  derive botRow = first(settings.notifications.filter(n => n.key == "notifyAiDone"))
+  derive botOn = match botRow { case some(n) => n.on, case none => false }
+  task showRefresh when active key=active
+    after(1, reload)
+  action reload
+    refresh settings
+  action hideWriteError
+    writeError = ""
+  task dismissWriteError when writeError != "" key=writeError
+    after(4000, hideWriteError)
+  action afterChanged
+    match changed
+      case some(r)
+        if not r.ok
+          writeError = r.error
+      case none
+        writeError = writeError
+  action toggleBot(on: bool)
+    send changed = meSetNotify("notifyAiDone", on)
+    if on
+      askPush()
+  action openSettings
+    openURL("app-settings:")
+  view
+    MyPage(toast="")
+      if failed(settings)
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="notifications-failed"
+          button press=reload testId="notifications-retry"
+            text "다시 시도"
+      else if not current(settings)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="notifications-loading"
+          progress aria-label="알림 설정을 불러오는 중이에요"
+      else
+        MyGroup()
+          button press=openSettings display="flex" align-items="center" gap=12 min-height=56 testId="notify-allow" aria-label="알림 허용"
+            text "알림 허용" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+            Chevron(size=16, color="push.t3")
+          MySwitch(label="Bot 알림", sub="", learn="", href="", on=botOn, first=false, testId="notify-bot", toggle=toggleBot)
+          MySwitch(label="Code 알림", sub="", learn="", href="", on=codeOn, first=false, testId="notify-code", toggle=setCode)
+          MySwitch(label="제품 업데이트", sub="새로운 기능이 생기면 먼저 알림을 받아요", learn="", href="", on=productOn, first=false, testId="notify-product", toggle=setProduct)
+        if writeError != ""
+          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="notifications-error"

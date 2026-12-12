@@ -61,6 +61,10 @@ pub fn get_contact() -> Next {
     api(Method::Get, "me/contact", None)
 }
 
+pub fn get_phone() -> Fetch {
+    Fetch::new(Method::Get, "me/contact")
+}
+
 pub fn post_phone_send(phone: &str) -> Next {
     api(Method::Post, "auth/phone/send", Some(json!({ "phone": phone })))
 }

@@ -4,6 +4,7 @@ answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "�
 answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
 
 test "FREE: ULTRA로 업그레이드 buys ULTRA, push-be verifies it and the page shows ULTRA in use"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
@@ -185,16 +186,16 @@ test "크레딧 구매 on the usage page buys credits too"
   expect sent meFakeBuy.0 == "push.bot.credits.topup"
   expect sent meSettle.0 == false
 
-test "구매 복원 in settings settles what the store holds"
+test "구매 항목 복원 on the plan page settles what the store holds"
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
-  at "/my/settings"
+  at "/my/plan"
   clock data
-  expect text "settings-restore" == "구매 복원"
-  tap "settings-restore"
+  expect text "plan-restore" == "구매 항목 복원"
+  tap "plan-restore"
   clock data
   clock settle
   expect sent meSettle.0 == true
-  expect text "settings-restore-alert-text" == ""
+  expect text "plan-restore-alert-text" == ""
 
 test "구매 복원 verifies the plan the store holds again"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
@@ -209,14 +210,14 @@ test "구매 복원 verifies the plan the store holds again"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "CONFLICT", "message": "purchase belongs to another account"}}
   back
   clock settle
-  tap "my-settings"
+  tap "my-plan"
   clock settle
   clock data
-  tap "settings-restore"
+  tap "plan-restore"
   clock data
   clock settle
   expect sent meSettle.0 == true
-  expect text "settings-restore-alert-text" == "다른 계정에 연결된 구독이에요. 그 계정으로 로그인해 주세요."
+  expect text "plan-restore-alert-text" == "다른 계정에 연결된 구독이에요. 그 계정으로 로그인해 주세요."
 
 test "a FREE plan with a stale Push app store row still offers the plans"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "source": "APP_STORE", "sourceBundleId": "app.push.mobile"}}
@@ -266,7 +267,11 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   expect text "plan-credit-terms-2" == "환불되면 그 결제로 받은 크레딧만큼 잔액에서 회수해요."
   expect text "plan-legal-terms" == "이용약관"
   expect text "plan-legal-privacy" == "개인정보 처리방침"
-  expect text "plan-restore" == "구매 복원"
+  expect text "plan-restore" == "구매 항목 복원"
+  expect text "plan-header" == "Push 업그레이드하기"
+  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월PRO 모든 혜택과 Pro의 4배 사용량"
+  expect text "plan-card-PRO" == "PRO₩44,000 / 1개월Free 플랜의 모든 혜택Free 플랜의 15배 사용량Push Code access"
+  expect text "plan-card-FREE" == "FREE지금 쓰는 중무료기본 사용량"
   tap "plan-restore"
   clock data
   clock settle
@@ -280,7 +285,7 @@ test "the plan page's 개인정보 처리방침 opens the privacy policy"
   tap "plan-legal-privacy"
   clock settle
   clock data
-  expect text "title-my-legal" == "약관 및 정책"
+  expect text "title-my-legal" == "개인정보 처리방침"
 
 test "without StoreKit prices every price says so and no buy button works, restore still does"
   answer source getDetails with []

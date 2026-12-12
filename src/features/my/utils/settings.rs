@@ -16,6 +16,26 @@ pub fn marketing_result(on: bool, iso: Option<&str>, now: &Local) -> String {
     format!("{}년 {}월 {}일, Push 혜택·이벤트 알림을 {answer} 했어요", d.year, d.month, d.day)
 }
 
+pub fn phone_text(raw: &str) -> String {
+    let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
+    let local = digits.strip_prefix("82").map(|rest| format!("0{rest}")).unwrap_or(digits);
+    if local.len() == 11 && local.starts_with("010") {
+        format!("{}-{}-{}", &local[0..3], &local[3..7], &local[7..])
+    } else if raw.is_empty() {
+        String::new()
+    } else {
+        raw.to_string()
+    }
+}
+
+pub fn paid_lines() -> Vec<String> {
+    crate::features::billing::SUBSCRIPTION_TERMS
+        .into_iter()
+        .chain(crate::features::billing::CREDIT_TERMS)
+        .map(str::to_string)
+        .collect()
+}
+
 pub fn support_mail(op: &LegalOperator) -> String {
     format!("{}{}", MAILTO, op.contact_email())
 }
@@ -98,5 +118,21 @@ mod tests {
         };
         assert_eq!(business_lines(&person), Vec::<String>::new());
         assert_eq!(support_mail(&person), "mailto:a@b.c");
+    }
+
+    #[test]
+    fn a_korean_mobile_number_is_shown_with_hyphens_and_anything_else_is_kept() {
+        assert_eq!(phone_text("01012345678"), "010-1234-5678");
+        assert_eq!(phone_text("+82 10-1234-5678"), "010-1234-5678");
+        assert_eq!(phone_text(""), "");
+        assert_eq!(phone_text("02-123-4567"), "02-123-4567");
+    }
+
+    #[test]
+    fn paid_lines_are_the_subscription_terms_then_the_credit_terms() {
+        let lines = paid_lines();
+        assert_eq!(lines.len(), 9);
+        assert_eq!(lines[0], "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.");
+        assert_eq!(lines[5], "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.");
     }
 }

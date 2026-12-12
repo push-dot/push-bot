@@ -1,10 +1,11 @@
-use MyHome, MyMemoriesScreen, MyProfileScreen, MyProfileEdit, MyInviteSheet, MySettingsScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
+use MyHome, MyMemoriesScreen, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
 use ApplicationsHome from "../../features/applications/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
 
-fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "settings", "inviteLink", "deleteAccount", "terms"].includes(route)
+fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "notifications", "theme", "inviteLink", "deleteAccount", "terms"].includes(route)
 fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
 fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
+fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent"].includes(section)
 
 component MyScreens
   props
@@ -16,8 +17,13 @@ component MyScreens
     theme: string
     pickTheme: action
     active: bool
-    pushState: string
     askPush: action
+    birthDate: string
+    country: string
+    codeNotify: bool
+    productUpdates: bool
+    setCodeNotify: action
+    setProductUpdates: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "applications"
@@ -28,19 +34,23 @@ component MyScreens
         MyUsage(scope=scope, back=back)
       else if route == "memory"
         MyMemoriesScreen(scope=scope, back=back)
+      else if route == "account"
+        MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country)
+      else if route == "notifications"
+        MyNotificationsScreen(active=active, askPush=askPush, codeOn=codeNotify, productOn=productUpdates, setCode=setCodeNotify, setProduct=setProductUpdates)
+      else if route == "theme"
+        MyThemeScreen(theme=theme, pickTheme=pickTheme)
       else if route == "profileSection" and section == "view"
         MyProfileScreen(back=back)
       else if route == "profileSection"
         MyProfileEdit(section=section, back=back)
       else if route == "inviteLink"
         MyInviteSheet(back=back)
-      else if route == "settings"
-        MySettingsScreen(scope=scope, back=back, sessionChanged=sessionChanged, theme=theme, pickTheme=pickTheme, pushState=pushState, askPush=askPush, active=active)
       else if route == "deleteAccount"
         MyDeleteScreen(scope=scope, back=back, sessionChanged=sessionChanged)
-      else if route == "terms" and (section == "termsOfService" or section == "privacyPolicy")
+      else if route == "terms" and isLegal(section)
         MyLegalScreen(section=section, back=back)
       else if route == "terms"
         TermsDocument(kind=section, canAgree=false, showBar=false, close=back, agree=back)
       else
-        MyHome(active=active)
+        MyHome(active=active, theme=theme)

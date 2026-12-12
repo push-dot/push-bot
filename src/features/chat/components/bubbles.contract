@@ -184,7 +184,7 @@ component ReadOffBubble
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
             text "서류 첨부" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
-          button press=open(path("settings")) min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-settings-${row.id}`
+          button press=open(path("my")) min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-settings-${row.id}`
             text "설정 열기" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
 
 component QueuedBubble
