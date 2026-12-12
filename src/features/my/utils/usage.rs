@@ -130,7 +130,7 @@ pub fn percent_text(n: f64) -> String {
 }
 
 pub fn usage_line_text(n: f64) -> String {
-    format!("이번 달 사용량 {}", percent_text(n))
+    format!("사용량 {}", percent_text(n))
 }
 
 pub fn usage_plan_text(plan: &str) -> String {
@@ -233,5 +233,16 @@ pub fn reply_for(failure: Option<&ApiFailure>, other: &str, invalid: &str) -> Re
         Some(ErrorKind::RateLimited) => error(REPLY_LATER),
         Some(ErrorKind::Invalid) => error(invalid),
         _ => error(other),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::usage_line_text;
+
+    #[test]
+    fn the_home_row_names_the_percent_as_usage() {
+        assert_eq!(usage_line_text(42.0), "사용량 42%");
+        assert_eq!(usage_line_text(0.0), "사용량 0%");
     }
 }

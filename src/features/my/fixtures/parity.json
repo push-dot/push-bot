@@ -282,7 +282,7 @@
         "role": "개발자",
         "tenure": "3년차",
         "plan": "PRO",
-        "usage": "이번 달 사용량 42%",
+        "usage": "사용량 42%",
         "toneKey": "friendly",
         "accessKey": "AUTO",
         "toneOptions": [
@@ -649,14 +649,14 @@
         }
       },
       {
-        "header": "플랜마다\n쓸 수 있는 양이 달라요",
+        "header": "Push 업그레이드하기",
         "plan": "PRO",
         "open": true,
         "cards": [
           {
             "key": "ULTRA",
             "price": "가격을 불러오지 못했어요",
-            "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"],
+            "features": ["PRO 모든 혜택과 Pro의 4배 사용량"],
             "badge": "추천",
             "current": false,
             "buyable": false,
@@ -665,7 +665,7 @@
           {
             "key": "PRO",
             "price": "가격을 불러오지 못했어요",
-            "features": ["FREE의 15배 사용량"],
+            "features": ["Free 플랜의 모든 혜택", "Free 플랜의 15배 사용량", "Push Code access"],
             "badge": "지금 쓰는 중",
             "current": true,
             "buyable": false,
@@ -1404,12 +1404,6 @@
         "body": null
       },
       {
-        "method": "GET",
-        "path": "/me/profile",
-        "authorization": "Bearer t",
-        "body": null
-      },
-      {
         "method": "PUT",
         "path": "/me/consents",
         "authorization": "Bearer t",
@@ -1445,8 +1439,8 @@
     "answers": [
       {
         "loaded": true,
-        "name": "김푸시",
-        "initial": "김",
+        "name": "",
+        "initial": "",
         "profilePublic": true,
         "notifications": [
           {
@@ -1711,12 +1705,6 @@
         "body": null
       },
       {
-        "method": "GET",
-        "path": "/me/profile",
-        "authorization": "Bearer t",
-        "body": null
-      },
-      {
         "method": "PUT",
         "path": "/me/consents",
         "authorization": "Bearer t",
@@ -1734,8 +1722,8 @@
     "answers": [
       {
         "loaded": true,
-        "name": "김푸시",
-        "initial": "김",
+        "name": "",
+        "initial": "",
         "profilePublic": true,
         "notifications": [
           {

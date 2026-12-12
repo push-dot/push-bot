@@ -1,19 +1,33 @@
+use b1, c1 from "../../../theme/tokens.contract"
 use MyPage from "./parts.contract"
 use TermsBody from "../../terms/index.contract"
+use MyDesk from "./shapes.contract"
+
+fn isPaid(section: string): bool = section == "paidService"
 
 component MyLegalScreen
   props
     section: string
     back: action
-  state tab = section
-  action pickTab(k: string)
-    tab = k
+  resource desk = meDesk() as shape MyDesk else empty()
   view
     MyPage(toast="")
-      column padding="4px 20px 0 20px" display="flex" flex-direction="column" testId="my-legal"
-        row role="radiogroup" aria-label="약관 및 정책"
-          button role="radio" aria-checked=(tab == "termsOfService") press=pickTab("termsOfService") flex=1 appearance="none" padding="8px 0" border-radius=10 background-color=(tab == "termsOfService" ? "push.fill" : "push.bg") font-weight=(tab == "termsOfService" ? 700 : 400) testId="legal-tab-termsOfService"
-            text "서비스 이용약관"
-          button role="radio" aria-checked=(tab == "privacyPolicy") press=pickTab("privacyPolicy") flex=1 appearance="none" padding="8px 0" border-radius=10 background-color=(tab == "privacyPolicy" ? "push.fill" : "push.bg") font-weight=(tab == "privacyPolicy" ? 700 : 400) testId="legal-tab-privacyPolicy"
-            text "개인정보 처리방침"
-      TermsBody(kind=tab, bottom=24)
+      if failed(desk)
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="legal-failed"
+      else if not current(desk)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="legal-loading"
+          progress aria-label="약관을 불러오는 중이에요"
+      else
+        column display="flex" flex-direction="column" testId="my-legal"
+          if isPaid(section)
+            column gap=12 padding="16px 24px 0 24px" display="flex" flex-direction="column" testId="paid-terms"
+              for line, i in desk.paid key=line
+                text line color="push.t1" class=b1 testId=`paid-terms-${i}`
+          else
+            TermsBody(kind=section, bottom=8)
+          if desk.business.length > 0
+            column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label="사업자 정보" testId="legal-business"
+              text "사업자 정보" color="push.t3" font-weight=700 class=c1
+              for line in desk.business key=line
+                text line color="push.t3" class=c1 user-select="text"

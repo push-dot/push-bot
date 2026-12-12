@@ -7,8 +7,8 @@ pub use overlay::overlay;
 
 use super::api::{
     careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_invites, get_memories,
-    get_profile, get_settings, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify, put_consents,
-    put_terms_consent, skills, tenure,
+    get_phone, get_profile, get_settings, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify,
+    put_consents, put_terms_consent, skills, tenure,
 };
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
@@ -26,8 +26,8 @@ use crate::features::my::{
     REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
 };
 use crate::features::my::{
-    business_lines, failed_text, marketing_result, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING, FAILED_MEMORY_REMOVE,
-    FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
+    business_lines, failed_text, marketing_result, paid_lines, phone_text, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING,
+    FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
@@ -35,7 +35,7 @@ use crate::shared::api::contract::read::{list, opt_text, text as json_text};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 
-pub const SOURCES: [&str; 20] = [
+pub const SOURCES: [&str; 22] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -56,6 +56,8 @@ pub const SOURCES: [&str; 20] = [
     "meLogout",
     "meSendCode",
     "meDeleteAccount",
+    "mePhone",
+    "meDesk",
 ];
 
 const NOTIFY_ROWS: [(&str, &str, &str); 5] = [
@@ -225,17 +227,15 @@ fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
     let mut got = got.into_iter();
     let s = got.next().unwrap_or(Ok(None))?.unwrap_or_default();
     let consent = got.next().and_then(|c| c.ok().flatten());
-    let profile = got.next().and_then(|p| p.ok().flatten());
     let tone = TONES
         .iter()
         .find(|t| Some(t.0) == s.get("defaultTone").and_then(Json::as_str))
         .unwrap_or(&TONES[0]);
     let locale = LANGS.iter().find(|l| Some(l.0) == s.get("locale").and_then(Json::as_str)).unwrap_or(&LANGS[0]);
-    let name = profile.as_ref().map(|p| json_text(p, "displayName")).unwrap_or_default();
     Ok(shapes::MySettings {
         loaded: true,
-        initial: initial_of(&name),
-        name,
+        initial: String::new(),
+        name: String::new(),
         profile_public: on(&s, "profilePublic"),
         notifications: NOTIFY_ROWS
             .iter()
@@ -457,12 +457,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             }
             .to_value())
         })),
-        "meSettings" => flow(
-            Steps::new(vec![get_settings().or_stop(), get_consents(), get_profile()], |_, _, _, got| {
-                settings_value(got)
-            })
-            .parallel(),
-        ),
+        "meSettings" => flow(Steps::new(vec![get_settings().or_stop(), get_consents()], |_, _, _, got| settings_value(got)).parallel()),
         "meSetReference" => flow(write(put_consents(json!({ "referenceData": flag(args, 0) })), Some(FAILED_REFERENCE))),
         "meSetConversationMemory" => flow(write(put_consents(json!({ "conversationMemory": flag(args, 0) })), Some(FAILED_REFERENCE))),
         "meSetMarketing" => {
@@ -500,6 +495,20 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             step: Delete::Contact,
             forget: AccountDeleted::default(),
         }),
+        "mePhone" => flow(Steps::new(vec![get_phone()], |_, _, _, got| {
+            let raw = match got.first() {
+                Some(Ok(Some(contact))) => json_text(contact, "phone"),
+                _ => String::new(),
+            };
+            Ok(shapes::MyPhone { phone: phone_text(&raw) }.to_value())
+        })),
+        "meDesk" => now_value(
+            shapes::MyDesk {
+                business: business_lines(operator()),
+                paid: paid_lines(),
+            }
+            .to_value(),
+        ),
         _ => None,
     }
 }

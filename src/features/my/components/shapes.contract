@@ -2,6 +2,32 @@ shape MyOption
   key: string
   label: string
 
+shape MyNotify
+  key: string
+  label: string
+  sub: string
+  on: bool
+
+shape MySettings
+  loaded: bool
+  name: string
+  initial: string
+  profilePublic: bool
+  notifications: MyNotify[]
+  marketing: bool
+  reference: bool
+  conversationMemory: bool
+  readFiles: bool
+  localeKey: string
+  localeLabel: string
+  localeOptions: MyOption[]
+  themeOptions: MyOption[]
+  toneKey: string
+  toneLabel: string
+  toneOptions: MyOption[]
+  supportUrl: string
+  business: string[]
+
 shape Reply
   ok: bool
   error: string
@@ -10,3 +36,10 @@ shape MarketingReply
   ok: bool
   error: string
   message: string
+
+shape MyPhone
+  phone: string
+
+shape MyDesk
+  business: string[]
+  paid: string[]

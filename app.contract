@@ -75,7 +75,9 @@ routes nav
     plan "/my/plan"
     usage "/my/usage"
     memory "/my/memory"
-    settings "/my/settings"
+    account "/my/account"
+    notifications "/my/notifications"
+    theme "/my/theme"
     inviteLink "/my/invite/link"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
@@ -84,9 +86,17 @@ routes nav
 
 component PushBot
   state theme = "system" persist
+  state birthDate = "" persist
+  state country = "" persist
+  state codeNotify = false persist
+  state productUpdates = false persist
   action pickTheme(v: string)
     theme = v
     setScheme(v)
+  action setCodeNotify(on: bool)
+    codeNotify = on
+  action setProductUpdates(on: bool)
+    productUpdates = on
   task applyTheme when theme != "system" key=theme
     after(1, reapplyTheme)
   action reapplyTheme
@@ -266,12 +276,22 @@ component PushBot
                     TitleHeader(title="사용량", testId="title-my-usage")
                   else if e.name == "memory"
                     TitleHeader(title="기억", testId="title-my-memories")
-                  else if e.name == "settings"
-                    TitleHeader(title="설정", testId="title-my-settings")
+                  else if e.name == "account"
+                    TitleHeader(title="계정", testId="title-my-account")
+                  else if e.name == "notifications"
+                    TitleHeader(title="알림 설정", testId="title-my-notifications")
+                  else if e.name == "theme"
+                    TitleHeader(title="테마", testId="title-my-theme")
                   else if e.name == "deleteAccount"
                     TitleHeader(title="회원 탈퇴", testId="title-my-delete")
-                  else if e.name == "terms" and (e.params.section == "termsOfService" or e.params.section == "privacyPolicy")
-                    TitleHeader(title="약관 및 정책", testId="title-my-legal")
+                  else if e.name == "terms" and e.params.section == "paidService"
+                    TitleHeader(title="유료 서비스 이용약관", testId="title-my-legal")
+                  else if e.name == "terms" and e.params.section == "privacyPolicy"
+                    TitleHeader(title="개인정보 처리방침", testId="title-my-legal")
+                  else if e.name == "terms" and e.params.section == "termsOfService"
+                    TitleHeader(title="서비스 이용약관", testId="title-my-legal")
+                  else if e.name == "terms" and e.params.section == "marketingConsent"
+                    TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
                   if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding)
                   else if ownsBots(e.name)
@@ -281,7 +301,7 @@ component PushBot
                   else if ownsMaterials(e.name)
                     MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                   else if ownsMy(e.name)
-                    MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), pushState=pushPermission.state, askPush=askPush)
+                    MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, birthDate=birthDate, country=country, codeNotify=codeNotify, productUpdates=productUpdates, setCodeNotify=setCodeNotify, setProductUpdates=setProductUpdates)
       else if failed(access) and access.kind != "admitted"
         AccessErrorScreen(retry=sessionChanged)
       else if access.kind == "waiting"

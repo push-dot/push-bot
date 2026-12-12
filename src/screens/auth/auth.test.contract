@@ -338,10 +338,10 @@ test "signing in opens the tabs while the purchase recovery's verify is still ou
   clock settle
   back
   clock settle
-  tap "my-settings"
+  tap "my-account"
   clock settle
   clock data
-  tap "settings-logout"
+  tap "account-logout"
   clock settle
   tap "logout-confirm"
   clock data

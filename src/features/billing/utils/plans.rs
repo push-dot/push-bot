@@ -89,8 +89,8 @@ pub struct StoreItem {
 }
 
 const PLANS: [(PlanKey, &[&str]); 3] = [
-    (PlanKey::Ultra, &["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"]),
-    (PlanKey::Pro, &["FREE의 15배 사용량"]),
+    (PlanKey::Ultra, &["PRO 모든 혜택과 Pro의 4배 사용량"]),
+    (PlanKey::Pro, &["Free 플랜의 모든 혜택", "Free 플랜의 15배 사용량", "Push Code access"]),
     (PlanKey::Free, &["기본 사용량"]),
 ];
 
@@ -388,6 +388,10 @@ mod tests {
         );
         assert_eq!(v.footer, Footer::Upgrade);
         assert!(v.open);
+        assert_eq!(v.header, PLAN_HEADER);
+        assert_eq!(v.cards[0].features, ["PRO 모든 혜택과 Pro의 4배 사용량"]);
+        assert_eq!(v.cards[1].features, ["Free 플랜의 모든 혜택", "Free 플랜의 15배 사용량", "Push Code access"]);
+        assert_eq!(v.cards[2].features, ["기본 사용량"]);
     }
 
     #[test]

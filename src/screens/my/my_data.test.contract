@@ -1,5 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source meSettings with {"loaded": true, "name": "", "initial": "", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"userId": "u1", "displayName": "김푸시", "avatarUrl": null, "headline": "백엔드 개발자", "tenureYears": 3, "intro": "", "careers": [{"company": "푸시", "role": "개발자", "startedOn": "2020-03-01", "endedOn": null, "description": ""}], "skills": ["Go"]}} after 300
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method GET with 200 {"data": {"notifyDeadline": false, "notifyOffer": false, "notifyComment": false, "notifyAiDone": false, "defaultTone": "as_is", "aiAccessMode": "AUTO"}}
@@ -10,21 +11,24 @@ test "the 나 tab says it is loading until the profile arrives"
   tap "tab-my"
   expect tree has "home-loading"
   expect tree missing "my-plan"
-  clock +300
+  clock settle
   expect tree missing "home-loading"
-  expect text "my-plan" == "PRO"
+  expect text "my-plan" == "구독관리"
+  expect text "my-account-name" == "김푸시"
+  expect text "my-usage" == "사용량 0%"
 
 test "a failed billing read leaves the plan row out instead of showing FREE to a paying person"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 503 {"error": {"code": "UNAVAILABLE", "message": "down"}}
   tap "tab-my"
-  clock +300
-  expect text "my-name" == "김푸시"
-  expect tree missing "my-plan"
+  clock settle
+  expect text "my-account-name" == "김푸시"
+  expect text "my-plan" == "구독관리"
+  expect tree missing "my-usage"
 
 test "memories: 모두 지우기 is not there while the list is still loading"
   tap "tab-my"
-  clock +300
-  tap "my-memories"
+  clock settle
+  type "root" "/my/memory"
   clock +50
   expect tree has "memories-loading"
   expect tree missing "memories-clear"
@@ -33,8 +37,8 @@ test "memories: 모두 지우기 is not there while the list is still loading"
 
 test "the profile page says it is loading, and an editor whose read failed retries it"
   tap "tab-my"
-  clock +300
-  tap "my-hub"
+  clock settle
+  tap "my-profile"
   clock +50
   expect tree has "profile-loading"
   clock +300
@@ -53,8 +57,8 @@ test "the profile page says it is loading, and an editor whose read failed retri
 test "a career push-be stored without a start date opens the profile and saves, while a new row still needs its start"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"userId": "u1", "displayName": "김푸시", "avatarUrl": null, "headline": "백엔드 개발자", "tenureYears": 3, "intro": "", "careers": [{"company": "푸시", "role": "개발자", "startedOn": null, "endedOn": null, "description": ""}], "skills": []}}
   tap "tab-my"
-  clock +300
-  tap "my-hub"
+  clock settle
+  tap "my-profile"
   clock +300
   expect text "profile-career-0" == "개발자푸시현재"
   tap "profile-edit-career"
