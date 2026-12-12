@@ -14,6 +14,7 @@ test "a PRO person sees a pure empty Code tab with its add button"
   expect tree has "tab-code-icon"
   expect text "title-code" == "Code"
   expect layout "title-code" x <= 60
+  expect tree has "title-code-heading"
   expect tree has "add-code"
   expect tree has "code-empty"
   expect tree missing "code-pro-gate"

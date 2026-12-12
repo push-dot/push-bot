@@ -13,6 +13,7 @@ test "the materials tab lists sections and rows read from materials"
   clock settle
   expect text "title-materials" == "보관함"
   expect layout "title-materials" x <= 60
+  expect tree has "title-materials-heading"
   expect tree has "section-doc"
   expect tree has "section-link"
   expect text "open-file-f1" == "서준_이력서11월 2일 · 직접 올림"

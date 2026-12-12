@@ -58,6 +58,8 @@ routes nav
     chatReview "/bots/:botId/review"
     chatPick "/bots/:botId/pick"
     chatChange "/bots/:botId/change/:qs"
+  tab code "/code"
+    session "/code/:sessionId"
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
@@ -67,8 +69,6 @@ routes nav
     docView "/materials/view/:kind/:id"
     docRename "/materials/rename/:kind/:id"
     docToProfile "/docs/:id/to-profile"
-  tab code "/code"
-    session "/code/:sessionId"
   tab my "/my"
     applications "/my/applications"
     profileSection "/my/profile/:section"
@@ -288,13 +288,13 @@ component PushBot
         WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
       else
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
-      row role="tablist" testId="tabs" appearance="none" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none") background-color="push.bg" border-top-width=1 border-top-style="solid" border-top-color="push.line" padding-bottom="var(--exact-safe-area-inset-bottom)" min-height="calc(49px + var(--exact-safe-area-inset-bottom))" box-sizing="border-box"
+      row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
         button role="tab" aria-controls="panel-bots" aria-label="채팅" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
-          image (nav.tab == "bots" ? "symbol:sf/bubble.fill" : "symbol:sf/bubble") width=24 height=24 font-size=24 aria-hidden=true testId="tab-bots-icon"
-        button role="tab" aria-controls="panel-materials" aria-label="보관함" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
-          image (nav.tab == "materials" ? "symbol:sf/archivebox.fill" : "symbol:sf/archivebox") width=24 height=24 font-size=24 aria-hidden=true testId="tab-materials-icon"
+          image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
         button role="tab" aria-controls="panel-code" aria-label="Code" aria-selected=(nav.tab == "code") press=pick("code") testId="tab-code" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "code" ? "push.acText" : "push.t1")
-          image "symbol:sf/chevron.left.forwardslash.chevron.right" width=24 height=24 font-size=24 font-weight=(nav.tab == "code" ? 600 : 400) aria-hidden=true testId="tab-code-icon"
+          image "assets/icons/tabs/code.png" selected-image="assets/icons/tabs/code-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "code" ? "push.acText" : "push.t1") testId="tab-code-icon"
+        button role="tab" aria-controls="panel-materials" aria-label="보관함" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
+          image "assets/icons/tabs/materials.png" selected-image="assets/icons/tabs/materials-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
         button role="tab" aria-controls="panel-my" aria-label="마이" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
-          image (nav.tab == "my" ? "symbol:sf/person.fill" : "symbol:sf/person") width=24 height=24 font-size=24 aria-hidden=true testId="tab-my-icon"
+          image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
       A2uiTestHarness()

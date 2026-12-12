@@ -1,3 +1,5 @@
+use h1 from "../../theme/tokens.contract"
+
 fn codeAddPath(plan: string): string = plan == "FREE" ? path("plan") : path("session", "new")
 
 component CodeHeader
@@ -6,6 +8,7 @@ component CodeHeader
     open: action
   view
     header display="flex" align-items="center" gap=8
-      text "Code" role="heading" aria-level=1 flex=1 testId="title-code"
+      text "Code" role="status" class=h1 color="push.t1" font-size="1.0625rem" font-weight=600 testId="title-code"
+      text "" role="heading" aria-level=2 flex=1 testId="title-code-heading"
       button buttonStyle="glass" width=44 height=44 press=open(codeAddPath(plan)) aria-label="새 Code 세션" testId="add-code"
         image "symbol:add"

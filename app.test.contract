@@ -14,8 +14,8 @@ test "an admitted person moves between the four tabs"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect state nav.tab == "bots"
   expect tree has "tab-bots-icon"
-  expect tree has "tab-materials-icon"
   expect tree has "tab-code-icon"
+  expect tree has "tab-materials-icon"
   expect tree has "tab-my-icon"
   expect tree missing "tab-applications-icon"
   expect tree missing "tab-projects-icon"
@@ -24,13 +24,16 @@ test "an admitted person moves between the four tabs"
   clock data
   expect tree has "code-empty"
   expect layout "title-code" x <= 60
+  expect tree has "title-code-heading"
   tap "tab-materials"
   expect state nav.tab == "materials"
   expect text "title-materials" == "보관함"
   expect layout "title-materials" x <= 60
+  expect tree has "title-materials-heading"
   tap "tab-my"
   expect state nav.tab == "my"
   expect layout "title-my" x <= 60
+  expect tree has "title-my-heading"
   tap "tab-bots"
   expect state nav.tab == "bots"
 
@@ -50,8 +53,8 @@ test "the tab bar shows on tab roots and leaves a pushed screen"
 test "each tab keeps one icon as its selection changes"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect tree has "tab-bots-icon"
-  expect tree has "tab-materials-icon"
   expect tree has "tab-code-icon"
+  expect tree has "tab-materials-icon"
   expect tree has "tab-my-icon"
   tap "tab-materials"
   expect tree has "tab-materials-icon"
@@ -115,10 +118,13 @@ test "at the largest text size every tab icon stays inside its tab"
   expect tree has "tab-bots-icon"
   expect layout "tab-bots" left >= layout "tabs" left
   expect layout "tab-bots" right <= layout "tabs" right
-  expect layout "tab-materials" left >= layout "tabs" left
-  expect layout "tab-materials" right <= layout "tabs" right
   expect layout "tab-code" left >= layout "tabs" left
   expect layout "tab-code" right <= layout "tabs" right
+  expect layout "tab-code" left >= layout "tab-bots" right
+  expect layout "tab-materials" left >= layout "tab-code" right
+  expect layout "tab-materials" left >= layout "tabs" left
+  expect layout "tab-materials" right <= layout "tabs" right
+  expect layout "tab-my" left >= layout "tab-materials" right
   expect layout "tab-my" left >= layout "tabs" left
   expect layout "tab-my" right <= layout "tabs" right
   expect layout "tab-bots" bottom <= layout "tabs" bottom

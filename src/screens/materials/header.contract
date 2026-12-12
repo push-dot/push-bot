@@ -1,6 +1,9 @@
+use h1 from "../../theme/tokens.contract"
+
 component MaterialsHeader
   view
     header display="flex" align-items="center" gap=8
-      text "보관함" role="heading" aria-level=1 flex=1 testId="title-materials"
+      text "보관함" role="status" class=h1 color="push.t1" font-size="1.0625rem" font-weight=600 testId="title-materials"
+      text "" role="heading" aria-level=2 flex=1 testId="title-materials-heading"
       button buttonStyle="glass" width=44 height=44 popovertarget="add-menu" aria-label="자료 추가" testId="add-material"
         image "symbol:add"

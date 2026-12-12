@@ -1,21 +1,21 @@
 # Push Bot 현재 상태
 
-- 기준: develop `035282744d90ac16c8de87ff9f520ebc40fad486` · 2026-12-12
+- 기준: develop `035282744d90ac16c8de87ff9f520ebc40fad486` · 2026-12-13
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
 
-Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 보관함·Code·마이 탭 루트 제목은 iOS 표준 왼쪽 Large Title(`role="heading" aria-level=1`)로, 하위 화면 제목은 가운데 인라인 제목으로 보여 줘요. 채팅 홈과 대화는 전용 네이티브 헤더(아바타·마스코트 캡슐)를 그대로 써요. 모달 시트는 iOS 26의 반투명 Liquid Glass 시트예요. 화면 가장자리에서 8pt 떠서 네 모서리가 디스플레이 곡률에 맞춰 둥글고, fit-content 시트는 배경을 칠하지 않아 글래스가 시트 끝까지 이어져요. 채팅·Bot의 fit-content 시트는 공용 `src/shared/components/sheet_body.contract`(fo-mobile `SheetBody`)를 써서 드래그 핸들 아래 17pt에서 제목(h2)과 설명(b2)을 왼쪽에 붙여 놓고, 본문은 60vh까지 스크롤한 뒤 56pt CTA와 보조 버튼을 둬요. 페이지형 모달은 라우트 첫 child인 네이티브 `<header>`를 써요. 왼쪽은 글래스 ✕ 아이템, 가운데는 h3 제목이에요. 내용은 시트 안에서 스크롤돼요. 링크·이름처럼 텍스트를 입력하는 페이지형 모달은 입력 필드와 칩을 헤더 바로 아래에 두고, CTA는 키보드 위에 12pt 여백을 두고 붙여요.
+Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 만들고 번들 ID는 `app.push.bot`이에요. 화면은 `.contract`, 데이터는 Rust data crate(`src/features/*/api`, `sources`)가 답해요. web 호스트는 개발과 화면 테스트에만 쓰고, 배포는 iOS만 해요. 로그인은 전화번호와 Google·Apple·GitHub 소셜 로그인을 지원해요. 모든 화면은 fo-mobile과 같은 네이티브 헤더를 쓰고, 헤더 버튼은 네이티브 글래스 아이템이에요(#152). 보관함·Code·마이 탭 루트 제목은 왼쪽 인라인 제목(`role="status"` 17pt Semibold)으로, 하위 화면 제목은 가운데 인라인 제목으로 보여 줘요. 채팅 홈과 대화는 전용 네이티브 헤더(아바타·마스코트 캡슐)를 그대로 써요. 모달 시트는 iOS 26의 반투명 Liquid Glass 시트예요. 화면 가장자리에서 8pt 떠서 네 모서리가 디스플레이 곡률에 맞춰 둥글고, fit-content 시트는 배경을 칠하지 않아 글래스가 시트 끝까지 이어져요. 채팅·Bot의 fit-content 시트는 공용 `src/shared/components/sheet_body.contract`(fo-mobile `SheetBody`)를 써서 드래그 핸들 아래 17pt에서 제목(h2)과 설명(b2)을 왼쪽에 붙여 놓고, 본문은 60vh까지 스크롤한 뒤 56pt CTA와 보조 버튼을 둬요. 페이지형 모달은 라우트 첫 child인 네이티브 `<header>`를 써요. 왼쪽은 글래스 ✕ 아이템, 가운데는 h3 제목이에요. 내용은 시트 안에서 스크롤돼요. 링크·이름처럼 텍스트를 입력하는 페이지형 모달은 입력 필드와 칩을 헤더 바로 아래에 두고, CTA는 키보드 위에 12pt 여백을 두고 붙여요.
 
 ## 탭 구성
 
-하단 탭은 채팅, 보관함, Code, 마이 순서의 4개예요. 네 탭 모두 24pt SF Symbol을 쓰고, 라벨 없이 아이콘만 보여 줘요. 선택 전에는 윤곽선(`bubble`, `archivebox`, `person`, 코드 기호)을, 선택하면 채움(`bubble.fill`, `archivebox.fill`, `person.fill`)과 액센트 색을 써요. 탭 바는 탭 루트에서만 보이고, 채팅 대화와 시트 같은 하위 화면에서는 숨겨요.
+하단 탭은 채팅, Code, 보관함, 마이 순서의 4개예요. 네 탭 모두 fo-mobile 톤으로 새로 그린 커스텀 SVG(`assets/icons/tabs/svg`)를 24pt 템플릿 PNG(`assets/icons/tabs`)로 구워 쓰고, 라벨 없이 아이콘만 보여 줘요. 각 탭은 빈 아이콘(`<이름>.png`)을 `src`로, 채운 아이콘(`<이름>-fill.png`)을 `selected-image`로 넘겨서 UIKit이 선택 전환에서 두 그림을 크로스페이드하고, 틴트로 선택 전에는 `t1`, 선택하면 액센트 색을 입혀요. 탭 바는 탭 루트에서만 보이고, 채팅 대화와 시트 같은 하위 화면에서는 숨겨요.
 
 | 탭 | 라우트 | 내용 |
 |---|---|---|
 | 채팅 | `/` | 채팅 홈, 회사 Bot, 새 Bot, 대화 |
-| 보관함 | `/materials` | 링크·서류·북마크, Bot에 보내기 |
 | Code | `/code` | Code 세션 목록. FREE는 Pro 게이트, PRO/ULTRA는 세션이 없을 때 빈 화면이고 헤더 `+`로 새 세션을 열어요 |
+| 보관함 | `/materials` | 링크·서류·북마크, Bot에 보내기 |
 | 마이 | `/my` | 지원 내역, 프로필, 플랜, 사용량, 기억, 설정, 초대, 탈퇴, 약관 |
 
 ## 화면 상태
