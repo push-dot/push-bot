@@ -1,0 +1,16 @@
+use CodeHome, CodeSession from "../../features/code/index.contract"
+
+fn ownsCode(route: string): bool = ["code", "session"].includes(route)
+
+component CodeScreens
+  props
+    route: string
+    sessionId: string
+    plan: string
+    open: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if route == "session"
+        CodeSession(sessionId=sessionId)
+      else
+        CodeHome(plan=plan, open=open)

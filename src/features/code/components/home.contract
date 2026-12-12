@@ -1,0 +1,21 @@
+use b2 from "../../../theme/tokens.contract"
+use ProGate from "../../billing/index.contract"
+
+component CodeHome
+  props
+    plan: string
+    open: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if plan == "FREE"
+        ProGate(title="Code는 Pro 전용이에요", body="업그레이드하면 쓸 수 있어요", actionLabel="Pro로 업그레이드", testId="code-pro-gate", act=open(path("plan")))
+      else
+        column flex=1 testId="code-empty"
+
+component CodeSession
+  props
+    sessionId: string
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      column flex=1 align-items="center" justify-content="center" padding="0 40px" display="flex" flex-direction="column" testId=`code-session-${sessionId}`
+        text "Code 세션은 준비 중이에요." class=b2 color="push.t3" text-align="center" testId="code-session-note"

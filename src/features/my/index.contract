@@ -1,4 +1,4 @@
-use MyCheckout, MyPlan, MyUsage, PurchaseRecovery from "./components/billing.contract"
+use MyBilling, MyCheckout, MyPlan, MyUsage, PurchaseRecovery from "./components/billing.contract"
 use MyDeleteScreen from "./components/delete.contract"
 use MyHome from "./components/home.contract"
 use MyInviteSheet from "./components/invite_sheet.contract"
