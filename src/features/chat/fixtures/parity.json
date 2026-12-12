@@ -302,7 +302,7 @@
           },
           {
             "key": "hub",
-            "label": "허브 프로필 다듬기",
+            "label": "기본 프로필 다듬기",
             "icon": "qs-hub",
             "instant": false
           },
@@ -631,7 +631,7 @@
         "docs": [
           {
             "id": "hub-profile",
-            "name": "허브 프로필"
+            "name": "기본 프로필"
           },
           {
             "id": "d1",

@@ -244,7 +244,7 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 - **본문 조립**: Exact에는 `FormData` 가 없어서 `kind=RESUME` 필드와 `file` 파트를 직접 써요. 머리·꼬리 사이에 파일 바이트가 들어가요. 합쳐서 4 MiB(URL·헤더 여유 64 KiB 뺌) 이하면 바이트로 보내고, 넘으면 `app:/tmp/upload/<id>.multipart` 에 머리 → 파일 → 꼬리 순서로 쓴 뒤 `exactBodyFrom` 으로 보내고 지워요. 4 MiB가 넘는 파일도 보낼 때만 디스크에서 스트리밍하고, 그 전에 `readFile` 로 한 번 JS에 읽어 본문 파일에 붙여요(최대 16 MiB, Hermes 힙 64 MiB 안).
 - **크기 상한 16MB (owner 확인 필요)**: fo-mobile·push-be는 20MB예요. Exact `readFile` 이 16 MiB까지만 돌려주고 `copyFile` 로는 이어 붙일 수 없어서, 본문 파일을 만들 수 있는 16 MiB까지로 낮췄어요. 같은 계정이어도 Push 앱에서 올라가던 16~20MB 파일이 push-bot에서는 `16MB까지 올릴 수 있어요 / 크기를 줄여서 다시 올려 주세요.` 로 막혀요. Exact에 "읽지 않고 이어 붙이기"나 `exactBodyFrom` 여러 조각이 생기면 20MB로 올려요(피드백 노트로 남겼어요).
 - **결과 파일**: 실행이 만든 파일(`file` 프레임) 카드에 `미리보기` 와 공유 버튼이 있어요. 둘 다 `saveFile("artifact", downloadUrl, name)` 로 `app:/cache/share/<id>/<이름>` 에 받고 `share(files=[path])` 를 열어요. `downloadUrl` 은 `/api/v1` 아래만 받아요(앱 grant가 API 주소만 열려 있어요).
-- **문서 PDF·프로필 PDF·올린 파일**: 자료함 상세 시트의 공유 버튼(올린 파일은 그대로, Push 문서는 PDF), 나 › 허브 프로필의 `내보내기`(`GET me/profile/pdf`). A2UI 카드의 `share` 효과가 `ChatScreen` 의 `shareDocument(documentId, name)` 를 불러요.
+- **문서 PDF·프로필 PDF·올린 파일**: 자료함 상세 시트의 공유 버튼(올린 파일은 그대로, Push 문서는 PDF), 나 › 기본 프로필의 `내보내기`(`GET me/profile/pdf`). A2UI 카드의 `share` 효과가 `ChatScreen` 의 `shareDocument(documentId, name)` 를 불러요.
 - **문서 검토**: A2UI 카드의 `openReview` 효과가 `ChatScreen` 의 `review(lines)` 를 불러요. 줄을 봇마다 담아 두고 `/bots/:botId/review` 시트를 열어요. fo-mobile처럼 채팅에서 연 검토 시트에는 적용·되돌리기 버튼이 없어요.
 - **되돌리기**: `update_my_profile` 도구가 `changeId` 와 함께 끝나면 `프로필을 고쳤어요.` 줄 아래 `되돌리기` 가 붙어요. `GET me/profile/changes/:id` 로 상태를 읽고(404면 숨김, `undone` 이면 `되돌렸어요`, 읽는 중이나 읽기 실패면 fo-mobile처럼 버튼을 그대로 보여요), 누르면 `POST …/undo`. 409면 상태를 다시 읽고, 다른 실패는 `되돌리지 못했어요` 알림이에요.
 
@@ -284,11 +284,11 @@ web 화면 테스트는 `pick` 으로 파일 선택을 대신하고, 공유 시�
 - [ ] 4 MiB 아래 파일이 바이트 본문으로, 4 MiB~16 MiB 파일이 `exactBodyFrom` 으로 `POST sources` 201을 받아요(staging). 한글 파일 이름이 서버에 그대로 저장돼요
 - [ ] 16 MiB 넘는 파일은 올리기 전에 `16MB까지 올릴 수 있어요` 알림이에요
 - [ ] 결과 파일 카드 `미리보기`·공유가 `exactBodyTo` 로 받고 공유 시트에 파일 이름 그대로 떠요(파일 앱 저장, 메일 첨부)
-- [ ] 자료함 상세 공유(올린 파일, Push 문서 PDF), 나 › 허브 프로필 `내보내기`(프로필 PDF)
+- [ ] 자료함 상세 공유(올린 파일, Push 문서 PDF), 나 › 기본 프로필 `내보내기`(프로필 PDF)
 - [ ] 마무리 안 된 문서 공유가 `아직 마무리되지 않은 서류라 공유할 수 없어요.` 를 보여요
 - [ ] 자료함 빈 목록 버튼과 `+` → `서류 올리기` → `서류 가져오기` → 파일에서 고르기 → 올린 뒤 목록에 나타나요
 - [ ] diff 카드의 전체 보기가 검토 시트를 모달로 열고 닫기로 채팅에 돌아와요
-- [ ] 되돌리기 → 허브 프로필이 바뀐 값에서 이전 값으로 돌아와요
+- [ ] 되돌리기 → 기본 프로필이 바뀐 값에서 이전 값으로 돌아와요
 
 ## 크레딧 배너·불빛·자료 읽기·기다림·표 열 폭
 

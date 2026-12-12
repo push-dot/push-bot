@@ -64,6 +64,7 @@ component QuickStartSheet
     botId: string
     qs: string
     all: bool
+    input: bool
     back: action
     swap: action
   derive tasks = ["이번 주 정리하기", "마감일 넣기", "면접·커피챗 잡기", "준비 알림 만들기"]
@@ -162,19 +163,19 @@ component QuickStartSheet
       case none
         failedStart = false
   view
-    SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=all, closeId="sheet-close", close=back, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), closeId="sheet-close", close=back, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       if not ready
         text (failed(q) ? "불러오지 못했어요." : "불러오는 중이에요") class=b2 color="push.t3" text-align="center" padding="24px 0 8px" testId="qs-loading"
         if failed(q)
           button press=retry testId="qs-retry" align-self="center" height=44 padding="0 20px" class=radiusPill background-color="push.fill"
             text "다시 시도" class=b2 font-weight=700
       else
-        scroll flex-grow=(all ? 1 : 0) max-height=(all ? "none" : "60vh") min-height=0 testId="qs-body"
+        scroll flex-grow=(all or input ? 1 : 0) max-height=(all or input ? "none" : "60vh") min-height=0 testId="qs-body"
           column gap=12 padding="0 0 16px"
-            if all and q.description != ""
+            if (all or input) and q.description != ""
               text q.description class=b2 color="push.t3"
             if q.layout == "link"
-              input value=url input=editUrl placeholder="https://" aria-label="공고 링크" inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=16 background-color="push.bg2"
+              input value=url input=editUrl placeholder="https://" aria-label="공고 링크" inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass"
               if clip.url != "" and url != clip.url
                 button press=pasteClip aria-label="붙여넣기" testId="qs-paste" display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusMd background-color="push.acSoft" text-align="left"
                   image "symbol:copy" font-size="1.125rem" color="push.t1" aria-hidden=true
@@ -212,6 +213,7 @@ component QuickStartSheet
                 column flex=1 min-width=0
                   text q.docLabel class=c2 font-weight=600 color="push.t3"
                   text docName class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="qs-doc-name"
+                image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
               if pickingDoc
                 column
                   for d in q.docs key=d.id
@@ -223,6 +225,7 @@ component QuickStartSheet
                   column flex=1 min-width=0
                     text q.listLabel class=c2 font-weight=600 color="push.t3"
                     text jobLine class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                  image "symbol:forward-chevron" font-size="1rem" color="push.t3" aria-hidden=true
             if q.segments.length > 1 and (q.docLabel == "" or listOpen) and isList
               row padding=2 class=radiusPill background-color="push.fill" testId="qs-segments"
                 for s, n in q.segments key=s
@@ -246,6 +249,6 @@ component QuickStartSheet
                     if it.sub != ""
                       text it.sub class=c1 color="push.t2"
               if q.custom != ""
-                textarea value=custom input=editCustom placeholder=q.custom aria-label=q.custom rows=2 testId="qs-custom" padding="14px 16px" border-radius=16 background-color="push.bg2" min-height=(all ? 52 : 54)
+                textarea value=custom input=editCustom placeholder=q.custom aria-label=q.custom rows=2 autofocus=true testId="qs-custom" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" min-height=(all ? 52 : 54)
         if failedStart
           text "시작하지 못했어요. 잠시 뒤에 다시 해 주세요." class=c1 color="push.red" role="alert" testId="qs-error"

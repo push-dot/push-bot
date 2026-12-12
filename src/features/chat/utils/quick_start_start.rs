@@ -137,8 +137,8 @@ pub fn start_of(key: &str, i: &QsInput) -> Option<Sent> {
         "hub" if !i.picked.is_empty() => {
             let parts = i.picked.iter().map(|p| p.title.as_str()).collect::<Vec<_>>().join(", ");
             sent(
-                "허브 프로필 다듬기".into(),
-                format!("허브 프로필의 {} 다듬어 주세요", eul_reul(&parts)),
+                "기본 프로필 다듬기".into(),
+                format!("기본 프로필의 {} 다듬어 주세요", eul_reul(&parts)),
                 "hub_profile",
                 doc_id,
             )

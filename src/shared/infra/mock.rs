@@ -429,12 +429,7 @@ fn transcript(bot: &str, now: f64) -> Value {
             "무신사 플랫폼 개발자 공고에 맞춰 초안을 썼어요.\n\n> 결제 정산 배치를 실시간으로 바꾸며 하루 200만 건의 정산을 안정적으로 처리했습니다.\n\n숫자를 더 넣을까요?",
             now - 3.0 * HOUR,
         )],
-        "kakao" => vec![turn(
-            "turn-kakao-1",
-            "면접 예상 질문 정리해 줘",
-            "카카오 서버 개발자 면접 예상 질문이에요.\n\n1. 정산 지연을 어떻게 찾아냈나요?\n2. 검색 응답 시간을 어떻게 줄였나요?\n3. 장애를 겪고 바꾼 설계가 있나요?",
-            now - 30.0 * HOUR,
-        )],
+        "kakao" => vec![],
         _ => vec![],
     };
     json!({ "data": turns, "page": { "nextCursor": null, "hasMore": false }, "live": null })

@@ -1,4 +1,4 @@
-use h2, h3, b2, c1, c2, radiusXs from "../../../theme/tokens.contract"
+use h2, b2, c1, c2, radiusXs from "../../../theme/tokens.contract"
 use ReviewRow, ReviewPage from "./shapes.contract"
 
 fn partColor(sign: string, strong: bool): string = strong ? "push.acText" : sign == "-" ? "push.t3" : "push.t1"
@@ -50,13 +50,6 @@ component ReviewSheet
   resource page = chatReview(botId) as shape ReviewPage else empty()
   view
     column flex=1 min-height=0 padding="0 16px 4px" background-color="push.iosSheetFill" color="push.t1" testId="review-sheet"
-      // exact-accept lower-list-beside-fixed
-      column padding-top=17
-        row align-items="center" gap=8 min-height=52 testId="review-title-bar"
-          button press=back aria-label="닫기" testId="review-close" width=44 height=44 border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
-            image "symbol:close" font-size=20 color="push.t1"
-          text page.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="review-title"
-          column width=44 height=44
       scroll flex=1 min-height=0
         column margin="4px 0 0" padding="20px 18px 60px" gap=4 border-radius=14 background-color="push.card" testId="review-card"
           for r in page.rows key=r.key

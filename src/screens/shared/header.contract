@@ -8,6 +8,18 @@ component TitleHeader
     header display="flex" align-items="center" gap=8
       text title role="heading" aria-level=2 class=h3 color="push.t1" flex=1 testId=testId
 
+component ModalTitleHeader
+  props
+    title: string
+    titleId: string
+    closeId: string
+    back: action
+  view
+    header display="flex" align-items="center" gap=8
+      button id="close" buttonStyle="glass" press=back aria-label="닫기" testId=closeId
+        image "symbol:close"
+      text title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId=titleId
+
 component TabTitleHeader
   props
     title: string
