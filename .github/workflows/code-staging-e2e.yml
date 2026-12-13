@@ -1,0 +1,64 @@
+name: code-staging-e2e
+
+# Manual, and also on this branch so a push starts the run without the file living on develop.
+# The job is bound to the staging environment for DEV_AUTH_TOKEN. Do not echo that secret.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/code-session-stream-70dc]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.cache/ms-playwright
+            ~/.rustup
+            ~/.cargo
+          key: exact-web-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      - run: bun run setup --frozen-lockfile
+      - name: Web server
+        run: |
+          set -euo pipefail
+          bun exact.mjs web --port 8765 > web.log 2>&1 &
+          echo $! > web.pid
+          for _ in $(seq 1 60); do
+            if grep -q "127.0.0.1:8765" web.log; then
+              exit 0
+            fi
+            if ! kill -0 "$(cat web.pid)" 2>/dev/null; then
+              echo "web server exited"
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "web server did not print its URL"
+          tail -n 40 web.log || true
+          exit 1
+      - name: Drive the Code UI
+        env:
+          DEV_AUTH_TOKEN: ${{ secrets.DEV_AUTH_TOKEN }}
+          E2E_BASE_URL: http://127.0.0.1:8765
+          E2E_OUT: e2e-out
+        run: bun scripts/e2e/code-staging.mjs
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: code-staging-e2e
+          path: |
+            e2e-out
+            web.log
+          if-no-files-found: ignore
