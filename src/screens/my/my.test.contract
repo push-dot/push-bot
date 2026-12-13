@@ -288,7 +288,7 @@ test "profile hub: a failed profile read can be retried without hiding the rest"
   clock data
   expect text "profile-list-name" == "김푸시"
 test "profile hub: each profile is its own card and the base card opens that profile"
-  answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}, {"id": "doc-resume", "name": "이력서 v3", "initial": "이", "role": "지원용 프로필", "detail": "", "kind": "document"}, {"id": "doc-intro", "name": "경력 소개", "initial": "경", "role": "지원용 프로필", "detail": "", "kind": "document"}]}
+  answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}, {"id": "doc-resume", "name": "이력서 v3", "initial": "이", "role": "토스 · 서버 개발자", "detail": "", "kind": "document"}, {"id": "doc-intro", "name": "경력 소개", "initial": "경", "role": "당근 · 백엔드 엔지니어 외 1곳", "detail": "", "kind": "document"}]}
   tap "tab-my"
   clock data
   tap "my-profile-home"
@@ -296,7 +296,9 @@ test "profile hub: each profile is its own card and the base card opens that pro
   expect text "profile-list-name" == "김푸시"
   expect text "profile-list-sub" == "백엔드 개발자"
   expect text "profile-card-doc-resume-name" == "이력서 v3"
+  expect text "profile-card-doc-resume-role" == "토스 · 서버 개발자"
   expect text "profile-card-doc-intro-name" == "경력 소개"
+  expect text "profile-card-doc-intro-role" == "당근 · 백엔드 엔지니어 외 1곳"
   expect text "my-applications" == "지원 내역"
   tap "my-profile"
   clock settle
