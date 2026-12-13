@@ -32,15 +32,49 @@ jobs:
       - run: bun run setup --frozen-lockfile
       - name: Chromium
         run: bun .exact/checkout/node_modules/playwright-core/cli.js install --with-deps chromium
-      - name: Web server
+      - name: Drive the Code UI
+        env:
+          DEV_AUTH_TOKEN: ${{ secrets.DEV_AUTH_TOKEN }}
+          E2E_BASE_URL: http://127.0.0.1:8765
+          E2E_OUT: e2e-out
         run: |
           set -euo pipefail
-          # A pty so bun flushes its log. Readiness is the port answering, not a log line.
-          script -qef -c "bun exact.mjs web --port 8765" web.log &
+          # One step on purpose: a later step would kill this process.
+          # The dev loop does not listen until the web build finishes, and that
+          # build took 12m7s on the web job (test start 13:55:22, "served" at
+          # 14:07:29). script(1) with a non-tty stdin does not allocate a pty
+          # ("not executed on terminal"), so the compile log stays buffered and
+          # a 10-minute curl wait ends during the compile with an empty log.
+          python3 -u - <<'PY' &
+          import errno, os, sys
+          pid, fd = os.forkpty()
+          if pid == 0:
+              os.execvp("bun", ["bun", "exact.mjs", "web", "--port", "8765"])
+          log = open("web.log", "w", buffering=1)
+          while True:
+              try:
+                  data = os.read(fd, 4096)
+              except OSError as error:
+                  if error.errno == errno.EIO:
+                      break
+                  raise
+              if not data:
+                  break
+              text = data.decode("utf-8", "replace")
+              log.write(text)
+              log.flush()
+              sys.stdout.write(text)
+              sys.stdout.flush()
+          _, status = os.waitpid(pid, 0)
+          code = os.waitstatus_to_exitcode(status)
+          sys.exit(code)
+          PY
           echo $! > web.pid
-          for _ in $(seq 1 300); do
+          ready=0
+          for _ in $(seq 1 750); do
             if curl -sf -o /dev/null --max-time 2 http://127.0.0.1:8765/; then
-              exit 0
+              ready=1
+              break
             fi
             if ! kill -0 "$(cat web.pid)" 2>/dev/null; then
               echo "web server exited"
@@ -49,15 +83,12 @@ jobs:
             fi
             sleep 2
           done
-          echo "web server did not answer on 8765"
-          tail -n 80 web.log || true
-          exit 1
-      - name: Drive the Code UI
-        env:
-          DEV_AUTH_TOKEN: ${{ secrets.DEV_AUTH_TOKEN }}
-          E2E_BASE_URL: http://127.0.0.1:8765
-          E2E_OUT: e2e-out
-        run: sh scripts/e2e/code-staging.sh
+          if [ "$ready" != 1 ]; then
+            echo "web server did not answer on 8765 after the web build window"
+            tail -n 120 web.log || true
+            exit 1
+          fi
+          sh scripts/e2e/code-staging.sh
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

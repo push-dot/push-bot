@@ -12,6 +12,7 @@ test "a person on the waiting list sees the waiting screen"
 
 test "an admitted person moves between the four tabs"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
   expect state nav.tab == "bots"
   expect tree has "tab-bots-icon"
   expect tree has "tab-code-icon"
