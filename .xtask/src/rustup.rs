@@ -117,8 +117,6 @@ pub fn real_rustup_env() -> Result<Env, String> {
     rustup_env(&utf8_process_env(), &|p| p.exists(), &is_proxy)
 }
 
-/// Prepends `~/.cargo/bin` (from `HOME` / `USERPROFILE` or `CARGO_HOME`) so a rustup install
-/// that landed during setup is visible before the next subprocess runs.
 fn cargo_bin_dir(env: &Env) -> PathBuf {
     env.get("CARGO_HOME")
         .filter(|v| !v.is_empty())
@@ -145,7 +143,6 @@ pub fn with_cargo_bin_on_path(mut env: Env) -> Env {
     env
 }
 
-/// Environment for subprocesses in setup: cargo bin first, then rustup's PATH tweak when present.
 pub fn setup_child_env() -> Env {
     let base = with_cargo_bin_on_path(utf8_process_env());
     rustup_env(&base, &|p| p.exists(), &is_proxy).unwrap_or(base)
