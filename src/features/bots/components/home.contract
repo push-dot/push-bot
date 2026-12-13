@@ -160,7 +160,7 @@ component ChatHome
   derive noResults = q != "" and not hint and found.loaded and found.empty
   derive searchFailed = q != "" and not hint and found.failed and not found.loaded
   derive centred = hint or noResults or searchFailed
-  task showRefresh when active key=active
+  task showRefresh when active and data.loaded key=active
     after(1, reload)
   task poll when active and data.pollMs > 0
     every(3000, reload)

@@ -1,4 +1,4 @@
-use exact_runner::{Outcome, Request, Response};
+use exact_runner::{FailureKind, Outcome, Request, Response};
 use serde_json::{json, Value};
 
 use super::*;
@@ -184,6 +184,17 @@ fn the_error_envelope_becomes_a_domain_error_and_the_network_becomes_kind_networ
     );
     let failure = get("bots", Some("old"), |_| offline("offline")).unwrap_err();
     assert_eq!((failure.kind.as_str(), failure.status, failure.message.as_str()), ("network", 0, "offline"));
+}
+
+#[test]
+fn an_aborted_fetch_is_not_reported_as_a_network_failure() {
+    let failure = get("bots", None, |_| Outcome::Failed {
+        kind: FailureKind::Aborted,
+        message: "the app aborted the fetch".into(),
+    })
+    .unwrap_err();
+    assert_eq!(failure.code.as_str(), "ABORTED");
+    assert!(failure.message.is_empty());
 }
 
 #[test]
