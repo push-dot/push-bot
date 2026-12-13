@@ -223,7 +223,7 @@ component CodeSessionCard
     button press=open(row.sessionId) appearance="none" width="100%" display="flex" align-items="stretch" animation=rowMotion(live) testId="code-session-card" aria-label=`${codeCardTitle(row.text)} Code 세션 열기`
       row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" flex=1 min-width=0 testId=`code-session-card-${row.sessionId}`
         column width=40 height=40 flex-shrink=0 align-items="center" justify-content="center" background-color="push.acSoft" border-radius=12
-          image "symbol:sf/chevron.left.forwardslash.chevron.right" color="push.acText" font-size="1.125rem" aria-hidden=true
+          image "assets/icons/tabs/code-fill.png" width=22 height=22 object-fit="contain" -exact-tint-color="push.acText" aria-hidden=true testId="code-session-card-icon"
         column flex=1 min-width=0 gap=2 align-items="flex-start"
           text codeCardTitle(row.text) class=b2 font-weight=700 testId=`code-session-card-${row.sessionId}-title`
           if codeStatusLine(row.codeStatus, row.label) != ""

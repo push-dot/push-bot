@@ -1121,6 +1121,7 @@ test "a code session card from the transcript opens the code session for PRO"
   at "/bots/b1"
   clock data
   expect tree has "code-session-card-cs-ready"
+  expect tree has "code-session-card-icon"
   expect text "code-session-card-cs-ready-repo" == "acme/api @ main"
   tap "code-session-card-cs-ready"
   expect state nav.tab == "code"
