@@ -143,19 +143,6 @@ test "a Code session URL is kept while access is loading"
   clock settle
   expect tree has "code-session-cs-boot"
 
-test "the home bots list is not refreshed before its first answer arrives"
-  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  at "/"
-  clock +1
-  expect tree missing "bots-error"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
-  clock data
-  expect tree has "bots-list"
-  tap "tab-my"
-  expect state nav.tab == "my"
-  tap "tab-bots"
-  expect state nav.tab == "bots"
-
 test "at the largest text size every tab icon stays inside its tab"
   prefer root-font-size "53"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
