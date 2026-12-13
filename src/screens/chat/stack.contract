@@ -15,6 +15,9 @@ component ChatScreens
     at: string
     back: action
     open: action
+    openCodeSession: action
+    openPlanScreen: action
+    plan: string
     swap: action
     active: bool
     botSent: action
@@ -31,7 +34,7 @@ component ChatScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "chat"
-        ChatScreen(botId=botId, at=at, back=back, open=open, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind)
+        ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind)
       else if route == "chatConsent"
         ConsentSheet(botId=botId, back=back, open=open)
       else if route == "chatReview"

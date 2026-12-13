@@ -2035,7 +2035,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -2082,7 +2085,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -2119,7 +2125,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "좋아요,"
+            "label": "좋아요,",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -2163,7 +2172,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -2200,7 +2212,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "좋아요, 볼게요"
+            "label": "좋아요, 볼게요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -2244,7 +2259,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -2281,7 +2299,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "좋아요, 볼게요"
+            "label": "좋아요, 볼게요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -2328,7 +2349,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -2365,7 +2389,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "좋아요, 볼게요"
+            "label": "좋아요, 볼게요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": false,
@@ -2537,7 +2564,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -2584,7 +2614,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -2631,7 +2664,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -2668,7 +2704,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "읽었어요"
+            "label": "읽었어요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -2859,7 +2898,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -2906,7 +2948,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "t2:4",
@@ -2943,7 +2988,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -2987,7 +3035,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "t2:4",
@@ -3024,7 +3075,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -3071,7 +3125,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "t2:4",
@@ -3108,7 +3165,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": false,
@@ -3320,7 +3380,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -3367,7 +3430,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": false,
@@ -3417,7 +3483,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -3454,7 +3523,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "봤어요"
+            "label": "봤어요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -3631,7 +3703,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -3698,7 +3773,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -3745,7 +3823,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -3789,7 +3870,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -3826,7 +3910,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "다음 계정의 답"
+            "label": "다음 계정의 답",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -3985,7 +4072,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -4032,7 +4122,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -4069,7 +4162,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -4113,7 +4209,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -4150,7 +4249,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "stopped-2",
@@ -4173,7 +4275,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": false,
@@ -4217,7 +4322,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "job-1:1",
@@ -4254,7 +4362,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "stopped-2",
@@ -4277,7 +4388,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": false,
@@ -4418,7 +4532,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "이력서"
+            "label": "이력서",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": true,
@@ -4462,7 +4579,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": "이력서"
+            "label": "이력서",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           },
           {
             "id": "err-1",
@@ -4485,7 +4605,10 @@
             "live": true,
             "card": [],
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": ""
           }
         ],
         "running": false,

@@ -3,7 +3,19 @@ use serde_json::{Map, Value as Json};
 use crate::features::chat::constants::STREAM_PARSE;
 use crate::features::chat::types::{date_ms, Attachment, Awaiting, Frame, ServerError, StatusPhase, StreamEvent, ToolFrame, ToolState};
 
-const EVENT_TYPES: [&str; 10] = ["token", "status", "tool", "a2ui", "think", "file", "notice", "cancelled", "done", "error"];
+const EVENT_TYPES: [&str; 11] = [
+    "token",
+    "status",
+    "tool",
+    "a2ui",
+    "think",
+    "file",
+    "codeSession",
+    "notice",
+    "cancelled",
+    "done",
+    "error",
+];
 
 enum Field {
     Text,
@@ -32,6 +44,12 @@ fn fields(kind: &str) -> &'static [(&'static str, Field)] {
         "a2ui" => &[("kind", Field::Text), ("surfaceId", Field::Text), ("messages", Field::Array)],
         "think" => &[("seconds", Field::Number)],
         "file" => &[("name", Field::Text), ("fileId", Field::Text), ("downloadUrl", Field::Text)],
+        "codeSession" => &[
+            ("sessionId", Field::Text),
+            ("title", Field::Text),
+            ("status", Field::OneOf(&["creating", "ready", "active", "failed", "archived"])),
+            ("createdAt", Field::Date),
+        ],
         "notice" => &[("text", Field::Text)],
         "error" => &[("error", Field::Object)],
         _ => &[],
@@ -57,6 +75,16 @@ fn has_fields(value: &Map<String, Json>, fields: &[(&str, Field)]) -> bool {
 fn is_valid(value: &Map<String, Json>, kind: &str) -> bool {
     if !has_fields(value, fields(kind)) {
         return false;
+    }
+    if kind == "codeSession" {
+        let repo_ok = match value.get("repo") {
+            None | Some(Json::Null) => true,
+            Some(Json::Object(map)) => ["owner", "name", "ref"].iter().all(|k| map.get(*k).is_some_and(Json::is_string)),
+            Some(_) => false,
+        };
+        if !repo_ok {
+            return false;
+        }
     }
     if kind == "error" {
         return value["error"].get("code").is_some_and(Json::is_string);
@@ -169,6 +197,18 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
             document_id: opt_text(v, "documentId"),
             download_url: text(v, "downloadUrl"),
         },
+        "codeSession" => {
+            let repo = v.get("repo").and_then(Json::as_object);
+            Frame::CodeSession {
+                session_id: text(v, "sessionId"),
+                title: text(v, "title"),
+                status: text(v, "status"),
+                repo_owner: repo.and_then(|m| m.get("owner")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                repo_name: repo.and_then(|m| m.get("name")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                repo_ref: repo.and_then(|m| m.get("ref")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                created_at: text(v, "createdAt"),
+            }
+        }
         "notice" => Frame::Notice { text: text(v, "text") },
         "cancelled" => Frame::Cancelled {
             resumable: v.get("resumable") == Some(&Json::Bool(true)),
@@ -301,6 +341,25 @@ mod tests {
                     file_id: "f1".into(),
                     document_id: Some("d1".into()),
                     download_url: "/files/f1".into(),
+                },
+            ),
+            (
+                json!({
+                    "type": "codeSession",
+                    "sessionId": "cs1",
+                    "title": "버그 수정",
+                    "status": "ready",
+                    "repo": { "owner": "acme", "name": "api", "ref": "main" },
+                    "createdAt": "2026-11-25T21:26:38Z"
+                }),
+                Frame::CodeSession {
+                    session_id: "cs1".into(),
+                    title: "버그 수정".into(),
+                    status: "ready".into(),
+                    repo_owner: "acme".into(),
+                    repo_name: "api".into(),
+                    repo_ref: "main".into(),
+                    created_at: "2026-11-25T21:26:38Z".into(),
                 },
             ),
             (

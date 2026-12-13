@@ -19,6 +19,7 @@ shape CodeSessionView
   version: number
   link: string
   delayMs: number
+  planGate: bool
 
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 
@@ -26,6 +27,7 @@ component CodeSession
   props
     sessionId: string
     swap: action
+    openPlan: action
   state draft = ""
   state step = 0
   state waitedFor = -1
@@ -42,6 +44,10 @@ component CodeSession
     every(100, waitTick)
   task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and not view.running key=view.id
     after(1, goCreated)
+  action goPlan
+    openPlan()
+  task planGate when view.planGate key=sessionId
+    after(1, goPlan)
   action waitTick
     let start = waitedFor == view.version ? waitStart : performanceNow() - 100
     if firedFor != view.version and performanceNow() - start >= view.delayMs

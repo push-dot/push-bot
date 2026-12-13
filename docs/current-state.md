@@ -128,12 +128,12 @@ open PR에만 있어요. develop에는 아직 없어요.
 
 | PR | 내용 |
 |---|---|
-| — | Code 세션 스트림을 code-api에 연결하는 PR |
+| — | Code 세션 스트림(#212), Bot 채팅 Code 카드(이 브랜치) |
 
 ## 미구현
 
 - 공고 상세 화면이 없어요. 알림 링크의 `posting`은 Bot 홈으로 열어요.
-- Bot → Flow → Code로 들어가는 화면은 없어요. 하단 탭이 채팅, Code, 보관함, 마이이고 Code는 `/code` 탭이에요.
+- Bot 채팅 답변의 Code 세션 카드는 스트림·트랜스크립트의 `codeSession` 이벤트로 그려요. 탭하면 Code 탭의 `/code/:sessionId`로 가요. FREE는 플랜 화면으로 보내요.
 - 지원 URL `https://push.devcyjoon.tech/support`가 404예요. fo-web에 페이지가 필요해요.
 - 일부 파일 형식은 문서 미리보기를 지원하지 않아요. 화면에 "미리보기는 곧 볼 수 있어요"를 보여 줘요.
 

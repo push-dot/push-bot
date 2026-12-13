@@ -140,6 +140,39 @@ fn names_show_as_fo_mobile_display_name_a_file_card_without_its_extension_a_sent
 }
 
 #[test]
+fn a_code_session_event_in_the_transcript_draws_a_card_with_status_and_repo() {
+    let s = restore_turns(
+        &[turn(
+            "t1",
+            ("m1", "코드 고쳐 줘"),
+            vec![json!({
+                "type": "codeSession",
+                "sessionId": "cs9",
+                "title": "API 버그",
+                "status": "archived",
+                "repo": { "owner": "acme", "name": "api", "ref": "main" },
+                "createdAt": AT,
+                "seq": 1,
+                "at": AT
+            })],
+            Some(TurnAssistant {
+                message_id: "a1".into(),
+                text: "Code로 이어갈게요".into(),
+                sources: vec![],
+            }),
+        )],
+        None,
+    );
+    let shown = view(&s);
+    let row = shown.rows.iter().find(|r| r.kind == RowKind::CodeSession).expect("code card");
+    assert_eq!(row.text, "API 버그");
+    assert_eq!(row.session_id, "cs9");
+    assert_eq!(row.code_status, "archived");
+    assert_eq!(row.label, "보관됨");
+    assert_eq!(row.repo_label, "acme/api @ main");
+}
+
+#[test]
 fn a_streamed_answer_keeps_one_parsed_entry_however_many_frames_it_takes_and_the_last_frame_is_drawn() {
     let other = reduce(
         &reduce(&empty_chat(), &send("u0", "짧게", 0.0)),

@@ -35,6 +35,7 @@ struct View {
     version: f64,
     link: String,
     delay_ms: f64,
+    plan_gate: bool,
 }
 
 impl View {
@@ -53,6 +54,7 @@ impl View {
             version: if route == "new" { 1.0 } else { 0.0 },
             link: String::new(),
             delay_ms: 0.0,
+            plan_gate: false,
         }
     }
 
@@ -83,6 +85,7 @@ impl View {
             version: self.version,
             link: self.link.clone(),
             delay_ms: self.delay_ms,
+            plan_gate: self.plan_gate,
         }
     }
 
@@ -499,7 +502,12 @@ impl crate::app::flow::Flow for Thread {
                 Err(failure) => {
                     let slot = app.code().slot(&route);
                     slot.view.loaded = true;
-                    slot.view.error = failure_text(&failure, SESSIONS_FAILED);
+                    slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
+                    slot.view.error = if slot.view.plan_gate {
+                        String::new()
+                    } else {
+                        failure_text(&failure, SESSIONS_FAILED)
+                    };
                     self.done(app)
                 }
             },

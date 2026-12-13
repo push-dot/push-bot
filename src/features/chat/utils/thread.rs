@@ -64,7 +64,37 @@ pub enum RowKind {
     ReadOff,
     Surface,
     File,
+    CodeSession,
     Queued,
+}
+
+pub fn code_session_status_label(status: &str) -> &'static str {
+    match status {
+        "creating" => "준비 중",
+        "ready" => "열기",
+        "active" => "진행 중",
+        "failed" => "실패",
+        "archived" => "보관됨",
+        _ => "",
+    }
+}
+
+fn repo_label(owner: &str, name: &str, reference: &str) -> String {
+    if owner.is_empty() && name.is_empty() {
+        return String::new();
+    }
+    let repo = if owner.is_empty() {
+        name.to_string()
+    } else if name.is_empty() {
+        owner.to_string()
+    } else {
+        format!("{owner}/{name}")
+    };
+    if reference.is_empty() {
+        repo
+    } else {
+        format!("{repo} @ {reference}")
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -88,6 +118,9 @@ pub struct ChatRow {
     pub card: Vec<Arc<SurfaceView>>,
     pub undo: String,
     pub label: String,
+    pub session_id: String,
+    pub code_status: String,
+    pub repo_label: String,
 }
 
 impl ChatRow {
@@ -105,6 +138,9 @@ impl ChatRow {
             card: vec![],
             undo: String::new(),
             label: String::new(),
+            session_id: String::new(),
+            code_status: String::new(),
+            repo_label: String::new(),
         }
     }
 }
@@ -326,6 +362,23 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             url: url.clone(),
             label: display_name(name).into(),
             ..ChatRow::new(id, RowKind::File)
+        },
+        ChatItem::CodeSession {
+            id,
+            session_id,
+            title,
+            status,
+            repo_owner,
+            repo_name,
+            repo_ref,
+            ..
+        } => ChatRow {
+            text: if title.is_empty() { "Code".into() } else { title.clone() },
+            label: code_session_status_label(status).into(),
+            session_id: session_id.clone(),
+            code_status: status.clone(),
+            repo_label: repo_label(repo_owner, repo_name, repo_ref),
+            ..ChatRow::new(id, RowKind::CodeSession)
         },
         ChatItem::Think { .. } | ChatItem::Worked { .. } => return None,
     })

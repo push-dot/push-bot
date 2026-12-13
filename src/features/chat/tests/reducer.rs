@@ -409,3 +409,39 @@ fn follows_a_live_run_from_the_transcript_seq_without_repeating_what_the_transcr
     );
     assert_eq!(texts(&s), ["변경 후 역할"]);
 }
+
+#[test]
+fn a_code_session_frame_adds_a_card_and_updates_the_same_session_again() {
+    let card = ev(
+        1.0,
+        json!({
+            "type": "codeSession",
+            "sessionId": "cs1",
+            "title": "버그 수정",
+            "status": "ready",
+            "createdAt": "2026-12-03T00:00:00Z"
+        }),
+    );
+    let s = run(&[send(), card.clone()], empty_chat());
+    assert!(matches!(
+        s.items.last(),
+        Some(ChatItem::CodeSession { session_id, title, status, .. })
+            if session_id == "cs1" && title == "버그 수정" && status == "ready"
+    ));
+    let updated = ev(
+        2.0,
+        json!({
+            "type": "codeSession",
+            "sessionId": "cs1",
+            "title": "버그 수정",
+            "status": "failed",
+            "createdAt": "2026-12-03T00:00:00Z"
+        }),
+    );
+    let s2 = reduce(&s, &updated);
+    assert_eq!(s2.items.len(), 2);
+    assert!(matches!(
+        s2.items.last(),
+        Some(ChatItem::CodeSession { ref status, .. }) if status == "failed"
+    ));
+}
