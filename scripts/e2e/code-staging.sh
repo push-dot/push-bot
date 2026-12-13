@@ -19,6 +19,32 @@ if (!token) {
   process.exit(2);
 }
 
+const stagingOrigin = "https://push-be-staging.youngjoon568.workers.dev";
+for (const path of ["/api/v1/health", "/api/v1/auth/me", "/api/v1/code/sessions", "/api/v1/code/plugins"]) {
+  let status = 0;
+  try {
+    const response = await fetch(stagingOrigin + path, {
+      method: "OPTIONS",
+      headers: {
+        Origin: baseUrl,
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "authorization,content-type",
+      },
+    });
+    status = response.status;
+  } catch (error) {
+    console.error(`Staging CORS preflight failed: OPTIONS ${path} (${error instanceof Error ? error.message : error}).`);
+    console.error("push-be-staging throws Illegal invocation on OPTIONS, so a browser is blocked before the real request. No app proxy was added.");
+    process.exit(2);
+  }
+  console.log(`OPTIONS ${path} -> ${status}`);
+  if (status !== 200 && status !== 204) {
+    console.error(`Staging CORS preflight failed: OPTIONS ${stagingOrigin}${path} returned ${status}.`);
+    console.error("push-be-staging throws Illegal invocation on OPTIONS, so a browser is blocked before the real request. curl without a preflight still works. No app proxy was added.");
+    process.exit(2);
+  }
+}
+
 const require = createRequire(resolve(root, ".exact/checkout/package.json"));
 const { chromium } = require("playwright-core");
 
