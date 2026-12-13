@@ -104,7 +104,7 @@ component PushBot
     setScheme(theme)
   resource access = access() as shape Access
   resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty()
-  resource codePlan = meBilling("", "", "", "") when access.kind == "admitted" and top(nav).name == "code" as shape MyBilling else empty()
+  resource codePlan = meBilling("", "", "", "") when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty()
   resource chatPlan = meBilling("", "", "", "") when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty()
   resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
   resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
@@ -164,7 +164,7 @@ component PushBot
     findHit = 0
   task sessionWatch when access.kind != "signedOut"
     every(5000, sessionChanged)
-  task resetOnLeave when access.kind != "admitted" and top(nav).name != "invite" and top(nav).name != "notificationOpen"
+  task resetOnLeave when access.kind != "admitted" and not pending(access) and top(nav).name != "invite" and top(nav).name != "notificationOpen" and not ownsCode(top(nav).name)
     after(1, resetNavigation)
   action sessionChanged
     refresh access
