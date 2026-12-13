@@ -9,6 +9,7 @@ use crate::app::world::{signed_in, World};
 use crate::features::bots::{shape, start};
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
+use exact_runner::{FailureKind, Outcome};
 
 fn run(world: &mut World, source: &str, args: &[Value]) -> Option<u64> {
     match start(&mut world.app, &mut world.store, source, args).unwrap().unwrap() {
@@ -46,6 +47,34 @@ fn a_form_opened_again_while_a_consented_create_is_out_starts_clean() {
             ok: true,
             ..Default::default()
         }
+    );
+}
+
+#[test]
+fn an_aborted_list_keeps_the_home_loading_instead_of_showing_an_error() {
+    let shot = Rc::new(Cell::new(false));
+    let gate = shot.clone();
+    let mut world = World::new(&signed_in(), move |_: &exact_runner::Request| {
+        Some(if gate.get() {
+            reply(200, json!({ "data": [] }))
+        } else {
+            Outcome::Failed {
+                kind: FailureKind::Aborted,
+                message: "the app aborted the fetch".into(),
+            }
+        })
+    });
+    let first = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&first).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, false));
+    shot.set(true);
+    let second = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(
+        shapes::BotsData::from_value(&shape(world.done.remove(&second).unwrap()).unwrap())
+            .unwrap()
+            .loaded
     );
 }
 

@@ -1,5 +1,5 @@
 use exact_data::crypto::{digest, format_uuid, Sha};
-use exact_runner::{Outcome, Request, Response, Store};
+use exact_runner::{FailureKind, Outcome, Request, Response, Store};
 use serde_json::Value;
 
 use super::constants::{
@@ -7,7 +7,7 @@ use super::constants::{
     NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
 };
 use super::envelope::unwrap;
-use crate::shared::api::errors::{failure_from, malformed_failure, network_failure, ApiFailure};
+use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, ApiFailure};
 use crate::shared::utils::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
 
 pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
@@ -196,6 +196,9 @@ impl Exchange {
                 }
                 _ => Step::Done(checked(response)),
             },
+            Outcome::Failed {
+                kind: FailureKind::Aborted, ..
+            } => Step::Done(Err(aborted_failure())),
             Outcome::Failed { message, .. } if !message.is_empty() => Step::Done(Err(network_failure(&message))),
             _ => Step::Done(Err(network_failure(NETWORK_ERROR_MESSAGE))),
         }
