@@ -203,9 +203,11 @@ impl Exchange {
 
     pub fn refreshed(&mut self, base: &str, renewed: bool, token: Option<&str>) -> Step {
         self.retried = true;
+        let bearer = token.filter(|t| !t.is_empty());
         match (renewed, self.refused.take()) {
             (false, Some(refused)) => Step::Done(checked(refused)),
-            _ => Step::Send(self.send(base, token)),
+            (false, None) if self.sent.is_some() && bearer.is_none() => Step::Done(Err(failure_from(HTTP_UNAUTHORIZED, None, REQUEST_FAILED))),
+            _ => Step::Send(self.send(base, bearer)),
         }
     }
 }
