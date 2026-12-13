@@ -53,6 +53,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "meClearMemories",
     "meClearConversationMemories",
     "meProfile",
+    "meProfiles",
     "meSaveProfile",
     "meSaveCareers",
     "meInvites",

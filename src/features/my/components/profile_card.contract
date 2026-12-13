@@ -1,0 +1,24 @@
+use b1, b2, c1, radiusCard from "../../../theme/tokens.contract"
+use Chevron from "../../../shared/components/chevron.contract"
+
+component ProfileCard
+  props
+    name: string
+    initial: string
+    role: string
+    detail: string
+    href: string
+    testId: string
+    nameId: string
+    roleId: string
+  view
+    link href=href testId=testId aria-label=name display="flex" flex-direction="row" align-items="center" gap=12 margin="0 20px" padding=16 min-height=76 background-color="push.bg2" class=radiusCard
+      column width="2.75rem" height="2.75rem" border-radius=22 background-color="push.t1" align-items="center" justify-content="center" display="flex"
+        text initial color="push.bg" font-size="0.875rem" font-weight=700
+      column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+        text name class=b1 font-weight=700 testId=nameId
+        if role != ""
+          text role color="push.t2" class=b2 testId=roleId
+        if detail != ""
+          text detail color="push.t3" class=c1
+      Chevron(size=16, color="push.t3")

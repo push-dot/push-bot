@@ -9,6 +9,10 @@ pub fn get_profile() -> Fetch {
     Fetch::new(Method::Get, "me/profile")
 }
 
+pub fn get_doc_materials() -> Fetch {
+    Fetch::new(Method::Get, "materials").query("tab", "doc")
+}
+
 pub fn get_settings() -> Fetch {
     Fetch::new(Method::Get, "me/settings")
 }

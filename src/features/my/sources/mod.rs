@@ -6,9 +6,9 @@ mod overlay;
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_invites, get_memories,
-    get_phone, get_profile, get_settings, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify,
-    put_consents, put_terms_consent, skills, tenure,
+    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_doc_materials,
+    get_invites, get_memories, get_phone, get_profile, get_settings, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send,
+    post_phone_verify, put_consents, put_terms_consent, skills, tenure,
 };
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
@@ -35,7 +35,7 @@ use crate::shared::api::contract::read::{list, opt_text, text as json_text};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 
-pub const SOURCES: [&str; 22] = [
+pub const SOURCES: [&str; 23] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -44,6 +44,7 @@ pub const SOURCES: [&str; 22] = [
     "meClearMemories",
     "meClearConversationMemories",
     "meProfile",
+    "meProfiles",
     "meSaveProfile",
     "meSaveCareers",
     "meInvites",
@@ -221,6 +222,79 @@ fn profile_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
             .collect(),
     }
     .to_value())
+}
+
+fn base_card(profile: &Json) -> Option<shapes::MyProfileCard> {
+    let name = json_text(profile, "displayName");
+    if name.is_empty() {
+        return None;
+    }
+    let jobs = careers(profile);
+    Some(shapes::MyProfileCard {
+        id: "base".into(),
+        initial: initial_of(&name),
+        name,
+        role: current_role(&json_text(profile, "headline"), &jobs),
+        detail: tenure_text(tenure(profile)),
+        kind: "base".into(),
+    })
+}
+
+fn document_cards(materials: &Json) -> Vec<shapes::MyProfileCard> {
+    let Some(sections) = materials.get("sections").and_then(Json::as_array) else {
+        return Vec::new();
+    };
+    let mut cards = Vec::new();
+    for section in sections {
+        let Some(items) = section.get("items").and_then(Json::as_array) else {
+            continue;
+        };
+        for item in items {
+            if item.get("kind").and_then(Json::as_str) != Some("document") {
+                continue;
+            }
+            let id = json_text(item, "id");
+            let name = json_text(item, "title");
+            if id.is_empty() || name.is_empty() {
+                continue;
+            }
+            cards.push(shapes::MyProfileCard {
+                id,
+                initial: initial_of(&name),
+                name,
+                role: "지원용 프로필".into(),
+                detail: String::new(),
+                kind: "document".into(),
+            });
+        }
+    }
+    cards
+}
+
+fn profiles_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
+    let mut got = got.into_iter();
+    let profile = match got.next() {
+        Some(Ok(Some(profile))) => profile,
+        Some(Err(failure)) => return Err(failure),
+        _ => {
+            return Err(ApiFailure {
+                kind: ErrorKind::Server,
+                status: 503,
+                code: "UNAVAILABLE".into(),
+                message: "down".into(),
+                details: None,
+            })
+        }
+    };
+    let materials = got.next().and_then(|row| row.ok()).flatten();
+    let mut items = Vec::new();
+    if let Some(card) = base_card(&profile) {
+        items.push(card);
+    }
+    if let Some(materials) = materials.as_ref() {
+        items.extend(document_cards(materials));
+    }
+    Ok(shapes::MyProfileList { items }.to_value())
 }
 
 fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
@@ -401,6 +475,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             Some(Box::leak(failed_text(FAILED_CONVERSATION_MEMORY_REMOVE).into_boxed_str())),
         )),
         "meProfile" => flow(Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0)))),
+        "meProfiles" => flow(Steps::new(vec![get_profile(), get_doc_materials()], |_, _, _, got| profiles_value(got))),
         "meSaveProfile" => {
             let section = text(args, 0);
             let body = match section.as_str() {
@@ -576,5 +651,63 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
     match reply {
         Reply::Answer(answer) => answer.map_err(|f| data_failed(&f.message)),
         _ => Err(data_failed("not a me answer")),
+    }
+}
+
+#[cfg(test)]
+mod profile_list_tests {
+    use super::profiles_value;
+    use crate::shapes::ContractValue;
+    use serde_json::json;
+
+    fn ok(body: serde_json::Value) -> super::Fetched {
+        Ok(Some(body))
+    }
+
+    #[test]
+    fn the_base_profile_and_each_document_are_their_own_cards() {
+        let profile = json!({
+            "displayName": "김푸시",
+            "headline": "백엔드 개발자",
+            "tenureYears": 3,
+            "careers": [{"company": "푸시", "role": "개발자", "startedOn": "2020-03-01", "endedOn": null}]
+        });
+        let materials = json!({
+            "sections": [{
+                "section": "doc",
+                "items": [
+                    {"kind": "document", "id": "doc-resume", "title": "이력서 v3"},
+                    {"kind": "file", "id": "file-1", "title": "포트폴리오.pdf"},
+                    {"kind": "document", "id": "doc-intro", "title": "경력 소개"}
+                ]
+            }]
+        });
+        let value = profiles_value(vec![ok(profile), ok(materials)]).expect("cards");
+        let list = crate::shapes::MyProfileList::from_value(&value).expect("list");
+        let ids: Vec<&str> = list.items.iter().map(|card| card.id.as_str()).collect();
+        assert_eq!(ids, ["base", "doc-resume", "doc-intro"]);
+        assert_eq!(list.items[0].kind, "base");
+        assert_eq!(list.items[1].kind, "document");
+        assert_eq!(list.items[0].name, "김푸시");
+        assert_eq!(list.items[1].role, "지원용 프로필");
+    }
+
+    #[test]
+    fn a_materials_failure_still_keeps_the_base_profile() {
+        let profile = json!({ "displayName": "김푸시", "headline": "백엔드 개발자", "tenureYears": 3, "careers": [] });
+        let value = profiles_value(vec![
+            ok(profile),
+            Err(super::ApiFailure {
+                kind: super::ErrorKind::Server,
+                status: 503,
+                code: "UNAVAILABLE".into(),
+                message: "down".into(),
+                details: None,
+            }),
+        ])
+        .expect("base card");
+        let list = crate::shapes::MyProfileList::from_value(&value).expect("list");
+        assert_eq!(list.items.len(), 1);
+        assert_eq!(list.items[0].id, "base");
     }
 }

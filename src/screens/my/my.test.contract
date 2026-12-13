@@ -22,6 +22,7 @@ answer source meDeleteAccount with {"ok": true, "error": ""}
 answer source meSaveCareers with {"ok": true, "error": ""}
 answer source meSaveProfile with {"ok": true, "error": ""}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
+answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
 answer source meSetTalk with {"ok": true, "error": ""}
 
 test "the 마이 tab shows the account card, usage and subscription"
@@ -264,13 +265,53 @@ test "home: the usage line is read again after the tab comes back"
   clock data
   expect text "my-usage" == "사용량 10%"
   expect text "my-tone" == "그대로"
+test "profile hub: an empty profile says so and the switch and applications stay"
+  answer source meProfiles with {"items": []}
+  tap "tab-my"
+  clock data
+  tap "my-profile-home"
+  clock settle
+  expect text "profile-list-empty" == "아직 프로필이 없어요"
+  expect tree missing "my-profile"
+  expect tree has "my-profile-public"
+  expect text "my-applications" == "지원 내역"
+test "profile hub: a failed profile read can be retried without hiding the rest"
+  fail source meProfiles
+  tap "tab-my"
+  clock data
+  tap "my-profile-home"
+  clock settle
+  expect tree has "profile-list-failed"
+  expect tree has "profile-list-retry"
+  expect tree has "my-profile-public"
+  answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
+  clock data
+  expect text "profile-list-name" == "김푸시"
+test "profile hub: each profile is its own card and the base card opens that profile"
+  answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}, {"id": "doc-resume", "name": "이력서 v3", "initial": "이", "role": "지원용 프로필", "detail": "", "kind": "document"}, {"id": "doc-intro", "name": "경력 소개", "initial": "경", "role": "지원용 프로필", "detail": "", "kind": "document"}]}
+  tap "tab-my"
+  clock data
+  tap "my-profile-home"
+  clock settle
+  expect text "profile-list-name" == "김푸시"
+  expect text "profile-list-sub" == "백엔드 개발자"
+  expect text "profile-card-doc-resume-name" == "이력서 v3"
+  expect text "profile-card-doc-intro-name" == "경력 소개"
+  expect text "my-applications" == "지원 내역"
+  tap "my-profile"
+  clock settle
+  clock data
+  expect text "profile-name" == "김푸시"
+  expect text "title-my-profile" == "기본 프로필"
 test "profile: sections open from the profile and a career is edited and saved"
   tap "tab-my"
   clock data
   tap "my-profile-home"
   clock settle
   expect text "title-my-profile-home" == "내 프로필"
-  expect text "my-profile" == "프로필 리스트"
+  expect text "profile-list-name" == "김푸시"
+  expect text "profile-list-sub" == "백엔드 개발자"
+  expect tree missing "profile-list-empty"
   expect text "my-applications" == "지원 내역"
   tap "my-profile"
   clock settle

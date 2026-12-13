@@ -599,6 +599,7 @@ fn material(kind: &str, id: &str, title: &str, now: f64) -> Value {
 fn material_of(kind: &str, id: &str, now: f64) -> Value {
     let title = match id {
         "doc-resume" => "이력서 v3",
+        "doc-intro" => "경력 소개",
         "file-portfolio" => "포트폴리오.pdf",
         "posting-toss" => "서버 개발자",
         "link-github" => "youngjun-dev",
@@ -615,6 +616,7 @@ fn materials(now: f64, query: &[(String, String)]) -> Value {
             "doc",
             vec![
                 material("document", "doc-resume", "이력서 v3", now),
+                material("document", "doc-intro", "경력 소개", now),
                 material("file", "file-portfolio", "포트폴리오.pdf", now),
             ],
         ),
