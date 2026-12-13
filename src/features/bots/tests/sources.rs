@@ -51,7 +51,7 @@ fn a_form_opened_again_while_a_consented_create_is_out_starts_clean() {
 }
 
 #[test]
-fn an_aborted_list_keeps_the_home_loading_instead_of_showing_an_error() {
+fn a_first_aborted_list_stays_loading_so_a_retry_can_fill_the_home() {
     let shot = Rc::new(Cell::new(false));
     let gate = shot.clone();
     let mut world = World::new(&signed_in(), move |_: &exact_runner::Request| {
@@ -68,14 +68,12 @@ fn an_aborted_list_keeps_the_home_loading_instead_of_showing_an_error() {
     world.settle();
     let home = shapes::BotsData::from_value(&shape(world.done.remove(&first).unwrap()).unwrap()).unwrap();
     assert_eq!((home.loaded, home.failed), (false, false));
+    assert!(home.companies.is_empty());
     shot.set(true);
     let second = run(&mut world, "bots", &[]).unwrap();
     world.settle();
-    assert!(
-        shapes::BotsData::from_value(&shape(world.done.remove(&second).unwrap()).unwrap())
-            .unwrap()
-            .loaded
-    );
+    let after = shapes::BotsData::from_value(&shape(world.done.remove(&second).unwrap()).unwrap()).unwrap();
+    assert_eq!((after.loaded, after.failed), (true, false));
 }
 
 #[test]
