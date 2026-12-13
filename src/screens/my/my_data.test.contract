@@ -38,6 +38,7 @@ test "memories: 모두 지우기 is not there while the list is still loading"
 test "the profile page says it is loading, and an editor whose read failed retries it"
   tap "tab-my"
   clock settle
+  tap "my-profile-home"
   tap "my-profile"
   clock +50
   expect tree has "profile-loading"
@@ -58,6 +59,7 @@ test "a career push-be stored without a start date opens the profile and saves, 
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"userId": "u1", "displayName": "김푸시", "avatarUrl": null, "headline": "백엔드 개발자", "tenureYears": 3, "intro": "", "careers": [{"company": "푸시", "role": "개발자", "startedOn": null, "endedOn": null, "description": ""}], "skills": []}}
   tap "tab-my"
   clock settle
+  tap "my-profile-home"
   tap "my-profile"
   clock +300
   expect text "profile-career-0" == "개발자푸시현재"

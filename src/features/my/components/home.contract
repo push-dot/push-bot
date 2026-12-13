@@ -35,9 +35,7 @@ component MyHomeLive
   resource home = meHome() as shape MyHomeData else empty()
   resource settings = meSettings() as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
-  mutation changed as shape Reply queue refreshes settings then afterChanged
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
-  state writeError = ""
   state toast = ""
   derive saveError = match saved { case some(r) => r.error, case none => "" }
   derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
@@ -54,15 +52,6 @@ component MyHomeLive
   action pickAccess(v: string)
     if not pending(saved)
       send saved = meSetTalk("aiAccessMode", v)
-  action togglePublic(on: bool)
-    send changed = meSetNotify("profilePublic", on)
-  action afterChanged
-    match changed
-      case some(r)
-        if not r.ok
-          writeError = r.error
-      case none
-        writeError = writeError
   action toggleMemory(on: bool)
     send remembered = meSetConversationMemory(on)
   action afterRemembered
@@ -82,8 +71,8 @@ component MyHomeLive
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if toast != ""
         Toast(message=toast)
-      scroll flex=1 min-height=0 padding-bottom=150
-        column padding="0 0 24px 0" display="flex" flex-direction="column"
+      scroll flex=1 min-height=0 testId="my-home-scroll"
+        column padding="0 0 150px 0" display="flex" flex-direction="column"
           if failed(home) or failed(settings)
             column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
               text "불러오지 못했어요" color="push.t2" class=b1 testId="home-failed"
@@ -104,14 +93,10 @@ component MyHomeLive
                   Chevron(size=18, color="push.t1")
               if home.usage != ""
                 MyRow(label=home.usage, value="", href=path("usage"), first=(home.name == ""), bold=false, testId="my-usage")
-              MyRow(label="구독관리", value="", href=path("plan"), first=(home.name == "" and home.usage == ""), bold=true, testId="my-plan")
+              MyRow(label="구독관리", value="", href=path("plan"), first=(home.name == "" and home.usage == ""), bold=false, testId="my-plan")
             column margin-top=14 display="flex" flex-direction="column"
               MyGroup()
-                MyRow(label="프로필 리스트", value="", href=path("profileSection", "view"), first=true, bold=false, testId="my-profile")
-                MySwitch(label="프로필 공개", sub="", learn="", href="", on=settings.profilePublic, first=false, testId="my-profile-public", toggle=togglePublic)
-                MyRow(label="지원 내역", value="", href=path("applications"), first=false, bold=false, testId="my-applications")
-            if writeError != ""
-              text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-write-error"
+                MyRow(label="내 프로필", value="", href=path("profileSection", "home"), first=true, bold=false, testId="my-profile-home")
             MyTitle(label="Bot")
             MyGroup()
               MyPick(label=toneText, name="말투", shown="", chevron=true, title="Bot이 어떤 말투로 쓸까요?", options=home.toneOptions, value=home.toneKey, menuId="menu-home-tone", first=true, testId="my-tone", pick=pickTone)

@@ -7,6 +7,8 @@ test "the my home opens the applications list"
   answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
   tap "tab-my"
   clock data
+  tap "my-profile-home"
+  clock settle
   tap "my-applications"
   clock data
   clock settle
@@ -81,6 +83,8 @@ test "coming back to the list reads it again"
   expect tree has "application-a1"
   answer source applications with {"epoch": 2, "total": 2, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": [{"id": "a2", "sourceUrl": "", "initial": "토", "brand": "#2B8A3E", "title": "프론트엔드", "meta": "토스 · 10월 14일", "badge": "지원함", "solid": false, "label": "토스 프론트엔드 지원함", "appUrl": "push://postings/post-a2", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/post-a2"}, {"id": "a1", "sourceUrl": "", "initial": "푸", "brand": "#1F3A8A", "title": "백엔드", "meta": "푸시 · 10월 14일", "badge": "지원함", "solid": false, "label": "푸시 백엔드 지원함", "appUrl": "push://postings/post-a1", "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings/post-a1"}]}
   back
+  clock settle
+  tap "my-profile-home"
   clock settle
   tap "my-applications"
   clock +10

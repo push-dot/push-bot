@@ -1,0 +1,40 @@
+use b1, c1 from "../../../theme/tokens.contract"
+use MyPage, MyGroup, MyRow, MySwitch from "./parts.contract"
+use Reply, MySettings from "./shapes.contract"
+
+component MyProfileHub
+  props
+    active: bool
+  state writeError = ""
+  resource settings = meSettings() as shape MySettings else empty()
+  mutation changed as shape Reply queue refreshes settings then afterChanged
+  task showRefresh when active key=active
+    after(1, reload)
+  action reload
+    refresh settings
+  action afterChanged
+    match changed
+      case some(r)
+        if not r.ok
+          writeError = r.error
+      case none
+        writeError = writeError
+  action togglePublic(on: bool)
+    send changed = meSetNotify("profilePublic", on)
+  view
+    MyPage(toast="")
+      if failed(settings)
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-hub-failed"
+          button press=reload testId="profile-hub-retry"
+            text "다시 시도"
+      else if not current(settings)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-hub-loading"
+          progress aria-label="프로필을 불러오는 중이에요"
+      else
+        MyGroup()
+          MyRow(label="프로필 리스트", value="", href=path("profileSection", "view"), first=true, bold=false, testId="my-profile")
+          MySwitch(label="프로필 공개", sub="", learn="", href="", on=settings.profilePublic, first=false, testId="my-profile-public", toggle=togglePublic)
+          MyRow(label="지원 내역", value="", href=path("applications"), first=false, bold=false, testId="my-applications")
+        if writeError != ""
+          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-write-error"

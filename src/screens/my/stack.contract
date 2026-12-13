@@ -1,4 +1,4 @@
-use MyHome, MyMemoriesScreen, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
+use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
 use ApplicationsHome from "../../features/applications/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
 
@@ -40,6 +40,8 @@ component MyScreens
         MyNotificationsScreen(active=active, askPush=askPush, codeOn=codeNotify, productOn=productUpdates, setCode=setCodeNotify, setProduct=setProductUpdates)
       else if route == "theme"
         MyThemeScreen(theme=theme, pickTheme=pickTheme)
+      else if route == "profileSection" and section == "home"
+        MyProfileHub(active=active)
       else if route == "profileSection" and section == "view"
         MyProfileScreen(back=back)
       else if route == "profileSection"
