@@ -297,13 +297,7 @@ fn on_the_web_host_a_late_aborted_reply_for_a_let_go_call_does_not_refuse_its_pa
     let mut store = w.store;
     let mut runtime = Runtime::new(w.app).on_the_web_host();
     let target = Target::Resource(0);
-    let first = later_fetch(runtime.start(
-        target.clone(),
-        &mut store,
-        "bots",
-        Start::Flow(Box::new(List)),
-        shape,
-    ));
+    let first = later_fetch(runtime.start(target.clone(), &mut store, "bots", Start::Flow(Box::new(List)), shape));
     runtime.forgotten(&[], |_| false);
     assert_eq!(
         runtime.parse(
@@ -318,13 +312,7 @@ fn on_the_web_host_a_late_aborted_reply_for_a_let_go_call_does_not_refuse_its_pa
         ),
         Ok(None)
     );
-    let second = later_fetch(runtime.start(
-        target,
-        &mut store,
-        "bots",
-        Start::Flow(Box::new(List)),
-        shape,
-    ));
+    let second = later_fetch(runtime.start(target, &mut store, "bots", Start::Flow(Box::new(List)), shape));
     assert_ne!(first, second);
 }
 
