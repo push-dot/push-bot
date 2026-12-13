@@ -140,6 +140,10 @@ pub const RUST_SOURCES: &[&str] = &[
     "codePluginEnable",
     "codePluginDisable",
     "codePluginUninstall",
+    "codeSessions",
+    "codeThread",
+    "codeSend",
+    "codeStop",
 ];
 
 pub struct PushBot(Runtime, Native);
@@ -233,7 +237,7 @@ impl DataSource for PushBot {
             .or_else(|| features::bots::start(app, store, source, args))
             .or_else(|| features::my::start(app, store, source, args))
             .or_else(|| features::billing::start(app, store, source, args))
-            .or_else(|| features::code::start(source, args))
+            .or_else(|| features::code::start(app, store, source, args))
             .or_else(|| library(source, args))
             .or_else(|| features::chat::start(app, store, source, args))
         {

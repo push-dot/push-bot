@@ -1,2 +1,3 @@
-use CodeHome, CodeSession from "./components/home.contract"
+use CodeHome from "./components/home.contract"
+use CodeSession from "./components/session.contract"
 use CodePlugins from "./components/plugins.contract"

@@ -1,0 +1,66 @@
+use exact_runner::Request;
+use serde_json::Value as Json;
+
+use crate::app::flow::{Need, Next};
+use crate::app::App;
+use crate::features::code::api::{active_stream_path, cancel_path, message_stream_path, seq_text, session_path, sessions_path};
+use crate::shared::infra::constants::{ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE};
+use crate::shared::infra::http::{url_of, Method, Options};
+
+const EVENT_STREAM: &str = "text/event-stream";
+
+pub fn post_create(body: Json) -> Next {
+    Next::Need(Need::Api(
+        Method::Post,
+        sessions_path().into(),
+        Options {
+            body: Some(body),
+            ..Options::default()
+        },
+    ))
+}
+
+pub fn get_one(id: &str) -> Next {
+    Next::Need(Need::Api(Method::Get, session_path(id), Options::default()))
+}
+
+pub fn post_cancel(id: &str) -> Next {
+    Next::Need(Need::Api(
+        Method::Post,
+        cancel_path(id),
+        Options {
+            body: Some(serde_json::json!({})),
+            ..Options::default()
+        },
+    ))
+}
+
+pub fn message_stream(app: &App, id: &str, body: &Json, token: Option<&str>) -> Request {
+    stream_request(app, &message_stream_path(id), vec![], Some(body), token, None)
+}
+
+pub fn active_stream(app: &App, id: &str, seq: f64, token: Option<&str>) -> Request {
+    let after = seq_text(seq);
+    stream_request(app, &active_stream_path(id), vec![("after".into(), after.clone())], None, token, Some(&after))
+}
+
+fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, body: Option<&Json>, token: Option<&str>, last_event: Option<&str>) -> Request {
+    let mut request = Request::get(&url_of(&app.auth.base, path, &query));
+    let mut headers = vec![
+        (ACCEPT_HEADER.to_string(), EVENT_STREAM.to_string()),
+        (CLIENT_APP_HEADER.to_string(), CLIENT_APP.to_string()),
+    ];
+    if let Some(body) = body {
+        request.method = "POST".into();
+        request.body = body.to_string().into_bytes();
+        headers.push((CONTENT_TYPE_HEADER.into(), JSON_TYPE.into()));
+    }
+    if let Some(token) = token.filter(|t| !t.is_empty()) {
+        headers.push((AUTHORIZATION_HEADER.into(), format!("Bearer {token}")));
+    }
+    if let Some(seq) = last_event {
+        headers.push(("Last-Event-ID".into(), seq.into()));
+    }
+    request.headers = headers;
+    request
+}

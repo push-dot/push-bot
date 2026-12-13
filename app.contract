@@ -16,7 +16,7 @@ use DocViewHeader from "./src/screens/materials/doc_header.contract"
 use SavedFile from "./src/features/files/index.contract"
 use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
-use CodeHeader from "./src/screens/code/header.contract"
+use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
 use tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
@@ -266,7 +266,7 @@ component PushBot
                   else if e.name == "codePlugins"
                     ModalTitleHeader(title="플러그인", titleId="code-plugins-title", closeId="code-plugins-close", back=back)
                   else if e.name == "session"
-                    TitleHeader(title=(e.params.sessionId == "new" ? "새 세션" : "Code"), testId="title-code-session")
+                    CodeSessionHeader(title=(e.params.sessionId == "new" ? "새 세션" : "Code"), back=back)
                   else if e.name == "applications"
                     TitleHeader(title="지원 내역", testId="title-applications")
                   else if e.name == "my"
@@ -300,7 +300,7 @@ component PushBot
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsCode(e.name)
-                    CodeScreens(route=e.name, sessionId=e.params.sessionId, plan=codePlan.plan, open=openCode)
+                    CodeScreens(route=e.name, sessionId=e.params.sessionId, plan=codePlan.plan, open=openCode, swap=swap)
                   else if ownsMaterials(e.name)
                     MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                   else if ownsMy(e.name)
