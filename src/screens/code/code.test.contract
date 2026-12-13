@@ -15,7 +15,10 @@ test "a PRO person sees a pure empty Code tab with its add button"
   expect text "title-code" == "Code"
   expect layout "title-code" x <= 60
   expect tree has "title-code-heading"
-  expect tree has "add-code"
+  expect text "connect-code" == "연결"
+  expect text "new-code-session" == "새 세션"
+  expect layout "new-code-session" width == layout "root" width
+  expect layout "new-code-session" bottom == layout "tabs" top
   expect tree has "code-empty"
   expect tree missing "code-pro-gate"
 
@@ -46,7 +49,7 @@ test "a FREE person who taps add goes to the plan"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
-  tap "add-code"
+  tap "new-code-session"
   clock settle
   expect state nav.tab == "my"
   expect tree has "title-my-plan"
@@ -55,9 +58,50 @@ test "a PRO person who taps add opens a safe draft session"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
-  tap "add-code"
+  tap "new-code-session"
   clock settle
   expect state nav.tab == "code"
   expect tree has "title-code-session"
   expect tree has "code-session-new"
   expect layout "tabs" width == 0
+
+test "연결 opens the plugin list and install, enable, and disable post to code-api"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false}]}
+  answer source codePluginInstall with {"ok": true, "error": ""}
+  answer source codePluginDisable with {"ok": true, "error": ""}
+  answer source codePluginEnable with {"ok": true, "error": ""}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-plugins-title" == "플러그인"
+  expect text "plugin-push-app-name" == "Push App"
+  expect text "plugin-push-app-status" == "켜짐"
+  expect text "plugin-pstack-status" == "설치 안 됨"
+  expect text "plugin-pstack-install" == "설치"
+  expect text "plugin-superpowers-enable" == "켜기"
+  tap "plugin-pstack-install"
+  clock data
+  expect sent codePluginInstall times == 1
+  tap "plugin-push-app-disable"
+  clock data
+  expect sent codePluginDisable times == 1
+  tap "plugin-superpowers-enable"
+  clock data
+  expect sent codePluginEnable times == 1
+
+test "a plugin list error names the failure and a retry"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "플러그인을 불러오지 못했어요.", "items": []}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-plugins-error" == "플러그인을 불러오지 못했어요.다시 시도"
+  tap "code-plugins-retry"
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  clock data
+  expect tree has "code-plugins-empty"

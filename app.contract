@@ -3,7 +3,7 @@ use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stac
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./src/screens/materials/stack.contract"
 use DocView from "./src/features/materials/index.contract"
-use CodeScreens, ownsCode from "./src/screens/code/stack.contract"
+use CodeScreens, ownsCode, isCodeSheet from "./src/screens/code/stack.contract"
 use MyScreens, ownsMy, isMySheet, myDetent from "./src/screens/my/stack.contract"
 use PurchaseRecovery, MyBilling, MyProfile from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
@@ -59,6 +59,7 @@ routes nav
     chatPick "/bots/:botId/pick"
     chatChange "/bots/:botId/change/:qs"
   tab code "/code"
+    codePlugins "/code/plugins"
     session "/code/:sessionId"
   tab materials "/materials"
     material "/materials/:kind/:id"
@@ -231,7 +232,7 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                   if e.name == "materials" and not searching
                     MaterialsHeader()
                   else if e.name == "bots" and not searching
@@ -261,7 +262,9 @@ component PushBot
                   else if e.name == "chatChange"
                     ChangeHeader(botId=e.params.botId, step=e.params.qs, back=back)
                   else if e.name == "code"
-                    CodeHeader(plan=codePlan.plan, open=openCode)
+                    CodeHeader(open=openCode)
+                  else if e.name == "codePlugins"
+                    ModalTitleHeader(title="플러그인", titleId="code-plugins-title", closeId="code-plugins-close", back=back)
                   else if e.name == "session"
                     TitleHeader(title=(e.params.sessionId == "new" ? "새 세션" : "Code"), testId="title-code-session")
                   else if e.name == "applications"

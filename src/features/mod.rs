@@ -4,6 +4,7 @@ pub mod auth;
 pub mod billing;
 pub mod bots;
 pub mod chat;
+pub mod code;
 pub mod files;
 pub mod materials;
 pub mod my;

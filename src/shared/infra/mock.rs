@@ -99,6 +99,9 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
     if let Some(rest) = path.strip_prefix("bots/") {
         return bot_route(method, rest, query, now);
     }
+    if let Some(body) = code_plugins(method, path) {
+        return body;
+    }
     if let Some(rest) = path.strip_prefix("materials/") {
         let mut parts = rest.split('/');
         let (kind, id) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
@@ -175,6 +178,53 @@ fn bot_route(method: &str, rest: &str, query: &[(String, String)], now: f64) -> 
         ("POST", _, "stream", "cancel") => json!({ "data": { "resumable": false } }),
         _ => json!({ "data": null }),
     }
+}
+
+fn plugin_view(id: &str, name: &str, description: &str, kind: &str, installed: bool, enabled: bool) -> Value {
+    json!({
+        "id": id,
+        "name": name,
+        "description": description,
+        "version": if id == "push-app" { "1" } else { "0" },
+        "kind": kind,
+        "defaultInstalled": id == "push-app",
+        "requirements": [],
+        "installed": installed,
+        "enabled": enabled,
+        "installedVersion": if installed { Value::String("1".into()) } else { Value::Null },
+        "config": {},
+        "ready": installed && enabled
+    })
+}
+
+fn code_plugins(method: &str, path: &str) -> Option<Value> {
+    if method == "GET" && path == "code/plugins" {
+        return Some(json!({ "data": [
+            plugin_view("pstack", "pstack", "if you want to go fast, go deep first. pstack helps you write less, but higher quality code.", "skill", false, false),
+            plugin_view("superpowers", "superpowers", "Core skills library: TDD, debugging, collaboration patterns, and proven techniques", "skill", false, false),
+            plugin_view("push-app", "Push App", "Lets the agent use Push app features (postings, profile, calendar, offers) as the signed-in user.", "tools", true, true)
+        ] }));
+    }
+    let rest = path.strip_prefix("code/plugins/")?;
+    let mut parts = rest.split('/');
+    let id = parts.next().unwrap_or("");
+    let action = parts.next().unwrap_or("");
+    if method != "POST" || id.is_empty() || parts.next().is_some() {
+        return None;
+    }
+    let (installed, enabled) = match action {
+        "install" | "enable" => (true, true),
+        "disable" => (true, false),
+        "uninstall" => (false, false),
+        _ => return None,
+    };
+    let (name, description, kind) = match id {
+        "pstack" => ("pstack", "if you want to go fast, go deep first.", "skill"),
+        "superpowers" => ("superpowers", "Core skills library.", "skill"),
+        "push-app" => ("Push App", "Lets the agent use Push app features as the signed-in user.", "tools"),
+        _ => (id, "", "skill"),
+    };
+    Some(json!({ "data": plugin_view(id, name, description, kind, installed, enabled) }))
 }
 
 fn admitted() -> Value {
@@ -711,6 +761,12 @@ mod tests {
             assert!(value["data"].is_object() || value["data"].is_array(), "{path}");
         }
         assert_eq!(data("GET", "me/bot-access")["data"]["status"], "ADMITTED");
+        let plugins = data("GET", "code/plugins")["data"].as_array().cloned().unwrap_or_default();
+        assert_eq!(plugins.len(), 3);
+        assert_eq!(plugins[2]["id"], "push-app");
+        assert_eq!(plugins[2]["installed"], true);
+        assert_eq!(data("POST", "code/plugins/pstack/install")["data"]["installed"], true);
+        assert_eq!(data("POST", "code/plugins/push-app/disable")["data"]["enabled"], false);
         assert!(data("GET", "bots/toss")["data"]["posting"].is_object());
     }
 

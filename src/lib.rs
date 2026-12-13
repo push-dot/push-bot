@@ -135,6 +135,11 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatReview",
     "profileChanges",
     "undoProfileChange",
+    "codePlugins",
+    "codePluginInstall",
+    "codePluginEnable",
+    "codePluginDisable",
+    "codePluginUninstall",
 ];
 
 pub struct PushBot(Runtime, Native);
@@ -164,6 +169,8 @@ fn shape(source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
         features::my::shape(reply)
     } else if features::billing::SOURCES.contains(&source) {
         features::billing::shape(reply)
+    } else if features::code::SOURCES.contains(&source) {
+        features::code::shape(reply)
     } else if features::chat::SOURCES.contains(&source) {
         features::chat::shape(reply)
     } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
@@ -226,6 +233,7 @@ impl DataSource for PushBot {
             .or_else(|| features::bots::start(app, store, source, args))
             .or_else(|| features::my::start(app, store, source, args))
             .or_else(|| features::billing::start(app, store, source, args))
+            .or_else(|| features::code::start(source, args))
             .or_else(|| library(source, args))
             .or_else(|| features::chat::start(app, store, source, args))
         {
