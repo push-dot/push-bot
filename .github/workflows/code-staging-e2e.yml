@@ -16,6 +16,22 @@ jobs:
     environment: staging
     timeout-minutes: 90
     steps:
+      # Before checkout, install, or the web compile. An unset secret is an empty
+      # string (GitHub docs). The checkout token in a log is masked as ***; a blank
+      # DEV_AUTH_TOKEN is unset, not redacted. Run 49120488234 compiled for 14 minutes
+      # and only then exited 2 on this.
+      - name: Staging token
+        env:
+          DEV_AUTH_TOKEN: ${{ secrets.DEV_AUTH_TOKEN }}
+        run: |
+          if [ -n "${DEV_AUTH_TOKEN}" ]; then
+            echo "DEV_AUTH_TOKEN is set on the staging environment."
+            exit 0
+          fi
+          echo "DEV_AUTH_TOKEN is empty, so this job cannot sign in to staging."
+          echo "The job is bound to the push-bot environment named staging. GitHub returns an empty string when that secret is not set there."
+          echo "No install and no web build were started."
+          exit 2
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:

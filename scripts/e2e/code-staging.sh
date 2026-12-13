@@ -15,7 +15,7 @@ const baseUrl = (process.env.E2E_BASE_URL || "http://127.0.0.1:8765").replace(/\
 const token = process.env.DEV_AUTH_TOKEN || "";
 
 if (!token) {
-  console.error("DEV_AUTH_TOKEN is unset. Refusing to run.");
+  console.error("DEV_AUTH_TOKEN is unset. The workflow checks this before the web build; refusing to open a browser.");
   process.exit(2);
 }
 
@@ -102,7 +102,7 @@ await context.addInitScript(
 );
 
 const page = await context.newPage();
-page.setDefaultTimeout(20000);
+page.setDefaultTimeout(15000);
 page.on("response", async (response) => {
   const url = response.url();
   if (!url.includes("/api/v1/")) return;
@@ -136,21 +136,24 @@ page.on("response", async (response) => {
 });
 
 try {
-  await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 120000 });
-  // A cold wasm build sits on an empty document until the dev server finishes compiling.
-  // The anonymous server also waits for a click unless a kept secret matches its prefix.
+  await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 20000 });
+  // The server is already answering. Twenty seconds is enough for the first screen.
   const firstIds = ["bots-list", "title-signed-out", "title-code", "code-pro-gate", "screen-signed-out"];
   let landed = "";
-  const bootUntil = Date.now() + 600000;
+  const bootUntil = Date.now() + 20000;
   let poked = false;
   while (!landed && Date.now() < bootUntil) {
-    landed = await waitForAny(page, firstIds, 5000);
+    landed = await waitForAny(page, firstIds, 4000);
     if (!landed && !poked) {
       poked = true;
       await page.mouse.click(195, 420).catch(() => {});
     }
   }
   await shot(page, "e2e-01-open.png");
+  if (!landed) {
+    step("1-entry", false, "no first screen within 20s (bots-list, title-signed-out, title-code, code-pro-gate)");
+    throw new Error("stop: first screen timed out");
+  }
 
   const signedOut = await visible(page, "title-signed-out");
   const onBots = await visible(page, "bots-list");
@@ -180,7 +183,7 @@ try {
     await page.waitForTimeout(600);
   }
 
-  const codeReady = await waitForAny(page, ["title-code", "code-pro-gate", "code-empty", "new-code-session"], 30000);
+  const codeReady = await waitForAny(page, ["title-code", "code-pro-gate", "code-empty", "new-code-session"], 15000);
   await shot(page, "e2e-03-code.png");
   if (!codeReady) {
     step("1-to-code", false, "tapping through did not show the Code screen");
@@ -224,24 +227,29 @@ try {
     await shot(page, "e2e-05-composed.png");
     await page.getByTestId("composer-send").click();
     const samples = [];
-    for (let i = 0; i < 12; i++) {
+    const streamUntil = Date.now() + 8000;
+    let earlyShot = false;
+    while (Date.now() < streamUntil) {
       await page.waitForTimeout(400);
       const bubble = await page.locator("body").innerText();
       samples.push(bubble.length);
-      if (i === 1) await shot(page, "e2e-06-stream-early.png");
-      if (i === 6) await shot(page, "e2e-07-stream-mid.png");
+      if (!earlyShot && samples.length === 2) {
+        earlyShot = true;
+        await shot(page, "e2e-06-stream-early.png");
+      }
     }
     await shot(page, "e2e-08-stream-settled.png");
     const grew = samples.some((n, i) => i > 0 && n > samples[i - 1] + 2);
     const jumps = samples.filter((n, i) => i > 0 && n > samples[i - 1]).length;
-    step("3-send", grew && jumps >= 2, `text length samples ${samples.join(",")}`);
+    const incremental = grew && jumps >= 2;
+    step("3-send", incremental, incremental ? `text grew within 8s (${samples.join(",")})` : `text did not grow within 8s (${samples.join(",")})`);
 
     await page.getByTestId("composer").fill("1부터 80까지 한 줄에 하나씩 적어 줘");
     await page.getByTestId("composer-send").click();
-    await page.waitForTimeout(700);
+    const stopSeen = await waitForAny(page, ["composer-stop"], 15000);
     await shot(page, "e2e-09-before-cancel.png");
     const before = (await page.locator("body").innerText()).length;
-    if (await visible(page, "composer-stop")) {
+    if (stopSeen) {
       await page.getByTestId("composer-stop").click();
       await page.waitForTimeout(500);
       const mid = (await page.locator("body").innerText()).length;
@@ -252,7 +260,7 @@ try {
       step("4-cancel", stopped, `lengths before=${before} mid=${mid} after=${after}`);
     } else {
       await shot(page, "e2e-10-no-stop.png");
-      step("4-cancel", false, "no 중지 control while a reply was expected");
+      step("4-cancel", false, "composer-stop did not appear within 15s");
     }
   }
 
@@ -277,9 +285,9 @@ try {
     step("5-connect", false, "could not return to the Code home to open 연결");
   } else {
     await page.getByTestId("connect-code").click();
-    const plugins = await waitForAny(page, ["code-plugins-list", "code-plugins-empty", "code-plugins-error", "code-plugins-loading"], 30000);
+    const plugins = await waitForAny(page, ["code-plugins-list", "code-plugins-empty", "code-plugins-error", "code-plugins-loading"], 15000);
     if (plugins === "code-plugins-loading") {
-      await waitForAny(page, ["code-plugins-list", "code-plugins-empty", "code-plugins-error"], 30000);
+      await waitForAny(page, ["code-plugins-list", "code-plugins-empty", "code-plugins-error"], 15000);
     }
     await shot(page, "e2e-12-connect-modal.png");
     if (await visible(page, "code-plugins-error")) {
