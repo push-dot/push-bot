@@ -5,7 +5,7 @@ use std::process::{Command, ExitCode};
 
 use crate::bun;
 use crate::lock::with_lock;
-use crate::rustup::{real_rustup_env, Env};
+use crate::rustup::{setup_child_env, Env};
 
 const READY: &str = ".push-bot-ready";
 
@@ -57,7 +57,7 @@ impl Cache {
 
 fn run(command: &str, args: &[&str], cwd: &Path, extra: &[(&str, &str)]) -> Result<(), String> {
     println!("$ {command} {}", args.join(" "));
-    let mut env: Env = real_rustup_env()?;
+    let mut env: Env = setup_child_env();
     env.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
     let status = Command::new(command)
         .args(args)
@@ -171,6 +171,7 @@ fn build(cache: &Cache, commit: &str, setup: bool) -> Result<PathBuf, String> {
     let _ = fs::remove_dir_all(&dir);
     fs::rename(&staging, &dir).map_err(|e| e.to_string())?;
     if setup {
+        run(&bun::path(), &["install"], &dir, &[])?;
         run(
             &bun::path(),
             &["scripts/exact.mjs", "setup", "--platform", "web"],
