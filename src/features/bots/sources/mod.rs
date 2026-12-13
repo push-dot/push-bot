@@ -26,7 +26,7 @@ use crate::features::bots::{palette_of, Palette};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{self, list};
 use crate::shared::api::contract::{BotColor, BotKind};
-use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::infra::constants::NOTICE_SECRET;
 use crate::shared::infra::secret::kept;
 use crate::shared::utils::links::posting_links;
@@ -146,6 +146,7 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
         Ok(_) if shown => return Err(malformed_failure(200)),
         Ok(_) => return Ok(bots_failed(true)),
         Err(failure) if shown => return Err(failure),
+        Err(failure) if is_aborted(&failure) => return Ok(bots_failed(false)),
         Err(failure) => return rethrown(failure).map(bots_failed),
     };
     if app.auth.sessions.sign_in() == asked {

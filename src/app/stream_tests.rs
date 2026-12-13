@@ -1,10 +1,11 @@
-use exact_runner::{Answer, DataError, InFlight, Message, Outcome, Request, Store, Target, Value};
+use exact_runner::{Answer, DataError, FailureKind, InFlight, Message, Outcome, Request, Store, Target, Value};
 use serde_json::json;
 
 use super::flow::{Flow, Got, Need, Next, Reply};
 use super::runtime::{Runtime, Start};
 use super::world::{signed_in, World, BASE, NOW};
 use crate::app::App;
+use crate::shared::infra::http::{Method, Options};
 use crate::shared::testing::reply;
 
 struct Echo {
@@ -267,6 +268,64 @@ fn a_reply_without_a_fetch_never_ends_a_stream() {
         answered(runtime.parse(target, Some(fetch), &mut store, message("still open"), shape)),
         "still open"
     );
+}
+
+struct List;
+
+impl Flow for List {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        match got {
+            Got::Start => Next::Need(Need::Token(false)),
+            Got::Access(_) => Next::Need(Need::Api(Method::Get, "bots".into(), Options::default())),
+            Got::Api(Ok(response)) => Next::Done(text(&format!("listed {}", response.status))),
+            Got::Api(Err(failure)) => Next::Done(text(&format!("failed {}", failure.code))),
+            other => Next::Done(text(&format!("{other:?}"))),
+        }
+    }
+}
+
+fn later_fetch(answer: Result<Answer, DataError>) -> u64 {
+    match answer {
+        Ok(Answer::Later(r)) => r.fetch.expect("a fetch"),
+        other => panic!("not a fetch: {other:?}"),
+    }
+}
+
+#[test]
+fn on_the_web_host_a_late_aborted_reply_for_a_let_go_call_does_not_refuse_its_parse() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app).on_the_web_host();
+    let target = Target::Resource(0);
+    let first = later_fetch(runtime.start(
+        target.clone(),
+        &mut store,
+        "bots",
+        Start::Flow(Box::new(List)),
+        shape,
+    ));
+    runtime.forgotten(&[], |_| false);
+    assert_eq!(
+        runtime.parse(
+            target.clone(),
+            Some(first),
+            &mut store,
+            Outcome::Failed {
+                kind: FailureKind::Aborted,
+                message: "the fetch was aborted".into(),
+            },
+            shape,
+        ),
+        Ok(None)
+    );
+    let second = later_fetch(runtime.start(
+        target,
+        &mut store,
+        "bots",
+        Start::Flow(Box::new(List)),
+        shape,
+    ));
+    assert_ne!(first, second);
 }
 
 #[test]

@@ -40,6 +40,22 @@ pub struct ApiFailure {
     pub details: Option<Map<String, Value>>,
 }
 
+pub const ABORTED: &str = "ABORTED";
+
+pub fn aborted_failure() -> ApiFailure {
+    ApiFailure {
+        kind: ErrorKind::Network,
+        status: 0,
+        code: ABORTED.into(),
+        message: String::new(),
+        details: None,
+    }
+}
+
+pub fn is_aborted(failure: &ApiFailure) -> bool {
+    failure.code == ABORTED
+}
+
 pub fn kind_of_status(status: u16) -> ErrorKind {
     match status {
         0 => ErrorKind::Network,
@@ -125,6 +141,13 @@ mod tests {
                 details: json!({ "revision": 3 }).as_object().cloned(),
             }
         );
+    }
+
+    #[test]
+    fn an_aborted_failure_is_treated_as_cancelled_not_offline() {
+        assert_eq!(aborted_failure().code, ABORTED);
+        assert!(is_aborted(&aborted_failure()));
+        assert!(!is_aborted(&network_failure("offline")));
     }
 
     #[test]

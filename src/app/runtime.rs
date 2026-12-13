@@ -1,4 +1,4 @@
-use exact_runner::{Answer, DataError, Dispatch, HostWork, InFlight, Outcome, Request, Store, Target, Value};
+use exact_runner::{Answer, DataError, Dispatch, FailureKind, HostWork, InFlight, Outcome, Request, Store, Target, Value};
 
 use super::flow::{Flow, Reply};
 use super::task::{Task, Want};
@@ -160,6 +160,15 @@ impl Runtime {
                 .flatten()
         });
         let Some(running) = found.map(|at| &mut self.running[at]) else {
+            if matches!(
+                outcome,
+                Outcome::Failed {
+                    kind: FailureKind::Aborted,
+                    ..
+                }
+            ) {
+                return Ok(None);
+            }
             return Err(DataError::Unavailable("no call in flight".into()));
         };
         let id = running.task.id();
