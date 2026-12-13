@@ -80,7 +80,18 @@ async function shot(page, name) {
   return file;
 }
 
+async function treeHas(page, testId) {
+  const tree = await exactAgent(page, { op: "tree" });
+  if (tree?.error) return false;
+  return (tree.nodes ?? []).some((n) => n.props?.testId === testId && !n.hidden && !n.inactive);
+}
+
 async function visible(page, testId) {
+  try {
+    if (typeof globalThis.exact?.agentSettled === "function" && (await treeHas(page, testId))) return true;
+  } catch {
+    // Fall back to the DOM when the agent tree is not ready yet.
+  }
   const loc = page.getByTestId(testId);
   return (await loc.count()) > 0 && (await loc.first().isVisible().catch(() => false));
 }
@@ -107,6 +118,51 @@ async function waitForAny(page, testIds, timeout) {
   return "";
 }
 
+async function exactAgent(page, request) {
+  return page.evaluate(async (req) => {
+    if (typeof globalThis.exact?.agentSettled !== "function") {
+      return { error: "exact.agentSettled is not on this page (open the web dev loop, not a static export)" };
+    }
+    return globalThis.exact.agentSettled(req);
+  }, request);
+}
+
+async function ensureAgent(page) {
+  await page.waitForFunction(
+    () => typeof globalThis.exact?.agentSettled === "function" && typeof globalThis.exact?.hold === "function",
+    null,
+    { timeout: 120000 },
+  );
+}
+
+async function viewId(page, testId) {
+  const tree = await exactAgent(page, { op: "tree" });
+  if (tree?.error) throw new Error(`tree: ${tree.error}`);
+  const nodes = tree.nodes ?? [];
+  const matches = nodes.filter((n) => n.props?.testId === testId && !n.hidden && !n.inactive);
+  const node = matches[0] ?? nodes.find((n) => n.props?.testId === testId);
+  if (!node?.id) throw new Error(`testId ${testId} is not in the wasm tree`);
+  return node.id;
+}
+
+async function exactTap(page, target) {
+  await ensureAgent(page);
+  const id = await viewId(page, target);
+  const loc = page.locator(`[data-agent-view="${id}"], [data-testid="${target}"]`).first();
+  await loc.scrollIntoViewIfNeeded().catch(() => {});
+  // `exact.hold` paints a press but does not run Contract `press=` actions; a real click does.
+  await loc.click({ timeout: 15000 });
+  await exactAgent(page, { op: "clock", settle: true });
+}
+
+async function exactType(page, target, text) {
+  await ensureAgent(page);
+  const id = await viewId(page, target);
+  const reply = await exactAgent(page, { op: "type", id, text });
+  if (reply?.error) throw new Error(`type ${target}: ${reply.error}`);
+  await exactAgent(page, { op: "clock", settle: true });
+}
+
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
@@ -120,6 +176,11 @@ await context.addInitScript(
   ({ key, json }) => {
     try {
       localStorage.setItem(key, json);
+      // The dev web bundle calls this before store readers install (agent-web storedScript).
+      globalThis.__exactSeedStored = (_statePrefix, secretPrefix) => {
+        delete globalThis.__exactSeedStored;
+        localStorage.setItem(`${secretPrefix}session`, json);
+      };
     } catch {
       // A throw here leaves the start screen up; the report records that.
     }
@@ -162,14 +223,16 @@ page.on("response", async (response) => {
 });
 
 try {
-  await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 20000 });
-  // The server is already answering. Twenty seconds is enough for the first screen.
-  const firstIds = ["bots-list", "title-signed-out", "title-code", "code-pro-gate", "screen-signed-out"];
+  // ?agent=1 turns on Exact agent mode so globalThis.exact.agentSettled exists (clock.js).
+  await page.goto(`${baseUrl}/?agent=1`, { waitUntil: "domcontentloaded", timeout: 20000 });
+  // The baked first pixel can show the signed-out gate before the dev loop reloads with
+  // the seeded session. Do not treat title-signed-out as "landed" or the run fails in ~1s.
+  const admittedIds = ["bots-list", "title-code", "code-pro-gate", "code-empty", "new-code-session"];
   let landed = "";
-  const bootUntil = Date.now() + 20000;
+  const bootUntil = Date.now() + 120000;
   let poked = false;
   while (!landed && Date.now() < bootUntil) {
-    landed = await waitForAny(page, firstIds, 4000);
+    landed = await waitForAny(page, admittedIds, 3000);
     if (!landed && !poked) {
       poked = true;
       await page.mouse.click(195, 420).catch(() => {});
@@ -177,13 +240,24 @@ try {
   }
   await shot(page, "e2e-01-open.png");
   if (!landed) {
-    step("1-entry", false, "no first screen within 20s (bots-list, title-signed-out, title-code, code-pro-gate)");
+    const signedOutStill = await visible(page, "title-signed-out");
+    step(
+      "1-entry",
+      false,
+      signedOutStill
+        ? "still on the sign-in gate after 120s (seeded session never admitted; check DEV_AUTH_TOKEN and localStorage key)"
+        : "no admitted screen within 120s (bots-list, title-code, code-pro-gate, code-empty, new-code-session)",
+    );
     throw new Error("stop: first screen timed out");
   }
 
   const signedOut = await visible(page, "title-signed-out");
   const onBots = await visible(page, "bots-list");
-  const onCode = (await visible(page, "title-code")) || (await visible(page, "code-pro-gate"));
+  const onCode =
+    (await visible(page, "title-code")) ||
+    (await visible(page, "code-pro-gate")) ||
+    (await visible(page, "code-empty")) ||
+    (await visible(page, "new-code-session"));
   if (signedOut || (!onBots && !onCode)) {
     const secretMeta = await page.locator('meta[name="exact-state"]').getAttribute("data-secret").catch(() => "");
     notes.push(`signed-out or unknown first screen (landed=${landed || "none"}, secret-prefix=${secretMeta || "none"}, seeded-key=${sessionKey})`);
@@ -205,13 +279,31 @@ try {
       step("1-to-code", false, "the Code tab is not visible from the Bot home");
       throw new Error("stop: no code tab");
     }
-    await tabCode.click();
-    await page.waitForTimeout(600);
+    await exactTap(page, "tab-code");
   }
 
-  const codeReady = await waitForAny(page, ["title-code", "code-pro-gate", "code-empty", "new-code-session"], 15000);
+  const codeScreenIds = [
+    "title-code",
+    "connect-code",
+    "code-pro-gate",
+    "code-empty",
+    "new-code-session",
+    "code-sessions",
+    "code-sessions-loading",
+    "code-sessions-error",
+  ];
+  const codeReady = await waitForAny(page, codeScreenIds, 45000);
   await shot(page, "e2e-03-code.png");
   if (!codeReady) {
+    try {
+      const tree = await exactAgent(page, { op: "tree" });
+      const codeIds = (tree.nodes ?? [])
+        .map((n) => n.props?.testId)
+        .filter((id) => typeof id === "string" && (id.includes("code") || id === "connect-code" || id === "title-code"));
+      notes.push(`code-related testIds in the wasm tree: ${codeIds.join(", ") || "none"}`);
+    } catch {
+      notes.push("could not read the wasm tree after failing to reach Code");
+    }
     step("1-to-code", false, "tapping through did not show the Code screen");
     throw new Error("stop: code screen missing");
   }
@@ -231,12 +323,12 @@ try {
     step("2-new-session", false, "the 새 세션 button is not on the Code home");
     throw new Error("stop: no new session button");
   }
-  await page.getByTestId("new-code-session").click();
-  await page.waitForTimeout(800);
+  await exactTap(page, "new-code-session");
+  const opened = await waitForAny(page, ["title-code-session", "code-session-new", "composer", "code-session-loading"], 15000);
   await shot(page, "e2e-04-new-session.png");
   const sessionNote = await textOf(page, "code-session-note");
   const sessionTitle = await textOf(page, "title-code-session");
-  if (sessionTitle || sessionNote || (await visible(page, "code-session-new"))) {
+  if (opened && (sessionTitle || sessionNote || (await visible(page, "code-session-new")) || (await visible(page, "composer")))) {
     step("2-new-session", true, `opened 새 세션 (${sessionTitle || "untitled"}: ${sessionNote || "no note"})`);
   } else {
     step("2-new-session", false, "tapping 새 세션 did not open a session screen");
@@ -249,9 +341,9 @@ try {
     step("3-send", false, `no message field on the session screen (${sessionNote || "empty"}; inputs=${anyField})`);
     step("4-cancel", false, "there is no stream to cancel; the session screen has no composer");
   } else {
-    await page.getByTestId("composer").fill("한 줄로만 답해 줘: 안녕");
+    await exactType(page, "composer", "한 줄로만 답해 줘: 안녕");
     await shot(page, "e2e-05-composed.png");
-    await page.getByTestId("composer-send").click();
+    await exactTap(page, "composer-send");
     const samples = [];
     const streamUntil = Date.now() + 8000;
     let earlyShot = false;
@@ -270,13 +362,13 @@ try {
     const incremental = grew && jumps >= 2;
     step("3-send", incremental, incremental ? `text grew within 8s (${samples.join(",")})` : `text did not grow within 8s (${samples.join(",")})`);
 
-    await page.getByTestId("composer").fill("1부터 80까지 한 줄에 하나씩 적어 줘");
-    await page.getByTestId("composer-send").click();
+    await exactType(page, "composer", "1부터 80까지 한 줄에 하나씩 적어 줘");
+    await exactTap(page, "composer-send");
     const stopSeen = await waitForAny(page, ["composer-stop"], 15000);
     await shot(page, "e2e-09-before-cancel.png");
     const before = (await page.locator("body").innerText()).length;
     if (stopSeen) {
-      await page.getByTestId("composer-stop").click();
+      await exactTap(page, "composer-stop");
       await page.waitForTimeout(500);
       const mid = (await page.locator("body").innerText()).length;
       await page.waitForTimeout(1500);
@@ -294,10 +386,10 @@ try {
   if (!(await visible(page, "connect-code"))) {
     const back = page.locator('[aria-label="뒤로"], [aria-label="닫기"], #close').first();
     if (await back.isVisible().catch(() => false)) {
-      await back.click();
+      await back.click().catch(async () => exactTap(page, "code-session-back"));
       notes.push("left the session with the visible back/close control");
     } else if (await visible(page, "tab-code")) {
-      await page.getByTestId("tab-code").click();
+      await exactTap(page, "tab-code");
       notes.push("left the session with the Code tab");
     } else {
       await page.goBack().catch(() => {});
@@ -310,7 +402,7 @@ try {
   if (!(await visible(page, "connect-code"))) {
     step("5-connect", false, "could not return to the Code home to open 연결");
   } else {
-    await page.getByTestId("connect-code").click();
+    await exactTap(page, "connect-code");
     const plugins = await waitForAny(page, ["code-plugins-list", "code-plugins-empty", "code-plugins-error", "code-plugins-loading"], 15000);
     if (plugins === "code-plugins-loading") {
       await waitForAny(page, ["code-plugins-list", "code-plugins-empty", "code-plugins-error"], 15000);
@@ -334,7 +426,7 @@ try {
       if (!installId) {
         step("5-install", false, "every plugin is already installed; nothing to install");
       } else {
-        await page.getByTestId(installId).click();
+        await exactTap(page, installId);
         await page.waitForTimeout(1200);
         await shot(page, "e2e-13-installed.png");
         const writeError = await textOf(page, "code-plugins-write-error");
@@ -344,7 +436,7 @@ try {
       if (!enableId) {
         step("5-enable", false, "no 켜기 button after install");
       } else {
-        await page.getByTestId(enableId).click();
+        await exactTap(page, enableId);
         await page.waitForTimeout(1200);
         await shot(page, "e2e-14-enabled.png");
         const writeError = await textOf(page, "code-plugins-write-error");
@@ -354,7 +446,7 @@ try {
       if (!disableId) {
         step("5-disable", false, "no 끄기 button");
       } else {
-        await page.getByTestId(disableId).click();
+        await exactTap(page, disableId);
         await page.waitForTimeout(1200);
         await shot(page, "e2e-15-disabled.png");
         const writeError = await textOf(page, "code-plugins-write-error");
@@ -383,6 +475,6 @@ try {
   await browser.close();
 }
 
-const failed = steps.some((item) => !item.pass);
+const failed = steps.some((item) => !item.pass) || notes.some((line) => line.startsWith("stopped:"));
 process.exit(failed ? 1 : 0);
 JS
