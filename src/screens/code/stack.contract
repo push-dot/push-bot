@@ -1,6 +1,7 @@
-use CodeHome, CodeSession from "../../features/code/index.contract"
+use CodeHome, CodeSession, CodePlugins from "../../features/code/index.contract"
 
-fn ownsCode(route: string): bool = ["code", "session"].includes(route)
+fn ownsCode(route: string): bool = ["code", "codePlugins", "session"].includes(route)
+fn isCodeSheet(route: string): bool = route == "codePlugins"
 
 component CodeScreens
   props
@@ -12,5 +13,7 @@ component CodeScreens
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
         CodeSession(sessionId=sessionId)
+      else if route == "codePlugins"
+        CodePlugins()
       else
         CodeHome(plan=plan, open=open)

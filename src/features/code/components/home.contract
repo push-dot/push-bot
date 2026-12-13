@@ -1,6 +1,8 @@
 use b2 from "../../../theme/tokens.contract"
 use ProGate from "../../billing/index.contract"
 
+fn newSessionPath(plan: string): string = plan == "FREE" ? path("plan") : path("session", "new")
+
 component CodeHome
   props
     plan: string
@@ -11,6 +13,8 @@ component CodeHome
         ProGate(title="Code는 Pro 전용이에요", body="업그레이드하면 쓸 수 있어요", actionLabel="Pro로 업그레이드", testId="code-pro-gate", act=open(path("plan")))
       else
         column flex=1 testId="code-empty"
+      button press=open(newSessionPath(plan)) appearance="none" width="100%" min-height=52 flex-shrink=0 display="flex" align-items="center" justify-content="center" border-radius=0 background-color="push.ac" testId="new-code-session" aria-label="새 세션"
+        text "새 세션" color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700
 
 component CodeSession
   props
