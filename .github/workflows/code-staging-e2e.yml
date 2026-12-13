@@ -30,30 +30,34 @@ jobs:
             ~/.cargo
           key: exact-web-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
       - run: bun run setup --frozen-lockfile
+      - name: Chromium
+        run: bun .exact/checkout/node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Web server
         run: |
           set -euo pipefail
-          bun exact.mjs web --port 8765 > web.log 2>&1 &
+          # A pty so bun flushes its log. Readiness is the port answering, not a log line.
+          script -qef -c "bun exact.mjs web --port 8765" web.log &
           echo $! > web.pid
-          for _ in $(seq 1 60); do
-            if grep -q "127.0.0.1:8765" web.log; then
+          for _ in $(seq 1 300); do
+            if curl -sf -o /dev/null --max-time 2 http://127.0.0.1:8765/; then
               exit 0
             fi
             if ! kill -0 "$(cat web.pid)" 2>/dev/null; then
               echo "web server exited"
+              tail -n 80 web.log || true
               exit 1
             fi
             sleep 2
           done
-          echo "web server did not print its URL"
-          tail -n 40 web.log || true
+          echo "web server did not answer on 8765"
+          tail -n 80 web.log || true
           exit 1
       - name: Drive the Code UI
         env:
           DEV_AUTH_TOKEN: ${{ secrets.DEV_AUTH_TOKEN }}
           E2E_BASE_URL: http://127.0.0.1:8765
           E2E_OUT: e2e-out
-        run: bun scripts/e2e/code-staging.mjs
+        run: sh scripts/e2e/code-staging.sh
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
