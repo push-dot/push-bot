@@ -14,9 +14,9 @@ use crate::app::flow::{PhoneReply, Reply};
 use crate::app::runtime::Start;
 use crate::app::App;
 use crate::features::auth::api::Refresher;
-use crate::features::auth::{Access, Provider};
+use crate::features::auth::{session_lost, Access, Provider};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
 
 pub const SOURCES: [&str; 10] = [
@@ -125,7 +125,11 @@ fn or_failed<T>(result: Result<T, ApiFailure>) -> Result<T, DataError> {
 
 pub fn shape(reply: Reply) -> Result<Value, DataError> {
     match reply {
-        Reply::Access(access) => or_failed(access).map(access_shape),
+        Reply::Access(access) => match access {
+            Ok(value) => Ok(access_shape(value)),
+            Err(failure) if failure.kind == ErrorKind::Unauthorized => Ok(access_shape(session_lost())),
+            Err(failure) => Err(failed(&failure.message)),
+        },
         Reply::Phone(phone) => Ok(phone_shape(phone)),
         Reply::Agreed { ok, message } => Ok(shapes::AgreeReply { ok, message }.to_value()),
         Reply::SignedOut => Ok(done()),

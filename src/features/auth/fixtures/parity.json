@@ -390,6 +390,89 @@
     }
   },
   {
+    "name": "access-refresh-rejected",
+    "secrets": {
+      "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "status": 401,
+        "authorization": "Bearer a",
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "expired",
+            "details": null
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "status": 401,
+        "authorization": "Bearer a",
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "expired",
+            "details": null
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/auth/refresh",
+        "status": 401,
+        "authorization": null,
+        "body": {
+          "error": {
+            "code": "INVALID_GRANT",
+            "message": "invalid refresh token",
+            "details": null
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "access",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/me/consents",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "GET",
+        "path": "/me/bot-access",
+        "authorization": "Bearer a",
+        "body": null
+      },
+      {
+        "method": "POST",
+        "path": "/auth/refresh",
+        "authorization": null,
+        "body": {
+          "refreshToken": "r"
+        }
+      }
+    ],
+    "answers": [
+      {
+        "kind": "signedOut",
+        "step": "",
+        "inviteFailed": false
+      }
+    ],
+    "secretsAfter": {}
+  },
+  {
     "name": "access-server-down",
     "secrets": {
       "session": "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":1600000}"

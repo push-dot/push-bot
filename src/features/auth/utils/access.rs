@@ -51,6 +51,14 @@ pub const fn needs_phone() -> Access {
     }
 }
 
+pub const fn session_lost() -> Access {
+    Access {
+        kind: AccessKind::SignedOut,
+        step: Step::None,
+        invite_failed: false,
+    }
+}
+
 pub const fn needs_consent() -> Access {
     Access {
         kind: AccessKind::SignedOut,

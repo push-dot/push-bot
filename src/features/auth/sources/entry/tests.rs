@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::app::world::{signed_in, Lane, World, BASE};
-use crate::features::auth::Step;
+use crate::features::auth::{session_lost, Step};
 use crate::shared::testing::{header, reply};
 
 fn terms() -> Value {
@@ -218,6 +218,26 @@ fn a_network_or_rate_limited_redeem_keeps_the_invite_and_fails_the_read() {
         assert!(read_access(&mut world).is_err());
         assert_eq!(world.store.get("invite"), Some("ABCD1234"));
     }
+}
+
+#[test]
+fn a_refused_refresh_clears_the_session_reads_signed_out_and_sends_no_unauthenticated_bot_access() {
+    let mut world = World::new(
+        &signed_in(),
+        router(vec![
+            ("GET /me/consents", error(401, "UNAUTHORIZED")),
+            ("GET /me/bot-access", error(401, "UNAUTHORIZED")),
+            ("POST /auth/refresh", error_with(401, "INVALID_GRANT", "invalid refresh token", Value::Null)),
+        ]),
+    );
+    let access = read_access(&mut world).unwrap();
+    assert_eq!((access.kind, access.step.as_str()), (AccessKind::SignedOut, ""));
+    assert_eq!(world.store.get("session"), None);
+    assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access", "POST /auth/refresh"]);
+    assert!(!world
+        .calls
+        .iter()
+        .any(|c| { c.path.ends_with("/me/bot-access") && !c.headers.iter().any(|(name, _)| name == "Authorization") }));
 }
 
 #[test]
@@ -672,7 +692,7 @@ fn a_read_that_owned_a_refresh_and_was_let_go_frees_it_so_later_reads_do_not_wai
     world.settle();
     world.abandon(owner);
     world.settle();
-    assert_eq!(access_of_reply(world.done.remove(&joined).unwrap()).unwrap_err().kind.as_str(), "unauthorized");
+    assert_eq!(access_of_reply(world.done.remove(&joined).unwrap()).unwrap(), session_lost());
     let later = world.spawn(AccessFlow::default());
     world.settle();
     assert_eq!(world.paths().iter().filter(|p| *p == "POST /auth/refresh").count(), 2);

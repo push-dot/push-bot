@@ -8,11 +8,11 @@ use crate::app::App;
 use crate::features::auth::api::*;
 use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
 use crate::features::auth::needs_terms;
-use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, Access, AccessKind};
+use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, session_lost, Access, AccessKind};
 use crate::features::auth::{link_destination, link_path, Destination};
 use crate::features::auth::{map_phone_auth_error, phone_failure_line, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 use crate::shared::infra::constants::INVITE_SECRET;
 use crate::shared::infra::secret::{kept, Sessions};
@@ -88,6 +88,10 @@ impl Default for AccessFlow {
     fn default() -> AccessFlow {
         AccessFlow(AccessStep::Start)
     }
+}
+
+fn signed_out_on_unauthorized(failure: &ApiFailure) -> Option<Next> {
+    (failure.kind == ErrorKind::Unauthorized).then(|| Next::Done(Reply::Access(Ok(session_lost()))))
 }
 
 fn finish(auth: &mut Auth, now: f64, access: Access) -> Next {
@@ -168,7 +172,12 @@ impl Flow for AccessFlow {
             let mut answers = entry_answers(got).into_iter();
             let consents = match answers.next() {
                 Some(Ok(value)) => value.unwrap_or_default(),
-                Some(Err(failure)) => return Next::Done(Reply::Access(Err(failure))),
+                Some(Err(failure)) => {
+                    if let Some(next) = signed_out_on_unauthorized(&failure) {
+                        return next;
+                    }
+                    return Next::Done(Reply::Access(Err(failure)));
+                }
                 None => Value::Null,
             };
             if needs_terms(&consents, LEGAL_VERSION) {
@@ -176,7 +185,12 @@ impl Flow for AccessFlow {
             }
             let access = match answers.next() {
                 Some(Ok(value)) => value.unwrap_or_default(),
-                Some(Err(failure)) => return Next::Done(Reply::Access(Err(failure))),
+                Some(Err(failure)) => {
+                    if let Some(next) = signed_out_on_unauthorized(&failure) {
+                        return next;
+                    }
+                    return Next::Done(Reply::Access(Err(failure)));
+                }
                 None => Value::Null,
             };
             return self.at_access(auth, store, now, &access);

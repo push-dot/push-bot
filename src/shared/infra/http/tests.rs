@@ -2,6 +2,7 @@ use exact_runner::{Outcome, Request, Response};
 use serde_json::{json, Value};
 
 use super::*;
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::testing::{body_of, header, offline, reply};
 
 const BASE: &str = "https://api.test/api/v1";
@@ -107,6 +108,29 @@ fn a_401_asks_for_a_refresh_once_and_retries_with_the_new_token() {
     assert_eq!(data(&result.unwrap()), Ok(Some(json!("ok"))));
     let auth: Vec<_> = sent.iter().map(|r| header(r, "Authorization").map(str::to_string)).collect();
     assert_eq!(auth, [Some(bearer("old")), Some(bearer("new"))]);
+}
+
+#[test]
+fn an_authenticated_retry_aborts_instead_of_sending_without_a_bearer_after_the_session_is_gone() {
+    let mut exchange = Exchange::new(Method::Get, "me/bot-access", Options::default(), keys());
+    exchange.send(BASE, Some("old"));
+    assert!(matches!(exchange.landed(expired()), Step::Refresh(_)));
+    assert!(matches!(
+        exchange.refreshed(BASE, false, None),
+        Step::Done(Err(ApiFailure {
+            kind: crate::shared::api::errors::ErrorKind::Unauthorized,
+            ..
+        }))
+    ));
+    let step = exchange.refreshed(BASE, false, None);
+    assert!(matches!(
+        step,
+        Step::Done(Err(ApiFailure {
+            kind: crate::shared::api::errors::ErrorKind::Unauthorized,
+            ..
+        }))
+    ));
+    assert!(!matches!(step, Step::Send(_)));
 }
 
 #[test]
