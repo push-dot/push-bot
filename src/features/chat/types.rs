@@ -94,6 +94,15 @@ pub enum Frame {
         document_id: Option<String>,
         download_url: String,
     },
+    CodeSession {
+        session_id: String,
+        title: String,
+        status: String,
+        repo_owner: String,
+        repo_name: String,
+        repo_ref: String,
+        created_at: String,
+    },
     Notice {
         text: String,
     },
@@ -119,6 +128,7 @@ impl Frame {
             Frame::A2ui { .. } => "a2ui",
             Frame::Think { .. } => "think",
             Frame::File { .. } => "file",
+            Frame::CodeSession { .. } => "codeSession",
             Frame::Notice { .. } => "notice",
             Frame::Cancelled { .. } => "cancelled",
             Frame::Done { .. } => "done",
@@ -169,6 +179,16 @@ pub enum ChatItem {
         name: String,
         url: String,
     },
+    CodeSession {
+        id: String,
+        session_id: String,
+        title: String,
+        status: String,
+        repo_owner: String,
+        repo_name: String,
+        repo_ref: String,
+        created_at: String,
+    },
     Notice {
         id: String,
         notice: RunNotice,
@@ -204,6 +224,7 @@ impl ChatItem {
             | ChatItem::Surface { id, .. }
             | ChatItem::Think { id, .. }
             | ChatItem::File { id, .. }
+            | ChatItem::CodeSession { id, .. }
             | ChatItem::Notice { id, .. }
             | ChatItem::Worked { id, .. }
             | ChatItem::Error { id, .. } => id,
@@ -219,6 +240,7 @@ impl ChatItem {
             ChatItem::Surface { .. } => "surface",
             ChatItem::Think { .. } => "think",
             ChatItem::File { .. } => "file",
+            ChatItem::CodeSession { .. } => "codeSession",
             ChatItem::Notice { .. } => "notice",
             ChatItem::Worked { .. } => "worked",
             ChatItem::Error { .. } => "error",

@@ -9,10 +9,12 @@ component CodeScreens
     sessionId: string
     plan: string
     open: action
+    openPlanScreen: action
+    swap: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
-        CodeSession(sessionId=sessionId)
+        CodeSession(sessionId=sessionId, swap=swap, openPlan=openPlanScreen)
       else if route == "codePlugins"
         CodePlugins()
       else

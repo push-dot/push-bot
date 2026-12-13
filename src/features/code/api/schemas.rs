@@ -32,3 +32,84 @@ pub fn plugin(v: &Json) -> Option<PluginWire> {
 pub fn plugins(body: &Json) -> Vec<PluginWire> {
     body.as_array().map(|items| items.iter().filter_map(plugin).collect()).unwrap_or_default()
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionWire {
+    pub id: String,
+    pub title: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MessageWire {
+    pub id: String,
+    pub role: String,
+    pub body: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EventWire {
+    pub seq: f64,
+    pub kind: String,
+    pub text: String,
+}
+
+pub fn session(v: &Json) -> Option<SessionWire> {
+    let id = text(v, "id");
+    if id.is_empty() {
+        return None;
+    }
+    Some(SessionWire {
+        id,
+        title: text(v, "title"),
+        status: text(v, "status"),
+    })
+}
+
+pub fn sessions(body: &Json) -> Vec<SessionWire> {
+    body.as_array().map(|items| items.iter().filter_map(session).collect()).unwrap_or_default()
+}
+
+pub fn message(v: &Json) -> Option<MessageWire> {
+    let id = text(v, "id");
+    if id.is_empty() {
+        return None;
+    }
+    Some(MessageWire {
+        id,
+        role: text(v, "role"),
+        body: text(v, "body"),
+    })
+}
+
+pub fn messages(body: &Json) -> Vec<MessageWire> {
+    body.get("messages")
+        .and_then(Json::as_array)
+        .map(|items| items.iter().filter_map(message).collect())
+        .unwrap_or_default()
+}
+
+pub fn events(body: &Json) -> Vec<EventWire> {
+    body.get("events")
+        .and_then(Json::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|v| {
+                    let seq = v.get("seq").and_then(Json::as_f64)?;
+                    let kind = text(v, "kind");
+                    if kind.is_empty() {
+                        return None;
+                    }
+                    let text = v
+                        .get("payload")
+                        .and_then(|p| p.get("text"))
+                        .and_then(Json::as_str)
+                        .unwrap_or_default()
+                        .to_string();
+                    Some(EventWire { seq, kind, text })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}

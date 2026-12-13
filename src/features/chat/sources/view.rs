@@ -10,6 +10,7 @@ fn row_kind(kind: RowKind) -> &'static str {
         RowKind::ReadOff => "readOff",
         RowKind::Surface => "surface",
         RowKind::File => "file",
+        RowKind::CodeSession => "codeSession",
         RowKind::Queued => "queued",
     }
 }
@@ -91,6 +92,9 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         card: r.card.into_iter().map(|c| card::view(&c)).collect(),
         undo: r.undo,
         label: r.label,
+        session_id: r.session_id,
+        code_status: r.code_status,
+        repo_label: r.repo_label,
     }
 }
 

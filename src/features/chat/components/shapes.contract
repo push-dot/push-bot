@@ -38,6 +38,9 @@ shape ChatRow
   card: A2uiView[]
   undo: string
   label: string
+  sessionId: string
+  codeStatus: string
+  repoLabel: string
 
 shape ChatView
   rows: ChatRow[]

@@ -1,0 +1,110 @@
+use b1, c1 from "../../../theme/tokens.contract"
+
+shape CodeLine
+  id: string
+  role: string
+  body: string
+
+shape CodeSessionView
+  loaded: bool
+  id: string
+  title: string
+  status: string
+  error: string
+  running: bool
+  note: string
+  lines: CodeLine[]
+  live: string
+  seq: number
+  version: number
+  link: string
+  delayMs: number
+  planGate: bool
+
+fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
+
+component CodeSession
+  props
+    sessionId: string
+    swap: action
+    openPlan: action
+  state draft = ""
+  state step = 0
+  state waitedFor = -1
+  state waitStart = 0
+  state firedFor = -1
+  resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
+  mutation sent as shape CodeSessionView then afterSend
+  mutation stopped as shape CodeSessionView then afterStop
+  derive view = newer(newer(thread, sent), stopped)
+  derive canSend = draft.trim() != "" and view.loaded and not view.running and not pending(sent)
+  task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
+    after(1, resume)
+  task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
+    every(100, waitTick)
+  task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and not view.running key=view.id
+    after(1, goCreated)
+  action goPlan
+    openPlan()
+  task planGate when view.planGate key=sessionId
+    after(1, goPlan)
+  action waitTick
+    let start = waitedFor == view.version ? waitStart : performanceNow() - 100
+    if firedFor != view.version and performanceNow() - start >= view.delayMs
+      step = step + 1
+      firedFor = view.version
+    waitStart = start
+    waitedFor = view.version
+  action resume
+    step = step + 1
+  action goCreated
+    swap(path("session", view.id))
+  action edit(value: string)
+    draft = value
+  action send
+    if canSend
+      send sent = codeSend(sessionId, draft.trim())
+      draft = ""
+  action afterSend
+    match sent
+      case some(v)
+        if v.link == "send"
+          step = step + 1
+      case none
+        step = step
+  action stop
+    if view.running and not pending(stopped)
+      send stopped = codeStop(sessionId)
+  action afterStop
+    match stopped
+      case some(v)
+        if v.error == ""
+          step = step + 1
+      case none
+        step = step
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
+      if sessionId != "new" and not view.loaded
+        column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
+          progress aria-label="세션을 불러오는 중이에요"
+      else
+        scroll flex=1 min-height=0 testId="code-transcript"
+          column display="flex" flex-direction="column" gap=12 padding="16px 16px 8px"
+            for line in view.lines key=line.id
+              row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
+                text line.body class=b1 white-space="pre-wrap" overflow-wrap="break-word" max-width="85%" padding="10px 14px" border-radius=18 background-color=(line.role == "user" ? "push.ac" : "push.fill") color=(line.role == "user" ? "push.onFill" : "push.t1") testId=`code-line-${line.id}`
+            if view.live != ""
+              row display="flex" justify-content="flex-start"
+                text view.live class=b1 white-space="pre-wrap" overflow-wrap="break-word" max-width="85%" padding="10px 14px" border-radius=18 background-color="push.fill" color="push.t1" testId="code-live"
+            if view.note != ""
+              text view.note class=c1 color="push.t3" testId="code-status"
+            if view.error != ""
+              text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
+        row display="flex" align-items="flex-end" gap=8 padding="8px 12px 12px" flex-shrink=0
+          textarea id="composer" value=draft input=edit placeholder="메시지를 입력해 주세요" aria-label="메시지" rows=1 disabled=view.running flex=1 min-width=0 max-height=120 padding="12px 14px" border-radius=20 border="none" background-color="push.fill" color="push.t1" font-size="1rem" line-height="1.5rem" testId="composer"
+          if view.running
+            button press=stop disabled=pending(stopped) appearance="none" min-height=44 padding="0 14px" border-radius=22 background-color="push.fill" testId="composer-stop" aria-label="중지"
+              text "중지" class=c1 font-weight=700 color="push.t1"
+          else
+            button press=send disabled=not canSend appearance="none" min-height=44 padding="0 14px" border-radius=22 background-color="push.ac" opacity=(canSend ? 1 : 0.45) testId="composer-send" aria-label="보내기"
+              text "보내기" class=c1 font-weight=700 color="push.onFill"

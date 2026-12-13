@@ -16,7 +16,7 @@ use DocViewHeader from "./src/screens/materials/doc_header.contract"
 use SavedFile from "./src/features/files/index.contract"
 use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
-use CodeHeader from "./src/screens/code/header.contract"
+use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
 use tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
@@ -105,6 +105,7 @@ component PushBot
   resource access = access() as shape Access
   resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty()
   resource codePlan = meBilling("", "", "", "") when access.kind == "admitted" and top(nav).name == "code" as shape MyBilling else empty()
+  resource chatPlan = meBilling("", "", "", "") when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty()
   resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
   resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
   state docShareError = ""
@@ -221,6 +222,10 @@ component PushBot
     nav = select(nav, "my")
   action openCode(url: string)
     nav = open(nav, url)
+  action openCodeSession(sessionId: string)
+    nav = open(select(nav, "code"), path("session", sessionId))
+  action openPlanScreen
+    nav = open(select(nav, "my"), path("plan"))
   action openInTab(url: string)
     nav = open(back(nav), url)
   view
@@ -266,7 +271,7 @@ component PushBot
                   else if e.name == "codePlugins"
                     ModalTitleHeader(title="플러그인", titleId="code-plugins-title", closeId="code-plugins-close", back=back)
                   else if e.name == "session"
-                    TitleHeader(title=(e.params.sessionId == "new" ? "새 세션" : "Code"), testId="title-code-session")
+                    CodeSessionHeader(title=(e.params.sessionId == "new" ? "새 세션" : "Code"), back=back)
                   else if e.name == "applications"
                     TitleHeader(title="지원 내역", testId="title-applications")
                   else if e.name == "my"
@@ -296,11 +301,11 @@ component PushBot
                   else if e.name == "terms" and e.params.section == "marketingConsent"
                     TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
                   if ownsChat(e.name)
-                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding)
+                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding)
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsCode(e.name)
-                    CodeScreens(route=e.name, sessionId=e.params.sessionId, plan=codePlan.plan, open=openCode)
+                    CodeScreens(route=e.name, sessionId=e.params.sessionId, plan=codePlan.plan, open=openCode, openPlanScreen=openPlanScreen, swap=swap)
                   else if ownsMaterials(e.name)
                     MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                   else if ownsMy(e.name)

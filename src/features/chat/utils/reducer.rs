@@ -287,6 +287,27 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
             };
             with_items(s, upsert(&s.items, item), at)
         }
+        Frame::CodeSession {
+            session_id,
+            title,
+            status,
+            repo_owner,
+            repo_name,
+            repo_ref,
+            created_at,
+        } => {
+            let item = ChatItem::CodeSession {
+                id: format!("code-session-{session_id}"),
+                session_id: session_id.clone(),
+                title: title.clone(),
+                status: status.clone(),
+                repo_owner: repo_owner.clone(),
+                repo_name: repo_name.clone(),
+                repo_ref: repo_ref.clone(),
+                created_at: created_at.clone(),
+            };
+            with_items(s, upsert(&s.items, item), at)
+        }
         Frame::Notice { text } if !text.is_empty() => {
             let mut items = s.items.clone();
             items.push(ChatItem::Notice {

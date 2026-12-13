@@ -14,7 +14,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 탭 | 라우트 | 내용 |
 |---|---|---|
 | 채팅 | `/` | 채팅 홈, 회사 Bot, 새 Bot, 대화 |
-| Code | `/code` | Code 홈. FREE는 Pro 게이트, PRO/ULTRA는 세션이 없을 때 빈 화면. 헤더 `연결`은 플러그인 모달, 탭 바 바로 위의 `새 세션`은 초안 세션(FREE는 플랜) |
+| Code | `/code` | Code 홈. FREE는 Pro 게이트, PRO/ULTRA는 세션 목록(없으면 빈 화면). 헤더 `연결`은 플러그인 모달, 탭 바 바로 위의 `새 세션`은 세션 화면(FREE는 플랜) |
 | 보관함 | `/materials` | 링크·서류·북마크, Bot에 보내기 |
 | 마이 | `/my` | 계정, 사용량, 구독, 내 프로필, 알림, 테마, 약관, 초대, 탈퇴. 프로필 목록·공개·지원 내역은 내 프로필 화면. 기억 화면은 남아 있고 홈 진입은 없어요 |
 
@@ -57,9 +57,9 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 
 | 화면 | 라우트 | 상태 | 비고 |
 |---|---|---|---|
-| Code 홈 | `/code` | 완료 | PRO/ULTRA는 세션이 없을 때 순수 빈 화면, FREE는 Pro 게이트와 `/my/plan` 이동. 헤더 오른쪽 `연결`은 플러그인 모달. 탭 바 바로 위 100% 너비 `새 세션`은 FREE면 플랜으로, PRO/ULTRA면 초안 세션으로 가요 |
+| Code 홈 | `/code` | 완료 | PRO/ULTRA는 세션 목록, 없으면 빈 화면. FREE는 Pro 게이트와 `/my/plan` 이동. 헤더 오른쪽 `연결`은 플러그인 모달. `새 세션`은 채팅 검색 막대와 같은 자리·높이(좌우 16, 높이 44, 탭 바 위 안전 영역 + 8)이고 FREE면 플랜으로, PRO/ULTRA면 세션 화면으로 가요 |
 | 플러그인 | `/code/plugins` | 완료 | `GET /api/v1/code/plugins`. 설치·켜기·끄기·제거는 각 `POST /api/v1/code/plugins/:id/{install,enable,disable,uninstall}` |
-| Code 세션 | `/code/:sessionId` | 준비 | 세션 목록·생성 API는 아직 화면에 연결하지 않아요. 새 세션은 준비 안내만 열어요 |
+| Code 세션 | `/code/:sessionId` | 진행 | 메시지 목록, 컴포저, 스트림, 끊기면 `stream/active`로 이어받기, 중지. `POST /api/v1/code/sessions`로 만들고 `POST .../messages/stream`으로 보내요 |
 
 ### 자료함
 
@@ -128,12 +128,12 @@ open PR에만 있어요. develop에는 아직 없어요.
 
 | PR | 내용 |
 |---|---|
-| — | 지금은 열린 화면 PR이 없어요 |
+| — | Code 세션 스트림(#212), Bot 채팅 Code 카드(이 브랜치) |
 
 ## 미구현
 
 - 공고 상세 화면이 없어요. 알림 링크의 `posting`은 Bot 홈으로 열어요.
-- Code 세션 목록·메시지(`/api/v1/code/sessions`)는 아직 화면에 연결하지 않아요. 새 세션은 준비 안내만 열어요. 플러그인 목록과 설치·켜기·끄기·제거는 연결돼 있어요.
+- Bot 채팅 답변의 Code 세션 카드는 스트림·트랜스크립트의 `codeSession` 이벤트로 그려요. 탭하면 Code 탭의 `/code/:sessionId`로 가요. FREE는 플랜 화면으로 보내요.
 - 지원 URL `https://push.devcyjoon.tech/support`가 404예요. fo-web에 페이지가 필요해요.
 - 일부 파일 형식은 문서 미리보기를 지원하지 않아요. 화면에 "미리보기는 곧 볼 수 있어요"를 보여 줘요.
 

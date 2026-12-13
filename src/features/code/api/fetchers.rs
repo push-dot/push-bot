@@ -12,6 +12,38 @@ pub fn get_plugins() -> Fetch {
     Fetch::new(Method::Get, "code/plugins")
 }
 
+pub fn sessions_path() -> &'static str {
+    "code/sessions"
+}
+
+pub fn get_sessions() -> Fetch {
+    Fetch::new(Method::Get, sessions_path())
+}
+
+pub fn session_path(id: &str) -> String {
+    format!("code/sessions/{}", encode_uri_component(id))
+}
+
+pub fn message_stream_path(id: &str) -> String {
+    format!("{}/messages/stream", session_path(id))
+}
+
+pub fn active_stream_path(id: &str) -> String {
+    format!("{}/stream/active", session_path(id))
+}
+
+pub fn seq_text(after: f64) -> String {
+    if after.fract() == 0.0 && after >= 0.0 && after < 9_007_199_254_740_992.0 {
+        format!("{}", after as u64)
+    } else {
+        format!("{after}")
+    }
+}
+
+pub fn cancel_path(id: &str) -> String {
+    format!("{}/stream/cancel", session_path(id))
+}
+
 pub fn post_plugin_action(id: &str, action: &str) -> Fetch {
     Fetch::new(Method::Post, plugin_action_path(id, action)).body(json!({}))
 }

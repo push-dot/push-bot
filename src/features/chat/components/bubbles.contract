@@ -211,6 +211,29 @@ component ProfileUndo
         button press=undo(changeId) disabled=busy aria-label="되돌리기" testId=`undo-${changeId}` padding="10px 10px 10px 0" margin="-10px 0"
           text "되돌리기" class=b2 font-weight=600 color="push.acText"
 
+fn codeCardTitle(title: string): string = title != "" ? title : "Code"
+fn codeStatusLine(status: string, label: string): string = (status == "failed" or status == "archived") ? label : ""
+
+component CodeSessionCard
+  props
+    row: ChatRow
+    live: bool
+    open: action
+  view
+    button press=open(row.sessionId) appearance="none" width="100%" display="flex" align-items="stretch" animation=rowMotion(live) testId="code-session-card" aria-label=`${codeCardTitle(row.text)} Code 세션 열기`
+      row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" flex=1 min-width=0 testId=`code-session-card-${row.sessionId}`
+        column width=40 height=40 flex-shrink=0 align-items="center" justify-content="center" background-color="push.acSoft" border-radius=12
+          image "symbol:sf/chevron.left.forwardslash.chevron.right" color="push.acText" font-size="1.125rem" aria-hidden=true
+        column flex=1 min-width=0 gap=2 align-items="flex-start"
+          text codeCardTitle(row.text) class=b2 font-weight=700 testId=`code-session-card-${row.sessionId}-title`
+          if codeStatusLine(row.codeStatus, row.label) != ""
+            text codeStatusLine(row.codeStatus, row.label) class=c1 color="push.red" testId=`code-session-card-${row.sessionId}-status`
+          else if row.repoLabel != ""
+            text row.repoLabel class=c1 color="push.t3" testId=`code-session-card-${row.sessionId}-repo`
+          else if row.label != ""
+            text row.label class=c1 color="push.t3" testId=`code-session-card-${row.sessionId}-hint`
+        image "symbol:sf/chevron.right" color="push.t3" font-size="1rem" aria-hidden=true testId="code-session-card-open"
+
 component FileCard
   props
     row: ChatRow

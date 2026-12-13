@@ -2,7 +2,7 @@ use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Sta
 use h3, b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use QuickChips from "./quick.contract"
-use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, SurfaceRow from "./bubbles.contract"
+use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
@@ -67,6 +67,7 @@ component ChatRowView
     undo: action
     attach: action
     open: action
+    openCode: action
     live: bool
   state fresh = live
   view
@@ -78,6 +79,8 @@ component ChatRowView
       SurfaceRow(row=r, live=fresh, answered=answered, edit=edit, local=local)
     else if r.kind == "file"
       FileCard(row=r, live=fresh, save=save, busy=saving)
+    else if r.kind == "codeSession"
+      CodeSessionCard(row=r, live=fresh, open=openCode)
     else if r.kind == "queued"
       QueuedBubble(row=r, live=fresh)
     else if r.kind == "readOff"
@@ -91,6 +94,9 @@ component ChatScreen
     at: string
     back: action
     open: action
+    openCodeSession: action
+    openPlanScreen: action
+    plan: string
     active: bool
     botSent: action
     onFind: action
@@ -257,6 +263,11 @@ component ChatScreen
     send answeredCard = chatAnswer(botId, surfaceId, optionId, optionIds)
   action editCard(surfaceId: string, edits: A2uiEdit[])
     send editedCard = chatCardEdit(botId, surfaceId, edits)
+  action openCodeCard(sessionId: string)
+    if plan == "FREE"
+      openPlanScreen()
+    else
+      openCodeSession(sessionId)
   action onCardEffect(e: A2uiEffect)
     if e.type == "send"
       send sent = chatSend(botId, e.text)
@@ -462,7 +473,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 16) padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=18
-                ChatRowView(r=r, xl=xl, answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))
+                ChatRowView(r=r, xl=xl, answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4
               row pointer-events="auto" display="flex" backgroundMaterial="glass" border-radius=999
