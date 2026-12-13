@@ -163,6 +163,26 @@ async function exactType(page, target, text) {
   await exactAgent(page, { op: "clock", settle: true });
 }
 
+async function fillField(page, testId, text) {
+  const loc = page.getByTestId(testId);
+  await loc.fill(text);
+  await exactAgent(page, { op: "clock", settle: true });
+}
+
+async function tapWhenEnabled(page, testId) {
+  const loc = page.getByTestId(testId);
+  await loc.waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(
+    (id) => {
+      const el = document.querySelector(`[data-testid="${id}"]`);
+      return el && !el.hasAttribute("disabled") && el.getAttribute("data-disabledstyled") !== "true";
+    },
+    testId,
+    { timeout: 15000 },
+  );
+  await exactTap(page, testId);
+}
+
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
@@ -341,9 +361,9 @@ try {
     step("3-send", false, `no message field on the session screen (${sessionNote || "empty"}; inputs=${anyField})`);
     step("4-cancel", false, "there is no stream to cancel; the session screen has no composer");
   } else {
-    await exactType(page, "composer", "한 줄로만 답해 줘: 안녕");
+    await fillField(page, "composer", "한 줄로만 답해 줘: 안녕");
     await shot(page, "e2e-05-composed.png");
-    await exactTap(page, "composer-send");
+    await tapWhenEnabled(page, "composer-send");
     const samples = [];
     const streamUntil = Date.now() + 8000;
     let earlyShot = false;
@@ -362,8 +382,8 @@ try {
     const incremental = grew && jumps >= 2;
     step("3-send", incremental, incremental ? `text grew within 8s (${samples.join(",")})` : `text did not grow within 8s (${samples.join(",")})`);
 
-    await exactType(page, "composer", "1부터 80까지 한 줄에 하나씩 적어 줘");
-    await exactTap(page, "composer-send");
+    await fillField(page, "composer", "1부터 80까지 한 줄에 하나씩 적어 줘");
+    await tapWhenEnabled(page, "composer-send");
     const stopSeen = await waitForAny(page, ["composer-stop"], 15000);
     await shot(page, "e2e-09-before-cancel.png");
     const before = (await page.locator("body").innerText()).length;
