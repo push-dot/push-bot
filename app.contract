@@ -269,7 +269,7 @@ component PushBot
                   else if e.name == "my"
                     MyHeader(open=follow)
                   else if e.name == "profileSection"
-                    TitleHeader(title=(e.params.section == "view" ? "기본 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
+                    TitleHeader(title=(e.params.section == "home" ? "내 프로필" : e.params.section == "view" ? "기본 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "home" ? "title-my-profile-home" : e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
                   else if e.name == "plan"
                     TitleHeader(title="플랜", testId="title-my-plan")
                   else if e.name == "usage"
