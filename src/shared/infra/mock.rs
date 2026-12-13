@@ -102,6 +102,11 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
     if let Some(body) = code_plugins(method, path) {
         return body;
     }
+    if method == "GET" {
+        if let Some(id) = path.strip_prefix("documents/").filter(|id| !id.is_empty() && !id.contains('/')) {
+            return json!({ "data": document_head(id, now) });
+        }
+    }
     if let Some(rest) = path.strip_prefix("materials/") {
         let mut parts = rest.split('/');
         let (kind, id) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
@@ -587,6 +592,36 @@ fn sources(now: f64) -> Value {
     })
 }
 
+fn document_application(id: &str) -> Value {
+    match id {
+        "doc-resume" => json!("app-toss"),
+        "doc-intro" => json!("app-carrot"),
+        _ => Value::Null,
+    }
+}
+
+fn document_head(id: &str, now: f64) -> Value {
+    let title = match id {
+        "doc-resume" => "이력서 v3",
+        "doc-intro" => "경력 소개",
+        "doc-hub" => "허브 프로필",
+        _ => "자료",
+    };
+    let mut head = json!({
+        "id": id,
+        "revision": 1,
+        "status": "ACTIVE",
+        "title": title,
+        "kind": "RESUME",
+        "applicationId": document_application(id),
+        "updatedAt": iso_string(now - 1.0 * DAY)
+    });
+    if id == "doc-intro" {
+        head["applicationIds"] = json!(["app-carrot", "app-musinsa"]);
+    }
+    head
+}
+
 fn documents(now: f64) -> Value {
     json!({
         "id": "doc-hub",
@@ -640,6 +675,7 @@ fn material(kind: &str, id: &str, title: &str, now: f64) -> Value {
             "title": title,
             "docKind": "resume",
             "origin": "AI",
+            "applicationId": document_application(id),
             "createdBy": { "id": "push", "kind": "push", "displayName": "Push Bot" },
             "updatedAt": iso_string(now - 1.0 * DAY)
         }),

@@ -1,16 +1,12 @@
 use serde_json::{json, Value as Json};
 
-use crate::app::flow::{api, Next};
-use crate::app::steps::Fetch;
-use crate::shared::infra::http::Method;
+use crate::app::flow::{api, Got, Need, Next};
+use crate::app::steps::{Fetch, Fetched};
+use crate::shared::infra::http::{data, Method, Options};
 use crate::shared::utils::text::encode_uri_component;
 
 pub fn get_profile() -> Fetch {
     Fetch::new(Method::Get, "me/profile")
-}
-
-pub fn get_doc_materials() -> Fetch {
-    Fetch::new(Method::Get, "materials").query("tab", "doc")
 }
 
 pub fn get_settings() -> Fetch {
@@ -87,4 +83,49 @@ pub fn get_bot_access() -> Next {
 
 pub fn get_invites() -> Next {
     api(Method::Get, "me/bot-access/invites", None)
+}
+
+pub fn read_all(got: Got) -> Vec<Fetched> {
+    match got {
+        Got::All(answers) => answers.into_iter().map(|answer| answer.and_then(|response| data(&response))).collect(),
+        _ => vec![],
+    }
+}
+
+pub fn profile_list_gather() -> Next {
+    Next::Need(Need::All(vec![
+        (Method::Get, "me/profile".into(), Options::default()),
+        (
+            Method::Get,
+            "materials".into(),
+            Options {
+                query: vec![("tab".into(), "doc".into())],
+                ..Options::default()
+            },
+        ),
+        (
+            Method::Get,
+            "applications".into(),
+            Options {
+                query: vec![("limit".into(), "50".into())],
+                ..Options::default()
+            },
+        ),
+    ]))
+}
+
+pub fn profile_documents(ids: &[String]) -> Next {
+    Next::Need(Need::All(
+        ids.iter()
+            .map(|id| (Method::Get, format!("documents/{}", encode_uri_component(id)), Options::default()))
+            .collect(),
+    ))
+}
+
+pub fn profile_applications(ids: &[String]) -> Next {
+    Next::Need(Need::All(
+        ids.iter()
+            .map(|id| (Method::Get, format!("applications/{}", encode_uri_component(id)), Options::default()))
+            .collect(),
+    ))
 }
