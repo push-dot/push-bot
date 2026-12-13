@@ -1,5 +1,7 @@
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use ProGate from "../../billing/index.contract"
+use searchDock, searchDockBottom from "../../../shared/components/search_dock.contract"
+use searchFieldBox from "../../../shared/components/search_field.contract"
 
 shape CodeSessionRow
   id: string
@@ -41,13 +43,6 @@ component CodeHome
               button press=open(path("session", s.id)) appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" testId=`code-session-row-${s.id}`
                 text (s.title != "" ? s.title : "Code") class=b1 font-weight=700 testId=`code-session-row-${s.id}-title`
                 text sessionStatus(s.status) class=c1 color="push.t3" testId=`code-session-row-${s.id}-status`
-      button press=open(newSessionPath(plan)) appearance="none" width="100%" min-height=52 flex-shrink=0 display="flex" align-items="center" justify-content="center" border-radius=0 background-color="push.ac" testId="new-code-session" aria-label="새 세션"
-        text "새 세션" color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700
-
-component CodeSession
-  props
-    sessionId: string
-  view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      column flex=1 align-items="center" justify-content="center" padding="0 40px" display="flex" flex-direction="column" testId=`code-session-${sessionId}`
-        text "Code 세션은 준비 중이에요." class=b2 color="push.t3" text-align="center" testId="code-session-note"
+      row class=searchDock bottom=searchDockBottom(0)
+        button class=searchFieldBox press=open(newSessionPath(plan)) appearance="none" display="flex" align-items="center" justify-content="center" background-color="push.ac" testId="new-code-session" aria-label="새 세션"
+          text "새 세션" color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700

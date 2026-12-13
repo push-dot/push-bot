@@ -1,5 +1,14 @@
 use SearchField from "./search_field.contract"
 
+style searchDock
+  position="absolute"
+  left=16
+  right=16
+  z-index=5
+  align-items="center"
+
+fn searchDockBottom(keyboard: number): string = keyboard > 0 ? "10px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)"
+
 shape DockViewport
   keyboardHeight: number
 
@@ -41,5 +50,5 @@ component SearchDock
     lostFocus: action
   resource media = exactViewport() as shape DockViewport else empty()
   view
-    row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "10px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") z-index=5 align-items="center" gap=8
+    row class=searchDock bottom=searchDockBottom(media.keyboardHeight) gap=8
       SearchRow(value=value, input=input, focus=focus, lostFocus=lostFocus, open=open, placeholder=placeholder, label=label, testId=testId, clear=clear, cancel=cancel)

@@ -9,6 +9,7 @@ answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달�
 
 test "a PRO person sees a pure empty Code tab with its add button"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock data
   tap "tab-code"
   clock data
   expect state nav.tab == "code"
@@ -18,8 +19,10 @@ test "a PRO person sees a pure empty Code tab with its add button"
   expect tree has "title-code-heading"
   expect text "connect-code" == "연결"
   expect text "new-code-session" == "새 세션"
-  expect layout "new-code-session" width == layout "root" width
-  expect layout "new-code-session" bottom == layout "tabs" top
+  expect layout "new-code-session" x == layout "home-search-field" x
+  expect layout "new-code-session" width == layout "home-search-field" width
+  expect layout "new-code-session" height == layout "home-search-field" height
+  expect layout "new-code-session" bottom == layout "home-search-field" bottom
   expect tree has "code-empty"
   expect tree missing "code-pro-gate"
 
