@@ -40,7 +40,7 @@ component CodeHome
         scroll flex=1 min-height=0 testId="code-sessions"
           column display="flex" flex-direction="column" padding="8px 16px 24px"
             for s in sessions.items key=s.id
-              button press=open(path("session", s.id)) appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" testId=`code-session-row-${s.id}`
+              button press=open(path("session", s.id)) appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" -exact-press-scale=0.97 testId=`code-session-row-${s.id}`
                 text (s.title != "" ? s.title : "Code") class=b1 font-weight=700 testId=`code-session-row-${s.id}-title`
                 text sessionStatus(s.status) class=c1 color="push.t3" testId=`code-session-row-${s.id}-status`
       row class=searchDock bottom=searchDockBottom(0)

@@ -23,6 +23,7 @@ shape SignInReply
 
 shape Window
   height: number
+  prefersReducedMotion: bool
 
 fn digitsOf(text: string): string = text.split("").filter(c => "0123456789".includes(c)).join("")
 fn nationalOf(text: string): string = digitsOf(text).slice(0, 11)
@@ -305,7 +306,7 @@ component SignedOutScreen
         scroll flex=1 min-height=0
           column display="flex" flex-direction="column" align-items="center" margin-top=(compact ? 48 : 132) padding="0 28px" gap=20 testId="signed-out-hero"
             column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
-              BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=true, delay=0)
+              BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=(not window.prefersReducedMotion), delay=0)
             text "AI 에이전트와 함께하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size="min(1.5rem, 34px)" letter-spacing=-0.72 line-height="min(2.0625rem, 44px)" text-align="center" white-space="pre-line" testId="title-signed-out"
         column padding="14px 20px 24px" gap=12 testId="sign-in-actions"
           ProviderButton(label="Google로 시작하기", bg="push.fill", fg="push.t1", disabled=pending(signed), press=signIn("google"), testId="start-google")

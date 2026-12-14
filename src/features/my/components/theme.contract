@@ -22,7 +22,7 @@ component MyThemeScreen
     theme: string
     pickTheme: action
   view
-    MyPage(toast="")
+    MyPage(toast="", dismiss=pickTheme(theme))
       MyGroup()
         ThemeRow(label="시스템", value="system", theme=theme, first=true, pickTheme=pickTheme)
         ThemeRow(label="라이트", value="light", theme=theme, first=false, pickTheme=pickTheme)

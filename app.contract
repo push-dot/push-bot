@@ -92,6 +92,7 @@ component PushBot
   state codeNotify = false persist
   state productUpdates = false persist
   action pickTheme(v: string)
+    startViewTransition()
     theme = v
     setScheme(v)
   action setCodeNotify(on: bool)
@@ -329,12 +330,12 @@ component PushBot
       else
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
       row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
-        button role="tab" aria-controls="panel-bots" aria-label="채팅" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
+        button role="tab" aria-controls="panel-bots" aria-label="채팅" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
           image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
-        button role="tab" aria-controls="panel-code" aria-label="Code" aria-selected=(nav.tab == "code") press=pick("code") testId="tab-code" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "code" ? "push.acText" : "push.t1")
+        button role="tab" aria-controls="panel-code" aria-label="Code" aria-selected=(nav.tab == "code") press=pick("code") testId="tab-code" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "code" ? "push.acText" : "push.t1")
           image "assets/icons/tabs/code.png" selected-image="assets/icons/tabs/code-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "code" ? "push.acText" : "push.t1") testId="tab-code-icon"
-        button role="tab" aria-controls="panel-materials" aria-label="보관함" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
+        button role="tab" aria-controls="panel-materials" aria-label="보관함" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
           image "assets/icons/tabs/materials.png" selected-image="assets/icons/tabs/materials-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
-        button role="tab" aria-controls="panel-my" aria-label="마이" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
+        button role="tab" aria-controls="panel-my" aria-label="마이" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
           image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
       A2uiTestHarness()

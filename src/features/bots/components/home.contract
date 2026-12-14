@@ -47,7 +47,7 @@ component HomeRowBody
     live: bool
     index: number
   view
-    Mascot(size=52, state=row.mascot, body=row.body, foldDark=row.foldDark, foldLight=row.foldLight, unread=row.unreadDot, move=live, delay=(index * 160), eyes="auto")
+    Mascot(size=52, state=row.mascot, body=row.body, foldDark=row.foldDark, foldLight=row.foldLight, unread=row.unreadDot, move=false, delay=0, eyes="auto")
     column flex=1 min-width=0 gap=3
       row align-items="center" gap=7
         column flex=1 min-width=0 font-size=16 line-height="22px" font-weight=700 max-height=22 overflow="hidden"
@@ -78,10 +78,10 @@ component HomeRow
     preventDefault()
   view
     if menu
-      button press=open(row.id) pointerdown=aim(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 0" min-height=76 box-sizing="border-box" text-align="left" testId=testId
+      button press=open(row.id) pointerdown=aim(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 0" min-height=76 box-sizing="border-box" text-align="left" testId=testId
         HomeRowBody(row=row, line=line, query=query, live=live, index=index)
     else
-      button press=open(row.id) pointerdown=keepFocus aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
+      button press=open(row.id) pointerdown=keepFocus -exact-press-scale=0.97 aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
         HomeRowBody(row=row, line=line, query=query, live=live, index=index)
 
 component MessageRow
@@ -96,7 +96,7 @@ component MessageRow
     preventDefault()
   view
     button press=open(message.botId) pointerdown=keepFocus aria-label=message.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
-      Mascot(size=52, state=(message.done ? "done" : "idle"), body=message.body, foldDark=message.foldDark, foldLight=message.foldLight, unread=false, move=live, delay=(index * 160), eyes="auto")
+      Mascot(size=52, state=(message.done ? "done" : "idle"), body=message.body, foldDark=message.foldDark, foldLight=message.foldLight, unread=false, move=false, delay=0, eyes="auto")
       column flex=1 min-width=0 gap=3
         row align-items="center" gap=7
           column flex=1 min-width=0 font-size=16 line-height="22px" font-weight=700 max-height=22 overflow="hidden"
@@ -189,8 +189,7 @@ component ChatHome
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toastSeq
-    after(2500, hideToast)
+    toastSeq = toastSeq + 1
   action commit
     q = text.trim()
   action type(v: string)
@@ -265,7 +264,7 @@ component ChatHome
                   image "symbol:close" font-size=14 color="push.t3"
             if data.hasPush
               column width="100%" box-sizing="border-box" padding="0 20px"
-                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 12px 14px" testId="bot-hero"
+                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 12px 14px" testId="bot-hero"
                   Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
                   row align-items="center" gap=6 margin-top=10
                     text "Push Bot" font-size=17 line-height="24px" font-weight=700
@@ -275,7 +274,7 @@ component ChatHome
               column width="100%" box-sizing="border-box" padding="0 20px"
                 HomeRow(row=r, line=r.line, query="", index=i, live=(move and i < 8), menu=true, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
       if toast != ""
-        Toast(message=toast)
+        Toast(message=toast, dismiss=hideToast, seq=toastSeq)
       if media.keyboardHeight == 0
         column position="absolute" left=0 right=0 bottom=0 height=200 z-index=3 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, transparent, rgba(0,0,0,0.7) 45%, rgba(0,0,0,0.92))" aria-hidden=true
       SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder="Bot 이름이나 대화 내용으로 검색", label="Bot 검색", testId="home-search", clear=clearSearch, cancel=closeSearch)

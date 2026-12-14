@@ -42,8 +42,6 @@ component MyAccountScreen
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toast
-    after(2500, hideToast)
   action askLogout
     showModal(`logout-${scope}`)
   action logout
@@ -51,7 +49,7 @@ component MyAccountScreen
   action afterLogout
     sessionChanged()
   view
-    MyPage(toast=toast)
+    MyPage(toast=toast, dismiss=hideToast)
       if failed(settings) or failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="account-failed"

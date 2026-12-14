@@ -52,8 +52,7 @@ component BotProfile
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toastSeq
-    after(2500, hideToast)
+    toastSeq = toastSeq + 1
   action askDelete
     showModal(`profile-delete-${id}`)
   action confirmDelete
@@ -146,7 +145,7 @@ component BotProfile
         button commandfor=`profile-delete-${id}` command="close"
           text "취소"
       if toast != ""
-        Toast(message=toast)
+        Toast(message=toast, dismiss=hideToast, seq=toastSeq)
 
 component BotCompanies
   resource data = bots() as shape BotsData else empty()
