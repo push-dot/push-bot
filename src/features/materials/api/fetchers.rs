@@ -127,8 +127,8 @@ pub fn get_application(id: &str) -> Fetch {
     Fetch::new(Method::Get, format!("applications/{}", enc(id)))
 }
 
-pub fn get_profile_draft(id: &str) -> Fetch {
-    Fetch::new(Method::Get, format!("sources/{}/profile-draft", enc(id)))
+pub fn get_source_head(id: &str) -> Fetch {
+    Fetch::new(Method::Get, format!("sources/{}", enc(id)))
 }
 
 pub fn get_file_material(id: &str) -> Fetch {

@@ -379,3 +379,55 @@ fn a_quick_sheet_read_by_the_account_that_signed_out_never_replaces_the_next_acc
     let started: crate::shapes::DoneShapes = super::session_tests::ask(&mut w, "chatQuickStart", &args);
     assert!(started.ok, "the next account's sheet still starts from its own postings");
 }
+
+fn code_turn() -> Json {
+    let mut t = turn("c1", "코드로 만들어 줘", "열었어요", 2.0);
+    t["events"] = json!([
+        { "type": "codeSession", "sessionId": "cs1", "title": "포트폴리오 사이트", "status": "active", "createdAt": "x", "seq": 1, "at": "x" },
+        { "type": "token", "text": "열었어요", "seq": 2, "at": "x" }
+    ]);
+    t
+}
+
+fn code_status_of(w: &mut World) -> (String, String) {
+    let v = answered_view(w);
+    let row = v.rows.iter().find(|r| r.kind == "codeSession").expect("a code card");
+    (row.code_status.clone(), row.label.clone())
+}
+
+fn answered_view(w: &mut World) -> crate::shapes::ChatView {
+    let id = thread(w, "b1", 0.0);
+    answered(w, id)
+}
+
+#[test]
+fn a_code_card_shows_the_sessions_current_status_not_the_one_it_was_made_with() {
+    let mut w = world(|r| match r.url.contains("/code/sessions") {
+        true => reply(200, json!({ "data": [{ "id": "cs1", "title": "포트폴리오 사이트", "status": "completed" }] })),
+        false => page(vec![code_turn()], None, Json::Null),
+    });
+    assert_eq!(code_status_of(&mut w), ("completed".to_string(), "완료".to_string()));
+}
+
+#[test]
+fn a_failed_sessions_read_leaves_the_card_with_the_status_it_has() {
+    let mut w = world(|r| match r.url.contains("/code/sessions") {
+        true => reply(500, json!({ "error": { "code": "X", "message": "no" } })),
+        false => page(vec![code_turn()], None, Json::Null),
+    });
+    assert_eq!(code_status_of(&mut w), ("active".to_string(), "진행 중".to_string()));
+}
+
+#[test]
+fn a_chat_without_a_code_card_never_reads_the_sessions() {
+    let reads = Rc::new(Cell::new(0));
+    let counted = reads.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/code/sessions") {
+            counted.set(counted.get() + 1);
+        }
+        page(vec![turn("o1", "안녕", "네", 1.0)], None, Json::Null)
+    });
+    answered_view(&mut w);
+    assert_eq!(reads.get(), 0);
+}

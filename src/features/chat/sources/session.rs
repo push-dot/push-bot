@@ -5,8 +5,8 @@ use serde_json::{json, Value as Json};
 use super::view::{chat_view, Extra};
 use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use crate::features::chat::{
-    empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatRow, ChatState, CloseReason, Edits,
-    RowKind, Run, ServerError, ThreadView,
+    empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow, ChatState, CloseReason,
+    Edits, RowKind, Run, ServerError, ThreadView,
 };
 use crate::features::files::Picked;
 use crate::features::materials::Staged;
@@ -220,6 +220,30 @@ impl Session {
         self.known = rows_of(&self.state.items, &CardContext::default()).into_iter().map(|r| r.id).collect();
         self.loaded = true;
         self.version += 1.0;
+    }
+
+    pub fn has_code_cards(&self) -> bool {
+        self.state.items.iter().any(|i| matches!(i, ChatItem::CodeSession { .. }))
+    }
+
+    pub fn apply_code_statuses(&mut self, list: &Json) {
+        let current: HashMap<&str, &str> = list
+            .get("data")
+            .and_then(Json::as_array)
+            .map(|a| a.iter().filter_map(|v| Some((v.get("id")?.as_str()?, v.get("status")?.as_str()?))).collect())
+            .unwrap_or_default();
+        let mut changed = false;
+        for item in self.state.items.iter_mut() {
+            if let ChatItem::CodeSession { session_id, status, .. } = item {
+                if let Some(now) = current.get(session_id.as_str()).filter(|n| **n != status.as_str()) {
+                    *status = (*now).to_string();
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.version += 1.0;
+        }
     }
 
     pub fn on_action(&mut self, action: ChatAction) {

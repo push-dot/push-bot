@@ -250,6 +250,9 @@ fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWir
             view.note = event.text;
         }
     }
+    if view.lines.last().is_some_and(|line| line.role == "assistant" && line.body == view.live) {
+        view.live.clear();
+    }
 }
 
 fn fold_live(view: &mut View) {

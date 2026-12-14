@@ -8,14 +8,14 @@ use crate::app::App;
 use crate::features::applications::application;
 use crate::features::applications::{posting_id_of, source_url_of};
 use crate::features::materials::api::{
-    archive_document, first_of, first_version, first_version_of, get_application, get_document, get_file_material, get_first_version, get_job, get_links,
-    get_profile, get_profile_draft, get_source, patch_document_title, patch_source_name, post_base_profile, post_document, post_profile, post_version,
+    archive_document, first_of, first_version, first_version_of, get_application, get_document, get_file_material, get_first_version, get_job, get_profile,
+    get_source, get_source_head, patch_document_title, patch_source_name, post_base_profile, post_document, post_profile, post_version,
 };
 use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
 use crate::features::materials::{
-    avatar_src, body_of, copy_body, copy_version_body, document_view, file_view, job_settled, job_stopped, job_tenure_line, missing_doc, paper_contact,
-    preview_reply, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, PreviewState, ProfileDraftCareer,
-    ProfileDraftWire, ProfileLink, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED, SET_BASE_FAILED,
+    avatar_src, body_of, copy_body, copy_version_body, document_view, file_size, file_view, job_settled, job_stopped, job_tenure_line, missing_doc,
+    renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED,
+    DOC_UNREADABLE, SET_BASE_FAILED, UNREADABLE_SOURCE,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
@@ -61,6 +61,14 @@ fn shape(v: DocView) -> shapes::DocView {
                 period: c.period,
                 description: c.description,
                 ended: c.ended,
+            })
+            .collect(),
+        projects: v
+            .projects
+            .into_iter()
+            .map(|p| shapes::ProfileProject {
+                name: p.name,
+                description: p.description,
             })
             .collect(),
         skills: v.skills,
@@ -276,98 +284,29 @@ impl Flow for Name {
     }
 }
 
-fn preview_state(state: PreviewState) -> &'static str {
-    match state {
-        PreviewState::Ready => "ready",
-        PreviewState::None => "none",
-        PreviewState::Failed => "failed",
+fn original(state: &str, mime_type: &str, size: f64) -> Result<exact_runner::Value, ApiFailure> {
+    Ok(shapes::DocPreview {
+        state: state.into(),
+        mime_type: mime_type.into(),
+        size_label: if size > 0.0 { file_size(size) } else { String::new() },
     }
-}
-
-fn preview(state: PreviewState, draft: Option<&ProfileDraftWire>, page_count: f64, contact: &str) -> Result<exact_runner::Value, ApiFailure> {
-    let p = preview_reply(state, draft, page_count, contact);
-    let v = p.preview;
-    Ok((shapes::DocPreview {
-        state: preview_state(p.state).into(),
-        page_count: p.page_count,
-        preview: shapes::Preview {
-            has: v.has,
-            label: v.label,
-            name: v.name,
-            contact: v.contact,
-            intro: v.intro,
-            careers: v
-                .careers
-                .into_iter()
-                .map(|c| shapes::PreviewCareer {
-                    company: c.company,
-                    role: c.role,
-                    period: c.period,
-                    bullets: c.bullets,
-                })
-                .collect(),
-            projects: v.projects,
-            skills: v.skills,
-        },
-    })
     .to_value())
-}
-
-fn draft_of(v: &Value) -> ProfileDraftWire {
-    ProfileDraftWire {
-        display_name: text(v, "displayName"),
-        headline: text(v, "headline"),
-        tenure_years: v.get("tenureYears").and_then(Value::as_f64),
-        intro: text(v, "intro"),
-        careers: v["careers"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|c| ProfileDraftCareer {
-                company: text(c, "company"),
-                title: text(c, "title"),
-                start: text(c, "start"),
-                end: text(c, "end"),
-            })
-            .collect(),
-        skills: v["skills"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(str::to_string)
-            .collect(),
-    }
 }
 
 pub fn paper(kind: &str, id: &str) -> Steps {
     if kind != "file" {
-        return Steps::new(vec![], |_, _, _, _| preview(PreviewState::None, None, 0.0, ""));
+        return Steps::new(vec![], |_, _, _, _| original("none", "", 0.0));
     }
-    let fetches = vec![get_profile_draft(id), get_file_material(id), get_profile(), get_links()];
-    Steps::new(fetches, |_, _, _, got| {
+    Steps::new(vec![get_source_head(id), get_file_material(id)], |_, _, _, got| {
         let mut got = got.into_iter();
-        let draft = match got.next().unwrap_or(Ok(None)) {
-            Ok(draft) => draft_of(&draft.unwrap_or_default()),
-            Err(f) if matches!(f.kind, ErrorKind::Invalid | ErrorKind::NotFound) => return preview(PreviewState::None, None, 0.0, ""),
-            Err(_) => return preview(PreviewState::Failed, None, 0.0, ""),
+        let head = got.next().unwrap_or(Ok(None));
+        let facts = got.next().and_then(Result::ok).flatten().unwrap_or_default();
+        let state = match head {
+            Ok(head) if head.as_ref().and_then(|h| opt_text(h, "textQuality")) == Some("UNREADABLE") => "unreadable",
+            Ok(_) => "ready",
+            Err(_) => "failed",
         };
-        let facts = got.next().and_then(Result::ok).flatten();
-        let me = got.next().and_then(Result::ok).flatten().unwrap_or_default();
-        let links: Vec<ProfileLink> = got
-            .next()
-            .and_then(Result::ok)
-            .flatten()
-            .and_then(|l| l.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .map(|l| ProfileLink {
-                kind: text(l, "kind"),
-                url: text(l, "url"),
-            })
-            .collect();
-        let page_count = facts.as_ref().and_then(|f| f.get("pageCount")).and_then(Value::as_f64).unwrap_or_default();
-        preview(PreviewState::Ready, Some(&draft), page_count, &paper_contact(opt_text(&me, "contact"), &links))
+        original(state, &text(&facts, "mimeType"), facts.get("size").and_then(Value::as_f64).unwrap_or_default())
     })
     .parallel()
 }
@@ -408,7 +347,10 @@ pub fn set_base(id: &str) -> Steps {
 
 pub fn convert(id: &str) -> Steps {
     Steps::new(vec![post_profile(id)], |_, _, _, got| {
-        let made = one(got).ok().flatten().unwrap_or_default();
+        let made = match one(got) {
+            Err(f) if f.code == UNREADABLE_SOURCE => return Ok(value(false, DOC_UNREADABLE, "", "")),
+            made => made.ok().flatten().unwrap_or_default(),
+        };
         Ok(match opt_text(&made, "documentId").filter(|d| !d.is_empty()) {
             Some(document_id) => value(true, "", document_id, opt_text(&made, "jobId").unwrap_or_default()),
             None => value(false, DOC_TO_PROFILE_FAILED, "", ""),

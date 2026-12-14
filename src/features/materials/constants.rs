@@ -43,6 +43,8 @@ pub const EMPLOYMENT_LABEL: [(&str, &str); 5] = [
 pub const PRESENT: &str = "현재";
 pub const PREVIEW_SUFFIX: &str = " 서류 미리보기";
 pub const DOC_RENAME_FAILED: &str = "서류 이름을 바꾸지 못했어요";
+pub const UNREADABLE_SOURCE: &str = "UNREADABLE_SOURCE";
+pub const DOC_UNREADABLE: &str = "글자를 읽지 못한 파일이에요. 글자가 들어 있는 PDF로 다시 올려 주세요";
 pub const DOC_TO_PROFILE_FAILED: &str = "지원용 프로필을 만들지 못했어요";
 pub const DOC_COPY_FAILED: &str = "서류를 복제하지 못했어요";
 pub const SET_BASE_FAILED: &str = "기본 프로필로 바꾸지 못했어요";
@@ -54,6 +56,8 @@ pub const COPY_DEFAULT_LANGUAGE: &str = "ko";
 
 pub const INTRO_ALIASES: [&str; 2] = ["소개", "intro"];
 pub const CAREERS_ALIASES: [&str; 3] = ["경력", "careers", "career"];
+pub const PROJECTS_ALIASES: [&str; 3] = ["프로젝트", "projects", "project"];
+pub const PROJECT_SPLIT: &str = " — ";
 pub const SKILLS_ALIASES: [&str; 4] = ["기술", "기술 스택", "skills", "skill"];
 pub const HEADLINE_ALIASES: [&str; 3] = ["한 줄", "헤드라인", "headline"];
 pub const STOPPED_JOB: [&str; 3] = ["FAILED", "DEAD", "CANCELLED"];

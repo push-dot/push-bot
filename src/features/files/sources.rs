@@ -7,7 +7,7 @@ use super::utils::api_path_of;
 
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::features::auth::SHARE_DIR;
+use crate::features::auth::{PREVIEW_DIR, SHARE_DIR};
 use crate::features::files::api::{created_id, failure_reason, title_of};
 use crate::features::files::{file_name_of, pdf_name, refusal_of, share_error_of, upload_failure_of, Picked, ShareKind, UploadPurpose};
 use crate::shapes::{self, ContractValue};
@@ -17,6 +17,7 @@ use crate::shared::utils::text::encode_uri_component;
 #[derive(Debug, Default)]
 pub struct Shared {
     pub(super) last: Option<String>,
+    pub(super) preview: Option<String>,
     count: u64,
 }
 
@@ -33,6 +34,14 @@ pub(super) fn base36(mut n: u64) -> String {
 }
 
 impl Shared {
+    fn slot(&mut self, preview: bool) -> &mut Option<String> {
+        if preview {
+            &mut self.preview
+        } else {
+            &mut self.last
+        }
+    }
+
     pub fn next_id(&mut self, now: f64) -> String {
         let id = format!("{}{}", base36(now.max(0.0) as u64), base36(self.count));
         self.count += 1;
@@ -80,6 +89,7 @@ pub struct Save {
     reference: String,
     name: String,
     photo: bool,
+    preview: bool,
     step: SaveStep,
 }
 
@@ -90,8 +100,14 @@ impl Save {
             reference: reference.into(),
             name: name.into(),
             photo,
+            preview: false,
             step: SaveStep::Start,
         }
+    }
+
+    pub fn for_preview(mut self) -> Save {
+        self.preview = true;
+        self
     }
 
     fn failed(&self, code: &str) -> Next {
@@ -113,7 +129,7 @@ impl Save {
             target: String::new(),
         };
         let files = &mut app.library().files;
-        if let Some(last) = files.last.clone() {
+        if let Some(last) = files.slot(self.preview).clone() {
             d.target = last.clone();
             self.step = SaveStep::DropFile(d);
             return storage("fs.rm", &last);
@@ -122,9 +138,10 @@ impl Save {
     }
 
     fn root(&mut self, app: &mut App, now: f64, mut d: Download) -> Next {
-        d.target = format!("{SHARE_DIR}/{}", app.library().files.next_id(now));
+        let dir = if self.preview { PREVIEW_DIR } else { SHARE_DIR };
+        d.target = format!("{dir}/{}", app.library().files.next_id(now));
         self.step = SaveStep::Root(d);
-        storage("fs.mkdir", SHARE_DIR)
+        storage("fs.mkdir", dir)
     }
 }
 
@@ -202,7 +219,7 @@ impl Flow for Save {
             SaveStep::Get(d) => match got {
                 Got::Api(Err(f)) => self.failed(&f.code),
                 _ => {
-                    app.library().files.last = Some(d.target.clone());
+                    *app.library().files.slot(self.preview) = Some(d.target.clone());
                     answer(shapes::SavedFile {
                         ok: true,
                         path: d.target,
@@ -212,6 +229,30 @@ impl Flow for Save {
                     })
                 }
             },
+        }
+    }
+}
+
+pub struct DropPreview {
+    started: bool,
+}
+
+impl Flow for DropPreview {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
+        let gone = app.library().files.preview.take();
+        match gone.filter(|_| !self.started) {
+            Some(path) => {
+                self.started = true;
+                let folder = path.rsplit_once('/').map(|(f, _)| f.to_string()).unwrap_or(path);
+                storage("fs.rm", &folder)
+            }
+            None => answer(shapes::SavedFile {
+                ok: true,
+                path: String::new(),
+                name: String::new(),
+                error_title: String::new(),
+                error_body: String::new(),
+            }),
         }
     }
 }
@@ -268,7 +309,7 @@ fn text(args: &[Value], i: usize) -> String {
     args.get(i).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-pub const SOURCES: [&str; 2] = ["saveFile", "uploadFile"];
+pub const SOURCES: [&str; 4] = ["saveFile", "previewFile", "dropPreview", "uploadFile"];
 
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     Some(match source {
@@ -278,6 +319,8 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
             &text(args, 2),
             args.get(3).and_then(Value::as_bool).unwrap_or_default(),
         )),
+        "previewFile" => Box::new(Save::new(&text(args, 0), &text(args, 1), &text(args, 2), false).for_preview()),
+        "dropPreview" => Box::new(DropPreview { started: false }),
         "uploadFile" => Box::new(Upload::new(
             &text(args, 0),
             Picked {

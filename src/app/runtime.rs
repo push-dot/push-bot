@@ -3,13 +3,27 @@ use exact_runner::{Answer, DataError, Dispatch, FailureKind, HostWork, InFlight,
 use super::flow::{Flow, Reply};
 use super::task::{Task, Want};
 use crate::app::App;
+use crate::shared::infra::http::body::{BodyCollector, Collected};
+use exact_runner::Work;
 
 pub enum Start {
     Flow(Box<dyn Flow>),
     Now(Value),
 }
 
+enum Collecting {
+    Ask(Request),
+    Dropped,
+    Ready(Outcome),
+}
+
 pub struct Holds;
+
+pub struct Pulls;
+
+impl HostWork for Pulls {}
+
+const PULL: u64 = 1 << 62;
 
 impl HostWork for Holds {}
 
@@ -25,11 +39,18 @@ pub struct Runtime {
     pub app: App,
     running: Vec<Running>,
     next: u64,
+    pulls: Vec<(Target, Option<u64>, BodyCollector)>,
     untagged_reaches_streams: bool,
 }
 
 pub fn now(store: &Store) -> f64 {
     store.epoch_at_zero() + store.clock_ms()
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        self.pulls.iter().for_each(|(_, _, c)| c.cancel());
+    }
 }
 
 impl Runtime {
@@ -38,6 +59,7 @@ impl Runtime {
             app,
             running: vec![],
             next: 0,
+            pulls: vec![],
             untagged_reaches_streams: cfg!(target_arch = "wasm32"),
         }
     }
@@ -148,6 +170,11 @@ impl Runtime {
         outcome: Outcome,
         shape: impl Fn(&str, Reply) -> Result<Value, DataError>,
     ) -> Result<Option<Answer>, DataError> {
+        let outcome = match self.collect(target, fetch, outcome) {
+            Collecting::Ask(request) => return Ok(Some(Answer::Later(request))),
+            Collecting::Dropped => return Ok(None),
+            Collecting::Ready(outcome) => outcome,
+        };
         let owner = |r: &Running| r.target == target && fetch.map_or(r.held.is_some(), |f| r.task.owns(f));
         let found = self.running.iter_mut().position(|r| owner(r)).or_else(|| {
             fetch
@@ -185,7 +212,47 @@ impl Runtime {
         self.answer(id, store, want, shape)
     }
 
+    fn collect(&mut self, target: Target, fetch: Option<u64>, outcome: Outcome) -> Collecting {
+        let at = self.pulls.iter().position(|(t, f, _)| *t == target && *f == fetch);
+        let Some(at) = at else {
+            let token = PULL | self.next;
+            self.next += 1;
+            return match BodyCollector::open::<Pulls>(outcome, token, fetch) {
+                Ok((collector, request)) => {
+                    self.pulls.push((target, fetch, collector));
+                    Collecting::Ask(request)
+                }
+                Err(outcome) => Collecting::Ready(outcome),
+            };
+        };
+        let owned = self
+            .running
+            .iter()
+            .any(|r| r.target == target && fetch.map_or(r.held.is_some(), |f| r.task.owns(f)));
+        if !owned {
+            self.pulls.remove(at).2.cancel();
+            return Collecting::Dropped;
+        }
+        let token = PULL | self.next;
+        self.next += 1;
+        match self.pulls[at].2.feed::<Pulls>(outcome, fetch, token) {
+            Collected::More(request) => Collecting::Ask(request),
+            Collected::Done(response) => {
+                self.pulls.remove(at);
+                Collecting::Ready(Outcome::Response(response))
+            }
+            Collected::Failed(outcome) => {
+                self.pulls.remove(at);
+                Collecting::Ready(outcome)
+            }
+        }
+    }
+
     pub fn dispatch(&mut self, token: u64) -> Dispatch {
+        if let Some((_, _, collector)) = self.pulls.iter().find(|(_, _, c)| c.token() == token) {
+            let (body, mode) = collector.pull();
+            return Dispatch::Run(Work::Later(Box::new(move |reply| body.pull(mode, reply))));
+        }
         match self.running.iter().find(|r| r.task.id() == token) {
             Some(running) if running.held.is_some() => Dispatch::Held,
             _ => Dispatch::Missing,
@@ -206,6 +273,10 @@ impl Runtime {
     }
 
     pub fn discard(&mut self, token: u64) {
+        if let Some(at) = self.pulls.iter().position(|(_, _, c)| c.token() == token) {
+            self.pulls.remove(at).2.cancel();
+            return;
+        }
         self.cancel_where(|r| r.task.id() == token);
     }
 
