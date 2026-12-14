@@ -197,3 +197,42 @@ fn ignores_a_close_after_the_run_already_ended() {
     let s = run(&[send(), done(1.0)], empty_chat());
     assert_eq!(reduce(&s, &ENDED), s);
 }
+
+fn gateway_error(seq: Option<f64>) -> ChatAction {
+    let mut event = json!({ "type": "error", "error": { "code": "INTERNAL", "message": "poll failed" } });
+    if let Some(seq) = seq {
+        event["seq"] = json!(seq);
+        event["turn"] = json!("job-1");
+    }
+    ChatAction::Frame(crate::features::chat::event_of(&event).unwrap())
+}
+
+#[test]
+fn an_error_without_a_seq_resumes_from_the_last_seq_and_the_answer_goes_on() {
+    let cut = run(&[send(), token(5.0, "안"), gateway_error(None), ENDED], empty_chat());
+    assert_eq!(cut.link, resume(5.0, 1, 1_000.0, false));
+    assert!(!cut.items.iter().any(|i| matches!(i, ChatItem::Error { .. })));
+    let s = run(&[token(6.0, "녕"), done(7.0), ENDED], cut);
+    assert_eq!(texts(&s), ["안녕"]);
+    assert!(matches!(s.run, Run::Idle { .. }));
+}
+
+#[test]
+fn an_error_with_a_seq_still_ends_the_run() {
+    let s = run(&[send(), token(5.0, "안"), gateway_error(Some(6.0))], empty_chat());
+    assert_eq!(s.link, Link::Closed);
+    assert_eq!(last_error_code(&s), Some("INTERNAL"));
+}
+
+#[test]
+fn an_error_without_a_seq_shows_once_the_reconnects_are_spent() {
+    let mut s = run(&[send(), token(5.0, "안")], empty_chat());
+    for _ in 0..RESUME_DELAYS_MS.len() {
+        s = run(&[gateway_error(None), ENDED], s);
+    }
+    assert_eq!(s.link, resume(5.0, 3, 4_000.0, false));
+    assert!(!s.items.iter().any(|i| matches!(i, ChatItem::Error { .. })));
+    s = run(&[gateway_error(None)], s);
+    assert_eq!(s.link, Link::Closed);
+    assert_eq!(last_error_code(&s), Some("INTERNAL"));
+}

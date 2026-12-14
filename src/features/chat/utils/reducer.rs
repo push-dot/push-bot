@@ -2,7 +2,7 @@ use serde_json::{json, Value as Json};
 
 use super::resume::{close_link, IDLE};
 use crate::features::a2ui::with_model;
-use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL};
+use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RESUME_DELAYS_MS, STREAM_PARSE};
 use crate::features::chat::types::{
     date_ms, Awaiting, ChatAction, ChatItem, ChatState, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolFrame, ToolItem, ToolState,
 };
@@ -346,13 +346,25 @@ fn terminal(frame: &Frame) -> bool {
     matches!(frame, Frame::Done { .. } | Frame::Error { .. } | Frame::Cancelled { .. })
 }
 
+// The gateway sends an error with no seq when its poll threw, while the job keeps running.
+// Ignore it so the closing stream resumes from the last seq; once the retries are spent it ends the run as before.
+fn is_transient(link: &Link, ev: &StreamEvent) -> bool {
+    let Frame::Error { error } = &ev.frame else { return false };
+    let (seq, retries) = match link {
+        Link::Open { seq, retries, .. } => (*seq, *retries),
+        Link::Resume { seq, retries, .. } => (Some(*seq), *retries),
+        _ => return false,
+    };
+    ev.seq.is_none() && error.code != STREAM_PARSE && seq.is_some() && retries < RESUME_DELAYS_MS.len()
+}
+
 fn frame(s: &ChatState, ev: &StreamEvent) -> ChatState {
     let (turn, seq) = match &s.link {
         Link::Closed | Link::Reload | Link::Resend => return s.clone(),
         Link::Open { turn, seq, .. } => (turn.clone(), *seq),
         Link::Resume { turn, seq, .. } => (turn.clone(), Some(*seq)),
     };
-    if !is_fresh(&s.link, ev) {
+    if !is_fresh(&s.link, ev) || is_transient(&s.link, ev) {
         return s.clone();
     }
     let link = if terminal(&ev.frame) {
