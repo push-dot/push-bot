@@ -238,60 +238,25 @@ fn draft() -> Json {
 }
 
 #[test]
-fn a_readable_draft_is_the_paper() {
-    let mut w = world(|_, path, _| {
-        if path.starts_with("/sources/f1/profile-draft") {
-            data(draft())
-        } else {
-            error(404, "NOT_FOUND")
-        }
+fn a_file_says_what_it_is_and_is_shown_as_the_original_whatever_the_draft_would_say() {
+    let mut w = world(|_, path, _| match base(path) {
+        "/sources/f1" => data(json!({ "id": "f1", "textQuality": "READABLE" })),
+        "/materials/file/f1" => data(json!({ "mimeType": "application/pdf", "size": 94081 })),
+        _ => error(500, "X"),
     });
     let p = paper(&mut w);
     assert_eq!(
-        (p.state.as_str(), p.preview.has, p.preview.name.as_str(), p.preview.skills.as_str()),
-        ("ready", true, "김서준", "Go")
+        (p.state.as_str(), p.mime_type.as_str(), p.size_label.as_str()),
+        ("ready", "application/pdf", "94KB")
     );
+    assert!(calls(&w).iter().all(|(_, path, _)| !path.contains("profile-draft")));
 }
 
 #[test]
-fn the_paper_carries_the_files_page_count_and_the_profiles_contact_line_and_extras_that_fail_are_left_out() {
-    let mut full = world(|_, path, _| match base(path) {
-        "/sources/f1/profile-draft" => data(draft()),
-        "/materials/file/f1" => data(json!({ "pageCount": 2 })),
-        "/me/profile" => data(json!({ "displayName": "김서준", "headline": "", "contact": "seojun@example.com" })),
-        _ => data(json!([{ "kind": "github", "url": "https://github.com/seojun" }, { "kind": "job", "url": "https://careers.example.com/1" }])),
-    });
-    let p = paper(&mut full);
-    assert_eq!(
-        (p.state.as_str(), p.page_count, p.preview.contact.as_str()),
-        ("ready", 2.0, "seojun@example.com · github.com/seojun")
-    );
-    let mut bare = world(|_, path, _| {
-        if path.starts_with("/sources/f1/profile-draft") {
-            data(draft())
-        } else {
-            error(500, "X")
-        }
-    });
-    let p = paper(&mut bare);
-    assert_eq!((p.state.as_str(), p.page_count, p.preview.contact.as_str()), ("ready", 0.0, ""));
-}
-
-#[test]
-fn a_file_the_server_will_not_read_is_none_and_a_failed_read_is_failed() {
-    assert_eq!(paper(&mut world(|_, _, _| error(422, "X"))).state, "none");
-    assert_eq!(paper(&mut world(|_, _, _| error(500, "X"))).state, "failed");
-    assert_eq!(paper(&mut world(|_, _, _| offline("down"))).state, "failed");
-}
-
-#[test]
-fn an_unreadable_source_is_told_apart_from_a_paper_that_is_not_ready_yet() {
-    let mut w = world(|_, path, _| {
-        if path.starts_with("/sources/f1/profile-draft") {
-            error(422, "UNREADABLE_SOURCE")
-        } else {
-            error(404, "NOT_FOUND")
-        }
+fn an_unreadable_file_is_still_shown_and_the_note_is_about_turning_it_into_a_profile() {
+    let mut w = world(|_, path, _| match base(path) {
+        "/sources/f1" => data(json!({ "id": "f1", "textQuality": "UNREADABLE" })),
+        _ => error(404, "NOT_FOUND"),
     });
     assert_eq!(paper(&mut w).state, "unreadable");
     let r = doc_reply(&mut world(|_, _, _| error(422, "UNREADABLE_SOURCE")), "convertDoc", &["f1"]);
@@ -299,6 +264,20 @@ fn an_unreadable_source_is_told_apart_from_a_paper_that_is_not_ready_yet() {
         (r.ok, r.error.as_str()),
         (false, "글자를 읽지 못한 파일이에요. 글자가 들어 있는 PDF로 다시 올려 주세요")
     );
+}
+
+#[test]
+fn a_file_without_a_quality_or_a_failed_read_is_ready_or_failed() {
+    let mut old = world(|_, path, _| {
+        if base(path) == "/sources/f1" {
+            data(json!({ "id": "f1" }))
+        } else {
+            error(404, "X")
+        }
+    });
+    assert_eq!(paper(&mut old).state, "ready");
+    assert_eq!(paper(&mut world(|_, _, _| error(500, "X"))).state, "failed");
+    assert_eq!(paper(&mut world(|_, _, _| offline("down"))).state, "failed");
 }
 
 #[test]
@@ -509,8 +488,5 @@ fn a_doc_view_and_a_file_preview_ask_their_reads_at_once_as_the_typescript_promi
         ["documents/d1/versions", "me/profile", "ai/jobs/j1", "applications/a1"]
     );
     let mut file = crate::features::materials::sources::docs::paper("file", "f1");
-    assert_eq!(
-        paths(file.step(&mut w.app, &mut w.store, 0.0, Got::Start)),
-        ["sources/f1/profile-draft", "materials/file/f1", "me/profile", "me/links"]
-    );
+    assert_eq!(paths(file.step(&mut w.app, &mut w.store, 0.0, Got::Start)), ["sources/f1", "materials/file/f1"]);
 }

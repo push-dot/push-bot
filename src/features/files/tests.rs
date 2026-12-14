@@ -215,3 +215,16 @@ fn a_refused_upload_answers_the_words_for_its_status_and_reason() {
 fn save_file_answers_and_asks_as_the_typescript_one_did() {
     crate::app::parity::replay(include_str!("fixtures/parity/sources.json"));
 }
+
+#[test]
+fn a_preview_keeps_its_own_file_so_a_share_never_removes_it_and_dropping_it_clears_the_folder() {
+    let (mut w, _) = world(|_| reply(200, json!({ "data": {} })));
+    let shown: shapes::SavedFile = ask(&mut w, "previewFile", &[s("source"), s("f1"), s("이력서.pdf")]);
+    assert!(shown.path.starts_with("app:/cache/preview/") && shown.path.ends_with("/이력서.pdf"));
+    let shared = save(&mut w, "source", "f2", "다른.pdf", false);
+    assert!(shared.path.starts_with("app:/cache/share/"));
+    assert_eq!(w.app.library().files.preview.as_deref(), Some(shown.path.as_str()));
+    let dropped: shapes::SavedFile = ask(&mut w, "dropPreview", &[]);
+    assert!(dropped.ok);
+    assert_eq!(w.app.library().files.preview, None);
+}

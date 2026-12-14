@@ -1,5 +1,6 @@
 use h1, h3, b1, b2, c1, c2, radiusButtonIos, radiusPill, radiusXs from "../../../theme/tokens.contract"
 use Reply from "./home.contract"
+use SavedFile from "../../files/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 
 component DocAvatar
@@ -25,29 +26,9 @@ component DocBadge
 keyframes breathe
   50% opacity=0.4
 
-shape PreviewCareer
-  company: string
-  role: string
-  period: string
-  bullets: string
-
-shape PreviewProject
-  name: string
-  description: string
-
 shape ProfileProject
   name: string
   description: string
-
-shape Preview
-  has: bool
-  label: string
-  name: string
-  contact: string
-  intro: string
-  careers: PreviewCareer[]
-  projects: PreviewProject[]
-  skills: string
 
 shape ProfileCareer
   company: string
@@ -58,8 +39,8 @@ shape ProfileCareer
 
 shape DocPreview
   state: string
-  pageCount: number
-  preview: Preview
+  mimeType: string
+  sizeLabel: string
 
 shape DocView
   found: bool
@@ -87,50 +68,6 @@ shape DocReply
   error: string
   id: string
   jobId: string
-
-component PaperBar
-  props
-    width: string
-  view
-    column width=width height=6 border-radius=3 background-color="push.deco" opacity=0.55
-
-component PaperHeading
-  props
-    title: string
-  view
-    text title class=c1 font-weight=800 color="push.acText" line-height="1.25rem" border-bottom="1px solid" border-color="push.line" padding-bottom=4 margin-top=4
-
-component ResumePaper
-  props
-    d: Preview
-  view
-    column margin="4px 6px 0 6px" color-scheme="light" background-color="push.paper" border-radius=3 box-shadow="push.shadow.paperLifted" padding="30px 24px" gap=8 box-sizing="border-box" min-height="calc(100vw * 1.414)" role="group" aria-label=d.label testId="doc-paper"
-      text d.name font-size="1.375rem" line-height="2.0625rem" font-weight=800 letter-spacing=-0.44 color="push.t1" class=h3
-      text d.contact class=c1 color="push.t3" line-height="19.5px" min-height=19.5
-      text keepWords(d.intro) class=b2 font-size="0.90625rem" line-height="1.3125rem" color="push.t2"
-      PaperHeading(title="경력")
-      for c in d.careers key=`${c.company}-${c.period}`
-        column gap=8
-          text `${c.company} · ${c.role} ${c.period}` class=b2 font-size="0.90625rem" line-height="1.375rem" font-weight=700 color="push.t1"
-          if c.bullets != ""
-            text keepWords(c.bullets) class=b2 font-size="0.84375rem" line-height="1.25rem" color="push.t2"
-          else
-            PaperBar(width="92%")
-            PaperBar(width="70%")
-      PaperHeading(title="프로젝트")
-      if d.projects.length > 0
-        for p in d.projects key=p.name
-          column gap=2
-            text p.name class=b2 font-size="0.90625rem" line-height="1.375rem" font-weight=700 color="push.t1"
-            if p.description != ""
-              text keepWords(p.description) class=b2 font-size="0.84375rem" line-height="1.25rem" color="push.t2"
-      else
-        PaperBar(width="88%")
-        PaperBar(width="76%")
-        PaperBar(width="82%")
-        PaperBar(width="60%")
-      PaperHeading(title="기술 스택")
-      text keepWords(d.skills) class=c1 line-height="19.5px" color="push.t2"
 
 component ProfileSection
   props
@@ -160,6 +97,9 @@ component DocViewer
   resource doc = docView(kind, id, jobId) as shape DocView
   resource pv = docPreview(kind, id) as shape DocPreview
   state webUrl = ""
+  state originalPath = ""
+  mutation original as shape SavedFile then afterOriginal
+  mutation dropped as shape SavedFile
   state based = false
   state gone = false
   state toast = ""
@@ -178,6 +118,22 @@ component DocViewer
     every(1500, reload)
   action retryPreview
     refresh pv
+  derive originalReady = file and active and not pending(pv) and (pv.state == "ready" or pv.state == "unreadable")
+  task fetchOriginal when originalReady key=active
+    after(1, loadOriginal)
+  action loadOriginal
+    if not pending(original)
+      send original = previewFile("source", id, doc.fileName)
+  action afterOriginal
+    originalPath = match original { case some(f) => f.ok ? f.path : "", case none => "" }
+  task dropOriginal when file and not active and originalPath != "" key=originalPath
+    after(1, dropOriginal)
+  action dropOriginal
+    originalPath = ""
+    send dropped = dropPreview()
+  action showOriginal
+    if originalPath != ""
+      showFile(originalPath, title=doc.fileName)
   action askBase
     showModal(`set-base-${id}`)
   action confirmBase
@@ -247,23 +203,31 @@ component DocViewer
       if doc.found
         if shareError != ""
           text shareError class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
-        scroll flex=1 min-height=0
-          column padding="0 0 120px 0" display="flex" flex-direction="column"
-            if file
-              if pending(pv)
-                column width="100%" height=420 background-color="push.fill2" animation="breathe 1.6s ease-in-out infinite" role="progressbar" aria-label="불러오는 중" testId="doc-paper-loading"
-              else if pv.state == "ready"
-                ResumePaper(d=pv.preview)
-              else if pv.state == "failed"
-                column align-items="center" gap=12 margin-top=80 display="flex" flex-direction="column"
-                  text "미리보기를 불러오지 못했어요" class=b2 color="push.t3" testId="doc-preview-failed"
-                  button press=retryPreview min-height=44 padding="0 16px" background-color="push.fill" class=radiusPill testId="doc-preview-retry"
-                    text "다시 시도" class=c1 font-weight=700
-              else if pv.state == "unreadable"
-                text "글자를 읽지 못한 파일이에요. 글자가 들어 있는 PDF로 다시 올려 주세요" class=b2 color="push.t3" text-align="center" margin="80px 24px 0" testId="doc-unreadable"
-              else
-                text "미리보기는 곧 볼 수 있어요" class=b2 color="push.t3" text-align="center" margin-top=80 testId="doc-empty"
+        if file
+          column flex=1 min-height=0 padding="0 0 112px 0" display="flex" flex-direction="column"
+            if pending(pv)
+              column width="100%" height=420 background-color="push.fill2" animation="breathe 1.6s ease-in-out infinite" role="progressbar" aria-label="불러오는 중" testId="doc-paper-loading"
+            else if pv.state == "failed"
+              column align-items="center" gap=12 margin-top=80 display="flex" flex-direction="column"
+                text "미리보기를 불러오지 못했어요" class=b2 color="push.t3" testId="doc-preview-failed"
+                button press=retryPreview min-height=44 padding="0 16px" background-color="push.fill" class=radiusPill testId="doc-preview-retry"
+                  text "다시 시도" class=c1 font-weight=700
+            else if originalPath == ""
+              progress aria-label="불러오는 중" testId="doc-original-loading"
+            else if pv.mimeType == "application/pdf"
+              iframe originalPath flex=1 min-height=0 width="100%" border="none" testId="doc-original"
             else
+              column align-items="center" gap=14 margin="48px 24px 0" display="flex" flex-direction="column" testId="doc-original-card"
+                column width=72 height=72 border-radius=20 background-color="push.fill" align-items="center" justify-content="center" display="flex"
+                  image "symbol:doc.text" width=32 height=32 aria-hidden=true
+                text doc.fileName class=h3 text-align="center" testId="doc-original-name"
+                if pv.sizeLabel != ""
+                  text pv.sizeLabel class=c1 color="push.t3"
+                button press=showOriginal min-height=48 padding="0 22px" background-color="push.fill" class=radiusPill testId="doc-original-open"
+                  text "원본 보기" class=b1 font-weight=700
+        else
+          scroll flex=1 min-height=0
+            column padding="0 0 120px 0" display="flex" flex-direction="column"
               column align-items="center" gap=8 padding=(doc.hasPosting ? "0 20px 0" : "4px 20px 0") display="flex" flex-direction="column" testId="doc-profile"
                 DocAvatar(url=doc.avatar, name=doc.name, size=84)
                 text doc.name class=h1 text-align="center" margin-top=6 testId="doc-profile-name"
@@ -307,7 +271,9 @@ component DocViewer
                           if c.period != ""
                             text c.period class=c1 color="push.t3"
                           if c.description != ""
-                            text keepWords(c.description) class=b2 color="push.t2"
+                            column gap=2 display="flex" flex-direction="column" testId="doc-career-lines"
+                              for line in c.description.split("\n") key=line
+                                text keepWords(line) class=b2 color="push.t2"
                 if doc.projects.length > 0
                   ProfileSection(title="프로젝트", editPath="", open=open)
                     for p in doc.projects key=p.name
@@ -320,11 +286,10 @@ component DocViewer
                     row flex-wrap="wrap" gap=8
                       for k in doc.skills key=k
                         text k class=c1 font-weight=600 padding="6px 12px" background-color="push.fill" border-radius=999
-        if file and pv.state == "ready" and pv.pageCount > 0
-          row position="absolute" left=0 right=0 bottom=92 justify-content="center" pointer-events="none"
-            text `1 / ${pv.pageCount}` class=c1 font-weight=600 color="push.onFill" background-color="push.scrimPill" min-height=28 line-height="1.75rem" padding="0 12px" border-radius=14 testId="doc-pages"
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
+            if file and pv.state == "unreadable"
+              text "글자를 읽지 못해 프로필로 바꿀 수 없어요. 글자가 들어 있는 PDF로 다시 올려 주세요" class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
             row gap=8
               button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.iosSheetButtonFill" class=radiusButtonIos testId="doc-send"
                 text "Bot한테 보내기" class=h3

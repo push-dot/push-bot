@@ -155,7 +155,7 @@ fn link_text(label: LinkLabel) -> &'static str {
     }
 }
 
-fn file_size(bytes: f64) -> String {
+pub fn file_size(bytes: f64) -> String {
     if bytes >= 1_000_000.0 {
         format!("{}MB", to_fixed(bytes / 1_000_000.0, 1))
     } else {

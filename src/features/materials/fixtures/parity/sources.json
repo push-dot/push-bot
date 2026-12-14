@@ -1672,6 +1672,7 @@
         "headline": "",
         "intro": "",
         "careers": [],
+        "projects": [],
         "skills": []
       },
       {
@@ -1700,6 +1701,7 @@
             "ended": false
           }
         ],
+        "projects": [],
         "skills": []
       },
       {
@@ -1720,6 +1722,7 @@
         "headline": "",
         "intro": "",
         "careers": [],
+        "projects": [],
         "skills": []
       },
       {
@@ -1744,281 +1747,6 @@
       {
         "found": false,
         "title": ""
-      }
-    ]
-  },
-  {
-    "name": "doc-preview",
-    "feature": "materials",
-    "routes": [
-      {
-        "method": "GET",
-        "path": "/sources/f1/profile-draft",
-        "status": 200,
-        "body": {
-          "data": {
-            "displayName": "김서준",
-            "headline": "서버 개발자",
-            "tenureYears": 3,
-            "intro": "소개",
-            "careers": [
-              {
-                "company": "모아페이",
-                "title": "백엔드",
-                "start": "2021-03",
-                "end": ""
-              }
-            ],
-            "skills": ["Go", "SQL"]
-          }
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/materials/file/f1",
-        "status": 200,
-        "body": {
-          "data": {
-            "kind": "file",
-            "id": "f1",
-            "title": "f1_이력서.pdf",
-            "mimeType": "application/pdf",
-            "size": 1234567,
-            "pageCount": 2,
-            "origin": "AI",
-            "createdBy": {
-              "id": "b1",
-              "kind": "company",
-              "displayName": "토스 Bot",
-              "color": "blue"
-            },
-            "updatedAt": "2026-11-08T05:30:00Z",
-            "usedBy": []
-          }
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/me/profile",
-        "status": 200,
-        "body": {
-          "data": {
-            "displayName": "김서준",
-            "headline": "",
-            "contact": " seojun@example.com "
-          }
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/me/links",
-        "status": 200,
-        "body": {
-          "data": [
-            {
-              "kind": "job",
-              "url": "https://careers.example.com/1"
-            },
-            {
-              "kind": "portfolio",
-              "url": "https://www.seojun.dev/"
-            }
-          ]
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/sources/f2/profile-draft",
-        "status": 422,
-        "body": {
-          "error": {
-            "code": "UNREADABLE",
-            "message": "UNREADABLE",
-            "details": null
-          }
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/sources/f3/profile-draft",
-        "status": 500,
-        "body": {
-          "error": {
-            "code": "X",
-            "message": "X",
-            "details": null
-          }
-        }
-      }
-    ],
-    "calls": [
-      {
-        "source": "docPreview",
-        "args": ["file", "f1"]
-      },
-      {
-        "source": "docPreview",
-        "args": ["file", "f2"]
-      },
-      {
-        "source": "docPreview",
-        "args": ["file", "f3"]
-      },
-      {
-        "source": "docPreview",
-        "args": ["document", "d1"]
-      }
-    ],
-    "now": 1794193200000,
-    "requests": [
-      {
-        "method": "GET",
-        "path": "/sources/f1/profile-draft",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/materials/file/f1",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/profile",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/links",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/sources/f2/profile-draft",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/materials/file/f2",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/profile",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/links",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/sources/f3/profile-draft",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/materials/file/f3",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/profile",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/links",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      }
-    ],
-    "answers": [
-      {
-        "state": "ready",
-        "pageCount": 2,
-        "preview": {
-          "has": true,
-          "label": "김서준 서류 미리보기",
-          "name": "김서준",
-          "contact": "seojun@example.com · seojun.dev",
-          "intro": "소개",
-          "careers": [
-            {
-              "company": "모아페이",
-              "role": "백엔드",
-              "period": "2021.03 – 현재",
-              "bullets": ""
-            }
-          ],
-          "projects": [],
-          "skills": "Go · SQL"
-        }
-      },
-      {
-        "state": "none",
-        "pageCount": 0,
-        "preview": {
-          "has": false,
-          "label": "",
-          "name": "",
-          "contact": "",
-          "intro": "",
-          "careers": [],
-          "projects": [],
-          "skills": ""
-        }
-      },
-      {
-        "state": "failed",
-        "pageCount": 0,
-        "preview": {
-          "has": false,
-          "label": "",
-          "name": "",
-          "contact": "",
-          "intro": "",
-          "careers": [],
-          "projects": [],
-          "skills": ""
-        }
-      },
-      {
-        "state": "none",
-        "pageCount": 0,
-        "preview": {
-          "has": false,
-          "label": "",
-          "name": "",
-          "contact": "",
-          "intro": "",
-          "careers": [],
-          "projects": [],
-          "skills": ""
-        }
       }
     ]
   },
