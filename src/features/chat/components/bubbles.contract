@@ -225,7 +225,7 @@ component CodeSessionCard
         column width=40 height=40 flex-shrink=0 align-items="center" justify-content="center" background-color="push.acSoft" border-radius=12
           image "assets/icons/tabs/code-fill.png" width=22 height=22 object-fit="contain" -exact-tint-color="push.acText" aria-hidden=true testId="code-session-card-icon"
         column flex=1 min-width=0 gap=2 align-items="flex-start"
-          text codeCardTitle(row.text) class=b2 font-weight=700 testId=`code-session-card-${row.sessionId}-title`
+          text keepWords(codeCardTitle(row.text)) class=b2 font-weight=700 line-clamp=2 text-align="left" testId=`code-session-card-${row.sessionId}-title`
           if codeStatusLine(row.codeStatus, row.label) != ""
             text codeStatusLine(row.codeStatus, row.label) class=c1 color="push.red" testId=`code-session-card-${row.sessionId}-status`
           else if row.repoLabel != ""
