@@ -34,8 +34,6 @@ component BotColorSheet
         picked = picked
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toast
-    after(2500, hideToast)
   view
     SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, closeId="color-close", close=back, actionLabel="적용", action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       row justify-content="center" align-items="center" min-height=52
@@ -58,7 +56,7 @@ component BotColorSheet
             for s in p.swatches.slice(6) key=s.name
               ColorDot(swatch=s, on=(shown == s.name), pick=pick)
       if toast != ""
-        Toast(message=toast)
+        Toast(message=toast, dismiss=hideToast, seq=0)
 
 component ColorDot
   props
@@ -88,8 +86,6 @@ component BotAllowedSheet
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toast
-    after(2500, hideToast)
   task closeEmpty when p.loaded and p.sites.length == 0
     after(1, leave)
   action leave
@@ -119,4 +115,4 @@ component BotAllowedSheet
               button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=`${s.host} 허용 해제` testId=`revoke-${s.id}` min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
                 text "허용 해제" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
       if toast != ""
-        Toast(message=toast)
+        Toast(message=toast, dismiss=hideToast, seq=0)

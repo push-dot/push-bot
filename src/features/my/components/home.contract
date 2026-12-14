@@ -63,14 +63,12 @@ component MyHomeLive
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toast
-    after(2500, hideToast)
   action openLanguage
     openURL("app-settings:")
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if toast != ""
-        Toast(message=toast)
+        Toast(message=toast, dismiss=hideToast, seq=0)
       scroll flex=1 min-height=0 testId="my-home-scroll"
         column padding="0 0 150px 0" display="flex" flex-direction="column"
           if failed(home) or failed(settings)

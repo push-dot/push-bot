@@ -38,7 +38,7 @@ component MyNotificationsScreen
   action openSettings
     openURL("app-settings:")
   view
-    MyPage(toast="")
+    MyPage(toast="", dismiss=reload)
       if failed(settings)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="notifications-failed"

@@ -69,6 +69,16 @@ shape DocReply
   id: string
   jobId: string
 
+shape Media
+  prefersReducedMotion: bool
+
+keyframes toastIn
+  from opacity=0 translate="0px -24px"
+  to opacity=1 translate="0px 0px"
+keyframes toastOut
+  from opacity=1 translate="0px 0px"
+  to opacity=0 translate="0px -24px"
+
 component ProfileSection
   props
     title: string
@@ -96,6 +106,7 @@ component DocViewer
     shareError: string
   resource doc = docView(kind, id, jobId) as shape DocView
   resource pv = docPreview(kind, id) as shape DocPreview
+  resource media = exactViewport() as shape Media else empty()
   state webUrl = ""
   state originalPath = ""
   mutation original as shape SavedFile then afterOriginal
@@ -206,7 +217,7 @@ component DocViewer
         if file
           column flex=1 min-height=0 padding="0 0 112px 0" display="flex" flex-direction="column"
             if pending(pv)
-              column width="100%" height=420 background-color="push.fill2" animation="breathe 1.6s ease-in-out infinite" role="progressbar" aria-label="불러오는 중" testId="doc-paper-loading"
+              column width="100%" height=420 background-color="push.fill2" animation=(media.prefersReducedMotion ? "none" : "breathe 1.6s ease-in-out infinite") opacity=(media.prefersReducedMotion ? 0.6 : 1) role="progressbar" aria-label="불러오는 중" testId="doc-paper-loading"
             else if pv.state == "failed"
               column align-items="center" gap=12 margin-top=80 display="flex" flex-direction="column"
                 text "미리보기를 불러오지 못했어요" class=b2 color="push.t3" testId="doc-preview-failed"
@@ -329,7 +340,7 @@ component DocViewer
             image "symbol:delete"
             text "삭제하기"
       if toast != ""
-        row position="absolute" left=16 right=16 bottom=88 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" border-radius=12 aria-live="polite" testId="toast"
+        row position="absolute" left=16 right=16 bottom=88 padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" border-radius=12 animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=clearToast swipe-flick="up" aria-live="polite" testId="toast"
           text toast class=c1 flex=1
           if gone and removeError == "" and toast == "서류를 삭제했어요"
             button press=undo testId="toast-undo"

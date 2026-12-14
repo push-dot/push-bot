@@ -40,7 +40,7 @@ component MyDeleteScreen
       case none
         deleteError = deleteError
   view
-    MyPage(toast="")
+    MyPage(toast="", dismiss=back)
       column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"
         text "Push 계정도 함께 삭제돼요." class=b1 font-weight=700 testId="delete-notice"
         text "30일 안에 다시 로그인하면 복구돼요." color="push.t2" class=b2

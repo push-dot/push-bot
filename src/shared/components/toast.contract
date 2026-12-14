@@ -3,6 +3,9 @@ use b2 from "../../theme/tokens.contract"
 keyframes toastIn
   from opacity=0 translate="0px -24px"
   to opacity=1 translate="0px 0px"
+keyframes toastOut
+  from opacity=1 translate="0px 0px"
+  to opacity=0 translate="0px -24px"
 
 shape Media
   prefersReducedMotion: bool
@@ -10,7 +13,18 @@ shape Media
 component Toast
   props
     message: string
+    dismiss: action
+    seq: number
+  state paused = false
   resource media = exactViewport() as shape Media else empty()
+  action pause
+    paused = true
+  action resume
+    paused = false
+  action expire
+    dismiss()
+  task autoDismiss when not paused key=`${seq}:${message}`
+    after(4000, expire)
   view
-    row position="absolute" top="calc(var(--exact-safe-area-inset-top) + 2px)" left="push.sp2" right="push.sp2" min-height=64 padding="10px 16px 10px 20px" align-items="center" border-radius=26 background-color="push.iosMaterial" color="push.t1" box-shadow="push.shadow.cssBanner" animation=(media.prefersReducedMotion ? "none" : "toastIn 350ms ease-out") aria-live="polite" role="status" testId="toast"
+    row position="absolute" top="calc(var(--exact-safe-area-inset-top) + 2px)" left="push.sp2" right="push.sp2" min-height=64 padding="10px 16px 10px 20px" align-items="center" border-radius=26 background-color="push.iosMaterial" color="push.t1" box-shadow="push.shadow.cssBanner" animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=dismiss swipe-flick="up" focus=pause blur=resume tabindex=0 aria-live="polite" role="status" testId="toast"
       text message class=b2 font-weight=600 line-height="1.25rem" flex=1

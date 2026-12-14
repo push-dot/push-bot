@@ -52,7 +52,7 @@ component MyProfileScreen
       case none
         refresh profile
   view
-    MyPage(toast="")
+    MyPage(toast="", dismiss=back)
       if failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-failed"
@@ -237,7 +237,7 @@ component MyProfileEdit
   action reload
     refresh profile
   view
-    MyPage(toast="")
+    MyPage(toast="", dismiss=back)
       if failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-edit-failed"
