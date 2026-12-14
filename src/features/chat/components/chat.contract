@@ -6,7 +6,6 @@ use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, 
 use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
-use ClipboardItem from "@exact/clipboard"
 
 shape ChatMotion
   prefersReducedMotion: bool
@@ -138,6 +137,7 @@ component ChatScreen
   mutation unstaged as shape Done refreshes staged
   mutation quickSent as shape Done then afterQuick
   mutation copied as shape Done
+  mutation clipPaste as shape string then afterClipPaste
   mutation mentioned as shape Mentioned then afterMention
   resource mentionAt = chatMentionAt(draft) as shape MentionAt else empty()
   resource mentionLists = chatMentionLists(botId) when mentionAt.open as shape MentionView else empty()
@@ -376,9 +376,18 @@ component ChatScreen
         quickFailed = false
         send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "")
     else
-      send copied = chatReadClipboard(botId, key)
       sheetOpened = true
       open(path("quickStart", botId, key))
+      if key == "link"
+        send clipPaste = chatClipboardText()
+      else
+        send copied = chatReadClipboard(botId, key, "")
+  action afterClipPaste
+    match clipPaste
+      case some(text)
+        send copied = chatReadClipboard(botId, "link", text)
+      case none
+        send copied = chatReadClipboard(botId, "link", "")
   action afterQuick
     match quickSent
       case some(r)

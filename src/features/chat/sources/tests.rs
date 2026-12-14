@@ -360,6 +360,25 @@ fn chips_and_posting_links_answer_without_a_request() {
 }
 
 #[test]
+fn a_link_chip_can_store_pasted_text_without_a_native_read() {
+    let (mut w, calls) = world(|_, _| down());
+    let asked = Rc::new(RefCell::new(0));
+    let count = asked.clone();
+    w.native = Box::new(move |_| {
+        *count.borrow_mut() += 1;
+        Some(reply(200, json!("should not run")))
+    });
+    ask::<shapes::DoneShapes>(
+        &mut w,
+        "chatReadClipboard",
+        &[s("b1"), s("link"), s("  https://toss.im/jobs/1  ")],
+    );
+    let copied: shapes::CopiedLink = ask(&mut w, "chatCopiedLink", &[s("b1")]);
+    assert_eq!((copied.url.as_str(), copied.label.as_str()), ("https://toss.im/jobs/1", "toss.im/jobs/1"));
+    assert_eq!((*asked.borrow(), calls.borrow().len()), (0, 0));
+}
+
+#[test]
 fn a_link_chip_reads_the_clipboard_once_and_the_link_sheet_shows_the_link_it_found() {
     let (mut w, calls) = world(|_, _| down());
     let asked = Rc::new(RefCell::new(0));

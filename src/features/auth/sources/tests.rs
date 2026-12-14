@@ -60,7 +60,11 @@ fn every_source_the_contract_declares_is_answered_from_rust() {
         .expect("a SourceMap");
     let declared: Vec<&str> = map.lines().filter_map(|l| l.trim().strip_prefix('"')?.split('"').next()).collect();
     assert!(declared.len() > 100, "{declared:?}");
-    let missing: Vec<&&str> = declared.iter().filter(|name| !RUST_SOURCES.contains(name)).collect();
+    const TYPESCRIPT_SOURCES: &[&str] = &["chatClipboardText"];
+    let missing: Vec<&&str> = declared
+        .iter()
+        .filter(|name| !RUST_SOURCES.contains(name) && !TYPESCRIPT_SOURCES.contains(name))
+        .collect();
     assert!(missing.is_empty(), "the contract declares sources Rust does not answer: {missing:?}");
 }
 

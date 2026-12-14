@@ -424,6 +424,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             bot,
             link: quick_start_of(&text(args, 1)).is_some_and(|q| q.layout == "link"),
             id: 0,
+            pasted: args.get(2).and_then(Value::as_str).map(str::to_string),
         }),
         "chatCopiedLink" => flow(CopiedLink { bot }),
         "chatMentionAt" => {
@@ -704,6 +705,7 @@ pub struct ReadClipboard {
     bot: String,
     link: bool,
     id: u64,
+    pasted: Option<String>,
 }
 
 impl ChatFlow for ReadClipboard {
@@ -714,6 +716,10 @@ impl ChatFlow for ReadClipboard {
             let chat = app.chat();
             if !self.link {
                 chat.copied.insert(self.bot.clone(), super::Copied::Read(String::new()));
+                return done;
+            }
+            if let Some(text) = self.pasted.take() {
+                chat.copied.insert(self.bot.clone(), super::Copied::Read(copied_link(&text)));
                 return done;
             }
             chat.reads += 1;

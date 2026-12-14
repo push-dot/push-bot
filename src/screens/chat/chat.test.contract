@@ -713,6 +713,16 @@ test "an instant chip sends its message at once, with no sheet"
   expect text "user-local-1" == "북⁠마⁠크⁠한 공⁠고 중 일⁠주⁠일 안⁠에 마⁠감⁠되⁠는 공⁠고⁠와 준⁠비⁠할 일⁠을 알⁠려 주⁠세⁠요"
   expect tree missing "quick-sheet"
 
+test "the link chip opens its sheet before the clipboard read finishes"
+  before data
+  answer source chatCopiedLink with {"url": "", "label": ""}
+  at "/bots/b1"
+  clock data
+  tap "chip-link"
+  expect tree has "quick-sheet"
+  expect text "qs-title" == "어떤 공고에 맞출까요?"
+  clock settle
+
 test "the fit chip opens a sheet of bookmarks and recent postings, and the picked posting is sent"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks" with 200 {"data": [{"id": "p1", "company": "토스", "title": "백엔드", "location": "서울", "careerMin": 3, "careerMax": 5}, {"id": "p2", "company": "당근", "title": "서버", "location": "서울", "careerMin": 0, "careerMax": null}], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/posting-views" with 200 {"data": [{"id": "p3", "company": "카카오", "title": "플랫폼", "location": "판교", "careerMin": 5, "careerMax": null}], "page": {"nextCursor": null, "hasMore": false}}
