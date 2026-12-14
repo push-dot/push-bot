@@ -155,11 +155,11 @@ component MyProfileForm
       else
         column gap=8 display="flex" flex-direction="column"
           text "기술 스택" color="push.t3" class=c1 font-weight=700
-          input value=skillsDraft input=editSkills aria-label="기술 스택" placeholder="쉼표로 나눠 적어 주세요" testId="edit-skills"
+          input value=skillsDraft input=editSkills aria-label="기술 스택" placeholder="쉼표로 나눠 적어주세요" testId="edit-skills"
       if reason != ""
         text reason color="push.red" class=c1 testId="edit-error"
       if ok
-        text "프로필을 고쳤어요." color="push.green" class=c1 testId="edit-saved"
+        text "프로필을 저장했어요." color="push.green" class=c1 testId="edit-saved"
       MyButton(label="저장", kind="primary", disabled=(not canSave), press=save, testId="edit-save")
 
 component MyCareerForm
@@ -224,9 +224,9 @@ component MyCareerForm
       if reason != ""
         text reason color="push.red" class=c1 testId="career-error"
       if ok
-        text "프로필을 고쳤어요." color="push.green" class=c1 testId="career-saved"
+        text "프로필을 저장했어요." color="push.green" class=c1 testId="career-saved"
       if not complete
-        text "회사, 직무, 기간을 채워 주세요" color="push.t3" class=c1 testId="career-missing"
+        text "회사, 직무, 기간을 채워주세요" color="push.t3" class=c1 testId="career-missing"
       MyButton(label="저장", kind="primary", disabled=(not complete or pending(saved)), press=save, testId="career-save")
 
 component MyProfileEdit

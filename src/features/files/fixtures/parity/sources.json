@@ -206,14 +206,14 @@
         "path": "",
         "name": "a",
         "errorTitle": "",
-        "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+        "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해주세요."
       },
       {
         "ok": false,
         "path": "",
         "name": "a.pdf",
         "errorTitle": "파일을 열지 못했어요",
-        "errorBody": "잠시 뒤에 다시 해 주세요."
+        "errorBody": "잠시 뒤에 다시 해주세요."
       }
     ]
   }

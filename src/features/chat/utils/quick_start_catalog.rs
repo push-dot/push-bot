@@ -141,7 +141,7 @@ pub const QUICK_STARTS: [QuickStart; 13] = [
         label: "기본 프로필 다듬기",
         icon: "qs-hub",
         title: "어떤 부분을 다듬을까요?",
-        description: "바꾸기 전에 먼저 보여 드려요.",
+        description: "바꾸기 전에 먼저 보여드려요.",
         layout: "cards",
         action: "다듬기 시작",
         multi: true,

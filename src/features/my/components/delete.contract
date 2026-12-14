@@ -42,14 +42,14 @@ component MyDeleteScreen
   view
     MyPage(toast="")
       column padding="16px 24px 0 24px" gap=12 display="flex" flex-direction="column"
-        text "Push 계정도 함께 삭제됩니다." class=b1 font-weight=700 testId="delete-notice"
+        text "Push 계정도 함께 삭제돼요." class=b1 font-weight=700 testId="delete-notice"
         text "30일 안에 다시 로그인하면 복구돼요." color="push.t2" class=b2
-        text "구독은 삭제로 해지되지 않아요. iPhone 설정 앱의 구독에서 직접 해지해 주세요." color="push.t2" class=b2 testId="delete-subscription"
+        text "구독은 삭제로 해지되지 않아요. iPhone 설정 앱의 구독에서 직접 해지해주세요." color="push.t2" class=b2 testId="delete-subscription"
         link href="https://apps.apple.com/account/subscriptions" testId="delete-subscription-link"
           text "구독 관리 열기" color="push.acText" class=b2 font-weight=700
       column padding="24px 20px 0 20px" gap=12 display="flex" flex-direction="column"
         if sent
-          text "문자로 받은 인증번호 6자리를 입력해 주세요." color="push.t2" class=c1
+          text "문자로 받은 인증번호 6자리를 입력해주세요." color="push.t2" class=c1
           input value=code input=editCode aria-label="인증번호" maxlength=6 inputmode="numeric" autocomplete="one-time-code" testId="delete-code"
           MyButton(label="탈퇴하기", kind="danger", disabled=(not codeReady or pending(deleting)), press=askDelete, testId="delete-submit")
           if deleteError != ""

@@ -99,7 +99,7 @@ test "a file push-be will not take ends the send with its words: a refused type,
   tap "composer-send"
   clock data
   clock settle
-  expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려 주⁠세⁠요⁠."
+  expect text "notice-err-3" == "파⁠일⁠을 올⁠리⁠지 못⁠했⁠어⁠요⁠. 네⁠트⁠워⁠크⁠를 확⁠인⁠하⁠고 다⁠시 올⁠려⁠주⁠세⁠요⁠."
 
 test "a decomposed Hangul file name is joined between syllables only, as domain/text does"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "파일로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서 ㅋ v2.pdf", "mime": "application/pdf", "fileId": "f8", "documentId": null, "downloadUrl": "/api/v1/files/f8", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -109,7 +109,7 @@ test "a decomposed Hangul file name is joined between syllables only, as domain/
 
 test "a result file shows its name with 미리보기 and share; one that will not download alerts"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이력서 PDF로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서_토스.pdf", "mime": "application/pdf", "fileId": "f7", "documentId": null, "downloadUrl": "/conversations/c1/artifacts/이력서_토스.pdf", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
-  answer source saveFile with {"ok": false, "path": "", "name": "이력서_토스.pdf", "errorTitle": "파일을 열지 못했어요", "errorBody": "잠시 뒤에 다시 해 주세요."}
+  answer source saveFile with {"ok": false, "path": "", "name": "이력서_토스.pdf", "errorTitle": "파일을 열지 못했어요", "errorBody": "잠시 뒤에 다시 해주세요."}
   at "/bots/b1"
   clock data
   expect text "file-name-file-f7" == "이⁠력⁠서⁠_⁠토⁠스"
@@ -155,7 +155,7 @@ test "a change whose state will not read still offers 되돌리기; an undo that
   tap "undo-c1"
   clock data
   expect text "chat-alert-title" == "되돌리지 못했어요"
-  expect text "chat-alert-body" == "잠시 뒤에 다시 해 주세요."
+  expect text "chat-alert-body" == "잠시 뒤에 다시 해주세요."
   expect tree has "undo-c1"
 
 test "the review sheet reads the changed document: title, roles, and each changed line with its sign"
@@ -196,7 +196,7 @@ test "a result card's share reads the document and exports its PDF; a failed exp
   clock settle
   tap "a2ui-document-share"
   clock data
-  expect text "chat-action-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "chat-action-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해주세요."
 
 test "a job card opens its posting in the Push app"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "공고 찾아 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "paper", "surfaceId": "00000000-0000-4000-8000-0000000051d0", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "components": [{"id": "root", "component": "PushJobCard", "postingId": "p1", "company": "토스", "title": "서버 개발자", "bookmarked": false}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-0000000051d0", "path": "/", "value": {}}}], "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -242,7 +242,7 @@ test "a result card's 지원용 프로필로 makes the profile at once and opens
   tap "a2ui-document-action-0"
   clock data
   expect text "chat-alert-title" == "지원용 프로필을 만들지 못했어요"
-  expect text "chat-alert-body" == "잠시 뒤에 다시 해 주세요."
+  expect text "chat-alert-body" == "잠시 뒤에 다시 해주세요."
   tap "chat-alert-ok"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d2/profile" method POST with 201 {"data": {"documentId": "d9", "jobId": "j9"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d9" with 200 {"data": {"kind": "document", "id": "d9", "title": "지원용 프로필", "sub": "", "updatedAt": "2026-12-03T00:00:00Z"}}

@@ -8,7 +8,7 @@ use crate::shared::utils::text::is_js_space;
 use crate::shared::utils::time::Zone;
 
 pub const MENTION_POSTINGS: &str = "북마크 공고";
-pub const MENTION_DOCS: &str = "마이 › 서류";
+pub const MENTION_DOCS: &str = "보관함 › 서류";
 pub const MENTION_LINKS: &str = "내 링크";
 const DOC_AI_MADE: &str = "Bot으로 만듦";
 const BYTES_PER_KB: f64 = 1000.0;

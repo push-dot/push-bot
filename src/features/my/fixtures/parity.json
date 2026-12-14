@@ -626,14 +626,14 @@
         "hasUsage": true,
         "percent": 42,
         "percentText": "42%",
-        "amountText": "630 / 1,500크레딧",
+        "amountText": "630 / 1,500 크레딧",
         "planLine": "PRO · 이번 달",
         "refill": "12월 5일에 다시 채워져요.",
         "open": true,
         "bots": [
           {
             "name": "토스",
-            "used": "200크레딧",
+            "used": "200 크레딧",
             "percent": "13%"
           }
         ],
@@ -656,7 +656,7 @@
           {
             "key": "ULTRA",
             "price": "가격을 불러오지 못했어요",
-            "features": ["PRO 모든 혜택과 Pro의 4배 사용량"],
+            "features": ["PRO의 모든 혜택과 4배 사용량"],
             "badge": "추천",
             "current": false,
             "buyable": false,
@@ -665,7 +665,7 @@
           {
             "key": "PRO",
             "price": "가격을 불러오지 못했어요",
-            "features": ["Free 플랜의 모든 혜택", "Free 플랜의 15배 사용량", "Push Code access"],
+            "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"],
             "badge": "지금 쓰는 중",
             "current": true,
             "buyable": false,
@@ -689,7 +689,7 @@
           "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",
           "해지는 iPhone 설정 › Apple ID › 구독에서 할 수 있어요. 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요.",
           "결제한 날부터 7일 안에 청약을 철회할 수 있어요. 다만 이미 쓴 사용량은 디지털 콘텐츠라서 철회할 수 없어요.",
-          "환불은 App Store에 요청해 주세요.",
+          "환불은 App Store에 요청해주세요.",
           "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요."
         ],
         "credits": {
@@ -839,7 +839,7 @@
       },
       {
         "ok": false,
-        "error": "기억을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
+        "error": "기억을 지우지 못했어요. 잠시 뒤에 다시 해주세요."
       }
     ],
     "secretsAfter": {
@@ -1043,7 +1043,7 @@
       },
       {
         "ok": false,
-        "error": "연차는 0~20 사이 숫자로 적어 주세요."
+        "error": "연차는 0~20 사이 숫자로 적어주세요."
       },
       {
         "ok": true,
@@ -1464,7 +1464,7 @@
           {
             "key": "notifyAiDone",
             "label": "Bot 작업 완료",
-            "sub": "앱을 닫아도 끝나면 알려 드려요",
+            "sub": "앱을 닫아도 끝나면 알려드려요",
             "on": true
           },
           {
@@ -1554,11 +1554,11 @@
       },
       {
         "ok": false,
-        "error": "잠시 뒤에 다시 시도해 주세요."
+        "error": "잠시 뒤에 다시 시도해주세요."
       },
       {
         "ok": false,
-        "error": "잠시 뒤에 다시 시도해 주세요."
+        "error": "잠시 뒤에 다시 시도해주세요."
       }
     ],
     "secretsAfter": {
@@ -1747,7 +1747,7 @@
           {
             "key": "notifyAiDone",
             "label": "Bot 작업 완료",
-            "sub": "앱을 닫아도 끝나면 알려 드려요",
+            "sub": "앱을 닫아도 끝나면 알려드려요",
             "on": true
           },
           {
@@ -2001,7 +2001,7 @@
     "answers": [
       {
         "ok": false,
-        "error": "인증번호가 맞지 않아요. 다시 확인해 주세요."
+        "error": "인증번호가 맞지 않아요. 다시 확인해주세요."
       }
     ],
     "secretsAfter": {

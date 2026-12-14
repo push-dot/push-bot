@@ -262,7 +262,7 @@ fn an_unreadable_file_is_still_shown_and_the_note_is_about_turning_it_into_a_pro
     let r = doc_reply(&mut world(|_, _, _| error(422, "UNREADABLE_SOURCE")), "convertDoc", &["f1"]);
     assert_eq!(
         (r.ok, r.error.as_str()),
-        (false, "글자를 읽지 못한 파일이에요. 글자가 들어 있는 PDF로 다시 올려 주세요")
+        (false, "글자를 읽지 못한 파일이에요. 글자가 들어 있는 PDF로 다시 올려주세요")
     );
 }
 
