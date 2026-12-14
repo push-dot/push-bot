@@ -36,6 +36,7 @@ pub struct ProfileDraftWire {
     pub tenure_years: Option<f64>,
     pub intro: String,
     pub careers: Vec<ProfileDraftCareer>,
+    pub projects: Vec<String>,
     pub skills: Vec<String>,
 }
 
@@ -95,7 +96,7 @@ pub fn preview_of(d: &ProfileDraftWire, contact: &str) -> PreviewView {
                 bullets: String::new(),
             })
             .collect(),
-        projects: vec![],
+        projects: d.projects.clone(),
         skills: d.skills.join(JOINER),
     }
 }
@@ -149,6 +150,7 @@ mod tests {
                 tenure_years: Some(3.0),
                 intro: "소개".into(),
                 careers: vec![career("모아페이", "백엔드", "2021-03", ""), career("도토리", "서버", "2019-01", "2021-02")],
+                projects: vec!["카트메이트 — 장보기 MVP".into()],
                 skills: vec!["Go".into(), "SQL".into()],
             },
             "",
@@ -157,6 +159,7 @@ mod tests {
         let periods: Vec<&str> = p.careers.iter().map(|c| c.period.as_str()).collect();
         assert_eq!(periods, ["2021.03 – 현재", "2019.01 – 2021.02"]);
         assert_eq!(p.skills, "Go · SQL");
+        assert_eq!(p.projects, ["카트메이트 — 장보기 MVP"]);
         assert!(p.has);
     }
 

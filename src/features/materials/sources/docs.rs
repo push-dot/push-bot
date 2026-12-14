@@ -331,6 +331,19 @@ fn draft_of(v: &Value) -> ProfileDraftWire {
                 end: text(c, "end"),
             })
             .collect(),
+        projects: v["projects"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|p| {
+                [text(p, "name"), text(p, "description")]
+                    .into_iter()
+                    .filter(|t| !t.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" — ")
+            })
+            .filter(|p| !p.is_empty())
+            .collect(),
         skills: v["skills"]
             .as_array()
             .into_iter()
