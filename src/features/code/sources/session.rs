@@ -584,9 +584,7 @@ impl crate::app::flow::Flow for Thread {
 fn ended_no_active_stream(outcome: &exact_runner::Outcome) -> bool {
     match outcome {
         exact_runner::Outcome::Response(response) if response.status == 409 => true,
-        exact_runner::Outcome::Failed { message, .. } => {
-            message.contains("NO_ACTIVE_STREAM") || message.contains("no active stream")
-        }
+        exact_runner::Outcome::Failed { message, .. } => message.contains("NO_ACTIVE_STREAM") || message.contains("no active stream"),
         _ => false,
     }
 }

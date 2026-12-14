@@ -31,13 +31,18 @@ component ChatScreens
     findLabel: string
     olderFind: action
     newerFind: action
+    quickSendSeq: number
+    quickSendGo: number
+    quickSendBot: string
+    quickSendQs: string
+    noteQuickSend: action
+    consumeQuickSend: action
   state threadKick = 0
-  state quickSendSeq = 0
   action onQuickSheetSent(seq: number)
-    quickSendSeq = seq
+    noteQuickSend(botId, qs, seq)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative"
-      ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick, quickSendQs=qs, quickSendSeq=quickSendSeq)
+      ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick, quickSendQs=quickSendQs, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, consumeQuickSend=consumeQuickSend)
       if route == "chatConsent"
         column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
           ConsentSheet(botId=botId, back=back, open=open)

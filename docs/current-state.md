@@ -1,6 +1,6 @@
 # Push Bot 현재 상태
 
-- 기준: develop `0e7cec87984032815ee9f1fdd14a64cb41a6cddc` · 2026-12-13
+- 기준: develop `43b3693bca75b8fa01da0e3f4997c69fd0a0b21e` · 2026-12-14
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
@@ -38,16 +38,16 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 
 | 화면 | 라우트 | 상태 | 비고 |
 |---|---|---|---|
-| 채팅 홈 | `/` | 완료 | 투명 네이티브 `UINavigationBar`(route 첫 child `header`)에 왼쪽 44pt 글래스 원 안의 32pt 이니셜 아바타와 오른쪽 + 글래스 아이템, Push Bot 히어로와 회사 Bot 목록, 공지 배너. 히어로와 헤더는 안전 영역을 한 번만 더해 fo-mobile과 같은 높이에 놓여요. 하단 검색 바는 자료함과 같은 공용 `SearchDock`이에요. 인풋을 포커스하면 네이티브 헤더가 위로 사라지고 X 버튼이 즉시 나타나며 목록이 검색 결과로 바뀌고, X를 누르거나 인풋 밖 빈 곳을 탭해 포커스가 풀리면 X가 바로 사라지고 헤더와 탭 바가 다시 내려와요. 행을 길게 누르면 Bot 프로필 보기·채팅에서 찾기·읽음으로 표시 메뉴가 열려요 |
+| 채팅 홈 | `/` | 완료 | 투명 네이티브 `UINavigationBar`(route 첫 child `header`)에 왼쪽 44pt 글래스 원 안의 32pt 이니셜 아바타와 오른쪽 + 글래스 아이템, Push Bot 히어로와 회사 Bot 목록, 공지 배너. 히어로와 헤더는 안전 영역을 한 번만 더해 fo-mobile과 같은 높이에 놓여요. 하단 검색 바는 자료함과 같은 공용 `SearchDock`이에요. 인풋을 포커스하면 네이티브 헤더가 위로 사라지고 X 버튼이 즉시 나타나며 목록이 검색 결과로 바뀌고, X를 누르거나 인풋 밖 빈 곳을 탭해 포커스가 풀리면 X가 바로 사라지고 헤더와 탭 바가 다시 내려와요. 행을 길게 누르면 Bot 프로필 보기·채팅에서 찾기·읽음으로 표시 메뉴가 열려요. 첫 목록 응답 전 네트워크 실패는 오류 대신 로딩을 유지해요 |
 | 새 Bot | `/new-bot` | 완료 | 네이티브 헤더. 공고 검색은 채팅·자료함과 같은 공용 글래스 필드와 X 버튼을 쓰고, 인풋을 탭하면 바로 포커스돼 키보드가 올라와요. 검색 줄은 결과 목록을 채운 뒤 키보드 바로 위 10pt에 붙어요 |
 | 새 Bot 동의 | `/new-bot/:postingId/:color/consent` | 완료 | 제3자 AI 동의(#144) |
 | Bot 색상 | `/bots/:botId/color` | 완료 | 공용 `SheetBody`로 제목 가운데, CTA 56pt |
 | 허용 사이트 | `/bots/:botId/allowed` | 완료 | 공용 `SheetBody`로 제목·설명을 고정하고 사이트 목록만 60vh까지 스크롤. iOS 재시도 테스트가 간헐 실패(아래 결함) |
-| Bot 프로필 | `/bots/:botId/profile` | 완료 | 불러오는 동안 머리·목록 스켈레톤을 보여 줘요 |
+| Bot 프로필 | `/bots/:botId/profile` | 완료 | 불러오는 동안 머리·목록 스켈레톤을 보여 줘요. 다시 활성화되면 프로필을 새로고침해요 |
 | 회사 | `/companies` | 완료 | |
 | 채팅 | `/bots/:botId` | 완료 | 투명 네이티브 `UINavigationBar`를 그대로 써요. Bot 답변의 Code 세션 카드는 하단 탭과 같은 Code 탭 아이콘(`assets/icons/tabs/code-fill.png`)을 써요. 평소에는 네이티브 뒤로 버튼, `navigationItem.titleView` 글래스 캡슐의 Bot 색 마스코트와 이름, 오른쪽 … 글래스 아이템(네이티브 UIMenu)이 보여요. 찾기를 열면 네이티브 바는 빈 채로 마운트만 유지하고, 채팅 화면이 상태 바 아래 네이티브 바와 같은 높이에 찾기 줄을 직접 그려요. 검색 필·이전/다음 글래스·닫기 원은 12pt씩 떨어지고 아이콘은 iOS 네이티브 크기·굵기의 SF Symbol이에요. 찾는 동안에는 컴포저를 숨겨 메시지 목록·찾기 줄·키보드만 보여요. 결과 수는 검색 필 안에 `1/2`로 보여요. 말풍선·컴포저·퀵칩은 fo-mobile에 맞춰 다시 만들었고, 컴포저 필은 한 줄에 52pt이고 `+`·`@`는 36pt 글래스 디스크예요. 키보드가 올라오면 컴포저 아래 여백이 10pt가 돼요. 찾기 줄은 글래스 그룹 없이 조건부로만 그려서, ✕를 누르면 사라지는 애니메이션 없이 그 자리에서 즉시 없어져요 |
 | 채팅 동의 | `/bots/:botId/consent` | 완료 | 공용 `SheetBody`, 동의 CTA와 보조 버튼 56pt |
-| 빠른 시작 | `/bots/:botId/quick/:qs` | 완료 | 고르기만 하는 변형은 fit-content 글래스 시트(제목·설명 왼쪽 정렬, CTA 56pt). 링크·직접 입력 변형(`link`, `exp`, `post`)은 네이티브 `<header>`와 자동 포커스를 쓰는 페이지 시트 |
+| 빠른 시작 | `/bots/:botId/quick/:qs` | 완료 | 고르기만 하는 변형은 fit-content 글래스 시트(제목·설명 왼쪽 정렬, CTA 56pt). 링크·직접 입력 변형(`link`, `exp`, `post`)은 네이티브 `<header>`와 자동 포커스를 쓰는 페이지 시트. 링크 시트는 클립보드를 읽기 전에 먼저 열려요. 웹에서도 허브 프로필을 준비한 뒤 채팅 화면이 메시지를 보내요 |
 | 빠른 시작 전체 | `/bots/:botId/quick/:qs/all` | 완료 | 페이지형 모달의 네이티브 `<header>`에 글래스 ✕와 가운데 제목 |
 | 검토 | `/bots/:botId/review` | 완료 | 페이지형 모달의 네이티브 `<header>`에 글래스 ✕와 가운데 제목 |
 | 자료 선택 | `/bots/:botId/pick` | 완료 | 페이지형 공용 `SheetBody`와 네이티브 `<header>`: 목록이 시트를 채우고, 링크 붙여넣기 필드는 헤더 아래에 붙어요 |
@@ -59,7 +59,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 |---|---|---|---|
 | Code 홈 | `/code` | 완료 | PRO/ULTRA는 세션 목록, 없으면 빈 화면. FREE는 Pro 게이트와 `/my/plan` 이동. 헤더 오른쪽 `연결`은 플러그인 모달. `새 세션`은 채팅 검색 막대와 같은 자리·높이(좌우 16, 높이 44, 탭 바 위 안전 영역 + 8)이고 FREE면 플랜으로, PRO/ULTRA면 세션 화면으로 가요 |
 | 플러그인 | `/code/plugins` | 완료 | `GET /api/v1/code/plugins`. 설치·켜기·끄기·제거는 각 `POST /api/v1/code/plugins/:id/{install,enable,disable,uninstall}` |
-| Code 세션 | `/code/:sessionId` | 진행 | 메시지 목록, 컴포저, 스트림, 끊기면 `stream/active`로 이어받기, 중지. `POST /api/v1/code/sessions`로 만들고 `POST .../messages/stream`으로 보내요 |
+| Code 세션 | `/code/:sessionId` | 완료 | 메시지 목록, 컴포저, 스트림, 끊기면 `stream/active`로 이어받기, 중지. `POST /api/v1/code/sessions`로 만들고 `POST .../messages/stream`으로 보내요. 스트림이 409(`NO_ACTIVE_STREAM`)로 끝나면 저장된 메시지·이벤트로 다시 그려요 |
 
 ### 자료함
 

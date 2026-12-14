@@ -18,8 +18,8 @@ use std::collections::HashMap;
 
 use crate::features::chat::ReviewLine;
 use crate::features::chat::{MentionGroup, QsData};
-use session::Outgoing;
 use crate::features::my::BillingLike;
+use session::Outgoing;
 
 pub use sources::{shape, SOURCES};
 

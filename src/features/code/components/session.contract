@@ -51,12 +51,15 @@ component CodeSession
   action waitTick
     let start = waitedFor == view.version ? waitStart : performanceNow() - 100
     if firedFor != view.version and performanceNow() - start >= view.delayMs
-      step = step + 1
+      resume()
       firedFor = view.version
     waitStart = start
     waitedFor = view.version
   action resume
-    step = step + 1
+    if sessionId == "new" and view.id != ""
+      swap(path("session", view.id))
+    else
+      step = step + 1
   action goCreated
     swap(path("session", view.id))
   action edit(value: string)
