@@ -31,17 +31,24 @@ component ChatScreens
     findLabel: string
     olderFind: action
     newerFind: action
+  state threadKick = 0
+  action bumpThread
+    threadKick = threadKick + 1
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column"
-      if route == "chat"
-        ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind)
-      else if route == "chatConsent"
-        ConsentSheet(botId=botId, back=back, open=open)
+    column flex=1 min-height=0 display="flex" flex-direction="column" position="relative"
+      ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick)
+      if route == "chatConsent"
+        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+          ConsentSheet(botId=botId, back=back, open=open)
       else if route == "chatReview"
-        ReviewSheet(botId=botId, back=back)
+        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+          ReviewSheet(botId=botId, back=back)
       else if route == "chatPick"
-        MaterialPickSheet(botId=botId, back=back)
+        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+          MaterialPickSheet(botId=botId, back=back)
       else if route == "chatChange"
-        ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
-      else
-        QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap)
+        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+          ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
+      else if route != "chat"
+        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+          QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap, onSent=bumpThread)

@@ -67,6 +67,7 @@ component QuickStartSheet
     input: bool
     back: action
     swap: action
+    onSent: action
   derive tasks = ["이번 주 정리하기", "마감일 넣기", "면접·커피챗 잡기", "준비 알림 만들기"]
   state seg = 0
   state ids: string[] = []
@@ -157,6 +158,7 @@ component QuickStartSheet
     match started
       case some(r)
         if r.ok
+          onSent()
           back()
         else
           failedStart = true

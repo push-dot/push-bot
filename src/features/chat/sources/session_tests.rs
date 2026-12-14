@@ -349,6 +349,42 @@ fn a_quick_start_with_no_document_sends_the_intent_alone_and_a_plain_send_carrie
 }
 
 #[test]
+fn a_link_quick_start_posts_messages_stream_after_hub_profile_loads() {
+    let hub = json!({
+        "data": [{ "id": "hub1", "title": "허브 프로필" }],
+        "page": { "nextCursor": Json::Null, "hasMore": false }
+    });
+    let mut w = world(move |r| {
+        if r.url.contains("/documents") && r.url.contains("HUB_PROFILE") {
+            reply(200, hub.clone())
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 1.0);
+    let args = [
+        s("b1"),
+        s("link"),
+        s(""),
+        s("https://toss.im/jobs/1"),
+        s(""),
+        Value::Bool(false),
+        s(""),
+        s(""),
+        s(""),
+    ];
+    let started: shapes::DoneShapes = ask(&mut w, "chatQuickStart", &args);
+    assert!(started.ok, "link quick start should accept the URL and hub profile");
+    thread(&mut w, "b1", 2.0);
+    let posted = streams(&w);
+    let stream = posted.last().expect("messages/stream after quick start");
+    assert_eq!(stream.path, "/bots/b1/messages/stream");
+    assert_eq!(stream.body["text"], "https://toss.im/jobs/1 공고에 맞춰 기본 프로필을 고쳐 주세요");
+    assert_eq!(stream.body["intent"], "match_posting");
+    assert_eq!(stream.body["attachments"], json!([{ "kind": "document", "id": "hub1" }]));
+}
+
+#[test]
 fn a_quick_start_sent_while_a_run_works_keeps_its_intent_and_document_in_the_queue() {
     let mut w = world(|_| empty());
     thread(&mut w, "b1", 0.0);
