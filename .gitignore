@@ -12,3 +12,4 @@
 /.xtask/target/
 /.contract-comments/target/
 /target
+/graphify-out/
