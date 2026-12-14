@@ -142,8 +142,10 @@ fn without_bullet(text: &str) -> &str {
 }
 
 pub fn body_of(content: &Json, blocks: &[String]) -> DocBody {
+    // push-be sends a version's content as a JSON string; read the document inside it.
+    let parsed = content.as_str().and_then(|s| serde_json::from_str::<Json>(s).ok());
     let mut lines = vec![];
-    visit(content, &mut lines);
+    visit(parsed.as_ref().unwrap_or(content), &mut lines);
     let (mut headline, mut intro, mut careers, mut skills) = (vec![], vec![], vec![], vec![]);
     let mut current = Section::Intro;
     for (heading, text) in &lines {
@@ -189,6 +191,13 @@ mod tests {
 
     fn line(kind: &str, text: &str) -> Json {
         json!({ "type": kind, "content": [{ "type": "text", "text": text }] })
+    }
+
+    #[test]
+    fn a_version_whose_content_is_a_json_string_reads_like_the_document_inside_it() {
+        let doc = json!({ "type": "doc", "content": [line("paragraph", "한서윤 소개")] });
+        let body = body_of(&Json::String(doc.to_string()), &[]);
+        assert_eq!(body.intro, "한서윤 소개");
     }
 
     #[test]
