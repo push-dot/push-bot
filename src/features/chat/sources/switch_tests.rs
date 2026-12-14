@@ -342,6 +342,7 @@ fn an_older_page_or_quick_start_of_the_account_that_signed_out_never_lands_in_th
                 s("d1"),
                 s(""),
                 s(""),
+                n(1.0),
             ];
             begin(w, "chatQuickStart", &args);
         },
@@ -373,6 +374,7 @@ fn a_quick_sheet_read_by_the_account_that_signed_out_never_replaces_the_next_acc
         s("hub-profile"),
         s(""),
         s(""),
+        n(1.0),
     ];
     let started: crate::shapes::DoneShapes = super::session_tests::ask(&mut w, "chatQuickStart", &args);
     assert!(started.ok, "the next account's sheet still starts from its own postings");
