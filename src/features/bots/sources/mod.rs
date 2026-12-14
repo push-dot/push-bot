@@ -146,7 +146,9 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
         Ok(_) if shown => return Err(malformed_failure(200)),
         Ok(_) => return Ok(bots_failed(true)),
         Err(failure) if shown => return Err(failure),
-        Err(failure) if is_aborted(&failure) => return Ok(bots_failed(false)),
+        Err(failure) if is_aborted(&failure) || (!shown && failure.kind == ErrorKind::Network) => {
+            return Ok(bots_failed(false));
+        }
         Err(failure) => return rethrown(failure).map(bots_failed),
     };
     if app.auth.sessions.sign_in() == asked {

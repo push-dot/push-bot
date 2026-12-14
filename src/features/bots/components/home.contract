@@ -167,7 +167,8 @@ component ChatHome
   task debounce key=text
     after(300, commit)
   action reload
-    refresh data
+    if data.loaded
+      refresh data
   action moved(x: number, y: number)
     scrolled = y > 0
   action afterChanged

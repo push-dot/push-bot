@@ -51,6 +51,20 @@ fn a_form_opened_again_while_a_consented_create_is_out_starts_clean() {
 }
 
 #[test]
+fn a_boot_list_failure_before_the_first_answer_keeps_loading_instead_of_an_error() {
+    let mut world = World::new(&signed_in(), |_| {
+        Some(Outcome::Failed {
+            kind: FailureKind::Network,
+            message: "offline".into(),
+        })
+    });
+    let id = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, false));
+}
+
+#[test]
 fn an_aborted_list_keeps_the_home_loading_instead_of_showing_an_error() {
     let shot = Rc::new(Cell::new(false));
     let gate = shot.clone();
