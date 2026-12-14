@@ -137,6 +137,18 @@ component PushBot
   state findChat = false
   state findQuery = ""
   state findHit = 0
+  state quickSendSeq = 0
+  state quickSendGo = 0
+  state quickSendBot = ""
+  state quickSendQs = ""
+  action noteQuickSend(bot: string, qs: string, go: number)
+    quickSendBot = bot
+    quickSendQs = qs
+    quickSendGo = go
+    quickSendSeq = quickSendSeq + 1
+  action consumeQuickSend(seq: number)
+    if quickSendSeq == seq
+      quickSendSeq = 0
   resource findMatches = chatMatches(top(nav).params.botId, findQuery.trim()) when findChat and top(nav).name == "chat" and findQuery.trim() != "" as shape Matches else empty()
   derive findHitIds = findMatches.items.map(m => m.messageId)
   derive findHitId = match findHitIds.at(findHit) { case some(id) => id, case none => "" }
@@ -301,7 +313,7 @@ component PushBot
                   else if e.name == "terms" and e.params.section == "marketingConsent"
                     TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
                   if ownsChat(e.name)
-                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding)
+                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsCode(e.name)

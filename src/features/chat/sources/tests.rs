@@ -368,11 +368,7 @@ fn a_link_chip_can_store_pasted_text_without_a_native_read() {
         *count.borrow_mut() += 1;
         Some(reply(200, json!("should not run")))
     });
-    ask::<shapes::DoneShapes>(
-        &mut w,
-        "chatReadClipboard",
-        &[s("b1"), s("link"), s("  https://toss.im/jobs/1  ")],
-    );
+    ask::<shapes::DoneShapes>(&mut w, "chatReadClipboard", &[s("b1"), s("link"), s("  https://toss.im/jobs/1  ")]);
     let copied: shapes::CopiedLink = ask(&mut w, "chatCopiedLink", &[s("b1")]);
     assert_eq!((copied.url.as_str(), copied.label.as_str()), ("https://toss.im/jobs/1", "toss.im/jobs/1"));
     assert_eq!((*asked.borrow(), calls.borrow().len()), (0, 0));

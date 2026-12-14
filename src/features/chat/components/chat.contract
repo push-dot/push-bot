@@ -112,6 +112,9 @@ component ChatScreen
     threadKick: number
     quickSendQs: string
     quickSendSeq: number
+    quickSendGo: number
+    quickSendBot: string
+    consumeQuickSend: action
   state step = 0
   state epoch = 0
   state pages = 0
@@ -158,7 +161,7 @@ component ChatScreen
   state shareError = ""
   mutation quickSheetSent as shape ChatView then afterQuickSheetSend
   derive view = newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), editedCard), flushed), stopped), cleared)
-  task quickSheetStream when quickSendSeq > 0 key=quickSendSeq
+  task quickSheetStream when showUi and quickSendBot == botId and quickSendSeq > 0 key=quickSendSeq
     after(1, fireQuickSheetSend)
   derive base = older.rows.concat(view.rows)
   derive marking = finding and findQuery.trim() != "" and findCount > 0 and current(marked)
@@ -406,7 +409,8 @@ component ChatScreen
         step = step
   action fireQuickSheetSend
     if not pending(quickSheetSent)
-      send quickSheetSent = chatQuickStartSend(botId, quickSendQs, quickSendSeq)
+      send quickSheetSent = chatQuickStartSend(botId, quickSendQs, quickSendGo)
+    consumeQuickSend(quickSendSeq)
   action afterQuickSheetSend
     match quickSheetSent
       case some(v)
