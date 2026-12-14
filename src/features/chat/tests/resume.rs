@@ -236,3 +236,45 @@ fn an_error_without_a_seq_shows_once_the_reconnects_are_spent() {
     assert_eq!(s.link, Link::Closed);
     assert_eq!(last_error_code(&s), Some("INTERNAL"));
 }
+
+fn keepalive(seq: Option<f64>) -> ChatAction {
+    let mut event = json!({ "type": "notice", "text": "" });
+    if let Some(seq) = seq {
+        event["seq"] = json!(seq);
+        event["turn"] = json!("job-1");
+    }
+    ChatAction::Frame(crate::features::chat::event_of(&event).unwrap())
+}
+
+#[test]
+fn an_empty_notice_adds_nothing_and_a_clean_close_after_it_resumes_from_the_last_real_seq() {
+    let before = run(&[send(), token(5.0, "안")], empty_chat());
+    let s = run(&[keepalive(None)], before.clone());
+    assert_eq!(s.items, before.items);
+    assert_eq!(s.run, before.run);
+    let cut = run(&[ENDED], s);
+    assert_eq!(cut.link, resume(5.0, 1, 1_000.0, false));
+}
+
+#[test]
+fn a_keepalive_with_a_seq_does_not_move_the_cursor() {
+    let s = run(&[send(), token(5.0, "안"), keepalive(Some(9.0)), ENDED], empty_chat());
+    assert_eq!(s.link, resume(5.0, 1, 1_000.0, false));
+}
+
+#[test]
+fn each_keepalive_cycle_starts_the_retries_over() {
+    let mut s = run(&[send(), token(5.0, "안")], empty_chat());
+    for _ in 0..(RESUME_DELAYS_MS.len() + 2) {
+        s = run(&[keepalive(None), ENDED], s);
+        assert_eq!(s.link, resume(5.0, 1, 1_000.0, false));
+    }
+    assert!(!s.items.iter().any(|i| matches!(i, ChatItem::Error { .. })));
+}
+
+#[test]
+fn a_keepalive_before_any_event_resumes_from_the_start_instead_of_failing() {
+    let s = run(&[send(), keepalive(None), ENDED], empty_chat());
+    assert!(matches!(s.link, Link::Resume { seq, retries: 1, .. } if seq == 0.0));
+    assert!(!s.items.iter().any(|i| matches!(i, ChatItem::Error { .. })));
+}

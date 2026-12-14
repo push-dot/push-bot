@@ -356,12 +356,22 @@ fn is_transient(link: &Link, ev: &StreamEvent) -> bool {
     ev.seq.is_none() && error.code != STREAM_PARSE && seq.is_some() && retries < RESUME_DELAYS_MS.len()
 }
 
+fn is_keepalive(frame: &Frame) -> bool {
+    matches!(frame, Frame::Notice { text } if text.is_empty())
+}
+
 fn frame(s: &ChatState, ev: &StreamEvent) -> ChatState {
     let (turn, seq) = match &s.link {
         Link::Closed | Link::Reload | Link::Resend => return s.clone(),
         Link::Open { turn, seq, .. } => (turn.clone(), *seq),
         Link::Resume { turn, seq, .. } => (turn.clone(), Some(*seq)),
     };
+    if is_keepalive(&ev.frame) {
+        return ChatState {
+            link: open_link(turn, seq.or(Some(0.0)), 0, false),
+            ..s.clone()
+        };
+    }
     if !is_fresh(&s.link, ev) || is_transient(&s.link, ev) {
         return s.clone();
     }
