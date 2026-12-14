@@ -162,7 +162,6 @@ fn without_bullet(text: &str) -> &str {
 }
 
 pub fn body_of(content: &Json, blocks: &[String]) -> DocBody {
-    // push-be sends a version's content as a JSON string; read the document inside it.
     let parsed = content.as_str().and_then(|s| serde_json::from_str::<Json>(s).ok());
     let mut lines = vec![];
     visit(parsed.as_ref().unwrap_or(content), &mut lines);

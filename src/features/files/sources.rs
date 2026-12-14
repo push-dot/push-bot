@@ -105,7 +105,6 @@ impl Save {
         }
     }
 
-    // The paper preview keeps its own file, so a share never removes the one on screen.
     pub fn for_preview(mut self) -> Save {
         self.preview = true;
         self

@@ -1,6 +1,6 @@
 # Push Bot 현재 상태
 
-- 기준: develop `6ee29e496a908f04d97aaafe6232a7ed51b3884e` · 2026-12-14
+- 기준: develop `4d70cf959d9c1348fb47a62524c7d324d622b1c5` · 2026-12-14
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
@@ -71,7 +71,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 서류 가져오기 | `/materials/import` | 완료 | 공용 `SheetBody` 모달: 왼쪽 제목, 파일에서 고르기 / Bot 채팅에서 새로 만들기 |
 | Bot에 보내기 | `/materials/send/:kind/:id` | 완료 | `fit` 바텀시트, Bot 목록은 60vh까지 스크롤 |
 | Bot 만들기 | `/materials/create-bot` | 완료 | |
-| 문서 보기 | `/materials/view/:kind/:id` | 완료 | 일부 파일 형식은 미리보기 미지원 |
+| 문서 보기 | `/materials/view/:kind/:id` | 완료 | 올린 파일은 원본으로 보여 줘요. PDF는 화면 안에서, Word는 카드의 "원본 보기"로 Quick Look을 열어요. 글자를 읽지 못한 파일은 안내와 함께 프로필 전환만 막아요 |
 | 이름 변경 | `/materials/rename/:kind/:id` | 완료 | 페이지형 공용 `SheetBody`와 네이티브 `<header>`: 이름 필드와 글자 수는 헤더 아래에 붙고, 적용 버튼은 키보드 위에 12pt 여백을 둬요 |
 | 프로필로 보내기 | `/docs/:id/to-profile` | 완료 | 채팅 카드의 `convert`도 이 라우트를 써요 |
 
@@ -134,7 +134,7 @@ open PR에만 있어요. develop에는 아직 없어요.
 
 - 공고 상세 화면이 없어요. 알림 링크의 `posting`은 Bot 홈으로 열어요.
 - 지원 URL `https://push.devcyjoon.tech/support`가 404예요. fo-web에 페이지가 필요해요.
-- 일부 파일 형식은 문서 미리보기를 지원하지 않아요. 화면에 "미리보기는 곧 볼 수 있어요"를 보여 줘요.
+- 파일 뷰어는 원본을 보여 줘요. 글자를 읽지 못하면(422 UNREADABLE_SOURCE) 프로필로 전환만 막아요. 채팅에서 봇이 카드로 답을 기다릴 때는 하단 상태 줄을 숨기고 카드만 보여 줘요.
 
 ## 알려진 결함
 

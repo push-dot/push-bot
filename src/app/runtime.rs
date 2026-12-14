@@ -212,7 +212,6 @@ impl Runtime {
         self.answer(id, store, want, shape)
     }
 
-    /// The host answers a plain GET with a fetch id as a head and a reader: pull the body here, off the main thread.
     fn collect(&mut self, target: Target, fetch: Option<u64>, outcome: Outcome) -> Collecting {
         let at = self.pulls.iter().position(|(t, f, _)| *t == target && *f == fetch);
         let Some(at) = at else {

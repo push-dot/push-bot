@@ -346,8 +346,6 @@ fn terminal(frame: &Frame) -> bool {
     matches!(frame, Frame::Done { .. } | Frame::Error { .. } | Frame::Cancelled { .. })
 }
 
-// The gateway sends an error with no seq when its poll threw, while the job keeps running.
-// Ignore it so the closing stream resumes from the last seq; once the retries are spent it ends the run as before.
 fn is_transient(link: &Link, ev: &StreamEvent) -> bool {
     let Frame::Error { error } = &ev.frame else { return false };
     let (seq, retries) = match link {

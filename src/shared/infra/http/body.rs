@@ -6,8 +6,6 @@ use crate::shared::infra::constants::NETWORK_ERROR_MESSAGE;
 pub const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 const MODE: PullMode = PullMode::Collect;
 
-/// The host streams a plain GET that carries a fetch id: its answer is the head plus a reader.
-/// This gathers the pulled chunks back into one `Response`.
 pub struct BodyCollector {
     head: Response,
     reader: ResponseBody,
@@ -52,7 +50,6 @@ impl BodyCollector {
         request
     }
 
-    /// `Ok` is the first pull's request; `Err` is an outcome that is not a streamed head.
     pub fn open<W: exact_runner::HostWork + ?Sized>(outcome: Outcome, token: u64, fetch: Option<u64>) -> Result<(BodyCollector, Request), Outcome> {
         match outcome {
             Outcome::FetchBody(BodyDelivery::Head(head, reader)) => {
@@ -69,7 +66,6 @@ impl BodyCollector {
         }
     }
 
-    /// Each pull is a fresh continuation `token`. An empty chunk is EOF; an error, a stray outcome or too many bytes cancels the reader.
     pub fn feed<W: exact_runner::HostWork + ?Sized>(&mut self, outcome: Outcome, fetch: Option<u64>, token: u64) -> Collected {
         self.token = token;
         match outcome {
