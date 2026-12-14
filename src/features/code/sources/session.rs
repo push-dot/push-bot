@@ -134,6 +134,16 @@ impl Desk {
     fn slot(&mut self, route: &str) -> &mut Slot {
         self.slots.entry(route.to_string()).or_insert_with(|| Slot::fresh(route))
     }
+
+    pub fn rename_slot(&mut self, from: &str, to: &str) {
+        if from == to || to.is_empty() {
+            return;
+        }
+        let Some(slot) = self.slots.remove(from) else {
+            return;
+        };
+        self.slots.insert(to.to_string(), slot);
+    }
 }
 
 fn answer(view: &View) -> Next {
@@ -332,6 +342,15 @@ impl Thread {
         answer(&view)
     }
 
+    fn adopt_session_route(&mut self, app: &mut App) {
+        let id = app.code().slot(&self.route).view.id.clone();
+        if id.is_empty() || self.route == id {
+            return;
+        }
+        app.code().rename_slot(&self.route, &id);
+        self.route = id;
+    }
+
     fn show(&self, app: &mut App) -> Next {
         let slot = app.code().slot(&self.route);
         slot.view.bump();
@@ -453,17 +472,20 @@ impl crate::app::flow::Flow for Thread {
             (Step::Creating, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => match read_session(&body) {
                     Some(session) => {
-                        let slot = app.code().slot(&route);
-                        slot.view.id = session.id.clone();
-                        if slot.view.title.is_empty() || slot.view.title == "새 세션" {
-                            slot.view.title = session.title;
-                        }
-                        slot.view.status = session.status;
-                        slot.view.loaded = true;
-                        if slot.cancel {
-                            let id = session.id;
+                        let (cancel, session_id) = {
+                            let slot = app.code().slot(&route);
+                            slot.view.id = session.id.clone();
+                            if slot.view.title.is_empty() || slot.view.title == "새 세션" {
+                                slot.view.title = session.title.clone();
+                            }
+                            slot.view.status = session.status.clone();
+                            slot.view.loaded = true;
+                            (slot.cancel, session.id.clone())
+                        };
+                        self.adopt_session_route(app);
+                        if cancel {
                             self.at = Step::Cancelling;
-                            return post_cancel(&id);
+                            return post_cancel(&session_id);
                         }
                         self.token(Then::Follow)
                     }
@@ -477,19 +499,27 @@ impl crate::app::flow::Flow for Thread {
                     let session = read_session(&body);
                     let messages = read_messages(&body);
                     let events = read_events(&body);
-                    let slot = app.code().slot(&route);
-                    if let Some(session) = session {
-                        fill_session(&mut slot.view, &session);
-                    }
-                    apply_saved(&mut slot.view, messages, events);
-                    slot.view.loaded = true;
-                    slot.view.error.clear();
-                    let running = slot.view.status == "running";
-                    slot.view.running = running;
+                    let running = {
+                        let slot = app.code().slot(&route);
+                        if let Some(session) = session.as_ref() {
+                            fill_session(&mut slot.view, session);
+                        }
+                        apply_saved(&mut slot.view, messages, events);
+                        slot.view.loaded = true;
+                        slot.view.error.clear();
+                        slot.view.status == "running"
+                    };
+                    self.adopt_session_route(app);
+                    let slot = app.code().slot(&self.route);
                     if running {
+                        slot.view.running = true;
                         self.token(Then::Follow)
                     } else {
+                        fold_live(&mut slot.view);
                         slot.view.live.clear();
+                        slot.view.running = false;
+                        slot.view.note.clear();
+                        slot.view.link.clear();
                         self.done(app)
                     }
                 }
@@ -538,18 +568,26 @@ impl crate::app::flow::Flow for Thread {
                     slot.view.link.clear();
                     return self.done(app);
                 }
-                if let exact_runner::Outcome::Response(response) = outcome {
-                    if response.status == 409 {
-                        let id = slot.view.id.clone();
-                        if !id.is_empty() {
-                            return self.load(&id);
-                        }
+                if ended_no_active_stream(&outcome) {
+                    let id = slot.view.id.clone();
+                    if !id.is_empty() {
+                        return self.load(&id);
                     }
                 }
                 self.lost(app)
             }
             _ => self.done(app),
         }
+    }
+}
+
+fn ended_no_active_stream(outcome: &exact_runner::Outcome) -> bool {
+    match outcome {
+        exact_runner::Outcome::Response(response) if response.status == 409 => true,
+        exact_runner::Outcome::Failed { message, .. } => {
+            message.contains("NO_ACTIVE_STREAM") || message.contains("no active stream")
+        }
+        _ => false,
     }
 }
 

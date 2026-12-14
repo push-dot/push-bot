@@ -177,6 +177,27 @@ test "a dropped code stream resumes from the last event"
   clock +100
   expect text "code-line-live-3" == "하나 둘"
 
+test "a finished session rebuilds after stream active returns 409"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "bd8b6be5-c116-4150-8d63-4bde95bd7844", "title": "한 줄로만 답해 줘: 안녕", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/bd8b6be5-c116-4150-8d63-4bde95bd7844/stream/active?after=0" method GET with 409 {"error": {"code": "NO_ACTIVE_STREAM", "message": "no active stream"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/bd8b6be5-c116-4150-8d63-4bde95bd7844" method GET with 200 {"data": {"id": "bd8b6be5-c116-4150-8d63-4bde95bd7844", "title": "한 줄로만 답해 줘: 안녕", "status": "completed", "messages": [{"id": "aed3f8b5-0562-494f-ae15-83746d65f772", "role": "user", "body": "한 줄로만 답해 줘: 안녕", "createdAt": "2026-12-14T01:24:21.948Z"}, {"id": "38b13e69-3e99-42bf-b4de-98a128333bd5", "role": "assistant", "body": "요청을 반영할게요: 한 줄로만 답해 줘: 안녕반영했어요.", "createdAt": "2026-12-14T01:24:22.011Z"}], "events": [{"seq": 3, "kind": "token", "payload": {"text": "요청을 반영할게요: 한 줄로만 답해 줘: 안녕"}}, {"seq": 6, "kind": "token", "payload": {"text": "반영했어요."}}, {"seq": 7, "kind": "done", "payload": {"summary": "mock runner finished"}}]}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "한 줄로만 답해 줘: 안녕"
+  tap "composer-send"
+  clock data
+  clock +100
+  clock data
+  clock settle
+  expect text "code-line-aed3f8b5-0562-494f-ae15-83746d65f772" == "한 줄로만 답해 줘: 안녕"
+  expect text "code-line-38b13e69-3e99-42bf-b4de-98a128333bd5" == "요청을 반영할게요: 한 줄로만 답해 줘: 안녕반영했어요."
+  expect tree missing "composer-stop"
+  expect tree has "composer-send"
+  expect enabled "composer"
+
 test "cancel stops a running code stream"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
