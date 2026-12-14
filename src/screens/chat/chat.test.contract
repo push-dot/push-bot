@@ -834,7 +834,7 @@ test "the link sheet posts from the quick route while the chat driver stays moun
   expect tree has "quick-sheet"
   expect tree has "qs-go"
   type "qs-url" "https://toss.im/jobs/1"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents?kind=HUB_PROFILE" with 200 {"data": [{"id": "hub1", "title": "허브 프로필"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents?kind=HUB_PROFILE" with 200 {"data": [{"id": "hub1", "title": "기본 프로필"}], "page": {"nextCursor": null, "hasMore": false}}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
   tap "qs-go"
@@ -843,7 +843,7 @@ test "the link sheet posts from the quick route while the chat driver stays moun
   expect tree missing "quick-sheet"
   expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐 주⁠세요"
 
-test "the link sheet takes an address and sends it with the hub profile"
+test "the link sheet takes an address and sends it with the 기본 프로필 hub document"
   answer source chatCopiedLink with {"url": "", "label": ""}
   at "/bots/b1"
   clock data
@@ -854,7 +854,7 @@ test "the link sheet takes an address and sends it with the hub profile"
   type "qs-url" "https://toss.im/jobs/1"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents?kind=HUB_PROFILE" with 200 {"data": [{"id": "hub1", "title": "허브 프로필"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents?kind=HUB_PROFILE" with 200 {"data": [{"id": "hub1", "title": "기본 프로필"}], "page": {"nextCursor": null, "hasMore": false}}
   tap "qs-go"
   clock data
   clock settle
