@@ -14,7 +14,7 @@ use crate::features::materials::api::{
 use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
 use crate::features::materials::{
     avatar_src, body_of, copy_body, copy_version_body, document_view, file_view, job_settled, job_stopped, job_tenure_line, missing_doc, paper_contact,
-    preview_reply, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, PreviewState, ProfileDraftCareer,
+    preview_reply, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, PreviewState, ProfileDraftCareer, PreviewProject,
     ProfileDraftWire, ProfileLink, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED, DOC_UNREADABLE, SET_BASE_FAILED, UNREADABLE_SOURCE,
 };
 use crate::shapes::{self, ContractValue};
@@ -61,6 +61,14 @@ fn shape(v: DocView) -> shapes::DocView {
                 period: c.period,
                 description: c.description,
                 ended: c.ended,
+            })
+            .collect(),
+        projects: v
+            .projects
+            .into_iter()
+            .map(|p| shapes::ProfileProject {
+                name: p.name,
+                description: p.description,
             })
             .collect(),
         skills: v.skills,
@@ -307,7 +315,14 @@ fn preview(state: PreviewState, draft: Option<&ProfileDraftWire>, page_count: f6
                     bullets: c.bullets,
                 })
                 .collect(),
-            projects: v.projects,
+            projects: v
+                .projects
+                .into_iter()
+                .map(|p| shapes::PreviewProject {
+                    name: p.name,
+                    description: p.description,
+                })
+                .collect(),
             skills: v.skills,
         },
     })
@@ -329,20 +344,18 @@ fn draft_of(v: &Value) -> ProfileDraftWire {
                 title: text(c, "title"),
                 start: text(c, "start"),
                 end: text(c, "end"),
+                description: text(c, "description"),
             })
             .collect(),
         projects: v["projects"]
             .as_array()
             .into_iter()
             .flatten()
-            .map(|p| {
-                [text(p, "name"), text(p, "description")]
-                    .into_iter()
-                    .filter(|t| !t.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" — ")
+            .map(|p| PreviewProject {
+                name: text(p, "name"),
+                description: text(p, "description"),
             })
-            .filter(|p| !p.is_empty())
+            .filter(|p| !p.name.is_empty())
             .collect(),
         skills: v["skills"]
             .as_array()

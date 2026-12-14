@@ -1,6 +1,8 @@
 use serde_json::Value as Json;
 
-use crate::features::materials::constants::{CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PRESENT, SKILLS_ALIASES, STOPPED_JOB};
+use crate::features::materials::constants::{
+    CAREERS_ALIASES, DONE_JOB, HEADLINE_ALIASES, INTRO_ALIASES, PRESENT, PROJECTS_ALIASES, PROJECT_SPLIT, SKILLS_ALIASES, STOPPED_JOB,
+};
 use crate::shared::utils::number::js_number;
 use crate::shared::utils::text::{is_js_space, js_trim};
 
@@ -18,7 +20,22 @@ pub struct DocBody {
     pub headline: String,
     pub intro: String,
     pub careers: Vec<ProfileCareer>,
+    pub projects: Vec<ProfileProject>,
     pub skills: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProfileProject {
+    pub name: String,
+    pub description: String,
+}
+
+fn project_of(line: &str) -> ProfileProject {
+    let (name, description) = line.split_once(PROJECT_SPLIT).unwrap_or((line, ""));
+    ProfileProject {
+        name: js_trim(name).into(),
+        description: js_trim(description).into(),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +43,7 @@ enum Section {
     Headline,
     Intro,
     Careers,
+    Projects,
     Skills,
     Skip,
 }
@@ -83,6 +101,8 @@ fn section_of(label: &str) -> Section {
         Section::Intro
     } else if is(&CAREERS_ALIASES) {
         Section::Careers
+    } else if is(&PROJECTS_ALIASES) {
+        Section::Projects
     } else if is(&SKILLS_ALIASES) {
         Section::Skills
     } else if is(&HEADLINE_ALIASES) {
@@ -146,7 +166,7 @@ pub fn body_of(content: &Json, blocks: &[String]) -> DocBody {
     let parsed = content.as_str().and_then(|s| serde_json::from_str::<Json>(s).ok());
     let mut lines = vec![];
     visit(parsed.as_ref().unwrap_or(content), &mut lines);
-    let (mut headline, mut intro, mut careers, mut skills) = (vec![], vec![], vec![], vec![]);
+    let (mut headline, mut intro, mut careers, mut projects, mut skills) = (vec![], vec![], vec![], vec![], vec![]);
     let mut current = Section::Intro;
     for (heading, text) in &lines {
         if *heading {
@@ -161,6 +181,7 @@ pub fn body_of(content: &Json, blocks: &[String]) -> DocBody {
             Section::Headline => headline.push(text),
             Section::Intro => intro.push(text),
             Section::Careers => careers.push(text),
+            Section::Projects => projects.push(text),
             Section::Skills => skills.push(text),
             Section::Skip => {}
         }
@@ -173,6 +194,7 @@ pub fn body_of(content: &Json, blocks: &[String]) -> DocBody {
         headline: headline.join("\n"),
         intro,
         careers: careers.iter().map(|c| career_of(c)).collect(),
+        projects: projects.iter().map(|p| project_of(p)).collect(),
         skills: skills
             .iter()
             .flat_map(|line| line.split([',', '·', '\u{3001}']))
@@ -191,6 +213,21 @@ mod tests {
 
     fn line(kind: &str, text: &str) -> Json {
         json!({ "type": kind, "content": [{ "type": "text", "text": text }] })
+    }
+
+    #[test]
+    fn a_projects_heading_reads_name_and_description_and_careers_keep_their_description() {
+        let content = json!({ "type": "doc", "content": [
+            line("heading", "경력"),
+            line("paragraph", "모노랩 | 개발자 | 2023-03-01 | | 태깅 도입"),
+            line("heading", "프로젝트"),
+            line("paragraph", "카트메이트 — 장보기 MVP"),
+            line("paragraph", "카페 앱"),
+        ] });
+        let body = body_of(&content, &[]);
+        assert_eq!(body.careers[0].description, "태깅 도입");
+        let projects: Vec<(&str, &str)> = body.projects.iter().map(|p| (p.name.as_str(), p.description.as_str())).collect();
+        assert_eq!(projects, [("카트메이트", "장보기 MVP"), ("카페 앱", "")]);
     }
 
     #[test]

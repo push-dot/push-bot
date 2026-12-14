@@ -56,6 +56,8 @@ pub const COPY_DEFAULT_LANGUAGE: &str = "ko";
 
 pub const INTRO_ALIASES: [&str; 2] = ["소개", "intro"];
 pub const CAREERS_ALIASES: [&str; 3] = ["경력", "careers", "career"];
+pub const PROJECTS_ALIASES: [&str; 3] = ["프로젝트", "projects", "project"];
+pub const PROJECT_SPLIT: &str = " — ";
 pub const SKILLS_ALIASES: [&str; 4] = ["기술", "기술 스택", "skills", "skill"];
 pub const HEADLINE_ALIASES: [&str; 3] = ["한 줄", "헤드라인", "headline"];
 pub const STOPPED_JOB: [&str; 3] = ["FAILED", "DEAD", "CANCELLED"];

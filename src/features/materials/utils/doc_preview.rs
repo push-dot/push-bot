@@ -9,6 +9,12 @@ pub struct PreviewCareer {
     pub bullets: String,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreviewProject {
+    pub name: String,
+    pub description: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PreviewView {
     pub has: bool,
@@ -17,7 +23,7 @@ pub struct PreviewView {
     pub contact: String,
     pub intro: String,
     pub careers: Vec<PreviewCareer>,
-    pub projects: Vec<String>,
+    pub projects: Vec<PreviewProject>,
     pub skills: String,
 }
 
@@ -27,6 +33,7 @@ pub struct ProfileDraftCareer {
     pub title: String,
     pub start: String,
     pub end: String,
+    pub description: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -36,7 +43,7 @@ pub struct ProfileDraftWire {
     pub tenure_years: Option<f64>,
     pub intro: String,
     pub careers: Vec<ProfileDraftCareer>,
-    pub projects: Vec<String>,
+    pub projects: Vec<PreviewProject>,
     pub skills: Vec<String>,
 }
 
@@ -93,7 +100,7 @@ pub fn preview_of(d: &ProfileDraftWire, contact: &str) -> PreviewView {
                 company: c.company.clone(),
                 role: c.title.clone(),
                 period: preview_period(&c.start, Some(&c.end)),
-                bullets: String::new(),
+                bullets: c.description.clone(),
             })
             .collect(),
         projects: d.projects.clone(),
@@ -138,6 +145,7 @@ mod tests {
             title: title.into(),
             start: start.into(),
             end: end.into(),
+            description: "맡은 일".into(),
         }
     }
 
@@ -150,7 +158,10 @@ mod tests {
                 tenure_years: Some(3.0),
                 intro: "소개".into(),
                 careers: vec![career("모아페이", "백엔드", "2021-03", ""), career("도토리", "서버", "2019-01", "2021-02")],
-                projects: vec!["카트메이트 — 장보기 MVP".into()],
+                projects: vec![PreviewProject {
+                    name: "카트메이트".into(),
+                    description: "장보기 MVP".into(),
+                }],
                 skills: vec!["Go".into(), "SQL".into()],
             },
             "",
@@ -158,8 +169,15 @@ mod tests {
         assert_eq!(p.label, "김서준 서류 미리보기");
         let periods: Vec<&str> = p.careers.iter().map(|c| c.period.as_str()).collect();
         assert_eq!(periods, ["2021.03 – 현재", "2019.01 – 2021.02"]);
+        assert_eq!(p.careers[0].bullets, "맡은 일");
         assert_eq!(p.skills, "Go · SQL");
-        assert_eq!(p.projects, ["카트메이트 — 장보기 MVP"]);
+        assert_eq!(
+            p.projects,
+            [PreviewProject {
+                name: "카트메이트".into(),
+                description: "장보기 MVP".into()
+            }]
+        );
         assert!(p.has);
     }
 
