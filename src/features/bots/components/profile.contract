@@ -30,7 +30,7 @@ component BotProfile
   resource p = botProfile(id) as shape ProfileData else empty()
   mutation patched as shape Reply queue refreshes p then afterPatch
   mutation removed as shape Reply then afterRemove
-  task showRefresh when active and p.loaded key=active
+  task showRefresh when active key=active
     after(1, reload)
   action reload
     refresh p
