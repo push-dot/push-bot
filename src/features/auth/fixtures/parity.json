@@ -660,13 +660,13 @@
       {
         "ok": false,
         "kind": "cooldown",
-        "message": "잠시 후 다시 시도해 주세요.",
+        "message": "잠시 후 다시 시도해주세요.",
         "retryAfterSec": 30
       },
       {
         "ok": false,
         "kind": "invalid",
-        "message": "인증번호가 맞지 않아요. 다시 확인해 주세요.",
+        "message": "인증번호가 맞지 않아요. 다시 확인해주세요.",
         "retryAfterSec": 0
       }
     ],

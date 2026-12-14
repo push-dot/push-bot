@@ -104,7 +104,7 @@ component CodeSession
             if view.error != ""
               text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
         row display="flex" align-items="flex-end" gap=8 padding="8px 12px 12px" flex-shrink=0
-          textarea id="composer" value=draft input=edit placeholder="메시지를 입력해 주세요" aria-label="메시지" rows=1 disabled=view.running flex=1 min-width=0 max-height=120 padding="12px 14px" border-radius=20 border="none" background-color="push.fill" color="push.t1" font-size="1rem" line-height="1.5rem" testId="composer"
+          textarea id="composer" value=draft input=edit placeholder="메시지를 입력해주세요" aria-label="메시지" rows=1 disabled=view.running flex=1 min-width=0 max-height=120 padding="12px 14px" border-radius=20 border="none" background-color="push.fill" color="push.t1" font-size="1rem" line-height="1.5rem" testId="composer"
           if view.running
             button press=stop disabled=pending(stopped) appearance="none" min-height=44 padding="0 14px" border-radius=22 background-color="push.fill" testId="composer-stop" aria-label="중지"
               text "중지" class=c1 font-weight=700 color="push.t1"

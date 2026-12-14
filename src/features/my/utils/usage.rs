@@ -88,9 +88,9 @@ fn with_commas(n: i64) -> String {
 pub fn credits_text(micro: f64) -> String {
     let credits = to_credits(micro);
     if !credits.is_finite() {
-        return "0크레딧".into();
+        return "0 크레딧".into();
     }
-    format!("{}크레딧", with_commas(credits.max(0.0) as i64))
+    format!("{} 크레딧", with_commas(credits.max(0.0) as i64))
 }
 
 pub fn usage_amount_text(spent_micro: f64, monthly_micro: f64) -> String {

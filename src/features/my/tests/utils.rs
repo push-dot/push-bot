@@ -37,11 +37,11 @@ fn a_plan_without_monthly_credits_has_no_percent() {
 
 #[test]
 fn credit_numbers_carry_their_unit_and_thousands() {
-    assert_eq!(credits_text(0.0), "0크레딧");
-    assert_eq!(credits_text(6_000.0 * 1_500.0), "1,500크레딧");
-    assert_eq!(credits_text(6_000.0 * 18_000.0), "18,000크레딧");
-    assert_eq!(credits_text(-6_000.0), "0크레딧");
-    assert_eq!(usage_amount_text(6_000.0 * 630.0, 6_000.0 * 1_500.0), "630 / 1,500크레딧");
+    assert_eq!(credits_text(0.0), "0 크레딧");
+    assert_eq!(credits_text(6_000.0 * 1_500.0), "1,500 크레딧");
+    assert_eq!(credits_text(6_000.0 * 18_000.0), "18,000 크레딧");
+    assert_eq!(credits_text(-6_000.0), "0 크레딧");
+    assert_eq!(usage_amount_text(6_000.0 * 630.0, 6_000.0 * 1_500.0), "630 / 1,500 크레딧");
     assert_eq!(usage_amount_text(0.0, 0.0), "");
 }
 
@@ -70,7 +70,7 @@ fn per_bot_percent_follows_the_same_total() {
         rows,
         [BotUsage {
             name: "Bot A".into(),
-            used: "25크레딧".into(),
+            used: "25 크레딧".into(),
             percent: 25.0
         }]
     );

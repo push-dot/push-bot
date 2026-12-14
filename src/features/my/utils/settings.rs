@@ -102,7 +102,7 @@ mod tests {
     #[test]
     fn row_labels() {
         assert_eq!(tone_row_label("그대로"), "말투 그대로");
-        assert_eq!(failed_text(FAILED_MARKETING), "알림 수신 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.");
+        assert_eq!(failed_text(FAILED_MARKETING), "알림 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해주세요.");
     }
 
     #[test]

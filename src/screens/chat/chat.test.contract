@@ -165,7 +165,7 @@ test "stop cancels the run and leaves a note"
   tap "composer-stop"
   clock data
   expect tree missing "chat-status"
-  expect text "notice-stopped-1" == "작⁠업⁠을 중⁠지⁠했⁠어⁠요⁠. 어⁠떻⁠게 할⁠지 알⁠려 주⁠세⁠요⁠."
+  expect text "notice-stopped-1" == "작⁠업⁠을 중⁠지⁠했⁠어⁠요⁠. 어⁠떻⁠게 할⁠지 알⁠려⁠주⁠세⁠요⁠."
   expect tree has "composer-send"
 
 test "a stop answered 409 finds the run already over and ends it as stopped"
@@ -197,7 +197,7 @@ test "a stop refused with 403 keeps the run and says it is someone else's"
   clock data
   tap "composer-stop"
   clock data
-  expect text "chat-action-error" == "다른 담당자가 시작한 작업이라 멈출 수 없어요"
+  expect text "chat-action-error" == "다른 곳에서 시작한 작업이라 멈출 수 없어요"
   expect text "chat-status-text" == "생각 중"
 
 test "a card's 다시 저장하기 pressed twice before the first lands sends once, as fo-mobile runSurfaceAction does"
@@ -371,7 +371,7 @@ test "a clear the server refuses says to try later"
   clock settle
   tap "chat-clear-confirm"
   clock data
-  expect text "chat-action-error" == "잠시 뒤에 다시 해 주세요."
+  expect text "chat-action-error" == "잠시 뒤에 다시 해주세요."
 
 test "a send the server refuses for the consent opens the sheet, and agreeing sends the same message once"
   at "/bots/b1"
@@ -477,7 +477,7 @@ test "a consent that cannot be saved says why and keeps the sheet"
   tap "consent-agree"
   clock data
   clock +1
-  expect text "consent-error" == "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "consent-error" == "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해주세요."
   expect tree has "consent-sheet"
 
 test "a Push Bot asks for the consent when the account has not given it"
@@ -496,7 +496,7 @@ test "a busy queue says how many seconds to wait"
   tap "composer-send"
   clock data
   clock +1
-  expect text "notice-err-1" == "지⁠금 요⁠청⁠이 많⁠아⁠요⁠. 12⁠초 뒤⁠에 다⁠시 보⁠내 주⁠세⁠요⁠."
+  expect text "notice-err-1" == "지⁠금 요⁠청⁠이 많⁠아⁠요⁠. 12⁠초 뒤⁠에 다⁠시 보⁠내⁠주⁠세⁠요⁠."
 
 test "a run counts its seconds next to the status text"
   at "/bots/b1"
@@ -675,7 +675,7 @@ test "a refused answer opens the card again with fo-mobile's error text and the 
   clock +490
   clock data
   expect tree missing "a2ui-root-on-ready"
-  expect text "notice-err-answer-3" == "시⁠간⁠이 지⁠나⁠서 답⁠할 수 없⁠어⁠요⁠. 다⁠시 보⁠내 주⁠세⁠요⁠."
+  expect text "notice-err-answer-3" == "시⁠간⁠이 지⁠나⁠서 답⁠할 수 없⁠어⁠요⁠. 다⁠시 보⁠내⁠주⁠세⁠요⁠."
   expect tree missing "chat-status"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/00000000-0000-4000-8000-00000000c0de" method POST with 200 {"data": {"id": "00000000-0000-4000-8000-00000000c0de", "status": "APPROVED", "optionId": "ready"}}
   tap "a2ui-root-ready"
@@ -710,7 +710,7 @@ test "an instant chip sends its message at once, with no sheet"
     event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
   tap "chip-deadline"
   clock data
-  expect text "user-local-1" == "북⁠마⁠크⁠한 공⁠고 중 일⁠주⁠일 안⁠에 마⁠감⁠되⁠는 공⁠고⁠와 준⁠비⁠할 일⁠을 알⁠려 주⁠세⁠요"
+  expect text "user-local-1" == "북⁠마⁠크⁠한 공⁠고 중 일⁠주⁠일 안⁠에 마⁠감⁠되⁠는 공⁠고⁠와 준⁠비⁠할 일⁠을 알⁠려⁠주⁠세⁠요"
   expect tree missing "quick-sheet"
 
 test "the link chip opens its sheet before the clipboard read finishes"
@@ -748,7 +748,7 @@ test "the fit chip opens a sheet of bookmarks and recent postings, and the picke
   clock data
   clock settle
   expect tree missing "quick-sheet"
-  expect text "user-local-1" == "당⁠근 서⁠버 공⁠고⁠와 내 프⁠로⁠필⁠을 비⁠교⁠해⁠서 적⁠합⁠도⁠와 부⁠족⁠한 점⁠을 알⁠려 주⁠세⁠요"
+  expect text "user-local-1" == "당⁠근 서⁠버 공⁠고⁠와 내 프⁠로⁠필⁠을 비⁠교⁠해⁠서 적⁠합⁠도⁠와 부⁠족⁠한 점⁠을 알⁠려⁠주⁠세⁠요"
   clock +100
   expect text "bot-j1:1" == "비⁠교⁠했⁠어⁠요"
 
@@ -786,7 +786,7 @@ test "the status sheet preselects applications under way and sends the ones left
     event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
   tap "qs-go"
   clock data
-  expect text "user-local-1" == "토⁠스 지⁠원 현⁠황⁠을 정⁠리⁠하⁠고 다⁠음⁠에 할 일⁠을 알⁠려 주⁠세⁠요"
+  expect text "user-local-1" == "토⁠스 지⁠원 현⁠황⁠을 정⁠리⁠하⁠고 다⁠음⁠에 할 일⁠을 알⁠려⁠주⁠세⁠요"
 
 test "an offer row sends its reply request at once"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/offers" with 200 {"data": [{"id": "o1", "status": "SENT", "message": "커피챗 어때요", "createdAt": "2026-12-02T00:00:00Z", "sender": {"displayName": "김푸시"}, "posting": null}, {"id": "o2", "status": "DECLINED", "message": "다음에요", "createdAt": "2026-12-01T00:00:00Z", "sender": {"displayName": "이푸시"}, "posting": null}], "page": {"nextCursor": null, "hasMore": false}}
@@ -801,7 +801,7 @@ test "an offer row sends its reply request at once"
     event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
   tap "qs-item-o1"
   clock data
-  expect text "user-local-1" == "김⁠푸⁠시 님⁠의 제⁠안 “⁠커⁠피⁠챗 어⁠때⁠요⁠”⁠에 보⁠낼 답⁠장 초⁠안⁠을 써 주⁠세⁠요"
+  expect text "user-local-1" == "김⁠푸⁠시 님⁠의 제⁠안 “⁠커⁠피⁠챗 어⁠때⁠요⁠”⁠에 보⁠낼 답⁠장 초⁠안⁠을 써⁠주⁠세⁠요"
 
 test "the score sheet picks a document and the hub profile resolves to its id"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks" with 200 {"data": [{"id": "p1", "company": "토스", "title": "백엔드", "location": "서울", "careerMin": 3, "careerMax": 5}], "page": {"nextCursor": null, "hasMore": false}}
@@ -821,7 +821,7 @@ test "the score sheet picks a document and the hub profile resolves to its id"
     event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
   tap "qs-go"
   clock data
-  expect text "user-local-1" == "토⁠스 백⁠엔⁠드 공⁠고⁠에 맞⁠춰 이⁠력⁠서 점⁠수⁠를 올⁠려 주⁠세⁠요"
+  expect text "user-local-1" == "토⁠스 백⁠엔⁠드 공⁠고⁠에 맞⁠춰 이⁠력⁠서 점⁠수⁠를 올⁠려⁠주⁠세⁠요"
 
 test "the link sheet posts from the quick route while the chat driver stays mounted"
   answer source chatCopiedLink with {"url": "", "label": ""}
@@ -841,7 +841,7 @@ test "the link sheet posts from the quick route while the chat driver stays moun
   clock data
   clock settle
   expect tree missing "quick-sheet"
-  expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐 주⁠세요"
+  expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐⁠주⁠세⁠요"
 
 test "the link sheet takes an address and sends it with the 기본 프로필 hub document"
   answer source chatCopiedLink with {"url": "", "label": ""}
@@ -858,7 +858,7 @@ test "the link sheet takes an address and sends it with the 기본 프로필 hub
   tap "qs-go"
   clock data
   clock settle
-  expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐 주⁠세요"
+  expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐⁠주⁠세⁠요"
 
 test "the link sheet offers the copied address as a 붙여넣기 chip, and pasting it hides the chip"
   answer source chatCopiedLink with {"url": "https://toss.im/jobs/2", "label": "toss.im/jobs/2"}
@@ -960,7 +960,7 @@ test "the match sheet adds a condition chip, then sends the search"
     event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
   tap "qs-go"
   clock data
-  expect text "user-local-1" == "판⁠교 조⁠건⁠으⁠로 공⁠고⁠를 찾⁠아 주⁠세⁠요⁠. 적⁠합⁠도 7⁠점 이⁠상⁠인 공⁠고⁠만 보⁠여 주⁠세⁠요"
+  expect text "user-local-1" == "판⁠교 조⁠건⁠으⁠로 공⁠고⁠를 찾⁠아⁠주⁠세⁠요⁠. 적⁠합⁠도 7⁠점 이⁠상⁠인 공⁠고⁠만 보⁠여⁠주⁠세⁠요"
 
 test "the calendar sheet heads the week and sends the chosen task"
   at "/bots/b1"
@@ -979,7 +979,7 @@ test "an instant chip pressed twice sends once, and a refused one says to try la
   answer source chatQuickStart with {"ok": false}
   tap "chip-deadline"
   clock data
-  expect text "chat-action-error" == "잠시 뒤에 다시 해 주세요."
+  expect text "chat-action-error" == "잠시 뒤에 다시 해주세요."
 
 test "a send refused for spent credits shows fo-mobile's banner and locks the composer"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 599000, "creditsRefillAt": "2026-12-31T03:00:00Z", "paymentsEnabled": true}}
@@ -1055,7 +1055,7 @@ test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "j1", "status": "FAILED", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 이력서 봐 줘", "attachments": []}, "answer": null, "events": [{"type": "error", "error": {"code": "FILES_READ_OFF", "message": "off"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
-  expect text "read-off-text-err-j1:1" == "내 자⁠료 읽⁠기⁠가 꺼⁠져 있⁠어⁠서 마⁠이 › 서⁠류⁠와 북⁠마⁠크 공⁠고⁠를 읽⁠을 수 없⁠어⁠요⁠. 서⁠류⁠를 직⁠접 첨⁠부⁠하⁠거⁠나⁠, 설⁠정⁠에⁠서 내 자⁠료 읽⁠기⁠를 켜 주⁠세⁠요⁠."
+  expect text "read-off-text-err-j1:1" == "내 자⁠료 읽⁠기⁠가 꺼⁠져 있⁠어⁠서 보⁠관⁠함⁠의 서⁠류⁠와 북⁠마⁠크 공⁠고⁠를 읽⁠을 수 없⁠어⁠요⁠. 서⁠류⁠를 직⁠접 첨⁠부⁠하⁠거⁠나⁠, 마⁠이 › 권⁠한⁠에⁠서 내 자⁠료 읽⁠기⁠를 켜⁠주⁠세⁠요⁠."
   expect text "read-off-attach-err-j1:1" == "서류 첨부"
   tap "chat-more"
   clock settle
@@ -1145,7 +1145,7 @@ test "the chat mascot holds its thinking face for 300ms when the status flickers
   expect tree missing "mascot-think"
 
 test "a code session card from the transcript opens the code session for PRO"
-  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "코드 고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "codeSession", "sessionId": "cs-ready", "title": "버그 수정", "status": "ready", "repo": {"owner": "acme", "name": "api", "ref": "main"}, "createdAt": "2026-12-03T00:00:01Z", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "Code로 이어갈게요", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/cs-ready" method GET with 200 {"data": {"id": "cs-ready", "title": "버그 수정", "status": "idle", "messages": [], "events": []}}
   at "/bots/b1"
@@ -1166,7 +1166,7 @@ test "a code card shows the session's current status and a long title wraps by w
   expect tree has "code-session-card-cs-long-title"
 
 test "a FREE user who taps a code card is sent to the plan screen"
-  answer source meBilling with {"plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "코드", "attachments": []}, "answer": null, "events": [{"type": "codeSession", "sessionId": "cs-free", "title": "작업", "status": "ready", "createdAt": "2026-12-03T00:00:01Z", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data

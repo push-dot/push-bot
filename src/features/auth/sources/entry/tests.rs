@@ -459,11 +459,14 @@ fn a_right_code_saves_the_session_and_a_wrong_or_expired_one_says_so_in_the_fo_m
     let (wrong, session) = verify(error(400, "PHONE_CODE_INVALID"));
     assert_eq!(
         (wrong.ok, wrong.kind, wrong.message.as_str()),
-        (false, "invalid", "인증번호가 맞지 않아요. 다시 확인해 주세요.")
+        (false, "invalid", "인증번호가 맞지 않아요. 다시 확인해주세요.")
     );
     assert_eq!(session, None);
     let (old, _) = verify(error(400, "PHONE_CODE_EXPIRED"));
-    assert_eq!((old.kind, old.message.as_str()), ("expired", "인증번호가 만료됐어요. 새 번호를 받아 주세요."));
+    assert_eq!(
+        (old.kind, old.message.as_str()),
+        ("expired", "인증번호가 만료됐어요. 인증번호를 다시 받아주세요.")
+    );
     let (blocked, _) = verify(error_with(429, "RATE_LIMITED", "too many attempts", Value::Null));
     assert_eq!(blocked.kind, "too-many");
 }
@@ -571,7 +574,7 @@ fn agreeing_sends_the_three_required_terms_with_the_marketing_choice_and_the_leg
         failing.run(AgreeTerms(false)),
         Reply::Agreed {
             ok: false,
-            message: "잠시 후 다시 시도해 주세요.".into()
+            message: "잠시 후 다시 시도해주세요.".into()
         }
     );
 }

@@ -65,7 +65,7 @@ const NOTIFY_ROWS: [(&str, &str, &str); 5] = [
     ("notifyDeadline", "마감 임박 공고", "북마크한 공고 마감 3일 전"),
     ("notifyOffer", "제안 받음", ""),
     ("notifyComment", "댓글과 답글", ""),
-    ("notifyAiDone", "Bot 작업 완료", "앱을 닫아도 끝나면 알려 드려요"),
+    ("notifyAiDone", "Bot 작업 완료", "앱을 닫아도 끝나면 알려드려요"),
     ("notifyApplicationStage", "지원 상태 변경", ""),
 ];
 

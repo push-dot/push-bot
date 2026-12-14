@@ -1,8 +1,8 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
-answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200크레딧", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
-answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "price": "₩149,000 / 1개월", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO 모든 혜택과 Pro의 4배 사용량"]}, {"key": "PRO", "price": "₩44,000 / 1개월", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["Free 플랜의 모든 혜택", "Free 플랜의 15배 사용량", "Push Code access"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
+answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "price": "₩149,000 / 1개월", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택과 4배 사용량"]}, {"key": "PRO", "price": "₩44,000 / 1개월", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금"}, {"id": "m2", "text": "스타트업 선호", "ago": "어제"}]}
 answer source meEditMemory with {"ok": true, "error": ""}
 answer source meRemoveMemory with {"ok": true, "error": ""}
@@ -10,7 +10,7 @@ answer source meClearMemories with {"ok": true, "error": ""}
 answer source meClearConversationMemories with {"ok": true, "error": ""}
 answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
 answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
-answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려 드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
 answer source meSetReference with {"ok": true, "error": ""}
 answer source meSetConversationMemory with {"ok": true, "error": ""}
 answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
@@ -42,7 +42,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect tree missing "my-profile-public"
   expect text "my-tone" == "친근한 말투"
   expect text "my-access" == "권한자동"
-  expect text "my-memory-sub" == "Push가 채팅에서 메모리를 생성하도록 허용하기"
+  expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
   expect text "my-theme" == "테마시스템"
   expect text "my-notifications" == "알림 설정"
   expect text "my-language" == "언어"
@@ -62,8 +62,8 @@ test "usage shows the percent, the bar and the per-Bot split"
   clock data
   expect text "title-my-usage" == "사용량"
   expect text "usage-percent" == "42%"
-  expect text "usage-amount" == "630 / 1,500크레딧"
-  expect text "usage-bot-0" == "이력서 Bot200크레딧 · 30%"
+  expect text "usage-amount" == "630 / 1,500 크레딧"
+  expect text "usage-bot-0" == "이력서 Bot200 크레딧 · 30%"
   expect text "usage-refill" == "12월 5일에 다시 채워져요."
 
 test "usage: no plan credits shows an empty state, not a broken card"
@@ -78,14 +78,14 @@ test "usage: no plan credits shows an empty state, not a broken card"
   expect tree has "usage-credits"
 
 test "usage: zero spent still shows 0 and the full allowance"
-  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "0 / 1,500크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "0 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   tap "tab-my"
   clock data
   tap "my-usage"
   clock settle
   clock data
   expect text "usage-percent" == "0%"
-  expect text "usage-amount" == "0 / 1,500크레딧"
+  expect text "usage-amount" == "0 / 1,500 크레딧"
   expect tree missing "usage-bot-0"
 
 test "the plan page marks the current plan and offers ULTRA"
@@ -219,7 +219,7 @@ test "delete: sends a code, then deletes only after the code and a confirm"
   clock data
   tap "account-delete"
   clock settle
-  expect text "delete-notice" == "Push 계정도 함께 삭제됩니다."
+  expect text "delete-notice" == "Push 계정도 함께 삭제돼요."
   expect tree missing "delete-code"
   tap "delete-send"
   clock data
@@ -236,7 +236,7 @@ test "delete: sends a code, then deletes only after the code and a confirm"
   expect tree has "title-signed-out"
 
 test "delete: a refused delete keeps the page and says why"
-  answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
+  answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아주세요."}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -340,7 +340,7 @@ test "profile: sections open from the profile and a career is edited and saved"
   expect tree has "career-saved"
 
 test "profile: a refused career save keeps the form and says why"
-  answer source meSaveCareers with {"ok": false, "error": "기간은 2024.02 형식으로, 시작이 종료보다 앞서게 적어 주세요."}
+  answer source meSaveCareers with {"ok": false, "error": "기간은 2024.02 형식으로, 시작이 종료보다 앞서게 적어주세요."}
   tap "tab-my"
   clock data
   tap "my-profile-home"
@@ -392,7 +392,7 @@ test "usage: a failed read says so and retries"
   clock settle
   clock data
   expect tree has "usage-failed"
-  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200크레딧", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+  answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   clock data
   expect text "usage-percent" == "42%"
 
@@ -404,12 +404,12 @@ test "plan: a failed read says so and retries"
   clock settle
   clock data
   expect tree has "plan-failed"
-  answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "price": "₩149,000 / 1개월", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO 모든 혜택과 Pro의 4배 사용량"]}, {"key": "PRO", "price": "₩44,000 / 1개월", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["Free 플랜의 모든 혜택", "Free 플랜의 15배 사용량", "Push Code access"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
+  answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "price": "₩149,000 / 1개월", "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택과 4배 사용량"]}, {"key": "PRO", "price": "₩44,000 / 1개월", "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"]}, {"key": "FREE", "price": "무료", "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
   clock data
   expect tree has "plan-PRO"
 
 test "memories: a refused write says why"
-  answer source meEditMemory with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  answer source meEditMemory with {"ok": false, "error": "잠시 뒤에 다시 시도해주세요."}
   tap "tab-my"
   clock data
   type "root" "/my/memory"
@@ -422,7 +422,7 @@ test "memories: a refused write says why"
   expect tree has "memories-error"
 
 test "notifications: a refused Bot switch says why"
-  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해주세요."}
   tap "tab-my"
   clock data
   tap "my-notifications"
@@ -432,7 +432,7 @@ test "notifications: a refused Bot switch says why"
   clock data
   expect tree has "notifications-error"
 test "profile: 내보내기 downloads the profile PDF for the share sheet, and a failed one says why"
-  answer source saveFile with {"ok": false, "path": "", "name": "김푸시.pdf", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."}
+  answer source saveFile with {"ok": false, "path": "", "name": "김푸시.pdf", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해주세요."}
   tap "tab-my"
   clock data
   tap "my-profile-home"
@@ -443,7 +443,7 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
   expect text "profile-export" == "내보내기"
   tap "profile-export"
   clock data
-  expect text "profile-export-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+  expect text "profile-export-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해주세요."
   answer source saveFile with {"ok": true, "path": "app:/cache/share/1/김푸시.pdf", "name": "김푸시.pdf", "errorTitle": "", "errorBody": ""}
   clock settle
   tap "profile-export"
@@ -475,12 +475,12 @@ test "account: the marketing switch answers with a toast naming the day"
   tap "my-account"
   clock settle
   clock data
-  expect text "account-marketing-sub" == "할인, 이벤트, 새 기능 소식을 보내 드려요"
+  expect text "account-marketing-sub" == "할인, 이벤트, 새 기능 소식을 보내드려요"
   type "account-marketing" "true"
   clock data
   expect text "toast" == "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"
 test "account: a refused marketing switch says so in a toast"
-  answer source meSetMarketing with {"ok": false, "error": "알림 수신 설정을 바꾸지 못했어요", "message": ""}
+  answer source meSetMarketing with {"ok": false, "error": "알림 설정을 바꾸지 못했어요", "message": ""}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -488,7 +488,7 @@ test "account: a refused marketing switch says so in a toast"
   clock data
   type "account-marketing" "true"
   clock data
-  expect text "toast" == "알림 수신 설정을 바꾸지 못했어요"
+  expect text "toast" == "알림 설정을 바꾸지 못했어요"
 test "account: a refused reference switch says so in a toast"
   answer source meSetReference with {"ok": false, "error": "동의를 바꾸지 못했어요"}
   tap "tab-my"
@@ -503,7 +503,7 @@ test "account: a refused reference switch says so in a toast"
 test "home: the memory switch is off by default and turns on"
   tap "tab-my"
   clock data
-  expect text "my-memory-sub" == "Push가 채팅에서 메모리를 생성하도록 허용하기"
+  expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
   type "my-memory" "true"
   clock data
   expect tree missing "toast"
@@ -616,8 +616,8 @@ test "the plan header is the upgrade line, centred"
   clock settle
   clock data
   expect text "plan-header" == "Push 업그레이드하기"
-  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월PRO 모든 혜택과 Pro의 4배 사용량"
-  expect text "plan-card-PRO" == "PRO지금 쓰는 중₩44,000 / 1개월Free 플랜의 모든 혜택Free 플랜의 15배 사용량Push Code access"
+  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월PRO의 모든 혜택과 4배 사용량"
+  expect text "plan-card-PRO" == "PRO지금 쓰는 중₩44,000 / 1개월무료 플랜의 모든 혜택무료 플랜의 15배 사용량Push Code 사용"
   expect text "plan-card-FREE" == "FREE무료기본 사용량"
   expect text "plan-restore" == "구매 항목 복원"
 test "the account card names the person and opens the account detail"
@@ -649,7 +649,7 @@ test "home: without a name the account card is left out"
   clock settle
   expect tree has "my-profile-public"
 test "home: 프로필 공개 writes profilePublic and a refused write says why"
-  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해주세요."}
   tap "tab-my"
   clock data
   tap "my-profile-home"
@@ -658,7 +658,7 @@ test "home: 프로필 공개 writes profilePublic and a refused write says why"
   clock data
   expect sent meSetNotify.0 == "profilePublic"
   expect sent meSetNotify.1 == false
-  expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+  expect text "my-write-error" == "잠시 뒤에 다시 시도해주세요."
 test "개인정보 처리방침 draws the same centred header as the other 마이 routes"
   tap "tab-my"
   clock data
@@ -668,20 +668,20 @@ test "개인정보 처리방침 draws the same centred header as the other 마�
   expect text "title-my-legal" == "개인정보 처리방침"
   expect tree missing "terms-close"
 test "home: a refused 프로필 공개 keeps its message when the next write is accepted"
-  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해주세요."}
   tap "tab-my"
   clock data
   tap "my-profile-home"
   clock settle
   type "my-profile-public" "false"
   clock data
-  expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+  expect text "my-write-error" == "잠시 뒤에 다시 시도해주세요."
   answer source meSetNotify with {"ok": true, "error": ""}
   type "my-profile-public" "true"
   clock data
-  expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+  expect text "my-write-error" == "잠시 뒤에 다시 시도해주세요."
 test "delete: a code that failed the delete can be asked for again, and the field starts empty"
-  answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
+  answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아주세요."}
   tap "tab-my"
   clock data
   tap "my-account"
@@ -786,7 +786,7 @@ test "구매 항목 복원 that the store fails says so instead of doing nothing
   tap "plan-restore"
   clock data
   clock settle
-  expect text "plan-restore-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
+  expect text "plan-restore-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해주세요."
 test "profile: a headline the Bot wrote past 40 still lets 연차 be changed"
   answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자로 일하며 결제와 정산 시스템을 만들고 운영하는 일을 오래 해 왔습니다", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
   tap "tab-my"

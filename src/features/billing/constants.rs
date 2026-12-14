@@ -6,9 +6,9 @@ pub const MANAGE_SUBSCRIPTIONS_URL: &str = "https://apps.apple.com/account/subsc
 pub const APP_STORE: &str = "APP_STORE";
 pub const INVALID_PURCHASE: &str = "purchase is not valid";
 
-pub const BILLING_FAILED: &str = "결제하지 못했어요. 잠시 후 다시 시도해 주세요.";
-pub const BILLING_CLOSED: &str = "지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.";
-pub const BILLING_OTHER_ACCOUNT: &str = "다른 계정에 연결된 구독이에요. 그 계정으로 로그인해 주세요.";
+pub const BILLING_FAILED: &str = "결제하지 못했어요. 잠시 후 다시 시도해주세요.";
+pub const BILLING_CLOSED: &str = "지금은 결제할 수 없어요. 잠시 뒤에 다시 해주세요.";
+pub const BILLING_OTHER_ACCOUNT: &str = "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해주세요.";
 pub const BILLING_DEFERRED_PRO: &str = "다음 결제일부터 PRO로 바뀌어요.";
 
 pub const PLAN_HEADER: &str = "Push 업그레이드하기";
@@ -27,7 +27,7 @@ pub const SUBSCRIPTION_TERMS: [&str; 5] = [
     "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",
     "해지는 iPhone 설정 › Apple ID › 구독에서 할 수 있어요. 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요.",
     "결제한 날부터 7일 안에 청약을 철회할 수 있어요. 다만 이미 쓴 사용량은 디지털 콘텐츠라서 철회할 수 없어요.",
-    "환불은 App Store에 요청해 주세요.",
+    "환불은 App Store에 요청해주세요.",
     "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요.",
 ];
 

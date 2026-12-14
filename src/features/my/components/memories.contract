@@ -75,7 +75,7 @@ component MyMemoriesScreen
       else if memories.loaded and memories.items.length == 0
         column align-items="center" gap=8 padding="40px 24px" display="flex" flex-direction="column"
           text "아직 기억한 내용이 없어요" class=b1 font-weight=700 testId="memories-empty"
-          text "원하는 조건이나 취향을 말해 주면 Bot이 기억해 둬요." color="push.t3" class=c1 text-align="center"
+          text "원하는 조건이나 취향을 말해주면 Bot이 기억해 둬요." color="push.t3" class=c1 text-align="center"
       else
         MyNote(text="Bot이 대화하면서 기억해 둔 내용이에요. 모든 Bot이 함께 봐요.", testId="memories-intro")
         column margin-top=12 display="flex" flex-direction="column"

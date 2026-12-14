@@ -13,12 +13,12 @@ use crate::shared::utils::text::{encode_uri_component, keep_hangul_words};
 
 pub const THINK: &str = "생각 중";
 pub const QUEUE: &str = "순서를 기다리는 중";
-pub const STOP_RESUMABLE: &str = "작업을 중지했어요. 어떻게 할지 알려 주세요.";
+pub const STOP_RESUMABLE: &str = "작업을 중지했어요. 어떻게 할지 알려주세요.";
 pub const STOP_DROPPED: &str = "중지했어요. 고치던 내용은 반영하지 않았어요.";
-pub const DEFAULT_ERROR: &str = "작업을 이어가지 못했어요. 다시 보내 주세요.";
+pub const DEFAULT_ERROR: &str = "작업을 이어가지 못했어요. 다시 보내주세요.";
 pub const READ_OFF_CODE: &str = "FILES_READ_OFF";
 pub const READ_OFF_TEXT: &str =
-    "내 자료 읽기가 꺼져 있어서 마이 › 서류와 북마크 공고를 읽을 수 없어요. 서류를 직접 첨부하거나, 설정에서 내 자료 읽기를 켜 주세요.";
+    "내 자료 읽기가 꺼져 있어서 보관함의 서류와 북마크 공고를 읽을 수 없어요. 서류를 직접 첨부하거나, 마이 › 권한에서 내 자료 읽기를 켜주세요.";
 const USAGE_BODY: &str = "이번 달 사용량을 모두 썼어요.";
 const USAGE_EXHAUSTED: [&str; 2] = ["FEATURE_DISABLED", "INSUFFICIENT_CREDITS"];
 const STORED_THINKING: [&str; 2] = ["생각 중", "생각하는 중…"];
@@ -27,7 +27,7 @@ const QUEUE_BUSY: &str = "QUEUE_BUSY";
 const BILLING_LOCKED: &str = "BILLING_LOCKED";
 const BUSY_PREFIX: &str = "지금 요청이 많아요.";
 const BILLING_PREFIX: &str = "결제 정보를 정리하고 있어요.";
-const RETRY_SUFFIX: &str = "초 뒤에 다시 보내 주세요.";
+const RETRY_SUFFIX: &str = "초 뒤에 다시 보내주세요.";
 const SECONDS_PER_MINUTE: f64 = 60.0;
 const ANSWERS_KEPT: usize = 500;
 const CARDS_KEPT: usize = 500;
@@ -43,14 +43,14 @@ fn error_text_of(code: &str) -> Option<&'static str> {
     Some(match code {
         "FEATURE_DISABLED" | "INSUFFICIENT_CREDITS" => USAGE_BODY,
         "PLAN_REQUIRED" => "플랜을 올리면 쓸 수 있어요.",
-        QUEUE_BUSY => "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.",
+        QUEUE_BUSY => "지금 요청이 많아요. 잠시 뒤에 다시 보내주세요.",
         "APPROVAL_ALREADY_RESOLVED" => "이미 답한 요청이에요.",
-        "APPROVAL_EXPIRED" => "시간이 지나서 답할 수 없어요. 다시 보내 주세요.",
-        "NOT_CONFIGURED" => "지금은 Bot을 쓸 수 없어요. 잠시 뒤에 다시 해 주세요.",
+        "APPROVAL_EXPIRED" => "시간이 지나서 답할 수 없어요. 다시 보내주세요.",
+        "NOT_CONFIGURED" => "지금은 Bot을 쓸 수 없어요. 잠시 뒤에 다시 해주세요.",
         READ_OFF_CODE => READ_OFF_TEXT,
-        UPLOAD_FAILED => "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.",
+        UPLOAD_FAILED => "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려주세요.",
         UPLOAD_REJECTED => "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.",
-        UPLOAD_TOO_LARGE => "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.",
+        UPLOAD_TOO_LARGE => "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려주세요.",
         UPLOAD_QUOTA => "파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.",
         _ => return None,
     })

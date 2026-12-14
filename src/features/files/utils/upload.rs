@@ -189,7 +189,7 @@ mod tests {
     fn an_artifact_that_will_not_open_alerts_a_share_toasts_why_an_unfinished_document_in_its_own_words() {
         assert_eq!(
             share_error_of(ShareKind::Artifact, ""),
-            notice("파일을 열지 못했어요", "잠시 뒤에 다시 해 주세요.")
+            notice("파일을 열지 못했어요", "잠시 뒤에 다시 해주세요.")
         );
         assert_eq!(
             share_error_of(ShareKind::Document, "DOCUMENT_NOT_FINALIZED"),
@@ -197,7 +197,7 @@ mod tests {
         );
         assert_eq!(
             share_error_of(ShareKind::Source, "INTERNAL").body,
-            "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
+            "파일을 공유하지 못했어요. 잠시 뒤에 다시 해주세요."
         );
     }
 
@@ -226,6 +226,6 @@ mod tests {
             upload_failure_of(400, Material, None),
             notice("올릴 수 없는 파일이에요", "PDF, Word 파일만 올릴 수 있어요.")
         );
-        assert_eq!(upload_failure_of(500, Chat, None).body, "네트워크를 확인하고 다시 올려 주세요.");
+        assert_eq!(upload_failure_of(500, Chat, None).body, "네트워크를 확인하고 다시 올려주세요.");
     }
 }

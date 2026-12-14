@@ -120,7 +120,7 @@ fn a_working_bot_shows_its_label_a_waiting_bot_its_card_a_failed_idle_bot_the_fa
     );
     assert_eq!(
         line(bot(|b| b.outcome = failed())),
-        keep_hangul_words("작업을 끝내지 못했어요. 다시 시도해 주세요.")
+        keep_hangul_words("작업을 끝내지 못했어요. 다시 시도해주세요.")
     );
     assert_eq!(line(bot(|_| {})), keep_hangul_words("서류 마감이 내일이에요"));
 }
@@ -577,9 +577,9 @@ mod errors {
         };
         assert_eq!(
             bot_reply_of(Some(&failure(409, "REVISION_CONFLICT", None))),
-            reply("REVISION_CONFLICT", "다시 열어 주세요", "다른 곳에서 먼저 바뀌었어요.")
+            reply("REVISION_CONFLICT", "다시 열어주세요", "다른 곳에서 먼저 바뀌었어요.")
         );
-        let plain = |code: &str| reply(code, "처리하지 못했어요", "잠시 뒤에 다시 해 주세요.");
+        let plain = |code: &str| reply(code, "처리하지 못했어요", "잠시 뒤에 다시 해주세요.");
         assert_eq!(bot_reply_of(Some(&network_failure("offline"))), plain("NETWORK_ERROR"));
         assert_eq!(bot_reply_of(Some(&failure(403, "CONSENT_REQUIRED", None))), plain("CONSENT_REQUIRED"));
         assert_eq!(bot_reply_of(None), plain("UNKNOWN"));

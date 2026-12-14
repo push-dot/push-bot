@@ -249,7 +249,7 @@ component SignedOutScreen
           button press=leave appearance="none" aria-label="뒤로" testId="terms-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
             image "symbol:back" font-size="1.375rem"
         column flex=1 min-height=0 padding="12px 24px 0"
-          text "서비스 이용에 동의해 주세요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-terms"
+          text "서비스 이용에 동의해주세요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-terms"
           text keepWords("필수 항목에 동의하면 시작할 수 있어요.") class=b2 color="push.t2" margin-top=8
           button press=toggleAll role="checkbox" aria-checked=allOk testId="terms-all" appearance="none" display="flex" flex-direction="row" align-items="center" gap=12 padding=16 margin-top=24 background-color="push.bg2" border-radius=20
             column width=26 height=26 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(allOk ? "push.ac" : "transparent") border=(allOk ? "2px solid push.ac" : "2px solid push.t3") testId="terms-all-box"
@@ -306,7 +306,7 @@ component SignedOutScreen
           column display="flex" flex-direction="column" align-items="center" margin-top=(compact ? 48 : 132) padding="0 28px" gap=20 testId="signed-out-hero"
             column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
               BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=true, delay=0)
-            text "AI 에이전트와 함께 하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size="min(1.5rem, 34px)" letter-spacing=-0.72 line-height="min(2.0625rem, 44px)" text-align="center" white-space="pre-line" testId="title-signed-out"
+            text "AI 에이전트와 함께하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size="min(1.5rem, 34px)" letter-spacing=-0.72 line-height="min(2.0625rem, 44px)" text-align="center" white-space="pre-line" testId="title-signed-out"
         column padding="14px 20px 24px" gap=12 testId="sign-in-actions"
           ProviderButton(label="Google로 시작하기", bg="push.fill", fg="push.t1", disabled=pending(signed), press=signIn("google"), testId="start-google")
             svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"
@@ -324,7 +324,7 @@ component SignedOutScreen
           button press=startPhone disabled=pending(signed) appearance="none" align-self="center" min-height=44 padding="0 16px" display="flex" align-items="center" justify-content="center" testId="start-phone"
             text "휴대폰 번호로 시작하기" class=b2 font-weight=600 color="push.t2"
         dialog id="login-failed" role="alertdialog" aria-label=failTitle
-          text "잠시 후 다시 시도해 주세요." testId="login-failed-body"
+          text "잠시 후 다시 시도해주세요." testId="login-failed-body"
           button commandfor="login-failed" command="close" testId="login-failed-close"
             text "닫기"
       else if page == "phone" or (contact and page == "start")
@@ -332,8 +332,8 @@ component SignedOutScreen
           button press=phoneBack appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
             image "symbol:back" font-size="1.375rem"
         column flex=1 min-height=0 padding="12px 24px 0"
-          text "휴대폰 번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" testId="title-phone"
-          text keepWords("지원 결과와 면접 일정을 알려 드릴 번호예요.\n다른 사람에게는 보이지 않아요.") class=b2 color="push.t2" white-space="pre-line" margin-top=8
+          text "휴대폰 번호를 입력해주세요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" testId="title-phone"
+          text keepWords("지원 결과와 면접 일정을 알려드릴 번호예요.\n다른 사람에게는 보이지 않아요.") class=b2 color="push.t2" white-space="pre-line" margin-top=8
           row gap=8 margin-top=28
             row height=56 padding="0 16px" border-radius=20 background-color="push.bg2" align-items="center" gap=4 aria-label="국가번호 +82"
               text "+82" class=b1 font-weight=700
@@ -356,7 +356,7 @@ component SignedOutScreen
         column flex=1 min-height=0 padding="12px 24px 0"
           if blocked
             text "인증번호를 5번 잘못 입력했어요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-blocked"
-            text keepWords("새 인증번호를 받아 다시 입력해 주세요.") class=b2 color="push.t2" margin-top=8
+            text keepWords("새 인증번호를 받아 다시 입력해주세요.") class=b2 color="push.t2" margin-top=8
             row gap=8 margin-top=28 opacity=0.5
               for i in range(6) key=i
                 row flex=1 height=60 border-radius=20 background-color="push.bg2" border="2px solid transparent"
@@ -365,7 +365,7 @@ component SignedOutScreen
             else if notice != ""
               text notice class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
           else
-            text "인증번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-otp"
+            text "인증번호를 입력해주세요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-otp"
             text class=b2 color="push.t2" margin-top=8
               text `${formatNational(digits)}` font-weight=700 font-variant-numeric="tabular-nums" testId="otp-phone"
               text "로 6자리 번호를 보냈어요."
@@ -379,9 +379,9 @@ component SignedOutScreen
                       text code.slice(i, i + 1) font-size="1.5rem" line-height="1.875rem" font-weight=800 letter-spacing=-0.48 font-variant-numeric="tabular-nums"
               input value=code input=editCode submit=confirm inputmode="numeric" autocomplete="one-time-code" autofocus=true maxlength=6 aria-label="인증번호" testId="otp-input" position="absolute" inset=0 opacity=0.02 border="none" background-color="transparent" color="transparent" outline="none"
             if otpError == "invalid"
-              text "인증번호가 맞지 않아요. 다시 확인해 주세요." class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+              text "인증번호가 맞지 않아요. 다시 확인해주세요." class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
             else if otpError == "expired"
-              text "인증번호가 만료됐어요. 새 번호를 받아 주세요." class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
+              text "인증번호가 만료됐어요. 인증번호를 다시 받아주세요." class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
             else if notice != ""
               text notice class=c1 color="push.red" role="alert" margin-top=16 testId="otp-error"
             row align-items="center" gap=12 margin-top=16
@@ -434,7 +434,7 @@ component AccessErrorScreen
       scroll flex=1 min-height=0
         column padding="76px 24px 0"
           text "연결에 문제가 있어요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-access-error"
-          text keepWords("잠시 후 다시 시도해 주세요.") class=b2 color="push.t2" margin-top=8
+          text keepWords("잠시 후 다시 시도해주세요.") class=b2 color="push.t2" margin-top=8
       column padding="14px 16px 6px"
         button press=retry appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="access-retry"
           text "다시 시도" class=button color="push.onFill"

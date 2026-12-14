@@ -254,7 +254,7 @@ component DocViewer
               else if doc.makeFailed and doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0
                 text "지원용 프로필을 만들지 못했어요" class=b2 color="push.t3" text-align="center" margin-top=40 role="alert" testId="doc-make-failed"
               else if doc.intro == "" and doc.careers.length == 0 and doc.projects.length == 0 and doc.skills.length == 0
-                text "아직 보여 줄 내용이 없어요" class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
+                text "아직 보여줄 내용이 없어요" class=b2 color="push.t3" text-align="center" margin-top=40 testId="doc-empty"
               column gap=24 padding-top=24 display="flex" flex-direction="column"
                 if doc.intro != "" and not doc.making
                   ProfileSection(title="소개", editPath=(doc.hasPosting ? "/my/profile/intro" : ""), open=open)
@@ -289,7 +289,7 @@ component DocViewer
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
             if file and pv.state == "unreadable"
-              text "글자를 읽지 못해 프로필로 바꿀 수 없어요. 글자가 들어 있는 PDF로 다시 올려 주세요" class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
+              text "글자를 읽지 못해 프로필로 바꿀 수 없어요. 텍스트가 있는 PDF로 다시 올려주세요." class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
             row gap=8
               button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.iosSheetButtonFill" class=radiusButtonIos testId="doc-send"
                 text "Bot한테 보내기" class=h3

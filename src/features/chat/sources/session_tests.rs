@@ -192,9 +192,9 @@ fn a_picked_file_goes_up_only_when_its_message_is_sent_and_rides_with_it_as_a_fi
 #[test]
 fn an_upload_that_fails_ends_the_run_with_its_words_and_sends_nothing() {
     for (code, text, reason) in [
-        (500, "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.", None),
+        (500, "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려주세요.", None),
         (400, "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.", None),
-        (413, "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.", None),
+        (413, "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려주세요.", None),
         (413, "파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.", Some("UPLOAD_QUOTA")),
     ] {
         let mut w = world(move |r| {
@@ -292,11 +292,11 @@ fn a_quick_start_posts_its_intent_and_document_with_the_text_and_the_staged_mate
     let mut w = world(|_| empty());
     thread(&mut w, "b1", 0.0);
     stage(&mut w, "b1", "posting", "p1", "백엔드");
-    quick(&mut w, "b1", "점수를 올려 주세요", "boost", "d1");
+    quick(&mut w, "b1", "점수를 올려주세요", "boost", "d1");
     thread(&mut w, "b1", 1.0);
     assert_eq!(
         streams(&w)[0].body,
-        json!({ "text": "점수를 올려 주세요", "intent": "boost", "attachments": [{ "kind": "posting", "id": "p1" }, { "kind": "document", "id": "d1" }] })
+        json!({ "text": "점수를 올려주세요", "intent": "boost", "attachments": [{ "kind": "posting", "id": "p1" }, { "kind": "document", "id": "d1" }] })
     );
 }
 
@@ -307,7 +307,7 @@ fn a_quick_start_with_a_full_stage_still_sends_its_document_within_push_bes_10_a
     for i in 1..=12 {
         stage(&mut w, "b1", "posting", &format!("p{i}"), &format!("공고 {i}"));
     }
-    let sent = quick(&mut w, "b1", "점수를 올려 주세요", "boost", "d1");
+    let sent = quick(&mut w, "b1", "점수를 올려주세요", "boost", "d1");
     thread(&mut w, "b1", 1.0);
     let ids: Vec<String> = streams(&w)[0].body["attachments"]
         .as_array()
@@ -381,7 +381,7 @@ fn a_link_quick_start_posts_messages_stream_after_hub_profile_loads() {
     let posted = streams(&w);
     let stream = posted.last().expect("messages/stream after quick start");
     assert_eq!(stream.path, "/bots/b1/messages/stream");
-    assert_eq!(stream.body["text"], "https://toss.im/jobs/1 공고에 맞춰 기본 프로필을 고쳐 주세요");
+    assert_eq!(stream.body["text"], "https://toss.im/jobs/1 공고에 맞춰 기본 프로필을 고쳐주세요");
     assert_eq!(stream.body["intent"], "match_posting");
     assert_eq!(stream.body["attachments"], json!([{ "kind": "document", "id": "hub1" }]));
 }
@@ -657,10 +657,10 @@ fn a_stop_answered_409_is_a_finished_stop_and_403_and_other_failures_keep_the_ru
     send(&mut w, "b1", "해 줘");
     *code.borrow_mut() = 403;
     let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
-    assert_eq!((v.running, v.stop_error.as_str()), (true, "다른 담당자가 시작한 작업이라 멈출 수 없어요"));
+    assert_eq!((v.running, v.stop_error.as_str()), (true, "다른 곳에서 시작한 작업이라 멈출 수 없어요"));
     *code.borrow_mut() = 500;
     let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
-    assert_eq!((v.running, v.stop_error.as_str()), (true, "멈추지 못했어요. 한 번 더 눌러 주세요"));
+    assert_eq!((v.running, v.stop_error.as_str()), (true, "멈추지 못했어요. 한 번 더 눌러주세요"));
     *code.borrow_mut() = 409;
     let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
     assert_eq!((v.running, v.stop_error.as_str()), (false, ""));
@@ -729,7 +729,7 @@ fn stop_cancels_the_run_and_says_so_in_the_thread() {
     let last = v.rows.last().unwrap();
     assert_eq!(
         (last.kind.as_str(), last.text.as_str()),
-        ("notice", "작업을 중지했어요. 어떻게 할지 알려 주세요.")
+        ("notice", "작업을 중지했어요. 어떻게 할지 알려주세요.")
     );
 }
 
@@ -1018,7 +1018,7 @@ fn a_busy_queue_says_how_long_to_wait_and_the_consent_read_says_whether_it_is_of
     let last = busy.rows.last().unwrap();
     assert_eq!(
         (last.kind.as_str(), last.text.as_str()),
-        ("notice", "지금 요청이 많아요. 12초 뒤에 다시 보내 주세요.")
+        ("notice", "지금 요청이 많아요. 12초 뒤에 다시 보내주세요.")
     );
     assert!(ask::<shapes::ConsentState>(&mut w, "chatConsent", &[s("b1"), n(0.0)]).off);
 }
@@ -1037,7 +1037,7 @@ fn a_busy_queue_without_retry_after_in_its_body_takes_the_header() {
             .into_bytes(),
     });
     let busy = push(&mut w, first, refused);
-    assert_eq!(busy.rows.last().unwrap().text, "지금 요청이 많아요. 7초 뒤에 다시 보내 주세요.");
+    assert_eq!(busy.rows.last().unwrap().text, "지금 요청이 많아요. 7초 뒤에 다시 보내주세요.");
 }
 
 #[test]
@@ -1248,9 +1248,9 @@ fn a_200_ends_the_run_and_only_the_waiting_card_answers_once() {
 #[test]
 fn a_refused_answer_reopens_the_card_with_fo_mobiles_words_without_sending_again() {
     for (code_status, code, text) in [
-        (410, "APPROVAL_EXPIRED", "시간이 지나서 답할 수 없어요. 다시 보내 주세요."),
-        (400, "VALIDATION_ERROR", "작업을 이어가지 못했어요. 다시 보내 주세요."),
-        (404, "NOT_FOUND", "작업을 이어가지 못했어요. 다시 보내 주세요."),
+        (410, "APPROVAL_EXPIRED", "시간이 지나서 답할 수 없어요. 다시 보내주세요."),
+        (400, "VALIDATION_ERROR", "작업을 이어가지 못했어요. 다시 보내주세요."),
+        (404, "NOT_FOUND", "작업을 이어가지 못했어요. 다시 보내주세요."),
     ] {
         for (_, raw, _) in CARDS {
             let mut t = waiting_on(raw, move |_| Some(reply(code_status, json!({ "error": { "code": code, "message": "no" } }))));

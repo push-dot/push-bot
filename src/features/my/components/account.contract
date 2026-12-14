@@ -67,7 +67,7 @@ component MyAccountScreen
           MyFact(label="생년월일", value=birthDate, first=false, testId="account-birth")
           MyFact(label="사용 국가 설정", value=country, first=false, testId="account-country")
           MySwitch(label="AI 모델 개선에 참여하기", sub="채팅 및 코딩 세션을 Push AI 모델 학습과 개선에 활용해요.", learn="자세히 알아보기", href=path("terms", "privacyPolicy"), on=settings.reference, first=false, testId="account-reference", toggle=toggleReference)
-          MySwitch(label="혜택·이벤트 알림", sub="할인, 이벤트, 새 기능 소식을 보내 드려요", learn="자세히 알아보기", href=path("terms", "marketingConsent"), on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing)
+          MySwitch(label="혜택·이벤트 알림", sub="할인, 이벤트, 새 기능 소식을 보내드려요", learn="자세히 알아보기", href=path("terms", "marketingConsent"), on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing)
           column display="flex" flex-direction="column"
             column height=1 background-color="push.line"
             button press=askLogout display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="account-logout"
