@@ -162,7 +162,7 @@ component ChatScreen
   mutation quickSheetSent as shape ChatView then afterQuickSheetSend
   derive view = newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), editedCard), flushed), stopped), cleared)
   task quickSheetStream when showUi and quickSendBot == botId and quickSendSeq > 0 key=quickSendSeq
-    after(1, fireQuickSheetSend)
+    after(600, fireQuickSheetSend)
   derive base = older.rows.concat(view.rows)
   derive marking = finding and findQuery.trim() != "" and findCount > 0 and current(marked)
   derive rows = marking ? marked.rows : base
