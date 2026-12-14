@@ -570,7 +570,7 @@ test "answering a card closes it at once, a 202 follows the resumed run, and the
   clock data
   expect tree has "a2ui-surface-00000000-0000-4000-8000-00000000c0de"
   expect tree missing "a2ui-root-on-ready"
-  expect text "chat-status-text" == "답을 기다리고 있어요"
+  expect tree missing "chat-status"
   expect tree has "composer-send"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/00000000-0000-4000-8000-00000000c0de" method POST with 202 {"data": {"id": "00000000-0000-4000-8000-00000000c0de", "status": "APPROVED", "optionId": "ready"}} after 500
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=3" with 200
@@ -665,7 +665,7 @@ test "a refused answer opens the card again with fo-mobile's error text and the 
   clock data
   expect tree has "a2ui-surface-00000000-0000-4000-8000-00000000c0de"
   expect tree missing "a2ui-root-on-ready"
-  expect text "chat-status-text" == "답을 기다리고 있어요"
+  expect tree missing "chat-status"
   expect tree has "composer-send"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/00000000-0000-4000-8000-00000000c0de" method POST with 410 {"error": {"code": "APPROVAL_EXPIRED", "message": "the card expired"}} after 500
   tap "a2ui-root-ready"
@@ -676,7 +676,7 @@ test "a refused answer opens the card again with fo-mobile's error text and the 
   clock data
   expect tree missing "a2ui-root-on-ready"
   expect text "notice-err-answer-3" == "시⁠간⁠이 지⁠나⁠서 답⁠할 수 없⁠어⁠요⁠. 다⁠시 보⁠내 주⁠세⁠요⁠."
-  expect text "chat-status-text" == "답을 기다리고 있어요"
+  expect tree missing "chat-status"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/00000000-0000-4000-8000-00000000c0de" method POST with 200 {"data": {"id": "00000000-0000-4000-8000-00000000c0de", "status": "APPROVED", "optionId": "ready"}}
   tap "a2ui-root-ready"
   clock data
