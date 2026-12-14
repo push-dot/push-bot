@@ -18,6 +18,7 @@ use std::collections::HashMap;
 
 use crate::features::chat::ReviewLine;
 use crate::features::chat::{MentionGroup, QsData};
+use session::Outgoing;
 use crate::features::my::BillingLike;
 
 pub use sources::{shape, SOURCES};
@@ -53,6 +54,7 @@ pub struct Chat {
     drafts: HashMap<String, Vec<String>>,
     copied: HashMap<String, Copied>,
     quick: HashMap<String, QsData>,
+    quick_ready: HashMap<String, Outgoing>,
     mentions: Option<Mentionable>,
     reads: u64,
     sessions: session::Sessions,

@@ -82,11 +82,14 @@ component QuickStartSheet
   state pickingDoc = false
   state pickingJob = false
   state failedStart = false
+  state goSeq = 0
   resource q = chatQuick(botId, qs) as shape QuickView else empty()
   resource clip = chatCopiedLink(botId) when q.layout == "link" as shape CopiedLink else empty()
-  mutation started as shape Done then afterStart
+  resource started = chatQuickStart(botId, qs, ids.join(","), link, chips.join(","), option, docSel, taskName, custom.trim(), goSeq) when goSeq > 0 as shape Done else empty()
   task seeded when ready key=q.key
     after(1, seed)
+  task quickStartDone when goSeq > 0 and current(started) key=goSeq
+    after(1, afterStart)
   action seed
     ids = q.items.filter(i => i.selected).map(i => i.id)
   derive ready = q.loaded and not failed(q)
@@ -103,17 +106,20 @@ component QuickStartSheet
   derive jobLine = match first(q.items.filter(i => i.id == firstId).map(i => `${i.over} · ${i.title}`)) { case some(v) => v, case none => "" }
   derive listOpen = q.docLabel == "" or all or pickingJob or ids.length == 0
   derive link = url.trim() != "" ? url.trim() : clip.url
-  derive canGo = ready and not pending(started) and (q.layout == "link" ? link != "" : q.layout == "match" ? chips.length > 0 : q.layout == "calendar" ? true : q.layout == "cards" and q.custom != "" ? (typing or ids.length > 0) : (ids.length > 0 and (q.docLabel == "" or docSel != "")))
+  derive startBusy = goSeq > 0 and not current(started) and not failed(started)
+  derive canGo = ready and not startBusy and (q.layout == "link" ? link != "" : q.layout == "match" ? chips.length > 0 : q.layout == "calendar" ? true : q.layout == "cards" and q.custom != "" ? (typing or ids.length > 0) : (ids.length > 0 and (q.docLabel == "" or docSel != "")))
   derive actionLabel = q.action == "count" ? countLabel(ids.length) : q.action == "tasks" ? taskName : q.action
+  action kickStart
+    failedStart = false
+    goSeq = goSeq + 1
   action pickRow(id: string)
     ids = q.multi ? (ids.includes(id) ? ids.filter(c => c != id) : ids.concat([id])) : [id]
     pickingJob = false
     custom = ""
   action rowPress(id: string)
     if q.layout == "reply"
-      if not pending(started)
-        failedStart = false
-        send started = chatQuickStart(botId, qs, id, "", "", false, "", "", "")
+      ids = [id]
+      kickStart()
     else
       pickRow(id)
   action setSeg(n: number)
@@ -152,18 +158,13 @@ component QuickStartSheet
     swap(path("quickAll", botId, qs))
   action go
     if canGo
-      failedStart = false
-      send started = chatQuickStart(botId, qs, ids.join(","), link, chips.join(","), option, docSel, taskName, custom.trim())
+      kickStart()
   action afterStart
-    match started
-      case some(r)
-        if r.ok
-          onSent()
-          back()
-        else
-          failedStart = true
-      case none
-        failedStart = false
+    if started.ok
+      onSent(goSeq)
+      back()
+    else
+      failedStart = true
   view
     SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), closeId="sheet-close", close=back, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
       if not ready
@@ -252,5 +253,5 @@ component QuickStartSheet
                       text it.sub class=c1 color="push.t2"
               if q.custom != ""
                 textarea value=custom input=editCustom placeholder=q.custom aria-label=q.custom rows=2 autofocus=true testId="qs-custom" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" min-height=(all ? 52 : 54)
-        if failedStart
+        if failedStart or failed(started)
           text "시작하지 못했어요. 잠시 뒤에 다시 해 주세요." class=c1 color="push.red" role="alert" testId="qs-error"

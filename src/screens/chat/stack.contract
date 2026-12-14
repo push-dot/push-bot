@@ -32,11 +32,12 @@ component ChatScreens
     olderFind: action
     newerFind: action
   state threadKick = 0
-  action bumpThread
-    threadKick = threadKick + 1
+  state quickSendSeq = 0
+  action onQuickSheetSent(seq: number)
+    quickSendSeq = seq
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative"
-      ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick)
+      ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick, quickSendQs=qs, quickSendSeq=quickSendSeq)
       if route == "chatConsent"
         column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
           ConsentSheet(botId=botId, back=back, open=open)
@@ -51,4 +52,4 @@ component ChatScreens
           ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
       else if route != "chat"
         column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
-          QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap, onSent=bumpThread)
+          QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap, onSent=onQuickSheetSent)

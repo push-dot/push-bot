@@ -1,0 +1,40 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.1", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meBilling with {"plan": "FREE", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "0 / 600크레딧", "planLine": "FREE · 이번 달", "refill": "", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+
+test "composer send still paints the user bubble on the real web build"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  type "composer" "hello"
+  tap "composer-send"
+  clock data
+  expect text "user-local-1" == "hello"
+
+test "qs-go on the link sheet posts messages stream on the real web build"
+  answer source chatCopiedLink with {"url": "", "label": ""}
+  at "/bots/b1"
+  clock data
+  tap "chip-link"
+  clock data
+  clock settle
+  type "qs-url" "https://toss.im/jobs/1"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents?kind=HUB_PROFILE" with 200 {"data": [{"id": "hub1", "title": "기본 프로필"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
+  tap "qs-go"
+  clock data
+  clock settle
+  expect tree missing "quick-sheet"
+  expect tree missing "qs-error"
+  clock +50
+  clock data
+  clock settle
+  expect text "user-local-1" == "https://toss.im/jobs/1 공⁠고⁠에 맞⁠춰 기⁠본 프⁠로⁠필⁠을 고⁠쳐 주⁠세요"

@@ -27,10 +27,11 @@ use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 37] = [
+pub const SOURCES: [&str; 38] = [
     "chatMentionAt",
     "chatMentionLists",
     "chatQuickStart",
+    "chatQuickStartSend",
     "chatThread",
     "chatSend",
     "chatAnswer",
@@ -821,6 +822,7 @@ pub struct QuickStartSend {
     input: QsInput,
     doc_id: String,
     known: bool,
+    go_seq: u64,
     steps: Option<Steps>,
 }
 
@@ -833,6 +835,7 @@ fn split_list(text: &str) -> Vec<String> {
 }
 
 fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
+    let go_seq = args.get(9).and_then(Value::as_number).map(|n| n as u64).unwrap_or(0);
     let (bot, key) = (text(args, 0), text(args, 1));
     let reads_hub = quick_start_of(&key).is_some_and(|q| q.reads_hub);
     let doc_id = Some(text(args, 6))
@@ -853,6 +856,7 @@ fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
         key,
         doc_id,
         known,
+        go_seq,
         steps: None,
     }
 }
@@ -875,6 +879,7 @@ impl ChatFlow for QuickStartSend {
             } else if !self.doc_id.is_empty() {
                 fetches.push(documents());
             }
+            let refresh = self.go_seq;
             let (bot, key, ids, doc_id, known) = (self.bot.clone(), self.key.clone(), self.ids.clone(), self.doc_id.clone(), self.known);
             let mut input = std::mem::take(&mut self.input);
             self.steps = Some(Steps::new(fetches, move |app, store, now, got| {
@@ -905,8 +910,8 @@ impl ChatFlow for QuickStartSend {
                 }
                 let Some(sent) = start_of(&key, &input) else { return refused() };
                 let body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
-                let at = now;
-                app.chat().sessions.of(&bot).send(body, at);
+                let ready_key = format!("{bot}/{key}/{refresh}");
+                app.chat().quick_ready.insert(ready_key, body);
                 answer(shapes::DoneShapes { ok: true })
             }));
         }

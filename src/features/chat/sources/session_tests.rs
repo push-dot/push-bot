@@ -351,7 +351,7 @@ fn a_quick_start_with_no_document_sends_the_intent_alone_and_a_plain_send_carrie
 #[test]
 fn a_link_quick_start_posts_messages_stream_after_hub_profile_loads() {
     let hub = json!({
-        "data": [{ "id": "hub1", "title": "허브 프로필" }],
+        "data": [{ "id": "hub1", "title": "기본 프로필" }],
         "page": { "nextCursor": Json::Null, "hasMore": false }
     });
     let mut w = world(move |r| {
@@ -372,9 +372,11 @@ fn a_link_quick_start_posts_messages_stream_after_hub_profile_loads() {
         s(""),
         s(""),
         s(""),
+        n(1.0),
     ];
     let started: shapes::DoneShapes = ask(&mut w, "chatQuickStart", &args);
     assert!(started.ok, "link quick start should accept the URL and hub profile");
+    let _: shapes::ChatView = ask(&mut w, "chatQuickStartSend", &[s("b1"), s("link"), n(1.0)]);
     thread(&mut w, "b1", 2.0);
     let posted = streams(&w);
     let stream = posted.last().expect("messages/stream after quick start");

@@ -97,6 +97,16 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             now_flow(bot, move |app, bot, _| app.chat().sessions.of(bot).edit(&surface, edits))
         }
         "chatFlush" => now_flow(bot, |app, bot, at| app.chat().sessions.of(bot).flush(at)),
+        "chatQuickStartSend" => {
+            let key = text(args, 1);
+            let go_seq = number(args, 2) as u64;
+            let ready_key = format!("{bot}/{key}/{go_seq}");
+            now_flow(bot, move |app, bot, at| {
+                if let Some(body) = app.chat().quick_ready.remove(&ready_key) {
+                    app.chat().sessions.of(bot).send(body, at);
+                }
+            })
+        }
         "chatStop" => flow(Stop::new(&bot)),
         "chatClear" => flow(Clear::new(&bot)),
         "chatGrant" => flow(Grant::new(&bot)),

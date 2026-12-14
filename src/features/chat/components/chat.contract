@@ -110,6 +110,8 @@ component ChatScreen
     newerFind: action
     showUi: bool
     threadKick: number
+    quickSendQs: string
+    quickSendSeq: number
   state step = 0
   state epoch = 0
   state pages = 0
@@ -154,7 +156,10 @@ component ChatScreen
   state alertTitle = ""
   state alertBody = ""
   state shareError = ""
-  derive view = newer(newer(newer(newer(newer(newer(chat, sent), answeredCard), editedCard), flushed), stopped), cleared)
+  mutation quickSheetSent as shape ChatView then afterQuickSheetSend
+  derive view = newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), editedCard), flushed), stopped), cleared)
+  task quickSheetStream when quickSendSeq > 0 key=quickSendSeq
+    after(1, fireQuickSheetSend)
   derive base = older.rows.concat(view.rows)
   derive marking = finding and findQuery.trim() != "" and findCount > 0 and current(marked)
   derive rows = marking ? marked.rows : base
@@ -376,7 +381,7 @@ component ChatScreen
     if instant
       if not pending(quickSent)
         quickFailed = false
-        send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "")
+        send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "", 1)
     else
       sheetOpened = true
       open(path("quickStart", botId, key))
@@ -399,6 +404,19 @@ component ChatScreen
           quickFailed = true
       case none
         step = step
+  action fireQuickSheetSend
+    if not pending(quickSheetSent)
+      send quickSheetSent = chatQuickStartSend(botId, quickSendQs, quickSendSeq)
+  action afterQuickSheetSend
+    match quickSheetSent
+      case some(v)
+        if v.sending
+          step = step + 1
+          botSent()
+        else
+          quickFailed = true
+      case none
+        quickFailed = true
   action startMention
     draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
     focus("composer")
