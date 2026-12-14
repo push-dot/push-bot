@@ -10,6 +10,8 @@ use super::envelope::unwrap;
 use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, ApiFailure};
 use crate::shared::utils::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
 
+pub mod body;
+
 pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
