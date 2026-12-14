@@ -285,6 +285,23 @@ fn a_file_the_server_will_not_read_is_none_and_a_failed_read_is_failed() {
 }
 
 #[test]
+fn an_unreadable_source_is_told_apart_from_a_paper_that_is_not_ready_yet() {
+    let mut w = world(|_, path, _| {
+        if path.starts_with("/sources/f1/profile-draft") {
+            error(422, "UNREADABLE_SOURCE")
+        } else {
+            error(404, "NOT_FOUND")
+        }
+    });
+    assert_eq!(paper(&mut w).state, "unreadable");
+    let r = doc_reply(&mut world(|_, _, _| error(422, "UNREADABLE_SOURCE")), "convertDoc", &["f1"]);
+    assert_eq!(
+        (r.ok, r.error.as_str()),
+        (false, "글자를 읽지 못한 파일이에요. 글자가 들어 있는 PDF로 다시 올려 주세요")
+    );
+}
+
+#[test]
 fn a_push_document_has_no_paper_and_reads_nothing() {
     let mut w = world(|_, _, _| data(draft()));
     let p: shapes::DocPreview = ask(&mut w, "docPreview", &[s("document"), s("d1")]);

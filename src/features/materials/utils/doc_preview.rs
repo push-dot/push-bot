@@ -44,6 +44,7 @@ pub enum PreviewState {
     Ready,
     None,
     Failed,
+    Unreadable,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -15,7 +15,7 @@ use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
 use crate::features::materials::{
     avatar_src, body_of, copy_body, copy_version_body, document_view, file_view, job_settled, job_stopped, job_tenure_line, missing_doc, paper_contact,
     preview_reply, renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, PreviewState, ProfileDraftCareer,
-    ProfileDraftWire, ProfileLink, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED, SET_BASE_FAILED,
+    ProfileDraftWire, ProfileLink, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED, DOC_UNREADABLE, SET_BASE_FAILED, UNREADABLE_SOURCE,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
@@ -281,6 +281,7 @@ fn preview_state(state: PreviewState) -> &'static str {
         PreviewState::Ready => "ready",
         PreviewState::None => "none",
         PreviewState::Failed => "failed",
+        PreviewState::Unreadable => "unreadable",
     }
 }
 
@@ -349,6 +350,7 @@ pub fn paper(kind: &str, id: &str) -> Steps {
         let mut got = got.into_iter();
         let draft = match got.next().unwrap_or(Ok(None)) {
             Ok(draft) => draft_of(&draft.unwrap_or_default()),
+            Err(f) if f.code == UNREADABLE_SOURCE => return preview(PreviewState::Unreadable, None, 0.0, ""),
             Err(f) if matches!(f.kind, ErrorKind::Invalid | ErrorKind::NotFound) => return preview(PreviewState::None, None, 0.0, ""),
             Err(_) => return preview(PreviewState::Failed, None, 0.0, ""),
         };
@@ -408,7 +410,10 @@ pub fn set_base(id: &str) -> Steps {
 
 pub fn convert(id: &str) -> Steps {
     Steps::new(vec![post_profile(id)], |_, _, _, got| {
-        let made = one(got).ok().flatten().unwrap_or_default();
+        let made = match one(got) {
+            Err(f) if f.code == UNREADABLE_SOURCE => return Ok(value(false, DOC_UNREADABLE, "", "")),
+            made => made.ok().flatten().unwrap_or_default(),
+        };
         Ok(match opt_text(&made, "documentId").filter(|d| !d.is_empty()) {
             Some(document_id) => value(true, "", document_id, opt_text(&made, "jobId").unwrap_or_default()),
             None => value(false, DOC_TO_PROFILE_FAILED, "", ""),

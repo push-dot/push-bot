@@ -247,6 +247,8 @@ component DocViewer
                   text "미리보기를 불러오지 못했어요" class=b2 color="push.t3" testId="doc-preview-failed"
                   button press=retryPreview min-height=44 padding="0 16px" background-color="push.fill" class=radiusPill testId="doc-preview-retry"
                     text "다시 시도" class=c1 font-weight=700
+              else if pv.state == "unreadable"
+                text "글자를 읽지 못한 파일이에요. 글자가 들어 있는 PDF로 다시 올려 주세요" class=b2 color="push.t3" text-align="center" margin="80px 24px 0" testId="doc-unreadable"
               else
                 text "미리보기는 곧 볼 수 있어요" class=b2 color="push.t3" text-align="center" margin-top=80 testId="doc-empty"
             else
@@ -308,7 +310,7 @@ component DocViewer
               button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.iosSheetButtonFill" class=radiusButtonIos testId="doc-send"
                 text "Bot한테 보내기" class=h3
               if file
-                button press=open(`/docs/${id}/to-profile`) disabled=gone flex=1 min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-to-profile"
+                button press=open(`/docs/${id}/to-profile`) disabled=(gone or pv.state == "unreadable") flex=1 min-height=56 background-color="push.ac" class=radiusButtonIos testId="doc-to-profile"
                   text "프로필로 전환" class=h3 color="push.onFill" text-align="center"
       else if pending(doc)
         progress aria-label="불러오는 중" testId="doc-loading"
