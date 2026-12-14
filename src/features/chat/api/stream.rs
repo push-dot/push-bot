@@ -34,6 +34,10 @@ pub fn transcript_need(bot: &str, cursor: Option<&str>) -> Need {
     )
 }
 
+pub fn code_sessions_need() -> Need {
+    Need::Api(Method::Get, "code/sessions".into(), Options::default())
+}
+
 pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send: Option<(&Json, &str)>, token: Option<&str>) -> Request {
     let mut request = Request::get(&url_of(&app.auth.base, path, &query));
     let mut headers = vec![

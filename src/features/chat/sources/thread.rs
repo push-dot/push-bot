@@ -8,8 +8,8 @@ use crate::app::App;
 use crate::features::a2ui::{answer_body, approval_path};
 use crate::features::chat::api::transcript;
 use crate::features::chat::api::{
-    allow_read_files, bot_path, delete_transcript, envelope, post_approval, post_cancel, put_reference_consent, reply_error, stream_request, transcript_need,
-    with_status,
+    allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, put_reference_consent, reply_error,
+    stream_request, transcript_need, with_status,
 };
 use crate::features::chat::constants::WANT_PAGES;
 use crate::features::chat::{
@@ -78,6 +78,7 @@ enum Then {
 enum Step {
     Start,
     Opening { reload: bool },
+    Codes,
     Token(Then),
     Streaming { mine: u64 },
     Answering { pick: Pick, mine: u64 },
@@ -111,6 +112,14 @@ impl Thread {
     fn open(&mut self, reload: bool) -> Next {
         self.at = Step::Opening { reload };
         Next::Need(transcript_need(&self.bot, None))
+    }
+
+    fn finish(&mut self, app: &mut App, now: f64) -> Next {
+        if app.chat().sessions.of(&self.bot).has_code_cards() {
+            self.at = Step::Codes;
+            return Next::Need(code_sessions_need());
+        }
+        self.done(app, now)
     }
 
     fn stream(&mut self, app: &mut App, request: Request) -> Next {
@@ -232,7 +241,7 @@ impl ChatFlow for Thread {
                                     after: Some(live.last_seq),
                                 },
                             ),
-                            None => self.done(app, now),
+                            None => self.finish(app, now),
                         }
                     }
                     Err(f) if reload => {
@@ -241,6 +250,12 @@ impl ChatFlow for Thread {
                     }
                     Err(f) => Next::Done(Reply::Answer(Err(f))),
                 }
+            }
+            (Step::Codes, Got::Api(result)) => {
+                if let Ok(list) = result.and_then(|r| envelope(&r)) {
+                    app.chat().sessions.of(&bot).apply_code_statuses(&list);
+                }
+                self.done(app, now)
             }
             (Step::Token(then), Got::Access(token)) => self.after_token(app, store, now, then, token),
             (Step::Streaming { mine }, got) => {
@@ -256,6 +271,7 @@ impl ChatFlow for Thread {
                     Got::Ended(outcome) => {
                         if current {
                             app.chat().sessions.of(&bot).on_action(ChatAction::Closed(close_of(&outcome)));
+                            return self.finish(app, now);
                         }
                         self.done(app, now)
                     }

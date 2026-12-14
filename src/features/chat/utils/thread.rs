@@ -75,6 +75,10 @@ pub fn code_session_status_label(status: &str) -> &'static str {
         "active" => "진행 중",
         "failed" => "실패",
         "archived" => "보관됨",
+        "running" => "진행 중",
+        "waiting_input" => "입력 대기",
+        "completed" => "완료",
+        "idle" => "대기",
         _ => "",
     }
 }

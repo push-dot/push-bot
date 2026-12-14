@@ -1157,6 +1157,14 @@ test "a code session card from the transcript opens the code session for PRO"
   expect state nav.tab == "code"
   expect tree has "code-session-cs-ready"
 
+test "a code card shows the session's current status and a long title wraps by word at the left"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "코드", "attachments": []}, "answer": null, "events": [{"type": "codeSession", "sessionId": "cs-long", "title": "미리캔버스 프론트엔드 지원 포트폴리오 사이트", "status": "active", "createdAt": "2026-12-03T00:00:01Z", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": [{"id": "cs-long", "title": "미리캔버스 프론트엔드 지원 포트폴리오 사이트", "status": "completed"}]}
+  at "/bots/b1"
+  clock data
+  expect text "code-session-card-cs-long-hint" == "완료"
+  expect tree has "code-session-card-cs-long-title"
+
 test "a FREE user who taps a code card is sent to the plan screen"
   answer source meBilling with {"plan": "FREE", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500크레딧", "planLine": "FREE · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "코드", "attachments": []}, "answer": null, "events": [{"type": "codeSession", "sessionId": "cs-free", "title": "작업", "status": "ready", "createdAt": "2026-12-03T00:00:01Z", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
