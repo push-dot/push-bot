@@ -21,7 +21,7 @@ pub const PLAN_RESTORE: &str = "구매 항목 복원";
 
 pub const PRICE_PER_MONTH: &str = " / 1개월";
 pub const PRICE_FREE: &str = "무료";
-pub const PRICE_MISSING: &str = "가격을 불러오지 못했어요";
+pub const PRICE_UNAVAILABLE: &str = "가격 정보 없음";
 
 pub const SUBSCRIPTION_TERMS: [&str; 5] = [
     "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",

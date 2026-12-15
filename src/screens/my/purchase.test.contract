@@ -292,9 +292,10 @@ test "without StoreKit prices every price says so and no buy button works, resto
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  expect text "plan-price-ULTRA" == "가격을 불러오지 못했어요"
-  expect text "plan-price-PRO" == "가격을 불러오지 못했어요"
-  expect text "plan-credits-price" == "가격을 불러오지 못했어요"
+  expect text "plan-price-ULTRA" == "가격 정보 없음"
+  expect text "plan-price-PRO" == "가격 정보 없음"
+  expect text "plan-credits-price" == "가격 정보 없음"
+  expect tree has "plan-price-retry"
   expect disabled "plan-ULTRA"
   expect disabled "plan-PRO"
   expect disabled "plan-upgrade"
@@ -307,5 +308,6 @@ test "without a StoreKit price the usage page's 크레딧 구매 does not work"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/usage"
   clock data
-  expect text "usage-credits-price" == "가격을 불러오지 못했어요"
+  expect text "usage-credits-price" == "가격 정보 없음"
+  expect tree has "usage-credits-retry"
   expect disabled "usage-credits"

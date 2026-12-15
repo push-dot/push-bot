@@ -638,7 +638,8 @@
           }
         ],
         "credits": {
-          "price": "가격을 불러오지 못했어요",
+          "priceText": "가격 정보 없음",
+          "priceUnavailable": true,
           "buyable": false,
           "terms": [
             "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.",
@@ -655,7 +656,8 @@
         "cards": [
           {
             "key": "ULTRA",
-            "price": "가격을 불러오지 못했어요",
+            "priceText": "가격 정보 없음",
+            "priceUnavailable": true,
             "features": ["PRO의 모든 혜택과 4배 사용량"],
             "badge": "추천",
             "current": false,
@@ -664,7 +666,8 @@
           },
           {
             "key": "PRO",
-            "price": "가격을 불러오지 못했어요",
+            "priceText": "가격 정보 없음",
+            "priceUnavailable": true,
             "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"],
             "badge": "지금 쓰는 중",
             "current": true,
@@ -673,7 +676,8 @@
           },
           {
             "key": "FREE",
-            "price": "무료",
+            "priceText": "무료",
+            "priceUnavailable": false,
             "features": ["기본 사용량"],
             "badge": "",
             "current": false,
@@ -693,7 +697,8 @@
           "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요."
         ],
         "credits": {
-          "price": "가격을 불러오지 못했어요",
+          "priceText": "가격 정보 없음",
+          "priceUnavailable": true,
           "buyable": false,
           "terms": [
             "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.",

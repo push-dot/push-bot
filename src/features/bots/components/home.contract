@@ -157,9 +157,11 @@ component ChatHome
   derive rowPush = match aimedRow { case some(r) => r.push, case none => false }
   derive move = not media.prefersReducedMotion
   derive hint = text.trim() == ""
-  derive noResults = q != "" and not hint and found.loaded and found.empty
-  derive searchFailed = q != "" and not hint and found.failed and not found.loaded
-  derive centred = hint or noResults or searchFailed
+  derive querying = q != "" and not hint
+  derive noResults = querying and found.loaded and found.empty
+  derive searchFailed = querying and (failed(found) or found.failed) and not found.loaded
+  derive searchPending = querying and not failed(found) and not found.failed and (pending(found) or not found.loaded)
+  derive centred = hint or noResults or searchFailed or searchPending
   task showRefresh when active and data.loaded key=active
     after(1, reload)
   task poll when active and data.pollMs > 0
@@ -205,6 +207,8 @@ component ChatHome
   action clearSearch
     text = ""
     q = ""
+  action retrySearch
+    refresh found
   action aim(id: string)
     aimed = id
   action openChat(id: string)
@@ -233,8 +237,18 @@ component ChatHome
         column flex=1 min-height=0 display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 12px)"
           if centred
             EmptyArea(areaId="bot-search-area", testId="bot-search")
-              column align-items="center" padding="0 24px"
-                text (hint ? "Bot 이름이나 대화 내용으로 찾아보세요" : searchFailed ? "검색하지 못했어요" : "검색 결과가 없어요") color="push.t3" font-size=15 line-height="22px" text-align="center"
+              column align-items="center" gap=12 padding="0 24px"
+                if hint
+                  text "Bot 이름이나 대화 내용으로 찾아보세요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                else if searchPending
+                  progress aria-label="검색하는 중이에요" testId="bot-search-progress"
+                  text "검색하는 중이에요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                else if searchFailed
+                  text "검색하지 못했어요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  button press=retrySearch min-height=40 padding="8px 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="bot-search-retry"
+                    text "다시 시도" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.32 color="push.t1" white-space="nowrap"
+                else
+                  text "검색 결과가 없어요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
           else
             scroll flex=1 min-height=0 padding-bottom=150 testId="bot-search-scroll"
               column display="flex" flex-direction="column"

@@ -36,7 +36,8 @@ pub enum Footer {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlanCardView {
     pub key: PlanKey,
-    pub price: String,
+    pub price_text: String,
+    pub price_unavailable: bool,
     pub badge: String,
     pub current: bool,
     pub buyable: bool,
@@ -67,7 +68,8 @@ pub struct StorePrice {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreditsView {
-    pub price: String,
+    pub price_text: String,
+    pub price_unavailable: bool,
     pub buyable: bool,
     pub terms: Vec<String>,
 }
@@ -98,23 +100,24 @@ fn store_price<'a>(prices: &'a [StorePrice], item_id: &str) -> Option<&'a StoreP
     prices.iter().find(|p| p.item_id == item_id && !p.display_price.is_empty())
 }
 
-fn plan_price(key: PlanKey, prices: &[StorePrice]) -> String {
+fn plan_price(key: PlanKey, prices: &[StorePrice]) -> (String, bool) {
     match key {
-        PlanKey::Free => PRICE_FREE.into(),
-        _ => store_price(prices, product_of(key)).map_or(PRICE_MISSING.into(), |p| format!("{}{PRICE_PER_MONTH}", p.display_price)),
+        PlanKey::Free => (PRICE_FREE.into(), false),
+        _ => store_price(prices, product_of(key)).map_or((PRICE_UNAVAILABLE.into(), true), |p| (format!("{}{PRICE_PER_MONTH}", p.display_price), false)),
     }
 }
 
 pub fn credits_view(prices: &[StorePrice]) -> CreditsView {
     let price = store_price(prices, PRODUCT_TOPUP);
     CreditsView {
-        price: price.map_or(PRICE_MISSING.into(), |p| {
+        price_text: price.map_or(PRICE_UNAVAILABLE.into(), |p| {
             if p.title.is_empty() {
                 p.display_price.clone()
             } else {
                 format!("{} · {}", p.title, p.display_price)
             }
         }),
+        price_unavailable: price.is_none(),
         buyable: price.is_some(),
         terms: CREDIT_TERMS.iter().map(|t| t.to_string()).collect(),
     }
@@ -182,14 +185,18 @@ pub fn plan_view(b: &BillingSource, prices: &[StorePrice]) -> PlanView {
     let notice = origin_notice(plan_origin(b));
     let cards: Vec<PlanCardView> = PLANS
         .iter()
-        .map(|(key, features)| PlanCardView {
-            key: *key,
-            price: plan_price(*key, prices),
-            features: features.iter().map(|f| f.to_string()).collect(),
-            badge: plan_badge(*key, plan).into(),
-            current: *key == plan,
-            buyable: notice.is_none() && *key != PlanKey::Free && *key != plan && store_price(prices, product_of(*key)).is_some(),
-            item_id: product_of(*key).into(),
+        .map(|(key, features)| {
+            let (price_text, price_unavailable) = plan_price(*key, prices);
+            PlanCardView {
+                key: *key,
+                price_text,
+                price_unavailable,
+                features: features.iter().map(|f| f.to_string()).collect(),
+                badge: plan_badge(*key, plan).into(),
+                current: *key == plan,
+                buyable: notice.is_none() && *key != PlanKey::Free && *key != plan && store_price(prices, product_of(*key)).is_some(),
+                item_id: product_of(*key).into(),
+            }
         })
         .collect();
     PlanView {
@@ -299,9 +306,11 @@ mod tests {
     #[test]
     fn plan_prices_are_the_storekit_display_price_for_one_month() {
         let v = plan_view(&billing(None, None, None), &priced());
-        let prices: Vec<&str> = v.cards.iter().map(|c| c.price.as_str()).collect();
+        let prices: Vec<&str> = v.cards.iter().map(|c| c.price_text.as_str()).collect();
         assert_eq!(prices, ["₩149,000 / 1개월", "₩44,000 / 1개월", "무료"]);
-        assert_eq!(v.credits.price, "크레딧 1,500 · ₩14,000");
+        assert!(v.cards.iter().all(|c| !c.price_unavailable));
+        assert_eq!(v.credits.price_text, "크레딧 1,500 · ₩14,000");
+        assert!(!v.credits.price_unavailable);
         assert!(v.credits.buyable);
         assert_eq!(v.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
         assert_eq!(v.credits.terms.len(), CREDIT_TERMS.len());
@@ -314,9 +323,15 @@ mod tests {
             &[price(PRODUCT_PRO, "PRO", "₩44,000"), price(PRODUCT_ULTRA, "ULTRA", "")],
         );
         let ultra = &v.cards[0];
-        assert_eq!((ultra.price.as_str(), ultra.buyable), (PRICE_MISSING, false));
+        assert_eq!(
+            (ultra.price_text.as_str(), ultra.price_unavailable, ultra.buyable),
+            (PRICE_UNAVAILABLE, true, false)
+        );
         assert!(v.cards[1].buyable);
-        assert_eq!((v.credits.price.as_str(), v.credits.buyable), (PRICE_MISSING, false));
+        assert_eq!(
+            (v.credits.price_text.as_str(), v.credits.price_unavailable, v.credits.buyable),
+            (PRICE_UNAVAILABLE, true, false)
+        );
         let none = plan_view(&billing(None, None, None), &[]);
         assert!(none.cards.iter().all(|c| !c.buyable));
         assert_eq!(none.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
@@ -324,7 +339,7 @@ mod tests {
 
     #[test]
     fn a_credit_price_without_a_title_is_the_price_alone() {
-        assert_eq!(credits_view(&[price(PRODUCT_TOPUP, "", "$9.99")]).price, "$9.99");
+        assert_eq!(credits_view(&[price(PRODUCT_TOPUP, "", "$9.99")]).price_text, "$9.99");
     }
 
     #[test]
