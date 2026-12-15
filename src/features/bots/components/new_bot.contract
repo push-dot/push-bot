@@ -143,7 +143,7 @@ component NewBot
                 column flex=1 min-width=0
                   text r.name class=b1 font-weight=600
                   text limitMeta(titles.rows.filter(t => t.id == r.id), r.time) class=c1 color="push.t3" testId=`limit-meta-${r.id}`
-                button appearance="none" color="push.t1" text-align="left" press=removeBot(r.id) disabled=pending(removed) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` min-height=36 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+                button appearance="none" color="push.t1" text-align="left" press=removeBot(r.id) disabled=pending(removed) aria-label=`${r.name} 삭제` testId=`limit-delete-${r.id}` min-height=44 padding="0 14px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center"
                   text "삭제" class=b2 font-weight=600 color="push.red"
       else if limited
         scroll flex=1 min-height=0 testId="limit-view"

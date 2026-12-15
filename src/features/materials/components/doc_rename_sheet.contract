@@ -51,7 +51,7 @@ component DocRenameSheet
             image "symbol:pencil" font-size=17 font-weight=600 color=(shown != "" ? "push.t1" : "push.t3") aria-hidden=true
             input value=shown input=edit placeholder="서류 이름을 적어주세요" aria-label="서류 이름" autofocus=true testId="doc-rename-input" flex=1 min-width=0 class=b1 color="push.t1" border="none" background-color="transparent"
             if shown != ""
-              button press=clear aria-label="모두 지우기" testId="doc-rename-clear" width=28 height=28 display="flex" align-items="center" justify-content="center"
+              button press=clear aria-label="모두 지우기" testId="doc-rename-clear" width=44 height=44 display="flex" align-items="center" justify-content="center"
                 image "symbol:sf/xmark.circle.fill" font-size=18 color="push.t4" aria-hidden=true
           text `${info.count}/40` class=c1 color=(over ? "push.red" : "push.t3") text-align="right" padding="0 4px" testId="doc-rename-count"
           text "서류 목록과 지원할 때 이 이름으로 보여요." class=c1 color="push.t3" padding="0 4px"

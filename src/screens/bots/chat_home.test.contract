@@ -287,3 +287,11 @@ test "the home shows the skeleton until the list arrives"
   clock data
   expect tree missing "bots-loading"
   expect tree has "bot-hero"
+
+test "at the largest text size the Push Bot name scales with the type ramp"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": []}
+  clock data
+  expect tree has "bot-hero-name"
+  expect layout "bot-hero-name" height >= 40

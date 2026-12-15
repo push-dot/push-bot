@@ -112,7 +112,7 @@ component BotAllowedSheet
               column flex=1 min-width=0 gap=2
                 text s.host class=b1 font-weight=600 white-space="nowrap" text-overflow="ellipsis"
                 text s.line class=c1 color="push.t3"
-              button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=`${s.host} 허용 해제` testId=`revoke-${s.id}` min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+              button appearance="none" color="push.t1" text-align="left" press=revoke(s.host) aria-label=`${s.host} 허용 해제` testId=`revoke-${s.id}` min-height=44 padding="0 14px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center"
                 text "허용 해제" class=c1 font-size="0.875rem" font-weight=700 letter-spacing=-0.32
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)

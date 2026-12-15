@@ -36,6 +36,7 @@ shape SearchData
 shape Media
   prefersReducedMotion: bool
   keyboardHeight: number
+  accessibilityTextSize: bool
 
 fn widthAt(widths: number[], i: number): number = match widths.at(i) { case some(w) => w, case none => 0 }
 
@@ -46,18 +47,19 @@ component HomeRowBody
     query: string
     live: bool
     index: number
+    xl: bool
   view
     Mascot(size=52, state=row.mascot, body=row.body, foldDark=row.foldDark, foldLight=row.foldLight, unread=row.unreadDot, move=false, delay=0, eyes="auto")
     column flex=1 min-width=0 gap=3
       row align-items="center" gap=7
-        column flex=1 min-width=0 font-size=16 line-height="22px" font-weight=700 max-height=22 overflow="hidden"
+        column flex=1 min-width=0 font-size=16 line-height="22px" font-weight=700 min-height=22
           if query == ""
-            text row.name line-clamp=1
+            text row.name line-clamp=(xl ? 2 : 1)
           else
             Highlight(text=row.name, q=query, weight=700, testId="")
         text row.time font-size=12 line-height="16px" color="push.t3" white-space="nowrap"
       if line != ""
-        column font-size=14 line-height="20px" color="push.t3" max-height=40 overflow="hidden"
+        column font-size=14 line-height="20px" color="push.t3" min-height=40
           if query == ""
             text line line-clamp=2
           else
@@ -71,6 +73,7 @@ component HomeRow
     index: number
     live: bool
     menu: bool
+    xl: bool
     aim: action
     open: action
     testId: string
@@ -79,10 +82,10 @@ component HomeRow
   view
     if menu
       button press=open(row.id) pointerdown=aim(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 0" min-height=76 box-sizing="border-box" text-align="left" testId=testId
-        HomeRowBody(row=row, line=line, query=query, live=live, index=index)
+        HomeRowBody(row=row, line=line, query=query, live=live, index=index, xl=xl)
     else
       button press=open(row.id) pointerdown=keepFocus -exact-press-scale=0.97 aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
-        HomeRowBody(row=row, line=line, query=query, live=live, index=index)
+        HomeRowBody(row=row, line=line, query=query, live=live, index=index, xl=xl)
 
 component MessageRow
   props
@@ -99,10 +102,10 @@ component MessageRow
       Mascot(size=52, state=(message.done ? "done" : "idle"), body=message.body, foldDark=message.foldDark, foldLight=message.foldLight, unread=false, move=false, delay=0, eyes="auto")
       column flex=1 min-width=0 gap=3
         row align-items="center" gap=7
-          column flex=1 min-width=0 font-size=16 line-height="22px" font-weight=700 max-height=22 overflow="hidden"
+          column flex=1 min-width=0 font-size=16 line-height="22px" font-weight=700 min-height=22
             Highlight(text=message.name, q=query, weight=700, testId="")
           text message.time font-size=12 line-height="16px" color="push.t3" white-space="nowrap"
-        column font-size=14 line-height="20px" color="push.t3" max-height=40 overflow="hidden"
+        column font-size=14 line-height="20px" color="push.t3" min-height=40
           Highlight(text=message.snippet, q=query, weight=400, testId="")
 
 component HomeLoading
@@ -156,6 +159,7 @@ component ChatHome
   derive rowRevision = match aimedRow { case some(r) => r.revision, case none => 0 }
   derive rowPush = match aimedRow { case some(r) => r.push, case none => false }
   derive move = not media.prefersReducedMotion
+  derive xl = media.accessibilityTextSize
   derive hint = text.trim() == ""
   derive querying = q != "" and not hint
   derive noResults = querying and found.loaded and found.empty
@@ -255,7 +259,7 @@ component ChatHome
                 if found.botTitle != ""
                   text found.botTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="6px 20px 4px" testId="search-bot-title"
                 for b, i in found.bots key=b.row.id
-                  HomeRow(row=b.row, line=b.line, query=q, index=i, live=move, menu=false, aim=aim, open=openChat, testId=`search-bot-${b.row.id}`)
+                  HomeRow(row=b.row, line=b.line, query=q, index=i, live=move, menu=false, xl=xl, aim=aim, open=openChat, testId=`search-bot-${b.row.id}`)
                 if found.messageTitle != ""
                   text found.messageTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="14px 20px 4px" testId="search-message-title"
                 for m, i in found.messages key=m.messageId
@@ -281,12 +285,12 @@ component ChatHome
                 button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 12px 14px" testId="bot-hero"
                   Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
                   row align-items="center" gap=6 margin-top=10
-                    text "Push Bot" font-size=17 line-height="24px" font-weight=700
+                    text "Push Bot" font-size="1.0625rem" line-height="1.5rem" font-weight=700 testId="bot-hero-name"
                     if data.push.unreadDot
                       column width=8 height=8 border-radius=4 background-color="push.ac" aria-hidden=true testId="bot-hero-dot"
             for r, i in data.companies key=r.id
               column width="100%" box-sizing="border-box" padding="0 20px"
-                HomeRow(row=r, line=r.line, query="", index=i, live=(move and i < 8), menu=true, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
+                HomeRow(row=r, line=r.line, query="", index=i, live=(move and i < 8), menu=true, xl=xl, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
       if media.keyboardHeight == 0

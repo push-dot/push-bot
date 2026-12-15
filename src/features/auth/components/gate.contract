@@ -371,7 +371,7 @@ component SignedOutScreen
               text `${formatNational(digits)}` font-weight=700 font-variant-numeric="tabular-nums" testId="otp-phone"
               text "로 6자리 번호를 보냈어요."
             column position="relative" margin-top=28
-              row gap=8
+              row gap=8 aria-hidden=true
                 for i in range(6) key=i
                   row flex=1 height=60 border-radius=20 background-color="push.bg2" align-items="center" justify-content="center" border=(code.length == i ? (otpError == "invalid" ? "2px solid push.red" : "2px solid push.ac") : "2px solid transparent") testId=`otp-box-${i}`
                     if code.length == i
