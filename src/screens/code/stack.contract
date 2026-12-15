@@ -24,12 +24,11 @@ component CodeScreens
     pickModel(sessionId, name)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
-      if route == "session" or route == "codeModel"
+      if route == "session"
         CodeSession(sessionId=sessionId, swap=swap, openPlan=openPlanScreen, openModel=openModel, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel)
       else if route == "codePlugins"
         CodePlugins()
+      else if route == "codeModel"
+        CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)
       else
         CodeHome(plan=plan, open=open)
-      if route == "codeModel"
-        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1
-          CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)

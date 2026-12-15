@@ -10,7 +10,6 @@ fn terraId(): string = "openai/gpt-6.1-terra"
 
 fn proModels(): string[] = ["DeepSeek", "Haiku", "Sonnet", "Luna"]
 fn ultraModels(): string[] = proModels().concat(["Opus", "Terra"])
-fn allModels(): string[] = ["DeepSeek", "Haiku", "Sonnet", "Luna", "Opus", "Terra"]
 
 fn modelsFor(plan: string): string[] = plan == "ULTRA" ? ultraModels() : proModels()
 fn defaultModel(plan: string): string = plan == "ULTRA" ? "Opus" : "Sonnet"
@@ -34,9 +33,10 @@ component CodeModelPicker
       back()
   view
     SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, closeId="code-model-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
-      column gap=4
-        for name in allModels() key=name
-          button press=choose(name) disabled=(not selectable(plan, name)) appearance="none" testId=`model-option-${name}` display="flex" flex-direction="row" align-items="center" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(name == current ? "push.fill" : "transparent") opacity=(selectable(plan, name) ? 1 : 0.4)
-            text name class=b1 font-weight=(name == current ? 700 : 400) color="push.t1" flex=1
-            if name == current
-              image "symbol:checkmark" color="push.ac" font-size=16 aria-hidden=true
+      scroll max-height="60vh" min-height=0 testId="model-options"
+        column gap=4
+          for name in modelsFor(plan) key=name
+            button press=choose(name) appearance="none" testId=`model-option-${name}` display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(name == current ? "push.fill" : "transparent")
+              text name class=b1 font-weight=(name == current ? 700 : 400) color="push.t1" flex=1 text-align="left"
+              if name == current
+                image "symbol:checkmark" color="push.ac" font-size=16 aria-hidden=true testId=`model-check-${name}`

@@ -43,6 +43,7 @@ component CodeSession
     pickModel: action
     rememberModel: action
   state draft = ""
+  state attached: Picked[] = []
   state step = 0
   state waitedFor = -1
   state waitStart = 0
@@ -94,6 +95,12 @@ component CodeSession
   action pickFile(path: string)
     draft = `${draft.slice(0, draft.length - mentionAt.query.length)}${path} `
     focus("composer")
+  action attach
+    showPicker("code-attach-input")
+  action picked(files: Picked[])
+    attached = attached.concat(files)
+  action unstage(path: string)
+    attached = attached.filter(f => f.path != path)
   action useDefaultModel
     pickModel(sessionId, "")
   action rememberSessionModel
@@ -156,4 +163,5 @@ component CodeSession
             if view.error != ""
               text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
         column padding="8px 12px 12px" flex-shrink=0
-          CodeComposer(draft=draft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile)
+          CodeComposer(draft=draft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
+          input type="file" id="code-attach-input" change=picked display="none" aria-label="첨부할 파일" testId="code-attach-input"

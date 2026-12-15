@@ -285,6 +285,8 @@ test "the Code composer stays above the buttons and gates models for PRO"
   expect tree has "composer"
   expect text "composer-model" == "Sonnet"
   expect layout "composer" bottom <= layout "composer-mention" top
+  expect layout "composer-model" right <= layout "composer-mention" left
+  expect layout "composer-mention" right <= layout "composer-send" left
   tap "composer-model"
   clock settle
   expect tree has "model-sheet"
@@ -292,8 +294,9 @@ test "the Code composer stays above the buttons and gates models for PRO"
   expect enabled "model-option-Haiku"
   expect enabled "model-option-Sonnet"
   expect enabled "model-option-Luna"
-  expect disabled "model-option-Opus"
-  expect disabled "model-option-Terra"
+  expect tree has "model-check-Sonnet"
+  expect tree missing "model-option-Opus"
+  expect tree missing "model-option-Terra"
   tap "model-option-Haiku"
   clock settle
   expect text "composer-model" == "Haiku"
@@ -312,6 +315,7 @@ test "ULTRA defaults to Opus and enables every ULTRA model"
   expect enabled "model-option-Luna"
   expect enabled "model-option-Opus"
   expect enabled "model-option-Terra"
+  expect tree has "model-check-Opus"
 
 test "an opened session preselects its model"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
