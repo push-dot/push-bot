@@ -5,7 +5,7 @@ use exact_runner::{DataError, Store, Value};
 pub use settle::{Purchases, Settle, Settled};
 
 use super::api::{billing, get_billing};
-use super::constants::{BILLING_FAILED, PRODUCT_PRO, PRODUCT_TOPUP, PRODUCT_ULTRA};
+use super::constants::{BILLING_FAILED, BILLING_RESTORED, PRODUCT_PRO, PRODUCT_TOPUP, PRODUCT_ULTRA};
 use super::utils::{credits_view, deferred_notice, payments_open, plan_view, CreditsView, Footer, StorePrice};
 use crate::app::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
@@ -223,13 +223,22 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "meSettle" => {
             let (item, plan) = (text(args, 1), text(args, 2));
+            let restore = flag(args, 0);
             flow(SettleThen {
-                settle: Settle::new(flag(args, 0)),
+                settle: Settle::new(restore),
                 finish: Box::new(move |_, result| {
                     let value = match result {
                         Ok(s) => shapes::MySettle {
                             ok: s.ok,
-                            notice: if s.ok { deferred_notice(&item, &plan).into() } else { String::new() },
+                            notice: if s.ok {
+                                if restore {
+                                    BILLING_RESTORED.into()
+                                } else {
+                                    deferred_notice(&item, &plan).into()
+                                }
+                            } else {
+                                String::new()
+                            },
                             error: s.error,
                         },
                         Err(_) => shapes::MySettle {

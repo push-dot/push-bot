@@ -308,6 +308,7 @@ component SignedOutScreen
             column role="img" aria-label="Push 로고" testId="mascot-logo" margin-bottom=10
               BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=(not window.prefersReducedMotion), delay=0)
             text "AI 에이전트와 함께하는 커리어,\nPush에서 시작하기" role="heading" aria-level=1 class=h1 font-size="min(1.5rem, 34px)" letter-spacing=-0.72 line-height="min(2.0625rem, 44px)" text-align="center" white-space="pre-line" testId="title-signed-out"
+            text "지원 현황과 서류를 한곳에서 관리하고 Bot에게 맡겨요." class=b2 color="push.t2" text-align="center" testId="signed-out-benefit"
         column padding="14px 20px 24px" gap=12 testId="sign-in-actions"
           ProviderButton(label="Google로 시작하기", bg="push.fill", fg="push.t1", disabled=pending(signed), press=signIn("google"), testId="start-google")
             svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"

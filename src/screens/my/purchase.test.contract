@@ -83,7 +83,7 @@ test "ALREADY_SUBSCRIBED for the plan billing already holds from push-bot is fin
   tap "plan-PRO"
   clock data
   clock settle
-  expect text "plan-PRO-alert-text" == ""
+  expect tree missing "toast"
   expect text "plan-badge-PRO" == "지금 쓰는 중"
 
 test "a 502 while push-be asks Stripe keeps the purchase and says it failed (push-be #492)"
@@ -155,7 +155,7 @@ test "ULTRA bought here: PRO is a downgrade from the next renewal"
   clock data
   clock settle
   expect sent meFakeBuy.0 == "push.bot.pro.monthly"
-  expect text "plan-PRO-alert-text" == "다음 결제일부터 PRO로 바뀌어요."
+  expect text "toast" == "다음 결제일부터 PRO로 바뀌어요."
 
 test "크레딧 구매 on the plan page tops up through verify"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 9000000, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
@@ -167,7 +167,7 @@ test "크레딧 구매 on the plan page tops up through verify"
   clock data
   clock settle
   expect sent meFakeBuy.0 == "push.bot.credits.topup"
-  expect text "plan-credits-alert-text" == ""
+  expect tree missing "toast"
 
 test "크레딧 구매 on the usage page buys credits too"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000}}
@@ -195,7 +195,7 @@ test "구매 항목 복원 on the plan page settles what the store holds"
   clock data
   clock settle
   expect sent meSettle.0 == true
-  expect text "plan-restore-alert-text" == ""
+  expect text "toast" == "구매 항목을 복원했어요."
 
 test "구매 복원 verifies the plan the store holds again"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
@@ -206,7 +206,7 @@ test "구매 복원 verifies the plan the store holds again"
   tap "plan-PRO"
   clock data
   clock settle
-  expect text "plan-PRO-alert-text" == ""
+  expect tree missing "toast"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 409 {"error": {"code": "CONFLICT", "message": "purchase belongs to another account"}}
   back
   clock settle
@@ -276,7 +276,7 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   clock data
   clock settle
   expect sent meSettle.0 == true
-  expect text "plan-restore-alert-text" == ""
+  expect text "toast" == "구매 항목을 복원했어요."
 
 test "the plan page's 개인정보 처리방침 opens the privacy policy"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}

@@ -10,6 +10,7 @@ pub const BILLING_FAILED: &str = "결제하지 못했어요. 잠시 후 다시 �
 pub const BILLING_CLOSED: &str = "지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.";
 pub const BILLING_OTHER_ACCOUNT: &str = "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해 주세요.";
 pub const BILLING_DEFERRED_PRO: &str = "다음 결제일부터 PRO로 바뀌어요.";
+pub const BILLING_RESTORED: &str = "구매 항목을 복원했어요.";
 
 pub const PLAN_HEADER: &str = "Push 업그레이드하기";
 pub const PLAN_CURRENT: &str = "지금 쓰는 중";

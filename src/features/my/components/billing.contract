@@ -3,6 +3,7 @@ use MyPage, MyGroup, MyTitle, MyNote from "./parts.contract"
 use Reply from "./shapes.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use purchase, restorePurchases, purchasesStatus, getDetails, PurchaseDetails, PurchasesStatus, ItemDetails from "@exact/purchases"
+use Toast from "../../../shared/components/toast.contract"
 
 shape MyBotUsage
   name: string
@@ -78,6 +79,7 @@ component MyCheckout
     label: string
     testId: string
     done: action
+    notify: action
   slot
   state alert = ""
   state tries = 0
@@ -139,7 +141,7 @@ component MyCheckout
         if not r.ok
           tell(r.error)
         else if r.notice != ""
-          tell(r.notice)
+          notify(r.notice)
       case none
         alert = alert
   action showStoreError
@@ -183,6 +185,11 @@ component MyUsage
   props
     scope: string
     back: action
+  state toast = ""
+  action notify(message: string)
+    toast = message
+  action hideToast
+    toast = ""
   resource items = getDetails(itemIds=["push.bot.credits.topup"]) as shape ItemDetails[] else empty()
   resource billing = meBilling("", "", priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MyBilling else empty()
   action reload
@@ -190,7 +197,7 @@ component MyUsage
   action retryPrices
     refresh items
   view
-    MyPage(toast="", dismiss=back)
+    MyPage(toast=toast, dismiss=hideToast)
       if failed(billing)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "불러오지 못했어요" color="push.t2" class=b1 testId="usage-failed"
@@ -225,7 +232,7 @@ component MyUsage
         if billing.refill != ""
           MyNote(text=billing.refill, testId="usage-refill")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), label="크레딧 구매", testId="usage-credits", done=reload)
+          MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), label="크레딧 구매", testId="usage-credits", done=reload, notify=notify)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
               text "크레딧 구매" class=button color="push.t1"
               text billing.credits.priceText class=c1 color="push.t2" testId="usage-credits-price"
@@ -257,6 +264,11 @@ component MyPlan
   props
     scope: string
     back: action
+  state toast = ""
+  action notify(message: string)
+    toast = message
+  action hideToast
+    toast = ""
   resource items = getDetails(itemIds=["push.bot.ultra.monthly", "push.bot.pro.monthly", "push.bot.credits.topup"]) as shape ItemDetails[] else empty()
   resource plans = mePlans(priceOf(items, "push.bot.ultra.monthly"), priceOf(items, "push.bot.pro.monthly"), priceOf(items, "push.bot.credits.topup"), titleOf(items, "push.bot.credits.topup")) when current(items) or failed(items) as shape MyPlans else empty()
   action reload
@@ -265,6 +277,8 @@ component MyPlan
     refresh items
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      if toast != ""
+        Toast(message=toast, dismiss=hideToast, seq=0)
       scroll flex=1 min-height=0
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           if failed(plans)
@@ -278,17 +292,17 @@ component MyPlan
           else if plans.plan != ""
             text plans.header class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload)
+              MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify)
                 MyPlanCardView(p=cardAt(plans, 0))
-              MyCheckout(scope=scope, itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload)
+              MyCheckout(scope=scope, itemId=cardAt(plans, 1).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 1).buyable), label=cardAt(plans, 1).key, testId=`plan-${cardAt(plans, 1).key}`, done=reload, notify=notify)
                 MyPlanCardView(p=cardAt(plans, 1))
-              MyCheckout(scope=scope, itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload)
+              MyCheckout(scope=scope, itemId=cardAt(plans, 2).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 2).buyable), label=cardAt(plans, 2).key, testId=`plan-${cardAt(plans, 2).key}`, done=reload, notify=notify)
                 MyPlanCardView(p=cardAt(plans, 2))
             if plans.cards.filter(c => c.priceUnavailable).length > 0 or plans.credits.priceUnavailable
               button press=retryPrices align-self="center" min-height=44 margin-top=12 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="plan-price-retry"
                 text "다시 시도" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), label="크레딧 구매", testId="plan-credits", done=reload)
+              MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), label="크레딧 구매", testId="plan-credits", done=reload, notify=notify)
                 row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
                   text "크레딧 구매" flex=1 class=b2 font-weight=700 color="push.t1"
                   text plans.credits.priceText class=c1 color=(plans.credits.priceUnavailable ? "push.t3" : "push.t2") testId="plan-credits-price"
@@ -305,12 +319,12 @@ component MyPlan
             MyPurchaseTerms(terms=plans.credits.terms, testId="plan-credit-terms")
             MyLegalLinks(testId="plan-legal")
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
-              MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, label="구매 항목 복원", testId="plan-restore", done=reload)
+              MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, label="구매 항목 복원", testId="plan-restore", done=reload, notify=notify)
                 row min-height=44 padding="0 16px" align-items="center" justify-content="center" display="flex"
                   text "구매 항목 복원" class=b2 color="push.t2"
       if plans.footer == "upgrade"
         column padding="14px 16px 6px 16px" display="flex" flex-direction="column"
-          MyCheckout(scope=scope, itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload)
+          MyCheckout(scope=scope, itemId="push.bot.ultra.monthly", plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), label="ULTRA로 업그레이드", testId="plan-upgrade", done=reload, notify=notify)
             row min-height=52 padding="0 16px" align-items="center" justify-content="center" background-color="push.ac" class=radiusCard display="flex"
               text "ULTRA로 업그레이드" class=button color="push.onFill"
       else if plans.footer == "ultraActive"
