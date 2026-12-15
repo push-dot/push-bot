@@ -14,6 +14,8 @@ mod tests;
 mod thread;
 mod view;
 
+pub(crate) use view::block as block_shape;
+
 use std::collections::HashMap;
 
 use crate::features::chat::ReviewLine;

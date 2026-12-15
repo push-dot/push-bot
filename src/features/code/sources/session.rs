@@ -5,6 +5,7 @@ use serde_json::{json, Value as Json};
 
 use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
+use crate::features::chat::{block_shape, keep_block_words, split_bot_text, Block};
 use crate::features::code::api::{
     active_stream, events as read_events, get_one, message_stream, messages as read_messages, post_cancel, post_create, seq_text, session as read_session,
     sessions as read_sessions, EventWire, MessageWire, SessionWire,
@@ -18,6 +19,11 @@ struct Line {
     id: String,
     role: String,
     body: String,
+    blocks: Vec<Block>,
+}
+
+fn md_blocks(text: &str) -> Vec<Block> {
+    split_bot_text(text).iter().map(keep_block_words).collect()
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -78,9 +84,11 @@ impl View {
                     id: line.id.clone(),
                     role: line.role.clone(),
                     body: line.body.clone(),
+                    blocks: line.blocks.iter().cloned().map(block_shape).collect(),
                 })
                 .collect(),
             live: self.live.clone(),
+            live_blocks: md_blocks(&self.live).into_iter().map(block_shape).collect(),
             seq: self.seq,
             version: self.version,
             link: self.link.clone(),
@@ -234,10 +242,14 @@ fn frame_of(data: &str) -> Option<Frame> {
 fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
     view.lines = messages
         .into_iter()
-        .map(|message| Line {
-            id: message.id,
-            role: message.role,
-            body: message.body,
+        .map(|message| {
+            let blocks = md_blocks(&message.body);
+            Line {
+                id: message.id,
+                role: message.role,
+                body: message.body,
+                blocks,
+            }
         })
         .collect();
     view.live.clear();
@@ -261,10 +273,12 @@ fn fold_live(view: &mut View) {
     }
     let id = format!("live-{}", seq_text(view.seq));
     let body = std::mem::take(&mut view.live);
+    let blocks = md_blocks(&body);
     view.lines.push(Line {
         id,
         role: "assistant".into(),
         body,
+        blocks,
     });
 }
 
@@ -619,6 +633,7 @@ impl crate::app::flow::Flow for Send {
             id: format!("local-{}", slot.view.lines.len() + 1),
             role: "user".into(),
             body: self.text.clone(),
+            blocks: md_blocks(&self.text),
         });
         if slot.view.title.is_empty() || slot.view.title == "새 세션" {
             slot.view.title = title_of(&self.text);

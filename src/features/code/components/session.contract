@@ -1,9 +1,11 @@
 use b1, c1 from "../../../theme/tokens.contract"
+use Block, BotBlockView from "../../chat/index.contract"
 
 shape CodeLine
   id: string
   role: string
   body: string
+  blocks: Block[]
 
 shape CodeSessionView
   loaded: bool
@@ -15,6 +17,7 @@ shape CodeSessionView
   note: string
   lines: CodeLine[]
   live: string
+  liveBlocks: Block[]
   seq: number
   version: number
   link: string
@@ -33,6 +36,7 @@ component CodeSession
   state waitedFor = -1
   state waitStart = 0
   state firedFor = -1
+  state away = false
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
   mutation sent as shape CodeSessionView then afterSend
   mutation stopped as shape CodeSessionView then afterStop
@@ -44,6 +48,8 @@ component CodeSession
     every(100, waitTick)
   task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and not view.running key=view.id
     after(1, goCreated)
+  task followEnd when view.loaded and not away key=view.version
+    after(1, toEnd)
   action goPlan
     openPlan()
   task planGate when view.planGate key=sessionId
@@ -64,8 +70,13 @@ component CodeSession
     swap(path("session", view.id))
   action edit(value: string)
     draft = value
+  action moved(x: number, y: number, e: ScrollEvent)
+    away = e.scrollHeight - e.scrollTop - e.clientHeight > 1
+  action toEnd
+    scrollIntoView("code-transcript-end", block="end", behavior="instant")
   action send
     if canSend
+      away = false
       send sent = codeSend(sessionId, draft.trim())
       draft = ""
   action afterSend
@@ -91,14 +102,27 @@ component CodeSession
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
           progress aria-label="세션을 불러오는 중이에요"
       else
-        scroll flex=1 min-height=0 testId="code-transcript"
+        scroll flex=1 min-height=0 testId="code-transcript" scrollFollowEnd=true scroll=moved
           column display="flex" flex-direction="column" gap=12 padding="16px 16px 8px"
             for line in view.lines key=line.id
               row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
-                text line.body class=b1 white-space="pre-wrap" overflow-wrap="break-word" max-width="85%" padding="10px 14px" border-radius=18 background-color=(line.role == "user" ? "push.ac" : "push.fill") color=(line.role == "user" ? "push.onFill" : "push.t1") testId=`code-line-${line.id}`
+                if line.role == "user"
+                  column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.ac" testId=`code-line-${line.id}`
+                    // exact-accept lower-key-position
+                    for b, i in line.blocks key=i
+                      BotBlockView(block=b, xl=false, color="push.onFill", muted="push.onFill", linkColor="push.onFill")
+                else
+                  column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.fill" testId=`code-line-${line.id}`
+                    // exact-accept lower-key-position
+                    for b, i in line.blocks key=i
+                      BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.ac")
             if view.live != ""
               row display="flex" justify-content="flex-start"
-                text view.live class=b1 white-space="pre-wrap" overflow-wrap="break-word" max-width="85%" padding="10px 14px" border-radius=18 background-color="push.fill" color="push.t1" testId="code-live"
+                column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.fill" testId="code-live"
+                  // exact-accept lower-key-position
+                  for b, i in view.liveBlocks key=i
+                    BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.ac")
+            column id="code-transcript-end"
             if view.note != ""
               text view.note class=c1 color="push.t3" testId="code-status"
             if view.error != ""
