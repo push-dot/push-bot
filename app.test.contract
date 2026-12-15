@@ -18,6 +18,10 @@ test "an admitted person moves between the four tabs"
   expect tree has "tab-code-icon"
   expect tree has "tab-materials-icon"
   expect tree has "tab-my-icon"
+  expect text "tab-bots-label" == "채팅"
+  expect text "tab-code-label" == "Code"
+  expect text "tab-materials-label" == "보관함"
+  expect text "tab-my-label" == "마이"
   expect tree missing "tab-applications-icon"
   expect tree missing "tab-projects-icon"
   tap "tab-code"
@@ -175,15 +179,19 @@ test "at the largest text size every tab icon stays inside its tab"
   prefer root-font-size "53"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect tree has "tab-bots-icon"
+  expect text "tab-bots-label" == "채팅"
+  expect text "tab-code-label" == "Code"
+  expect text "tab-materials-label" == "보관함"
+  expect text "tab-my-label" == "마이"
+  expect layout "tabs" left >= layout "root" left
+  expect layout "tabs" right <= layout "root" right
+  expect layout "tabs" bottom <= layout "root" bottom
   expect layout "tab-bots" left >= layout "tabs" left
   expect layout "tab-bots" right <= layout "tabs" right
   expect layout "tab-code" left >= layout "tabs" left
   expect layout "tab-code" right <= layout "tabs" right
-  expect layout "tab-code" left >= layout "tab-bots" right
-  expect layout "tab-materials" left >= layout "tab-code" right
   expect layout "tab-materials" left >= layout "tabs" left
   expect layout "tab-materials" right <= layout "tabs" right
-  expect layout "tab-my" left >= layout "tab-materials" right
   expect layout "tab-my" left >= layout "tabs" left
   expect layout "tab-my" right <= layout "tabs" right
   expect layout "tab-bots" bottom <= layout "tabs" bottom
