@@ -68,7 +68,8 @@ fn now_value(value: Value) -> Option<Result<Start, DataError>> {
 
 fn credits_shape(c: CreditsView) -> shapes::MyCredits {
     shapes::MyCredits {
-        price: c.price,
+        price_text: c.price_text,
+        price_unavailable: c.price_unavailable,
         buyable: c.buyable,
         terms: c.terms,
     }
@@ -111,7 +112,8 @@ fn plans_value(got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure>
             .into_iter()
             .map(|c| shapes::MyPlanCard {
                 key: c.key.as_str().into(),
-                price: c.price,
+                price_text: c.price_text,
+                price_unavailable: c.price_unavailable,
                 badge: c.badge,
                 current: c.current,
                 buyable: c.buyable,

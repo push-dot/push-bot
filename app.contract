@@ -17,7 +17,7 @@ use SavedFile from "./src/features/files/index.contract"
 use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
 use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
-use tab from "./src/theme/tokens.contract"
+use b1, b2, c1, tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
 font "Noto Sans KR"
@@ -84,6 +84,7 @@ routes nav
     terms "/my/terms/:section"
   invite "/invite/:code"
   notificationOpen "/notification/:kind/:id"
+  notfound
 
 component PushBot
   state theme = "system" persist
@@ -219,6 +220,8 @@ component PushBot
   action resetNavigation
     nav = go(nav, "/")
     organizingNewBot = false
+  action goHome
+    nav = open(nav, "/")
   action pick(name: string)
     nav = select(nav, name)
   action follow(url: string)
@@ -250,7 +253,7 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : e.name == "notfound" ? "none" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                   if e.name == "materials" and not searching
                     MaterialsHeader()
                   else if e.name == "bots" and not searching
@@ -313,7 +316,13 @@ component PushBot
                     TitleHeader(title="서비스 이용약관", testId="title-my-legal")
                   else if e.name == "terms" and e.params.section == "marketingConsent"
                     TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
-                  if ownsChat(e.name)
+                  if e.name == "notfound"
+                    column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="notfound-screen"
+                      text "페이지를 찾을 수 없어요" class=b1 color="push.t1" text-align="center" testId="notfound-title"
+                      text "주소가 바뀌었거나 없는 페이지예요." class=b2 color="push.t3" text-align="center" testId="notfound-body"
+                      button press=goHome min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="notfound-home"
+                        text "홈으로" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+                  else if ownsChat(e.name)
                     ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)

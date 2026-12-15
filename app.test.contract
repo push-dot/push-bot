@@ -1,6 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
-answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"price": "₩14,000", "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 test "a signed-out person sees the login gate and no tabs"
   expect tree has "title-signed-out"
   expect tree missing "bots-list"
@@ -111,6 +111,21 @@ test "a link to a screen the app does not have lands on Bot home"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/nope"
   expect state nav.tab == "bots"
+  expect tree has "bots-list"
+
+test "an unknown route shows the Korean not-found state and its home button returns to Bot home"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/nope"
+  clock settle
+  expect tree has "notfound-screen"
+  expect tree has "notfound-title"
+  expect tree has "notfound-body"
+  expect tree has "notfound-home"
+  expect text "notfound-title" == "페이지를 찾을 수 없어요"
+  expect text "notfound-body" == "주소가 바뀌었거나 없는 페이지예요."
+  tap "notfound-home"
+  clock settle
+  expect tree missing "notfound-screen"
   expect tree has "bots-list"
 
 test "opening the Code tab URL lands on Code while access is loading"
