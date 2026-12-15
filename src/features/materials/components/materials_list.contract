@@ -73,7 +73,7 @@ component MaterialsList
       else if view.state == "empty"
         EmptyState(areaId="materials-empty-area", testId="materials-empty", title=view.title, body=view.body, actionLabel=view.actionLabel, actionTestId="materials-empty-action", act=act)
       else
-        list id="materials-list" appearance="auto" listStyle="plain" flex=1 min-height=0
+        list id="materials-list" appearance="auto" listStyle="plain" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft"
           if notice
             section
               row role="alert" gap=12 testId="materials-notice"
