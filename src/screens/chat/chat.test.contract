@@ -547,6 +547,9 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock +500
   expect text "chat-new-pill-text" == "새 메시지 1개"
   expect layout "chat-new-pill" height == 40 within 0.5
+  clock +3000
+  expect text "chat-new-pill-text" == "새 메시지 1개"
+  expect layout "chat-new-pill" height == 40 within 0.5
   tap "chat-more"
   clock settle
   tap "menu-profile"
