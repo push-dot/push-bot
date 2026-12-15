@@ -26,4 +26,4 @@ component ConsentView
           button press=readMore aria-label="자세히 보기" testId="consent-detail" align-self="flex-start" margin-top=5 padding=0 -exact-hit-slop=12
             text "자세히 보기" class=c1 font-weight=600 text-decoration-line="underline"
       if failed
-        text "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해주세요." class=c1 color="push.red" role="alert" testId="consent-error"
+        text "동의를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요." class=c1 color="push.red" role="alert" testId="consent-error"

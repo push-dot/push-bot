@@ -120,7 +120,7 @@ fn a_link_needs_a_real_address_and_names_the_document_with_the_right_particle() 
     )
     .unwrap();
     assert_eq!(sent.intent, "match_posting");
-    assert_eq!(sent.message, "https://toss.im/jobs/1 공고에 맞춰 이력서를 고쳐주세요");
+    assert_eq!(sent.message, "https://toss.im/jobs/1 공고에 맞춰 이력서를 고쳐 주세요");
 }
 
 #[test]

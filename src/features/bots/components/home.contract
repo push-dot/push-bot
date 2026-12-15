@@ -267,7 +267,7 @@ component ChatHome
       else if not data.loaded and (data.failed or failed(data))
         column padding="48px 36px 0" gap=8 align-items="center" role="alert" testId="bots-error"
           text "Bot 목록을 불러오지 못했어요" class=h3 text-align="center"
-          text "인터넷 연결을 확인하고 다시 시도해주세요." class=b2 color="push.t3" text-align="center"
+          text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
           Button(label="다시 시도", variant="secondary", size="sm", icon="", press=reload, disabled=false, pending=false, testId="bots-error-retry")
       else if not data.loaded
         HomeLoading()

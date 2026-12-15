@@ -354,7 +354,7 @@ test "a file whose text cannot be read says so in the viewer"
   tap "material-open"
   clock data
   clock settle
-  expect text "doc-unreadable" == "글자를 읽지 못해 프로필로 바꿀 수 없어요. 텍스트가 있는 PDF로 다시 올려주세요."
+  expect text "doc-unreadable" == "글자를 읽지 못해 프로필로 바꿀 수 없어요. 텍스트가 있는 PDF로 다시 올려 주세요."
 
 
 test "a Push document opens in the viewer with rename, duplicate and delete in its menu, and duplicates"
@@ -660,7 +660,7 @@ test "the rename counter counts an emoji once"
 test "a share that fails on a profile without a menu says so on the page"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
-  answer source saveFile with {"ok": false, "path": "", "name": "", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해주세요."}
+  answer source saveFile with {"ok": false, "path": "", "name": "", "errorTitle": "", "errorBody": "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
   answer source docView with {"found": true, "kind": "document", "id": "d9", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "makeFailed": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "개발 · 3년차", "headline": "서버 개발자", "intro": "백엔드 개발자예요", "careers": [{"company": "모아페이", "role": "백엔드", "period": "2021년 3월 – 현재", "description": "결제", "ended": false}], "projects": [], "skills": ["Go", "SQL"], "postingApp": "", "postingWeb": ""}
@@ -678,7 +678,7 @@ test "a share that fails on a profile without a menu says so on the page"
   tap "doc-share"
   clock data
   clock settle
-  expect text "doc-share-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해주세요."
+  expect text "doc-share-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
 
 test "a profile whose job ended without a body says it could not be made, not that it is empty"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

@@ -300,7 +300,7 @@ component DocViewer
         if menu
           column position="absolute" left=0 right=0 bottom=0 padding="14px 16px 6px" gap=8 testId="doc-bar"
             if file and pv.state == "unreadable"
-              text "글자를 읽지 못해 프로필로 바꿀 수 없어요. 텍스트가 있는 PDF로 다시 올려주세요." class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
+              text "글자를 읽지 못해 프로필로 바꿀 수 없어요. 텍스트가 있는 PDF로 다시 올려 주세요." class=c1 color="push.t3" text-align="center" testId="doc-unreadable"
             row gap=8
               button press=open(`/materials/send/${kind}/${id}`) disabled=gone min-height=56 padding="0 20px" background-color="push.iosSheetButtonFill" class=radiusButtonIos testId="doc-send"
                 text "Bot한테 보내기" class=h3

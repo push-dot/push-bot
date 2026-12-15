@@ -186,7 +186,7 @@ fn undo_posts_once_a_409_reads_the_state_again_and_another_failure_keeps_the_but
     assert_eq!((v.state.as_str(), v.error.as_str()), ("done", ""));
     let (mut w, _) = world(|_, _| down());
     let v: shapes::ChangeView = ask(&mut w, "undoProfileChange", &[s("c1")]);
-    assert_eq!((v.state.as_str(), v.error.as_str()), ("open", "잠시 뒤에 다시 해주세요."));
+    assert_eq!((v.state.as_str(), v.error.as_str()), ("open", "잠시 뒤에 다시 해 주세요."));
 }
 
 #[test]

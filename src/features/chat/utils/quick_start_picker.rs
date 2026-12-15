@@ -176,7 +176,7 @@ pub fn change_view(step: &str, label: &str, docs: &[PickDoc], postings: &[PickPo
         "docs" => list_of("내 서류", "올린 서류가 아직 없어요", doc_rows(docs, now)),
         "bookmarks" => list_of("북마크한 공고", "북마크한 공고가 아직 없어요", posting_rows(postings, now)),
         "link" => ChangeView {
-            title: "링크를 붙여넣어주세요".into(),
+            title: "링크를 붙여넣어 주세요".into(),
             message: String::new(),
             rows: vec![],
             more: false,

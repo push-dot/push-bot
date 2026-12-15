@@ -202,7 +202,7 @@ fn a_frame_that_leaves_a_card_alone_reuses_its_drawn_view_one_that_changes_its_e
             .clone()
     };
     let first = card_in(&shown, &Edits::new());
-    let later = reduce(&shown, &frame(json!({ "type": "token", "text": "골라주세요" }), 2.0, "j1"));
+    let later = reduce(&shown, &frame(json!({ "type": "token", "text": "골라 주세요" }), 2.0, "j1"));
     assert!(Arc::ptr_eq(&card_in(&later, &Edits::new()), &first));
     let edit = ModelEdit {
         path: "/selected".into(),
@@ -301,18 +301,18 @@ fn the_mascot_and_status_line_follow_the_run_phase() {
 
 #[test]
 fn a_busy_queue_names_the_wait_and_a_billing_lock_says_why() {
-    assert_eq!(error_text("QUEUE_BUSY", None), "지금 요청이 많아요. 잠시 뒤에 다시 보내주세요.");
+    assert_eq!(error_text("QUEUE_BUSY", None), "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요.");
     assert_eq!(
         error_text("QUEUE_BUSY", Some(&json!({ "retryAfterSec": 8.2 }))),
-        "지금 요청이 많아요. 9초 뒤에 다시 보내주세요."
+        "지금 요청이 많아요. 9초 뒤에 다시 보내 주세요."
     );
     assert_eq!(
         error_text("QUEUE_BUSY", Some(&json!({ "retryAfterSec": 30, "reason": "BILLING_LOCKED" }))),
-        "결제 정보를 정리하고 있어요. 30초 뒤에 다시 보내주세요."
+        "결제 정보를 정리하고 있어요. 30초 뒤에 다시 보내 주세요."
     );
     assert_eq!(
         error_text("QUEUE_BUSY", Some(&json!({ "retryAfterSec": 0 }))),
-        "지금 요청이 많아요. 잠시 뒤에 다시 보내주세요."
+        "지금 요청이 많아요. 잠시 뒤에 다시 보내 주세요."
     );
 }
 

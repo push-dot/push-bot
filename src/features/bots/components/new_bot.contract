@@ -183,12 +183,12 @@ component NewBot
                 column width="70%" height=12 border-radius=6 background-color="push.fill"
                 column width="45%" height=12 border-radius=6 background-color="push.fill"
             else if q != "" and found.isLink and found.linkStatus == "notAPosting"
-              text "공고를 찾지 못한 링크예요.\n채용 공고 링크를 붙여 넣어주세요." class=b2 text-align="center" padding="40px 32px 28px" testId="link-bad"
+              text "공고를 찾지 못한 링크예요.\n채용 공고 링크를 붙여 넣어 주세요." class=b2 text-align="center" padding="40px 32px 28px" testId="link-bad"
             else if q != "" and found.isLink and found.linkStatus == "error"
-              text "잠시 후 다시 시도해주세요." class=b2 color="push.t3" text-align="center" padding="40px 32px 28px" testId="link-retry"
+              text "잠시 후 다시 시도해 주세요." class=b2 color="push.t3" text-align="center" padding="40px 32px 28px" testId="link-retry"
             else if q != "" and not found.isLink
               if found.failed
-                text keepWords("검색하지 못했어요. 잠시 후 다시 시도해주세요.") class=b2 color="push.t3" text-align="center" padding="40px 32px 0" role="alert" testId="posting-error"
+                text keepWords("검색하지 못했어요. 잠시 후 다시 시도해 주세요.") class=b2 color="push.t3" text-align="center" padding="40px 32px 0" role="alert" testId="posting-error"
               for r in found.rows key=r.postingId
                 button appearance="none" color="push.t1" text-align="left" press=choose(r.postingId, r.company, r.title) testId=`posting-${r.postingId}` margin="8px 16px 0" align-self="stretch" padding="14px 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2
                   text r.line font-size="1.0625rem" line-height="1.375rem" font-weight=600 letter-spacing=-0.34
@@ -226,7 +226,7 @@ component NewBot
                 progress width=18 height=18 aria-label="만드는 중"
               text (creating ? "만드는 중" : "만들기") class=button color="push.onFill" text-align="center"
       dialog id=`create-error-${scope}` role="alertdialog" aria-label="Bot을 만들지 못했어요"
-        text "잠시 후 다시 시도해주세요." testId="create-error-text"
+        text "잠시 후 다시 시도해 주세요." testId="create-error-text"
         button commandfor=`create-error-${scope}` command="close" testId="create-error-close"
           text "닫기"
         button press=create commandfor=`create-error-${scope}` command="close" testId="create-error-retry"

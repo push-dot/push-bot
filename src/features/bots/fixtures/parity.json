@@ -755,7 +755,7 @@
               {
                 "id": "allowed",
                 "label": "허용한 사이트",
-                "value": "1개"
+                "value": "1곳"
               }
             ]
           },
@@ -1234,14 +1234,14 @@
       {
         "ok": false,
         "code": "REVISION_CONFLICT",
-        "title": "다시 열어주세요",
+        "title": "다시 열어 주세요",
         "body": "다른 곳에서 먼저 바뀌었어요."
       },
       {
         "ok": false,
         "code": "BOT_PROTECTED",
         "title": "처리하지 못했어요",
-        "body": "잠시 뒤에 다시 해주세요."
+        "body": "잠시 뒤에 다시 해 주세요."
       }
     ],
     "secretsAfter": {
@@ -1427,14 +1427,14 @@
         "ok": false,
         "code": "BOT_LIMIT_REACHED",
         "title": "처리하지 못했어요",
-        "body": "잠시 뒤에 다시 해주세요.",
+        "body": "잠시 뒤에 다시 해 주세요.",
         "botId": ""
       },
       {
         "ok": false,
         "code": "BOT_LIMIT_REACHED",
         "title": "처리하지 못했어요",
-        "body": "잠시 뒤에 다시 해주세요.",
+        "body": "잠시 뒤에 다시 해 주세요.",
         "botId": ""
       },
       {
@@ -1657,13 +1657,13 @@
         "ok": false,
         "code": "NETWORK_ERROR",
         "title": "처리하지 못했어요",
-        "body": "잠시 뒤에 다시 해주세요."
+        "body": "잠시 뒤에 다시 해 주세요."
       },
       {
         "ok": false,
         "code": "NETWORK_ERROR",
         "title": "처리하지 못했어요",
-        "body": "잠시 뒤에 다시 해주세요.",
+        "body": "잠시 뒤에 다시 해 주세요.",
         "botId": ""
       }
     ],
@@ -2080,7 +2080,7 @@
               {
                 "id": "allowed",
                 "label": "허용한 사이트",
-                "value": "1개"
+                "value": "1곳"
               }
             ]
           },
