@@ -401,3 +401,17 @@ test "at the largest text size the search field and cancel stay inside the bar"
   expect layout "materials-search-bar" left >= layout "root" left
   expect layout "materials-search-bar" right <= layout "root" right
   expect layout "materials-search-bar" bottom <= layout "root" bottom
+
+test "at the largest text size the material filter stays one line below the title"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect layout "tab-all" top >= layout "title-materials" bottom
+  expect layout "tab-bookmark" height <= 44
+  expect layout "tab-all" height == layout "tab-bookmark" height within 0.5
+  expect layout "title-materials" width <= 90

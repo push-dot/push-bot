@@ -285,7 +285,7 @@ component ChatHome
                 button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 12px 14px" testId="bot-hero"
                   Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
                   row align-items="center" gap=6 margin-top=10
-                    text "Push Bot" font-size=17 line-height="24px" font-weight=700
+                    text "Push Bot" font-size="1.0625rem" line-height="1.5rem" font-weight=700 testId="bot-hero-name"
                     if data.push.unreadDot
                       column width=8 height=8 border-radius=4 background-color="push.ac" aria-hidden=true testId="bot-hero-dot"
             for r, i in data.companies key=r.id

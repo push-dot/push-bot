@@ -179,7 +179,7 @@ component MaterialsHome
           for t in ["all", "doc", "bookmark", "link"] key=t
             button role="radio" aria-checked=(tab == t) press=pickTab(t) testId=`tab-${t}` flex=1 padding="8px 0" class=radiusPill
               background-color=(tab == t ? "push.paper" : "transparent")
-              text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel color=(tab == t ? "push.t1" : "push.t3") text-align="center"
+              text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == t ? "push.t1" : "push.t3") text-align="center"
         MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
       SearchDock(value=text, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder="자료 이름, 회사, 주소로 검색", label="자료 검색", testId="materials-search", clear=clearSearch, cancel=closeSearch)
       if toast != ""
