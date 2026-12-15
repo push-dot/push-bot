@@ -1,7 +1,7 @@
 use super::bot::{to_bot, Bot};
 use crate::features::bots::constants::{
-    ALLOWED_ROW, ALLOWED_TAIL, ALWAYS, COLOR_ROW, COMPANIES_ROW, COUNT, DAY, DEADLINE_TAIL, DELETE_ROW, FIT_LABEL, MATERIALS_LABEL, MONTH, NOTIFY_LABEL,
-    POSTING_LABEL, SITE_COMPANY, SITE_POSTING,
+    ALLOWED_COUNT, ALLOWED_ROW, ALLOWED_TAIL, ALWAYS, COLOR_ROW, COMPANIES_ROW, COUNT, DAY, DEADLINE_TAIL, DELETE_ROW, FIT_LABEL, MATERIALS_LABEL, MONTH,
+    NOTIFY_LABEL, POSTING_LABEL, SITE_COMPANY, SITE_POSTING,
 };
 use crate::shared::api::contract::{BotDetail, BotKind};
 use crate::shared::utils::time::{Local, Zone};
@@ -139,7 +139,7 @@ pub fn profile_groups(i: &ProfileGroupsInput) -> Vec<Vec<ProfileRow>> {
         docs.push(row(ProfileRowId::Materials, MATERIALS_LABEL, count_value(count)));
     }
     if i.allowed_count != 0.0 {
-        docs.push(row(ProfileRowId::Allowed, ALLOWED_ROW, count_value(i.allowed_count)));
+        docs.push(row(ProfileRowId::Allowed, ALLOWED_ROW, format!("{}{ALLOWED_COUNT}", i.allowed_count)));
     }
     if i.kind == BotKind::Push && i.company_count != 0.0 {
         docs.push(row(ProfileRowId::Companies, COMPANIES_ROW, count_value(i.company_count)));

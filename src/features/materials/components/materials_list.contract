@@ -56,7 +56,7 @@ component MaterialsList
       if fault
         column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId="materials-error"
           text "자료를 불러오지 못했어요" class=h3 text-align="center"
-          text "인터넷 연결을 확인하고 다시 시도해주세요." class=b2 color="push.t3" text-align="center"
+          text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
           button press=retry pointerdown=keepFocus testId="materials-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
             text "다시 시도" class=c1 font-weight=700
       else if loading

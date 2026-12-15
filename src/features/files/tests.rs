@@ -114,7 +114,7 @@ fn a_refused_download_keeps_its_server_code_and_an_unfinished_document_has_nothi
     let saved = save(&mut empty, "document", "d1", "a", false);
     assert_eq!(
         (saved.ok, saved.error_body.as_str()),
-        (false, "파일을 공유하지 못했어요. 잠시 뒤에 다시 해주세요.")
+        (false, "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요.")
     );
     assert_eq!(seen.borrow().len(), 1);
 }
@@ -125,7 +125,7 @@ fn an_artifact_outside_the_api_is_refused_with_the_open_failed_words_and_nothing
     let saved = save(&mut w, "artifact", "https://cdn.example/a.pdf", "a.pdf", false);
     assert_eq!(
         (saved.ok, saved.error_title.as_str(), saved.error_body.as_str()),
-        (false, "파일을 열지 못했어요", "잠시 뒤에 다시 해주세요.")
+        (false, "파일을 열지 못했어요", "잠시 뒤에 다시 해 주세요.")
     );
     assert!(seen.borrow().is_empty());
 }

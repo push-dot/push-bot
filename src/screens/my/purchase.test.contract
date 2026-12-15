@@ -38,7 +38,7 @@ test "a purchase tied to another account says so and the plan stays"
   tap "plan-PRO"
   clock data
   clock settle
-  expect text "plan-PRO-alert-text" == "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해주세요."
+  expect text "plan-PRO-alert-text" == "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해 주세요."
   tap "plan-PRO-alert-close"
   clock settle
   expect text "plan-badge-FREE" == "지금 쓰는 중"
@@ -51,7 +51,7 @@ test "payments closed by push-be at verify say so"
   tap "plan-upgrade"
   clock data
   clock settle
-  expect text "plan-upgrade-alert-text" == "지금은 결제할 수 없어요. 잠시 뒤에 다시 해주세요."
+  expect text "plan-upgrade-alert-text" == "지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요."
 
 test "any other refusal is the plain failure"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
@@ -61,7 +61,7 @@ test "any other refusal is the plain failure"
   tap "plan-upgrade"
   clock data
   clock settle
-  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해주세요."
+  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
 
 test "ALREADY_SUBSCRIBED for a plan push-be did not apply keeps the purchase and says it failed"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0}}
@@ -71,7 +71,7 @@ test "ALREADY_SUBSCRIBED for a plan push-be did not apply keeps the purchase and
   tap "plan-upgrade"
   clock data
   clock settle
-  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해주세요."
+  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
   expect text "plan-badge-FREE" == "지금 쓰는 중"
 
 test "ALREADY_SUBSCRIBED for the plan billing already holds from push-bot is finished quietly"
@@ -94,7 +94,7 @@ test "a 502 while push-be asks Stripe keeps the purchase and says it failed (pus
   tap "plan-upgrade"
   clock data
   clock settle
-  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해주세요."
+  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
 
 test "a purchase recovery that fails leaves the tabs working"
   fail source meRecover
@@ -111,13 +111,13 @@ test "closed payments keep the buttons, and a press says so without buying (fo-m
   expect enabled "plan-upgrade"
   tap "plan-upgrade"
   clock settle
-  expect text "plan-upgrade-alert-text" == "지금은 결제할 수 없어요. 잠시 뒤에 다시 해주세요."
+  expect text "plan-upgrade-alert-text" == "지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요."
   expect sent meFakeBuy times == 0
   tap "plan-upgrade-alert-close"
   clock settle
   tap "plan-credits"
   clock settle
-  expect text "plan-credits-alert-text" == "지금은 결제할 수 없어요. 잠시 뒤에 다시 해주세요."
+  expect text "plan-credits-alert-text" == "지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요."
   expect sent meFakeBuy times == 0
 
 test "a plan from the Push app's App Store subscription shows where to change it instead of buy buttons"
@@ -217,7 +217,7 @@ test "구매 복원 verifies the plan the store holds again"
   clock data
   clock settle
   expect sent meSettle.0 == true
-  expect text "plan-restore-alert-text" == "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해주세요."
+  expect text "plan-restore-alert-text" == "다른 계정에 연결된 구독이에요. 구독한 Apple 계정으로 로그인해 주세요."
 
 test "a FREE plan with a stale Push app store row still offers the plans"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "source": "APP_STORE", "sourceBundleId": "app.push.mobile"}}
@@ -250,7 +250,7 @@ test "an App Store buy whose account cannot be read opens no sheet and says it f
   clock data
   clock settle
   expect sent purchase times == 0
-  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해주세요."
+  expect text "plan-upgrade-alert-text" == "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
 
 test "the plan page shows the StoreKit price for one month, how it renews and is cancelled, the limits on withdrawal, the links and restore"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}

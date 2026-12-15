@@ -66,7 +66,7 @@ component PurchaseRecovery
   view
     column display="none" testId="purchase-recovery"
 
-fn storeFailText(code: string): string = (code == "AbortError" or code == "") ? "" : "결제하지 못했어요. 잠시 후 다시 시도해주세요."
+fn storeFailText(code: string): string = (code == "AbortError" or code == "") ? "" : "결제하지 못했어요. 잠시 후 다시 시도해 주세요."
 
 component MyCheckout
   props
@@ -96,9 +96,9 @@ component MyCheckout
   action press
     if not busy and not disabled
       if not open and itemId != ""
-        tell("지금은 결제할 수 없어요. 잠시 뒤에 다시 해주세요.")
+        tell("지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.")
       else if failed(store)
-        tell("결제하지 못했어요. 잠시 후 다시 시도해주세요.")
+        tell("결제하지 못했어요. 잠시 후 다시 시도해 주세요.")
       else
         tries = tries + 1
         if itemId == "" and web
@@ -113,7 +113,7 @@ component MyCheckout
     match account
       case some(a)
         if a.id == ""
-          tell("결제하지 못했어요. 잠시 후 다시 시도해주세요.")
+          tell("결제하지 못했어요. 잠시 후 다시 시도해 주세요.")
         else
           send bought = purchase(itemId=itemId, accountToken=a.id)
       case none

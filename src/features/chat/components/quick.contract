@@ -257,4 +257,4 @@ component QuickStartSheet
               if q.custom != ""
                 textarea value=custom input=editCustom placeholder=q.custom aria-label=q.custom rows=2 autofocus=true testId="qs-custom" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" min-height=(all ? 52 : 54)
         if failedStart or failed(started)
-          text "시작하지 못했어요. 잠시 뒤에 다시 해주세요." class=c1 color="push.red" role="alert" testId="qs-error"
+          text "시작하지 못했어요. 잠시 뒤에 다시 해 주세요." class=c1 color="push.red" role="alert" testId="qs-error"

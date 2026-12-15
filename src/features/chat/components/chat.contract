@@ -193,7 +193,7 @@ component ChatScreen
   derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""
   derive statusText = stopping ? "중지하는 중" : view.status
   derive clearFailed = match failure(cleared) { case some(f) => not pending(cleared), case none => false }
-  derive actionError = clearFailed or deleteFailed or quickFailed ? "잠시 뒤에 다시 해주세요." : shareError != "" ? shareError : stopError
+  derive actionError = clearFailed or deleteFailed or quickFailed ? "잠시 뒤에 다시 해 주세요." : shareError != "" ? shareError : stopError
   state deleteFailed = false
   state away = false
   state quickFailed = false
@@ -315,7 +315,7 @@ component ChatScreen
         if c.ok
           open(path("material", "document", c.documentId))
         else
-          alert("지원용 프로필을 만들지 못했어요", "잠시 뒤에 다시 해주세요.")
+          alert("지원용 프로필을 만들지 못했어요", "잠시 뒤에 다시 해 주세요.")
       case none
         alertTitle = alertTitle
   action afterChangeOpen

@@ -216,7 +216,7 @@ test "a create that fails after agreeing closes the sheet and shows the retry al
   clock data
   clock settle
   expect tree missing "consent-sheet"
-  expect text "create-error-text" == "잠시 후 다시 시도해주세요."
+  expect text "create-error-text" == "잠시 후 다시 시도해 주세요."
 
 test "a create that hits the Bot limit after agreeing closes the sheet and shows the limit screen"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -286,7 +286,7 @@ test "any other create failure is an alert with 닫기 and 다시 시도, which 
   tap "new-create"
   clock data
   clock settle
-  expect text "create-error-text" == "잠시 후 다시 시도해주세요."
+  expect text "create-error-text" == "잠시 후 다시 시도해 주세요."
   tap "create-error-retry"
   clock data
   expect sent createBot times == 2
