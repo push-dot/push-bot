@@ -9,7 +9,7 @@ use crate::features::auth::{access_token, Ask, Landed};
 use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::expo;
-use crate::shared::infra::http::{Exchange, Method, Options, Step};
+use crate::shared::infra::http::{checked, Exchange, Method, Options, Step};
 use crate::shared::infra::mock;
 
 #[allow(clippy::large_enum_variant)]
@@ -25,6 +25,10 @@ pub enum Want {
 }
 
 type Fetched = Result<Response, ApiFailure>;
+
+fn mock_reply(method: Method, path: &str, query: &[(String, String)], now: f64) -> Fetched {
+    checked(mock::response(method.as_str(), path, query, now))
+}
 
 enum Slot {
     Out(Exchange),
@@ -153,8 +157,7 @@ impl Task {
         match need {
             Need::Api(method, path, options) => {
                 if mock::enabled() {
-                    let response = mock::response(method.as_str(), &path, &options.query, now);
-                    return self.resume(app, store, now, Got::Api(Ok(response)));
+                    return self.resume(app, store, now, Got::Api(mock_reply(method, &path, &options.query, now)));
                 }
                 let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
                 let request = exchange.send(&app.auth.base, access_token(store).as_deref());
@@ -169,9 +172,9 @@ impl Task {
                 self.next_in_serial(app, store, now)
             }
             Need::All(calls) if mock::enabled() => {
-                let results: Vec<Result<exact_runner::Response, ApiFailure>> = calls
+                let results: Vec<Result<Response, ApiFailure>> = calls
                     .into_iter()
-                    .map(|(method, path, options)| Ok(mock::response(method.as_str(), &path, &options.query, now)))
+                    .map(|(method, path, options)| mock_reply(method, &path, &options.query, now))
                     .collect();
                 self.resume(app, store, now, Got::All(results))
             }
@@ -447,5 +450,18 @@ impl Task {
             Wait::Hold(_, until) => Some(*until),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mock_replies_are_checked_like_network_responses() {
+        let query = [("query".to_string(), "__github_not_connected".to_string())];
+        let failure = mock_reply(Method::Get, "code/sessions/s1/files", &query, 0.0).unwrap_err();
+        assert_eq!((failure.code.as_str(), failure.status), ("GITHUB_NOT_CONNECTED", 409));
+        assert_eq!(mock_reply(Method::Get, "code/sessions", &[], 0.0).unwrap().status, 200);
     }
 }
