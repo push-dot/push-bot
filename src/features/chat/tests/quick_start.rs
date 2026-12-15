@@ -227,6 +227,59 @@ fn groups() -> Vec<MentionGroup> {
 }
 
 #[test]
+#[test]
+fn marks_take_whole_graphemes_and_fall_back_to_an_icon() {
+    let sources = QsSources {
+        bookmarks: Some(vec![posting("p1", "👩‍💻 토스"), posting("p2", "🦊 당근")]),
+        offers: Some(vec![QsOffer {
+            id: "o1".into(),
+            status: "SENT".into(),
+            message: "안녕하세요".into(),
+            created_at: "2026-12-03T00:00:00Z".into(),
+            sender_name: "👩‍💻".into(),
+            posting: None,
+        }]),
+        ..QsSources::default()
+    };
+    let fit = items_of("fit", &sources, &now());
+    assert_eq!(
+        fit.items.iter().map(|i| (i.mark.as_str(), i.mark_icon.as_str())).collect::<Vec<_>>(),
+        [("", "building"), ("🦊", "")]
+    );
+    let reply = items_of("reply", &sources, &now());
+    assert_eq!(
+        reply.items.iter().map(|i| (i.mark.as_str(), i.mark_icon.as_str())).collect::<Vec<_>>(),
+        [("", "person")]
+    );
+}
+
+#[test]
+fn mention_marks_take_whole_graphemes_and_fall_back_to_a_company_icon() {
+    let groups = mention_groups(
+        &MentionSources {
+            postings: vec![
+                MentionPosting {
+                    id: "p1".into(),
+                    company: "👩‍💻 토스".into(),
+                    title: "백엔드".into(),
+                    location: "서울".into(),
+                },
+                MentionPosting {
+                    id: "p2".into(),
+                    company: "🦊 당근".into(),
+                    title: "디자이너".into(),
+                    location: "서울".into(),
+                },
+            ],
+            ..MentionSources::default()
+        },
+        KST.parse("2026-12-03T12:00:00Z").unwrap().ms,
+        KST,
+    );
+    assert_eq!(groups[0].items.iter().map(|m| m.mark.as_str()).collect::<Vec<_>>(), ["", "🦊"]);
+}
+
+#[test]
 fn three_groups_in_fo_mobile_order_with_their_sub_lines_and_a_pick_stages_the_matching_attachment_kind() {
     let groups = groups();
     assert_eq!(

@@ -4,7 +4,7 @@ use crate::features::my::constants::{
 };
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::constants::MINUTE_MS;
-use crate::shared::utils::number::{js_round, js_text};
+use crate::shared::utils::number::{js_round, js_text, with_commas};
 use crate::shared::utils::text::is_js_space;
 use crate::shared::utils::time::{month_day, Zone};
 
@@ -68,21 +68,6 @@ pub fn ok_reply() -> Reply {
 
 fn to_credits(micro: f64) -> f64 {
     js_round(micro / MICRO_CREDITS_PER_CREDIT)
-}
-
-fn with_commas(n: i64) -> String {
-    let digits = n.abs().to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 1);
-    if n < 0 {
-        out.push('-');
-    }
-    for (i, ch) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out
 }
 
 pub fn credits_text(micro: f64) -> String {

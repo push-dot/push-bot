@@ -14,7 +14,10 @@ component ProfileCard
   view
     link href=href testId=testId aria-label=name display="flex" flex-direction="row" align-items="center" gap=12 margin="0 20px" padding=16 min-height=76 background-color="push.bg2" class=radiusCard
       column width="2.75rem" height="2.75rem" border-radius=22 background-color="push.t1" align-items="center" justify-content="center" display="flex"
-        text initial color="push.bg" font-size="0.875rem" font-weight=700
+        if initial != ""
+          text initial color="push.bg" font-size="0.875rem" font-weight=700
+        else
+          image "symbol:person" font-size=18 color="push.bg" aria-hidden=true
       column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
         text name class=b1 font-weight=700 testId=nameId
         if role != ""

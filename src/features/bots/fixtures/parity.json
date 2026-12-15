@@ -183,6 +183,7 @@
           }
         ],
         "companyNames": ["토스", "당근"],
+        "companyCount": "2",
         "existing": [
           {
             "postingId": "p1",
@@ -261,6 +262,7 @@
         "limitBody": "",
         "limitRows": [],
         "companyNames": [],
+        "companyCount": "0",
         "existing": []
       }
     ],

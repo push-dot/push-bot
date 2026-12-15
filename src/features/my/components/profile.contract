@@ -64,7 +64,10 @@ component MyProfileScreen
       else
         column align-items="center" gap=8 padding="8px 20px" display="flex" flex-direction="column"
           column width="4.75rem" height="4.75rem" border-radius=38 background-color="push.acSoft" align-items="center" justify-content="center" display="flex"
-            text profile.initial color="push.acText" font-size="1.875rem" font-weight=700
+            if profile.initial != ""
+              text profile.initial color="push.acText" font-size="1.875rem" font-weight=700
+            else
+              image "symbol:person" font-size=30 color="push.acText" aria-hidden=true
           text profile.name class=h2 testId="profile-name"
           if profile.headline != ""
             text profile.headline color="push.t2" class=b2 testId="profile-headline"

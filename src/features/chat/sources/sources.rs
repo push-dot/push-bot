@@ -122,6 +122,7 @@ fn qs_item(i: &QsItem) -> shapes::QsItem {
         badge: i.badge.clone(),
         solid: i.solid,
         mark: i.mark.clone(),
+        mark_icon: i.mark_icon.clone(),
         color: i.color.clone(),
         seg: i.seg as f64,
         selected: i.selected,

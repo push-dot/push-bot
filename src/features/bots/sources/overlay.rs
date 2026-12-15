@@ -3,6 +3,7 @@ use exact_runner::{Overlaid, Value, Write};
 use crate::features::bots::palette_of;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::BotColor;
+use crate::shared::utils::number::with_commas;
 
 enum Edit {
     Patch { id: String, muted: Option<bool>, color: Option<BotColor> },
@@ -74,6 +75,7 @@ fn edit_home(mut home: shapes::BotsData, edits: &[Edit]) -> shapes::BotsData {
                 }
                 names
             });
+            home.company_count = with_commas(home.company_names.len() as i64);
             home.existing.retain(|e| e.bot_id != *id);
         } else {
             home.companies = home.companies.iter().map(|r| edit_row(r, edit)).collect();
@@ -165,6 +167,7 @@ mod tests {
                 row("b2"),
             ],
             company_names: vec!["Bot b1".into(), "Bot b2".into()],
+            company_count: "2".into(),
             existing: vec![
                 shapes::ExistingBot {
                     posting_id: "p1".into(),

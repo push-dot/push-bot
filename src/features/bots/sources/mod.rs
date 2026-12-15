@@ -30,6 +30,7 @@ use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, Erro
 use crate::shared::infra::constants::NOTICE_SECRET;
 use crate::shared::infra::secret::kept;
 use crate::shared::utils::links::posting_links;
+use crate::shared::utils::number::with_commas;
 use crate::shared::utils::text::{js_trim, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
@@ -189,6 +190,7 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
                 })
             })
             .collect(),
+        company_count: with_commas(company_names(&all).len() as i64),
     }
     .to_value())
 }
@@ -197,6 +199,7 @@ fn bots_failed(failed: bool) -> Value {
     shapes::BotsData {
         failed,
         push: empty_row(),
+        company_count: "0".into(),
         ..Default::default()
     }
     .to_value()

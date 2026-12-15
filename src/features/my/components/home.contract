@@ -84,7 +84,10 @@ component MyHomeLive
               if home.name != ""
                 link href=path("account") display="flex" align-items="center" gap=12 min-height=76 aria-label=`${home.name}, 전화번호로 로그인` testId="my-account"
                   column width="2.75rem" height="2.75rem" border-radius=22 background-color="push.t1" align-items="center" justify-content="center" display="flex"
-                    text home.initial color="push.bg" font-size="0.875rem" font-weight=700 testId="my-initial"
+                    if home.initial != ""
+                      text home.initial color="push.bg" font-size="0.875rem" font-weight=700 testId="my-initial"
+                    else
+                      image "symbol:person" font-size=18 color="push.bg" aria-hidden=true testId="my-initial-icon"
                   column flex=1 display="flex" flex-direction="column"
                     text home.name class=b1 font-weight=700 testId="my-account-name"
                     text "전화번호로 로그인" color="push.t3" class=c1 testId="my-account-login"

@@ -3740,6 +3740,7 @@ dependencies = [
  "indexmap",
  "serde_json",
  "unicode-normalization",
+ "unicode-segmentation",
  "url",
 ]
 

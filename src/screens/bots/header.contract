@@ -20,4 +20,4 @@ component CompaniesHeader
   resource data = bots() as shape BotsData else empty()
   view
     header display="flex" align-items="center" gap=8
-      text `회사 ${data.companyNames.length}개` role="heading" aria-level=2 class=h3 flex=1 testId="companies-title"
+      text `회사 ${data.companyCount == "" ? "0" : data.companyCount}개` role="heading" aria-level=2 class=h3 flex=1 testId="companies-title"
