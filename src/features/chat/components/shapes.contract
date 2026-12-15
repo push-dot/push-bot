@@ -129,6 +129,7 @@ shape QsItem
   badge: string
   solid: bool
   mark: string
+  markIcon: string
   color: string
   seg: number
   selected: bool

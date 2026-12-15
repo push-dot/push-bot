@@ -156,7 +156,7 @@ component PushBot
   derive findHitId = match findHitIds.at(findHit) { case some(id) => id, case none => "" }
   derive findOrdinal = findHitIds.filter(id => id == findHitId).length - 1 - findHitIds.slice(0, findHit).filter(id => id == findHitId).length
   derive findWant = match findMatches.items.at(findHit) { case some(m) => m.messageId, case none => "" }
-  derive findLabel = findHitIds.length == 0 ? "" : `${findHit + 1}/${findHitIds.length}`
+  derive findLabel = findHitIds.length == 0 ? "0/0" : `${findHit + 1}/${findHitIds.length}`
   action setFinding(v: bool)
     findChat = v
     findQuery = ""

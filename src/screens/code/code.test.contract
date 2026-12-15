@@ -127,6 +127,13 @@ test "the Code home lists sessions and opens one"
   expect tree has "composer"
   expect tree has "code-session-back"
 
+test "an unknown Code session status says it is unknown"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "staging_check"}]}
+  tap "tab-code"
+  clock data
+  expect text "code-session-row-s1-status" == "알 수 없음"
+
 test "a new session streams tokens into the live reply"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}

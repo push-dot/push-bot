@@ -1,4 +1,24 @@
+use unicode_segmentation::UnicodeSegmentation;
+
 use super::constants::{WORD_JOINER, ZERO_WIDTH_JOINER};
+
+pub fn first_grapheme(text: &str) -> &str {
+    text.graphemes(true).next().unwrap_or_default()
+}
+
+pub fn last_graphemes(text: &str, count: usize) -> String {
+    let graphemes: Vec<&str> = text.graphemes(true).collect();
+    graphemes[graphemes.len().saturating_sub(count)..].concat()
+}
+
+pub fn initial_of(text: &str) -> String {
+    let first = first_grapheme(text);
+    if first.contains(ZERO_WIDTH_JOINER) {
+        String::new()
+    } else {
+        first.into()
+    }
+}
 
 const fn is_hangul(c: char) -> bool {
     matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}')
@@ -101,6 +121,24 @@ mod tests {
 
     fn joined(parts: &[&str]) -> String {
         parts.join(&WORD_JOINER.to_string())
+    }
+
+    #[test]
+    fn initials_take_whole_grapheme_clusters() {
+        assert_eq!(first_grapheme("🦊 Fox"), "🦊");
+        assert_eq!(first_grapheme("👩‍💻 Priya"), "👩‍💻");
+        assert_eq!(first_grapheme("가́나"), "가́");
+        assert_eq!(first_grapheme(""), "");
+        assert_eq!(last_graphemes("김철수", 2), "철수");
+        assert_eq!(last_graphemes("🦊", 2), "🦊");
+    }
+
+    #[test]
+    fn an_initial_falls_back_when_it_is_empty_or_a_zwj_emoji() {
+        assert_eq!(initial_of("🦊 Fox"), "🦊");
+        assert_eq!(initial_of(""), "");
+        assert_eq!(initial_of("👩‍💻 Priya"), "");
+        assert_eq!(initial_of("김푸시"), "김");
     }
 
     #[test]

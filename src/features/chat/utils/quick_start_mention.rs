@@ -4,7 +4,7 @@ use crate::shared::api::contract::LinkKind;
 use crate::shared::utils::hangul::search_hangul;
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::number::js_round;
-use crate::shared::utils::text::is_js_space;
+use crate::shared::utils::text::{initial_of, is_js_space};
 use crate::shared::utils::time::Zone;
 
 pub const MENTION_POSTINGS: &str = "북마크 공고";
@@ -108,7 +108,7 @@ pub fn mention_groups(src: &MentionSources, now: f64, zone: Zone) -> Vec<Mention
         .postings
         .iter()
         .map(|p| MentionItem {
-            mark: p.company.chars().next().map(String::from).unwrap_or_default(),
+            mark: initial_of(&p.company),
             color: brand_color(&p.company).into(),
             ..mention(&p.id, MentionKind::Posting, p.title.clone(), format!("{} · {}", p.company, p.location))
         })

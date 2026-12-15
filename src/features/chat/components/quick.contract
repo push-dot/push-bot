@@ -38,9 +38,12 @@ component QsRow
     press: action
   view
     button press=press role=(layout == "reply" ? "button" : layout == "status" ? "checkbox" : "radio") aria-checked=on testId=`qs-item-${item.id}` display="flex" flex-direction="row" align-items=(item.body != "" ? "flex-start" : "center") gap=12 min-height=(layout == "status" ? 56 : 58) padding=(item.body != "" ? "12px 0" : "0") box-sizing="border-box" text-align="left"
-      if item.mark != ""
+      if item.mark != "" or item.markIcon != ""
         column width=(layout == "status" ? 40 : 44) height=(layout == "status" ? 40 : 44) flex-shrink=0 border-radius=(layout == "reply" or layout == "pick" and item.over == "" ? 22 : 8) align-items="center" justify-content="center" background-color=item.color
-          text item.mark class=b1 font-weight=800 color="push.onFill"
+          if item.mark != ""
+            text item.mark class=b1 font-weight=800 color="push.onFill"
+          else
+            image (item.markIcon == "person" ? "symbol:person" : "symbol:sf/building.2") font-size=20 color="push.onFill" aria-hidden=true
       column flex=1 min-width=0 gap=(item.body != "" ? 4 : 0)
         if item.over != ""
           text item.over class=c1 font-weight=600 color="push.t3"

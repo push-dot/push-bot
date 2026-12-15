@@ -34,6 +34,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{list, opt_text, text as json_text};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
+use crate::shared::utils::text::initial_of;
 
 pub const SOURCES: [&str; 23] = [
     "meHome",
@@ -75,10 +76,6 @@ fn text(args: &[Value], at: usize) -> String {
 
 fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
-}
-
-fn initial_of(name: &str) -> String {
-    name.chars().next().map(String::from).unwrap_or_default()
 }
 
 pub(super) fn ok() -> Value {

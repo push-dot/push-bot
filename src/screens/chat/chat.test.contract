@@ -299,6 +299,22 @@ test "find in chat counts the matches it got and steps through them"
   expect tree missing "find-bar"
   expect tree has "chat-more"
 
+test "find with no matches disables stepping and shows 0/0"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-02T00:00:00Z", "user": {"messageId": "m1", "text": "마감 알려 줘", "attachments": []}, "answer": null, "events": [], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript/matches" with 200 {"data": {"total": 0, "items": []}}
+  at "/bots/b1"
+  clock data
+  tap "chat-more"
+  clock settle
+  tap "menu-find"
+  clock settle
+  type "find-input" "없는말"
+  clock data
+  clock settle
+  expect text "find-label" == "0/0"
+  expect disabled "find-older"
+  expect disabled "find-newer"
+
 test "the chat header still swaps for find with reduced motion"
   prefer prefers-reduced-motion reduce
   at "/bots/b1"
