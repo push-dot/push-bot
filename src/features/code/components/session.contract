@@ -1,5 +1,8 @@
 use b1, c1 from "../../../theme/tokens.contract"
 use Block, BotBlockView from "../../chat/index.contract"
+use CodeComposer from "./composer.contract"
+use currentModel, modelId from "./model_picker.contract"
+use MentionAt, MentionView from "../../chat/index.contract"
 
 shape CodeLine
   id: string
@@ -23,6 +26,8 @@ shape CodeSessionView
   link: string
   delayMs: number
   planGate: bool
+  modelRejected: bool
+  model: string
 
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 
@@ -31,6 +36,12 @@ component CodeSession
     sessionId: string
     swap: action
     openPlan: action
+    openModel: action
+    plan: string
+    pickedModel: string
+    sessionModel: string
+    pickModel: action
+    rememberModel: action
   state draft = ""
   state step = 0
   state waitedFor = -1
@@ -42,6 +53,13 @@ component CodeSession
   mutation stopped as shape CodeSessionView then afterStop
   derive view = newer(newer(thread, sent), stopped)
   derive canSend = draft.trim() != "" and view.loaded and not view.running and not pending(sent)
+  derive model = currentModel(plan, pickedModel, sessionModel)
+  resource mentionAt = chatMentionAt(draft) as shape MentionAt else empty()
+  resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty()
+  task modelRejected when view.modelRejected key=view.modelRejected
+    after(1, useDefaultModel)
+  task sessionModel when view.model != "" key=view.model
+    after(1, rememberSessionModel)
   task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
     after(1, resume)
   task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
@@ -70,6 +88,16 @@ component CodeSession
     swap(path("session", view.id))
   action edit(value: string)
     draft = value
+  action startMention
+    draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
+    focus("composer")
+  action pickFile(path: string)
+    draft = `${draft.slice(0, draft.length - mentionAt.query.length)}${path} `
+    focus("composer")
+  action useDefaultModel
+    pickModel(sessionId, "")
+  action rememberSessionModel
+    rememberModel(sessionId, view.model)
   action moved(x: number, y: number, e: ScrollEvent)
     away = e.scrollHeight - e.scrollTop - e.clientHeight > 1
   action toEnd
@@ -77,7 +105,7 @@ component CodeSession
   action send
     if canSend
       away = false
-      send sent = codeSend(sessionId, draft.trim())
+      send sent = codeSend(sessionId, draft.trim(), modelId(model))
       draft = ""
   action afterSend
     match sent
@@ -127,11 +155,5 @@ component CodeSession
               text view.note class=c1 color="push.t3" testId="code-status"
             if view.error != ""
               text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
-        row display="flex" align-items="flex-end" gap=8 padding="8px 12px 12px" flex-shrink=0
-          textarea id="composer" value=draft input=edit placeholder="메시지를 입력해 주세요" aria-label="메시지" rows=1 disabled=view.running flex=1 min-width=0 max-height=120 padding="12px 14px" border-radius=20 border="none" background-color="push.fill" color="push.t1" font-size="1rem" line-height="1.5rem" testId="composer"
-          if view.running
-            button press=stop disabled=pending(stopped) appearance="none" min-height=44 padding="0 14px" border-radius=22 background-color="push.fill" testId="composer-stop" aria-label="중지"
-              text "중지" class=c1 font-weight=700 color="push.t1"
-          else
-            button press=send disabled=not canSend appearance="none" min-height=44 padding="0 14px" border-radius=22 background-color="push.ac" opacity=(canSend ? 1 : 0.45) testId="composer-send" aria-label="보내기"
-              text "보내기" class=c1 font-weight=700 color="push.onFill"
+        column padding="8px 12px 12px" flex-shrink=0
+          CodeComposer(draft=draft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile)

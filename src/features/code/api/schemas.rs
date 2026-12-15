@@ -38,6 +38,7 @@ pub struct SessionWire {
     pub id: String,
     pub title: String,
     pub status: String,
+    pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,11 +64,30 @@ pub fn session(v: &Json) -> Option<SessionWire> {
         id,
         title: text(v, "title"),
         status: text(v, "status"),
+        model: v.get("model").and_then(Json::as_str).map(str::to_string),
     })
 }
 
 pub fn sessions(body: &Json) -> Vec<SessionWire> {
     body.as_array().map(|items| items.iter().filter_map(session).collect()).unwrap_or_default()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileWire {
+    pub path: String,
+    pub kind: String,
+}
+
+pub fn file(v: &Json) -> Option<FileWire> {
+    let path = text(v, "path");
+    if path.is_empty() {
+        return None;
+    }
+    Some(FileWire { path, kind: text(v, "kind") })
+}
+
+pub fn files(body: &Json) -> Vec<FileWire> {
+    body.as_array().map(|items| items.iter().filter_map(file).collect()).unwrap_or_default()
 }
 
 pub fn message(v: &Json) -> Option<MessageWire> {

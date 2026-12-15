@@ -261,6 +261,9 @@ component ChatScreen
         away = false
   action edit(v: string)
     draft = v
+    if v == "" or (box and v.length < wrapLength)
+      box = false
+      wrapLength = 0
   action grow(w: number, h: number)
     let lines = max(1, round(h / 24))
     if draft == ""

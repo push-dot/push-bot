@@ -1,21 +1,35 @@
-use CodeHome, CodeSession, CodePlugins from "../../features/code/index.contract"
+use CodeHome, CodeSession, CodePlugins, CodeModelPicker from "../../features/code/index.contract"
 
-fn ownsCode(route: string): bool = ["code", "codePlugins", "session"].includes(route)
-fn isCodeSheet(route: string): bool = route == "codePlugins"
+fn ownsCode(route: string): bool = ["code", "codePlugins", "session", "codeModel"].includes(route)
+fn isCodeSheet(route: string): bool = ["codePlugins", "codeModel"].includes(route)
+fn codeDetent(route: string): string = route == "codeModel" ? "fit-content" : ""
 
 component CodeScreens
   props
     route: string
     sessionId: string
     plan: string
+    model: string
+    sessionModel: string
+    pickModel: action
+    rememberModel: action
     open: action
+    follow: action
     openPlanScreen: action
     swap: action
+    back: action
+  action openModel
+    follow(path("codeModel", sessionId))
+  action chooseModel(name: string)
+    pickModel(sessionId, name)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
-      if route == "session"
-        CodeSession(sessionId=sessionId, swap=swap, openPlan=openPlanScreen)
+      if route == "session" or route == "codeModel"
+        CodeSession(sessionId=sessionId, swap=swap, openPlan=openPlanScreen, openModel=openModel, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel)
       else if route == "codePlugins"
         CodePlugins()
       else
         CodeHome(plan=plan, open=open)
+      if route == "codeModel"
+        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1
+          CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)

@@ -1,0 +1,49 @@
+use b1, b2, c1 from "../../../theme/tokens.contract"
+use MentionGroup from "../../chat/index.contract"
+
+component CodeComposer
+  props
+    draft: string
+    running: bool
+    canSend: bool
+    model: string
+    mentionOpen: bool
+    mentionEmpty: string
+    mentionGroups: MentionGroup[]
+    edit: action
+    send: action
+    stop: action
+    startMention: action
+    openModel: action
+    pickFile: action
+  view
+    column gap=8
+      if mentionOpen
+        column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" testId="code-mention-list"
+          scroll padding=8
+            if mentionEmpty != ""
+              text mentionEmpty class=b2 color="push.t3" padding=10 testId="code-mention-empty"
+            for g in mentionGroups key=g.title
+              if g.items.length > 0
+                text g.title class=c1 font-weight=700 color="push.t3" padding="9px 10px 5px" testId="code-mention-file-title"
+                for m in g.items key=m.id
+                  button press=pickFile(m.id) aria-label=`${g.title}, ${m.title}` testId=`code-file-${m.id}` display="flex" flex-direction="row" align-items="center" gap=12 padding=10 border-radius=12 text-align="left" background-color="transparent"
+                    text m.title class=b1 color="push.t1" flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+      row flex-wrap="wrap" align-items="stretch" min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
+        textarea id="composer" order=0 value=draft input=edit disabled=running rows=1 field-sizing="content" max-height=120 placeholder="메시지를 입력해 주세요" aria-label="메시지" border="none" outline="none" background-color="transparent" flex-grow=0 flex-basis="100%" min-width=0 padding="8px 8px 0" font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
+        button press=startMention order=1 aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
+          column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
+            image "symbol:at" font-size=20 color="push.t1"
+        column flex=1 order=2
+        button press=openModel order=3 aria-label="모델" testId="composer-model" height=44 display="flex" align-items="center" justify-content="center"
+          column height=36 padding="0 12px" border-radius=18 flex-direction="row" align-items="center" justify-content="center" gap=4 backgroundMaterial="glass"
+            text model class=c1 font-weight=700 color="push.t1"
+        if running
+          button press=stop order=4 aria-label="중지" retainFocus=true testId="composer-stop" width=44 height=44 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.92
+            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.t1"
+              column width=11 height=11 border-radius=3 background-color="push.bg"
+        else
+          button press=send order=4 disabled=(not canSend) aria-label="보내기" retainFocus=true testId="composer-send" width=44 height=44 display="flex" align-items="center" justify-content="center"
+            column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color=(canSend ? "push.ac" : "push.fill2")
+              svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
+                path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke=(canSend ? "push.onFill" : "push.t4") stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
