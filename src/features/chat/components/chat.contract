@@ -137,7 +137,7 @@ component ChatScreen
   resource motion = exactViewport() as shape ChatMotion else empty()
   derive xl = motion.accessibilityTextSize
   derive headerH = xl ? 52 : 44
-  derive clearance = finding ? "calc(var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top)) + 68px)" : "calc(var(--exact-safe-area-inset-top) + 8px)"
+  derive clearance = finding ? "calc(var(--chat-window-top) + 68px)" : "calc(var(--chat-top) + 8px)"
   resource head = chatBot(botId) as shape ChatHeader else empty()
   resource chat = chatThread(botId, step + threadKick) as shape ChatView else empty()
   derive want = finding ? findWant : at
@@ -485,7 +485,7 @@ component ChatScreen
   action afterReview
     open(path("chatReview", botId))
   view
-    column flex=1 min-height=0 display=(showUi ? "flex" : "none") flex-direction="column" background-color="push.bg" color="push.t1" testId=(showUi ? "chat" : "chat-driver") aria-hidden=(not showUi)
+    column flex=1 min-height=0 display=(showUi ? "flex" : "none") flex-direction="column" background-color="push.bg" color="push.t1" testId=(showUi ? "chat" : "chat-driver") aria-hidden=(not showUi) --chat-top="var(--exact-safe-area-inset-top)" --chat-window-top="var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top))"
       column id="find-group" position="absolute" top=0 left=0 right=0 z-index=6 display="flex" flex-direction="column" -exact-safe-area-ignore="container top" padding-top="var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top))" padding-left=16 padding-right=16 pointer-events=(finding ? "auto" : "none") background-color=(finding ? "push.headerGlass" : "transparent") testId="find-group"
         if finding
           row align-items="center" gap=12 height=(xl ? 52 : 44) margin="0 0 8px" testId="find-bar"

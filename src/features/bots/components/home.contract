@@ -254,7 +254,7 @@ component ChatHome
                 else
                   text "검색 결과가 없어요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
           else
-            scroll flex=1 min-height=0 padding-bottom=150 testId="bot-search-scroll"
+            scroll flex=1 min-height=0 padding-bottom=150 -exact-scroll-edge-effect-style="top right bottom left soft" testId="bot-search-scroll"
               column display="flex" flex-direction="column"
                 if found.botTitle != ""
                   text found.botTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="6px 20px 4px" testId="search-bot-title"
@@ -272,7 +272,7 @@ component ChatHome
       else if not data.loaded
         HomeLoading()
       else
-        scroll flex=1 min-height=0 scroll=moved keyboardDismissMode="on-drag" testId="bots-home-scroll"
+        scroll flex=1 min-height=0 scroll=moved keyboardDismissMode="on-drag" -exact-scroll-edge-effect-style="top right bottom left soft" testId="bots-home-scroll"
           column display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 4px)" padding-bottom=150
             if notice.shown
               row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
@@ -293,8 +293,6 @@ component ChatHome
                 HomeRow(row=r, line=r.line, query="", index=i, live=(move and i < 8), menu=true, xl=xl, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=toastSeq)
-      if media.keyboardHeight == 0
-        column position="absolute" left=0 right=0 bottom=0 height=200 z-index=3 pointer-events="none" background-color="push.bg" mask-image="linear-gradient(to bottom, transparent, rgba(0,0,0,0.7) 45%, rgba(0,0,0,0.92))" aria-hidden=true
       SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder="Bot 이름이나 대화 내용으로 검색", label="Bot 검색", testId="home-search", clear=clearSearch, cancel=closeSearch)
       column id="bot-menu" popover="auto" role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
         button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
