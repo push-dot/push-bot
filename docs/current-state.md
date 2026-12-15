@@ -57,9 +57,9 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 
 | 화면 | 라우트 | 상태 | 비고 |
 |---|---|---|---|
-| Code 홈 | `/code` | 완료 | PRO/ULTRA는 세션 목록, 없으면 빈 화면. FREE는 Pro 게이트와 `/my/plan` 이동. 헤더 오른쪽 `연결`은 플러그인 모달. `새 세션`은 채팅 검색 막대와 같은 자리·높이(좌우 16, 높이 44, 탭 바 위 안전 영역 + 8)이고 FREE면 플랜으로, PRO/ULTRA면 세션 화면으로 가요 |
+| Code 홈 | `/code` | 완료 | PRO/ULTRA는 세션 목록을 불러오는 동안 진행 표시를 보여 줘요. 세션이 없으면 `아직 Code 세션이 없어요` 빈 상태에서 `새 세션`을 시작할 수 있어요. FREE는 Pro 게이트와 `/my/plan` 이동. 헤더 오른쪽 `연결`은 플러그인 모달. `새 세션`은 채팅 검색 막대와 같은 자리·높이(좌우 16, 높이 44, 탭 바 위 안전 영역 + 8)이고 FREE면 플랜으로, PRO/ULTRA면 세션 화면으로 가요 |
 | 플러그인 | `/code/plugins` | 완료 | `GET /api/v1/code/plugins`. 설치·켜기·끄기·제거는 각 `POST /api/v1/code/plugins/:id/{install,enable,disable,uninstall}` |
-| Code 세션 | `/code/:sessionId` | 완료 | 메시지 목록, 컴포저, 스트림, 끊기면 `stream/active`로 이어받기, 중지. `POST /api/v1/code/sessions`로 만들고 `POST .../messages/stream`으로 보내요. 스트림이 409(`NO_ACTIVE_STREAM`)로 끝나면 저장된 메시지·이벤트로 다시 그려요 |
+| Code 세션 | `/code/:sessionId` | 완료 | 메시지 목록, 컴포저, 스트림, 끊기면 `stream/active`로 이어받기, 중지. `POST /api/v1/code/sessions`로 만들고 `POST .../messages/stream`으로 보내요. 스트림이 409(`NO_ACTIVE_STREAM`)로 끝나면 저장된 메시지·이벤트로 다시 그려요. 사용자 메시지와 Bot 답변, 실시간 토큰은 채팅과 같은 마크다운으로 그려요. 제목·목록·굵게·링크를 지원하고, 아래를 보고 있으면 새 출력을 따라 스크롤해요 |
 
 ### 자료함
 

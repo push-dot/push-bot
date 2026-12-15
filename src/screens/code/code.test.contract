@@ -123,7 +123,7 @@ test "the Code home lists sessions and opens one"
   expect tree missing "code-empty"
   tap "code-session-row-s1"
   clock data
-  expect text "code-line-m1" == "첫 메시지"
+  expect text "code-line-m1" == "첫 메⁠시⁠지"
   expect tree has "composer"
   expect tree has "code-session-back"
 
@@ -142,14 +142,14 @@ test "a new session streams tokens into the live reply"
   tap "composer-send"
   clock data
   expect text "composer" == ""
-  expect text "code-line-local-1" == "안녕"
-  expect text "code-live" == "하나"
+  expect text "code-line-local-1" == "안⁠녕"
+  expect text "code-live" == "하⁠나"
   expect tree has "composer-stop"
   clock +100
-  expect text "code-live" == "하나 둘"
+  expect text "code-live" == "하⁠나 둘"
   clock +100
   expect tree missing "code-live"
-  expect text "code-line-live-3" == "하나 둘"
+  expect text "code-line-live-3" == "하⁠나 둘"
   expect tree has "composer-send"
 
 test "a dropped code stream resumes from the last event"
@@ -168,14 +168,14 @@ test "a dropped code stream resumes from the last event"
   type "composer" "이어서"
   tap "composer-send"
   clock data
-  expect text "code-live" == "하나"
+  expect text "code-live" == "하⁠나"
   clock +40
   expect tree has "composer-stop"
   clock +1000
   clock data
-  expect text "code-live" == "하나 둘"
+  expect text "code-live" == "하⁠나 둘"
   clock +100
-  expect text "code-line-live-3" == "하나 둘"
+  expect text "code-line-live-3" == "하⁠나 둘"
 
 test "a finished session rebuilds after stream active returns 409"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -192,8 +192,8 @@ test "a finished session rebuilds after stream active returns 409"
   clock +100
   clock data
   clock settle
-  expect text "code-line-aed3f8b5-0562-494f-ae15-83746d65f772" == "한 줄로만 답해 줘: 안녕"
-  expect text "code-line-38b13e69-3e99-42bf-b4de-98a128333bd5" == "요청을 반영할게요: 한 줄로만 답해 줘: 안녕반영했어요."
+  expect text "code-line-aed3f8b5-0562-494f-ae15-83746d65f772" == "한 줄⁠로⁠만 답⁠해 줘⁠: 안⁠녕"
+  expect text "code-line-38b13e69-3e99-42bf-b4de-98a128333bd5" == "요⁠청⁠을 반⁠영⁠할⁠게⁠요⁠: 한 줄⁠로⁠만 답⁠해 줘⁠: 안⁠녕⁠반⁠영⁠했⁠어⁠요⁠."
   expect tree missing "code-line-live-7"
   expect tree missing "composer-stop"
   expect tree has "composer-send"
@@ -214,9 +214,57 @@ test "cancel stops a running code stream"
   type "composer" "멈춰"
   tap "composer-send"
   clock data
-  expect text "code-live" == "작업"
+  expect text "code-live" == "작⁠업"
   expect tree has "composer-stop"
   tap "composer-stop"
   clock data
   expect tree missing "composer-stop"
   expect tree has "composer-send"
+
+test "the empty Code tab names the next step and starts a session"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  expect text "code-empty-title" == "아직 Code 세션이 없어요"
+  expect text "code-empty-body" == "새 세션을 시작하면 여기에 모여요."
+  tap "code-empty-action"
+  clock settle
+  expect state nav.tab == "code"
+  expect tree has "code-session-new"
+  expect tree has "composer"
+
+test "Code home shows progress until the session list arrives"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  pass source codeSessions
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": []}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET
+  tap "tab-code"
+  clock settle
+  expect tree has "code-sessions-loading"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET
+  clock data
+  expect tree missing "code-sessions-loading"
+  expect tree has "code-empty"
+
+test "Code markdown renders as rich text, not raw markers"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "마크다운", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "마크다운", "status": "completed", "messages": [{"id": "m1", "role": "user", "body": "# 제목\n\n- 하나\n- **둘**", "createdAt": "2026-12-13T00:00:00Z"}, {"id": "m2", "role": "assistant", "body": "# 제목\n\n- 하나\n- **둘**", "createdAt": "2026-12-13T00:00:01Z"}], "events": []}}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  expect text "code-line-m1" == "제⁠목하⁠나둘"
+  expect text "code-line-m2" == "제⁠목하⁠나둘"
+  expect tree has "composer-send"
+
+test "a long unbroken token stays inside its code bubble"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "긴 토큰", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "긴 토큰", "status": "completed", "messages": [{"id": "m1", "role": "user", "body": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "createdAt": "2026-12-13T00:00:00Z"}, {"id": "m2", "role": "assistant", "body": "제품을웹플랫폼으로출시할때aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "createdAt": "2026-12-13T00:00:01Z"}], "events": []}}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  expect text "code-line-m1" == "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  expect text "code-line-m2" == "제⁠품⁠을⁠웹⁠플⁠랫⁠폼⁠으⁠로⁠출⁠시⁠할⁠때⁠aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

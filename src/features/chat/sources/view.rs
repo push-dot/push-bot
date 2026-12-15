@@ -52,7 +52,7 @@ fn line(l: Line) -> shapes::Line {
     }
 }
 
-fn block(b: Block) -> shapes::Block {
+pub(crate) fn block(b: Block) -> shapes::Block {
     shapes::Block {
         kind: block_kind(b.kind).into(),
         level: f64::from(b.level),
