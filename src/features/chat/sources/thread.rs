@@ -59,6 +59,16 @@ fn action_of(message: &Message) -> Option<ChatAction> {
     parse_data(&message.data).map(ChatAction::Frame)
 }
 
+fn settle_answer(app: &mut App, bot: &str, id: &str, data: Option<&Json>) {
+    let Some(status) = data.and_then(|data| data.get("status")).and_then(Json::as_str) else {
+        return;
+    };
+    app.chat().sessions.of(bot).dispatch(&ChatAction::AnswerStatus {
+        id: id.into(),
+        status: status.into(),
+    });
+}
+
 fn upload_code(f: &ApiFailure) -> &'static str {
     match upload_failure_kind(f) {
         UploadFailure::TooBig => UPLOAD_TOO_LARGE,
@@ -282,7 +292,8 @@ impl ChatFlow for Thread {
                     return self.done(app, now);
                 }
                 match result.and_then(|r| with_status(&r)) {
-                    Ok((HTTP_ACCEPTED, _)) => {
+                    Ok((HTTP_ACCEPTED, data)) => {
+                        settle_answer(app, &bot, &pick.surface_id, data.as_ref());
                         let seen = app.chat().sessions.of(&bot).seen;
                         self.token(
                             false,
@@ -292,7 +303,8 @@ impl ChatFlow for Thread {
                             },
                         )
                     }
-                    Ok(_) => {
+                    Ok((_, data)) => {
+                        settle_answer(app, &bot, &pick.surface_id, data.as_ref());
                         app.chat().sessions.of(&bot).dispatch(&ChatAction::AnswerDone);
                         self.done(app, now)
                     }

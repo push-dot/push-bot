@@ -217,6 +217,9 @@ pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
     if bot_of(&request.url) == "mock-vault" {
         return vault_frames(&at);
     }
+    if bot_of(&request.url) == "mock-site-submit" {
+        return site_submit_frames(&at);
+    }
     let (first, rest) = reply_of(bot_of(&request.url));
     [(1.0, first), (2.0, rest)]
         .into_iter()
@@ -229,6 +232,94 @@ pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
 
 fn bot_of(url: &str) -> &str {
     url.split("/bots/").nth(1).and_then(|rest| rest.split('/').next()).unwrap_or("")
+}
+
+fn site_submit_field(label: &str, value: &str, kind: &str) -> Value {
+    json!({ "label": label, "value": value, "kind": kind })
+}
+
+fn site_submit_fields(count: usize) -> Vec<Value> {
+    match count {
+        4 => vec![
+            site_submit_field("이름", "김푸시", "text"),
+            site_submit_field("희망 직무", "백엔드", "select"),
+            site_submit_field("이력서", "이력서.pdf", "file"),
+            site_submit_field("비밀번호", "••••", "secret"),
+        ],
+        7 => vec![
+            site_submit_field("이름", "김푸시", "text"),
+            site_submit_field("희망 직무", "백엔드", "select"),
+            site_submit_field("경력", "3년", "text"),
+            site_submit_field("이메일", "push@example.co.kr", "text"),
+            site_submit_field("전화번호", "010-1234-5678", "text"),
+            site_submit_field("이력서", "이력서.pdf", "file"),
+            site_submit_field("비밀번호", "••••", "secret"),
+        ],
+        _ => vec![],
+    }
+}
+
+fn site_submit_rows(fields: &[Value]) -> Vec<Value> {
+    let mut rows = vec![
+        json!({ "label": "사이트", "value": "https://example.co.kr/apply/123" }),
+        json!({ "label": "누를 버튼", "value": "지원하기" }),
+    ];
+    rows.extend(fields.iter().map(|field| json!({ "label": field["label"], "value": field["value"] })));
+    rows.push(json!({
+        "label": "되돌릴 수 없어요",
+        "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."
+    }));
+    rows
+}
+
+fn site_submit_card(id: &str, i: i64, fields: Vec<Value>, with_rows: bool) -> Value {
+    let rows = with_rows.then(|| site_submit_rows(&fields));
+    let mut card = json!({
+        "type": "approval",
+        "id": id,
+        "kind": "TOOL_ACTION",
+        "title": "사이트에서 제출해요",
+        "summary": "사이트에서 제출해요",
+        "toolName": "site_submit",
+        "args": {
+            "i": i,
+            "label": "지원하기",
+            "url": "https://example.co.kr/apply/123",
+            "fields": fields,
+        },
+        "options": [
+            { "id": "approve", "label": "실행" },
+            { "id": "reject", "label": "닫기" }
+        ],
+    });
+    if let Some(rows) = rows {
+        card["rows"] = json!(rows);
+    }
+    card
+}
+
+fn site_submit_frames(at: &str) -> Vec<Message> {
+    let frames = vec![
+        site_submit_card("mock-site-4", 3, site_submit_fields(4), true),
+        site_submit_card("mock-site-7", 7, site_submit_fields(7), true),
+        site_submit_card("mock-site-0", 0, site_submit_fields(0), true),
+        site_submit_card("mock-site-no-rows", 3, site_submit_fields(4), false),
+        json!({ "type": "done", "operation": null, "awaiting": "approval" }),
+    ];
+    frames
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut frame)| {
+            let fields = frame.as_object_mut().expect("an object");
+            fields.insert("seq".into(), json!(i as f64 + 1.0));
+            fields.insert("at".into(), json!(at));
+            fields.insert("turn".into(), json!("mock-site-submit-turn"));
+            Message {
+                data: frame.to_string(),
+                ..Message::default()
+            }
+        })
+        .collect()
 }
 
 fn reply_of(bot: &str) -> (&'static str, &'static str) {

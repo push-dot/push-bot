@@ -1,5 +1,5 @@
 use super::card;
-use crate::features::chat::{Block, BlockKind, ChatRow, Line, Mascot, RowKind, ThreadView};
+use crate::features::chat::{Block, BlockKind, ChatRow, Line, Mascot, RowKind, ThreadView, ToolActionView};
 use crate::shapes;
 
 fn row_kind(kind: RowKind) -> &'static str {
@@ -9,6 +9,7 @@ fn row_kind(kind: RowKind) -> &'static str {
         RowKind::Notice => "notice",
         RowKind::ReadOff => "readOff",
         RowKind::Surface => "surface",
+        RowKind::ToolAction => "toolAction",
         RowKind::File => "file",
         RowKind::CodeSession => "codeSession",
         RowKind::Vault => "vault",
@@ -71,6 +72,36 @@ pub(crate) fn block(b: Block) -> shapes::Block {
     }
 }
 
+fn tool_action(view: ToolActionView) -> shapes::ToolActionView {
+    shapes::ToolActionView {
+        id: view.id,
+        title: view.title,
+        summary: view.summary,
+        rows: view
+            .rows
+            .into_iter()
+            .map(|row| shapes::ToolActionRow {
+                label: row.label,
+                value: row.value,
+                field_index: row.field_index as f64,
+            })
+            .collect(),
+        has_rows: view.has_rows,
+        field_count: view.field_count as f64,
+        foot: view.foot,
+        options: view
+            .options
+            .into_iter()
+            .map(|option| shapes::ToolActionOption {
+                id: option.id,
+                label: option.label,
+            })
+            .collect(),
+        answered: view.answered,
+        answerable: view.answerable,
+    }
+}
+
 pub fn row(r: ChatRow) -> shapes::ChatRow {
     shapes::ChatRow {
         id: r.id,
@@ -91,6 +122,7 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         marked: line(r.marked),
         live: r.live,
         card: r.card.into_iter().map(|c| card::view(&c)).collect(),
+        tool_action: r.tool_action.map(tool_action),
         undo: r.undo,
         label: r.label,
         session_id: r.session_id,

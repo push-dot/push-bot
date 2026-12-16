@@ -1,13 +1,17 @@
 use serde_json::{Map, Value as Json};
 
 use crate::features::chat::constants::STREAM_PARSE;
-use crate::features::chat::types::{date_ms, vault_id, Attachment, Awaiting, Frame, ServerError, StatusPhase, StreamEvent, ToolFrame, ToolState, VaultCard};
+use crate::features::chat::types::{
+    date_ms, vault_id, Attachment, Awaiting, Frame, ServerError, StatusPhase, StreamEvent, ToolActionArgs, ToolActionCard, ToolActionField, ToolActionOption,
+    ToolActionRow, ToolFieldKind, ToolFrame, ToolState, VaultCard,
+};
 use crate::features::vault::{FLOW_SECRET_USE, FLOW_SECURE_INPUT};
 
-const EVENT_TYPES: [&str; 14] = [
+const EVENT_TYPES: [&str; 15] = [
     "token",
     "status",
     "tool",
+    "approval",
     "a2ui",
     "think",
     "file",
@@ -45,6 +49,7 @@ fn fields(kind: &str) -> &'static [(&'static str, Field)] {
             ("state", Field::OneOf(&["run", "ok", "err", "wait"])),
             ("summary", Field::Text),
         ],
+        "approval" => &[("id", Field::Text), ("kind", Field::Text)],
         "a2ui" => &[("kind", Field::Text), ("surfaceId", Field::Text), ("messages", Field::Array)],
         "think" => &[("seconds", Field::Number)],
         "file" => &[("name", Field::Text), ("fileId", Field::Text), ("downloadUrl", Field::Text)],
@@ -178,6 +183,61 @@ fn status_phase(v: &Map<String, Json>) -> StatusPhase {
     }
 }
 
+fn tool_field(value: &Json) -> Option<ToolActionField> {
+    let field = value.as_object()?;
+    Some(ToolActionField {
+        label: field.get("label")?.as_str()?.to_string(),
+        value: field.get("value")?.as_str()?.to_string(),
+        kind: ToolFieldKind::of(field.get("kind")?.as_str()?)?,
+    })
+}
+
+fn tool_option(value: &Json) -> Option<ToolActionOption> {
+    let option = value.as_object()?;
+    Some(ToolActionOption {
+        id: option.get("id")?.as_str()?.to_string(),
+        label: option.get("label")?.as_str()?.to_string(),
+    })
+}
+
+fn tool_row(value: &Json) -> Option<ToolActionRow> {
+    let row = value.as_object()?;
+    Some(ToolActionRow {
+        label: row.get("label")?.as_str()?.to_string(),
+        value: row.get("value")?.as_str()?.to_string(),
+    })
+}
+
+fn tool_action(v: &Map<String, Json>) -> Option<ToolActionCard> {
+    if v.get("kind").and_then(Json::as_str) != Some("TOOL_ACTION") {
+        return None;
+    }
+    let id = v.get("id").and_then(Json::as_str).filter(|id| !id.is_empty())?;
+    let args = v.get("args")?.as_object()?;
+    let fields = args.get("fields")?.as_array()?.iter().map(tool_field).collect::<Option<Vec<_>>>()?;
+    let options = v.get("options")?.as_array()?.iter().map(tool_option).collect::<Option<Vec<_>>>()?;
+    let rows = match v.get("rows") {
+        None | Some(Json::Null) => None,
+        Some(Json::Array(list)) => Some(list.iter().map(tool_row).collect::<Option<Vec<_>>>()?),
+        Some(_) => return None,
+    };
+    Some(ToolActionCard {
+        id: id.into(),
+        title: text(v, "title"),
+        summary: text(v, "summary"),
+        tool: text(v, "toolName"),
+        args: ToolActionArgs {
+            i: args.get("i").and_then(Json::as_i64).unwrap_or_default(),
+            label: text(args, "label"),
+            url: text(args, "url"),
+            fields,
+        },
+        options,
+        rows,
+        foot: opt_text(v, "foot").unwrap_or_default(),
+    })
+}
+
 fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
     Some(match kind {
         "token" => Frame::Token { text: text(v, "text") },
@@ -196,6 +256,7 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
             warning: opt_text(v, "warning"),
             result: v.get("result").and_then(Json::as_object).cloned(),
         }),
+        "approval" => Frame::ToolAction(tool_action(v)?),
         "a2ui" => Frame::A2ui {
             kind: text(v, "kind"),
             surface_id: text(v, "surfaceId"),
@@ -424,6 +485,83 @@ mod tests {
             let seq = i as f64 + 1.0;
             assert_eq!(parse(&with_stamp(seq, body)), Some(stamped(seq, frame)));
         }
+    }
+
+    #[test]
+    fn a_tool_action_approval_reads_the_top_level_id_args_options_and_rows() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "5b0e6c1e-9a1f-5d1c-8c55-2f7d3a1b9e40",
+                "kind": "TOOL_ACTION",
+                "title": "사이트에서 제출해요",
+                "summary": "사이트에서 제출해요",
+                "toolName": "site_submit",
+                "args": {
+                    "i": 3,
+                    "label": "지원하기",
+                    "url": "https://example.co.kr/apply/123",
+                    "fields": [
+                        { "label": "이름", "value": "김푸시", "kind": "text" },
+                        { "label": "희망 직무", "value": "백엔드", "kind": "select" },
+                        { "label": "이력서", "value": "이력서.pdf", "kind": "file" },
+                        { "label": "비밀번호", "value": "••••", "kind": "secret" }
+                    ]
+                },
+                "options": [
+                    { "id": "approve", "label": "실행" },
+                    { "id": "reject", "label": "닫기" }
+                ],
+                "rows": [
+                    { "label": "사이트", "value": "https://example.co.kr/apply/123" },
+                    { "label": "누를 버튼", "value": "지원하기" },
+                    { "label": "이름", "value": "김푸시" },
+                    { "label": "희망 직무", "value": "백엔드" },
+                    { "label": "이력서", "value": "이력서.pdf" },
+                    { "label": "비밀번호", "value": "••••" },
+                    { "label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요." }
+                ]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        assert_eq!(card.id, "5b0e6c1e-9a1f-5d1c-8c55-2f7d3a1b9e40");
+        assert_eq!(card.tool, "site_submit");
+        assert_eq!(card.args.i, 3);
+        assert_eq!(card.args.label, "지원하기");
+        assert_eq!(
+            card.args.fields.iter().map(|field| field.kind).collect::<Vec<_>>(),
+            [ToolFieldKind::Text, ToolFieldKind::Select, ToolFieldKind::File, ToolFieldKind::Secret]
+        );
+        assert_eq!(card.args.fields[3].value, "••••");
+        assert_eq!(card.options.iter().map(|option| option.id.as_str()).collect::<Vec<_>>(), ["approve", "reject"]);
+        let rows = card.rows.unwrap();
+        assert_eq!(rows[5].label, "비밀번호");
+        assert_eq!(rows[5].value, "••••");
+    }
+
+    #[test]
+    fn a_tool_action_without_rows_keeps_its_title_and_summary() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "card-1",
+                "kind": "TOOL_ACTION",
+                "title": "사이트에서 제출해요",
+                "summary": "사이트에서 제출해요",
+                "toolName": "site_submit",
+                "args": { "i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": [] },
+                "options": [{ "id": "approve", "label": "실행" }]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        assert_eq!(card.id, "card-1");
+        assert!(card.rows.is_none());
     }
 
     #[test]
