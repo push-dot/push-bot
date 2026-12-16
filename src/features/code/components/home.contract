@@ -46,5 +46,5 @@ component CodeHome
                 text (s.title != "" ? s.title : "Code") class=b1 font-weight=700 testId=`code-session-row-${s.id}-title`
                 text sessionStatus(s.status) class=c1 color="push.t3" testId=`code-session-row-${s.id}-status`
       row class=searchDock bottom=searchDockBottom(0)
-        button class=searchFieldBox press=open(newSessionPath(plan)) appearance="none" display="flex" align-items="center" justify-content="center" background-color="push.ac" testId="new-code-session" aria-label="새 세션"
+        button class=searchFieldBox width="100%" press=open(newSessionPath(plan)) appearance="none" display="flex" align-items="center" justify-content="center" background-color="push.ac" testId="new-code-session" aria-label="새 세션"
           text "새 세션" color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700
