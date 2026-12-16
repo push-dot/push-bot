@@ -1,7 +1,7 @@
 use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
-use Uploaded, uploadErrorBody from "../../files/index.contract"
+use Uploaded from "../../files/index.contract"
 
 shape Reply
   ok: bool
@@ -118,7 +118,7 @@ component MaterialsHome
           epoch = epoch + 1
         else
           alertTitle = u.errorTitle
-          alertBody = uploadErrorBody(u.errorTitle, u.errorBody)
+          alertBody = u.errorBody
           showModal(`upload-alert-${scope}`)
       case none
         epoch = epoch + 1
@@ -195,7 +195,6 @@ component MaterialsHome
       column id="opener" change=opened display="none"
       input type="file" id="material-input" change=pickedDoc display="none" aria-label="올릴 서류" testId="material-input"
       dialog id=`upload-alert-${scope}` role="alertdialog" aria-label=alertTitle
-        text alertTitle role="heading" aria-level=2 class=h3 testId="upload-alert-title"
         text alertBody testId="upload-alert-body"
         button commandfor=`upload-alert-${scope}` command="close" testId="upload-alert-ok"
           text "확인"

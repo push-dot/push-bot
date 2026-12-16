@@ -212,22 +212,25 @@ fn a_refused_upload_answers_the_words_for_its_status_and_reason() {
 }
 
 #[test]
-fn a_storage_quota_413_shows_used_and_limit() {
-    let (mut w, _) = world(|_| {
-        reply(
-            413,
-            json!({ "error": { "code": "STORAGE_QUOTA_EXCEEDED", "message": "x", "details": { "limitBytes": 1073741824, "usedBytes": 1073741824 } } }),
-        )
-    });
-    let up = upload(&mut w, "material", "a.pdf", "application/pdf", 3.0);
-    assert_eq!(
-        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
-        (
-            false,
-            "저장 공간이 가득 찼어요",
-            "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."
-        )
-    );
+fn a_storage_quota_413_shows_used_and_limit_and_never_repeats_the_title() {
+    for purpose in ["material", "chat"] {
+        let (mut w, _) = world(|_| {
+            reply(
+                413,
+                json!({ "error": { "code": "STORAGE_QUOTA_EXCEEDED", "message": "저장 공간이 가득 찼어요", "details": { "limitBytes": 1073741824, "usedBytes": 1073741824 } } }),
+            )
+        });
+        let up = upload(&mut w, purpose, "a.pdf", "application/pdf", 3.0);
+        assert_eq!(
+            (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+            (
+                false,
+                "저장 공간이 가득 찼어요",
+                "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."
+            ),
+            "{purpose}"
+        );
+    }
 }
 
 #[test]

@@ -1,3 +1,2 @@
 use SavedFile, Uploaded from "./components/shapes.contract"
 
-fn uploadErrorBody(title: string, body: string): string = title != "" and body.startsWith(title) ? body.slice(title.length).trim() : body

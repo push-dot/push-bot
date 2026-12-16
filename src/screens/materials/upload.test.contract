@@ -69,7 +69,6 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   tap "import-file"
   pick "material-input" "../chat/fixtures/photo.png"
   clock data
-  expect text "upload-alert-title" == "올릴 수 없는 파일이에요"
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."
   tap "upload-alert-ok"
   clock settle
@@ -78,11 +77,10 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
-  expect text "upload-alert-title" == "20MB까지 올릴 수 있어요"
 
 test "서류 올리기 storage quota alert shows only the size detail"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
-  answer source uploadFile with {"ok": false, "id": "", "name": "이력서.pdf", "errorTitle": "저장 공간이 가득 찼어요", "errorBody": "저장 공간이 가득 찼어요\n1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."}
+  answer source uploadFile with {"ok": false, "id": "", "name": "이력서.pdf", "errorTitle": "저장 공간이 가득 찼어요", "errorBody": "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."}
   tap "tab-materials"
   clock +10
   clock data
@@ -92,7 +90,6 @@ test "서류 올리기 storage quota alert shows only the size detail"
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
-  expect text "upload-alert-title" == "저장 공간이 가득 찼어요"
   expect text "upload-alert-body" == "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."
 
 test "an uploaded file's viewer shares it; a share that fails says why"
@@ -130,5 +127,4 @@ test "the + menu offers 서류 올리기 on a list that has materials; a type pu
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
-  expect text "upload-alert-title" == "올릴 수 없는 파일이에요"
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."

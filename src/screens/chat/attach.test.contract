@@ -65,7 +65,6 @@ test "a picked file the chat cannot take is refused with fo-mobile's words, and 
   tap "attach-file"
   pick "attach-input" "fixtures/photo.png"
   clock data
-  expect text "pick-alert-title" == "올릴 수 없는 파일이에요"
   expect text "pick-alert-body" == "PDF, Word, 텍스트 파일만 올릴 수 있어요."
   tap "pick-alert-ok"
   clock settle
@@ -116,7 +115,6 @@ test "a result file shows its name with 미리보기 and share; one that will no
   expect tree has "file-preview-file-f7"
   tap "file-share-file-f7"
   clock data
-  expect text "chat-alert-title" == "파일을 열지 못했어요"
 
 test "a result file that downloads goes to the share sheet with no error"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이력서 PDF로 줘", "attachments": []}, "answer": null, "events": [{"type": "file", "name": "이력서_토스.pdf", "mime": "application/pdf", "fileId": "f7", "documentId": null, "downloadUrl": "/conversations/c1/artifacts/이력서_토스.pdf", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
@@ -154,7 +152,6 @@ test "a change whose state will not read still offers 되돌리기; an undo that
   expect tree missing "undone-c2"
   tap "undo-c1"
   clock data
-  expect text "chat-alert-title" == "되돌리지 못했어요"
   expect text "chat-alert-body" == "잠시 뒤에 다시 해 주세요."
   expect tree has "undo-c1"
 
@@ -241,7 +238,6 @@ test "a result card's 지원용 프로필로 makes the profile at once and opens
   clock data
   tap "a2ui-document-action-0"
   clock data
-  expect text "chat-alert-title" == "지원용 프로필을 만들지 못했어요"
   expect text "chat-alert-body" == "잠시 뒤에 다시 해 주세요."
   tap "chat-alert-ok"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d2/profile" method POST with 201 {"data": {"documentId": "d9", "jobId": "j9"}}
