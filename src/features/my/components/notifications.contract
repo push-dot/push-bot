@@ -7,9 +7,7 @@ component MyNotificationsScreen
   props
     active: bool
     askPush: action
-    codeOn: bool
     productOn: bool
-    setCode: action
     setProduct: action
   state writeError = ""
   resource settings = meSettings() as shape MySettings else empty()
@@ -53,7 +51,6 @@ component MyNotificationsScreen
             text "알림 허용" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
             Chevron(size=16, color="push.t3")
           MySwitch(label="Bot 알림", sub="", learn="", href="", on=botOn, first=false, testId="notify-bot", toggle=toggleBot)
-          MySwitch(label="Code 알림", sub="", learn="", href="", on=codeOn, first=false, testId="notify-code", toggle=setCode)
           MySwitch(label="제품 업데이트", sub="새로운 기능이 생기면 먼저 알림을 받아요", learn="", href="", on=productOn, first=false, testId="notify-product", toggle=setProduct)
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="notifications-error"

@@ -20,9 +20,7 @@ component MyScreens
     askPush: action
     birthDate: string
     country: string
-    codeNotify: bool
     productUpdates: bool
-    setCodeNotify: action
     setProductUpdates: action
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
@@ -37,7 +35,7 @@ component MyScreens
       else if route == "account"
         MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country)
       else if route == "notifications"
-        MyNotificationsScreen(active=active, askPush=askPush, codeOn=codeNotify, productOn=productUpdates, setCode=setCodeNotify, setProduct=setProductUpdates)
+        MyNotificationsScreen(active=active, askPush=askPush, productOn=productUpdates, setProduct=setProductUpdates)
       else if route == "theme"
         MyThemeScreen(theme=theme, pickTheme=pickTheme)
       else if route == "profileSection" and section == "home"

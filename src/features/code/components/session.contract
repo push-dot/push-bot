@@ -60,6 +60,7 @@ fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo"
 component CodeSession
   props
     sessionId: string
+    askPush: action
     swap: action
     openPlan: action
     openModel: action
@@ -208,6 +209,7 @@ component CodeSession
       case some(v)
         if v.link == "send"
           step = step + 1
+          askPush()
       case none
         step = step
   action stop

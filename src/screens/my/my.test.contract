@@ -576,9 +576,6 @@ test "notifications: turning Bot 알림 on asks while undecided, and Code 알림
   type "notify-bot" "true"
   clock data
   expect sent subscribePush times == 1
-  type "notify-code" "true"
-  expect sent subscribePush times == 1
-  expect state codeNotify == true
   type "notify-product" "true"
   expect state productUpdates == true
   expect text "notify-product-sub" == "새로운 기능이 생기면 먼저 알림을 받아요"
