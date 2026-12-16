@@ -195,7 +195,6 @@ component MaterialsHome
       column id="opener" change=opened display="none"
       input type="file" id="material-input" change=pickedDoc display="none" aria-label="올릴 서류" testId="material-input"
       dialog id=`upload-alert-${scope}` role="alertdialog" aria-label=alertTitle
-        text alertTitle role="heading" aria-level=2 class=h3 testId="upload-alert-title"
         text alertBody testId="upload-alert-body"
         button commandfor=`upload-alert-${scope}` command="close" testId="upload-alert-ok"
           text "확인"

@@ -42,6 +42,7 @@ pub struct BillingLike {
     pub monthly_micro_credits: f64,
     pub spent_micro_credits: f64,
     pub credits_refill_at: Option<String>,
+    pub topup_micro_credits: f64,
     pub payments_enabled: Option<bool>,
     pub usage_by_bot: Option<Vec<BotUsageWire>>,
 }
@@ -76,6 +77,14 @@ pub fn credits_text(micro: f64) -> String {
         return "0 크레딧".into();
     }
     format!("{} 크레딧", with_commas(credits.max(0.0) as i64))
+}
+
+pub fn topup_text(micro: f64) -> String {
+    let credits = to_credits(micro);
+    if credits <= 0.0 {
+        return String::new();
+    }
+    format!("구매한 크레딧 {}", with_commas(credits as i64))
 }
 
 pub fn usage_amount_text(spent_micro: f64, monthly_micro: f64) -> String {

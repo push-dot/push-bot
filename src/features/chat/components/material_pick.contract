@@ -108,7 +108,6 @@ component MaterialPickSheet
             PickNavRow(label="링크 붙여넣기", go=paste, disabled=false, id="pick-paste")
       input type="file" id="attach-input" change=picked display="none" aria-label="첨부할 파일" testId="attach-input"
       dialog id=`pick-alert-${botId}` role="alertdialog" aria-label=alertTitle
-        text alertTitle role="heading" aria-level=2 class=h3 testId="pick-alert-title"
         text alertBody testId="pick-alert-body"
         button commandfor=`pick-alert-${botId}` command="close" testId="pick-alert-ok"
           text "확인"

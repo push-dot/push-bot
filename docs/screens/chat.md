@@ -240,9 +240,9 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 | 프로필 변경 되돌리기 | `data/api/profile-changes.ts`, `domain/chat/reducer.ts`(`update_my_profile` → 되돌리기 줄), `ProfileUndo` |
 | 문서 검토 시트 `/bots/:botId/review` | `screens/chat/review.contract`, `domain/chat/review.ts` |
 
-- **파일에서 고르기**: `+` → 자료 고르기 → `파일에서 고르기` → `chatAttach` 가 이름·크기만 보고 입력창 위 칩(초안의 파일 하나)으로 둬요. fo-mobile `attachDraftFile` 처럼 파일을 고르면 다른 칩이 빠지고, 자료함 칩을 붙이면 파일이 빠져요. 파일은 메시지를 보낼 때 세션이 `POST sources` 로 올리고 `attachments: [{kind: 'file', id}]` 로 보내요(fo-mobile `withUpload`). 칩을 빼거나 보내지 않으면 아무것도 올라가지 않아 자료함에 남지 않아요. 올리기가 실패하면 실행이 끝나고 스레드에 `파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.`(400·415·422는 `올릴 수 없는 파일이에요…`, 413은 `16MB까지…`)가 남아요. 이름이 `.pdf/.docx/.txt/.md` 가 아니면 고를 때 `올릴 수 없는 파일이에요`, 16MB를 넘으면 `16MB까지 올릴 수 있어요` 알림이에요. 보내는 형식은 확장자에서 정해요(iOS가 `.md` 에 `text/x-markdown` 을 붙여도 push-be가 받는 `text/markdown` 으로).
-- **본문 조립**: Exact에는 `FormData` 가 없어서 `kind=RESUME` 필드와 `file` 파트를 직접 써요. 머리·꼬리 사이에 파일 바이트가 들어가요. 합쳐서 4 MiB(URL·헤더 여유 64 KiB 뺌) 이하면 바이트로 보내고, 넘으면 `app:/tmp/upload/<id>.multipart` 에 머리 → 파일 → 꼬리 순서로 쓴 뒤 `exactBodyFrom` 으로 보내고 지워요. 4 MiB가 넘는 파일도 보낼 때만 디스크에서 스트리밍하고, 그 전에 `readFile` 로 한 번 JS에 읽어 본문 파일에 붙여요(최대 16 MiB, Hermes 힙 64 MiB 안).
-- **크기 상한 16MB (owner 확인 필요)**: fo-mobile·push-be는 20MB예요. Exact `readFile` 이 16 MiB까지만 돌려주고 `copyFile` 로는 이어 붙일 수 없어서, 본문 파일을 만들 수 있는 16 MiB까지로 낮췄어요. 같은 계정이어도 Push 앱에서 올라가던 16~20MB 파일이 push-bot에서는 `16MB까지 올릴 수 있어요 / 크기를 줄여서 다시 올려 주세요.` 로 막혀요. Exact에 "읽지 않고 이어 붙이기"나 `exactBodyFrom` 여러 조각이 생기면 20MB로 올려요(피드백 노트로 남겼어요).
+- **파일에서 고르기**: `+` → 자료 고르기 → `파일에서 고르기` → `chatAttach` 가 이름·크기만 보고 입력창 위 칩(초안의 파일 하나)으로 둬요. fo-mobile `attachDraftFile` 처럼 파일을 고르면 다른 칩이 빠지고, 자료함 칩을 붙이면 파일이 빠져요. 파일은 메시지를 보낼 때 세션이 `POST sources` 로 올리고 `attachments: [{kind: 'file', id}]` 로 보내요(fo-mobile `withUpload`). 칩을 빼거나 보내지 않으면 아무것도 올라가지 않아 자료함에 남지 않아요. 올리기가 실패하면 실행이 끝나고 스레드에 `파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.`(400·415·422는 `올릴 수 없는 파일이에요…`, 413은 `20MB까지…`)가 남아요. 이름이 `.pdf/.docx/.txt/.md` 가 아니면 고를 때 `올릴 수 없는 파일이에요`, 20MB를 넘으면 `20MB까지 올릴 수 있어요` 알림이에요. 보내는 형식은 확장자에서 정해요(iOS가 `.md` 에 `text/x-markdown` 을 붙여도 push-be가 받는 `text/markdown` 으로).
+- **본문 조립**: Exact에는 `FormData` 가 없어서 `kind=RESUME` 필드와 `file` 파트를 직접 써요. 머리·꼬리 사이에 파일 바이트가 들어가요. 합쳐서 4 MiB(URL·헤더 여유 64 KiB 뺌) 이하면 바이트로 보내고, 넘으면 `app:/tmp/upload/<id>.multipart` 에 머리 → 파일 → 꼬리 순서로 쓴 뒤 `exactBodyFrom` 으로 보내고 지워요. 4 MiB가 넘는 파일도 보낼 때만 디스크에서 스트리밍하고, 그 전에 `readFile` 로 한 번 JS에 읽어 본문 파일에 붙여요(최대 20 MiB, Hermes 힙 64 MiB 안).
+- **크기 상한 20MB**: fo-mobile·push-be와 같은 20MB예요. 20MB를 넘으면 `20MB까지 올릴 수 있어요 / 크기를 줄여서 다시 올려 주세요.` 로 막아요.
 - **결과 파일**: 실행이 만든 파일(`file` 프레임) 카드에 `미리보기` 와 공유 버튼이 있어요. 둘 다 `saveFile("artifact", downloadUrl, name)` 로 `app:/cache/share/<id>/<이름>` 에 받고 `share(files=[path])` 를 열어요. `downloadUrl` 은 `/api/v1` 아래만 받아요(앱 grant가 API 주소만 열려 있어요).
 - **문서 PDF·프로필 PDF·올린 파일**: 자료함 상세 시트의 공유 버튼(올린 파일은 그대로, Push 문서는 PDF), 나 › 기본 프로필의 `내보내기`(`GET me/profile/pdf`). A2UI 카드의 `share` 효과가 `ChatScreen` 의 `shareDocument(documentId, name)` 를 불러요.
 - **문서 검토**: A2UI 카드의 `openReview` 효과가 `ChatScreen` 의 `review(lines)` 를 불러요. 줄을 봇마다 담아 두고 `/bots/:botId/review` 시트를 열어요. fo-mobile처럼 채팅에서 연 검토 시트에는 적용·되돌리기 버튼이 없어요.
@@ -258,7 +258,7 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 | 검토 카드 | 가로 16, 위 4, 안 20/18/60, 모서리 14, 간격 4, 라이트 `card` · 다크 `iosMaterial.dark` | 같은 값, `push.card`(다크도 `push.card`, 아래 참고) |
 | 검토 줄 | 제목 `h2` 22, 헤드라인 `c1` `t3` 위 -2 아래 4, 섹션 `c2` 600 `t3` 위 12, 역할 `b2` 600 14/21 + 날짜 `c2` `t3`, 본문 14/21 위아래 2 | 같은 값 |
 | 바뀐 줄 | 가로 -8, 세로 3, 왼쪽 24, 오른쪽 8, `radius.xs`, 뺀 줄 `redSoft` 취소선, 더한 줄 `acSoft` + 왼쪽 막대 3 `ac`, 부호 14/21 700 (9, 3), 굵게 `acText` 700, 바로 위가 뺀 줄이면 위 -2 | 같은 값 |
-| 업로드 문구 | `ATTACH_REJECTED`, `SIZE_LIMIT`, `UPLOAD_ERROR_TEXT` | 같은 문구(크기만 16MB), 자료함용 `PDF, Word 파일만 올릴 수 있어요.` 를 더했어요 |
+| 업로드 문구 | `ATTACH_REJECTED`, `SIZE_LIMIT`, `UPLOAD_ERROR_TEXT` | 같은 문구(크기만 20MB), 자료함용 `PDF, Word 파일만 올릴 수 있어요.` 를 더했어요 |
 | 공유 실패 | `FILE_SHARE_FAILED`, 마무리 안 된 서류 `FILE_SHARE_NOT_FINALIZED`, 아티팩트 `OPEN_FILE_FAILED` 알림 | 같은 문구 |
 
 다르게 그린 곳:
@@ -281,8 +281,8 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 web 화면 테스트는 `pick` 으로 파일 선택을 대신하고, 공유 시트와 `exactBodyTo` 는 web 테스트가 흉내 내지 못해서 소스 답(`answer source saveFile`)으로 대신했어요. iOS 빌드(Xcode 27.1)가 생기면 확인해요.
 
 - [ ] `+` → 자료 고르기 → 파일에서 고르기가 문서 선택기를 열고, 고른 PDF가 칩이 되고, 보낼 때 `POST sources` 201 뒤 메시지가 나가요
-- [ ] 4 MiB 아래 파일이 바이트 본문으로, 4 MiB~16 MiB 파일이 `exactBodyFrom` 으로 `POST sources` 201을 받아요(staging). 한글 파일 이름이 서버에 그대로 저장돼요
-- [ ] 16 MiB 넘는 파일은 올리기 전에 `16MB까지 올릴 수 있어요` 알림이에요
+- [ ] 4 MiB 아래 파일이 바이트 본문으로, 4 MiB~20 MiB 파일이 `exactBodyFrom` 으로 `POST sources` 201을 받아요(staging). 한글 파일 이름이 서버에 그대로 저장돼요
+- [ ] 20 MiB 넘는 파일은 올리기 전에 `20MB까지 올릴 수 있어요` 알림이에요
 - [ ] 결과 파일 카드 `미리보기`·공유가 `exactBodyTo` 로 받고 공유 시트에 파일 이름 그대로 떠요(파일 앱 저장, 메일 첨부)
 - [ ] 자료함 상세 공유(올린 파일, Push 문서 PDF), 나 › 기본 프로필 `내보내기`(프로필 PDF)
 - [ ] 마무리 안 된 문서 공유가 `아직 마무리되지 않은 서류라 공유할 수 없어요.` 를 보여요

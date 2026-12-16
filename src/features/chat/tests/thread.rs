@@ -9,6 +9,7 @@ use crate::features::chat::{
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::text::keep_hangul_words;
 
 const AT: &str = "2026-11-25T21:00:00Z";
@@ -418,15 +419,35 @@ fn a_turn_failure_counts_only_after_the_last_message() {
 
 #[test]
 fn upload_refusals_read_as_the_files_words() {
-    for (code, status, reason) in [
+    for (code, status, details) in [
         ("UPLOAD_FAILED", 500, None),
         ("UPLOAD_REJECTED", 400, None),
         ("UPLOAD_TOO_LARGE", 413, None),
-        ("UPLOAD_QUOTA", 413, Some("UPLOAD_QUOTA")),
+        ("UPLOAD_QUOTA", 413, Some(json!({"reason": "UPLOAD_QUOTA"}))),
     ] {
-        let notice = upload_failure_of(status, UploadPurpose::Chat, reason);
-        assert_eq!(error_text(code, None), format!("{}. {}", notice.title, notice.body));
+        let f = ApiFailure {
+            kind: ErrorKind::Unknown,
+            status,
+            code: "X".into(),
+            message: String::new(),
+            details: details.clone().and_then(|d| d.as_object().cloned()),
+        };
+        let notice = upload_failure_of(&f, UploadPurpose::Chat);
+        assert_eq!(error_text(code, details.as_ref()), format!("{}. {}", notice.title, notice.body));
     }
+    let details = json!({"limitBytes": 1073741824, "usedBytes": 1073741824});
+    let f = ApiFailure {
+        kind: ErrorKind::Unknown,
+        status: 413,
+        code: "STORAGE_QUOTA_EXCEEDED".into(),
+        message: String::new(),
+        details: details.as_object().cloned(),
+    };
+    assert_eq!(upload_failure_of(&f, UploadPurpose::Chat).title, "저장 공간이 가득 찼어요");
+    assert_eq!(
+        error_text("UPLOAD_QUOTA", Some(&details)),
+        "저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."
+    );
 }
 
 #[test]

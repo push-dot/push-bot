@@ -629,6 +629,7 @@
         "amountText": "630 / 1,500 크레딧",
         "planLine": "PRO · 이번 달",
         "refill": "12월 5일에 다시 채워져요.",
+        "topupText": "",
         "open": true,
         "bots": [
           {

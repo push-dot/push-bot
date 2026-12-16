@@ -76,7 +76,6 @@ component ChangeSheet
               text "›" class=b2 color="push.t3" aria-hidden=true
       input type="file" id="change-input" change=picked display="none" aria-label="첨부할 파일" testId="change-input"
       dialog id=`change-alert-${botId}` role="alertdialog" aria-label=alertTitle
-        text alertTitle role="heading" aria-level=2 class=h3 testId="change-alert-title"
         text alertBody testId="change-alert-body"
         button commandfor=`change-alert-${botId}` command="close"
           text "확인"

@@ -8,7 +8,7 @@ use super::utils::api_path_of;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::auth::{PREVIEW_DIR, SHARE_DIR};
-use crate::features::files::api::{created_id, failure_reason, title_of};
+use crate::features::files::api::{created_id, title_of};
 use crate::features::files::{file_name_of, pdf_name, refusal_of, share_error_of, upload_failure_of, Picked, ShareKind, UploadPurpose};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -281,8 +281,7 @@ impl Upload {
     }
 
     fn failed(&self, f: &ApiFailure) -> Next {
-        let reason = failure_reason(f);
-        let notice = upload_failure_of(f.status, self.purpose, reason);
+        let notice = upload_failure_of(f, self.purpose);
         self.reply(false, "", notice.title, notice.body)
     }
 }

@@ -590,6 +590,7 @@ fn billing(now: f64) -> Value {
             "monthlyMicroCredits": 600000,
             "spentMicroCredits": 234000,
             "creditsRefillAt": iso_string(now + 11.0 * DAY),
+            "topupMicroCredits": 9000000,
             "paymentsEnabled": true,
             "usageByBot": [
                 { "id": "toss", "name": "토스", "usedMicroCredits": 96000 },

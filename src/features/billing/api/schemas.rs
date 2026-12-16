@@ -11,6 +11,7 @@ pub fn billing(v: &Json) -> BillingSource {
             monthly_micro_credits: number(v, "monthlyMicroCredits"),
             spent_micro_credits: number(v, "spentMicroCredits"),
             credits_refill_at: opt_text(v, "creditsRefillAt"),
+            topup_micro_credits: number(v, "topupMicroCredits"),
             payments_enabled: v.get("paymentsEnabled").and_then(Json::as_bool),
             usage_by_bot: v.get("usageByBot").filter(|u| u.is_array()).map(|u| {
                 list(Some(u), |w| {

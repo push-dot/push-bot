@@ -16,6 +16,7 @@ pub enum UploadPurpose {
 pub enum UploadFailure {
     TooBig,
     Quota,
+    StorageQuota,
     Rejected,
     Failed,
 }

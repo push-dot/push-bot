@@ -46,6 +46,14 @@ fn credit_numbers_carry_their_unit_and_thousands() {
 }
 
 #[test]
+fn topup_text_names_purchased_credits_and_hides_zero() {
+    assert_eq!(topup_text(0.0), "");
+    assert_eq!(topup_text(-6_000.0), "");
+    assert_eq!(topup_text(6_000.0 * 1_500.0), "구매한 크레딧 1,500");
+    assert_eq!(topup_text(6_000.0 * 18_000.0), "구매한 크레딧 18,000");
+}
+
+#[test]
 fn the_usage_period_names_the_plan_only_when_there_is_one() {
     assert_eq!(usage_plan_text("PRO"), "PRO · 이번 달");
     assert_eq!(usage_plan_text(""), "이번 달");
