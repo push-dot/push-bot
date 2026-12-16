@@ -196,8 +196,8 @@ pub fn search_morph(dock: &str, field: &str) -> Vec<String> {
         .split('\n')
         .find(|line| line.contains("testId=`${testId}-field`"))
     {
-        Some(line) if line.contains("-exact-layout-transition=") => {}
-        Some(_) => found.push("search field row must keep -exact-layout-transition".to_string()),
+        Some(line) if !line.contains("-exact-layout-transition=") => {}
+        Some(_) => found.push("search field row must not animate its width".to_string()),
         None => found.push("search_field has no `${testId}-field` row".to_string()),
     }
     found
@@ -393,7 +393,7 @@ mod tests {
     #[test]
     fn the_search_morph_drops_the_x_without_a_slide() {
         let dock = "button backgroundMaterial=\"glass\" width=44 aria-label=\"검색 닫기\" testId=`${testId}-close`";
-        let field = "row backgroundMaterial=\"glass\" testId=`${testId}-field` -exact-layout-transition=\"x\"";
+        let field = "row backgroundMaterial=\"glass\" testId=`${testId}-field`";
         assert!(search_morph(dock, field).is_empty());
         let animated_width = dock.replace("width=44", "width=(open ? 44 : 0)");
         assert_eq!(search_morph(&animated_width, field).len(), 1);
@@ -401,8 +401,8 @@ mod tests {
         assert_eq!(search_morph(&animated_out, field).len(), 1);
         let clipped = dock.replace("backgroundMaterial=\"glass\"", "overflow=\"hidden\"");
         assert!(!search_morph(&clipped, field).is_empty());
-        let no_field_transition = field.replace(" -exact-layout-transition=\"x\"", "");
-        assert_eq!(search_morph(dock, &no_field_transition).len(), 1);
+        let field_transition = format!("{field} -exact-layout-transition=\"x\"");
+        assert_eq!(search_morph(dock, &field_transition).len(), 1);
     }
 
     #[test]
