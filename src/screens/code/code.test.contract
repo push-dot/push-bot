@@ -445,3 +445,205 @@ test "the Code @ menu says when the session has no files"
   expect tree has "code-mention-list"
   expect text "code-mention-empty" == "이 세션에 연결된 파일이 없어요."
   expect tree missing "code-mention-file-title"
+
+test "the Code composer shows the attach button left of the model"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  expect tree has "composer-attach"
+  expect layout "composer-attach" right <= layout "composer-model" left
+  expect layout "composer-model" right <= layout "composer-mention" left
+  expect layout "composer-mention" right <= layout "composer-send" left
+
+test "a picked file uploads once and shows a chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  expect tree has "attach-sheet"
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect sent codeUpload times == 1
+  expect tree has "code-staged-hello.txt"
+  expect text "code-staged-hello.txt" == "hello.txt"
+  clock data
+  expect sent codeUpload times == 1
+  expect text "code-staged-hello.txt" == "hello.txt"
+
+test "a photo picked as a photo uploads as an image"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "photo.png", "mediaType": "image/png", "kind": "image", "sizeBytes": 29156, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-photo"
+  pick "code-attach-photo-input" "fixtures/photo.png"
+  clock settle
+  clock data
+  expect sent codeUpload.2 == "image/png"
+  expect tree has "code-staged-photo.png"
+
+test "a HEIC file picked as a file asks for the photo row"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/IMG_0412.HEIC"
+  clock settle
+  clock data
+  expect text "code-staged-IMG_0412.HEIC" == "IMG_0412.HEIC"
+  expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사진은 '사진'에서 골라 주세요."
+  expect sent codeUpload times == 0
+
+test "sending carries uploaded ids and clears the chips"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-16T00:00:00Z"}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  type "composer" "안녕"
+  tap "composer-send"
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST body.attachments.0 == "att-1"
+  expect tree missing "code-staged"
+  expect text "composer" == ""
+
+test "an attachment send error keeps the draft and marks its chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": null, "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 400 {"error": {"code": "VALIDATION_ERROR", "message": "bad", "details": {"field": "attachments", "id": "att-1"}}}
+  at "/code/s1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  type "composer" "보내기"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
+  expect text "composer" == "보내기"
+  expect tree has "code-staged-hello.txt"
+
+test "an attachment already used by another message keeps the draft"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": null, "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 409 {"error": {"code": "ATTACHMENT_IN_USE", "message": "used", "details": {"id": "att-1"}}}
+  at "/code/s1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  type "composer" "보내기"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
+  expect text "composer" == "보내기"
+
+test "an oversized send keeps the draft and chips"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": null, "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 413 {"error": {"code": "PAYLOAD_TOO_LARGE", "message": "big"}}
+  at "/code/s1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  type "composer" "보내기"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "한 번에 25MB까지 보낼 수 있어요. 파일을 줄여서 다시 보내 주세요."
+  expect text "composer" == "보내기"
+  expect tree has "code-staged-hello.txt"
+
+test "a session message shows its attachment chips"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [{"id": "m1", "role": "user", "body": "첨부", "attachments": [{"id": "a1", "name": "보고서.pdf", "mediaType": "application/pdf", "kind": "pdf", "sizeBytes": 1234, "createdAt": "2026-12-16T00:00:00Z"}]}], "events": []}}
+  at "/code/s1"
+  clock data
+  expect text "code-line-m1-att-a1" == "보고서.pdf · 1KB"
+
+test "an unsupported upload shows its error on the chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 415 {"error": {"code": "UNSUPPORTED_MEDIA_TYPE", "message": "no"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요"
+  expect tree has "code-staged-hello.txt"
+
+test "a too-large upload shows its error on the chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 413 {"error": {"code": "PAYLOAD_TOO_LARGE", "message": "big"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB까지 올릴 수 있어요"
+
+test "an upload quota shows its error on the chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 413 {"error": {"code": "PAYLOAD_TOO_LARGE", "message": "quota", "details": {"reason": "UPLOAD_QUOTA"}}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 더 올릴 수 없어요"
+
+test "an empty upload shows its error on the chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 400 {"error": {"code": "VALIDATION_ERROR", "message": "empty"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요"
