@@ -9,6 +9,7 @@ component CodeScreens
     route: string
     scope: string
     sessionId: string
+    askPush: action
     plan: string
     model: string
     sessionModel: string
@@ -34,7 +35,7 @@ component CodeScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
-        CodeSession(sessionId=sessionId, swap=swap, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
+        CodeSession(sessionId=sessionId, askPush=askPush, swap=swap, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
       else if route == "codePlugins"
         CodePlugins(scope=scope)
       else if route == "codeModel"

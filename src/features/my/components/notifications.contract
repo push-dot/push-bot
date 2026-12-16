@@ -7,9 +7,8 @@ component MyNotificationsScreen
   props
     active: bool
     askPush: action
-    codeOn: bool
+    pushState: string
     productOn: bool
-    setCode: action
     setProduct: action
   state writeError = ""
   resource settings = meSettings() as shape MySettings else empty()
@@ -35,6 +34,11 @@ component MyNotificationsScreen
     send changed = meSetNotify("notifyAiDone", on)
     if on
       askPush()
+  action allowNotifications
+    if pushState == "prompt"
+      askPush()
+    else
+      openSettings()
   action openSettings
     openURL("app-settings:")
   view
@@ -49,11 +53,10 @@ component MyNotificationsScreen
           progress aria-label="알림 설정을 불러오는 중이에요"
       else
         MyGroup()
-          button press=openSettings display="flex" align-items="center" gap=12 min-height=56 testId="notify-allow" aria-label="알림 허용"
+          button press=allowNotifications display="flex" align-items="center" gap=12 min-height=56 testId="notify-allow" aria-label="알림 허용"
             text "알림 허용" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
             Chevron(size=16, color="push.t3")
           MySwitch(label="Bot 알림", sub="", learn="", href="", on=botOn, first=false, testId="notify-bot", toggle=toggleBot)
-          MySwitch(label="Code 알림", sub="", learn="", href="", on=codeOn, first=false, testId="notify-code", toggle=setCode)
           MySwitch(label="제품 업데이트", sub="새로운 기능이 생기면 먼저 알림을 받아요", learn="", href="", on=productOn, first=false, testId="notify-product", toggle=setProduct)
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="notifications-error"
