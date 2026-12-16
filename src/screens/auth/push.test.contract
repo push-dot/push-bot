@@ -84,3 +84,17 @@ test "a direct chat tap that starts a signed-out app opens the chat after sign-i
   expect state nav.tabs.0.stack.length == 2
   expect state nav.tabs.0.stack.1.name == "chat"
   expect tree has "chat"
+
+test "a direct chat tap that starts a waiting app opens the chat after admission"
+  answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
+  at "/bots/b1"
+  clock settle
+  clock +1
+  expect tree has "title-waiting"
+  expect state nav.tabs.0.stack.length == 2
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock settle
+  expect state nav.tab == "bots"
+  expect state nav.tabs.0.stack.length == 2
+  expect state nav.tabs.0.stack.1.name == "chat"
+  expect tree has "chat"
