@@ -42,19 +42,25 @@ component ChatScreens
     noteQuickSend(botId, qs, seq)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative"
-      ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick, quickSendQs=quickSendQs, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, consumeQuickSend=consumeQuickSend)
-      if route == "chatConsent"
-        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+      if chatDetent(route, qs) == "fit-content"
+        if route == "chatConsent"
           ConsentSheet(botId=botId, back=back, open=open)
-      else if route == "chatReview"
-        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
-          ReviewSheet(botId=botId, back=back)
-      else if route == "chatPick"
-        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
-          MaterialPickSheet(botId=botId, back=back)
-      else if route == "chatChange"
-        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
-          ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
-      else if route != "chat"
-        column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+        else
           QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap, onSent=onQuickSheetSent)
+      else
+        ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick, quickSendQs=quickSendQs, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, consumeQuickSend=consumeQuickSend)
+        if route == "chatConsent"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            ConsentSheet(botId=botId, back=back, open=open)
+        else if route == "chatReview"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            ReviewSheet(botId=botId, back=back)
+        else if route == "chatPick"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            MaterialPickSheet(botId=botId, back=back)
+        else if route == "chatChange"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
+        else if route != "chat"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap, onSent=onQuickSheetSent)
