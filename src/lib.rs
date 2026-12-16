@@ -163,6 +163,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeActionApprove",
     "codeActionDiscard",
     "codeUpload",
+    "codeViewing",
     "githubIntegration",
     "githubInstall",
     "githubAuthorize",

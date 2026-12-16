@@ -3,11 +3,13 @@ use CodeHome, CodeSession, CodePlugins, CodeModelPicker, CodePublishDiff, CodeAt
 fn ownsCode(route: string): bool = ["code", "codePlugins", "session", "codeModel", "codePublish", "codeAttach"].includes(route)
 fn isCodeSheet(route: string): bool = ["codePlugins", "codeModel", "codePublish", "codeAttach"].includes(route)
 fn codeDetent(route: string): string = route == "codeModel" or route == "codePublish" or route == "codeAttach" ? "fit-content" : ""
+fn codeSessionActive(route: string, sessionId: string, topRoute: string, topSessionId: string): bool = route == "session" and topSessionId == sessionId and (topRoute == "session" or ["codeModel", "codePublish", "codeAttach"].includes(topRoute))
 
 component CodeScreens
   props
     route: string
     scope: string
+    active: bool
     sessionId: string
     askPush: action
     plan: string
@@ -35,7 +37,7 @@ component CodeScreens
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
-        CodeSession(sessionId=sessionId, askPush=askPush, swap=swap, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
+        CodeSession(active=active, sessionId=sessionId, askPush=askPush, swap=swap, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
       else if route == "codePlugins"
         CodePlugins(scope=scope)
       else if route == "codeModel"

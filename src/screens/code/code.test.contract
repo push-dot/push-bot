@@ -228,6 +228,54 @@ test "the Code home lists sessions and opens one"
   expect tree has "composer"
   expect tree has "code-session-back"
 
+test "a visible Code session reports viewing right away, every 20 seconds, and stops when left"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "이력서 고치기", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "이력서 고치기", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST with 204
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  clock +1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST times == 1
+  clock +20000
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST times == 2
+  clock +20000
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST times == 3
+  tap "code-session-back"
+  clock data
+  clock +20000
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST times == 3
+
+test "a Code session stops reporting viewing in the background and reports again on return"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST with 204
+  at "/code/s1"
+  clock data
+  clock +1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST times == 1
+  prefer visibility-state hidden
+  clock +20000
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST times == 1
+  prefer visibility-state visible
+  clock +1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST times == 2
+
+test "a Code session keeps reporting viewing while one of its own sheets is on top"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST with 204
+  at "/code/s1"
+  clock data
+  clock +1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST times == 1
+  tap "composer-model"
+  clock settle
+  clock +20000
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST times == 2
+
 test "an unknown Code session status says it is unknown"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "staging_check"}]}
@@ -238,6 +286,7 @@ test "an unknown Code session status says it is unknown"
 test "a new session streams tokens into the live reply"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST with 204
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
     event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
     event {"type": "token", "text": " 둘", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
@@ -263,6 +312,7 @@ test "a new session streams tokens into the live reply"
 test "a dropped code stream resumes from the last event"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "이어서", "status": "running"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST with 204
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
     event {"type": "token", "text": "하나", "seq": 1, "at": "2026-12-13T00:00:01Z"}
     fail "connection lost" after 40
@@ -288,6 +338,7 @@ test "a dropped code stream resumes from the last event"
 test "a finished session rebuilds after stream active returns 409"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "bd8b6be5-c116-4150-8d63-4bde95bd7844", "title": "한 줄로만 답해 줘: 안녕", "status": "running"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/bd8b6be5-c116-4150-8d63-4bde95bd7844/viewing" method POST with 204
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/bd8b6be5-c116-4150-8d63-4bde95bd7844/stream/active?after=0" method GET with 409 {"error": {"code": "NO_ACTIVE_STREAM", "message": "no active stream"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/bd8b6be5-c116-4150-8d63-4bde95bd7844" method GET with 200 {"data": {"id": "bd8b6be5-c116-4150-8d63-4bde95bd7844", "title": "한 줄로만 답해 줘: 안녕", "status": "completed", "messages": [{"id": "aed3f8b5-0562-494f-ae15-83746d65f772", "role": "user", "body": "한 줄로만 답해 줘: 안녕", "createdAt": "2026-12-14T01:24:21.948Z"}, {"id": "38b13e69-3e99-42bf-b4de-98a128333bd5", "role": "assistant", "body": "요청을 반영하고 있어요.\n\n반영했어요.", "createdAt": "2026-12-14T01:24:22.011Z"}], "events": [{"seq": 3, "kind": "token", "payload": {"text": "요청을 반영하고 있어요."}}, {"seq": 6, "kind": "token", "payload": {"text": "\n\n반영했어요."}}, {"seq": 7, "kind": "done", "payload": {"summary": "mock runner finished"}}]}}
   tap "tab-code"
@@ -439,6 +490,7 @@ test "the selected model id goes on the create request"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source pushPermissionState with {"available": true, "state": "prompt"}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running", "model": "anthropic/claude-haiku-5-5"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST with 204
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
     event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
   at "/code/new"
@@ -982,6 +1034,7 @@ test "sending carries uploaded ids and clears the chips"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/viewing" method POST with 204
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
     event {"type": "done", "seq": 1, "at": "2026-12-16T00:00:00Z"}
   at "/code/new"
