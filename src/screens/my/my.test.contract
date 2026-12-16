@@ -25,6 +25,7 @@ answer source meSaveProfile with {"ok": true, "error": ""}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [{"role": "개발자", "company": "푸시", "period": "2020.03 – 현재"}], "careerDrafts": [{"key": "saved-0", "company": "푸시", "role": "개발자", "start": "2020.03", "end": "", "current": true, "description": ""}]}
 answer source meProfiles with {"items": [{"id": "base", "name": "김푸시", "initial": "김", "role": "백엔드 개발자", "detail": "3년차", "kind": "base"}]}
 answer source meSetTalk with {"ok": true, "error": ""}
+answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
 
 test "the 마이 tab shows the account card, usage and subscription"
   tap "tab-my"
@@ -857,3 +858,11 @@ test "career: a saved row that had a start cannot be saved with the start cleare
   type "career-start-0" ""
   expect disabled "career-save"
   expect tree has "career-missing"
+
+test "the 마이 home links to the 로그인 정보 screen"
+  tap "tab-my"
+  clock data
+  expect text "my-vault" == "로그인 정보"
+  tap "my-vault"
+  clock data
+  expect text "title-my-vault" == "로그인 정보"

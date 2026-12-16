@@ -67,6 +67,25 @@ pub struct ToolFrame {
     pub result: Option<Map<String, Json>>,
 }
 
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct VaultCard {
+    pub id: String,
+    pub request_id: String,
+    pub flow: String,
+    pub kind: String,
+    pub label: String,
+    pub site_name: String,
+    pub site_domain: String,
+    pub mode: String,
+    pub identity: bool,
+    pub status: String,
+    pub secret_ref: String,
+}
+
+pub fn vault_id(request_id: &str) -> String {
+    format!("vault-{request_id}")
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
     Token {
@@ -106,6 +125,10 @@ pub enum Frame {
     Notice {
         text: String,
     },
+    Vault(VaultCard),
+    SecretInChat {
+        message_id: String,
+    },
     Cancelled {
         resumable: bool,
     },
@@ -130,6 +153,8 @@ impl Frame {
             Frame::File { .. } => "file",
             Frame::CodeSession { .. } => "codeSession",
             Frame::Notice { .. } => "notice",
+            Frame::Vault(_) => "vault",
+            Frame::SecretInChat { .. } => "secretInChat",
             Frame::Cancelled { .. } => "cancelled",
             Frame::Done { .. } => "done",
             Frame::Error { .. } => "error",
@@ -193,6 +218,7 @@ pub enum ChatItem {
         id: String,
         notice: RunNotice,
     },
+    Vault(VaultCard),
     Worked {
         id: String,
         seconds: f64,
@@ -229,6 +255,7 @@ impl ChatItem {
             | ChatItem::Worked { id, .. }
             | ChatItem::Error { id, .. } => id,
             ChatItem::Tool(tool) => &tool.id,
+            ChatItem::Vault(card) => &card.id,
         }
     }
 
@@ -242,6 +269,7 @@ impl ChatItem {
             ChatItem::File { .. } => "file",
             ChatItem::CodeSession { .. } => "codeSession",
             ChatItem::Notice { .. } => "notice",
+            ChatItem::Vault(_) => "vault",
             ChatItem::Worked { .. } => "worked",
             ChatItem::Error { .. } => "error",
         }
@@ -345,6 +373,11 @@ pub enum ChatAction {
         at: f64,
     },
     AnswerDone,
+    Vault(Vec<VaultCard>),
+    VaultStatus {
+        request_id: String,
+        status: String,
+    },
     Reopen {
         surface_id: String,
         error: ServerError,

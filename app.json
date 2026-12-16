@@ -65,7 +65,8 @@
         "@exact/push",
         "@exact/clipboard",
         "@exact/passkeys",
-        "@exact/sign-in"
+        "@exact/sign-in",
+        "@exact/local-auth"
       ]
     }
   }

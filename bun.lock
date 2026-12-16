@@ -6,6 +6,7 @@
       "name": "push-bot",
       "dependencies": {
         "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
+        "@exact/local-auth": "file:.exact/checkout/packages/local-auth",
         "@exact/passkeys": "file:.exact/checkout/packages/passkeys",
         "@exact/purchases": "file:.exact/checkout/packages/purchases",
         "@exact/push": "file:.exact/checkout/packages/push",
@@ -84,6 +85,8 @@
     "@cspotcode/source-map-support": ["@cspotcode/source-map-support@0.8.1", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.9" } }, "sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw=="],
 
     "@exact/clipboard": ["@exact/clipboard@file:.exact/checkout/packages/clipboard", {}],
+
+    "@exact/local-auth": ["@exact/local-auth@file:.exact/checkout/packages/local-auth", {}],
 
     "@exact/passkeys": ["@exact/passkeys@file:.exact/checkout/packages/passkeys", {}],
 

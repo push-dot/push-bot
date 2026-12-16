@@ -1,5 +1,5 @@
 use h3 from "../../theme/tokens.contract"
-use QuickView, ChangeSheetView, ReviewPage from "../../features/chat/index.contract"
+use QuickView, ChangeSheetView, ReviewPage, VaultRequest from "../../features/chat/index.contract"
 
 fn mascotMark(body: string): string = body == "push.botBody" ? "assets/icons/mascot/push.png" : body == "#2BB5A0" ? "assets/icons/mascot/teal.png" : body == "#5BC0EB" ? "assets/icons/mascot/sky.png" : body == "#3B82F6" ? "assets/icons/mascot/blue.png" : body == "#8B6FE8" ? "assets/icons/mascot/violet.png" : body == "#F06595" ? "assets/icons/mascot/pink.png" : body == "#E5484D" ? "assets/icons/mascot/red.png" : body == "#F2704E" ? "assets/icons/mascot/coral.png" : body == "#E0A040" ? "assets/icons/mascot/amber.png" : body == "#7FB069" ? "assets/icons/mascot/green.png" : body == "#8A6A4E" ? "assets/icons/mascot/brown.png" : "assets/icons/mascot/gray.png"
 
@@ -59,3 +59,15 @@ component ChatFindHeader
   view
     header display="flex" align-items="center"
       button id="close" press=back aria-label="뒤로" aria-hidden=true appearance="none" position="absolute" width=1 height=1
+
+component SecureInputHeader
+  props
+    botId: string
+    requestId: string
+    back: action
+  resource req = chatVaultRequest(botId, requestId) as shape VaultRequest else empty()
+  view
+    header display="flex" align-items="center" gap=8
+      button id="close" buttonStyle="glass" press=back aria-label="닫기" testId="secure-close"
+        image "symbol:close"
+      text req.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="secure-title"

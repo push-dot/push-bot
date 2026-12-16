@@ -227,7 +227,6 @@ fn groups() -> Vec<MentionGroup> {
 }
 
 #[test]
-#[test]
 fn marks_take_whole_graphemes_and_fall_back_to_an_icon() {
     let sources = QsSources {
         bookmarks: Some(vec![posting("p1", "👩‍💻 토스"), posting("p2", "🦊 당근")]),

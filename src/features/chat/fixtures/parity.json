@@ -2044,7 +2044,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2094,7 +2105,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2134,7 +2156,18 @@
             "label": "좋아요,",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2181,7 +2214,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2221,7 +2265,18 @@
             "label": "좋아요, 볼게요",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2268,7 +2323,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2308,7 +2374,18 @@
             "label": "좋아요, 볼게요",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2358,7 +2435,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2398,7 +2486,18 @@
             "label": "좋아요, 볼게요",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -2573,7 +2672,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2623,7 +2733,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2673,7 +2794,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2713,7 +2845,18 @@
             "label": "읽었어요",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2907,7 +3050,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2957,7 +3111,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "t2:4",
@@ -2997,7 +3162,18 @@
             "label": "하는 중",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3044,7 +3220,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "t2:4",
@@ -3084,7 +3271,18 @@
             "label": "하는 중",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3134,7 +3332,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "t2:4",
@@ -3174,7 +3383,18 @@
             "label": "하는 중",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -3389,7 +3609,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3439,7 +3670,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -3492,7 +3734,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -3532,7 +3785,18 @@
             "label": "봤어요",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3712,7 +3976,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3782,7 +4057,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3832,7 +4118,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3879,7 +4176,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -3919,7 +4227,18 @@
             "label": "다음 계정의 답",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -4081,7 +4400,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -4131,7 +4461,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -4171,7 +4512,18 @@
             "label": "하는 중",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -4218,7 +4570,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -4258,7 +4621,18 @@
             "label": "하는 중",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "stopped-2",
@@ -4284,7 +4658,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -4331,7 +4716,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -4371,7 +4767,18 @@
             "label": "하는 중",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "stopped-2",
@@ -4397,7 +4804,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -4541,7 +4959,18 @@
             "label": "이력서",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -4588,7 +5017,18 @@
             "label": "이력서",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "err-1",
@@ -4614,7 +5054,18 @@
             "label": "",
             "sessionId": "",
             "codeStatus": "",
-            "repoLabel": ""
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,

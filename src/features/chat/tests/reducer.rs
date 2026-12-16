@@ -445,3 +445,102 @@ fn a_code_session_frame_adds_a_card_and_updates_the_same_session_again() {
         Some(ChatItem::CodeSession { ref status, .. }) if status == "failed"
     ));
 }
+
+fn vault_frame(request_id: &str, status: &str) -> Json {
+    json!({ "type": "request_secure_input", "requestId": request_id, "kind": "login", "label": "사람인 로그인", "site": { "domain": "saramin.co.kr", "name": "사람인" }, "mode": "persistent", "identity": false, "status": status, "expiresAt": "2026-11-25T21:10:00Z" })
+}
+
+fn vault_status(s: &ChatState, request_id: &str) -> Option<String> {
+    s.items.iter().find_map(|i| match i {
+        ChatItem::Vault(card) if card.request_id == request_id => Some(card.status.clone()),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_vault_request_is_one_card_and_a_repeat_frame_moves_its_status() {
+    let opened = run(
+        &[
+            send(),
+            ChatAction::Follow {
+                turn: None,
+                after: None,
+                at: t0(),
+                send: true,
+            },
+        ],
+        empty_chat(),
+    );
+    let s = run(&[ev(1.0, vault_frame("r1", "pending")), ev(2.0, vault_frame("r1", "done"))], opened);
+    assert_eq!(s.items.iter().filter(|i| matches!(i, ChatItem::Vault(_))).count(), 1);
+    assert_eq!(vault_status(&s, "r1").as_deref(), Some("done"));
+}
+
+#[test]
+fn a_vault_frame_never_starts_or_stops_a_run() {
+    let before = run(
+        &[ChatAction::Follow {
+            turn: Some("turn-1".into()),
+            after: None,
+            at: t0(),
+            send: false,
+        }],
+        empty_chat(),
+    );
+    let after = reduce(&before, &ev(1.0, vault_frame("r1", "pending")));
+    assert_eq!(after.run, before.run);
+    assert_eq!(reduce(&after, &ev(2.0, vault_frame("r1", "expired"))).run, before.run);
+}
+
+#[test]
+fn an_answered_card_does_not_go_back_to_pending_when_a_reload_lists_it_open() {
+    let card = |status: &str| crate::features::chat::VaultCard {
+        id: "vault-r1".into(),
+        request_id: "r1".into(),
+        flow: "secureInput".into(),
+        kind: "login".into(),
+        status: status.into(),
+        ..Default::default()
+    };
+    let s = run(
+        &[
+            ChatAction::Vault(vec![card("pending")]),
+            ChatAction::VaultStatus {
+                request_id: "r1".into(),
+                status: "done".into(),
+            },
+            ChatAction::Vault(vec![card("pending")]),
+        ],
+        empty_chat(),
+    );
+    assert_eq!(vault_status(&s, "r1").as_deref(), Some("done"));
+    assert_eq!(s.items.len(), 1);
+}
+
+#[test]
+fn a_password_in_chat_leaves_a_notice_that_points_to_the_secure_card() {
+    let s = run(
+        &[
+            ChatAction::Follow {
+                turn: Some("turn-1".into()),
+                after: None,
+                at: t0(),
+                send: false,
+            },
+            ev(1.0, json!({ "type": "secret_in_chat", "messageId": "m1" })),
+        ],
+        empty_chat(),
+    );
+    let notices: Vec<_> = s
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ChatItem::Notice {
+                notice: RunNotice::Failed { text },
+                ..
+            } => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notices, ["비밀번호가 보여서 메시지에서 지웠어요. 비밀번호는 보안 입력 카드로 입력해 주세요."]);
+}
