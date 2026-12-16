@@ -601,3 +601,13 @@ test "a truncated diff says it is cut"
   expect tree has "publish-diff-sheet"
   expect text "publish-diff-truncated" == "diff가 길어서 일부만 보여요."
   expect text "publish-diff-text" == "diff --git a/src/a.rs b/src/a.rs"
+test "a FAILED publish shows Korean even when the server message is English"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "FAILED", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": {"code": "GITHUB_PUSH_FAILED", "message": "GitHub push failed: non-fast-forward"}, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree has "publish-card"
+  expect text "publish-failed-error" == "GitHub에 올리지 못했어요. 다시 올려 주세요."
+  expect tree has "publish-retry"

@@ -371,7 +371,7 @@ fn publish_json(id: &str, status: &str, published_as: &str, truncated: bool, now
         },
         "publishedAs": if published_as.is_empty() { Value::Null } else { json!(published_as) },
         "error": if status == "FAILED" {
-            json!({ "code": "GITHUB_PUSH_FAILED", "message": "GitHub에 올리지 못했어요. 다시 올려 주세요." })
+            json!({ "code": "GITHUB_PUSH_FAILED", "message": "GitHub push failed: non-fast-forward" })
         } else {
             Value::Null
         },

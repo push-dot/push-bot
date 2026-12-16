@@ -47,7 +47,7 @@ shape CodePublishSheet
 
 fn publishFileStatus(status: string): string = status == "added" ? "추가" : status == "modified" ? "수정" : status == "deleted" ? "삭제" : status == "renamed" ? "이름 변경" : status
 fn publishedAsText(value: string): string = value == "user" ? "내 GitHub 계정으로 올렸어요" : value == "app" ? "Push 앱으로 올렸어요" : ""
-fn publishErrorText(publish: CodePublish): string = publish.error.message != "" ? publish.error.message : "GitHub에 올리지 못했어요. 다시 올려 주세요."
+fn publishErrorText(): string = "GitHub에 올리지 못했어요. 다시 올려 주세요."
 
 component PublishCard
   props
@@ -90,7 +90,7 @@ component PublishCard
         text "변경을 올리지 않고 버렸어요." class=c1 color="push.t3" testId="publish-discarded"
       else if publish.status == "FAILED"
         column display="flex" flex-direction="column" gap=8
-          text publishErrorText(publish) class=c1 color="push.red" role="alert" testId="publish-failed-error"
+          text publishErrorText() class=c1 color="push.red" role="alert" testId="publish-failed-error"
           button press=approve disabled=busy appearance="none" align-self="flex-start" min-height=40 padding="0 16px" border-radius=20 background-color="push.ac" opacity=(busy ? 0.4 : 1) testId="publish-retry"
             text "올리기" color="push.onFill" class=c1 font-weight=700
       if publishError != ""
