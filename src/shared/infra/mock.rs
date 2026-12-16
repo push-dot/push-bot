@@ -75,6 +75,30 @@ pub fn response(method: &str, path: &str, query: &[(String, String)], now: f64) 
             };
         }
     }
+    if method == "POST" && path.starts_with("code/sessions/") && path.contains("/actions/") {
+        let rest = path.trim_start_matches("code/sessions/");
+        let mut parts = rest.split('/');
+        let session = parts.next().unwrap_or("");
+        let _ = parts.next();
+        let action_id = parts.next().unwrap_or("");
+        let verb = parts.next().unwrap_or("");
+        if !is_mock_actions(session) || !is_mock_action_id(action_id) || (verb != "approve" && verb != "discard") {
+            return Response {
+                status: 404,
+                headers: vec![],
+                body: json!({ "error": { "code": "NOT_FOUND", "message": "not found" } }).to_string().into_bytes(),
+            };
+        }
+        if session != "mock-actions" {
+            return Response {
+                status: 409,
+                headers: vec![],
+                body: json!({ "error": { "code": "ACTION_NOT_PENDING", "message": "already decided" } })
+                    .to_string()
+                    .into_bytes(),
+            };
+        }
+    }
     if method == "GET" && path.starts_with("code/sessions/") && path.ends_with("/files") {
         let flag = query.iter().find(|(k, _)| k == "query").map(|(_, v)| v.as_str()).unwrap_or("");
         if flag == "__github_not_connected" {
@@ -111,6 +135,56 @@ pub fn stream_end() -> exact_runner::Outcome {
 
 pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
     let at = iso_string(now);
+    if request.url.contains("/code/sessions/mock-actions/") {
+        return vec![
+            Message {
+                data: json!({
+                    "type": "action_pending",
+                    "actionId": "act-merge-1",
+                    "actionType": "merge",
+                    "repo": "cyjoon/push-bot",
+                    "target": { "kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241" },
+                    "title": "feat(code): add publish approval card",
+                    "seq": 1,
+                    "at": &at,
+                })
+                .to_string(),
+                ..Message::default()
+            },
+            Message {
+                data: json!({
+                    "type": "action_pending",
+                    "actionId": "act-issue-1",
+                    "actionType": "issue",
+                    "repo": "cyjoon/push-bot",
+                    "target": { "kind": "repo", "number": null, "url": null },
+                    "title": "로그인 오류를 고쳐요",
+                    "seq": 2,
+                    "at": &at,
+                })
+                .to_string(),
+                ..Message::default()
+            },
+            Message {
+                data: json!({
+                    "type": "action_pending",
+                    "actionId": "act-comment-1",
+                    "actionType": "comment",
+                    "repo": "cyjoon/push-bot",
+                    "target": { "kind": "issue", "number": 13, "url": "https://github.com/push-dot/push-bot/issues/13" },
+                    "title": null,
+                    "seq": 3,
+                    "at": &at,
+                })
+                .to_string(),
+                ..Message::default()
+            },
+            Message {
+                data: json!({ "type": "done", "seq": 4, "at": &at }).to_string(),
+                ..Message::default()
+            },
+        ];
+    }
     if request.url.contains("/code/sessions/mock-publish/") {
         let files = publish_files_json();
         let totals = publish_totals_json();
@@ -380,7 +454,10 @@ fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64)
                 { "id": "mock-published", "title": "올림 (내 계정)", "status": "completed" },
                 { "id": "mock-published-app", "title": "올림 (앱)", "status": "completed" },
                 { "id": "mock-discarded", "title": "버림", "status": "completed" },
-                { "id": "mock-failed", "title": "실패", "status": "failed" }
+                { "id": "mock-failed", "title": "실패", "status": "failed" },
+                { "id": "mock-actions", "title": "작업 대기", "status": "completed" },
+                { "id": "mock-actions-done", "title": "작업 완료", "status": "completed" },
+                { "id": "mock-actions-failed", "title": "작업 실패", "status": "failed" }
             ] })),
             "POST" => Some(json!({ "data": { "id": "mock-code-1", "title": "Mock 세션", "status": "running", "model": null } })),
             _ => None,
@@ -391,9 +468,10 @@ fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64)
     let id = parts.next().unwrap_or("");
     let action = parts.next().unwrap_or("");
     let sub = parts.next().unwrap_or("");
-    match (method, action, sub) {
-        ("GET", "files", "") => Some(code_files(query)),
-        ("GET", "", "") => {
+    let sub2 = parts.next().unwrap_or("");
+    match (method, action, sub, sub2) {
+        ("GET", "files", "", "") => Some(code_files(query)),
+        ("GET", "", "", "") => {
             let messages = if id == "mock-code-1" {
                 json!([{ "id": "mock-msg-1", "role": "user", "body": "첨부 확인", "attachments": [attachment(now)] }])
             } else {
@@ -401,10 +479,13 @@ fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64)
             };
             Some(json!({ "data": { "id": id, "title": "Mock 세션", "status": "idle", "model": null, "messages": messages, "events": [] } }))
         }
-        ("POST", "stream", "") => Some(json!({ "data": { "id": id, "status": "idle" } })),
-        ("GET", "publish", "") => mock_publish(id, now),
-        ("POST", "publish", "approve") => mock_publish_action(id, now, "PUBLISHED"),
-        ("POST", "publish", "discard") => mock_publish_action(id, now, "DISCARDED"),
+        ("POST", "stream", "", "") => Some(json!({ "data": { "id": id, "status": "idle" } })),
+        ("GET", "publish", "", "") => mock_publish(id, now),
+        ("POST", "publish", "approve", "") => mock_publish_action(id, now, "PUBLISHED"),
+        ("POST", "publish", "discard", "") => mock_publish_action(id, now, "DISCARDED"),
+        ("GET", "actions", "", "") => Some(actions_response(id, now)),
+        ("POST", "actions", action_id, "approve") => action_decision(id, action_id, "DONE", now),
+        ("POST", "actions", action_id, "discard") => action_decision(id, action_id, "DISCARDED", now),
         _ => None,
     }
 }
@@ -502,6 +583,104 @@ fn mock_publish_action(id: &str, now: f64, status: &str) -> Option<Value> {
         ""
     };
     Some(publish_json(id, status, published_as, false, now))
+}
+
+fn is_mock_actions(id: &str) -> bool {
+    matches!(id, "mock-actions" | "mock-actions-done" | "mock-actions-failed")
+}
+
+fn is_mock_action_id(id: &str) -> bool {
+    matches!(id, "act-merge-1" | "act-issue-1" | "act-comment-1")
+}
+
+fn action_json(action_id: &str, status: &str, now: f64) -> Value {
+    let (kind, target, title, body, merge, result, acted_as) = match action_id {
+        "act-merge-1" => (
+            "merge",
+            json!({ "kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241" }),
+            json!("feat(code): add publish approval card"),
+            json!("승인 카드와 diff 시트를 추가했어요."),
+            json!({
+                "pr": { "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241" },
+                "method": "squash",
+                "mergeable": "clean",
+                "checks": { "state": "success", "passed": 3, "failed": 0, "pending": 0 }
+            }),
+            if status == "DONE" {
+                json!({ "url": "https://github.com/push-dot/push-bot/pull/241", "number": 241, "sha": "abc123", "commentId": null })
+            } else {
+                Value::Null
+            },
+            if status == "DONE" { json!("user") } else { Value::Null },
+        ),
+        "act-issue-1" => (
+            "issue",
+            json!({ "kind": "repo", "number": null, "url": null }),
+            json!("로그인 오류를 고쳐요"),
+            json!("로그인 버튼을 누르면 아무 반응이 없어요."),
+            Value::Null,
+            if status == "DONE" {
+                json!({ "url": "https://github.com/push-dot/push-bot/issues/13", "number": 13, "sha": null, "commentId": null })
+            } else {
+                Value::Null
+            },
+            if status == "DONE" { json!("app") } else { Value::Null },
+        ),
+        _ => (
+            "comment",
+            json!({ "kind": "issue", "number": 13, "url": "https://github.com/push-dot/push-bot/issues/13" }),
+            Value::Null,
+            json!("재현 절차를 댓글로 남길게요."),
+            Value::Null,
+            if status == "DONE" {
+                json!({ "url": "https://github.com/push-dot/push-bot/issues/13#issuecomment-456", "number": 13, "sha": null, "commentId": 456 })
+            } else {
+                Value::Null
+            },
+            if status == "DONE" { json!("user") } else { Value::Null },
+        ),
+    };
+    let error = if status == "FAILED" {
+        json!({ "code": "GITHUB_CALL_FAILED", "message": "GitHub call failed" })
+    } else {
+        Value::Null
+    };
+    json!({
+        "id": action_id,
+        "type": kind,
+        "status": status,
+        "repo": "cyjoon/push-bot",
+        "target": target,
+        "title": title,
+        "body": body,
+        "merge": merge,
+        "result": result,
+        "actedAs": acted_as,
+        "error": error,
+        "createdAt": iso_string(now - MINUTE),
+        "decidedAt": if status == "PENDING" { Value::Null } else { json!(iso_string(now)) },
+    })
+}
+
+fn actions_response(session: &str, now: f64) -> Value {
+    let status = match session {
+        "mock-actions" => "PENDING",
+        "mock-actions-done" => "DONE",
+        "mock-actions-failed" => "FAILED",
+        _ => return json!({ "data": [] }),
+    };
+    json!({ "data": [
+        action_json("act-merge-1", status, now),
+        action_json("act-issue-1", status, now),
+        action_json("act-comment-1", status, now),
+    ] })
+}
+
+fn action_decision(session: &str, action_id: &str, status: &str, now: f64) -> Option<Value> {
+    if !is_mock_actions(session) || !is_mock_action_id(action_id) {
+        return None;
+    }
+    Some(json!({ "data": action_json(action_id, status, now) }))
 }
 
 fn admitted() -> Value {
@@ -1154,7 +1333,7 @@ mod tests {
     }
 
     #[test]
-    fn code_sessions_list_the_publish_mock_sessions() {
+    fn code_sessions_list_the_mock_sessions() {
         let sessions = data("GET", "code/sessions");
         let items = sessions["data"].as_array().expect("sessions");
         let expected = [
@@ -1164,6 +1343,9 @@ mod tests {
             ("mock-published-app", "올림 (앱)"),
             ("mock-discarded", "버림"),
             ("mock-failed", "실패"),
+            ("mock-actions", "작업 대기"),
+            ("mock-actions-done", "작업 완료"),
+            ("mock-actions-failed", "작업 실패"),
         ];
         assert_eq!(items.len(), expected.len());
         for (id, title) in expected {

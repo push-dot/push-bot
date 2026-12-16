@@ -713,6 +713,213 @@ test "a FAILED publish shows Korean even when the server message is English"
   expect text "publish-failed-error" == "GitHub에 올리지 못했어요. 다시 올려 주세요."
   expect tree has "publish-retry"
 
+test "an action_pending stream event loads pending action cards"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree missing "action-card-act-merge-1"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "승인 카드와 diff 시트를 추가했어요.", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}, {"id": "act-issue-1", "type": "issue", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "repo", "number": null, "url": null}, "title": "로그인 오류를 고쳐요", "body": "로그인 버튼을 누르면 아무 반응이 없어요.", "merge": null, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}, {"id": "act-comment-1", "type": "comment", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "issue", "number": 13, "url": "https://github.com/push-dot/push-bot/issues/13"}, "title": null, "body": "재현 절차를 댓글로 남길게요.", "merge": null, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "action_pending", "actionId": "act-merge-1", "actionType": "merge", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "seq": 1, "at": "2026-12-16T00:00:01Z"}
+    event {"type": "action_pending", "actionId": "act-issue-1", "actionType": "issue", "repo": "cyjoon/push-bot", "target": {"kind": "repo", "number": null, "url": null}, "title": "로그인 오류를 고쳐요", "seq": 2, "at": "2026-12-16T00:00:02Z"}
+    event {"type": "action_pending", "actionId": "act-comment-1", "actionType": "comment", "repo": "cyjoon/push-bot", "target": {"kind": "issue", "number": 13, "url": "https://github.com/push-dot/push-bot/issues/13"}, "title": null, "seq": 3, "at": "2026-12-16T00:00:03Z"}
+    event {"type": "done", "seq": 4, "at": "2026-12-16T00:00:04Z"}
+    end
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect tree has "action-card-act-merge-1"
+  expect tree has "action-card-act-issue-1"
+  expect tree has "action-card-act-comment-1"
+  expect text "action-pr-act-merge-1" == "PR #241"
+  expect text "action-mergeable-act-merge-1" == "머지할 수 있어요"
+  expect text "action-checks-act-merge-1" == "체크 3개 통과 · 0개 실패 · 0개 대기"
+  expect text "action-method-act-merge-1" == "squash 머지"
+  expect text "action-title-act-issue-1" == "로그인 오류를 고쳐요"
+  expect text "action-body-act-issue-1" == "로그인 버튼을 누르면 아무 반응이 없어요."
+  expect text "action-target-act-comment-1" == "이슈 #13"
+  expect text "action-body-act-comment-1" == "재현 절차를 댓글로 남길게요."
+
+test "approving a merge shows the PR result and actedAs"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 200 {"data": {"id": "act-merge-1", "type": "merge", "status": "DONE", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": {"url": "https://github.com/push-dot/push-bot/pull/241", "number": 241, "sha": "abc123", "commentId": null}, "actedAs": "user", "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": "2026-12-16T00:01:00Z"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST has header "Idempotency-Key"
+  expect text "action-result-act-merge-1" == "PR 보기"
+  expect text "action-acted-as-act-merge-1" == "내 GitHub 계정으로 머지했어요"
+  expect tree missing "action-approve-act-merge-1"
+
+test "approving an issue shows the issue result and app actedAs"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-issue-1", "type": "issue", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "repo", "number": null, "url": null}, "title": "로그인 오류를 고쳐요", "body": "로그인 버튼을 누르면 아무 반응이 없어요.", "merge": null, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-issue-1/approve" method POST with 200 {"data": {"id": "act-issue-1", "type": "issue", "status": "DONE", "repo": "cyjoon/push-bot", "target": {"kind": "repo", "number": null, "url": null}, "title": "로그인 오류를 고쳐요", "body": "로그인 버튼을 누르면 아무 반응이 없어요.", "merge": null, "result": {"url": "https://github.com/push-dot/push-bot/issues/13", "number": 13, "sha": null, "commentId": null}, "actedAs": "app", "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": "2026-12-16T00:01:00Z"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-issue-1"
+  clock data
+  clock settle
+  expect text "action-result-act-issue-1" == "이슈 보기"
+  expect text "action-acted-as-act-issue-1" == "Push 앱으로 이슈를 만들었어요"
+
+test "approving a comment shows the comment result and actedAs"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-comment-1", "type": "comment", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "issue", "number": 13, "url": "https://github.com/push-dot/push-bot/issues/13"}, "title": null, "body": "재현 절차를 댓글로 남길게요.", "merge": null, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-comment-1/approve" method POST with 200 {"data": {"id": "act-comment-1", "type": "comment", "status": "DONE", "repo": "cyjoon/push-bot", "target": {"kind": "issue", "number": 13, "url": "https://github.com/push-dot/push-bot/issues/13"}, "title": null, "body": "재현 절차를 댓글로 남길게요.", "merge": null, "result": {"url": "https://github.com/push-dot/push-bot/issues/13#issuecomment-456", "number": 13, "sha": null, "commentId": 456}, "actedAs": "user", "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": "2026-12-16T00:01:00Z"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-comment-1"
+  clock data
+  clock settle
+  expect text "action-result-act-comment-1" == "댓글 보기"
+  expect text "action-acted-as-act-comment-1" == "내 GitHub 계정으로 댓글을 남겼어요"
+
+test "discarding an action asks for confirmation and shows the note"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/discard" method POST with 200 {"data": {"id": "act-merge-1", "type": "merge", "status": "DISCARDED", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": "2026-12-16T00:01:00Z"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-discard-act-merge-1"
+  clock settle
+  expect tree has "action-discard-confirm-act-merge-1"
+  tap "action-discard-confirm-act-merge-1"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/discard" method POST has header "Idempotency-Key"
+  expect text "action-discarded-act-merge-1" == "제안을 취소했어요."
+  expect tree missing "action-approve-act-merge-1"
+
+test "an ACTION_NOT_PENDING approve re-reads the action state"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  at "/code/s1"
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "DONE", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": {"url": "https://github.com/push-dot/push-bot/pull/241", "number": 241, "sha": "abc123", "commentId": null}, "actedAs": "user", "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": "2026-12-16T00:01:00Z"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 409 {"error": {"code": "ACTION_NOT_PENDING", "message": "already done"}}
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-result-act-merge-1" == "PR 보기"
+  expect text "action-acted-as-act-merge-1" == "내 GitHub 계정으로 머지했어요"
+  expect tree missing "action-approve-act-merge-1"
+
+test "an action GITHUB_NOT_CONNECTED error keeps the buttons"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 409 {"error": {"code": "GITHUB_NOT_CONNECTED", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-error-act-merge-1" == "GitHub를 연결해 주세요. Code 홈 위쪽 연결 버튼에서 연결할 수 있어요."
+  expect tree has "action-approve-act-merge-1"
+  expect tree has "action-discard-act-merge-1"
+
+test "an action PR_NOT_FROM_SESSION error keeps the buttons"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 409 {"error": {"code": "PR_NOT_FROM_SESSION", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-error-act-merge-1" == "이 세션에서 만든 PR만 머지할 수 있어요."
+  expect tree has "action-approve-act-merge-1"
+
+test "an action PR_NOT_MERGEABLE error keeps the buttons"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 409 {"error": {"code": "PR_NOT_MERGEABLE", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-error-act-merge-1" == "지금은 머지할 수 없는 PR이에요."
+  expect tree has "action-approve-act-merge-1"
+
+test "an action CHECKS_FAILING error keeps the buttons"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 409 {"error": {"code": "CHECKS_FAILING", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-error-act-merge-1" == "체크가 끝나야 머지할 수 있어요."
+  expect tree has "action-approve-act-merge-1"
+
+test "an action BRANCH_PROTECTED error keeps the buttons"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 409 {"error": {"code": "BRANCH_PROTECTED", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-error-act-merge-1" == "브랜치 보호 설정 때문에 머지할 수 없어요."
+  expect tree has "action-approve-act-merge-1"
+
+test "a 502 GITHUB_CALL_FAILED approve shows the Korean failure"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 502 {"error": {"code": "GITHUB_CALL_FAILED", "message": "GitHub call failed"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-failed-act-merge-1" == "GitHub에서 처리하지 못했어요."
+  expect tree missing "action-approve-act-merge-1"
+  expect tree missing "action-discard-act-merge-1"
+
+test "a FAILED action ignores the server's English message"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "FAILED", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": {"code": "GITHUB_CALL_FAILED", "message": "GitHub call failed"}, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": "2026-12-16T00:01:00Z"}]}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree has "action-card-act-merge-1"
+  expect text "action-failed-act-merge-1" == "GitHub에서 처리하지 못했어요."
+  expect tree missing "action-approve-act-merge-1"
+
 test "the Code composer shows the attach button left of the model"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/code/new"
@@ -914,3 +1121,33 @@ test "an empty upload shows its error on the chip"
   clock settle
   clock data
   expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요"
+
+test "an action GITHUB_PERMISSION_REQUIRED error keeps the buttons"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 403 {"error": {"code": "GITHUB_PERMISSION_REQUIRED", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-error-act-merge-1" == "GitHub 권한이 더 필요해요. Code 홈 위쪽 연결 버튼에서 권한을 다시 허용해 주세요."
+  expect tree has "action-approve-act-merge-1"
+  expect tree has "action-discard-act-merge-1"
+
+test "an action GITHUB_REPO_NOT_ALLOWED error keeps the buttons"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 403 {"error": {"code": "GITHUB_REPO_NOT_ALLOWED", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-error-act-merge-1" == "이 저장소에는 접근 권한이 없어요. GitHub 앱 설정에서 저장소를 허용해 주세요."
+  expect tree has "action-approve-act-merge-1"
+  expect tree has "action-discard-act-merge-1"
