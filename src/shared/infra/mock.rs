@@ -293,7 +293,14 @@ fn code_plugins(method: &str, path: &str) -> Option<Value> {
 fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64) -> Option<Value> {
     if path == "code/sessions" {
         return match method {
-            "GET" => Some(json!({ "data": [] })),
+            "GET" => Some(json!({ "data": [
+                { "id": "mock-publish", "title": "올리기 대기", "status": "completed" },
+                { "id": "mock-publish-truncated", "title": "올리기 diff 잘림", "status": "completed" },
+                { "id": "mock-published", "title": "올림 (내 계정)", "status": "completed" },
+                { "id": "mock-published-app", "title": "올림 (앱)", "status": "completed" },
+                { "id": "mock-discarded", "title": "버림", "status": "completed" },
+                { "id": "mock-failed", "title": "실패", "status": "failed" }
+            ] })),
             "POST" => Some(json!({ "data": { "id": "mock-code-1", "title": "Mock 세션", "status": "running", "model": null } })),
             _ => None,
         };
@@ -991,6 +998,24 @@ mod tests {
         let items = files["data"].as_array().expect("files");
         assert!(items.iter().any(|f| f["path"] == "src/main.rs" && f["kind"] == "file"));
         assert!(items.iter().all(|f| f["path"].as_str().is_some_and(|p| p.contains("src"))));
+    }
+
+    #[test]
+    fn code_sessions_list_the_publish_mock_sessions() {
+        let sessions = data("GET", "code/sessions");
+        let items = sessions["data"].as_array().expect("sessions");
+        let expected = [
+            ("mock-publish", "올리기 대기"),
+            ("mock-publish-truncated", "올리기 diff 잘림"),
+            ("mock-published", "올림 (내 계정)"),
+            ("mock-published-app", "올림 (앱)"),
+            ("mock-discarded", "버림"),
+            ("mock-failed", "실패"),
+        ];
+        assert_eq!(items.len(), expected.len());
+        for (id, title) in expected {
+            assert!(items.iter().any(|s| s["id"] == id && s["title"] == title), "{id} should be listed as {title}");
+        }
     }
 
     #[test]
