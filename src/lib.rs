@@ -13,6 +13,7 @@ use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Ou
 
 use crate::app::runtime::Runtime;
 use crate::app::App;
+use crate::shared::infra::constants::EAS_PROJECT_ID;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
 
@@ -178,10 +179,18 @@ pub const RUST_SOURCES: &[&str] = &[
 
 pub struct PushBot(Runtime, Native);
 
+fn eas_project_id(from_env: &str) -> String {
+    if from_env.is_empty() {
+        EAS_PROJECT_ID.into()
+    } else {
+        from_env.into()
+    }
+}
+
 impl Default for PushBot {
     fn default() -> PushBot {
         let expo = Expo {
-            project_id: env!("PUSH_BOT_EAS_PROJECT_ID").into(),
+            project_id: eas_project_id(env!("PUSH_BOT_EAS_PROJECT_ID")),
             development: env!("APNS_SANDBOX") == "1",
         };
         let keys = shared::infra::http::request_keys();
@@ -322,5 +331,16 @@ impl DataSource for PushBot {
 
     fn forgotten(&mut self, _store: &Store, in_flight: &[InFlight<'_>]) {
         self.0.forgotten(in_flight, |t| matches!(t, Target::Sent(UNTARGETED, _)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_eas_project_id_uses_the_build_setting_unless_it_is_empty() {
+        assert_eq!(eas_project_id("from-eas-json"), "from-eas-json");
+        assert_eq!(eas_project_id(""), EAS_PROJECT_ID);
     }
 }

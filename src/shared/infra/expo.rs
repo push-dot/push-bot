@@ -2,7 +2,7 @@ use exact_data::crypto::{digest, Sha};
 use exact_runner::{Outcome, Request};
 use serde_json::{json, Value};
 
-use super::constants::{EXPO_TOKEN_URL, JSON_TYPE};
+use super::constants::EXPO_TOKEN_URL;
 use super::http::json_of;
 use crate::shared::api::errors::redact;
 
@@ -35,7 +35,7 @@ pub fn request(subscription: &Value, expo: &Expo) -> Result<Request, String> {
         (None, None) => return Err("Expo push needs an APNs device token, or an Android FCM token and installationId".into()),
     };
     if expo.project_id.is_empty() {
-        return Err("app.json extra.eas.projectId is required for Expo push".into());
+        return Err("PUSH_BOT_EAS_PROJECT_ID is required for Expo push".into());
     }
     if text(device, "appId").is_empty() {
         return Err(format!("{platform} push subscription must name its application id"));
@@ -51,7 +51,7 @@ pub fn request(subscription: &Value, expo: &Expo) -> Result<Request, String> {
         "deviceToken": token,
         "projectId": expo.project_id,
     });
-    Ok(Request::post_json(EXPO_TOKEN_URL, &body.to_string()).header("content-type", JSON_TYPE))
+    Ok(Request::post_json(EXPO_TOKEN_URL, &body.to_string()))
 }
 
 fn error_field(body: &[u8], field: &str) -> Option<String> {
@@ -100,24 +100,28 @@ mod tests {
     fn an_apns_subscription_asks_expo_for_its_token_with_the_installation_s_device_id() {
         let request = request(&apple("aa"), &expo()).unwrap();
         assert_eq!(request.url, "https://exp.host/--/api/v2/push/getExpoPushToken");
+        assert_eq!(request.headers, vec![("content-type".to_string(), "application/json".to_string())]);
         let body = body_of(&request);
+        let id = device_id("i1");
         assert_eq!(
             (
                 body["type"].as_str(),
-                body["deviceToken"].as_str(),
+                body["deviceId"].as_str(),
                 body["development"].as_bool(),
+                body["appId"].as_str(),
+                body["deviceToken"].as_str(),
                 body["projectId"].as_str()
             ),
-            (Some("apns"), Some("aa"), Some(true), Some("p1"))
+            (Some("apns"), Some(id.as_str()), Some(true), Some("app.push.bot"), Some("aa"), Some("p1"))
         );
-        let id = body["deviceId"].as_str().unwrap();
         assert_eq!((id.len(), &id[14..15]), (36, "4"));
-        assert_eq!(id, device_id("i1"));
     }
 
     #[test]
     fn no_project_or_no_device_token_is_an_error_like_get_expo_push_token_async_throws() {
-        assert!(request(&apple("aa"), &Expo::default()).unwrap_err().contains("projectId"));
+        assert!(request(&apple("aa"), &Expo::default())
+            .unwrap_err()
+            .contains("PUSH_BOT_EAS_PROJECT_ID is required for Expo push"));
         assert!(request(&json!({ "apple": null, "android": null }), &expo()).is_err());
     }
 
