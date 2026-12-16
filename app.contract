@@ -78,6 +78,7 @@ routes nav
     codePublish "/code/:sessionId/publish"
     codeAttach "/code/:sessionId/attach"
   tab materials "/materials"
+    evidenceEdit "/materials/evidence/:id"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
     importMenu "/materials/import"
@@ -302,6 +303,8 @@ component PushBot
                     ModalTitleHeader(title="링크 추가", titleId="link-title", closeId="link-close", back=back)
                   else if e.name == "docRename"
                     ModalTitleHeader(title="서류 이름 바꾸기", titleId="doc-rename-title", closeId="doc-rename-close", back=back)
+                  else if e.name == "evidenceEdit"
+                    ModalTitleHeader(title="경력 고치기", titleId="evidence-edit-title", closeId="evidence-edit-close", back=back)
                   else if e.name == "chatPick"
                     ModalTitleHeader(title="자료 고르기", titleId="pick-title", closeId="pick-close", back=back)
                   else if e.name == "quickAll" or (e.name == "quickStart" and isQuickInput(e.params.qs))

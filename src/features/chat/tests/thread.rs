@@ -4,8 +4,9 @@ use serde_json::{json, Value as Json};
 
 use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::features::chat::{
-    elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits, Mascot,
-    RowKind, ServerError, SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, READ_OFF_TEXT,
+    elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits,
+    EvidenceAnswer, EvidenceDraftCard, Mascot, RowKind, ServerError, SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer,
+    ToolItem, ToolState, READ_OFF_TEXT,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
@@ -560,6 +561,53 @@ fn an_unparseable_site_url_keeps_the_row_value() {
     let v = view(&s);
     let t = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap().tool_action.as_ref().unwrap();
     assert_eq!(t.rows[0].value, "https://example.co.kr/apply/123");
+}
+
+#[test]
+fn a_new_message_does_not_close_an_evidence_draft_card() {
+    let card = EvidenceDraftCard {
+        id: "approval-1".into(),
+        title: "프로젝트를 경력에 넣을까요?".into(),
+        summary: "한 단락 요약".into(),
+        evidence_id: "evidence-1".into(),
+        options: vec![
+            ToolActionOption {
+                id: "add".into(),
+                label: "넣기".into(),
+            },
+            ToolActionOption {
+                id: "edit".into(),
+                label: "고치기".into(),
+            },
+            ToolActionOption {
+                id: "skip".into(),
+                label: "안 넣기".into(),
+            },
+        ],
+    };
+    let s = ChatState {
+        items: vec![ChatItem::EvidenceDraft { card, answer: None }],
+        ..empty_chat()
+    };
+    let s = reduce(&s, &send("u2", "새 메시지", 1.0));
+    let v = view(&s);
+    let row = v.rows.iter().find(|r| r.kind == RowKind::EvidenceDraft).unwrap();
+    let evidence = row.evidence.as_ref().unwrap();
+    assert_eq!(evidence.id, "approval-1");
+    assert_eq!(evidence.answer, "");
+    assert!(evidence.answerable);
+    let answered = reduce(
+        &s,
+        &ChatAction::EvidenceAnswered {
+            id: "approval-1".into(),
+            option: "add".into(),
+        },
+    );
+    let v = view(&answered);
+    let row = v.rows.iter().find(|r| r.kind == RowKind::EvidenceDraft).unwrap();
+    assert_eq!(row.evidence.as_ref().unwrap().answer, "added");
+    assert!(!row.evidence.as_ref().unwrap().answerable);
+    assert_eq!(EvidenceAnswer::Edited.as_str(), "edited");
 }
 
 #[test]
