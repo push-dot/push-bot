@@ -243,3 +243,26 @@ fn a_request_not_checked_yet_stays_loading() {
     let view: shapes::VaultRequest = ask(&mut w, "chatVaultRequest", &[s("b1"), s("nope")]);
     assert!(!view.found && !view.missing);
 }
+
+#[test]
+fn a_pending_card_missing_from_a_successful_pending_list_is_expired() {
+    let mut w = world(|_, p| {
+        if p.starts_with("/vault/requests") {
+            reply(200, json!({ "data": { "items": [] } }))
+        } else {
+            failing(404, "NOT_FOUND")
+        }
+    });
+    seed(&mut w, vec![card("r1", "secureInput", "login", "로그인")]);
+    let out = ask::<shapes::VaultReply>(&mut w, "chatVaultPending", &[s("b1"), s("e")]);
+    assert!(!out.ok);
+    assert_eq!(status_of(&mut w, "r1"), "expired");
+}
+
+#[test]
+fn a_failed_pending_list_leaves_the_card_pending() {
+    let mut w = world(|_, _| failing(500, "INTERNAL"));
+    seed(&mut w, vec![card("r1", "secureInput", "login", "로그인")]);
+    ask::<shapes::VaultReply>(&mut w, "chatVaultPending", &[s("b1"), s("e")]);
+    assert_eq!(status_of(&mut w, "r1"), "pending");
+}

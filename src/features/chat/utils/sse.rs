@@ -724,6 +724,19 @@ mod tests {
     }
 
     #[test]
+    fn parses_the_stored_user_message_frame_without_a_stamp() {
+        let parsed = parse_data(r#"{"type":"user_message","id":"m1","text":"my password is ••••","masked":true}"#).unwrap();
+        assert_eq!(parsed.frame.type_name(), "user_message");
+        assert_eq!((parsed.seq, parsed.at, parsed.turn), (None, None, None));
+    }
+
+    #[test]
+    fn a_user_message_frame_without_its_stored_fields_is_a_parse_error() {
+        assert!(is_parse_error(parse_data(r#"{"type":"user_message","id":"m1","text":"x"}"#)));
+        assert!(is_parse_error(parse_data(r#"{"type":"user_message","id":"m1","text":"x","masked":"yes"}"#)));
+    }
+
+    #[test]
     fn vault_frames_read_the_card_and_never_a_value() {
         let secure = parse(&with_stamp(
             1.0,
