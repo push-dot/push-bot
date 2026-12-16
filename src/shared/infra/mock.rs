@@ -1446,8 +1446,24 @@ fn secure_input(request_id: &str, kind: &str, label: &str, site: Value, mode: &s
 
 fn pending_vault_requests() -> Vec<Value> {
     vec![
-        secure_input("mock-login", "login", "사람인 로그인", vault_site("saramin.co.kr", "사람인"), "persistent", false, "pending"),
-        secure_input("mock-otp", "otp", "인증 코드", vault_site("wanted.co.kr", "원티드"), "ephemeral", false, "pending"),
+        secure_input(
+            "mock-login",
+            "login",
+            "사람인 로그인",
+            vault_site("saramin.co.kr", "사람인"),
+            "persistent",
+            false,
+            "pending",
+        ),
+        secure_input(
+            "mock-otp",
+            "otp",
+            "인증 코드",
+            vault_site("wanted.co.kr", "원티드"),
+            "ephemeral",
+            false,
+            "pending",
+        ),
         secure_input("mock-passport", "secret", "여권번호", Value::Null, "persistent", true, "pending"),
         vault_request(
             "request_login_method",
@@ -1469,9 +1485,25 @@ fn pending_vault_requests() -> Vec<Value> {
 
 fn vault_frames(at: &str) -> Vec<Message> {
     let mut frames = vec![
-        secure_input("mock-done", "login", "프로그래머스 로그인", vault_site("programmers.co.kr", "프로그래머스"), "persistent", false, "done"),
+        secure_input(
+            "mock-done",
+            "login",
+            "프로그래머스 로그인",
+            vault_site("programmers.co.kr", "프로그래머스"),
+            "persistent",
+            false,
+            "done",
+        ),
         secure_input("mock-canceled", "secret", "API 키", Value::Null, "persistent", false, "canceled"),
-        secure_input("mock-expired", "otp", "인증 코드", vault_site("remember.co.kr", "리멤버"), "ephemeral", false, "expired"),
+        secure_input(
+            "mock-expired",
+            "otp",
+            "인증 코드",
+            vault_site("remember.co.kr", "리멤버"),
+            "ephemeral",
+            false,
+            "expired",
+        ),
         secure_input("mock-refused", "secret", "주민등록번호", Value::Null, "persistent", false, "pending"),
         vault_request(
             "request_secret_use",

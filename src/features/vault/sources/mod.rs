@@ -1,7 +1,7 @@
 use exact_runner::{DataError, Store, Value};
 
 use super::{
-    delete_secret, delete_site, get_secrets, get_sites, method_change_body, method_label, other_method, patch_site, site_line, FAILED_DELETE,
+    delete_secret, delete_site, get_secrets, get_sites, method_change_body, method_label, other_method, patch_site, rows, site_line, FAILED_DELETE,
     FAILED_DISCONNECT, FAILED_LOAD, FAILED_METHOD, METHOD_GOOGLE,
 };
 use crate::app::flow::{Flow, Reply};
@@ -33,10 +33,6 @@ fn write(fetch: Fetch, failed: &'static str) -> Steps {
     Steps::new(vec![fetch], move |_, _, _, got| {
         Ok(if got[0].is_ok() { reply(true, "") } else { reply(false, failed) })
     })
-}
-
-fn rows(data: Option<&Json>) -> Option<&Json> {
-    data.and_then(|d| d.get("items").or(Some(d)))
 }
 
 pub fn list_value(secrets: Option<Json>, sites: Option<Json>, now: f64, zone: crate::shared::utils::time::Zone) -> shapes::VaultList {

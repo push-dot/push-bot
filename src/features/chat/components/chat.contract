@@ -188,7 +188,8 @@ component ChatScreen
   state usingRequest = ""
   state pendingSeen = false
   resource vaultOpen = chatVaultPending(botId, epoch) when current(chat) and active as shape VaultReply else empty()
-  task adoptPending when current(vaultOpen) and not pendingSeen
+  derive vaultAdopted = current(vaultOpen) and vaultOpen.ok and not pendingSeen
+  task adoptPending when vaultAdopted
     after(1, adoptVault)
   derive view = newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), editedCard), flushed), stopped), cleared)
   derive refusedIds = view.rows.filter(r => r.kind == "vault" and r.vault.refused and r.vault.status == "pending").map(r => r.vault.requestId)

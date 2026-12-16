@@ -204,8 +204,8 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                     .unwrap_or_default(),
                 None => vec![],
             };
-            let ok = got.first().is_some_and(Result::is_ok);
-            if !cards.is_empty() {
+            let ok = !cards.is_empty();
+            if ok {
                 app.chat().sessions.of(&bot).dispatch(&ChatAction::Vault(cards));
             }
             Ok(reply(ok, "").to_value())
