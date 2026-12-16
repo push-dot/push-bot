@@ -4,8 +4,8 @@ use super::resume::{close_link, IDLE};
 use crate::features::a2ui::with_model;
 use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RESUME_DELAYS_MS, STREAM_PARSE};
 use crate::features::chat::types::{
-    date_ms, Awaiting, ChatAction, ChatItem, ChatState, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolFrame, ToolItem, ToolState,
-    VaultCard,
+    date_ms, Awaiting, ChatAction, ChatItem, ChatState, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolAnswer, ToolFrame, ToolItem,
+    ToolState, VaultCard,
 };
 use crate::features::vault::{NOTICE_SECRET_IN_CHAT, STATUS_PENDING};
 use crate::shared::utils::number::js_round;
@@ -221,7 +221,7 @@ fn last_surface_id(s: &ChatState, after: Option<&str>) -> Option<String> {
         None => 0,
         Some(after) => s.items.iter().position(|x| x.id() == after).map_or(0, |i| i + 1),
     };
-    let at = last_index(&s.items, |x| matches!(x, ChatItem::Surface { .. }))?;
+    let at = last_index(&s.items, |x| matches!(x, ChatItem::Surface { .. } | ChatItem::ToolAction { .. }))?;
     (at >= from).then(|| s.items[at].id().to_string())
 }
 
@@ -275,6 +275,13 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
         Frame::Token { text } => token(s, ev, text),
         Frame::Status { text, phase, since } => status(s, text, phase, since),
         Frame::Tool(t) => tool(s, ev, t),
+        Frame::ToolAction(card) => {
+            let item = ChatItem::ToolAction {
+                card: card.clone(),
+                answer: None,
+            };
+            with_items(s, upsert(&s.items, item), at)
+        }
         Frame::A2ui { kind, surface_id, messages } => {
             let item = ChatItem::Surface {
                 id: surface_id.clone(),
@@ -424,6 +431,29 @@ fn patch_model(items: &[ChatItem], surface_id: &str, values: &[(&str, Json)]) ->
         .collect()
 }
 
+fn set_tool_answer(items: &[ChatItem], id: &str, answer: Option<ToolAnswer>) -> Vec<ChatItem> {
+    items
+        .iter()
+        .map(|item| match item {
+            ChatItem::ToolAction { card, .. } if card.id == id => ChatItem::ToolAction { card: card.clone(), answer },
+            other => other.clone(),
+        })
+        .collect()
+}
+
+fn answer_items(items: &[ChatItem], id: &str, picked: &[String]) -> Vec<ChatItem> {
+    let closed = patch_model(items, id, &[("open", json!(false)), ("picked", json!(picked))]);
+    let answer = picked.first().and_then(|option| ToolAnswer::of_option(option));
+    set_tool_answer(&closed, id, answer)
+}
+
+fn status_answer(items: &[ChatItem], id: &str, status: &str) -> Vec<ChatItem> {
+    match ToolAnswer::of_status(status) {
+        Some(answer) => set_tool_answer(items, id, Some(answer)),
+        None => items.to_vec(),
+    }
+}
+
 fn awaiting_of(items: &[ChatItem], surface_id: &str) -> Awaiting {
     let choice = items
         .iter()
@@ -481,7 +511,7 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             items: s.items.clone(),
         },
         ChatAction::Answer { surface_id, picked, at } => ChatState {
-            items: patch_model(&s.items, surface_id, &[("open", json!(false)), ("picked", json!(picked))]),
+            items: answer_items(&s.items, surface_id, picked),
             run: Run::Running {
                 started_at: *at,
                 status: None,
@@ -509,8 +539,24 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
                 .collect(),
             ..s.clone()
         },
+        ChatAction::AnswerStatus { id, status } => ChatState {
+            items: status_answer(&s.items, id, status),
+            ..s.clone()
+        },
         ChatAction::Reopen { surface_id, error } => {
+            let is_tool = s
+                .items
+                .iter()
+                .any(|item| matches!(item, ChatItem::ToolAction { card, .. } if card.id == *surface_id));
+            if is_tool && error.code == "APPROVAL_ALREADY_RESOLVED" {
+                return ChatState {
+                    items: set_tool_answer(&s.items, surface_id, Some(ToolAnswer::Resolved)),
+                    run: IDLE,
+                    link: s.link.clone(),
+                };
+            }
             let mut items = patch_model(&s.items, surface_id, &[("open", json!(true)), ("picked", json!([]))]);
+            items = set_tool_answer(&items, surface_id, None);
             items.push(ChatItem::Error {
                 id: format!("err-answer-{}", s.items.len()),
                 error: error.clone(),

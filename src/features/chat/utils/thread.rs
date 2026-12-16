@@ -7,7 +7,9 @@ use serde_json::Value as Json;
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
 use crate::features::chat::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
-use crate::features::chat::types::{Attachment, Awaiting, ChatItem, ChatState, Link, Run, RunNotice, ToolState, VaultCard};
+use crate::features::chat::types::{
+    Attachment, Awaiting, ChatItem, ChatState, Link, Run, RunNotice, ToolActionCard, ToolActionRowView, ToolActionView, ToolAnswer, ToolState, VaultCard,
+};
 use crate::features::files::storage_quota_text;
 use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
 use crate::shared::utils::names::display_name;
@@ -65,6 +67,7 @@ pub enum RowKind {
     Notice,
     ReadOff,
     Surface,
+    ToolAction,
     File,
     CodeSession,
     Vault,
@@ -162,6 +165,7 @@ pub struct ChatRow {
     pub marked: Line,
     pub live: bool,
     pub card: Vec<Arc<SurfaceView>>,
+    pub tool_action: Option<ToolActionView>,
     pub undo: String,
     pub label: String,
     pub session_id: String,
@@ -183,6 +187,7 @@ impl ChatRow {
             marked: Line::default(),
             live: false,
             card: vec![],
+            tool_action: None,
             undo: String::new(),
             label: String::new(),
             session_id: String::new(),
@@ -364,6 +369,59 @@ pub fn text_row(id: &str, kind: RowKind, text: &str) -> ChatRow {
     }
 }
 
+fn host_of(url: &str) -> Option<String> {
+    url::Url::parse(url).ok()?.host_str().map(str::to_string)
+}
+
+fn tool_action_view(card: &ToolActionCard, answer: Option<ToolAnswer>, answerable: bool) -> ToolActionView {
+    let raw = card.rows.clone().unwrap_or_default();
+    let button = raw.iter().position(|row| row.label == "누를 버튼");
+    let warning = raw.iter().position(|row| row.label == "되돌릴 수 없어요");
+    let fields = match (button, warning) {
+        (Some(button), Some(warning)) if button < warning => Some(button + 1..warning),
+        _ => None,
+    };
+    let mut field_index = -1i64;
+    let mut field_count = 0i64;
+    let rows = raw
+        .iter()
+        .enumerate()
+        .map(|(at, row)| {
+            let is_field = fields.as_ref().is_some_and(|range| range.contains(&at));
+            if is_field {
+                field_count += 1;
+            }
+            let value = if row.label == "사이트" {
+                host_of(&card.args.url).unwrap_or_else(|| row.value.clone())
+            } else {
+                row.value.clone()
+            };
+            ToolActionRowView {
+                label: row.label.clone(),
+                value,
+                field_index: if is_field {
+                    field_index += 1;
+                    field_index
+                } else {
+                    -1
+                },
+            }
+        })
+        .collect();
+    ToolActionView {
+        id: card.id.clone(),
+        title: card.title.clone(),
+        summary: card.summary.clone(),
+        rows,
+        has_rows: card.rows.as_ref().is_some_and(|rows| !rows.is_empty()),
+        field_count,
+        foot: card.foot.clone(),
+        options: card.options.clone(),
+        answered: answer.map_or("", ToolAnswer::as_str).into(),
+        answerable,
+    }
+}
+
 fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
     Some(match item {
         ChatItem::User { id, text, chips } => ChatRow {
@@ -399,6 +457,10 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
         ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
         ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, READ_OFF_TEXT),
         ChatItem::Error { id, error } => text_row(id, RowKind::Notice, &error_text(&error.code, error.details.as_ref())),
+        ChatItem::ToolAction { card, answer } => ChatRow {
+            tool_action: Some(tool_action_view(card, *answer, ctx.answerable == card.id)),
+            ..ChatRow::new(&card.id, RowKind::ToolAction)
+        },
         ChatItem::Surface { id, kind, messages } => {
             let messages = Json::Array(messages.clone()).to_string();
             ChatRow {

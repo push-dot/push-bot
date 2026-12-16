@@ -1,0 +1,139 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": true, "updatedAt": null, "terms": {"version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+
+test "a site submit card shows the host, button, fields, secret and warning"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "approval", "id": "card-4", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "사이트에서 제출해요", "toolName": "site_submit", "args": {"i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": [{"label": "이름", "value": "김푸시", "kind": "text"}, {"label": "희망 직무", "value": "백엔드", "kind": "select"}, {"label": "이력서", "value": "이력서.pdf", "kind": "file"}, {"label": "비밀번호", "value": "••••", "kind": "secret"}]}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "rows": [{"label": "사이트", "value": "https://example.co.kr/apply/123"}, {"label": "누를 버튼", "value": "지원하기"}, {"label": "이름", "value": "김푸시"}, {"label": "희망 직무", "value": "백엔드"}, {"label": "이력서", "value": "이력서.pdf"}, {"label": "비밀번호", "value": "••••"}, {"label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."}], "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+  type "composer" "지원해 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "tool-action-title-card-4" == "사이트에서 제출해요"
+  expect text "tool-action-row-value-card-4-0" == "example.co.kr"
+  expect text "tool-action-row-value-card-4-1" == "지원하기"
+  expect text "tool-action-row-value-card-4-2" == "김푸시"
+  expect text "tool-action-row-value-card-4-3" == "백엔드"
+  expect text "tool-action-row-value-card-4-4" == "이력서.pdf"
+  expect text "tool-action-row-value-card-4-5" == "••••"
+  expect text "tool-action-row-value-card-4-6" == "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."
+  expect tree missing "tool-action-more-card-4"
+  expect text "tool-action-option-card-4-approve" == "실행"
+  expect text "tool-action-option-card-4-reject" == "닫기"
+
+test "a site submit card with 7 fields shows 4 and an inline 3개 더 보기 toggle"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "approval", "id": "card-7", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "사이트에서 제출해요", "toolName": "site_submit", "args": {"i": 7, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": [{"label": "이름", "value": "김푸시", "kind": "text"}, {"label": "희망 직무", "value": "백엔드", "kind": "select"}, {"label": "경력", "value": "3년", "kind": "text"}, {"label": "이메일", "value": "push@example.co.kr", "kind": "text"}, {"label": "전화번호", "value": "010-1234-5678", "kind": "text"}, {"label": "이력서", "value": "이력서.pdf", "kind": "file"}, {"label": "비밀번호", "value": "••••", "kind": "secret"}]}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "rows": [{"label": "사이트", "value": "https://example.co.kr/apply/123"}, {"label": "누를 버튼", "value": "지원하기"}, {"label": "이름", "value": "김푸시"}, {"label": "희망 직무", "value": "백엔드"}, {"label": "경력", "value": "3년"}, {"label": "이메일", "value": "push@example.co.kr"}, {"label": "전화번호", "value": "010-1234-5678"}, {"label": "이력서", "value": "이력서.pdf"}, {"label": "비밀번호", "value": "••••"}, {"label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."}], "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+  type "composer" "지원해 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect tree has "tool-action-row-card-7-5"
+  expect tree missing "tool-action-row-card-7-6"
+  expect text "tool-action-more-card-7" == "3개 더 보기"
+  tap "tool-action-more-card-7"
+  clock settle
+  expect tree has "tool-action-row-card-7-6"
+  expect text "tool-action-row-value-card-7-6" == "010-1234-5678"
+  expect text "tool-action-more-card-7" == "접기"
+  tap "tool-action-more-card-7"
+  clock settle
+  expect tree missing "tool-action-row-card-7-6"
+
+test "a site submit card with no fields shows only the fixed rows"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "approval", "id": "card-0", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "사이트에서 제출해요", "toolName": "site_submit", "args": {"i": 0, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "rows": [{"label": "사이트", "value": "https://example.co.kr/apply/123"}, {"label": "누를 버튼", "value": "지원하기"}, {"label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."}], "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+  type "composer" "지원해 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect tree has "tool-action-row-card-0-0"
+  expect tree has "tool-action-row-card-0-1"
+  expect tree has "tool-action-row-card-0-2"
+  expect tree missing "tool-action-more-card-0"
+  expect text "tool-action-row-value-card-0-2" == "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."
+
+test "a site submit card without rows shows the title and summary"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "approval", "id": "card-no-rows", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "사이트에서 제출해요", "toolName": "site_submit", "args": {"i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": [{"label": "이름", "value": "김푸시", "kind": "text"}]}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+  type "composer" "지원해 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "tool-action-title-card-no-rows" == "사이트에서 제출해요"
+  expect text "tool-action-summary-card-no-rows" == "사이트에서 제출해요"
+  expect tree missing "tool-action-row-card-no-rows-0"
+  expect tree has "tool-action-option-card-no-rows-approve"
+
+test "reject answers without a device check" on web
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "approval", "id": "card-r", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "사이트에서 제출해요", "toolName": "site_submit", "args": {"i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "rows": [{"label": "사이트", "value": "https://example.co.kr/apply/123"}, {"label": "누를 버튼", "value": "지원하기"}, {"label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."}], "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-r" method POST with 202 {"data": {"id": "card-r", "status": "REJECTED", "optionId": "reject", "jobId": "job-2"}}
+  type "composer" "지원해 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  tap "tool-action-option-card-r-reject"
+  clock data
+  clock settle
+  expect sent chatAnswer times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-r" method POST body.optionId == "reject"
+  expect text "tool-action-state-card-r" == "거절했어요"
+
+test "approve sends nothing when the device check cannot complete" on web
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "approval", "id": "card-a", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "사이트에서 제출해요", "toolName": "site_submit", "args": {"i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "rows": [{"label": "사이트", "value": "https://example.co.kr/apply/123"}, {"label": "누를 버튼", "value": "지원하기"}, {"label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."}], "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-a" method POST with 202 {"data": {"id": "card-a", "status": "APPROVED", "optionId": "approve", "jobId": "job-2"}}
+  type "composer" "지원해 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  tap "tool-action-option-card-a-approve"
+  clock data
+  clock settle
+  expect sent chatAnswer times == 0
+  expect tree has "tool-action-option-card-a-approve"
+
+test "approve answers only after the device check" on ios
+  at "/bots/b1"
+  clock data
+  prefer permission.local-auth granted
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "approval", "id": "card-i", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "사이트에서 제출해요", "toolName": "site_submit", "args": {"i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "rows": [{"label": "사이트", "value": "https://example.co.kr/apply/123"}, {"label": "누를 버튼", "value": "지원하기"}, {"label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."}], "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-i" method POST with 202 {"data": {"id": "card-i", "status": "APPROVED", "optionId": "approve", "jobId": "job-2"}}
+  type "composer" "지원해 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  tap "tool-action-option-card-i-approve"
+  expect sent chatAnswer times == 0
+  presence allow
+  clock data
+  clock settle
+  expect sent chatAnswer times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-i" method POST body.optionId == "approve"
+  expect text "tool-action-state-card-i" == "승인했어요"

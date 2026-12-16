@@ -36,6 +36,27 @@ shape VaultRow
   refused: bool
   identity: bool
 
+shape ToolActionRow
+  label: string
+  value: string
+  fieldIndex: number
+
+shape ToolActionOption
+  id: string
+  label: string
+
+shape ToolActionView
+  id: string
+  title: string
+  summary: string
+  rows: ToolActionRow[]
+  hasRows: bool
+  fieldCount: number
+  foot: string
+  options: ToolActionOption[]
+  answered: string
+  answerable: bool
+
 shape ChatRow
   id: string
   kind: string
@@ -47,6 +68,7 @@ shape ChatRow
   marked: Line
   live: bool
   card: A2uiView[]
+  toolAction: option<ToolActionView>
   undo: string
   label: string
   sessionId: string

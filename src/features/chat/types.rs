@@ -86,6 +86,119 @@ pub fn vault_id(request_id: &str) -> String {
     format!("vault-{request_id}")
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolFieldKind {
+    Text,
+    Select,
+    File,
+    Secret,
+}
+
+impl ToolFieldKind {
+    pub fn of(value: &str) -> Option<ToolFieldKind> {
+        match value {
+            "text" => Some(ToolFieldKind::Text),
+            "select" => Some(ToolFieldKind::Select),
+            "file" => Some(ToolFieldKind::File),
+            "secret" => Some(ToolFieldKind::Secret),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionField {
+    pub label: String,
+    pub value: String,
+    pub kind: ToolFieldKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionArgs {
+    pub i: i64,
+    pub label: String,
+    pub url: String,
+    pub fields: Vec<ToolActionField>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionOption {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionRow {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionCard {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub tool: String,
+    pub args: ToolActionArgs,
+    pub options: Vec<ToolActionOption>,
+    pub rows: Option<Vec<ToolActionRow>>,
+    pub foot: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolAnswer {
+    Approved,
+    Rejected,
+    Resolved,
+}
+
+impl ToolAnswer {
+    pub fn of_option(value: &str) -> Option<ToolAnswer> {
+        match value {
+            "approve" => Some(ToolAnswer::Approved),
+            "reject" => Some(ToolAnswer::Rejected),
+            _ => None,
+        }
+    }
+
+    pub fn of_status(value: &str) -> Option<ToolAnswer> {
+        match value {
+            "APPROVED" => Some(ToolAnswer::Approved),
+            "REJECTED" => Some(ToolAnswer::Rejected),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ToolAnswer::Approved => "approved",
+            ToolAnswer::Rejected => "rejected",
+            ToolAnswer::Resolved => "resolved",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionRowView {
+    pub label: String,
+    pub value: String,
+    pub field_index: i64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionView {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub rows: Vec<ToolActionRowView>,
+    pub has_rows: bool,
+    pub field_count: i64,
+    pub foot: String,
+    pub options: Vec<ToolActionOption>,
+    pub answered: String,
+    pub answerable: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
     Token {
@@ -97,6 +210,7 @@ pub enum Frame {
         since: String,
     },
     Tool(ToolFrame),
+    ToolAction(ToolActionCard),
     A2ui {
         kind: String,
         surface_id: String,
@@ -148,6 +262,7 @@ impl Frame {
             Frame::Token { .. } => "token",
             Frame::Status { .. } => "status",
             Frame::Tool(_) => "tool",
+            Frame::ToolAction(_) => "approval",
             Frame::A2ui { .. } => "a2ui",
             Frame::Think { .. } => "think",
             Frame::File { .. } => "file",
@@ -190,6 +305,10 @@ pub enum ChatItem {
         undo: Option<String>,
     },
     Tool(ToolItem),
+    ToolAction {
+        card: ToolActionCard,
+        answer: Option<ToolAnswer>,
+    },
     Surface {
         id: String,
         kind: String,
@@ -256,6 +375,7 @@ impl ChatItem {
             | ChatItem::Error { id, .. } => id,
             ChatItem::Tool(tool) => &tool.id,
             ChatItem::Vault(card) => &card.id,
+            ChatItem::ToolAction { card, .. } => &card.id,
         }
     }
 
@@ -264,6 +384,7 @@ impl ChatItem {
             ChatItem::User { .. } => "user",
             ChatItem::AgentText { .. } => "agentText",
             ChatItem::Tool(_) => "tool",
+            ChatItem::ToolAction { .. } => "toolAction",
             ChatItem::Surface { .. } => "surface",
             ChatItem::Think { .. } => "think",
             ChatItem::File { .. } => "file",
@@ -376,6 +497,10 @@ pub enum ChatAction {
     Vault(Vec<VaultCard>),
     VaultStatus {
         request_id: String,
+        status: String,
+    },
+    AnswerStatus {
+        id: String,
         status: String,
     },
     Reopen {

@@ -5,7 +5,7 @@ use serde_json::{json, Value as Json};
 use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::features::chat::{
     elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits, Mascot,
-    RowKind, ServerError, SourceLink, ToolItem, ToolState, READ_OFF_TEXT,
+    RowKind, ServerError, SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, READ_OFF_TEXT,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
@@ -477,4 +477,104 @@ fn the_header_pill_is_named_as_fo_mobiles_profile_label_the_spoken_name_then_pro
     };
     assert_eq!(header_of(&bot("모아페이", BotKind::Company)).profile_label, "모아페이 Bot 프로필 보기");
     assert_eq!(header_of(&bot("Push Bot", BotKind::Push)).profile_label, "Push Bot 프로필 보기");
+}
+
+fn tool_card(rows: Option<Vec<ToolActionRow>>) -> ToolActionCard {
+    ToolActionCard {
+        id: "card-1".into(),
+        title: "사이트에서 제출해요".into(),
+        summary: "사이트에서 제출해요".into(),
+        tool: "site_submit".into(),
+        args: ToolActionArgs {
+            i: 3,
+            label: "지원하기".into(),
+            url: "https://example.co.kr/apply/123".into(),
+            fields: vec![],
+        },
+        options: vec![ToolActionOption {
+            id: "approve".into(),
+            label: "실행".into(),
+        }],
+        rows,
+        foot: String::new(),
+    }
+}
+
+#[test]
+fn a_tool_action_row_shows_the_host_and_marks_only_the_fields_between_button_and_warning() {
+    let card = tool_card(Some(vec![
+        ToolActionRow {
+            label: "사이트".into(),
+            value: "https://example.co.kr/apply/123".into(),
+        },
+        ToolActionRow {
+            label: "누를 버튼".into(),
+            value: "지원하기".into(),
+        },
+        ToolActionRow {
+            label: "이름".into(),
+            value: "김푸시".into(),
+        },
+        ToolActionRow {
+            label: "비밀번호".into(),
+            value: "••••".into(),
+        },
+        ToolActionRow {
+            label: "되돌릴 수 없어요".into(),
+            value: "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요.".into(),
+        },
+    ]));
+    let s = ChatState {
+        items: vec![ChatItem::ToolAction { card, answer: None }],
+        ..empty_chat()
+    };
+    let v = view(&s);
+    let row = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap();
+    let t = row.tool_action.as_ref().unwrap();
+    assert_eq!(
+        t.rows.iter().map(|r| r.value.as_str()).collect::<Vec<_>>(),
+        [
+            "example.co.kr",
+            "지원하기",
+            "김푸시",
+            "••••",
+            "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."
+        ]
+    );
+    assert_eq!(t.rows.iter().map(|r| r.field_index).collect::<Vec<_>>(), [-1, -1, 0, 1, -1]);
+    assert_eq!(t.field_count, 2);
+    assert!(t.has_rows);
+}
+
+#[test]
+fn an_unparseable_site_url_keeps_the_row_value() {
+    let mut card = tool_card(Some(vec![ToolActionRow {
+        label: "사이트".into(),
+        value: "https://example.co.kr/apply/123".into(),
+    }]));
+    card.args.url = "not a url".into();
+    let s = ChatState {
+        items: vec![ChatItem::ToolAction { card, answer: None }],
+        ..empty_chat()
+    };
+    let v = view(&s);
+    let t = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap().tool_action.as_ref().unwrap();
+    assert_eq!(t.rows[0].value, "https://example.co.kr/apply/123");
+}
+
+#[test]
+fn a_tool_action_without_rows_falls_back_to_its_summary() {
+    let s = ChatState {
+        items: vec![ChatItem::ToolAction {
+            card: tool_card(None),
+            answer: Some(ToolAnswer::Rejected),
+        }],
+        ..empty_chat()
+    };
+    let v = view(&s);
+    let t = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap().tool_action.as_ref().unwrap();
+    assert!(!t.has_rows);
+    assert!(t.rows.is_empty());
+    assert_eq!(t.summary, "사이트에서 제출해요");
+    assert_eq!(t.answered, "rejected");
 }

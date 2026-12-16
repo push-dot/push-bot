@@ -1390,6 +1390,107 @@ fn a_clear_while_the_answer_is_out_keeps_the_cleared_chat_and_the_late_reply_cha
     }
 }
 
+fn tool_action_body(id: &str) -> Json {
+    json!({
+        "type": "approval",
+        "id": id,
+        "kind": "TOOL_ACTION",
+        "title": "사이트에서 제출해요",
+        "summary": "사이트에서 제출해요",
+        "toolName": "site_submit",
+        "args": {
+            "i": 3,
+            "label": "지원하기",
+            "url": "https://example.co.kr/apply/123",
+            "fields": [
+                { "label": "이름", "value": "김푸시", "kind": "text" },
+                { "label": "이력서", "value": "이력서.pdf", "kind": "file" },
+                { "label": "비밀번호", "value": "••••", "kind": "secret" }
+            ]
+        },
+        "options": [
+            { "id": "approve", "label": "실행" },
+            { "id": "reject", "label": "닫기" }
+        ],
+        "rows": [
+            { "label": "사이트", "value": "https://example.co.kr/apply/123" },
+            { "label": "누를 버튼", "value": "지원하기" },
+            { "label": "이름", "value": "김푸시" },
+            { "label": "이력서", "value": "이력서.pdf" },
+            { "label": "비밀번호", "value": "••••" },
+            { "label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요." }
+        ]
+    })
+}
+
+fn tool_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], move |r| {
+        if r.url.contains("/approvals/") {
+            return answer(r);
+        }
+        Some(if r.url.ends_with("/stream/cancel") {
+            reply(409, json!({ "error": { "code": "CONFLICT", "message": "nothing runs" } }))
+        } else if r.method == "DELETE" {
+            status(204)
+        } else {
+            empty()
+        })
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "지원해 줘");
+    let stream = thread(&mut w, "b1", 1.0);
+    push(&mut w, stream, frame(tool_action_body("card-1"), 1.0, "job-1"));
+    let v = push(
+        &mut w,
+        stream,
+        frame(json!({ "type": "done", "operation": null, "awaiting": "approval" }), 2.0, "job-1"),
+    );
+    assert_eq!(v.answerable, "card-1");
+    (w, stream, "card-1".into())
+}
+
+#[test]
+fn a_tool_action_409_is_resolved_without_an_error_row() {
+    let (mut w, _stream, id) = tool_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
+    answer_card(&mut w, &id, "approve");
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "resolved");
+    assert!(!v.rows.iter().any(|r| r.kind == "notice"));
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn a_tool_action_reject_reads_the_status_from_the_202_and_follows_the_resumed_run() {
+    let (mut w, _stream, id) = tool_waiting(|_| {
+        Some(reply(
+            202,
+            json!({ "data": { "id": "card-1", "status": "REJECTED", "optionId": "reject", "jobId": "job-2" } }),
+        ))
+    });
+    let closed = answer_card(&mut w, &id, "reject");
+    let row = closed.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "rejected");
+    let posted = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).last().unwrap().path, "/bots/b1/stream?after=2");
+    let v = push(&mut w, posted, token("다시 시작해요", 3.0));
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "rejected");
+}
+
+#[test]
+fn a_tool_action_reject_without_a_job_ends_the_run_and_shows_rejected() {
+    let (mut w, _stream, id) = tool_waiting(|_| Some(reply(200, json!({ "data": { "id": "card-1", "status": "REJECTED", "optionId": "reject" } }))));
+    answer_card(&mut w, &id, "reject");
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    assert!(!v.running);
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "rejected");
+}
+
 #[test]
 fn a_renewal_that_fails_before_the_resend_still_sends_it_once_more_with_the_stored_token_and_its_key() {
     let (mut w, open, fail) = refused_once(|_| empty());
