@@ -204,6 +204,7 @@ test "a blank tap exits the search at once and brings the tabs back"
   clock settle
   expect focused "home-search"
   expect tree has "home-search-close"
+  expect layout "home-search-field" right <= layout "home-search-close" left
   expect layout "tabs" height == 0
   tap "bot-search" at 20 20
   clock settle
