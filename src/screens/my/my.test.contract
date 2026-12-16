@@ -42,7 +42,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect tree missing "my-profile"
   expect tree missing "my-applications"
   expect tree missing "my-profile-public"
-  expect text "my-tone" == "친근한 말투"
+  expect text "my-tone" == "말투친근한 말투"
   expect text "my-access" == "권한자동"
   expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
   expect text "my-theme" == "테마시스템"
@@ -303,7 +303,7 @@ test "home: the usage line is read again after the tab comes back"
   clock settle
   clock data
   expect text "my-usage" == "사용량 10%"
-  expect text "my-tone" == "그대로"
+  expect text "my-tone" == "말투그대로"
 test "profile hub: an empty profile says so and the switch and applications stay"
   answer source meProfiles with {"items": []}
   tap "tab-my"
@@ -492,7 +492,7 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
 test "home: tone and theme rows, and the theme page checks the chosen one"
   tap "tab-my"
   clock data
-  expect text "my-tone" == "친근한 말투"
+  expect text "my-tone" == "말투친근한 말투"
   expect text "my-access" == "권한자동"
   expect text "my-theme" == "테마시스템"
   expect tree has "my-support"
@@ -599,18 +599,22 @@ test "notifications: 알림 허용 is always there, and a denied Bot switch asks
   clock data
   expect sent subscribePush times == 0
   expect sent meSetNotify.0 == "notifyAiDone"
-test "the 마이 tab's tone row names the tone, and 권한 keeps its name and value"
+test "the 마이 tab's tone row keeps its name and shows the chosen value, like 권한"
   tap "tab-my"
   clock data
-  expect text "my-tone" == "친근한 말투"
+  expect text "my-tone" == "말투친근한 말투"
   expect text "my-access" == "권한자동"
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
   tap "tab-bots"
   clock data
   tap "tab-my"
   clock data
-  expect text "my-tone" == "그대로"
+  expect text "my-tone" == "말투그대로"
   expect tree missing "my-usage"
+test "home: the tone row shows 말투 and the chosen value"
+  tap "tab-my"
+  clock data
+  expect text "my-tone" == "말투친근한 말투"
 test "every 마이 sub screen has a back button that returns to the 마이 tab"
   tap "tab-my"
   clock data
