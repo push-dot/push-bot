@@ -5,7 +5,6 @@ shape Media
 
 style searchFieldBox
   box-sizing="border-box"
-  width="100%"
   min-height=44
   border-radius=22
 
