@@ -6,7 +6,7 @@ use super::view::{chat_view, Extra};
 use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow, ChatState, CloseReason,
-    Edits, RowKind, Run, ServerError, ThreadView,
+    Edits, Frame, RowKind, Run, ServerError, StreamEvent, ThreadView,
 };
 use crate::features::files::Picked;
 use crate::features::materials::Staged;
@@ -56,6 +56,7 @@ pub struct Session {
     pub state: ChatState,
     pub version: f64,
     pub pending: Option<Outgoing>,
+    pub pending_local: String,
     pub newest: Vec<Turn>,
     pub older: Vec<Turn>,
     pub older_pages: usize,
@@ -67,6 +68,7 @@ pub struct Session {
     pub stream: u64,
     pub inflight: Option<Outgoing>,
     pub inflight_key: String,
+    pub inflight_local: String,
     pub retry_key: Option<String>,
     pub failed_send: Option<FailedSend>,
     pub consent: Option<Outgoing>,
@@ -83,6 +85,7 @@ impl Session {
             state: empty_chat(),
             version: 0.0,
             pending: None,
+            pending_local: String::new(),
             newest: vec![],
             older: vec![],
             older_pages: 0,
@@ -94,6 +97,7 @@ impl Session {
             stream: 0,
             inflight: None,
             inflight_key: String::new(),
+            inflight_local: String::new(),
             retry_key: None,
             failed_send: None,
             consent: None,
@@ -179,12 +183,14 @@ impl Session {
             });
         }
         self.sent += 1;
+        let local = format!("local-{}", self.sent);
         self.dispatch(&ChatAction::Send {
-            id: format!("local-{}", self.sent),
+            id: local.clone(),
             text: body.text.clone(),
             at: now,
             chips: body.chips.clone(),
         });
+        self.pending_local = local;
         self.pending = Some(body);
     }
 
@@ -282,6 +288,27 @@ impl Session {
         } else {
             self.dispatch(&action);
         }
+    }
+
+    pub fn on_stream_action(&mut self, action: ChatAction, local: Option<&str>) {
+        if let (
+            Some(local),
+            ChatAction::Frame(StreamEvent {
+                frame: Frame::UserMessage { id, text, masked },
+                ..
+            }),
+        ) = (local, &action)
+        {
+            self.dispatch(&ChatAction::UserMessage {
+                local: local.into(),
+                id: id.clone(),
+                text: text.clone(),
+                masked: *masked,
+            });
+            self.inflight = None;
+            return;
+        }
+        self.on_action(action);
     }
 
     pub fn turns_shown(&self) -> Vec<Turn> {

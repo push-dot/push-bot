@@ -517,6 +517,108 @@ fn an_answered_card_does_not_go_back_to_pending_when_a_reload_lists_it_open() {
     assert_eq!(s.items.len(), 1);
 }
 
+fn pending_vault(request_id: &str) -> crate::features::chat::VaultCard {
+    crate::features::chat::VaultCard {
+        id: format!("vault-{request_id}"),
+        request_id: request_id.into(),
+        flow: "secureInput".into(),
+        kind: "login".into(),
+        status: "pending".into(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_stored_user_message_replaces_only_the_local_bubble_of_its_own_send() {
+    let s = run(
+        &[
+            ChatAction::Send {
+                id: "local-1".into(),
+                text: "my password is qa-pass-1234".into(),
+                at: t0(),
+                chips: None,
+            },
+            ChatAction::Send {
+                id: "local-2".into(),
+                text: "두 번째".into(),
+                at: t0(),
+                chips: None,
+            },
+            ChatAction::UserMessage {
+                local: "local-1".into(),
+                id: "server-1".into(),
+                text: "my password is ••••".into(),
+                masked: true,
+            },
+        ],
+        empty_chat(),
+    );
+    let users: Vec<(&str, &str)> = s
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ChatItem::User { id, text, .. } => Some((id.as_str(), text.as_str())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(users, [("server-1", "my password is ••••"), ("local-2", "두 번째")]);
+}
+
+#[test]
+fn a_stored_user_message_moves_the_runs_after_marker_to_the_server_id() {
+    let s = run(
+        &[
+            ChatAction::Send {
+                id: "local-1".into(),
+                text: "my password is qa-pass-1234".into(),
+                at: t0(),
+                chips: None,
+            },
+            ChatAction::UserMessage {
+                local: "local-1".into(),
+                id: "server-1".into(),
+                text: "my password is ••••".into(),
+                masked: true,
+            },
+        ],
+        empty_chat(),
+    );
+    assert!(matches!(s.run, Run::Running { after, .. } if after.as_deref() == Some("server-1")));
+}
+
+#[test]
+fn a_new_message_closes_a_pending_vault_card_like_other_stale_cards() {
+    let s = run(
+        &[
+            ChatAction::Vault(vec![pending_vault("r1")]),
+            ChatAction::Send {
+                id: "local-1".into(),
+                text: "다른 거 해 줘".into(),
+                at: t0(),
+                chips: None,
+            },
+        ],
+        empty_chat(),
+    );
+    assert_eq!(vault_status(&s, "r1").as_deref(), Some("expired"));
+}
+
+#[test]
+fn the_stale_close_of_an_awaiting_vault_request_expires_it() {
+    let s = run(
+        &[
+            ChatAction::Vault(vec![pending_vault("r1")]),
+            ChatAction::Answer {
+                surface_id: "r1".into(),
+                picked: vec![],
+                at: t0(),
+            },
+        ],
+        empty_chat(),
+    );
+    assert_eq!(vault_status(&s, "r1").as_deref(), Some("expired"));
+}
+
 #[test]
 fn a_password_in_chat_leaves_a_notice_that_points_to_the_secure_card() {
     let s = run(

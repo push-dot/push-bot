@@ -7,7 +7,7 @@ use crate::features::chat::types::{
 };
 use crate::features::vault::{FLOW_SECRET_USE, FLOW_SECURE_INPUT};
 
-const EVENT_TYPES: [&str; 16] = [
+const EVENT_TYPES: [&str; 17] = [
     "token",
     "status",
     "tool",
@@ -18,6 +18,7 @@ const EVENT_TYPES: [&str; 16] = [
     "file",
     "codeSession",
     "notice",
+    "user_message",
     "request_secure_input",
     "request_secret_use",
     "secret_in_chat",
@@ -117,6 +118,9 @@ fn is_valid(value: &Map<String, Json>, kind: &str) -> bool {
     }
     if kind == "error" {
         return value["error"].get("code").is_some_and(Json::is_string);
+    }
+    if kind == "user_message" {
+        return ["id", "text"].iter().all(|k| value.get(*k).is_some_and(Json::is_string)) && value.get("masked").is_some_and(Json::is_boolean);
     }
     if !has_fields(value, &STAMP) {
         return false;
@@ -312,6 +316,11 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
             }
         }
         "notice" => Frame::Notice { text: text(v, "text") },
+        "user_message" => Frame::UserMessage {
+            id: text(v, "id"),
+            text: text(v, "text"),
+            masked: v.get("masked") == Some(&Json::Bool(true)),
+        },
         "request_secure_input" | "request_secret_use" => Frame::Vault(vault_card(v, kind)),
         "secret_in_chat" => Frame::SecretInChat {
             message_id: text(v, "messageId"),
@@ -721,6 +730,19 @@ mod tests {
     #[test]
     fn skips_a_frame_type_it_does_not_know_yet() {
         assert_eq!(parse(&with_stamp(1.0, json!({ "type": "heartbeat" }))), None);
+    }
+
+    #[test]
+    fn parses_the_stored_user_message_frame_without_a_stamp() {
+        let parsed = parse_data(r#"{"type":"user_message","id":"m1","text":"my password is ••••","masked":true}"#).unwrap();
+        assert_eq!(parsed.frame.type_name(), "user_message");
+        assert_eq!((parsed.seq, parsed.at, parsed.turn), (None, None, None));
+    }
+
+    #[test]
+    fn a_user_message_frame_without_its_stored_fields_is_a_parse_error() {
+        assert!(is_parse_error(parse_data(r#"{"type":"user_message","id":"m1","text":"x"}"#)));
+        assert!(is_parse_error(parse_data(r#"{"type":"user_message","id":"m1","text":"x","masked":"yes"}"#)));
     }
 
     #[test]

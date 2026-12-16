@@ -43,6 +43,14 @@ pub fn token(text: &str, seq: f64) -> Outcome {
     frame(json!({ "type": "token", "text": text }), seq, "job-1")
 }
 
+pub fn raw(data: Json) -> Outcome {
+    Outcome::Message(Message {
+        event: "message".into(),
+        data: data.to_string(),
+        ..Message::default()
+    })
+}
+
 pub fn done_frame(seq: f64) -> Outcome {
     frame(json!({ "type": "done", "operation": null }), seq, "job-1")
 }
@@ -268,6 +276,31 @@ fn a_run_under_way_is_followed_after_the_last_stored_frame() {
     let v = push(&mut w, id, frame(json!({ "type": "token", "text": "이에요" }), 2.0, "t1"));
     assert_eq!(v.rows.last().unwrap().text, "찾는 중이에요");
     assert!(v.running);
+}
+
+#[test]
+fn a_password_sent_in_chat_is_replaced_by_the_servers_stored_text_when_the_stream_opens() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    let sent = send(&mut w, "b1", "my password is qa-pass-1234");
+    assert_eq!(texts(&sent), ["user:my password is qa-pass-1234"]);
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(
+        &mut w,
+        id,
+        raw(json!({
+            "type": "user_message",
+            "id": "17b994cb-8580-5452-9668-35b8522b6b90",
+            "text": "my password is ••••",
+            "masked": true
+        })),
+    );
+    assert_eq!(texts(&v), ["user:my password is ••••"]);
+    let row = v.rows.iter().find(|r| r.kind == "user").unwrap();
+    assert_eq!(row.id, "17b994cb-8580-5452-9668-35b8522b6b90");
+    let session = format!("{:?}", w.app.chat().sessions.of("b1").state);
+    assert!(!session.contains("qa-pass-1234"));
+    assert!(w.app.chat().sessions.of("b1").inflight.is_none());
 }
 
 #[test]
