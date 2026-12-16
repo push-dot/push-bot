@@ -17,6 +17,7 @@ answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 
 answer source meSetNotify with {"ok": true, "error": ""}
 answer source meLogout with {"ok": true, "error": ""}
 answer source mePhone with {"phone": "010-1234-5678"}
+answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source meSendCode with {"ok": true, "error": ""}
 answer source meDeleteAccount with {"ok": true, "error": ""}
 answer source meSaveCareers with {"ok": true, "error": ""}
@@ -210,6 +211,34 @@ test "account: logout asks, then returns to the login gate"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   clock data
   expect tree has "title-signed-out"
+
+test "account: a connected GitHub account disconnects after a confirm"
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubDisconnect with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "account-github-status" == "연결됨 (acme)"
+  tap "account-github-disconnect"
+  clock settle
+  expect tree has "github-disconnect-confirm"
+  tap "github-disconnect-confirm"
+  expect sent githubDisconnect times == 1
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  clock data
+  expect text "account-github-status" == "연결 안 됨"
+  expect tree missing "account-github-disconnect"
+
+test "account: GitHub is not connected by default"
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "account-github-status" == "연결 안 됨"
+  expect tree missing "account-github-disconnect"
 
 test "delete: sends a code, then deletes only after the code and a confirm"
   tap "tab-my"

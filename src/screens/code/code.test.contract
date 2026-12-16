@@ -5,6 +5,7 @@ answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "�
 answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source getDetails with []
 answer source codeSessions with {"loaded": true, "error": "", "items": []}
+answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 
 test "a PRO person sees a pure empty Code tab with its add button"
@@ -111,6 +112,106 @@ test "a plugin list error names the failure and a retry"
   answer source codePlugins with {"loaded": true, "error": "", "items": []}
   clock data
   expect tree has "code-plugins-empty"
+
+test "GitHub: connecting shows the account and the repositories the user authorized"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubInstall with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-github-connect" == "GitHub 연결"
+  tap "code-github-connect"
+  expect sent githubInstall times == 1
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubRepos with {"loaded": true, "connected": true, "items": [{"fullName": "acme/api", "isPrivate": false, "defaultBranch": "main"}, {"fullName": "acme/secret", "isPrivate": true, "defaultBranch": "develop"}], "error": ""}
+  clock data
+  expect text "code-github-account" == "acme"
+  expect text "code-github-user" == "mona 계정으로 인증됨"
+  expect text "code-github-repo-acme/api" == "acme/api"
+  expect text "code-github-repo-private-acme/secret" == "비공개"
+
+test "GitHub: the same account and user login shows the name once"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "mock-user", "userAuthorized": true, "userLogin": "mock-user", "error": ""}
+  answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-github-account" == "mock-user"
+  expect tree missing "code-github-user"
+
+test "GitHub: an installed account without user authorization asks to authorize"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source githubAuthorize with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-github-account" == "acme"
+  expect text "code-github-authorize" == "GitHub 계정 인증"
+  tap "code-github-authorize"
+  expect sent githubAuthorize times == 1
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
+  clock data
+  expect text "code-github-user" == "mona 계정으로 인증됨"
+  expect text "code-github-repos-empty" == "접근할 수 있는 저장소가 없어요."
+
+test "GitHub: authorize without an installation returns to the install step"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source githubAuthorize with {"ok": false, "error": "", "configured": true, "needsInstall": true}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "code-github-authorize"
+  clock data
+  expect tree has "code-github-connect"
+  expect tree missing "code-github-authorize"
+
+test "GitHub: a server without a GitHub App hides the action"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": false, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-github-unavailable" == "지금은 GitHub 연결을 쓸 수 없어요."
+  expect tree missing "code-github-connect"
+
+test "GitHub: disconnect asks, deletes, and returns to the connect action"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
+  answer source githubDisconnect with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "code-github-disconnect"
+  clock settle
+  expect tree has "code-github-disconnect-confirm"
+  tap "code-github-disconnect-confirm"
+  expect sent githubDisconnect times == 1
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  clock data
+  expect tree has "code-github-connect"
 
 test "the Code home lists sessions and opens one"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

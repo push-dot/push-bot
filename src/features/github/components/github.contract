@@ -1,0 +1,27 @@
+shape GitHubStatus
+  loaded: bool
+  enabled: bool
+  connected: bool
+  accountLogin: string
+  userAuthorized: bool
+  userLogin: string
+  error: string
+
+shape GitHubReply
+  ok: bool
+  error: string
+  configured: bool
+  needsInstall: bool
+
+shape GitHubRepo
+  fullName: string
+  isPrivate: bool
+  defaultBranch: string
+
+shape GitHubRepos
+  loaded: bool
+  connected: bool
+  items: GitHubRepo[]
+  error: string
+
+fn githubUserLine(accountLogin: string, userAuthorized: bool, userLogin: string): string = userAuthorized and userLogin != "" and userLogin != accountLogin ? `${userLogin} 계정으로 인증됨` : ""

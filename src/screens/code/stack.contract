@@ -7,6 +7,7 @@ fn codeDetent(route: string): string = route == "codeModel" or route == "codePub
 component CodeScreens
   props
     route: string
+    scope: string
     sessionId: string
     plan: string
     model: string
@@ -35,7 +36,7 @@ component CodeScreens
       if route == "session"
         CodeSession(sessionId=sessionId, swap=swap, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
       else if route == "codePlugins"
-        CodePlugins()
+        CodePlugins(scope=scope)
       else if route == "codeModel"
         CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)
       else if route == "codePublish"
