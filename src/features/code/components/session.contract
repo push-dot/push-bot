@@ -54,15 +54,11 @@ shape CodeSessionView
   publishError: string
   actions: CodeAction[]
 
-shape CodePage
-  visibilityState: string
-
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo" : kind == "PDF" ? "symbol:document" : "symbol:doc.text"
 
 component CodeSession
   props
-    active: bool
     sessionId: string
     askPush: action
     swap: action
@@ -90,7 +86,6 @@ component CodeSession
   state firedFor = -1
   state away = false
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
-  resource page = exactPage() as shape CodePage
   mutation sent as shape CodeSessionView then afterSend
   mutation stopped as shape CodeSessionView then afterStop
   mutation uploaded as shape CodeUpload then afterUpload
@@ -98,7 +93,6 @@ component CodeSession
   mutation discarded as shape CodeSessionView
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
-  mutation viewing as shape bool
   derive view = newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded)
   derive canSend = draft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
   derive model = currentModel(plan, pickedModel, sessionModel)
@@ -122,13 +116,6 @@ component CodeSession
     after(1, pump)
   task intake when pickedSeq > 0 and pickedFiles.length > 0 key=pickedSeq
     after(1, takePicked)
-  task viewingStart when active and sessionId != "new" and page.visibilityState == "visible" key=sessionId
-    after(1, reportViewing)
-  task viewingBeat when active and sessionId != "new" and page.visibilityState == "visible" key=sessionId
-    every(20000, reportViewing)
-  action reportViewing
-    if not pending(viewing)
-      send viewing = codeViewing(sessionId)
   action goPlan
     openPlan()
   task planGate when view.planGate key=sessionId

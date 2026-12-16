@@ -3,7 +3,7 @@ use serde_json::json;
 
 use super::api::{
     action, action_approve_path, action_discard_path, action_path, actions, approve_path, discard_path, message, messages, pending_action, plugin_action_path,
-    plugins, publish, publish_path, viewing_path,
+    plugins, publish, publish_path,
 };
 use crate::app::flow::Flow;
 use crate::app::runtime::Start;
@@ -82,21 +82,6 @@ fn start_flow(world: &mut World, source: &str, args: &[Value]) -> Box<dyn Flow> 
         Start::Flow(flow) => flow,
         _ => panic!("not a flow"),
     }
-}
-
-#[test]
-fn viewing_posts_an_empty_body_to_the_session_viewing_path() {
-    assert_eq!(viewing_path("s1"), "code/sessions/s1/viewing");
-    assert_eq!(viewing_path("a b"), "code/sessions/a%20b/viewing");
-    let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
-        assert_eq!(request.method, "POST");
-        assert!(request.body.is_empty());
-        Some(reply(204, json!(null)))
-    });
-    let flow = start_flow(&mut world, "codeViewing", &[Value::str("s1")]);
-    world.spawn_boxed(flow);
-    world.settle();
-    assert_eq!(world.paths(), vec!["POST /code/sessions/s1/viewing"]);
 }
 
 #[test]

@@ -55,3 +55,32 @@ test "a tap that starts a signed-out app opens the chat after sign-in"
   clock settle
   expect state nav.tab == "bots"
   expect tree has "chat"
+
+test "a direct Code session tap that starts a signed-out app opens the session after sign-in"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/s1"
+  clock settle
+  clock +1
+  expect tree has "title-signed-out"
+  expect state nav.tabs.1.stack.length == 2
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock settle
+  expect state nav.tab == "code"
+  expect state nav.tabs.1.stack.length == 2
+  expect state nav.tabs.1.stack.1.name == "session"
+  expect tree has "code-session-s1"
+
+test "a direct chat tap that starts a signed-out app opens the chat after sign-in"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  at "/bots/b1"
+  clock settle
+  clock +1
+  expect tree has "title-signed-out"
+  expect state nav.tabs.0.stack.length == 2
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock settle
+  expect state nav.tab == "bots"
+  expect state nav.tabs.0.stack.length == 2
+  expect state nav.tabs.0.stack.1.name == "chat"
+  expect tree has "chat"

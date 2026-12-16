@@ -78,14 +78,6 @@ pub fn session_path(id: &str) -> String {
     format!("code/sessions/{}", encode_uri_component(id))
 }
 
-pub fn viewing_path(id: &str) -> String {
-    format!("{}/viewing", session_path(id))
-}
-
-pub fn post_viewing(id: &str) -> Fetch {
-    Fetch::new(Method::Post, viewing_path(id))
-}
-
 pub fn message_stream_path(id: &str) -> String {
     format!("{}/messages/stream", session_path(id))
 }

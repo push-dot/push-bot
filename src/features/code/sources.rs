@@ -9,7 +9,7 @@ use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::code::api::{
-    files as read_files, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action, post_viewing,
+    files as read_files, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
     publish as read_publish, ActionWire, AttachmentWire, PublishWire,
 };
 use crate::features::code::constants::{
@@ -21,7 +21,7 @@ pub use session::Desk;
 use session::{list_view, ActionDecision, PublishAction, Send, Stop, Thread};
 pub use upload::Upload;
 
-pub const SOURCES: [&str; 17] = [
+pub const SOURCES: [&str; 16] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -38,7 +38,6 @@ pub const SOURCES: [&str; 17] = [
     "codeActionApprove",
     "codeActionDiscard",
     "codeUpload",
-    "codeViewing",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -256,10 +255,6 @@ fn sessions() -> Steps {
     Steps::new(vec![get_sessions()], |_, _, _, got| list_view(one(got)))
 }
 
-fn viewing(id: &str) -> Steps {
-    Steps::new(vec![post_viewing(id)], |_, _, _, _| Ok(Value::Bool(true)))
-}
-
 fn action(id: &str, verb: &str) -> Steps {
     if id.is_empty() {
         return Steps::new(vec![], |_, _, _, _| {
@@ -329,7 +324,6 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeDiscard" => owned(PublishAction::discard(&id)),
         "codeActionApprove" => owned(ActionDecision::approve(&id, &text_at(1))),
         "codeActionDiscard" => owned(ActionDecision::discard(&id, &text_at(1))),
-        "codeViewing" => flow(viewing(&id)),
         "codeUpload" => {
             let boundary = format!("----pushbot{}", app.auth.key(store));
             owned(Upload::new(
