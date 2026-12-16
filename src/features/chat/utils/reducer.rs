@@ -4,8 +4,8 @@ use super::resume::{close_link, IDLE};
 use crate::features::a2ui::with_model;
 use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RESUME_DELAYS_MS, STREAM_PARSE};
 use crate::features::chat::types::{
-    date_ms, Awaiting, ChatAction, ChatItem, ChatState, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolAnswer, ToolFrame, ToolItem,
-    ToolState, VaultCard,
+    date_ms, Awaiting, ChatAction, ChatItem, ChatState, EvidenceAnswer, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolAnswer,
+    ToolFrame, ToolItem, ToolState, VaultCard,
 };
 use crate::features::vault::{NOTICE_SECRET_IN_CHAT, STATUS_PENDING};
 use crate::shared::utils::number::js_round;
@@ -221,7 +221,9 @@ fn last_surface_id(s: &ChatState, after: Option<&str>) -> Option<String> {
         None => 0,
         Some(after) => s.items.iter().position(|x| x.id() == after).map_or(0, |i| i + 1),
     };
-    let at = last_index(&s.items, |x| matches!(x, ChatItem::Surface { .. } | ChatItem::ToolAction { .. }))?;
+    let at = last_index(&s.items, |x| {
+        matches!(x, ChatItem::Surface { .. } | ChatItem::ToolAction { .. } | ChatItem::EvidenceDraft { .. })
+    })?;
     (at >= from).then(|| s.items[at].id().to_string())
 }
 
@@ -277,6 +279,13 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
         Frame::Tool(t) => tool(s, ev, t),
         Frame::ToolAction(card) => {
             let item = ChatItem::ToolAction {
+                card: card.clone(),
+                answer: None,
+            };
+            with_items(s, upsert(&s.items, item), at)
+        }
+        Frame::EvidenceDraft(card) => {
+            let item = ChatItem::EvidenceDraft {
                 card: card.clone(),
                 answer: None,
             };
@@ -441,6 +450,16 @@ fn set_tool_answer(items: &[ChatItem], id: &str, answer: Option<ToolAnswer>) -> 
         .collect()
 }
 
+fn set_evidence_answer(items: &[ChatItem], id: &str, answer: Option<EvidenceAnswer>) -> Vec<ChatItem> {
+    items
+        .iter()
+        .map(|item| match item {
+            ChatItem::EvidenceDraft { card, .. } if card.id == id => ChatItem::EvidenceDraft { card: card.clone(), answer },
+            other => other.clone(),
+        })
+        .collect()
+}
+
 fn answer_items(items: &[ChatItem], id: &str, picked: &[String]) -> Vec<ChatItem> {
     let closed = patch_model(items, id, &[("open", json!(false)), ("picked", json!(picked))]);
     let answer = picked.first().and_then(|option| ToolAnswer::of_option(option));
@@ -543,6 +562,10 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             items: status_answer(&s.items, id, status),
             ..s.clone()
         },
+        ChatAction::EvidenceAnswered { id, option } => ChatState {
+            items: set_evidence_answer(&s.items, id, EvidenceAnswer::of_option(option)),
+            ..s.clone()
+        },
         ChatAction::Reopen { surface_id, error } => {
             let is_tool = s
                 .items
@@ -551,6 +574,17 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             if is_tool && error.code == "APPROVAL_ALREADY_RESOLVED" {
                 return ChatState {
                     items: set_tool_answer(&s.items, surface_id, Some(ToolAnswer::Resolved)),
+                    run: IDLE,
+                    link: s.link.clone(),
+                };
+            }
+            let is_evidence = s
+                .items
+                .iter()
+                .any(|item| matches!(item, ChatItem::EvidenceDraft { card, .. } if card.id == *surface_id));
+            if is_evidence && error.code == "APPROVAL_ALREADY_RESOLVED" {
+                return ChatState {
+                    items: set_evidence_answer(&s.items, surface_id, Some(EvidenceAnswer::Resolved)),
                     run: IDLE,
                     link: s.link.clone(),
                 };

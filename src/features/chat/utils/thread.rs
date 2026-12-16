@@ -8,7 +8,8 @@ use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Bl
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
 use crate::features::chat::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use crate::features::chat::types::{
-    Attachment, Awaiting, ChatItem, ChatState, Link, Run, RunNotice, ToolActionCard, ToolActionRowView, ToolActionView, ToolAnswer, ToolState, VaultCard,
+    Attachment, Awaiting, ChatItem, ChatState, EvidenceAnswer, EvidenceDraftCard, Link, Run, RunNotice, ToolActionCard, ToolActionRowView, ToolActionView,
+    ToolAnswer, ToolState, VaultCard,
 };
 use crate::features::files::storage_quota_text;
 use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
@@ -68,6 +69,7 @@ pub enum RowKind {
     ReadOff,
     Surface,
     ToolAction,
+    EvidenceDraft,
     File,
     CodeSession,
     Vault,
@@ -120,6 +122,17 @@ pub struct VaultRow {
     pub identity: bool,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct EvidenceDraftView {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub evidence_id: String,
+    pub options: Vec<crate::features::chat::ToolActionOption>,
+    pub answer: String,
+    pub answerable: bool,
+}
+
 fn vault_row(card: &VaultCard) -> VaultRow {
     let site = site_line(&card.site_name, &card.site_domain);
     let base = VaultRow {
@@ -166,6 +179,7 @@ pub struct ChatRow {
     pub live: bool,
     pub card: Vec<Arc<SurfaceView>>,
     pub tool_action: Option<ToolActionView>,
+    pub evidence: Option<EvidenceDraftView>,
     pub undo: String,
     pub label: String,
     pub session_id: String,
@@ -188,6 +202,7 @@ impl ChatRow {
             live: false,
             card: vec![],
             tool_action: None,
+            evidence: None,
             undo: String::new(),
             label: String::new(),
             session_id: String::new(),
@@ -422,6 +437,18 @@ fn tool_action_view(card: &ToolActionCard, answer: Option<ToolAnswer>, answerabl
     }
 }
 
+fn evidence_view(card: &EvidenceDraftCard, answer: Option<EvidenceAnswer>) -> EvidenceDraftView {
+    EvidenceDraftView {
+        id: card.id.clone(),
+        title: card.title.clone(),
+        summary: card.summary.clone(),
+        evidence_id: card.evidence_id.clone(),
+        options: card.options.clone(),
+        answer: answer.map_or("", EvidenceAnswer::as_str).into(),
+        answerable: answer.is_none(),
+    }
+}
+
 fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
     Some(match item {
         ChatItem::User { id, text, chips } => ChatRow {
@@ -460,6 +487,10 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
         ChatItem::ToolAction { card, answer } => ChatRow {
             tool_action: Some(tool_action_view(card, *answer, ctx.answerable == card.id)),
             ..ChatRow::new(&card.id, RowKind::ToolAction)
+        },
+        ChatItem::EvidenceDraft { card, answer } => ChatRow {
+            evidence: Some(evidence_view(card, *answer)),
+            ..ChatRow::new(&card.id, RowKind::EvidenceDraft)
         },
         ChatItem::Surface { id, kind, messages } => {
             let messages = Json::Array(messages.clone()).to_string();

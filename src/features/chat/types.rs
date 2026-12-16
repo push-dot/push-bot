@@ -145,6 +145,43 @@ pub struct ToolActionCard {
     pub foot: String,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct EvidenceDraftCard {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub evidence_id: String,
+    pub options: Vec<ToolActionOption>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvidenceAnswer {
+    Added,
+    Skipped,
+    Edited,
+    Resolved,
+}
+
+impl EvidenceAnswer {
+    pub fn of_option(value: &str) -> Option<EvidenceAnswer> {
+        match value {
+            "add" => Some(EvidenceAnswer::Added),
+            "skip" => Some(EvidenceAnswer::Skipped),
+            "edit" => Some(EvidenceAnswer::Edited),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EvidenceAnswer::Added => "added",
+            EvidenceAnswer::Skipped => "skipped",
+            EvidenceAnswer::Edited => "edited",
+            EvidenceAnswer::Resolved => "resolved",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolAnswer {
     Approved,
@@ -211,6 +248,7 @@ pub enum Frame {
     },
     Tool(ToolFrame),
     ToolAction(ToolActionCard),
+    EvidenceDraft(EvidenceDraftCard),
     A2ui {
         kind: String,
         surface_id: String,
@@ -263,6 +301,7 @@ impl Frame {
             Frame::Status { .. } => "status",
             Frame::Tool(_) => "tool",
             Frame::ToolAction(_) => "approval",
+            Frame::EvidenceDraft(_) => "choice",
             Frame::A2ui { .. } => "a2ui",
             Frame::Think { .. } => "think",
             Frame::File { .. } => "file",
@@ -308,6 +347,10 @@ pub enum ChatItem {
     ToolAction {
         card: ToolActionCard,
         answer: Option<ToolAnswer>,
+    },
+    EvidenceDraft {
+        card: EvidenceDraftCard,
+        answer: Option<EvidenceAnswer>,
     },
     Surface {
         id: String,
@@ -376,6 +419,7 @@ impl ChatItem {
             ChatItem::Tool(tool) => &tool.id,
             ChatItem::Vault(card) => &card.id,
             ChatItem::ToolAction { card, .. } => &card.id,
+            ChatItem::EvidenceDraft { card, .. } => &card.id,
         }
     }
 
@@ -385,6 +429,7 @@ impl ChatItem {
             ChatItem::AgentText { .. } => "agentText",
             ChatItem::Tool(_) => "tool",
             ChatItem::ToolAction { .. } => "toolAction",
+            ChatItem::EvidenceDraft { .. } => "evidenceDraft",
             ChatItem::Surface { .. } => "surface",
             ChatItem::Think { .. } => "think",
             ChatItem::File { .. } => "file",
@@ -502,6 +547,10 @@ pub enum ChatAction {
     AnswerStatus {
         id: String,
         status: String,
+    },
+    EvidenceAnswered {
+        id: String,
+        option: String,
     },
     Reopen {
         surface_id: String,

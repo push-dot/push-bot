@@ -7,6 +7,7 @@ use serde_json::{json, Value as Json};
 use crate::app::kit::{ask, calls, error, fails, json as reply, n, offline, s, start, world};
 use crate::app::world::World;
 use crate::shapes;
+use crate::shapes::ContractValue;
 use crate::shared::api::errors::ErrorKind;
 
 fn file(id: &str) -> Json {
@@ -46,6 +47,57 @@ fn more(w: &mut World, tab: &str, q: &str, epoch: f64) -> bool {
 
 fn cursors(w: &World) -> Vec<Option<String>> {
     w.calls.iter().map(|c| query(&c.path, "cursor")).collect()
+}
+
+#[test]
+fn career_evidence_maps_pending_to_the_review_label() {
+    let mut w = world(|_, _, _| {
+        data(json!([
+            {
+                "id": "e1", "revision": 1, "kind": "PROJECT", "title": "프로젝트",
+                "sourceText": "요약", "sourceUrl": "https://github.com/ada/app/pull/7",
+                "skills": ["Rust"], "verificationStatus": "PENDING",
+                "provenance": { "codeSessionId": "cs1", "prUrl": "https://github.com/ada/app/pull/7" },
+                "supersedesId": null, "archived": false,
+                "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"
+            },
+            {
+                "id": "e2", "revision": 1, "kind": "PROJECT", "title": "다른 프로젝트",
+                "sourceText": "요약", "sourceUrl": null, "skills": [],
+                "verificationStatus": "USER_PROVIDED", "provenance": {},
+                "supersedesId": null, "archived": false,
+                "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"
+            }
+        ]))
+    });
+    let v: shapes::CareerEvidenceList = ask(&mut w, "careerEvidence", &[n(1.0)]);
+    assert_eq!(v.items.len(), 2);
+    assert_eq!(v.items[0].status_label, "확인 필요");
+    assert!(v.items[0].needs_review);
+    assert_eq!(v.items[0].source_url, "https://github.com/ada/app/pull/7");
+    assert_eq!(v.items[1].status_label, "");
+    assert!(!v.items[1].needs_review);
+}
+
+#[test]
+fn saving_an_edit_creates_a_replacement_then_archives_the_draft() {
+    let mut w = world(|_, _, _| data(json!({ "id": "new" })));
+    let saved: shapes::EvidenceSaveReply = ask(
+        &mut w,
+        "saveCareerEvidence",
+        &[
+            s("e1"),
+            n(1.0),
+            s("PROJECT"),
+            s("제목"),
+            s("내용"),
+            s("https://github.com/ada/app"),
+            Vec::<String>::new().to_value(),
+        ],
+    );
+    assert!(saved.ok);
+    assert!(saved.created);
+    assert_eq!(w.paths(), ["POST /career-evidence", "POST /career-evidence/e1/archive"]);
 }
 
 #[test]
