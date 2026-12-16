@@ -1,6 +1,12 @@
+use exact_runner::{Message, Outcome, Response, Value};
 use serde_json::json;
 
-use super::api::{message, messages, plugin_action_path, plugins};
+use super::api::{approve_path, discard_path, message, messages, plugin_action_path, plugins, publish, publish_path};
+use crate::app::flow::Flow;
+use crate::app::runtime::Start;
+use crate::app::world::{signed_in, World, BASE};
+use crate::shapes::{self, ContractValue};
+use crate::shared::testing::reply;
 
 #[test]
 fn messages_keep_their_attachments_and_default_to_none() {
@@ -58,4 +64,117 @@ fn plugin_actions_post_under_the_code_plugins_path() {
     assert_eq!(plugin_action_path("superpowers", "disable"), "code/plugins/superpowers/disable");
     assert_eq!(plugin_action_path("push-app", "uninstall"), "code/plugins/push-app/uninstall");
     assert_eq!(plugin_action_path("a b", "install"), "code/plugins/a%20b/install");
+}
+
+#[test]
+fn publish_paths_sit_under_their_code_session() {
+    assert_eq!(publish_path("s1"), "code/sessions/s1/publish");
+    assert_eq!(approve_path("s1"), "code/sessions/s1/publish/approve");
+    assert_eq!(discard_path("s1"), "code/sessions/s1/publish/discard");
+    assert_eq!(publish_path("a b"), "code/sessions/a%20b/publish");
+}
+
+fn start_flow(world: &mut World, source: &str, args: &[Value]) -> Box<dyn Flow> {
+    match super::sources::start(&mut world.app, &mut world.store, source, args).unwrap().unwrap() {
+        Start::Flow(flow) => flow,
+        _ => panic!("not a flow"),
+    }
+}
+
+#[test]
+fn publish_pending_fetches_the_full_publish_after_the_stream() {
+    let mut world = World::new(&signed_in(), |request: &exact_runner::Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/code/sessions/s1" {
+            return Some(reply(
+                200,
+                json!({ "data": { "id": "s1", "title": "작업", "status": "idle", "messages": [], "events": [] } }),
+            ));
+        }
+        if path == "/code/sessions/s1/publish" {
+            return Some(reply(
+                200,
+                json!({ "data": { "id": "p1", "status": "PENDING", "title": "from get", "files": [], "totals": { "files": 0, "added": 0, "removed": 0 } } }),
+            ));
+        }
+        None
+    });
+    let thread = start_flow(&mut world, "codeThread", &[Value::str("s1")]);
+    world.spawn_boxed(thread);
+    world.settle();
+    let send = start_flow(&mut world, "codeSend", &[Value::str("s1"), Value::str("안녕"), Value::str("")]);
+    world.spawn_boxed(send);
+    world.settle();
+    let thread = start_flow(&mut world, "codeThread", &[Value::str("s1")]);
+    let id = world.spawn_boxed(thread);
+    world.settle();
+    assert!(world.streaming(id), "thread should be streaming: {:?}", world.paths());
+    world.deliver(
+        id,
+        Outcome::Message(Message {
+            data: json!({ "type": "publish_pending", "publishId": "p1", "seq": 1, "files": [], "totals": { "files": 0, "added": 0, "removed": 0 } })
+                .to_string(),
+            ..Message::default()
+        }),
+    );
+    world.deliver(
+        id,
+        Outcome::Message(Message {
+            data: json!({ "type": "done", "seq": 2 }).to_string(),
+            ..Message::default()
+        }),
+    );
+    world.deliver(
+        id,
+        Outcome::Response(Response {
+            status: 204,
+            headers: vec![],
+            body: vec![],
+        }),
+    );
+    world.settle();
+    let publish_reads = world.paths().iter().filter(|path| *path == "GET /code/sessions/s1/publish").count();
+    assert_eq!(publish_reads, 2, "{:?}", world.paths());
+    let value = super::shape(world.done.remove(&id).unwrap()).unwrap();
+    let view = shapes::CodeSessionView::from_value(&value).unwrap();
+    assert!(view.has_publish);
+    assert_eq!(view.publish.title, "from get");
+    assert_eq!(view.publish.status, "PENDING");
+}
+
+#[test]
+fn a_publish_reads_the_documented_fields() {
+    let body = json!({
+        "id": "p1",
+        "status": "PUBLISHED",
+        "repo": "push-bot",
+        "branch": "push/code-s1",
+        "baseBranch": "develop",
+        "commitSha": "abc123",
+        "title": "로그인 문구",
+        "summary": "문구를 다듬었어요.",
+        "files": [
+            { "path": "src/a.rs", "status": "modified", "added": 2, "removed": 1 },
+            { "path": "src/b.rs", "status": "added", "added": 4, "removed": 0 }
+        ],
+        "totals": { "files": 2, "added": 6, "removed": 1 },
+        "diff": "diff --git a/src/a.rs b/src/a.rs",
+        "diffTruncated": true,
+        "pullRequest": { "number": 238, "url": "https://github.com/cyjoon/push-bot/pull/238" },
+        "publishedAs": "user",
+        "error": null,
+        "createdAt": "2026-12-16T00:00:00Z",
+        "publishedAt": "2026-12-16T00:01:00Z"
+    });
+    let parsed = publish(&body).unwrap();
+    assert_eq!(parsed.id, "p1");
+    assert_eq!(parsed.base_branch, "develop");
+    assert_eq!(parsed.files.len(), 2);
+    assert_eq!(parsed.files[1].status, "added");
+    assert_eq!(parsed.totals.added, 6.0);
+    assert!(parsed.diff_truncated);
+    assert_eq!(parsed.pull_request.number, 238.0);
+    assert_eq!(parsed.published_as, "user");
+    assert_eq!(parsed.error.code, "");
+    assert!(publish(&json!({ "status": "PENDING" })).is_none());
 }

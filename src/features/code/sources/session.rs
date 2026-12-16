@@ -7,12 +7,14 @@ use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::chat::{block_shape, keep_block_words, split_bot_text, Block};
 use crate::features::code::api::{
-    active_stream, events as read_events, get_one, message_stream, messages as read_messages, outcome_failure, post_cancel, post_create, seq_text,
-    session as read_session, sessions as read_sessions, AttachmentWire, EventWire, MessageWire, SessionWire,
+    active_stream, approve_need, discard_need, events as read_events, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure,
+    post_cancel, post_create, publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions as read_sessions,
+    AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
 };
 use crate::features::code::constants::{
-    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, MODEL_NOT_ALLOWED_MESSAGE, RESUME_DELAYS_MS, SEND_FAILED, SESSIONS_FAILED,
-    STREAM_LOST,
+    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, GITHUB_NOT_CONNECTED, GITHUB_PUSH_FAILED, MODEL_NOT_ALLOWED_MESSAGE, NO_PUBLISH,
+    PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS, SEND_FAILED,
+    SESSIONS_FAILED, STREAM_LOST,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -50,6 +52,9 @@ struct View {
     plan_gate: bool,
     model_rejected: bool,
     model: String,
+    publish: PublishWire,
+    has_publish: bool,
+    publish_error: String,
 }
 
 impl View {
@@ -73,6 +78,9 @@ impl View {
             plan_gate: false,
             model_rejected: false,
             model: String::new(),
+            publish: PublishWire::default(),
+            has_publish: false,
+            publish_error: String::new(),
         }
     }
 
@@ -111,6 +119,9 @@ impl View {
             plan_gate: self.plan_gate,
             model_rejected: self.model_rejected,
             model: self.model.clone(),
+            publish: super::publish_shape(&self.publish),
+            has_publish: self.has_publish,
+            publish_error: self.publish_error.clone(),
         }
     }
 
@@ -130,6 +141,7 @@ struct Slot {
     cancel: bool,
     terminal: bool,
     retries: usize,
+    publish_dirty: bool,
 }
 
 impl Slot {
@@ -144,6 +156,7 @@ impl Slot {
             cancel: false,
             terminal: false,
             retries: 0,
+            publish_dirty: false,
         }
     }
 }
@@ -303,13 +316,38 @@ fn note_of(kind: &str, text: &str, name: &str) -> String {
 }
 
 enum Frame {
-    Token { seq: f64, text: String },
-    Status { seq: f64, note: String },
-    Tool { seq: f64, note: String },
-    Diff { seq: f64, note: String },
-    Done { seq: f64 },
-    Error { seq: f64, message: String },
-    Cancelled { seq: f64 },
+    Token {
+        seq: f64,
+        text: String,
+    },
+    Status {
+        seq: f64,
+        note: String,
+    },
+    Tool {
+        seq: f64,
+        note: String,
+    },
+    Diff {
+        seq: f64,
+        note: String,
+    },
+    PublishPending {
+        seq: f64,
+        id: String,
+        files: Vec<PublishFileWire>,
+        totals: PublishTotalsWire,
+    },
+    Done {
+        seq: f64,
+    },
+    Error {
+        seq: f64,
+        message: String,
+    },
+    Cancelled {
+        seq: f64,
+    },
 }
 
 fn frame_of(data: &str) -> Option<Frame> {
@@ -333,6 +371,18 @@ fn frame_of(data: &str) -> Option<Frame> {
             seq,
             note: v.get("path").and_then(Json::as_str).unwrap_or_default().to_string(),
         },
+        "publish_pending" => {
+            let id = v.get("publishId").and_then(Json::as_str).unwrap_or_default();
+            if id.is_empty() {
+                return None;
+            }
+            Frame::PublishPending {
+                seq,
+                id: id.to_string(),
+                files: publish_files(v.get("files")),
+                totals: publish_totals(v.get("totals")),
+            }
+        }
         "done" => Frame::Done { seq },
         "error" => Frame::Error {
             seq,
@@ -409,6 +459,24 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
             view.running = true;
             false
         }
+        Frame::PublishPending { seq, id, files, totals } => {
+            view.seq = view.seq.max(seq);
+            if view.has_publish && view.publish.id == id {
+                view.publish.status = "PENDING".into();
+                view.publish.files = files;
+                view.publish.totals = totals;
+                view.publish.pull_request = Default::default();
+                view.publish.published_as.clear();
+                view.publish.error = Default::default();
+                view.publish.published_at.clear();
+            } else {
+                view.publish = PublishWire::pending(id, files, totals);
+            }
+            view.has_publish = true;
+            view.publish_error.clear();
+            view.running = true;
+            false
+        }
         Frame::Done { seq } => {
             view.seq = view.seq.max(seq);
             fold_live(view);
@@ -438,9 +506,35 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
     }
 }
 
+fn apply_publish(view: &mut View, result: Result<Option<Json>, ApiFailure>) {
+    match result {
+        Ok(Some(body)) => {
+            view.publish = read_publish(&body).unwrap_or_default();
+            view.has_publish = !view.publish.id.is_empty();
+            view.publish_error.clear();
+        }
+        Ok(None) => {
+            view.publish = PublishWire::default();
+            view.has_publish = false;
+            view.publish_error.clear();
+        }
+        Err(failure) if failure.status == 404 || failure.code == NO_PUBLISH => {
+            view.publish = PublishWire::default();
+            view.has_publish = false;
+            view.publish_error.clear();
+        }
+        Err(_) => {}
+    }
+}
+
 enum Then {
     Send(String),
     Follow,
+}
+
+enum AfterPublish {
+    Open,
+    Stream,
 }
 
 enum Step {
@@ -448,6 +542,7 @@ enum Step {
     Token(Then),
     Creating,
     Loading,
+    Publish(AfterPublish),
     Cancelling,
     Streaming,
 }
@@ -517,6 +612,8 @@ impl Thread {
         slot.retries = 0;
         slot.view.error.clear();
         slot.view.model_rejected = false;
+        slot.view.publish_error.clear();
+        slot.publish_dirty = false;
         slot.view.running = true;
         slot.view.link.clear();
         let model = slot.pending_model.clone();
@@ -657,6 +754,12 @@ impl crate::app::flow::Flow for Thread {
                         slot.view.status == "running"
                     };
                     self.adopt_session_route(app);
+                    let id = app.code().slot(&self.route).view.id.clone();
+                    if !id.is_empty() {
+                        app.code().slot(&self.route).view.running = running;
+                        self.at = Step::Publish(AfterPublish::Open);
+                        return get_publish_need(&id);
+                    }
                     let slot = app.code().slot(&self.route);
                     if running {
                         slot.view.running = true;
@@ -688,6 +791,33 @@ impl crate::app::flow::Flow for Thread {
                     self.done(app)
                 }
             },
+            (Step::Publish(after), Got::Api(result)) => {
+                {
+                    let slot = app.code().slot(&route);
+                    apply_publish(&mut slot.view, data_of(Got::Api(result)));
+                    slot.view.bump();
+                }
+                match after {
+                    AfterPublish::Open => {
+                        if app.code().slot(&route).view.running {
+                            return self.token(Then::Follow);
+                        }
+                        let slot = app.code().slot(&self.route);
+                        fold_live(&mut slot.view);
+                        slot.view.live.clear();
+                        slot.view.running = false;
+                        slot.view.note.clear();
+                        slot.view.link.clear();
+                        self.done(app)
+                    }
+                    AfterPublish::Stream => {
+                        let slot = app.code().slot(&route);
+                        slot.view.running = false;
+                        slot.view.link.clear();
+                        self.done(app)
+                    }
+                }
+            }
             (Step::Streaming, Got::Message(message)) => {
                 let cancel = app.code().slot(&route).cancel;
                 if cancel {
@@ -695,7 +825,11 @@ impl crate::app::flow::Flow for Thread {
                     return self.show(app);
                 }
                 if let Some(frame) = frame_of(&message.data) {
+                    let pending = matches!(&frame, Frame::PublishPending { .. });
                     let slot = app.code().slot(&route);
+                    if pending {
+                        slot.publish_dirty = true;
+                    }
                     accept(slot);
                     slot.terminal = apply_frame(&mut slot.view, frame);
                 }
@@ -714,6 +848,12 @@ impl crate::app::flow::Flow for Thread {
                 if slot.terminal || slot.cancel {
                     slot.view.running = false;
                     slot.view.link.clear();
+                    let id = slot.view.id.clone();
+                    if slot.publish_dirty && !id.is_empty() {
+                        slot.publish_dirty = false;
+                        self.at = Step::Publish(AfterPublish::Stream);
+                        return get_publish_need(&id);
+                    }
                     return self.done(app);
                 }
                 if let Some(failure) = outcome_failure(&outcome) {
@@ -810,6 +950,8 @@ impl crate::app::flow::Flow for Send {
         slot.resume = false;
         slot.cancel = false;
         slot.terminal = false;
+        slot.publish_dirty = false;
+        slot.view.publish_error.clear();
         slot.view.bump();
         answer(&slot.view.clone())
     }
@@ -865,6 +1007,140 @@ impl crate::app::flow::Flow for Stop {
     }
 }
 
+pub struct PublishAction {
+    route: String,
+    approve: bool,
+    at: ActionStep,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ActionStep {
+    Start,
+    Send,
+    Reread,
+}
+
+impl PublishAction {
+    pub fn approve(route: &str) -> PublishAction {
+        PublishAction {
+            route: route.into(),
+            approve: true,
+            at: ActionStep::Start,
+        }
+    }
+
+    pub fn discard(route: &str) -> PublishAction {
+        PublishAction {
+            route: route.into(),
+            approve: false,
+            at: ActionStep::Start,
+        }
+    }
+
+    fn done(&self, app: &mut App) -> Next {
+        let view = app.code().slot(&self.route).view.clone();
+        answer(&view)
+    }
+
+    fn fail(&self, app: &mut App, failure: &ApiFailure) -> Next {
+        let slot = app.code().slot(&self.route);
+        if failure.code == GITHUB_NOT_CONNECTED {
+            slot.view.publish_error = PUBLISH_GITHUB_NOT_CONNECTED.into();
+        } else if failure.code == GITHUB_PUSH_FAILED || (self.approve && failure.status == 502) {
+            if slot.view.has_publish {
+                slot.view.publish.status = "FAILED".into();
+                slot.view.publish.error = PublishErrorWire {
+                    code: GITHUB_PUSH_FAILED.into(),
+                    message: PUBLISH_PUSH_FAILED.into(),
+                };
+                slot.view.publish_error.clear();
+            } else {
+                slot.view.publish_error = PUBLISH_PUSH_FAILED.into();
+            }
+        } else if failure.status == 0 {
+            slot.view.publish_error = PUBLISH_NETWORK.into();
+        } else if !failure.message.is_empty() {
+            slot.view.publish_error = failure.message.clone();
+        } else {
+            slot.view.publish_error = if self.approve {
+                PUBLISH_PUSH_FAILED.into()
+            } else {
+                PUBLISH_DISCARD_FAILED.into()
+            };
+        }
+        slot.view.bump();
+        self.done(app)
+    }
+}
+
+impl crate::app::flow::Flow for PublishAction {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        let route = self.route.clone();
+        match (std::mem::replace(&mut self.at, ActionStep::Start), got) {
+            (ActionStep::Start, _) => {
+                let id = app.code().slot(&route).view.id.clone();
+                if id.is_empty() {
+                    return self.done(app);
+                }
+                self.at = ActionStep::Send;
+                if self.approve {
+                    approve_need(&id)
+                } else {
+                    discard_need(&id)
+                }
+            }
+            (ActionStep::Send, Got::Api(result)) => match data_of(Got::Api(result)) {
+                Ok(Some(body)) => {
+                    let parsed = read_publish(&body);
+                    let slot = app.code().slot(&route);
+                    match parsed {
+                        Some(publish) => {
+                            slot.view.publish = publish;
+                            slot.view.has_publish = true;
+                            slot.view.publish_error.clear();
+                        }
+                        None => {
+                            slot.view.publish_error = if self.approve {
+                                PUBLISH_PUSH_FAILED.into()
+                            } else {
+                                PUBLISH_DISCARD_FAILED.into()
+                            };
+                        }
+                    }
+                    slot.view.bump();
+                    self.done(app)
+                }
+                Ok(None) => {
+                    let slot = app.code().slot(&route);
+                    slot.view.publish_error = if self.approve {
+                        PUBLISH_PUSH_FAILED.into()
+                    } else {
+                        PUBLISH_DISCARD_FAILED.into()
+                    };
+                    slot.view.bump();
+                    self.done(app)
+                }
+                Err(failure) if failure.code == PUBLISH_NOT_PENDING => {
+                    let id = app.code().slot(&route).view.id.clone();
+                    if id.is_empty() {
+                        return self.done(app);
+                    }
+                    self.at = ActionStep::Reread;
+                    get_publish_need(&id)
+                }
+                Err(failure) => self.fail(app, &failure),
+            },
+            (ActionStep::Reread, Got::Api(result)) => {
+                let slot = app.code().slot(&route);
+                apply_publish(&mut slot.view, data_of(Got::Api(result)));
+                slot.view.bump();
+                self.done(app)
+            }
+            _ => self.done(app),
+        }
+    }
+}
+
 pub fn list_view(body: Result<Option<Json>, ApiFailure>) -> Result<Value, ApiFailure> {
     let (items, error) = match body {
         Ok(Some(body)) => (
@@ -895,6 +1171,65 @@ mod tests {
         let message = with_model(json!({ "text": "x" }), "anthropic/claude-sonnet-5-5");
         assert_eq!(message["model"], json!("anthropic/claude-sonnet-5-5"));
         assert!(with_model(json!({ "text": "x" }), "").get("model").is_none());
+    }
+
+    #[test]
+    fn a_publish_pending_frame_parses_its_id_files_and_totals() {
+        let frame = frame_of(
+            r#"{"type":"publish_pending","publishId":"p1","seq":2,"files":[{"path":"src/a.rs","status":"modified","added":2,"removed":1}],"totals":{"files":1,"added":2,"removed":1}}"#,
+        );
+        match frame {
+            Some(Frame::PublishPending { seq, id, files, totals }) => {
+                assert_eq!(seq, 2.0);
+                assert_eq!(id, "p1");
+                assert_eq!(files.len(), 1);
+                assert_eq!(totals.added, 2.0);
+            }
+            _ => panic!("publish_pending did not parse"),
+        }
+    }
+
+    #[test]
+    fn publish_pending_merges_into_the_card_and_get_replaces_it() {
+        let mut view = View::fresh("s1");
+        view.has_publish = true;
+        view.publish = PublishWire {
+            id: "p1".into(),
+            title: "기존 제목".into(),
+            ..PublishWire::default()
+        };
+        let frame = Frame::PublishPending {
+            seq: 2.0,
+            id: "p1".into(),
+            files: vec![PublishFileWire {
+                path: "src/a.rs".into(),
+                status: "modified".into(),
+                added: 2.0,
+                removed: 1.0,
+            }],
+            totals: PublishTotalsWire {
+                files: 1.0,
+                added: 2.0,
+                removed: 1.0,
+            },
+        };
+        assert!(!apply_frame(&mut view, frame));
+        assert_eq!(view.publish.status, "PENDING");
+        assert_eq!(view.publish.title, "기존 제목");
+        assert_eq!(view.publish.files.len(), 1);
+        assert_eq!(view.seq, 2.0);
+
+        let body = json!({ "id": "p1", "status": "PUBLISHED", "title": "새 제목", "publishedAs": "user" });
+        apply_publish(&mut view, Ok(Some(body)));
+        assert_eq!(view.publish.status, "PUBLISHED");
+        assert_eq!(view.publish.title, "새 제목");
+        assert_eq!(view.publish.published_as, "user");
+        assert!(view.has_publish);
+
+        let missing = crate::shared::api::errors::failure_from(404, Some(&json!({ "error": { "code": "NO_PUBLISH" } })), "");
+        apply_publish(&mut view, Err(missing));
+        assert!(!view.has_publish);
+        assert_eq!(view.publish.id, "");
     }
 
     #[test]

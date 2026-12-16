@@ -94,6 +94,22 @@ pub fn active_stream_path(id: &str) -> String {
     format!("{}/stream/active", session_path(id))
 }
 
+pub fn publish_path(id: &str) -> String {
+    format!("{}/publish", session_path(id))
+}
+
+pub fn approve_path(id: &str) -> String {
+    format!("{}/approve", publish_path(id))
+}
+
+pub fn discard_path(id: &str) -> String {
+    format!("{}/discard", publish_path(id))
+}
+
+pub fn get_publish(id: &str) -> Fetch {
+    Fetch::new(Method::Get, publish_path(id))
+}
+
 pub fn seq_text(after: f64) -> String {
     if after.fract() == 0.0 && after >= 0.0 && after < 9_007_199_254_740_992.0 {
         format!("{}", after as u64)

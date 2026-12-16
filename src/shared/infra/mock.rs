@@ -65,6 +65,16 @@ pub fn response(method: &str, path: &str, query: &[(String, String)], now: f64) 
             body: json!({ "data": attachment(now) }).to_string().into_bytes(),
         };
     }
+    if method == "GET" && path.starts_with("code/sessions/") && path.ends_with("/publish") {
+        let id = path.trim_start_matches("code/sessions/").trim_end_matches("/publish");
+        if !is_mock_publish(id) {
+            return Response {
+                status: 404,
+                headers: vec![],
+                body: json!({ "error": { "code": "NO_PUBLISH", "message": "no publish" } }).to_string().into_bytes(),
+            };
+        }
+    }
     if method == "GET" && path.starts_with("code/sessions/") && path.ends_with("/files") {
         let flag = query.iter().find(|(k, _)| k == "query").map(|(_, v)| v.as_str()).unwrap_or("");
         if flag == "__github_not_connected" {
@@ -100,8 +110,34 @@ pub fn stream_end() -> exact_runner::Outcome {
 }
 
 pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
-    let (first, rest) = reply_of(bot_of(&request.url));
     let at = iso_string(now);
+    if request.url.contains("/code/sessions/mock-publish/") {
+        let files = publish_files_json();
+        let totals = publish_totals_json();
+        return vec![
+            Message {
+                data: json!({ "type": "token", "text": "작업을 마쳤어요.", "seq": 1, "at": &at }).to_string(),
+                ..Message::default()
+            },
+            Message {
+                data: json!({
+                    "type": "publish_pending",
+                    "publishId": "pub-mock-publish",
+                    "seq": 2,
+                    "at": &at,
+                    "files": files,
+                    "totals": totals,
+                })
+                .to_string(),
+                ..Message::default()
+            },
+            Message {
+                data: json!({ "type": "done", "seq": 3, "at": &at }).to_string(),
+                ..Message::default()
+            },
+        ];
+    }
+    let (first, rest) = reply_of(bot_of(&request.url));
     [(1.0, first), (2.0, rest)]
         .into_iter()
         .map(|(seq, text)| Message {
@@ -338,7 +374,14 @@ fn attachment(now: f64) -> Value {
 fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64) -> Option<Value> {
     if path == "code/sessions" {
         return match method {
-            "GET" => Some(json!({ "data": [] })),
+            "GET" => Some(json!({ "data": [
+                { "id": "mock-publish", "title": "올리기 대기", "status": "completed" },
+                { "id": "mock-publish-truncated", "title": "올리기 diff 잘림", "status": "completed" },
+                { "id": "mock-published", "title": "올림 (내 계정)", "status": "completed" },
+                { "id": "mock-published-app", "title": "올림 (앱)", "status": "completed" },
+                { "id": "mock-discarded", "title": "버림", "status": "completed" },
+                { "id": "mock-failed", "title": "실패", "status": "failed" }
+            ] })),
             "POST" => Some(json!({ "data": { "id": "mock-code-1", "title": "Mock 세션", "status": "running", "model": null } })),
             _ => None,
         };
@@ -346,9 +389,11 @@ fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64)
     let rest = path.strip_prefix("code/sessions/")?;
     let mut parts = rest.split('/');
     let id = parts.next().unwrap_or("");
-    match (method, parts.next().unwrap_or("")) {
-        ("GET", "files") => Some(code_files(query)),
-        ("GET", "") => {
+    let action = parts.next().unwrap_or("");
+    let sub = parts.next().unwrap_or("");
+    match (method, action, sub) {
+        ("GET", "files", "") => Some(code_files(query)),
+        ("GET", "", "") => {
             let messages = if id == "mock-code-1" {
                 json!([{ "id": "mock-msg-1", "role": "user", "body": "첨부 확인", "attachments": [attachment(now)] }])
             } else {
@@ -356,7 +401,10 @@ fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64)
             };
             Some(json!({ "data": { "id": id, "title": "Mock 세션", "status": "idle", "model": null, "messages": messages, "events": [] } }))
         }
-        ("POST", "stream") => Some(json!({ "data": { "id": id, "status": "idle" } })),
+        ("POST", "stream", "") => Some(json!({ "data": { "id": id, "status": "idle" } })),
+        ("GET", "publish", "") => mock_publish(id, now),
+        ("POST", "publish", "approve") => mock_publish_action(id, now, "PUBLISHED"),
+        ("POST", "publish", "discard") => mock_publish_action(id, now, "DISCARDED"),
         _ => None,
     }
 }
@@ -377,6 +425,83 @@ fn code_files(query: &[(String, String)]) -> Value {
         .map(|(path, kind)| json!({ "path": path, "kind": kind }))
         .collect();
     json!({ "data": items })
+}
+
+fn is_mock_publish(id: &str) -> bool {
+    matches!(
+        id,
+        "mock-publish" | "mock-publish-truncated" | "mock-published" | "mock-published-app" | "mock-discarded" | "mock-failed"
+    )
+}
+
+fn publish_files_json() -> Value {
+    json!([
+        { "path": "src/features/auth/gate.contract", "status": "modified", "added": 8, "removed": 3 },
+        { "path": "src/features/code/components/publish.contract", "status": "added", "added": 4, "removed": 1 }
+    ])
+}
+
+fn publish_totals_json() -> Value {
+    json!({ "files": 2, "added": 12, "removed": 4 })
+}
+
+fn publish_json(id: &str, status: &str, published_as: &str, truncated: bool, now: f64) -> Value {
+    json!({ "data": {
+        "id": format!("pub-{id}"),
+        "status": status,
+        "repo": "push-bot",
+        "branch": format!("push/code-{id}"),
+        "baseBranch": "develop",
+        "commitSha": "431676d",
+        "title": "로그인 화면 문구 다듬기",
+        "summary": "버튼 문구와 오류 안내를 해요체로 맞췄어요.",
+        "files": publish_files_json(),
+        "totals": publish_totals_json(),
+        "diff": "diff --git a/src/features/auth/gate.contract b/src/features/auth/gate.contract\n--- a/src/features/auth/gate.contract\n+++ b/src/features/auth/gate.contract\n@@ -1,2 +1,2 @@\n-old\n+new",
+        "diffTruncated": truncated,
+        "pullRequest": if status == "PUBLISHED" {
+            json!({ "number": 238, "url": "https://github.com/cyjoon/push-bot/pull/238" })
+        } else {
+            Value::Null
+        },
+        "publishedAs": if published_as.is_empty() { Value::Null } else { json!(published_as) },
+        "error": if status == "FAILED" {
+            json!({ "code": "GITHUB_PUSH_FAILED", "message": "GitHub push failed: non-fast-forward" })
+        } else {
+            Value::Null
+        },
+        "createdAt": iso_string(now - MINUTE),
+        "publishedAt": if status == "PUBLISHED" { json!(iso_string(now)) } else { Value::Null },
+    } })
+}
+
+fn mock_publish(id: &str, now: f64) -> Option<Value> {
+    let (status, published_as, truncated) = match id {
+        "mock-publish" => ("PENDING", "", false),
+        "mock-publish-truncated" => ("PENDING", "", true),
+        "mock-published" => ("PUBLISHED", "user", false),
+        "mock-published-app" => ("PUBLISHED", "app", false),
+        "mock-discarded" => ("DISCARDED", "", false),
+        "mock-failed" => ("FAILED", "", false),
+        _ => return None,
+    };
+    Some(publish_json(id, status, published_as, truncated, now))
+}
+
+fn mock_publish_action(id: &str, now: f64, status: &str) -> Option<Value> {
+    if !is_mock_publish(id) {
+        return None;
+    }
+    let published_as = if status == "PUBLISHED" {
+        if id == "mock-published-app" {
+            "app"
+        } else {
+            "user"
+        }
+    } else {
+        ""
+    };
+    Some(publish_json(id, status, published_as, false, now))
 }
 
 fn admitted() -> Value {
@@ -1025,6 +1150,24 @@ mod tests {
         let items = files["data"].as_array().expect("files");
         assert!(items.iter().any(|f| f["path"] == "src/main.rs" && f["kind"] == "file"));
         assert!(items.iter().all(|f| f["path"].as_str().is_some_and(|p| p.contains("src"))));
+    }
+
+    #[test]
+    fn code_sessions_list_the_publish_mock_sessions() {
+        let sessions = data("GET", "code/sessions");
+        let items = sessions["data"].as_array().expect("sessions");
+        let expected = [
+            ("mock-publish", "올리기 대기"),
+            ("mock-publish-truncated", "올리기 diff 잘림"),
+            ("mock-published", "올림 (내 계정)"),
+            ("mock-published-app", "올림 (앱)"),
+            ("mock-discarded", "버림"),
+            ("mock-failed", "실패"),
+        ];
+        assert_eq!(items.len(), expected.len());
+        for (id, title) in expected {
+            assert!(items.iter().any(|s| s["id"] == id && s["title"] == title), "{id} should be listed as {title}");
+        }
     }
 
     #[test]

@@ -3,6 +3,7 @@ use Block, BotBlockView from "../../chat/index.contract"
 use CodeComposer, Staged from "./composer.contract"
 use currentModel, modelId from "./model_picker.contract"
 use MentionAt, MentionView from "../../chat/index.contract"
+use CodePublish, PublishCard from "./publish.contract"
 
 shape CodeAttachment
   id: string
@@ -47,6 +48,9 @@ shape CodeSessionView
   planGate: bool
   modelRejected: bool
   model: string
+  publish: CodePublish
+  hasPublish: bool
+  publishError: string
 
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo" : kind == "PDF" ? "symbol:document" : "symbol:doc.text"
@@ -63,6 +67,7 @@ component CodeSession
     sessionModel: string
     pickModel: action
     rememberModel: action
+    openPublish: action
     pickedFiles: Picked[]
     pickedSeq: number
     clearPicked: action
@@ -81,7 +86,9 @@ component CodeSession
   mutation sent as shape CodeSessionView then afterSend
   mutation stopped as shape CodeSessionView then afterStop
   mutation uploaded as shape CodeUpload then afterUpload
-  derive view = newer(newer(thread, sent), stopped)
+  mutation approved as shape CodeSessionView
+  mutation discarded as shape CodeSessionView
+  derive view = newer(newer(newer(newer(thread, sent), stopped), approved), discarded)
   derive canSend = draft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
   derive model = currentModel(plan, pickedModel, sessionModel)
   resource mentionAt = chatMentionAt(draft) as shape MentionAt else empty()
@@ -209,6 +216,16 @@ component CodeSession
           step = step + 1
       case none
         step = step
+  action approve
+    if not pending(approved)
+      send approved = codeApprove(sessionId)
+  action askDiscard
+    showModal(`publish-discard-${sessionId}`)
+  action discard
+    if not pending(discarded)
+      send discarded = codeDiscard(sessionId)
+  action openDiff
+    openPublish()
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
       if sessionId != "new" and not view.loaded
@@ -247,6 +264,8 @@ component CodeSession
                   // exact-accept lower-key-position
                   for b, i in view.liveBlocks key=i
                     BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.ac")
+            if view.hasPublish
+              PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
             column id="code-transcript-end"
             if view.note != ""
               text view.note class=c1 color="push.t3" testId="code-status"
@@ -254,3 +273,9 @@ component CodeSession
               text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
         column padding="8px 12px 12px" flex-shrink=0
           CodeComposer(draft=draft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
+      dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label="변경을 버릴까요?"
+        text "버리면 되돌릴 수 없어요." class=c1 color="push.t2"
+        button press=discard destructive=true commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-confirm"
+          text "버리기"
+        button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
+          text "닫기"
