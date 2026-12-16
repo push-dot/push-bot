@@ -605,20 +605,17 @@ component ChatScreen
             text "삭제" class=b1 color="push.red"
       column id="chat-opener" change=postingOpened display="none"
       dialog id=`chat-alert-${botId}` role="alertdialog" aria-label=alertTitle
-        text alertTitle role="heading" aria-level=2 class=h3 testId="chat-alert-title"
         text alertBody testId="chat-alert-body"
         button commandfor=`chat-alert-${botId}` command="close" testId="chat-alert-ok"
           text "확인"
       dialog id=`chat-clear-${botId}` role="alertdialog" aria-label=head.clearTitle
-        text head.clearTitle role="heading" aria-level=2 class=h3 testId="chat-clear-title"
-        text "대화 내용이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일과 자료는 그대로 남아요."
+        text "대화 내용이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일과 자료는 그대로 남아요." testId="chat-clear-body"
         button press=confirmClear destructive=true commandfor=`chat-clear-${botId}` command="close" testId="chat-clear-confirm"
           text "지우기"
         button commandfor=`chat-clear-${botId}` command="close"
           text "취소"
       dialog id=`chat-delete-${botId}` role="alertdialog" aria-label=head.deleteTitle
-        text head.deleteTitle role="heading" aria-level=2 class=h3 testId="chat-delete-title"
-        text "이 Bot과 나눈 대화와 작업 기록이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일은 그대로 남아요."
+        text "이 Bot과 나눈 대화와 작업 기록이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일은 그대로 남아요." testId="chat-delete-body"
         button press=confirmDelete destructive=true commandfor=`chat-delete-${botId}` command="close" testId="chat-delete-confirm"
           text "삭제"
         button commandfor=`chat-delete-${botId}` command="close"

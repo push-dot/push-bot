@@ -250,7 +250,7 @@ test "clearing the chat asks first and empties the thread"
   tap "chat-more"
   clock settle
   tap "menu-clear"
-  expect text "chat-clear-title" == "Push Bot과 나눈 대화를 지울까요?"
+  expect text "chat-clear-body" == "대화 내용이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일과 자료는 그대로 남아요."
   clock settle
   tap "chat-clear-confirm"
   clock data
@@ -370,7 +370,7 @@ test "a company Bot's menu deletes the Bot after asking, and leaves the chat"
   expect tree missing "menu-clear"
   clock settle
   tap "menu-delete"
-  expect text "chat-delete-title" == "토스 Bot을 삭제할까요?"
+  expect text "chat-delete-body" == "이 Bot과 나눈 대화와 작업 기록이 모두 지워지고 되돌릴 수 없어요. 내 서류에 저장한 파일은 그대로 남아요."
   clock settle
   tap "chat-delete-confirm"
   clock data
