@@ -2,7 +2,7 @@ use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Sta
 use h3, b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use QuickChips from "./quick.contract"
-use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow from "./bubbles.contract"
+use UserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
@@ -94,11 +94,14 @@ component ChatRowView
     vaultApprove: action
     vaultDeny: action
     vaultBusy: bool
+    retry: action
     live: bool
   state fresh = live
   view
     if r.kind == "user"
       UserBubble(row=r, live=fresh, xl=xl)
+    else if r.kind == "failed"
+      FailedUserBubble(row=r, live=fresh, xl=xl, retry=retry)
     else if r.kind == "bot"
       BotBubble(row=r, live=fresh, xl=xl, changeState=changeState, undoBusy=undoBusy, undo=undo)
     else if r.kind == "surface"
@@ -176,6 +179,7 @@ component ChatScreen
   resource consents = chatConsent(botId, epoch) when head.kind == "push" as shape ConsentState else empty()
   resource credits = chatCredits(botId, view.creditsOut, active) as shape CreditBanner else empty()
   mutation sent as shape ChatView then afterSend
+  mutation retried as shape ChatView then afterSend
   mutation answeredCard as shape ChatView then afterSend
   mutation answeredEvidence as shape ChatView
   mutation toolChecked as shape LocalAuthentication then afterToolCheck
@@ -211,7 +215,7 @@ component ChatScreen
   derive vaultAdopted = current(vaultOpen) and vaultOpen.ok and not pendingSeen
   task adoptPending when vaultAdopted
     after(1, adoptVault)
-  derive view = newer(newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), answeredEvidence), editedCard), flushed), stopped), cleared)
+  derive view = newer(newer(newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), answeredEvidence), editedCard), flushed), stopped), cleared), retried)
   derive refusedIds = view.rows.filter(r => r.kind == "vault" and r.vault.refused and r.vault.status == "pending").map(r => r.vault.requestId)
   task dropRefused when refusedIds.length > 0 key=refusedIds.join(" ")
     after(1, cancelRefused)
@@ -459,6 +463,8 @@ component ChatScreen
     if view.sending
       step = step + 1
       botSent()
+  action retrySend
+    send retried = chatResend(botId)
   action flushNext
     send flushed = chatFlush(botId)
   action reloadStaged
@@ -643,7 +649,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 16) padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=18
-                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))
+                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")
               row pointer-events="auto" display="flex" backgroundMaterial="glass" border-radius=999

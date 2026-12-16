@@ -142,6 +142,20 @@ component UserBubble
               image "symbol:document" color="push.t2" font-size=16 aria-hidden=true
               text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" flex-shrink=1 min-width=0
 
+component FailedUserBubble
+  props
+    row: ChatRow
+    live: bool
+    xl: bool
+    retry: action
+  view
+    column align-items="flex-end"
+      UserBubble(row=row, live=live, xl=xl)
+      row align-items="center" gap=8 margin-top=6
+        text "메시지를 보내지 못했어요" class=c1 color="push.t2" testId=`user-failed-${row.id}`
+        button press=retry min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
+          text "다시 보내기" class=c1 font-weight=600 color="push.t1"
+
 component BotBubble
   props
     row: ChatRow

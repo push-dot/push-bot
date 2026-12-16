@@ -64,6 +64,7 @@ fn error_text_of(code: &str) -> Option<&'static str> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowKind {
     User,
+    Failed,
     Bot,
     Notice,
     ReadOff,
