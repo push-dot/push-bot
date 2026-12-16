@@ -247,6 +247,7 @@ test "clearing the chat asks first and empties the thread"
   at "/bots/b1"
   clock data
   expect text "user-m1" == "안⁠녕"
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-clear"
@@ -262,6 +263,7 @@ test "find in chat counts the matches it got and steps through them"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript/matches" with 200 {"data": {"total": 350, "items": [{"messageId": "m2", "turnId": "t2", "at": "2026-12-03T00:00:00Z"}, {"messageId": "m1", "turnId": "t1", "at": "2026-12-02T00:00:00Z"}]}}
   at "/bots/b1"
   clock data
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-find"
@@ -290,6 +292,7 @@ test "find in chat counts the matches it got and steps through them"
   expect tree missing "find-bar"
   expect tree has "chat-more"
   expect tree has "composer"
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-find"
@@ -304,6 +307,7 @@ test "find with no matches disables stepping and shows 0/0"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript/matches" with 200 {"data": {"total": 0, "items": []}}
   at "/bots/b1"
   clock data
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-find"
@@ -319,6 +323,7 @@ test "the chat header still swaps for find with reduced motion"
   prefer prefers-reduced-motion reduce
   at "/bots/b1"
   clock data
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-find"
@@ -366,6 +371,7 @@ test "a company Bot's menu deletes the Bot after asking, and leaves the chat"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2" method DELETE with 204
   at "/bots/b2"
   clock data
+  expect tree has "menu-delete"
   tap "chat-more"
   expect tree missing "menu-clear"
   clock settle
@@ -381,6 +387,7 @@ test "a clear the server refuses says to try later"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method DELETE with 500 {"error": {"code": "INTERNAL", "message": "down"}}
   at "/bots/b1"
   clock data
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-clear"
@@ -550,6 +557,7 @@ test "the new messages pill counts bot replies that came in while the reader was
   clock +3000
   expect text "chat-new-pill-text" == "새 메시지 1개"
   expect layout "chat-new-pill" height == 40 within 0.5
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-profile"
@@ -1021,6 +1029,7 @@ test "a send refused for spent credits shows fo-mobile's banner and locks the co
   clock data
   clock settle
   expect disabled "composer"
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-profile"
@@ -1076,6 +1085,7 @@ test "FILES_READ_OFF says why in a bubble with 서류 첨부 and 설정 열기"
   clock data
   expect text "read-off-text-err-j1:1" == "내 자⁠료 읽⁠기⁠가 꺼⁠져 있⁠어⁠서 보⁠관⁠함⁠의 서⁠류⁠와 북⁠마⁠크 공⁠고⁠를 읽⁠을 수 없⁠어⁠요⁠. 서⁠류⁠를 직⁠접 첨⁠부⁠하⁠거⁠나⁠, 마⁠이 › 권⁠한⁠에⁠서 내 자⁠료 읽⁠기⁠를 켜 주⁠세⁠요⁠."
   expect text "read-off-attach-err-j1:1" == "서류 첨부"
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-profile"
@@ -1103,6 +1113,7 @@ test "the header menu opens the Bot profile, and going back finds the chat again
   clock data
   expect layout "chat-more" height == 44 within 0.5
   expect text "chat-title" == "Push Bot"
+  expect tree has "menu-clear"
   tap "chat-more"
   clock settle
   tap "menu-profile"
