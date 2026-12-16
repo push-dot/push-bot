@@ -194,7 +194,7 @@ fn an_upload_that_fails_ends_the_run_with_its_words_and_sends_nothing() {
     for (code, text, reason) in [
         (500, "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.", None),
         (400, "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.", None),
-        (413, "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.", None),
+        (413, "20MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.", None),
         (413, "파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.", Some("UPLOAD_QUOTA")),
     ] {
         let mut w = world(move |r| {
@@ -216,6 +216,34 @@ fn an_upload_that_fails_ends_the_run_with_its_words_and_sends_nothing() {
         assert_eq!(texts(&v), ["user:봐 줘".to_string(), format!("notice:{text}")]);
         assert!(!v.running);
     }
+}
+
+#[test]
+fn a_storage_quota_upload_says_the_used_and_limit_sizes() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            reply(
+                413,
+                json!({"error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": "no", "details": {"limitBytes": 1073741824, "usedBytes": 1073741824}}}),
+            )
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = answered(&w, id);
+    assert!(streams(&w).is_empty());
+    assert_eq!(
+        texts(&v),
+        [
+            "user:봐 줘".to_string(),
+            "notice:저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.".to_string()
+        ]
+    );
+    assert!(!v.running);
 }
 
 #[test]

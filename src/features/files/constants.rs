@@ -3,9 +3,11 @@ pub const PDF_FORMAT: &str = "PDF";
 pub const PHOTO_ON: &str = "1";
 
 pub const MB: f64 = 1024.0 * 1024.0;
-pub const MAX_UPLOAD_BYTES: f64 = 16.0 * MB;
+pub const GB: f64 = 1024.0 * MB;
+pub const MAX_DOCUMENT_UPLOAD_BYTES: f64 = 20.0 * MB;
 pub const SOURCE_UPLOAD_KIND: &str = "RESUME";
 pub const UPLOAD_QUOTA: &str = "UPLOAD_QUOTA";
+pub const STORAGE_QUOTA_EXCEEDED: &str = "STORAGE_QUOTA_EXCEEDED";
 pub const DOCUMENT_NOT_FINALIZED: &str = "DOCUMENT_NOT_FINALIZED";
 pub const OCTET_STREAM: &str = "application/octet-stream";
 pub const FALLBACK_NAME: &str = "file";

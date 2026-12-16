@@ -78,7 +78,7 @@ test "서류 올리기 refuses a file that is not PDF or Word, and a refused upl
   tap "import-file"
   pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
-  expect text "upload-alert-title" == "16MB까지 올릴 수 있어요"
+  expect text "upload-alert-title" == "20MB까지 올릴 수 있어요"
 
 test "an uploaded file's viewer shares it; a share that fails says why"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "file", "id": "s9", "title": "이력서.pdf", "mimeType": "application/pdf", "size": 45, "pageCount": 1, "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-12-03T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}

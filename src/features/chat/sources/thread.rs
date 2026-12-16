@@ -60,10 +60,9 @@ fn action_of(message: &Message) -> Option<ChatAction> {
 }
 
 fn upload_code(f: &ApiFailure) -> &'static str {
-    let reason = f.details.as_ref().and_then(|d| d.get("reason")).and_then(Json::as_str);
-    match upload_failure_kind(f.status, reason) {
+    match upload_failure_kind(f) {
         UploadFailure::TooBig => UPLOAD_TOO_LARGE,
-        UploadFailure::Quota => UPLOAD_QUOTA,
+        UploadFailure::Quota | UploadFailure::StorageQuota => UPLOAD_QUOTA,
         UploadFailure::Rejected => UPLOAD_REJECTED,
         UploadFailure::Failed => UPLOAD_FAILED,
     }
@@ -316,7 +315,7 @@ impl ChatFlow for Thread {
                     let error = ServerError {
                         code: upload_code(&f).into(),
                         message: f.message.clone(),
-                        details: None,
+                        details: f.details.as_ref().map(|d| Json::Object(d.clone())),
                     };
                     app.chat().sessions.of(&bot).fail_with(error);
                     self.done(app, now)

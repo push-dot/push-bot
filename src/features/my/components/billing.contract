@@ -18,6 +18,7 @@ shape MyBilling
   amountText: string
   planLine: string
   refill: string
+  topupText: string
   open: bool
   bots: MyBotUsage[]
   credits: MyCredits
@@ -231,6 +232,8 @@ component MyUsage
             text "플랜을 시작하면 사용량이 여기에 보여요." class=b2 color="push.t3" text-align="center"
         if billing.refill != ""
           MyNote(text=billing.refill, testId="usage-refill")
+        if billing.topupText != ""
+          MyNote(text=billing.topupText, testId="usage-topup")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), label="크레딧 구매", testId="usage-credits", done=reload, notify=notify)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"

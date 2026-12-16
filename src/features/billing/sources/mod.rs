@@ -14,7 +14,7 @@ use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::my::get_profile;
-use crate::features::my::{month_day_text, percent_text, refill_text, usage_amount_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
+use crate::features::my::{month_day_text, percent_text, refill_text, topup_text, usage_amount_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::native::purchases;
@@ -87,6 +87,7 @@ fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) 
         amount_text: usage_amount_text(b.billing.spent_micro_credits, b.billing.monthly_micro_credits),
         plan_line: usage_plan_text(plan),
         refill: refill_text(&month_day_text(b.billing.credits_refill_at.as_deref(), app.time_zone(store))),
+        topup_text: topup_text(b.billing.topup_micro_credits),
         open: payments_open(&b.billing),
         bots: usage_by_bot(&b.billing)
             .into_iter()

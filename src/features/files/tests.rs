@@ -160,13 +160,13 @@ fn a_name_past_the_servers_200_characters_goes_up_cut_before_its_extension() {
     assert_eq!((sent.encode_utf16().count(), sent.ends_with(".pdf")), (200, true));
 }
 
-const SIXTEEN_MIB: f64 = 16.0 * 1024.0 * 1024.0;
+const TWENTY_MIB: f64 = 20.0 * 1024.0 * 1024.0;
 
 #[test]
 fn a_file_goes_up_as_its_own_bytes_from_the_picked_path_with_its_type_and_composed_name() {
     let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1", "fileName": "x", "status": "STORED" } })));
     let name: String = "게이트 \"최종\" 이력서.pdf".nfd().collect();
-    let up = upload(&mut w, "material", &name, "", SIXTEEN_MIB);
+    let up = upload(&mut w, "material", &name, "", TWENTY_MIB);
     assert_eq!((up.ok, up.id.as_str(), up.name.as_str()), (true, "s1", name.as_str()));
     let r = seen.borrow()[0].clone();
     assert_eq!((r.method.as_str(), path(&r).as_str()), ("POST", "/sources?kind=RESUME"));
@@ -182,10 +182,10 @@ fn a_file_goes_up_as_its_own_bytes_from_the_picked_path_with_its_type_and_compos
 }
 
 #[test]
-fn a_file_past_sixteen_mib_or_of_another_type_is_refused_before_anything_is_sent() {
+fn a_file_past_twenty_mib_or_of_another_type_is_refused_before_anything_is_sent() {
     let (mut w, seen) = world(|_| reply(201, json!({ "data": { "id": "s1" } })));
-    let up = upload(&mut w, "material", "a.pdf", "application/pdf", SIXTEEN_MIB + 1.0);
-    assert_eq!((up.ok, up.error_title.as_str()), (false, "16MB까지 올릴 수 있어요"));
+    let up = upload(&mut w, "material", "a.pdf", "application/pdf", TWENTY_MIB + 1.0);
+    assert_eq!((up.ok, up.error_title.as_str()), (false, "20MB까지 올릴 수 있어요"));
     let up = upload(&mut w, "material", "a.txt", "text/plain", 3.0);
     assert_eq!(
         (up.ok, up.error_title.as_str(), up.error_body.as_str()),
@@ -205,10 +205,29 @@ fn a_refused_upload_answers_the_words_for_its_status_and_reason() {
         assert!(!up.ok);
         up.error_title
     };
-    assert_eq!(run(413, Json::Null), "16MB까지 올릴 수 있어요");
+    assert_eq!(run(413, Json::Null), "20MB까지 올릴 수 있어요");
     assert_eq!(run(413, json!({ "reason": "UPLOAD_QUOTA" })), "파일을 더 올릴 수 없어요");
     assert_eq!(run(415, Json::Null), "올릴 수 없는 파일이에요");
     assert_eq!(run(500, Json::Null), "파일을 올리지 못했어요");
+}
+
+#[test]
+fn a_storage_quota_413_shows_used_and_limit() {
+    let (mut w, _) = world(|_| {
+        reply(
+            413,
+            json!({ "error": { "code": "STORAGE_QUOTA_EXCEEDED", "message": "x", "details": { "limitBytes": 1073741824, "usedBytes": 1073741824 } } }),
+        )
+    });
+    let up = upload(&mut w, "material", "a.pdf", "application/pdf", 3.0);
+    assert_eq!(
+        (up.ok, up.error_title.as_str(), up.error_body.as_str()),
+        (
+            false,
+            "저장 공간이 가득 찼어요",
+            "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."
+        )
+    );
 }
 
 #[test]

@@ -8,6 +8,7 @@ use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Bl
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
 use crate::features::chat::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use crate::features::chat::types::{Attachment, Awaiting, ChatItem, ChatState, Link, Run, RunNotice, ToolState};
+use crate::features::files::storage_quota_text;
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::text::{encode_uri_component, keep_hangul_words};
 
@@ -50,7 +51,7 @@ fn error_text_of(code: &str) -> Option<&'static str> {
         READ_OFF_CODE => READ_OFF_TEXT,
         UPLOAD_FAILED => "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.",
         UPLOAD_REJECTED => "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.",
-        UPLOAD_TOO_LARGE => "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.",
+        UPLOAD_TOO_LARGE => "20MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.",
         UPLOAD_QUOTA => "파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.",
         _ => return None,
     })
@@ -283,6 +284,9 @@ pub fn error_text(code: &str, details: Option<&Json>) -> String {
     match code {
         STREAM_LOST => LOST_TEXT.into(),
         QUEUE_BUSY => queue_busy_text(details),
+        UPLOAD_QUOTA => storage_quota_text(details)
+            .map(|body| format!("저장 공간이 가득 찼어요. {body}"))
+            .unwrap_or_else(|| error_text_of(code).unwrap_or(DEFAULT_ERROR).into()),
         _ => error_text_of(code).unwrap_or(DEFAULT_ERROR).into(),
     }
 }
