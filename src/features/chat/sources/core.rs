@@ -85,6 +85,14 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             };
             now_flow(bot, move |app, bot, at| app.chat().sessions.of(bot).answer(pick, at))
         }
+        "chatEvidenceAnswer" => {
+            let pick = Pick {
+                surface_id: text(args, 1),
+                option_id: text(args, 2),
+                option_ids: args.get(3).and_then(Vec::<String>::from_value).unwrap_or_default(),
+            };
+            flow(super::thread::EvidenceAnswer::new(&bot, pick))
+        }
         "chatCardEdit" => {
             let edits: Vec<_> = args
                 .get(2)

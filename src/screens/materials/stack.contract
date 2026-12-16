@@ -1,9 +1,9 @@
-use MaterialsHome, MaterialSheet, LinkAddSheet, DocViewer, DocRenameSheet, DocToProfileSheet, SendBotSheet, CreateBotSheet, ImportSheet from "../../features/materials/index.contract"
+use MaterialsHome, MaterialSheet, LinkAddSheet, DocViewer, DocRenameSheet, DocToProfileSheet, SendBotSheet, CreateBotSheet, ImportSheet, EvidenceEditSheet from "../../features/materials/index.contract"
 
-fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "importMenu", "botPick", "botCreate", "docRename", "docToProfile"].includes(route)
+fn isMaterialsSheet(route: string): bool = ["material", "linkAdd", "importMenu", "botPick", "botCreate", "docRename", "docToProfile", "evidenceEdit"].includes(route)
 fn fitsMaterials(route: string): bool = ["material", "importMenu", "docToProfile", "botPick", "botCreate"].includes(route)
 fn materialsDetent(route: string): string = fitsMaterials(route) ? "fit-content" : ""
-fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "importMenu", "botPick", "botCreate", "docView", "docRename", "docToProfile"].includes(route)
+fn ownsMaterials(route: string): bool = ["materials", "material", "linkAdd", "importMenu", "botPick", "botCreate", "docView", "docRename", "docToProfile", "evidenceEdit"].includes(route)
 
 component MaterialsScreens
   props
@@ -32,6 +32,8 @@ component MaterialsScreens
         DocRenameSheet(kind=kind, id=id, back=back)
       else if route == "docToProfile"
         DocToProfileSheet(id=id, back=back, openInTab=openInTab)
+      else if route == "evidenceEdit"
+        EvidenceEditSheet(id=id, back=back)
       else if route == "linkAdd"
         LinkAddSheet(back=back)
       else if route == "importMenu"

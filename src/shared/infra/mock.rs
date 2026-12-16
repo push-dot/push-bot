@@ -322,6 +322,42 @@ fn site_submit_frames(at: &str) -> Vec<Message> {
         .collect()
 }
 
+fn evidence_choice(id: &str, evidence_id: &str, summary: &str) -> Value {
+    json!({
+        "type": "choice",
+        "id": id,
+        "kind": "EVIDENCE_DRAFT",
+        "title": "프로젝트를 경력에 넣을까요?",
+        "options": [
+            { "id": "add", "label": "넣기" },
+            { "id": "edit", "label": "고치기" },
+            { "id": "skip", "label": "안 넣기" }
+        ],
+        "evidenceId": evidence_id,
+        "summary": summary
+    })
+}
+
+fn evidence_turn(now: f64) -> Value {
+    let at = iso_string(now);
+    let mut event = evidence_choice(
+        "mock-evidence-1",
+        "mock-career-1",
+        "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts",
+    );
+    event["seq"] = json!(1);
+    event["at"] = json!(&at);
+    json!({
+        "id": "turn-push-evidence",
+        "status": "DONE",
+        "createdAt": &at,
+        "user": { "messageId": "turn-push-evidence-u", "text": "Code 결과 정리해 줘", "attachments": [] },
+        "answer": null,
+        "events": [event],
+        "assistant": null
+    })
+}
+
 fn reply_of(bot: &str) -> (&'static str, &'static str) {
     match bot {
         "toss" => (
@@ -361,6 +397,23 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
     if method == "GET" {
         if let Some(id) = path.strip_prefix("documents/").filter(|id| !id.is_empty() && !id.contains('/')) {
             return json!({ "data": document_head(id, now) });
+        }
+    }
+    if method == "GET" && path == "career-evidence" {
+        return career_evidence_list(now);
+    }
+    if method == "POST" && path == "career-evidence" {
+        return json!({ "data": career_evidence_item("mock-career-new", "USER_PROVIDED", now) });
+    }
+    if let Some(rest) = path.strip_prefix("career-evidence/") {
+        if method == "GET" && !rest.is_empty() && !rest.contains('/') {
+            let status = if rest == "mock-career-2" { "USER_PROVIDED" } else { "PENDING" };
+            return json!({ "data": career_evidence_item(rest, status, now) });
+        }
+        if method == "POST" {
+            if let Some(id) = rest.strip_suffix("/archive") {
+                return json!({ "data": career_evidence_archived(id, now) });
+            }
         }
     }
     if let Some(rest) = path.strip_prefix("materials/") {
@@ -832,6 +885,53 @@ fn profile() -> Value {
     })
 }
 
+fn career_evidence_item(id: &str, status: &str, now: f64) -> Value {
+    let pending = status == "PENDING";
+    json!({
+        "id": id,
+        "revision": 1,
+        "kind": "PROJECT",
+        "title": if pending { "Push Bot 프로젝트" } else { "검색 API 개선" },
+        "sourceText": if pending {
+            "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts"
+        } else {
+            "검색 API 응답 시간을 절반으로 줄였어요."
+        },
+        "sourceUrl": if pending { json!("https://github.com/ada/app/pull/7") } else { json!("https://github.com/ada/app") },
+        "skills": ["Rust"],
+        "verificationStatus": status,
+        "provenance": {
+            "sourceId": null,
+            "projectEvidenceId": null,
+            "contentHash": "",
+            "sourceLocation": null,
+            "codeSessionId": "mock-session",
+            "prUrl": if pending { json!("https://github.com/ada/app/pull/7") } else { Value::Null }
+        },
+        "supersedesId": null,
+        "archived": false,
+        "createdAt": iso_string(now - DAY),
+        "updatedAt": iso_string(now - DAY)
+    })
+}
+
+fn career_evidence_list(now: f64) -> Value {
+    json!({
+        "data": [
+            career_evidence_item("mock-career-1", "PENDING", now),
+            career_evidence_item("mock-career-2", "USER_PROVIDED", now)
+        ],
+        "page": { "nextCursor": null, "hasMore": false }
+    })
+}
+
+fn career_evidence_archived(id: &str, now: f64) -> Value {
+    let mut item = career_evidence_item(id, "PENDING", now);
+    item["archived"] = json!(true);
+    item["revision"] = json!(2);
+    item
+}
+
 fn settings() -> Value {
     json!({
         "data": {
@@ -1001,12 +1101,15 @@ fn turn(id: &str, user: &str, answer: &str, at: f64) -> Value {
 
 fn transcript(bot: &str, now: f64) -> Value {
     let turns = match bot {
-        "push" => vec![turn(
-            "turn-push-1",
-            "이번 주에 지원할 공고 정리해 줘",
-            "## 이번 주 지원\n- **토스** 서버 개발자 · 목요일 마감\n- **당근** 백엔드 엔지니어 · 다음 주 월요일 마감\n\n토스 공고부터 서류를 맞춰 볼까요?",
-            now - 26.0 * HOUR,
-        )],
+        "push" => vec![
+            evidence_turn(now - 1.0 * HOUR),
+            turn(
+                "turn-push-1",
+                "이번 주에 지원할 공고 정리해 줘",
+                "## 이번 주 지원\n- **토스** 서버 개발자 · 목요일 마감\n- **당근** 백엔드 엔지니어 · 다음 주 월요일 마감\n\n토스 공고부터 서류를 맞춰 볼까요?",
+                now - 26.0 * HOUR,
+            ),
+        ],
         "toss" => vec![turn(
             "turn-toss-1",
             "내 이력서랑 공고 비교해 줘",

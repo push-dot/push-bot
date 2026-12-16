@@ -4,6 +4,16 @@ use crate::shared::api::contract::{
 };
 use crate::shared::utils::time::{Local, Zone};
 
+#[test]
+fn only_a_pending_evidence_needs_review() {
+    assert_eq!(status_label("PENDING"), "확인 필요");
+    assert!(needs_review("PENDING"));
+    for status in ["USER_PROVIDED", "VERIFIED", "REJECTED"] {
+        assert_eq!(status_label(status), "");
+        assert!(!needs_review(status));
+    }
+}
+
 const KST: Zone = Zone::new(540);
 
 fn now() -> Local {

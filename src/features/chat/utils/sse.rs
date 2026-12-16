@@ -2,16 +2,17 @@ use serde_json::{Map, Value as Json};
 
 use crate::features::chat::constants::STREAM_PARSE;
 use crate::features::chat::types::{
-    date_ms, vault_id, Attachment, Awaiting, Frame, ServerError, StatusPhase, StreamEvent, ToolActionArgs, ToolActionCard, ToolActionField, ToolActionOption,
-    ToolActionRow, ToolFieldKind, ToolFrame, ToolState, VaultCard,
+    date_ms, vault_id, Attachment, Awaiting, EvidenceDraftCard, Frame, ServerError, StatusPhase, StreamEvent, ToolActionArgs, ToolActionCard, ToolActionField,
+    ToolActionOption, ToolActionRow, ToolFieldKind, ToolFrame, ToolState, VaultCard,
 };
 use crate::features::vault::{FLOW_SECRET_USE, FLOW_SECURE_INPUT};
 
-const EVENT_TYPES: [&str; 15] = [
+const EVENT_TYPES: [&str; 16] = [
     "token",
     "status",
     "tool",
     "approval",
+    "choice",
     "a2ui",
     "think",
     "file",
@@ -50,6 +51,14 @@ fn fields(kind: &str) -> &'static [(&'static str, Field)] {
             ("summary", Field::Text),
         ],
         "approval" => &[("id", Field::Text), ("kind", Field::Text)],
+        "choice" => &[
+            ("id", Field::Text),
+            ("kind", Field::Text),
+            ("title", Field::Text),
+            ("options", Field::Array),
+            ("evidenceId", Field::Text),
+            ("summary", Field::Text),
+        ],
         "a2ui" => &[("kind", Field::Text), ("surfaceId", Field::Text), ("messages", Field::Array)],
         "think" => &[("seconds", Field::Number)],
         "file" => &[("name", Field::Text), ("fileId", Field::Text), ("downloadUrl", Field::Text)],
@@ -238,6 +247,22 @@ fn tool_action(v: &Map<String, Json>) -> Option<ToolActionCard> {
     })
 }
 
+fn evidence_draft(v: &Map<String, Json>) -> Option<EvidenceDraftCard> {
+    if v.get("kind").and_then(Json::as_str) != Some("EVIDENCE_DRAFT") {
+        return None;
+    }
+    let id = v.get("id").and_then(Json::as_str).filter(|id| !id.is_empty())?;
+    let evidence_id = v.get("evidenceId").and_then(Json::as_str).filter(|id| !id.is_empty())?;
+    let options = v.get("options")?.as_array()?.iter().map(tool_option).collect::<Option<Vec<_>>>()?;
+    Some(EvidenceDraftCard {
+        id: id.into(),
+        title: text(v, "title"),
+        summary: text(v, "summary"),
+        evidence_id: evidence_id.into(),
+        options,
+    })
+}
+
 fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
     Some(match kind {
         "token" => Frame::Token { text: text(v, "text") },
@@ -257,6 +282,7 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
             result: v.get("result").and_then(Json::as_object).cloned(),
         }),
         "approval" => Frame::ToolAction(tool_action(v)?),
+        "choice" => Frame::EvidenceDraft(evidence_draft(v)?),
         "a2ui" => Frame::A2ui {
             kind: text(v, "kind"),
             surface_id: text(v, "surfaceId"),
@@ -562,6 +588,41 @@ mod tests {
         };
         assert_eq!(card.id, "card-1");
         assert!(card.rows.is_none());
+    }
+
+    #[test]
+    fn an_evidence_draft_choice_reads_the_top_level_id_and_keeps_the_options_in_order() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "choice",
+                "id": "approval-1",
+                "kind": "EVIDENCE_DRAFT",
+                "title": "프로젝트를 경력에 넣을까요?",
+                "options": [
+                    { "id": "add", "label": "넣기" },
+                    { "id": "edit", "label": "고치기" },
+                    { "id": "skip", "label": "안 넣기" }
+                ],
+                "evidenceId": "evidence-1",
+                "summary": "한 단락 요약"
+            }),
+        );
+        let Frame::EvidenceDraft(card) = parse(&event).unwrap().frame else {
+            panic!("not an evidence draft")
+        };
+        assert_eq!(card.id, "approval-1");
+        assert_eq!(card.evidence_id, "evidence-1");
+        assert_eq!(card.title, "프로젝트를 경력에 넣을까요?");
+        assert_eq!(card.summary, "한 단락 요약");
+        assert_eq!(
+            card.options.iter().map(|option| option.id.as_str()).collect::<Vec<_>>(),
+            ["add", "edit", "skip"]
+        );
+        assert_eq!(
+            card.options.iter().map(|option| option.label.as_str()).collect::<Vec<_>>(),
+            ["넣기", "고치기", "안 넣기"]
+        );
     }
 
     #[test]

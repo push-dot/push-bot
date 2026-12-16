@@ -1450,6 +1450,74 @@ fn tool_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (Worl
     (w, stream, "card-1".into())
 }
 
+fn evidence_body(id: &str) -> Json {
+    json!({
+        "type": "choice",
+        "id": id,
+        "kind": "EVIDENCE_DRAFT",
+        "title": "프로젝트를 경력에 넣을까요?",
+        "options": [
+            { "id": "add", "label": "넣기" },
+            { "id": "edit", "label": "고치기" },
+            { "id": "skip", "label": "안 넣기" }
+        ],
+        "evidenceId": "evidence-1",
+        "summary": "한 단락 요약"
+    })
+}
+
+fn evidence_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], move |r| {
+        if r.url.contains("/approvals/") {
+            return answer(r);
+        }
+        Some(if r.url.ends_with("/stream/cancel") {
+            reply(409, json!({ "error": { "code": "CONFLICT", "message": "nothing runs" } }))
+        } else if r.method == "DELETE" {
+            status(204)
+        } else {
+            empty()
+        })
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "정리해 줘");
+    let stream = thread(&mut w, "b1", 1.0);
+    push(&mut w, stream, frame(evidence_body("card-e1"), 1.0, "job-1"));
+    let v = push(
+        &mut w,
+        stream,
+        frame(json!({ "type": "done", "operation": null, "awaiting": "choice" }), 2.0, "job-1"),
+    );
+    assert!(v.rows.iter().any(|r| r.kind == "evidence"));
+    assert_eq!(v.answerable, "card-e1");
+    (w, stream, "card-e1".into())
+}
+
+fn answer_evidence(w: &mut World, id: &str, option: &str) -> shapes::ChatView {
+    ask(w, "chatEvidenceAnswer", &[s("b1"), s(id), s(option), Vec::<String>::new().to_value()])
+}
+
+#[test]
+fn an_evidence_draft_409_is_resolved_without_an_error_row() {
+    let (mut w, _stream, id) = evidence_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
+    let v = answer_evidence(&mut w, &id, "add");
+    let row = v.rows.iter().find(|r| r.kind == "evidence").unwrap();
+    assert_eq!(row.evidence.as_ref().unwrap().answer, "resolved");
+    assert!(!v.rows.iter().any(|r| r.kind == "notice"));
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn an_evidence_draft_add_shows_added_without_a_new_turn() {
+    let (mut w, _stream, id) = evidence_waiting(|_| Some(reply(200, json!({ "data": { "id": "card-e1", "status": "APPROVED", "optionId": "add" } }))));
+    let before = streams(&w).len();
+    let v = answer_evidence(&mut w, &id, "add");
+    let row = v.rows.iter().find(|r| r.kind == "evidence").unwrap();
+    assert_eq!(row.evidence.as_ref().unwrap().answer, "added");
+    assert_eq!(streams(&w).len(), before);
+}
+
 #[test]
 fn a_tool_action_409_is_resolved_without_an_error_row() {
     let (mut w, _stream, id) = tool_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));

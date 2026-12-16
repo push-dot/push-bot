@@ -1,4 +1,5 @@
-use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
+use h1, h3, b1, b2, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
+use CareerEvidenceList from "./career_list.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
 use Uploaded from "../../files/index.contract"
@@ -41,7 +42,8 @@ component MaterialsHome
   state toast = ""
   state undoKind = ""
   state undoId = ""
-  resource lib = materials(tab, q, epoch) as shape MaterialsView else empty()
+  resource lib = materials(tab, q, epoch) when tab != "career" as shape MaterialsView else empty()
+  resource evidence = careerEvidence(epoch) when tab == "career" as shape CareerEvidenceList else empty()
   resource media = exactViewport() as shape Media else empty()
   mutation more as shape MoreDone refreshes lib
   mutation removed as shape Reply then afterRemove
@@ -87,8 +89,9 @@ component MaterialsHome
   action retry
     epoch = epoch + 1
   action reload
-    if loaded
-      epoch = epoch + 1
+    epoch = epoch + 1
+  action openEvidence(id: string)
+    open(path("evidenceEdit", id))
   action emptyAction
     if lib.action == "link"
       open("/materials/link")
@@ -176,12 +179,25 @@ component MaterialsHome
       else
         // exact-accept lower-list-beside-fixed
         row role="radiogroup" aria-label="자료 종류" margin="6px 16px 4px" padding=3 background-color="push.fill" class=radiusPill
-          for t in ["all", "doc", "bookmark", "link"] key=t
+          for t in ["all", "doc", "bookmark", "link", "career"] key=t
             button role="radio" aria-checked=(tab == t) press=pickTab(t) testId=`tab-${t}` flex=1 padding="8px 0" class=radiusPill
               background-color=(tab == t ? "push.paper" : "transparent")
-              text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : "링크") class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == t ? "push.t1" : "push.t3") text-align="center"
-        MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
-      SearchDock(value=text, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder="자료 이름, 회사, 주소로 검색", label="자료 검색", testId="materials-search", clear=clearSearch, cancel=closeSearch)
+              text (t == "all" ? "전체" : t == "doc" ? "서류" : t == "bookmark" ? "북마크" : t == "link" ? "링크" : "경력") class=segLabel font-size="min(0.9375rem, 17px)" line-height="min(1.375rem, 22px)" color=(tab == t ? "push.t1" : "push.t3") text-align="center"
+        if tab == "career"
+          if failed(evidence)
+            column flex=1 min-height=0 align-items="center" justify-content="center" gap=8 padding="40px 24px" testId="career-error"
+              text "경력을 불러오지 못했어요" class=b2 color="push.t3" text-align="center"
+              button press=retry testId="career-retry"
+                text "다시 불러오기" class=c1 font-weight=700
+          else if not current(evidence)
+            column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="career-loading"
+              progress aria-label="경력을 불러오는 중이에요"
+          else
+            CareerEvidenceList(view=evidence, open=openEvidence)
+        else
+          MaterialsList(view=lib, loading=(not fresh and not failed(lib)), fault=fault, notice=notice, moreBusy=pending(more), moreFailed=moreFailed, open=open, remove=ask, act=emptyAction, retry=retry, more=loadMore)
+      if tab != "career"
+        SearchDock(value=text, input=search, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder="자료 이름, 회사, 주소로 검색", label="자료 검색", testId="materials-search", clear=clearSearch, cancel=closeSearch)
       if toast != ""
         row position="absolute" left=16 right=16 bottom="calc(var(--materials-bottom) + 60px)" padding="12px 16px" align-items="center" gap=12 background-color="push.toastBg" color="push.toastText" class=radiusSm animation=(media.prefersReducedMotion ? "none" : "toastIn 250ms cubic-bezier(0.23, 1, 0.32, 1)") -exact-exit-animation=(media.prefersReducedMotion ? "none" : "toastOut 200ms cubic-bezier(0.23, 1, 0.32, 1) both") swipe=hideToast swipe-flick="up" aria-live="polite" testId="toast"
           text toast class=c1 flex=1

@@ -163,6 +163,61 @@ pub fn detail(v: &Value) -> Option<MaterialDetail> {
     })
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct CareerEvidenceProvenance {
+    pub code_session_id: Option<String>,
+    pub pr_url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CareerEvidence {
+    pub id: String,
+    pub revision: i64,
+    pub kind: String,
+    pub title: String,
+    pub source_text: String,
+    pub source_url: Option<String>,
+    pub skills: Vec<String>,
+    pub verification_status: String,
+    pub provenance: CareerEvidenceProvenance,
+    pub supersedes_id: Option<String>,
+    pub archived: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+pub fn career_evidence(v: &Value) -> Option<CareerEvidence> {
+    let provenance = v.get("provenance").filter(|p| p.is_object());
+    Some(CareerEvidence {
+        id: text(v, "id"),
+        revision: v.get("revision").and_then(Value::as_i64).unwrap_or_default(),
+        kind: text(v, "kind"),
+        title: text(v, "title"),
+        source_text: text(v, "sourceText"),
+        source_url: opt_text(v, "sourceUrl"),
+        skills: v
+            .get("skills")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|s| s.as_str().map(str::to_string))
+            .collect(),
+        verification_status: text(v, "verificationStatus"),
+        provenance: CareerEvidenceProvenance {
+            code_session_id: provenance.and_then(|p| opt_text(p, "codeSessionId")),
+            pr_url: provenance.and_then(|p| opt_text(p, "prUrl")),
+        },
+        supersedes_id: opt_text(v, "supersedesId"),
+        archived: v.get("archived").and_then(Value::as_bool).unwrap_or_default(),
+        created_at: text(v, "createdAt"),
+        updated_at: text(v, "updatedAt"),
+    })
+}
+
+pub fn career_evidence_list(v: &Value) -> Vec<CareerEvidence> {
+    v.as_array().into_iter().flatten().filter_map(career_evidence).collect()
+}
+
 pub fn link_key(kind: LinkKind) -> &'static str {
     match kind {
         LinkKind::Job => "job",
