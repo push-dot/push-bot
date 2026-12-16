@@ -49,6 +49,7 @@ shape CodeSessionView
   model: string
 
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
+fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo" : kind == "PDF" ? "symbol:document" : "symbol:doc.text"
 
 component CodeSession
   props
@@ -226,7 +227,9 @@ component CodeSession
                     if line.attachments.length > 0
                       column gap=4 padding-top=6
                         for a in line.attachments key=a.id
-                          text `${a.name} · ${a.kind} · ${a.size}` class=c1 color="push.onFill" testId=`code-line-${line.id}-att-${a.id}`
+                          row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                            image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
+                            text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                 else
                   column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.fill" testId=`code-line-${line.id}`
                     // exact-accept lower-key-position
@@ -235,7 +238,9 @@ component CodeSession
                     if line.attachments.length > 0
                       column gap=4 padding-top=6
                         for a in line.attachments key=a.id
-                          text `${a.name} · ${a.kind} · ${a.size}` class=c1 color="push.t3" testId=`code-line-${line.id}-att-${a.id}`
+                          row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                            image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
+                            text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
             if view.live != ""
               row display="flex" justify-content="flex-start"
                 column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.fill" testId="code-live"

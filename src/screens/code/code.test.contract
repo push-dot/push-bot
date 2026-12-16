@@ -498,7 +498,8 @@ test "a HEIC file picked as a file asks for the photo row"
   pick "code-attach-file-input" "fixtures/IMG_0412.HEIC"
   clock settle
   clock data
-  expect text "code-staged-error-IMG_0412.HEIC" == "HEIC 사진은 '사진'에서 골라 주세요."
+  expect text "code-staged-IMG_0412.HEIC" == "IMG_0412.HEIC"
+  expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사진은 '사진'에서 골라 주세요."
   expect sent codeUpload times == 0
 
 test "sending carries uploaded ids and clears the chips"
@@ -540,7 +541,7 @@ test "an attachment send error keeps the draft and marks its chip"
   tap "composer-send"
   clock data
   expect text "code-session-error" == "보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
-  expect text "code-staged-error-hello.txt" == "보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
   expect text "composer" == "보내기"
   expect tree has "code-staged-hello.txt"
 
@@ -562,7 +563,7 @@ test "an attachment already used by another message keeps the draft"
   tap "composer-send"
   clock data
   expect text "code-session-error" == "이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
-  expect text "code-staged-error-hello.txt" == "이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
   expect text "composer" == "보내기"
 
 test "an oversized send keeps the draft and chips"
@@ -592,7 +593,7 @@ test "a session message shows its attachment chips"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [{"id": "m1", "role": "user", "body": "첨부", "attachments": [{"id": "a1", "name": "보고서.pdf", "mediaType": "application/pdf", "kind": "pdf", "sizeBytes": 1234, "createdAt": "2026-12-16T00:00:00Z"}]}], "events": []}}
   at "/code/s1"
   clock data
-  expect text "code-line-m1-att-a1" == "보고서.pdf · PDF · 1KB"
+  expect text "code-line-m1-att-a1" == "보고서.pdf · 1KB"
 
 test "an unsupported upload shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -605,7 +606,7 @@ test "an unsupported upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "올릴 수 없는 파일이에요"
+  expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요"
   expect tree has "code-staged-hello.txt"
 
 test "a too-large upload shows its error on the chip"
@@ -619,7 +620,7 @@ test "a too-large upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "10MB까지 올릴 수 있어요"
+  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB까지 올릴 수 있어요"
 
 test "an upload quota shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -632,7 +633,7 @@ test "an upload quota shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "파일을 더 올릴 수 없어요"
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 더 올릴 수 없어요"
 
 test "an empty upload shows its error on the chip"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -645,4 +646,4 @@ test "an empty upload shows its error on the chip"
   pick "code-attach-file-input" "fixtures/hello.txt"
   clock settle
   clock data
-  expect text "code-staged-error-hello.txt" == "파일을 올리지 못했어요"
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요"
