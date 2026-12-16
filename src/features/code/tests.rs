@@ -1,7 +1,10 @@
 use exact_runner::{Message, Outcome, Response, Value};
 use serde_json::json;
 
-use super::api::{approve_path, discard_path, plugin_action_path, plugins, publish, publish_path};
+use super::api::{
+    action, action_approve_path, action_discard_path, action_path, actions, approve_path, discard_path, pending_action, plugin_action_path, plugins, publish,
+    publish_path,
+};
 use crate::app::flow::Flow;
 use crate::app::runtime::Start;
 use crate::app::world::{signed_in, World, BASE};
@@ -159,4 +162,65 @@ fn a_publish_reads_the_documented_fields() {
     assert_eq!(parsed.published_as, "user");
     assert_eq!(parsed.error.code, "");
     assert!(publish(&json!({ "status": "PENDING" })).is_none());
+}
+
+#[test]
+fn action_paths_sit_under_their_code_session() {
+    assert_eq!(action_path("s1", "a1"), "code/sessions/s1/actions/a1");
+    assert_eq!(action_approve_path("s1", "a1"), "code/sessions/s1/actions/a1/approve");
+    assert_eq!(action_discard_path("s1", "a 1"), "code/sessions/s1/actions/a%201/discard");
+}
+
+#[test]
+fn an_action_reads_the_documented_fields() {
+    let body = json!({
+        "id": "act-merge-1",
+        "type": "merge",
+        "status": "PENDING",
+        "repo": "cyjoon/push-bot",
+        "target": { "kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241" },
+        "title": "feat(code): add publish approval card",
+        "body": "승인 카드와 diff 시트를 추가했어요.",
+        "merge": {
+            "pr": { "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241" },
+            "method": "squash",
+            "mergeable": "clean",
+            "checks": { "state": "success", "passed": 3, "failed": 0, "pending": 0 }
+        },
+        "result": null,
+        "actedAs": null,
+        "error": null,
+        "createdAt": "2026-12-16T00:00:00Z",
+        "decidedAt": null
+    });
+    let parsed = action(&body).unwrap();
+    assert_eq!(parsed.id, "act-merge-1");
+    assert_eq!(parsed.kind, "merge");
+    assert_eq!(parsed.target.number, 241.0);
+    assert_eq!(parsed.merge.pr.number, 241.0);
+    assert_eq!(parsed.merge.checks.passed, 3.0);
+    assert_eq!(parsed.merge.checks.state, "success");
+    assert_eq!(parsed.result.url, "");
+    assert_eq!(parsed.acted_as, "");
+    assert_eq!(parsed.error.code, "");
+    assert_eq!(parsed.client_error, "");
+    assert_eq!(actions(&json!([body, { "status": "PENDING" }])).len(), 1);
+}
+
+#[test]
+fn an_action_pending_event_reads_its_summary() {
+    let parsed = pending_action(&json!({
+        "actionId": "act-comment-1",
+        "actionType": "comment",
+        "repo": "cyjoon/push-bot",
+        "target": { "kind": "issue", "number": 13, "url": "https://github.com/push-dot/push-bot/issues/13" },
+        "title": null
+    }))
+    .unwrap();
+    assert_eq!(parsed.id, "act-comment-1");
+    assert_eq!(parsed.kind, "comment");
+    assert_eq!(parsed.status, "PENDING");
+    assert_eq!(parsed.target.number, 13.0);
+    assert_eq!(parsed.title, "");
+    assert!(pending_action(&json!({ "actionType": "comment" })).is_none());
 }

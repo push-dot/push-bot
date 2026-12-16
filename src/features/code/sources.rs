@@ -9,7 +9,7 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::code::api::{
     files as read_files, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
-    publish as read_publish, PublishWire,
+    publish as read_publish, ActionWire, PublishWire,
 };
 use crate::features::code::constants::{
     FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
@@ -17,9 +17,9 @@ use crate::features::code::constants::{
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 pub use session::Desk;
-use session::{list_view, PublishAction, Send, Stop, Thread};
+use session::{list_view, ActionDecision, PublishAction, Send, Stop, Thread};
 
-pub const SOURCES: [&str; 13] = [
+pub const SOURCES: [&str; 15] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -33,6 +33,8 @@ pub const SOURCES: [&str; 13] = [
     "codePublish",
     "codeApprove",
     "codeDiscard",
+    "codeActionApprove",
+    "codeActionDiscard",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -157,6 +159,50 @@ pub fn publish_shape(publish: &PublishWire) -> shapes::CodePublish {
     }
 }
 
+pub fn action_shape(action: &ActionWire) -> shapes::CodeAction {
+    shapes::CodeAction {
+        id: action.id.clone(),
+        kind: action.kind.clone(),
+        status: action.status.clone(),
+        repo: action.repo.clone(),
+        target: shapes::CodeActionTarget {
+            kind: action.target.kind.clone(),
+            number: action.target.number,
+            url: action.target.url.clone(),
+        },
+        title: action.title.clone(),
+        body: action.body.clone(),
+        merge: shapes::CodeActionMerge {
+            pr: shapes::CodeActionMergePr {
+                number: action.merge.pr.number,
+                url: action.merge.pr.url.clone(),
+            },
+            method: action.merge.method.clone(),
+            mergeable: action.merge.mergeable.clone(),
+            checks: shapes::CodeActionChecks {
+                state: action.merge.checks.state.clone(),
+                passed: action.merge.checks.passed,
+                failed: action.merge.checks.failed,
+                pending: action.merge.checks.pending,
+            },
+        },
+        result: shapes::CodeActionResult {
+            url: action.result.url.clone(),
+            number: action.result.number,
+            sha: action.result.sha.clone(),
+            comment_id: action.result.comment_id,
+        },
+        acted_as: action.acted_as.clone(),
+        error: shapes::CodeActionError {
+            code: action.error.code.clone(),
+            message: action.error.message.clone(),
+        },
+        created_at: action.created_at.clone(),
+        decided_at: action.decided_at.clone(),
+        client_error: action.client_error.clone(),
+    }
+}
+
 fn publish_sheet_view(got: Fetched) -> Result<Value, ApiFailure> {
     let (found, publish, error) = match got {
         Ok(Some(body)) => match read_publish(&body) {
@@ -242,6 +288,8 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "codePublish" => flow(publish_sheet(&id)),
         "codeApprove" => owned(PublishAction::approve(&id)),
         "codeDiscard" => owned(PublishAction::discard(&id)),
+        "codeActionApprove" => owned(ActionDecision::approve(&id, &text_at(1))),
+        "codeActionDiscard" => owned(ActionDecision::discard(&id, &text_at(1))),
         _ => None,
     }
 }

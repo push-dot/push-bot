@@ -56,6 +56,22 @@ pub fn get_publish(id: &str) -> Fetch {
     Fetch::new(Method::Get, publish_path(id))
 }
 
+pub fn actions_path(id: &str) -> String {
+    format!("{}/actions", session_path(id))
+}
+
+pub fn action_path(id: &str, action_id: &str) -> String {
+    format!("{}/{}", actions_path(id), encode_uri_component(action_id))
+}
+
+pub fn action_approve_path(id: &str, action_id: &str) -> String {
+    format!("{}/approve", action_path(id, action_id))
+}
+
+pub fn action_discard_path(id: &str, action_id: &str) -> String {
+    format!("{}/discard", action_path(id, action_id))
+}
+
 pub fn seq_text(after: f64) -> String {
     if after.fract() == 0.0 && after >= 0.0 && after < 9_007_199_254_740_992.0 {
         format!("{}", after as u64)

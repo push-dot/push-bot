@@ -7,13 +7,16 @@ use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::chat::{block_shape, keep_block_words, split_bot_text, Block};
 use crate::features::code::api::{
-    active_stream, approve_need, discard_need, events as read_events, get_one, get_publish_need, message_stream, messages as read_messages, post_cancel,
-    post_create, publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions as read_sessions, EventWire, MessageWire,
+    action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, discard_need, events as read_events,
+    get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, pending_action, post_cancel, post_create, publish as read_publish,
+    publish_files, publish_totals, seq_text, session as read_session, sessions as read_sessions, ActionErrorWire, ActionWire, EventWire, MessageWire,
     PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
 };
 use crate::features::code::constants::{
-    GITHUB_NOT_CONNECTED, GITHUB_PUSH_FAILED, MODEL_NOT_ALLOWED_MESSAGE, NO_PUBLISH, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK,
-    PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS, SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
+    ACTION_BRANCH_PROTECTED, ACTION_CHECKS_FAILING, ACTION_DISCARD_FAILED, ACTION_FAILED, ACTION_GITHUB_CALL_FAILED, ACTION_GITHUB_NOT_CONNECTED,
+    ACTION_NETWORK, ACTION_NOT_PENDING, ACTION_PR_NOT_FROM_SESSION, ACTION_PR_NOT_MERGEABLE, BRANCH_PROTECTED, CHECKS_FAILING, GITHUB_CALL_FAILED,
+    GITHUB_NOT_CONNECTED, GITHUB_PUSH_FAILED, MODEL_NOT_ALLOWED_MESSAGE, NO_PUBLISH, PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED,
+    PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS, SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -51,6 +54,7 @@ struct View {
     publish: PublishWire,
     has_publish: bool,
     publish_error: String,
+    actions: Vec<ActionWire>,
 }
 
 impl View {
@@ -75,6 +79,7 @@ impl View {
             publish: PublishWire::default(),
             has_publish: false,
             publish_error: String::new(),
+            actions: Vec::new(),
         }
     }
 
@@ -113,6 +118,7 @@ impl View {
             publish: super::publish_shape(&self.publish),
             has_publish: self.has_publish,
             publish_error: self.publish_error.clone(),
+            actions: self.actions.iter().map(super::action_shape).collect(),
         }
     }
 
@@ -131,6 +137,7 @@ struct Slot {
     terminal: bool,
     retries: usize,
     publish_dirty: bool,
+    actions_dirty: bool,
 }
 
 impl Slot {
@@ -144,6 +151,7 @@ impl Slot {
             terminal: false,
             retries: 0,
             publish_dirty: false,
+            actions_dirty: false,
         }
     }
 }
@@ -261,6 +269,10 @@ enum Frame {
         files: Vec<PublishFileWire>,
         totals: PublishTotalsWire,
     },
+    ActionPending {
+        seq: f64,
+        action: ActionWire,
+    },
     Done {
         seq: f64,
     },
@@ -306,6 +318,10 @@ fn frame_of(data: &str) -> Option<Frame> {
                 totals: publish_totals(v.get("totals")),
             }
         }
+        "action_pending" => Frame::ActionPending {
+            seq,
+            action: pending_action(&v)?,
+        },
         "done" => Frame::Done { seq },
         "error" => Frame::Error {
             seq,
@@ -398,6 +414,14 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
             view.running = true;
             false
         }
+        Frame::ActionPending { seq, action } => {
+            view.seq = view.seq.max(seq);
+            if !view.actions.iter().any(|existing| existing.id == action.id) {
+                view.actions.insert(0, action);
+            }
+            view.running = true;
+            false
+        }
         Frame::Done { seq } => {
             view.seq = view.seq.max(seq);
             fold_live(view);
@@ -448,6 +472,14 @@ fn apply_publish(view: &mut View, result: Result<Option<Json>, ApiFailure>) {
     }
 }
 
+fn apply_actions(view: &mut View, result: Result<Option<Json>, ApiFailure>) {
+    match result {
+        Ok(Some(body)) => view.actions = read_actions(&body),
+        Ok(None) => view.actions.clear(),
+        Err(_) => {}
+    }
+}
+
 enum Then {
     Send(String),
     Follow,
@@ -458,12 +490,18 @@ enum AfterPublish {
     Stream,
 }
 
+enum AfterActions {
+    Open,
+    Stream,
+}
+
 enum Step {
     Start,
     Token(Then),
     Creating,
     Loading,
     Publish(AfterPublish),
+    Actions(AfterActions),
     Cancelling,
     Streaming,
 }
@@ -535,6 +573,7 @@ impl Thread {
         slot.view.model_rejected = false;
         slot.view.publish_error.clear();
         slot.publish_dirty = false;
+        slot.actions_dirty = false;
         slot.view.running = true;
         slot.view.link.clear();
         let model = slot.pending_model.clone();
@@ -584,6 +623,19 @@ impl Thread {
         slot.view.error = message;
         slot.view.running = false;
         slot.view.loaded = true;
+        slot.view.link.clear();
+        self.done(app)
+    }
+
+    fn finish_open(&mut self, app: &mut App) -> Next {
+        if app.code().slot(&self.route).view.running {
+            return self.token(Then::Follow);
+        }
+        let slot = app.code().slot(&self.route);
+        fold_live(&mut slot.view);
+        slot.view.live.clear();
+        slot.view.running = false;
+        slot.view.note.clear();
         slot.view.link.clear();
         self.done(app)
     }
@@ -712,18 +764,40 @@ impl crate::app::flow::Flow for Thread {
                 }
                 match after {
                     AfterPublish::Open => {
-                        if app.code().slot(&route).view.running {
-                            return self.token(Then::Follow);
+                        let id = app.code().slot(&route).view.id.clone();
+                        if !id.is_empty() {
+                            self.at = Step::Actions(AfterActions::Open);
+                            return get_actions_need(&id);
                         }
-                        let slot = app.code().slot(&self.route);
-                        fold_live(&mut slot.view);
-                        slot.view.live.clear();
+                        self.finish_open(app)
+                    }
+                    AfterPublish::Stream => {
+                        let (id, dirty) = {
+                            let slot = app.code().slot(&route);
+                            (slot.view.id.clone(), slot.actions_dirty)
+                        };
+                        if dirty && !id.is_empty() {
+                            let slot = app.code().slot(&route);
+                            slot.actions_dirty = false;
+                            self.at = Step::Actions(AfterActions::Stream);
+                            return get_actions_need(&id);
+                        }
+                        let slot = app.code().slot(&route);
                         slot.view.running = false;
-                        slot.view.note.clear();
                         slot.view.link.clear();
                         self.done(app)
                     }
-                    AfterPublish::Stream => {
+                }
+            }
+            (Step::Actions(after), Got::Api(result)) => {
+                {
+                    let slot = app.code().slot(&route);
+                    apply_actions(&mut slot.view, data_of(Got::Api(result)));
+                    slot.view.bump();
+                }
+                match after {
+                    AfterActions::Open => self.finish_open(app),
+                    AfterActions::Stream => {
                         let slot = app.code().slot(&route);
                         slot.view.running = false;
                         slot.view.link.clear();
@@ -739,9 +813,13 @@ impl crate::app::flow::Flow for Thread {
                 }
                 if let Some(frame) = frame_of(&message.data) {
                     let pending = matches!(&frame, Frame::PublishPending { .. });
+                    let action_pending = matches!(&frame, Frame::ActionPending { .. });
                     let slot = app.code().slot(&route);
                     if pending {
                         slot.publish_dirty = true;
+                    }
+                    if action_pending {
+                        slot.actions_dirty = true;
                     }
                     slot.terminal = apply_frame(&mut slot.view, frame);
                 }
@@ -765,6 +843,11 @@ impl crate::app::flow::Flow for Thread {
                         slot.publish_dirty = false;
                         self.at = Step::Publish(AfterPublish::Stream);
                         return get_publish_need(&id);
+                    }
+                    if slot.actions_dirty && !id.is_empty() {
+                        slot.actions_dirty = false;
+                        self.at = Step::Actions(AfterActions::Stream);
+                        return get_actions_need(&id);
                     }
                     return self.done(app);
                 }
@@ -843,6 +926,7 @@ impl crate::app::flow::Flow for Send {
         slot.cancel = false;
         slot.terminal = false;
         slot.publish_dirty = false;
+        slot.actions_dirty = false;
         slot.view.publish_error.clear();
         slot.view.bump();
         answer(&slot.view.clone())
@@ -1033,6 +1117,147 @@ impl crate::app::flow::Flow for PublishAction {
     }
 }
 
+fn action_mut<'a>(view: &'a mut View, id: &str) -> Option<&'a mut ActionWire> {
+    view.actions.iter_mut().find(|action| action.id == id)
+}
+
+fn set_action_client_error(view: &mut View, id: &str, text: String) {
+    if let Some(action) = action_mut(view, id) {
+        action.client_error = text;
+    }
+}
+
+fn set_action_failure(view: &mut View, id: &str, approve: bool, failure: &ApiFailure) {
+    let Some(action) = action_mut(view, id) else {
+        return;
+    };
+    if failure.code == GITHUB_NOT_CONNECTED {
+        action.client_error = ACTION_GITHUB_NOT_CONNECTED.into();
+    } else if failure.code == PR_NOT_FROM_SESSION {
+        action.client_error = ACTION_PR_NOT_FROM_SESSION.into();
+    } else if failure.code == PR_NOT_MERGEABLE {
+        action.client_error = ACTION_PR_NOT_MERGEABLE.into();
+    } else if failure.code == CHECKS_FAILING {
+        action.client_error = ACTION_CHECKS_FAILING.into();
+    } else if failure.code == BRANCH_PROTECTED {
+        action.client_error = ACTION_BRANCH_PROTECTED.into();
+    } else if failure.code == GITHUB_CALL_FAILED || failure.status == 502 {
+        action.status = "FAILED".into();
+        action.error = ActionErrorWire {
+            code: GITHUB_CALL_FAILED.into(),
+            message: ACTION_GITHUB_CALL_FAILED.into(),
+        };
+        action.client_error.clear();
+    } else if failure.status == 0 {
+        action.client_error = ACTION_NETWORK.into();
+    } else {
+        action.client_error = if approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+    }
+}
+
+pub struct ActionDecision {
+    route: String,
+    action_id: String,
+    approve: bool,
+    at: ActionStep,
+}
+
+impl ActionDecision {
+    pub fn approve(route: &str, action_id: &str) -> ActionDecision {
+        ActionDecision {
+            route: route.into(),
+            action_id: action_id.into(),
+            approve: true,
+            at: ActionStep::Start,
+        }
+    }
+
+    pub fn discard(route: &str, action_id: &str) -> ActionDecision {
+        ActionDecision {
+            route: route.into(),
+            action_id: action_id.into(),
+            approve: false,
+            at: ActionStep::Start,
+        }
+    }
+
+    fn done(&self, app: &mut App) -> Next {
+        let view = app.code().slot(&self.route).view.clone();
+        answer(&view)
+    }
+
+    fn fail(&self, app: &mut App, failure: &ApiFailure) -> Next {
+        let slot = app.code().slot(&self.route);
+        set_action_failure(&mut slot.view, &self.action_id, self.approve, failure);
+        slot.view.bump();
+        self.done(app)
+    }
+}
+
+impl crate::app::flow::Flow for ActionDecision {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        let route = self.route.clone();
+        match (std::mem::replace(&mut self.at, ActionStep::Start), got) {
+            (ActionStep::Start, _) => {
+                let id = app.code().slot(&route).view.id.clone();
+                if id.is_empty() || self.action_id.is_empty() {
+                    return self.done(app);
+                }
+                self.at = ActionStep::Send;
+                if self.approve {
+                    action_approve_need(&id, &self.action_id)
+                } else {
+                    action_discard_need(&id, &self.action_id)
+                }
+            }
+            (ActionStep::Send, Got::Api(result)) => match data_of(Got::Api(result)) {
+                Ok(Some(body)) => {
+                    let parsed = read_action(&body);
+                    let slot = app.code().slot(&route);
+                    match parsed {
+                        Some(action) => {
+                            if let Some(existing) = action_mut(&mut slot.view, &self.action_id) {
+                                *existing = action;
+                            } else {
+                                slot.view.actions.insert(0, action);
+                            }
+                        }
+                        None => {
+                            let text = if self.approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+                            set_action_client_error(&mut slot.view, &self.action_id, text);
+                        }
+                    }
+                    slot.view.bump();
+                    self.done(app)
+                }
+                Ok(None) => {
+                    let slot = app.code().slot(&route);
+                    let text = if self.approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+                    set_action_client_error(&mut slot.view, &self.action_id, text);
+                    slot.view.bump();
+                    self.done(app)
+                }
+                Err(failure) if failure.code == ACTION_NOT_PENDING => {
+                    let id = app.code().slot(&route).view.id.clone();
+                    if id.is_empty() {
+                        return self.done(app);
+                    }
+                    self.at = ActionStep::Reread;
+                    get_actions_need(&id)
+                }
+                Err(failure) => self.fail(app, &failure),
+            },
+            (ActionStep::Reread, Got::Api(result)) => {
+                let slot = app.code().slot(&route);
+                apply_actions(&mut slot.view, data_of(Got::Api(result)));
+                slot.view.bump();
+                self.done(app)
+            }
+            _ => self.done(app),
+        }
+    }
+}
+
 pub fn list_view(body: Result<Option<Json>, ApiFailure>) -> Result<Value, ApiFailure> {
     let (items, error) = match body {
         Ok(Some(body)) => (
@@ -1122,6 +1347,76 @@ mod tests {
         apply_publish(&mut view, Err(missing));
         assert!(!view.has_publish);
         assert_eq!(view.publish.id, "");
+    }
+
+    #[test]
+    fn an_action_pending_frame_inserts_once_and_keeps_the_first() {
+        let mut view = View::fresh("s1");
+        let first = Frame::ActionPending {
+            seq: 1.0,
+            action: ActionWire {
+                id: "a1".into(),
+                kind: "merge".into(),
+                status: "PENDING".into(),
+                title: "첫 제안".into(),
+                ..ActionWire::default()
+            },
+        };
+        assert!(!apply_frame(&mut view, first));
+        assert_eq!(view.actions.len(), 1);
+        let duplicate = Frame::ActionPending {
+            seq: 2.0,
+            action: ActionWire {
+                id: "a1".into(),
+                kind: "merge".into(),
+                status: "PENDING".into(),
+                title: "바뀐 제안".into(),
+                ..ActionWire::default()
+            },
+        };
+        apply_frame(&mut view, duplicate);
+        assert_eq!(view.actions.len(), 1);
+        assert_eq!(view.actions[0].title, "첫 제안");
+        assert_eq!(view.seq, 2.0);
+    }
+
+    #[test]
+    fn apply_actions_replaces_the_list_and_keeps_it_on_failure() {
+        let mut view = View::fresh("s1");
+        view.actions.push(ActionWire {
+            id: "old".into(),
+            ..ActionWire::default()
+        });
+        apply_actions(&mut view, Ok(Some(json!([{ "id": "a2", "type": "issue", "status": "PENDING" }]))));
+        assert_eq!(view.actions.len(), 1);
+        assert_eq!(view.actions[0].id, "a2");
+        let failure = crate::shared::api::errors::failure_from(500, None, "");
+        apply_actions(&mut view, Err(failure));
+        assert_eq!(view.actions.len(), 1);
+        assert_eq!(view.actions[0].id, "a2");
+    }
+
+    #[test]
+    fn action_failures_stay_pending_with_korean_except_a_github_call_failure() {
+        let mut view = View::fresh("s1");
+        view.actions.push(ActionWire {
+            id: "a1".into(),
+            status: "PENDING".into(),
+            ..ActionWire::default()
+        });
+        let conflict = crate::shared::api::errors::failure_from(409, Some(&json!({ "error": { "code": "CHECKS_FAILING", "message": "checks failed" } })), "");
+        set_action_failure(&mut view, "a1", true, &conflict);
+        assert_eq!(view.actions[0].client_error, ACTION_CHECKS_FAILING);
+        assert_eq!(view.actions[0].status, "PENDING");
+        let failed = crate::shared::api::errors::failure_from(
+            502,
+            Some(&json!({ "error": { "code": "GITHUB_CALL_FAILED", "message": "GitHub call failed" } })),
+            "",
+        );
+        set_action_failure(&mut view, "a1", true, &failed);
+        assert_eq!(view.actions[0].status, "FAILED");
+        assert_eq!(view.actions[0].error.message, ACTION_GITHUB_CALL_FAILED);
+        assert_eq!(view.actions[0].client_error, "");
     }
 
     #[test]

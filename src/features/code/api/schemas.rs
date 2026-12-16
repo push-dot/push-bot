@@ -238,6 +238,159 @@ pub fn publish_error(v: &Json) -> PublishErrorWire {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ActionTargetWire {
+    pub kind: String,
+    pub number: f64,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ActionMergePrWire {
+    pub number: f64,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ActionChecksWire {
+    pub state: String,
+    pub passed: f64,
+    pub failed: f64,
+    pub pending: f64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ActionMergeWire {
+    pub pr: ActionMergePrWire,
+    pub method: String,
+    pub mergeable: String,
+    pub checks: ActionChecksWire,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ActionResultWire {
+    pub url: String,
+    pub number: f64,
+    pub sha: String,
+    pub comment_id: f64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ActionErrorWire {
+    pub code: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ActionWire {
+    pub id: String,
+    pub kind: String,
+    pub status: String,
+    pub repo: String,
+    pub target: ActionTargetWire,
+    pub title: String,
+    pub body: String,
+    pub merge: ActionMergeWire,
+    pub result: ActionResultWire,
+    pub acted_as: String,
+    pub error: ActionErrorWire,
+    pub created_at: String,
+    pub decided_at: String,
+    pub client_error: String,
+}
+
+pub fn action_target(v: &Json) -> ActionTargetWire {
+    ActionTargetWire {
+        kind: text(v, "kind"),
+        number: number(v, "number"),
+        url: text(v, "url"),
+    }
+}
+
+pub fn action_merge(v: &Json) -> ActionMergeWire {
+    ActionMergeWire {
+        pr: v.get("pr").filter(|p| p.is_object()).map(action_merge_pr).unwrap_or_default(),
+        method: text(v, "method"),
+        mergeable: text(v, "mergeable"),
+        checks: v.get("checks").filter(|c| c.is_object()).map(action_checks).unwrap_or_default(),
+    }
+}
+
+pub fn action_merge_pr(v: &Json) -> ActionMergePrWire {
+    ActionMergePrWire {
+        number: number(v, "number"),
+        url: text(v, "url"),
+    }
+}
+
+pub fn action_checks(v: &Json) -> ActionChecksWire {
+    ActionChecksWire {
+        state: text(v, "state"),
+        passed: number(v, "passed"),
+        failed: number(v, "failed"),
+        pending: number(v, "pending"),
+    }
+}
+
+pub fn action_result(v: &Json) -> ActionResultWire {
+    ActionResultWire {
+        url: text(v, "url"),
+        number: number(v, "number"),
+        sha: text(v, "sha"),
+        comment_id: number(v, "commentId"),
+    }
+}
+
+pub fn action_error(v: &Json) -> ActionErrorWire {
+    ActionErrorWire {
+        code: text(v, "code"),
+        message: text(v, "message"),
+    }
+}
+
+pub fn action(v: &Json) -> Option<ActionWire> {
+    let id = text(v, "id");
+    if id.is_empty() {
+        return None;
+    }
+    Some(ActionWire {
+        id,
+        kind: text(v, "type"),
+        status: text(v, "status"),
+        repo: text(v, "repo"),
+        target: v.get("target").filter(|t| t.is_object()).map(action_target).unwrap_or_default(),
+        title: text(v, "title"),
+        body: text(v, "body"),
+        merge: v.get("merge").filter(|m| m.is_object()).map(action_merge).unwrap_or_default(),
+        result: v.get("result").filter(|r| r.is_object()).map(action_result).unwrap_or_default(),
+        acted_as: text(v, "actedAs"),
+        error: v.get("error").filter(|e| e.is_object()).map(action_error).unwrap_or_default(),
+        created_at: text(v, "createdAt"),
+        decided_at: text(v, "decidedAt"),
+        client_error: String::new(),
+    })
+}
+
+pub fn actions(body: &Json) -> Vec<ActionWire> {
+    body.as_array().map(|items| items.iter().filter_map(action).collect()).unwrap_or_default()
+}
+
+pub fn pending_action(v: &Json) -> Option<ActionWire> {
+    let id = text(v, "actionId");
+    if id.is_empty() {
+        return None;
+    }
+    Some(ActionWire {
+        id,
+        kind: text(v, "actionType"),
+        status: "PENDING".into(),
+        repo: text(v, "repo"),
+        target: v.get("target").filter(|t| t.is_object()).map(action_target).unwrap_or_default(),
+        title: text(v, "title"),
+        ..ActionWire::default()
+    })
+}
+
 pub fn publish(v: &Json) -> Option<PublishWire> {
     let id = text(v, "id");
     if id.is_empty() {
