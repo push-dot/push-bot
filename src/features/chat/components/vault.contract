@@ -21,7 +21,7 @@ shape VaultSubmit
   error: string
   refused: bool
 
-fn vaultClosed(status: string): string = status == "done" ? "저장했어요" : status == "approved" ? "승인했어요" : status == "denied" ? "거절했어요" : status == "canceled" ? "입력하지 않았어요" : status == "expired" ? "시간이 지났어요. 다시 요청해 주세요" : ""
+fn vaultClosed(status: string): string = status == "done" ? "저장했어요" : status == "approved" ? "승인했어요" : status == "denied" ? "사용하지 않았어요" : status == "canceled" ? "입력하지 않았어요" : status == "expired" ? "시간이 지났어요. 다시 요청해 주세요" : ""
 
 component VaultPill
   props
