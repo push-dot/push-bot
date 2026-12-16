@@ -512,7 +512,8 @@ test "the consent sheet waits while the header menu is open and opens after it c
   clock +1
   expect tree missing "consent-sheet"
   clock settle
-  tap "chat-more"
+  tap "chat" at 20 400
+  clock settle
   clock +1
   expect tree has "consent-sheet"
 
