@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use super::constants::{EXPO_TOKEN_URL, JSON_TYPE};
 use super::http::json_of;
+use crate::shared::api::errors::redact;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Expo {
@@ -53,20 +54,28 @@ pub fn request(subscription: &Value, expo: &Expo) -> Result<Request, String> {
     Ok(Request::post_json(EXPO_TOKEN_URL, &body.to_string()).header("content-type", JSON_TYPE))
 }
 
+fn error_field(body: &[u8], field: &str) -> Option<String> {
+    json_of(body)?.get("errors")?.as_array()?.first()?.get(field)?.as_str().map(str::to_string)
+}
+
 pub fn token_of(outcome: Outcome) -> Result<String, String> {
     match outcome {
         Outcome::Response(r) if (200..300).contains(&r.status) => json_of(&r.body)
             .and_then(|b| b["data"]["expoPushToken"].as_str().filter(|t| !t.is_empty()).map(str::to_string))
             .ok_or_else(|| "Expo push token exchange returned no expoPushToken".into()),
         Outcome::Response(r) => {
-            let detail: String = String::from_utf8_lossy(&r.body).chars().take(500).collect();
-            Err(format!(
-                "Expo push token exchange failed ({}){}",
-                r.status,
-                if detail.is_empty() { String::new() } else { format!(" {detail}") }
-            ))
+            let mut message = format!("Expo push token exchange failed ({})", r.status);
+            if let Some(code) = error_field(&r.body, "code") {
+                message.push(' ');
+                message.push_str(&code);
+            }
+            if let Some(detail) = error_field(&r.body, "message") {
+                message.push_str(": ");
+                message.push_str(&detail);
+            }
+            Err(redact(&message))
         }
-        Outcome::Failed { message, .. } => Err(message),
+        Outcome::Failed { message, .. } => Err(redact(&message)),
         _ => Err("Expo push token exchange failed".into()),
     }
 }
@@ -110,6 +119,17 @@ mod tests {
     fn no_project_or_no_device_token_is_an_error_like_get_expo_push_token_async_throws() {
         assert!(request(&apple("aa"), &Expo::default()).unwrap_err().contains("projectId"));
         assert!(request(&json!({ "apple": null, "android": null }), &expo()).is_err());
+    }
+
+    #[test]
+    fn an_http_error_keeps_only_the_status_and_expo_code_message_without_token_values() {
+        let apns = "ab".repeat(32);
+        let body = json!({ "errors": [{ "code": "VALIDATION_ERROR", "message": format!("bad ExponentPushToken[secret] {apns}") }], "debug": "unavailable" });
+        let error = token_of(reply(400, body)).unwrap_err();
+        assert!(error.starts_with("Expo push token exchange failed (400) VALIDATION_ERROR: "), "{error}");
+        assert!(!error.contains("ExponentPushToken"), "{error}");
+        assert!(!error.contains(&apns), "{error}");
+        assert!(!error.contains("unavailable"), "{error}");
     }
 
     #[test]

@@ -89,6 +89,88 @@ pub fn network_failure(message: &str) -> ApiFailure {
     failure_from(0, None, message)
 }
 
+const REASON_MAX_CHARS: usize = 200;
+const HEX_TOKEN_MIN: usize = 32;
+const REDACTED: &str = "[redacted]";
+
+fn find_ascii_case(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return None;
+    }
+    haystack.windows(needle.len()).position(|window| window.eq_ignore_ascii_case(needle))
+}
+
+fn token_prefix_len(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    for prefix in [b"ExponentPushToken[".as_slice(), b"ExpoPushToken[".as_slice()] {
+        if bytes.len() >= prefix.len() && bytes[..prefix.len()].eq_ignore_ascii_case(prefix) {
+            let rest = &bytes[prefix.len()..];
+            let end = rest.iter().position(|&b| b == b']').map_or(bytes.len(), |i| prefix.len() + i + 1);
+            return Some(end);
+        }
+    }
+    for prefix in [b"ExponentPushToken%5B".as_slice(), b"ExpoPushToken%5B".as_slice()] {
+        if bytes.len() >= prefix.len() && bytes[..prefix.len()].eq_ignore_ascii_case(prefix) {
+            let rest = &bytes[prefix.len()..];
+            let end = find_ascii_case(rest, b"%5D").map_or(bytes.len(), |i| prefix.len() + i + 3);
+            return Some(end);
+        }
+    }
+    None
+}
+
+fn redact_tokens(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if let Some(len) = token_prefix_len(&text[i..]) {
+            out.push_str(REDACTED);
+            i += len;
+        } else if bytes[i].is_ascii_hexdigit() {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_hexdigit() {
+                i += 1;
+            }
+            if i - start >= HEX_TOKEN_MIN {
+                out.push_str(REDACTED);
+            } else {
+                out.push_str(&text[start..i]);
+            }
+        } else {
+            let ch = text[i..].chars().next().expect("a char boundary");
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
+pub fn redact(text: &str) -> String {
+    let redacted = redact_tokens(text);
+    if redacted.chars().count() > REASON_MAX_CHARS {
+        redacted.chars().take(REASON_MAX_CHARS).collect()
+    } else {
+        redacted
+    }
+}
+
+impl ApiFailure {
+    pub fn log_reason(&self) -> String {
+        let mut parts = Vec::new();
+        if self.status != 0 {
+            parts.push(format!("HTTP {}", self.status));
+        }
+        if !self.code.is_empty() && self.code != NETWORK_ERROR && self.code != HTTP_ERROR {
+            parts.push(self.code.clone());
+        }
+        if !self.message.is_empty() {
+            parts.push(self.message.clone());
+        }
+        redact(&parts.join(": "))
+    }
+}
+
 pub fn malformed_failure(status: u16) -> ApiFailure {
     ApiFailure {
         kind: ErrorKind::Server,
@@ -148,6 +230,36 @@ mod tests {
         assert_eq!(aborted_failure().code, ABORTED);
         assert!(is_aborted(&aborted_failure()));
         assert!(!is_aborted(&network_failure("offline")));
+    }
+
+    #[test]
+    fn a_log_reason_keeps_status_code_and_message_and_drops_token_values() {
+        let apns = "ab".repeat(32);
+        let failure = ApiFailure {
+            kind: ErrorKind::Server,
+            status: 422,
+            code: "BAD_DEVICE".into(),
+            message: format!("echo ExponentPushToken[secret] and {apns}"),
+            details: None,
+        };
+        let reason = failure.log_reason();
+        assert!(reason.starts_with("HTTP 422: BAD_DEVICE: "), "{reason}");
+        assert!(!reason.contains("ExponentPushToken"), "{reason}");
+        assert!(!reason.contains(&apns), "{reason}");
+        assert!(reason.contains(REDACTED), "{reason}");
+    }
+
+    #[test]
+    fn a_log_reason_omits_generic_codes_and_is_cut_to_200_characters() {
+        assert_eq!(network_failure("offline").log_reason(), "offline");
+        let failure = ApiFailure {
+            kind: ErrorKind::Server,
+            status: 0,
+            code: NETWORK_ERROR.into(),
+            message: "x".repeat(500),
+            details: None,
+        };
+        assert_eq!(failure.log_reason().chars().count(), 200);
     }
 
     #[test]
