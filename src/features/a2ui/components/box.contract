@@ -2,8 +2,8 @@ use A2uiNode from "./shapes.contract"
 use A2uiPushLink from "./parts.contract"
 use c1 from "../../../theme/tokens.contract"
 
-fn a2uiBoxFill(type: string, variant: string): string = type == "Card" or variant == "default" ? "push.fill" : variant == "primary" ? "push.ac" : "transparent"
-fn a2uiBoxInk(variant: string): string = variant == "primary" ? "push.onFill" : variant == "borderless" ? "push.acText" : "push.t1"
+fn a2uiBoxFill(type: string, variant: string): string = type == "Card" or variant == "default" ? "push.fill" : variant == "primary" ? "push.t1" : "transparent"
+fn a2uiBoxInk(variant: string): string = variant == "primary" ? "push.bg" : "push.t1"
 fn a2uiBoxBorder(type: string, variant: string): number = type == "Card" or variant == "default" ? 1 : 0
 fn a2uiBoxRadius(type: string): number = type == "Card" ? 12 : type == "Button" ? 8 : 0
 fn a2uiBoxPadX(type: string, variant: string, direction: string): number = type == "Card" or variant == "default" or variant == "primary" ? 16 : type == "List" and direction == "row" ? 4 : 0
@@ -25,8 +25,8 @@ component A2uiBox
         if node.type == "Tabs"
           row gap=8 role="tablist" margin-bottom=12
             for t, i in node.tabs key=t
-              button role="tab" aria-selected=(i == tab) press=pickTab(i) padding="8px 14px" background-color=(i == tab ? "push.acSoft" : "push.fill2") border-radius=999 testId=`a2ui-${node.id}-tab-${i}`
-                text t class=c1 font-weight=(i == tab ? 600 : 400) color=(i == tab ? "push.acText" : "push.t1")
+              button role="tab" aria-selected=(i == tab) press=pickTab(i) padding="8px 14px" background-color="push.fill2" border-radius=999 testId=`a2ui-${node.id}-tab-${i}`
+                text t class=c1 font-weight=(i == tab ? 600 : 400) color="push.t1"
         column display="flex" flex-direction=l.direction justify-content=l.justify align-items=l.align gap=l.gap overflow-x=(l.scroll and l.direction == "row" ? "auto" : "visible") aria-hidden=(node.type == "Button")
           children
         for b in node.button key=node.id

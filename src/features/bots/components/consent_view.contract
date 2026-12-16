@@ -10,7 +10,7 @@ component ConsentView
     readMore: action
   view
     column display="flex" flex-direction="column" flex-grow=1 min-height=0 background-color="push.sheet"
-      SheetBody(title="Bot이 AI로 처리하도록 내 정보를 보내도 될까요?", description="", titleId="consent-title", testId="consent-sheet", gap=14, page=false, closeId="", close=decline, actionLabel="동의", action=agree, actionId="consent-agree", actionDisabled=busy, secondaryLabel="동의하지 않아요", secondary=decline, secondaryId="consent-decline", secondaryDisabled=busy, slimAction=false)
+      SheetBody(title="Bot이 AI로 처리하도록 내 정보를 보내도 될까요?", description="", titleId="consent-title", testId="consent-sheet", gap=14, page=false, closeId="", close=decline, actionLabel="동의", action=agree, actionId="consent-agree", actionDisabled=busy, secondaryLabel="동의하지 않아요", secondary=decline, secondaryId="consent-decline", secondaryDisabled=busy, slimAction=false, actionTone="brand")
         scroll max-height="60vh" min-height=0
           column padding="0 0 12px" gap=12
             text "Bot은 외부 AI 회사의 서버에서 일해요. 동의하면 아래 정보가 미국에 있는 업체로 전해져요." class=b2 color="push.t2" testId="consent-body"

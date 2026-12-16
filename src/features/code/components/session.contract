@@ -249,10 +249,10 @@ component CodeSession
             for line in view.lines key=line.id
               row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
                 if line.role == "user"
-                  column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.ac" testId=`code-line-${line.id}`
+                  column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.bubbleFill" testId=`code-line-${line.id}`
                     // exact-accept lower-key-position
                     for b, i in line.blocks key=i
-                      BotBlockView(block=b, xl=false, color="push.onFill", muted="push.onFill", linkColor="push.onFill")
+                      BotBlockView(block=b, xl=false, color="push.t1", muted="push.t1", linkColor="push.t1")
                     if line.attachments.length > 0
                       column gap=4 padding-top=6
                         for a in line.attachments key=a.id
@@ -263,7 +263,7 @@ component CodeSession
                   column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.fill" testId=`code-line-${line.id}`
                     // exact-accept lower-key-position
                     for b, i in line.blocks key=i
-                      BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.ac")
+                      BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
                     if line.attachments.length > 0
                       column gap=4 padding-top=6
                         for a in line.attachments key=a.id
@@ -275,7 +275,7 @@ component CodeSession
                 column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.fill" testId="code-live"
                   // exact-accept lower-key-position
                   for b, i in view.liveBlocks key=i
-                    BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.ac")
+                    BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
             if view.hasPublish
               PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
             for action in view.actions key=action.id

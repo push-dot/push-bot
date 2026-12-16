@@ -204,6 +204,7 @@
         "name": "토스",
         "kind": "company",
         "body": "#8B6FE8",
+        "bubbleInk": "push.t1",
         "foldDark": "#564590",
         "foldLight": "#C5B7F4",
         "profileLabel": "토스 Bot 프로필 보기",

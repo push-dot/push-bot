@@ -116,6 +116,7 @@ shape ChatHeader
   name: string
   kind: string
   body: string
+  bubbleInk: string
   foldDark: string
   foldLight: string
   profileLabel: string

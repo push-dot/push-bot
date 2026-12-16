@@ -28,7 +28,7 @@ component BotPickList
   action noop
     refresh bots
   view
-    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title=title, description=subtitle, titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       scroll max-height="60vh" min-height=0 testId="bot-pick-scroll"
         column display="flex" flex-direction="column"
           if failed(bots)
@@ -70,7 +70,7 @@ component SendBotSheet
     if head.found
       BotPickList(title="어느 Bot한테 보낼까요?", subtitle=head.title, pick=pick, back=back)
     else
-      SheetBody(title="어느 Bot한테 보낼까요?", description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+      SheetBody(title="어느 Bot한테 보낼까요?", description="", titleId="bot-pick-title", testId="bot-pick-sheet", gap=8, page=false, closeId="", close=noop, actionLabel="", action=noop, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
         if pending(head)
           column align-items="center" padding="32px 24px" testId="bot-pick-loading"
             progress aria-label="자료를 불러오는 중이에요"

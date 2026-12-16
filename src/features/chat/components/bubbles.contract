@@ -18,7 +18,7 @@ fn rowMotion(live: bool): string = live ? "rowIn 200ms cubic-bezier(0.23, 1, 0.3
 
 fn drawn(r: ChatRow): string = r.marked.parts.map(p => p.text).join("")
 
-fn markFill(mark: number): string = mark == 2 ? "push.ac" : mark == 1 ? "push.acSoft" : "transparent"
+fn markFill(mark: number): string = mark == 2 ? "push.t1" : mark == 1 ? "push.fill2" : "transparent"
 
 fn richSize(size: string, xl: bool): string = size == "user" ? (xl ? "1.3125rem" : "1rem") : size == "b1" ? (xl ? "1.3125rem" : "1rem") : size == "b2" ? "0.9375rem" : size == "h3" ? "1.0625rem" : size == "cell" ? "0.875rem" : "1rem"
 fn richLine(size: string, xl: bool): string = size == "user" ? (xl ? "1.875rem" : "1.4375rem") : size == "b1" ? (xl ? "1.9375rem" : "1.5rem") : size == "b2" ? "1.375rem" : size == "h3" ? "1.5rem" : size == "cell" ? "1.25rem" : "1.5rem"
@@ -37,11 +37,34 @@ component RichText
       // exact-accept lower-key-position
       for p, i in line.parts key=i
         if p.route != ""
-          text p.text href=p.route color=(p.mark == 2 ? "push.onFill" : linkColor) font-weight=600 background-color=markFill(p.mark) border-radius=4
+          text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) font-weight=600 background-color=markFill(p.mark) border-radius=4
         else if p.bold
-          text p.text font-weight=700 color=(p.mark == 2 ? "push.onFill" : color) background-color=markFill(p.mark) border-radius=4
+          text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else
-          text p.text color=(p.mark == 2 ? "push.onFill" : color) background-color=markFill(p.mark) border-radius=4
+          text p.text color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+
+component RichLines
+  props
+    lines: Line[]
+    size: string
+    weight: number
+    color: string
+    linkColor: string
+    xl: bool
+  view
+    text font-size=richSize(size, xl) line-height=richLine(size, xl) letter-spacing=richTrack(size, xl) font-weight=weight color=color white-space="pre-wrap" overflow-wrap="break-word"
+      // exact-accept lower-key-position
+      for l, i in lines key=i
+        if i > 0
+          text "\n"
+        // exact-accept lower-key-position
+        for p, j in l.parts key=j
+          if p.route != ""
+            text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) font-weight=600 background-color=markFill(p.mark) border-radius=4
+          else if p.bold
+            text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+          else
+            text p.text color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
 
 fn widthAt(widths: string[], i: number): string = match widths.at(i) { case some(w) => w, case none => "auto" }
 
@@ -101,9 +124,7 @@ component BotBlockView
           for p, i in l.parts key=i
             text p.text href=(li == 0 ? block.route : "") text-decoration-line=(li == 0 ? "underline" : "none")
     else if block.kind == "paragraph"
-      // exact-accept lower-key-position
-      for l, i in block.lines key=i
-        RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl)
+      RichLines(lines=block.lines, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl)
     else if block.kind == "list"
       column gap=4 margin-top=4
         // exact-accept lower-key-position
@@ -131,12 +152,19 @@ component UserBubble
     row: ChatRow
     live: bool
     xl: bool
+    bubble: string
+    ink: string
+    inkLight: bool
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
+      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-right-radius=6 background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
         column
           column testId=`user-text-${row.id}`
-            RichText(line=row.marked, size="user", weight=400, color="push.t1", linkColor="push.ac", xl=xl)
+            if inkLight
+              column color-scheme="light"
+                RichText(line=row.marked, size="user", weight=400, color=ink, linkColor=ink, xl=xl)
+            else
+              RichText(line=row.marked, size="user", weight=400, color=ink, linkColor=ink, xl=xl)
           if row.label != ""
             row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
               image "symbol:document" color="push.t2" font-size=16 aria-hidden=true
@@ -147,10 +175,13 @@ component FailedUserBubble
     row: ChatRow
     live: bool
     xl: bool
+    bubble: string
+    ink: string
+    inkLight: bool
     retry: action
   view
     column align-items="flex-end"
-      UserBubble(row=row, live=live, xl=xl)
+      UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, inkLight=inkLight)
       row align-items="center" gap=8 margin-top=6
         text "메시지를 보내지 못했어요" class=c1 color="push.t2" testId=`user-failed-${row.id}`
         button press=retry min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
@@ -170,7 +201,7 @@ component BotBubble
         column gap=6
           // exact-accept lower-key-position
           for b, i in row.blocks key=i
-            BotBlockView(block=b, xl=xl, color="push.t1", muted="push.t3", linkColor="push.ac")
+            BotBlockView(block=b, xl=xl, color="push.t1", muted="push.t3", linkColor="push.t1")
           if row.undo != ""
             ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo)
           if row.sources.length > 0
@@ -188,7 +219,7 @@ component NoticeBubble
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
-        RichText(line=row.marked, size="b1", weight=400, color="push.t1", linkColor="push.ac", xl=xl)
+        RichText(line=row.marked, size="b1", weight=400, color="push.t1", linkColor="push.t1", xl=xl)
 
 component ReadOffBubble
   props
@@ -201,7 +232,7 @@ component ReadOffBubble
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
         column testId=`read-off-text-${row.id}`
-          RichText(line=row.marked, size="b1", weight=400, color="push.t1", linkColor="push.ac", xl=xl)
+          RichText(line=row.marked, size="b1", weight=400, color="push.t1", linkColor="push.t1", xl=xl)
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
             text "서류 첨부" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
@@ -230,7 +261,7 @@ component ProfileUndo
         text "되돌렸어요" class=b2 color="push.t3" testId=`undone-${changeId}`
       else if state != "gone"
         button press=undo(changeId) disabled=busy aria-label="되돌리기" testId=`undo-${changeId}` padding="10px 10px 10px 0" margin="-10px 0"
-          text "되돌리기" class=b2 font-weight=600 color="push.acText"
+          text "되돌리기" class=b2 font-weight=600 color="push.t1"
 
 fn codeCardTitle(title: string): string = title != "" ? title : "Code"
 fn codeStatusLine(status: string, label: string): string = (status == "failed" or status == "archived") ? label : ""
@@ -243,8 +274,8 @@ component CodeSessionCard
   view
     button press=open(row.sessionId) appearance="none" width="100%" display="flex" align-items="stretch" animation=rowMotion(live) testId="code-session-card" aria-label=`${codeCardTitle(row.text)} Code 세션 열기`
       row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" flex=1 min-width=0 testId=`code-session-card-${row.sessionId}`
-        column width=40 height=40 flex-shrink=0 align-items="center" justify-content="center" background-color="push.acSoft" border-radius=12
-          image "assets/icons/tabs/code-fill.png" width=22 height=22 object-fit="contain" -exact-tint-color="push.acText" aria-hidden=true testId="code-session-card-icon"
+        column width=40 height=40 flex-shrink=0 align-items="center" justify-content="center" background-color="push.fill2" border-radius=12
+          image "assets/icons/tabs/code-fill.png" width=22 height=22 object-fit="contain" -exact-tint-color="push.t1" aria-hidden=true testId="code-session-card-icon"
         column flex=1 min-width=0 gap=2 align-items="flex-start"
           text keepWords(codeCardTitle(row.text)) class=b2 font-weight=700 line-clamp=2 text-align="left" testId=`code-session-card-${row.sessionId}-title`
           if codeStatusLine(row.codeStatus, row.label) != ""

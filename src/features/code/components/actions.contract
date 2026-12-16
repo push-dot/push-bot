@@ -72,7 +72,7 @@ component ActionCard
           row display="flex" align-items="center" gap=8
             if actionPrUrl(action) != ""
               link href=actionPrUrl(action) testId=`action-pr-${action.id}`
-                text `PR #${actionPrNumber(action)}` class=b1 font-weight=700 color="push.acText"
+                text `PR #${actionPrNumber(action)}` class=b1 font-weight=700 color="push.t1"
             else
               text `PR #${actionPrNumber(action)}` class=b1 font-weight=700 color="push.t1"
             text actionMergeable(action.merge.mergeable) class=c1 color=actionMergeableColor(action.merge.mergeable) testId=`action-mergeable-${action.id}`
@@ -93,7 +93,7 @@ component ActionCard
         column display="flex" flex-direction="column" gap=4
           if action.target.url != ""
             link href=action.target.url testId=`action-target-${action.id}`
-              text actionTargetLabel(action.target) class=b1 font-weight=700 color="push.acText"
+              text actionTargetLabel(action.target) class=b1 font-weight=700 color="push.t1"
           else
             text actionTargetLabel(action.target) class=b1 font-weight=700 color="push.t1"
           if action.body != ""
@@ -103,8 +103,8 @@ component ActionCard
           if action.clientError != ""
             text action.clientError class=c1 color="push.red" role="alert" testId=`action-error-${action.id}`
           row display="flex" gap=8
-            button press=approve(action.id) disabled=busy appearance="none" flex=1 min-height=48 border-radius=24 background-color="push.ac" opacity=(busy ? 0.4 : 1) testId=`action-approve-${action.id}`
-              text "승인" color="push.onFill" class=b1 font-weight=700
+            button press=approve(action.id) disabled=busy appearance="none" flex=1 min-height=48 border-radius=24 background-color="push.t1" opacity=(busy ? 0.4 : 1) testId=`action-approve-${action.id}`
+              text "승인" color="push.bg" class=b1 font-weight=700
             button press=askDiscard disabled=busy appearance="none" flex=1 min-height=48 border-radius=24 background-color="push.bg" opacity=(busy ? 0.4 : 1) testId=`action-discard-${action.id}`
               text "취소" color="push.t1" class=b1 font-weight=700
       else if action.status == "DONE"
@@ -113,7 +113,7 @@ component ActionCard
             text actionActor(action.kind, action.actedAs) class=c1 color="push.t3" testId=`action-acted-as-${action.id}`
           if action.result.url != ""
             link href=action.result.url testId=`action-result-${action.id}`
-              text actionResultLabel(action.kind) class=b1 font-weight=700 color="push.acText"
+              text actionResultLabel(action.kind) class=b1 font-weight=700 color="push.t1"
       else if action.status == "DISCARDED"
         text "제안을 취소했어요." class=c1 color="push.t3" testId=`action-discarded-${action.id}`
       else if action.status == "FAILED"

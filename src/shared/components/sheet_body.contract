@@ -15,6 +15,7 @@ component SheetBody
     action: action
     actionId: string
     actionDisabled: bool
+    actionTone: string
     secondaryLabel: string
     secondary: action
     secondaryId: string
@@ -32,8 +33,8 @@ component SheetBody
             text description font-size="0.9375rem" line-height="1.375rem" font-weight=400 letter-spacing=-0.32 color="push.t3"
       children
       if actionLabel != ""
-        button press=action disabled=actionDisabled appearance="none" testId=actionId flex-shrink=0 min-height=(slimAction ? 52 : 56) border-radius=(slimAction ? 26 : 28) background-color="push.ac" opacity=(actionDisabled ? 0.4 : 1) display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
-          text actionLabel color="push.onFill" font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 white-space="nowrap"
+        button press=action disabled=actionDisabled appearance="none" testId=actionId flex-shrink=0 min-height=(slimAction ? 52 : 56) border-radius=(slimAction ? 26 : 28) background-color=(actionTone == "mono" ? "push.t1" : "push.ac") opacity=(actionDisabled ? 0.4 : 1) display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
+          text actionLabel color=(actionTone == "mono" ? "push.bg" : "push.onFill") font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 white-space="nowrap"
       if secondaryLabel != ""
         button press=secondary disabled=secondaryDisabled appearance="none" testId=secondaryId flex-shrink=0 min-height=(slimAction ? 52 : 56) border-radius=(slimAction ? 26 : 28) background-color="push.iosSheetButtonFill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97
           text secondaryLabel color="push.t1" font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 white-space="nowrap"

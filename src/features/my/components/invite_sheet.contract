@@ -22,7 +22,7 @@ component MyInviteSheet
   action shareLink(url: string)
     share(title="Push Bot 초대", text=`Push Bot에 초대할게요. ${url}`)
   view
-    SheetBody(title="초대", description="", titleId="invite-sheet-title", testId="invite-sheet", gap=12, page=false, closeId="invite-sheet-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title="초대", description="", titleId="invite-sheet-title", testId="invite-sheet", gap=12, page=false, closeId="invite-sheet-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       column testId="invite-sheet-body" display="flex" flex-direction="column" gap=14
         if failed(invites)
           column align-items="center" gap=12 padding="16px 0 0" display="flex" flex-direction="column"

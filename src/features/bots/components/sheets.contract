@@ -35,7 +35,7 @@ component BotColorSheet
   action hideToast
     toast = ""
   view
-    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, closeId="color-close", close=back, actionLabel="적용", action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title="", description="", titleId="", testId="color-sheet", gap=16, page=false, closeId="color-close", close=back, actionLabel="적용", action=apply, actionId="color-apply", actionDisabled=pending(patched), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       row justify-content="center" align-items="center" min-height=52
         text "Bot 색" role="heading" aria-level=2 class=h3 text-align="center" testId="color-title"
       if p.failed
@@ -93,7 +93,7 @@ component BotAllowedSheet
   action reload
     refresh p
   view
-    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, closeId="allowed-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title="", description="", titleId="", testId="allowed-sheet", gap=8, page=false, closeId="allowed-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
       text (p.loaded ? `허용한 사이트 ${p.sites.length}곳` : "허용한 사이트") role="heading" aria-level=2 class=h3 padding-top=4 testId="allowed-title"
       text keepWords("Bot이 묻지 않고 읽는 사이트예요.") class=b2 color="push.t2"
       scroll max-height="60vh" min-height=0 testId="allowed-body"
