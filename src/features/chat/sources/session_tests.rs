@@ -1615,3 +1615,22 @@ fn a_send_replayed_before_the_transcript_loads_posts_after_it() {
     assert_eq!(posts[0].body, json!({ "text": "안녕" }));
 }
 
+#[test]
+fn a_failed_send_marks_its_bubble_and_retry_posts_the_same_body_once_with_the_same_key() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "안녕");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed"));
+    let key = header(streams(&w)[0], "Idempotency-Key").unwrap();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.sending);
+    thread(&mut w, "b1", 2.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].body, json!({ "text": "안녕" }));
+    assert_eq!(header(calls[1], "Idempotency-Key").as_deref(), Some(key.as_str()));
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), 2);
+}

@@ -5,6 +5,7 @@ use super::owned::{owned, ChatFlow};
 use super::session::{refs_of, Outgoing, Pick};
 use super::thread::{Clear, Grant, PageBack, Paged, Stop, Thread};
 use crate::app::App;
+use crate::features::chat::ChatAction;
 use crate::features::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
 
@@ -77,6 +78,27 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 app.chat().sessions.of(bot).send(body, at);
             })
         }
+        "chatResend" => now_flow(bot, move |app, bot, at| {
+            let s = app.chat().sessions.of(bot);
+            if s.pending.is_some()
+                || s.retry_key.is_some()
+                || !s.held.is_empty()
+                || s.consent.is_some()
+                || matches!(s.state.run, crate::features::chat::Run::Running { .. })
+            {
+                return;
+            }
+            if let Some(failed) = s.failed_send.take() {
+                s.retry_key = Some(failed.key);
+                s.dispatch(&ChatAction::Follow {
+                    turn: None,
+                    after: None,
+                    at,
+                    send: true,
+                });
+                s.pending = Some(failed.body);
+            }
+        }),
         "chatAnswer" => {
             let pick = Pick {
                 surface_id: text(args, 1),

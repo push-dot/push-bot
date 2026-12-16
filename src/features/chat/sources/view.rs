@@ -5,6 +5,7 @@ use crate::shapes;
 fn row_kind(kind: RowKind) -> &'static str {
     match kind {
         RowKind::User => "user",
+        RowKind::Failed => "failed",
         RowKind::Bot => "bot",
         RowKind::Notice => "notice",
         RowKind::ReadOff => "readOff",

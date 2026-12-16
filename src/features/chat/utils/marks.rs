@@ -124,7 +124,7 @@ fn mark_block(block: &Block, query: &str, current: i64, next: &mut i64) -> Block
 pub fn mark_row(row: &ChatRow, query: &str, current: i64) -> ChatRow {
     let mut next = 0;
     match row.kind {
-        RowKind::User => {
+        RowKind::User | RowKind::Failed => {
             let line = Line {
                 parts: vec![Part {
                     text: row.text.clone(),

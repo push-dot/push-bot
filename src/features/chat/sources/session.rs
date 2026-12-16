@@ -44,6 +44,13 @@ pub struct Pick {
 }
 
 #[derive(Debug, Clone)]
+pub struct FailedSend {
+    pub id: String,
+    pub body: Outgoing,
+    pub key: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct Session {
     pub epoch: u64,
     pub state: ChatState,
@@ -54,11 +61,14 @@ pub struct Session {
     pub older_pages: usize,
     pub cursor: Option<String>,
     pub sent: u64,
+    pub send_seq: u64,
     pub loaded: bool,
     pub held: VecDeque<Outgoing>,
     pub stream: u64,
     pub inflight: Option<Outgoing>,
     pub inflight_key: String,
+    pub retry_key: Option<String>,
+    pub failed_send: Option<FailedSend>,
     pub consent: Option<Outgoing>,
     pub known: HashSet<String>,
     pub answer: Option<Pick>,
@@ -78,11 +88,14 @@ impl Session {
             older_pages: 0,
             cursor: None,
             sent: 0,
+            send_seq: 0,
             loaded: false,
             held: VecDeque::new(),
             stream: 0,
             inflight: None,
             inflight_key: String::new(),
+            retry_key: None,
+            failed_send: None,
             consent: None,
             known: HashSet::new(),
             answer: None,
@@ -129,6 +142,13 @@ impl Session {
     pub fn view(&self, now: f64, stop_error: &str) -> shapes::ChatView {
         let mut thread = self.thread(now);
         let mut rows = self.live_rows(std::mem::take(&mut thread.rows));
+        if let Some(failed) = &self.failed_send {
+            for row in &mut rows {
+                if row.id == failed.id && row.kind == RowKind::User {
+                    row.kind = RowKind::Failed;
+                }
+            }
+        }
         rows.extend(self.queued_rows());
         let interrupted = matches!(self.state.run, Run::Idle { interrupted: true });
         chat_view(
@@ -145,6 +165,8 @@ impl Session {
     }
 
     fn launch(&mut self, body: Outgoing, now: f64) {
+        self.failed_send = None;
+        self.retry_key = None;
         if let Run::Awaiting {
             surface_id: Some(surface_id), ..
         } = &self.state.run
@@ -218,6 +240,7 @@ impl Session {
         self.older_pages = 0;
         self.cursor = next_cursor;
         self.known = rows_of(&self.state.items, &CardContext::default()).into_iter().map(|r| r.id).collect();
+        self.failed_send = None;
         self.loaded = true;
         self.version += 1.0;
     }

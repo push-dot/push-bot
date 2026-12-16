@@ -1234,3 +1234,21 @@ test "the composer moves back into the button zone when the draft shrinks or is 
   clock data
   expect text "composer" == ""
   expect layout "composer" left >= layout "composer-attach" right
+
+test "a send that fails before any frame shows a retry under its bubble and sends again"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    fail "connection lost"
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect text "user-failed-local-1" == "메시지를 보내지 못했어요"
+  expect tree has "user-retry-local-1"
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "네", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  tap "user-retry-local-1"
+  clock data
+  expect text "bot-j1:1" == "네"
+  expect tree missing "user-failed-local-1"
