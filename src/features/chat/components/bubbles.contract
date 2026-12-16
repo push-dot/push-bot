@@ -1,4 +1,4 @@
-use h3, b1, b2, c1, radiusButtonSmIos from "../../../theme/tokens.contract"
+use h3, b1, b2, c1, radiusLg, radiusButtonSmIos from "../../../theme/tokens.contract"
 use Line, Block, ChatRow from "./shapes.contract"
 use A2uiSurface from "../../a2ui/index.contract"
 use keepWords from "../../../shared/components/text.contract"
@@ -157,7 +157,7 @@ component UserBubble
     inkLight: bool
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-right-radius=6 background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
+      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
         column
           column testId=`user-text-${row.id}`
             if inkLight
@@ -197,7 +197,7 @@ component BotBubble
     undo: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.label testId=`bot-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.label testId=`bot-${row.id}`
         column gap=6
           // exact-accept lower-key-position
           for b, i in row.blocks key=i
@@ -218,7 +218,7 @@ component NoticeBubble
     xl: bool
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
         RichText(line=row.marked, size="b1", weight=400, color="push.t1", linkColor="push.t1", xl=xl)
 
 component ReadOffBubble
@@ -230,7 +230,7 @@ component ReadOffBubble
     open: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
         column testId=`read-off-text-${row.id}`
           RichText(line=row.marked, size="b1", weight=400, color="push.t1", linkColor="push.t1", xl=xl)
         row gap=8 margin-top=12
@@ -245,7 +245,7 @@ component QueuedBubble
     live: bool
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" box-sizing="border-box" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
+      row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" box-sizing="border-box" class=radiusLg background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
         image "symbol:timer" color="push.t2" aria-hidden=true font-size=16
         text drawn(row) font-size="0.875rem" line-height="1.25rem" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
 
@@ -273,7 +273,7 @@ component CodeSessionCard
     open: action
   view
     button press=open(row.sessionId) appearance="none" width="100%" display="flex" align-items="stretch" animation=rowMotion(live) testId="code-session-card" aria-label=`${codeCardTitle(row.text)} Code 세션 열기`
-      row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" flex=1 min-width=0 testId=`code-session-card-${row.sessionId}`
+      row align-items="center" gap=12 padding=12 class=radiusLg background-color="push.fill" flex=1 min-width=0 testId=`code-session-card-${row.sessionId}`
         column width=40 height=40 flex-shrink=0 align-items="center" justify-content="center" background-color="push.fill2" border-radius=12
           image "assets/icons/tabs/code-fill.png" width=22 height=22 object-fit="contain" -exact-tint-color="push.t1" aria-hidden=true testId="code-session-card-icon"
         column flex=1 min-width=0 gap=2 align-items="flex-start"
@@ -293,7 +293,7 @@ component FileCard
     save: action
     busy: bool
   view
-    row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" animation=rowMotion(live) testId=`file-${row.id}`
+    row align-items="center" gap=12 padding=12 class=radiusLg background-color="push.fill" animation=rowMotion(live) testId=`file-${row.id}`
       column flex=1 min-width=0 gap=4
         text keepWords(row.label) class=b2 font-weight=700 testId=`file-name-${row.id}`
       button press=save(row.url, row.text) disabled=busy min-height=40 padding="0 14px" background-color="push.fill" class=radiusButtonSmIos testId=`file-preview-${row.id}`

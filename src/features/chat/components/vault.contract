@@ -1,4 +1,4 @@
-use b1, b2, c1 from "../../../theme/tokens.contract"
+use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 use ChatRow from "./shapes.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use keepWords from "../../../shared/components/text.contract"
@@ -43,7 +43,7 @@ component VaultCard
     approve: action
     deny: action
   view
-    column display="flex" flex-direction="column" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" testId=`vault-card-${r.vault.requestId}`
+    column display="flex" flex-direction="column" gap=12 padding=12 background-color="push.fill" class=radiusLg testId=`vault-card-${r.vault.requestId}`
       column display="flex" flex-direction="column" gap=12
         if r.vault.flow == "secureInput" and r.vault.refused
           column display="flex" flex-direction="column" gap=4

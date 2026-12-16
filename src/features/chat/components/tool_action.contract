@@ -25,7 +25,7 @@ component ToolActionCard
     if view.answerable
       press(view.id, id)
   view
-    column width="100%" box-sizing="border-box" gap=12 padding=16 background-color="push.bg2" class=radiusLg testId=`tool-action-${view.id}`
+    column width="100%" box-sizing="border-box" gap=12 padding=12 background-color="push.bg2" class=radiusLg testId=`tool-action-${view.id}`
       A2uiTitle(text=view.title, testId=`tool-action-title-${view.id}`)
       if view.hasRows
         column gap=10
