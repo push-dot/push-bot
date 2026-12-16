@@ -1235,6 +1235,15 @@ test "the composer moves back into the button zone when the draft shrinks or is 
   expect text "composer" == ""
   expect layout "composer" left >= layout "composer-attach" right
 
+test "the composer button group keeps one gap in both layouts"
+  at "/bots/b1"
+  clock data
+  expect layout "composer-send" left == layout "composer-mention" right + 4 within 0.5
+  type "composer" "이것은 버튼 존보다 훨씬 긴 메시지예요. 입력창이 자기 줄로 올라가는지 확인하려고 일부러 아주 길게 쓰고 있어요. 이 정도면 충분히 길겠죠?"
+  clock data
+  expect layout "composer" bottom <= layout "composer-attach" top
+  expect layout "composer-send" left == layout "composer-mention" right + 4 within 0.5
+
 test "a send that fails before any frame shows a retry under its bubble and sends again"
   at "/bots/b1"
   clock data
