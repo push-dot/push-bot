@@ -181,7 +181,7 @@ component ChatScreen
   mutation sent as shape ChatView then afterSend
   mutation retried as shape ChatView then afterSend
   mutation answeredCard as shape ChatView then afterSend
-  mutation answeredEvidence as shape ChatView
+  mutation answeredEvidence as shape ChatView then afterEvidenceAnswer
   mutation toolChecked as shape LocalAuthentication then afterToolCheck
   mutation editedCard as shape ChatView
   mutation flushed as shape ChatView then afterSend
@@ -463,6 +463,9 @@ component ChatScreen
     if view.sending
       step = step + 1
       botSent()
+  action afterEvidenceAnswer
+    if view.sending
+      step = step + 1
   action retrySend
     send retried = chatResend(botId)
   action flushNext

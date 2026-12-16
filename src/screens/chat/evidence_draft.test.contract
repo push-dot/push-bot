@@ -11,14 +11,15 @@ test "an evidence draft card shows the title, summary and three options"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
-    event {"type": "choice", "id": "card-e1", "kind": "EVIDENCE_DRAFT", "title": "프로젝트를 경력에 넣을까요?", "options": [{"id": "add", "label": "넣기"}, {"id": "edit", "label": "고치기"}, {"id": "skip", "label": "안 넣기"}], "evidenceId": "evidence-1", "summary": "한 단락 요약", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "choice", "id": "card-e1", "kind": "EVIDENCE_DRAFT", "title": "프로젝트를 경력에 넣을까요?", "options": [{"id": "add", "label": "넣기"}, {"id": "edit", "label": "고치기"}, {"id": "skip", "label": "안 넣기"}], "evidenceId": "evidence-1", "summary": "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "awaiting": "choice", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+    end
   type "composer" "정리해 줘"
   tap "composer-send"
   clock data
   clock settle
   expect text "evidence-title-card-e1" == "프로젝트를 경력에 넣을까요?"
-  expect text "evidence-summary-card-e1" == "한 단락 요약"
+  expect text "evidence-summary-card-e1" == "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소 ada/app\nPR #7\n바뀐 파일 2개"
   expect text "evidence-option-card-e1-add" == "넣기"
   expect text "evidence-option-card-e1-edit" == "고치기"
   expect text "evidence-option-card-e1-skip" == "안 넣기"
@@ -29,6 +30,7 @@ test "add answers the card and shows 경력에 넣었어요" on web
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "choice", "id": "card-e2", "kind": "EVIDENCE_DRAFT", "title": "프로젝트를 경력에 넣을까요?", "options": [{"id": "add", "label": "넣기"}, {"id": "edit", "label": "고치기"}, {"id": "skip", "label": "안 넣기"}], "evidenceId": "evidence-1", "summary": "한 단락 요약", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "awaiting": "choice", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+    end
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-e2" method POST with 200 {"data": {"id": "card-e2", "status": "APPROVED", "optionId": "add"}}
   type "composer" "정리해 줘"
   tap "composer-send"
@@ -47,6 +49,7 @@ test "edit answers and opens the evidence editor" on web
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "choice", "id": "card-e3", "kind": "EVIDENCE_DRAFT", "title": "프로젝트를 경력에 넣을까요?", "options": [{"id": "add", "label": "넣기"}, {"id": "edit", "label": "고치기"}, {"id": "skip", "label": "안 넣기"}], "evidenceId": "evidence-1", "summary": "한 단락 요약", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "awaiting": "choice", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+    end
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-e3" method POST with 200 {"data": {"id": "card-e3", "status": "APPROVED", "optionId": "edit"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/career-evidence/evidence-1" method GET with 200 {"data": {"id": "evidence-1", "revision": 1, "kind": "PROJECT", "title": "Push Bot 프로젝트", "sourceText": "한 단락 요약", "sourceUrl": "https://github.com/ada/app/pull/7", "skills": ["Rust"], "verificationStatus": "PENDING", "provenance": {"codeSessionId": "cs1", "prUrl": "https://github.com/ada/app/pull/7"}, "supersedesId": null, "archived": false, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"}}
   type "composer" "정리해 줘"

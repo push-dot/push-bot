@@ -61,6 +61,7 @@ shape EvidenceDraftView
   id: string
   title: string
   summary: string
+  summaryLines: string
   evidenceId: string
   options: ToolActionOption[]
   answer: string

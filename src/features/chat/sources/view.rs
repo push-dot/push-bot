@@ -1,6 +1,7 @@
 use super::card;
 use crate::features::chat::{Block, BlockKind, ChatRow, EvidenceDraftView, Line, Mascot, RowKind, ThreadView, ToolActionView};
 use crate::shapes;
+use crate::shared::utils::evidence::evidence_summary_lines;
 
 fn row_kind(kind: RowKind) -> &'static str {
     match kind {
@@ -108,6 +109,7 @@ fn evidence(view: EvidenceDraftView) -> shapes::EvidenceDraftView {
     shapes::EvidenceDraftView {
         id: view.id,
         title: view.title,
+        summary_lines: evidence_summary_lines(&view.summary),
         summary: view.summary,
         evidence_id: view.evidence_id,
         options: view

@@ -362,6 +362,10 @@ impl ChatFlow for Thread {
                 match result.and_then(|r| with_status(&r)) {
                     Ok((HTTP_ACCEPTED, data)) => {
                         settle_answer(app, &bot, &pick.surface_id, data.as_ref());
+                        app.chat().sessions.of(&bot).dispatch(&ChatAction::EvidenceAnswered {
+                            id: pick.surface_id.clone(),
+                            option: pick.option_id.clone(),
+                        });
                         let seen = app.chat().sessions.of(&bot).seen;
                         self.token(
                             false,
@@ -406,71 +410,6 @@ impl ChatFlow for Thread {
                 }
             },
             (_, _) => self.done(app, now),
-        }
-    }
-}
-
-pub(super) struct EvidenceAnswer {
-    bot: String,
-    pick: Pick,
-}
-
-impl EvidenceAnswer {
-    pub(super) fn new(bot: &str, pick: Pick) -> EvidenceAnswer {
-        EvidenceAnswer { bot: bot.into(), pick }
-    }
-
-    fn done(&self, app: &mut App, now: f64) -> Next {
-        Next::Done(view_of(app, &self.bot, now, ""))
-    }
-}
-
-impl ChatFlow for EvidenceAnswer {
-    fn bot(&self) -> Option<&str> {
-        Some(&self.bot)
-    }
-
-    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
-        match got {
-            Got::Start => {
-                let picked = if self.pick.option_ids.is_empty() {
-                    vec![self.pick.option_id.clone()]
-                } else {
-                    self.pick.option_ids.clone()
-                };
-                app.chat().sessions.of(&self.bot).dispatch(&ChatAction::Answer {
-                    surface_id: self.pick.surface_id.clone(),
-                    picked,
-                    at: now,
-                });
-                let body = answer_body(&self.pick.option_id, &self.pick.option_ids);
-                let mut json = json!({ "optionId": body.option_id });
-                if let Some(ids) = body.option_ids {
-                    json["optionIds"] = json!(ids);
-                }
-                post_approval(approval_path(&self.bot, &self.pick.surface_id), json)
-            }
-            Got::Api(result) => {
-                match result.and_then(|r| with_status(&r)) {
-                    Ok((_, data)) => {
-                        settle_answer(app, &self.bot, &self.pick.surface_id, data.as_ref());
-                        let session = app.chat().sessions.of(&self.bot);
-                        session.dispatch(&ChatAction::EvidenceAnswered {
-                            id: self.pick.surface_id.clone(),
-                            option: self.pick.option_id.clone(),
-                        });
-                        session.dispatch(&ChatAction::AnswerDone);
-                    }
-                    Err(f) => {
-                        app.chat().sessions.of(&self.bot).dispatch(&ChatAction::Reopen {
-                            surface_id: self.pick.surface_id.clone(),
-                            error: error_of(&f),
-                        });
-                    }
-                }
-                self.done(app, now)
-            }
-            _ => self.done(app, now),
         }
     }
 }

@@ -14,7 +14,7 @@ component EvidenceCard
   view
     column width="100%" box-sizing="border-box" gap=12 padding=16 background-color="push.bg2" class=radiusLg testId=`evidence-card-${view.id}`
       A2uiTitle(text=view.title, testId=`evidence-title-${view.id}`)
-      text view.summary class=b2 color="push.t2" testId=`evidence-summary-${view.id}`
+      text view.summaryLines class=b2 color="push.t2" white-space="pre-line" testId=`evidence-summary-${view.id}`
       if view.answer != ""
         text answeredText(view.answer) class=c1 color="push.t3" testId=`evidence-state-${view.id}`
       else

@@ -8,6 +8,7 @@ shape CareerEvidenceDetail
   kind: string
   title: string
   sourceText: string
+  summaryLines: string
   sourceUrl: string
   skills: string[]
   statusLabel: string
@@ -24,28 +25,30 @@ component EvidenceEditSheet
   resource detail = careerEvidenceItem(id) as shape CareerEvidenceDetail
   state title = ""
   state summary = ""
-  state edited = false
+  state titleEdited = false
+  state summaryEdited = false
   state created = false
   mutation saved as shape EvidenceSaveReply then afterSave
   derive loaded = current(detail) and detail.found
-  derive shownTitle = edited ? title : detail.title
-  derive shownSummary = edited ? summary : detail.sourceText
+  derive shownTitle = titleEdited ? title : detail.title
+  derive shownSummary = summaryEdited ? summary : detail.summaryLines
+  derive summaryToSave = summaryEdited ? summary.trim() : detail.sourceText
   derive error = match saved { case some(r) => r.error, case none => "" }
   derive canSave = loaded and shownTitle.trim() != "" and shownSummary.trim() != "" and not pending(saved)
   action retry
     refresh detail
   action editTitle(v: string)
     title = v
-    edited = true
+    titleEdited = true
   action editSummary(v: string)
     summary = v
-    edited = true
+    summaryEdited = true
   action save
     if canSave
       if created
         send saved = archiveCareerEvidence(id, detail.revision)
       else
-        send saved = saveCareerEvidence(id, detail.revision, detail.kind, shownTitle.trim(), shownSummary.trim(), detail.sourceUrl, detail.skills)
+        send saved = saveCareerEvidence(id, detail.revision, detail.kind, shownTitle.trim(), summaryToSave, detail.sourceUrl, detail.skills)
   action afterSave
     match saved
       case some(r)
@@ -62,6 +65,7 @@ component EvidenceEditSheet
           row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="evidence-edit-title-field"
             input value=shownTitle input=editTitle placeholder="제목" aria-label="제목" maxlength=200 autofocus=true testId="evidence-edit-title-input" flex=1 min-width=0 class=b1 color="push.t1" border="none" background-color="transparent"
           textarea value=shownSummary input=editSummary placeholder="내용" aria-label="내용" rows=8 testId="evidence-edit-summary-input" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" class=b1 color="push.t1"
+        column flex=1 min-height=0
       else if pending(detail)
         column flex=1 min-height=0 align-items="center" justify-content="center" padding="32px 24px" testId="evidence-edit-loading"
           progress aria-label="경력을 불러오는 중이에요"
