@@ -1,7 +1,7 @@
 use h1, h3, b1, c1, segLabel, radiusPill, radiusSm from "../../../theme/tokens.contract"
 use MaterialsList, MaterialsView from "./materials_list.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
-use Uploaded from "../../files/index.contract"
+use Uploaded, uploadErrorBody from "../../files/index.contract"
 
 shape Reply
   ok: bool
@@ -118,7 +118,7 @@ component MaterialsHome
           epoch = epoch + 1
         else
           alertTitle = u.errorTitle
-          alertBody = u.errorBody
+          alertBody = uploadErrorBody(u.errorTitle, u.errorBody)
           showModal(`upload-alert-${scope}`)
       case none
         epoch = epoch + 1

@@ -1,6 +1,6 @@
 use h3, b2, c1, b1 from "../../../theme/tokens.contract"
 use ChangeSheetView, Mentioned from "./shapes.contract"
-use Uploaded from "../../files/index.contract"
+use Uploaded, uploadErrorBody from "../../files/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
 component ChangeSheet
@@ -45,7 +45,7 @@ component ChangeSheet
           back()
         else
           alertTitle = u.errorTitle
-          alertBody = u.errorBody
+          alertBody = uploadErrorBody(u.errorTitle, u.errorBody)
           showModal(`change-alert-${botId}`)
       case none
         text = text

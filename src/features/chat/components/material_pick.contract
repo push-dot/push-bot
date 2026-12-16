@@ -1,6 +1,6 @@
 use h3, b1, c1 from "../../../theme/tokens.contract"
 use PickRow, PickView, Mentioned from "./shapes.contract"
-use Uploaded from "../../files/index.contract"
+use Uploaded, uploadErrorBody from "../../files/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
 fn addLabel(n: number): string = `${n}개 추가`
@@ -81,7 +81,7 @@ component MaterialPickSheet
           back()
         else
           alertTitle = u.errorTitle
-          alertBody = u.errorBody
+          alertBody = uploadErrorBody(u.errorTitle, u.errorBody)
           showModal(`pick-alert-${botId}`)
       case none
         text = text
