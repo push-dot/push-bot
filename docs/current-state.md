@@ -59,8 +59,9 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 |---|---|---|---|
 | Code 홈 | `/code` | 완료 | PRO/ULTRA는 세션 목록을 불러오는 동안 진행 표시를 보여 줘요. 세션이 없으면 `아직 Code 세션이 없어요` 빈 상태에서 `새 세션`을 시작할 수 있어요. 모르는 세션 상태는 `대기` 대신 `알 수 없음`으로 보여 줘요. FREE는 Pro 게이트와 `/my/plan` 이동. 헤더 오른쪽 `연결`은 GitHub 연결과 플러그인 모달. `새 세션`은 채팅 검색 막대와 같은 자리·높이(좌우 16, 높이 44, 탭 바 위 안전 영역 + 8)이고 FREE면 플랜으로, PRO/ULTRA면 세션 화면으로 가요 |
 | 플러그인 | `/code/plugins` | 완료 | 위쪽 GitHub 섹션에서 `GET /api/v1/integrations/github`로 연결 상태를 읽어요. 미연결이면 `POST /integrations/github/install`, 설치는 됐지만 사용자 인증이 없으면 `POST /integrations/github/authorize`를 열고, 인증했으면 `GET /integrations/github/repos`로 저장소와 비공개 여부를 보여 줘요. `DELETE /integrations/github`로 연결을 해제해요. 아래 플러그인 목록은 `GET /api/v1/code/plugins`, 설치·켜기·끄기·제거는 각 `POST /api/v1/code/plugins/:id/{install,enable,disable,uninstall}` |
-| Code 세션 | `/code/:sessionId` | 완료 | 메시지 목록, 컴포저, 스트림, 끊기면 `stream/active`로 이어받기, 중지. `POST /api/v1/code/sessions`로 만들고 `POST .../messages/stream`으로 보내요. 스트림이 409(`NO_ACTIVE_STREAM`)로 끝나면 저장된 메시지·이벤트로 다시 그려요. 사용자 메시지와 Bot 답변, 실시간 토큰은 채팅과 같은 마크다운으로 그려요. 제목·목록·굵게·링크를 지원하고, 아래를 보고 있으면 새 출력을 따라 스크롤해요. 컴포저는 인풋이 항상 버튼 위 자기 줄에 있고, `@`는 워크스페이스 파일만 보여요. GitHub를 연결하지 않았거나 세션에 파일이 없으면 안내 문구를 보여 줘요. 모델 버튼은 플랜별 모델 시트를 열어요 |
+| Code 세션 | `/code/:sessionId` | 완료 | 메시지 목록, 컴포저, 스트림, 끊기면 `stream/active`로 이어받기, 중지. `POST /api/v1/code/sessions`로 만들고 `POST .../messages/stream`으로 보내요. 스트림이 409(`NO_ACTIVE_STREAM`)로 끝나면 저장된 메시지·이벤트로 다시 그려요. 사용자 메시지와 Bot 답변, 실시간 토큰은 채팅과 같은 마크다운으로 그려요. 제목·목록·굵게·링크를 지원하고, 아래를 보고 있으면 새 출력을 따라 스크롤해요. 컴포저는 인풋이 항상 버튼 위 자기 줄에 있고, `@`는 워크스페이스 파일만 보여 줘요. GitHub를 연결하지 않았거나 세션에 파일이 없으면 안내 문구를 보여 줘요. 모델 버튼은 플랜별 모델 시트를 열어요. `+` 버튼으로 사진·파일을 올려 메시지와 함께 보내요. 올리는 동안 칩에 진행 표시를 보여 주고, 보내기에 실패하면 입력과 칩을 그대로 둬요. 보낸 메시지는 이름·종류·크기 칩으로 남아요 |
 | 모델 선택 | `/code/:sessionId/model` | 진행 | fit-content 글래스 시트에서 플랜별 모델을 골라요. PRO는 DeepSeek·Haiku·Sonnet·Luna, ULTRA는 Opus·Terra까지 보여요. 기본은 PRO Sonnet, ULTRA Opus예요. 세션을 열면 응답의 `model`을 먼저 선택하고, 없으면 플랜 기본을 써요. 플랜이 막는 모델을 보내면 `지금 플랜에서는 쓸 수 없는 모델이에요.`를 보여 주고 플랜 기본으로 돌려요 |
+| 첨부 | `/code/:sessionId/attach` | 진행 | fit-content 글래스 시트에서 사진·파일을 골라요. 사진은 HEIC를 JPEG로 바꿔 올리고, 파일은 PDF·텍스트를 올려요. 올리는 동안 칩에 진행 표시를 보여 주고, 보내기 전에 빼거나 실패를 확인해요 |
 
 ### 자료함
 
@@ -93,7 +94,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 테마 | `/my/theme` | 완료 | 시스템·라이트·다크 선택 |
 | 초대 링크 | `/my/invite/link` | 완료 | 마이 헤더 초대 버튼, 전용 링크 복사·공유 |
 | 탈퇴 | `/my/delete` | 완료 | 계정 화면에서 들어가요. 실제 기기 확인 대기 |
-| 약관 | `/my/terms/:section` | 완료 | 개인정보 처리방침, 유료 서비스 이용약관, 서비스 이용약관. 각 화면 아래에 사업자 정보 |
+| 약관 | `/my/terms/:section` | 완료 | 개인정보 처리방침, 유료 서비스 이용약관, 서비스 이용약관. 각 화면 아래에 사업자 정보. 이용약관 제11조에 개인 크레딧 가격(1회 1,500크레딧 US$9.99)을 적어요 |
 
 ### 딥링크
 
