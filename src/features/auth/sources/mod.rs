@@ -123,6 +123,10 @@ fn or_failed<T>(result: Result<T, ApiFailure>) -> Result<T, DataError> {
     result.map_err(|f| failed(&f.message))
 }
 
+fn push_failed(failure: &ApiFailure) -> DataError {
+    DataError::Failed(FailureCode::Error, failure.log_reason(), "DomainError".into())
+}
+
 pub fn shape(reply: Reply) -> Result<Value, DataError> {
     match reply {
         Reply::Access(access) => match access {
@@ -133,7 +137,9 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
         Reply::Phone(phone) => Ok(phone_shape(phone)),
         Reply::Agreed { ok, message } => Ok(shapes::AgreeReply { ok, message }.to_value()),
         Reply::SignedOut => Ok(done()),
-        Reply::Registered(token) => or_failed(token).map(|token| shapes::PushRegistered { token }.to_value()),
+        Reply::Registered(token) => token
+            .map(|token| shapes::PushRegistered { token }.to_value())
+            .map_err(|failure| push_failed(&failure)),
         Reply::Released(_) | Reply::Granted(_) | Reply::Settled(_) => Ok(done()),
         Reply::Answer(answer) => or_failed(answer),
     }
