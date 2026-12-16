@@ -1,6 +1,6 @@
 # Push Bot 현재 상태
 
-- 기준: develop `b6f20c61ea4323809f4af80793076a3ecaf2a99d` · 2026-12-16
+- 기준: develop `431676d8c865840eb4c6d3acbc253f73101ce7c8` · 2026-12-16
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요
@@ -14,7 +14,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 탭 | 라우트 | 내용 |
 |---|---|---|
 | 채팅 | `/` | 채팅 홈, 회사 Bot, 새 Bot, 대화 |
-| Code | `/code` | Code 홈. FREE는 Pro 게이트, PRO/ULTRA는 세션 목록(없으면 빈 화면). 헤더 `연결`은 플러그인 모달, 탭 바 바로 위의 `새 세션`은 세션 화면(FREE는 플랜) |
+| Code | `/code` | Code 홈. FREE는 Pro 게이트, PRO/ULTRA는 세션 목록(없으면 빈 화면). 헤더 `연결`은 GitHub·플러그인 모달, 탭 바 바로 위의 `새 세션`은 세션 화면(FREE는 플랜) |
 | 보관함 | `/materials` | 링크·서류·북마크, Bot에 보내기 |
 | 마이 | `/my` | 계정, 사용량, 구독, 내 프로필, 알림, 테마, 약관, 초대, 탈퇴. 프로필 목록·공개·지원 내역은 내 프로필 화면. 기억 화면은 남아 있고 홈 진입은 없어요 |
 
@@ -57,8 +57,8 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 
 | 화면 | 라우트 | 상태 | 비고 |
 |---|---|---|---|
-| Code 홈 | `/code` | 완료 | PRO/ULTRA는 세션 목록을 불러오는 동안 진행 표시를 보여 줘요. 세션이 없으면 `아직 Code 세션이 없어요` 빈 상태에서 `새 세션`을 시작할 수 있어요. 모르는 세션 상태는 `대기` 대신 `알 수 없음`으로 보여 줘요. FREE는 Pro 게이트와 `/my/plan` 이동. 헤더 오른쪽 `연결`은 플러그인 모달. `새 세션`은 채팅 검색 막대와 같은 자리·높이(좌우 16, 높이 44, 탭 바 위 안전 영역 + 8)이고 FREE면 플랜으로, PRO/ULTRA면 세션 화면으로 가요 |
-| 플러그인 | `/code/plugins` | 완료 | `GET /api/v1/code/plugins`. 설치·켜기·끄기·제거는 각 `POST /api/v1/code/plugins/:id/{install,enable,disable,uninstall}` |
+| Code 홈 | `/code` | 완료 | PRO/ULTRA는 세션 목록을 불러오는 동안 진행 표시를 보여 줘요. 세션이 없으면 `아직 Code 세션이 없어요` 빈 상태에서 `새 세션`을 시작할 수 있어요. 모르는 세션 상태는 `대기` 대신 `알 수 없음`으로 보여 줘요. FREE는 Pro 게이트와 `/my/plan` 이동. 헤더 오른쪽 `연결`은 GitHub 연결과 플러그인 모달. `새 세션`은 채팅 검색 막대와 같은 자리·높이(좌우 16, 높이 44, 탭 바 위 안전 영역 + 8)이고 FREE면 플랜으로, PRO/ULTRA면 세션 화면으로 가요 |
+| 플러그인 | `/code/plugins` | 완료 | 위쪽 GitHub 섹션에서 `GET /api/v1/integrations/github`로 연결 상태를 읽어요. 미연결이면 `POST /integrations/github/install`, 설치는 됐지만 사용자 인증이 없으면 `POST /integrations/github/authorize`를 열고, 인증했으면 `GET /integrations/github/repos`로 저장소와 비공개 여부를 보여 줘요. `DELETE /integrations/github`로 연결을 해제해요. 아래 플러그인 목록은 `GET /api/v1/code/plugins`, 설치·켜기·끄기·제거는 각 `POST /api/v1/code/plugins/:id/{install,enable,disable,uninstall}` |
 | Code 세션 | `/code/:sessionId` | 완료 | 메시지 목록, 컴포저, 스트림, 끊기면 `stream/active`로 이어받기, 중지. `POST /api/v1/code/sessions`로 만들고 `POST .../messages/stream`으로 보내요. 스트림이 409(`NO_ACTIVE_STREAM`)로 끝나면 저장된 메시지·이벤트로 다시 그려요. 사용자 메시지와 Bot 답변, 실시간 토큰은 채팅과 같은 마크다운으로 그려요. 제목·목록·굵게·링크를 지원하고, 아래를 보고 있으면 새 출력을 따라 스크롤해요. 컴포저는 인풋이 항상 버튼 위 자기 줄에 있고, `@`는 워크스페이스 파일만 보여요. GitHub를 연결하지 않았거나 세션에 파일이 없으면 안내 문구를 보여 줘요. 모델 버튼은 플랜별 모델 시트를 열어요 |
 | 모델 선택 | `/code/:sessionId/model` | 진행 | fit-content 글래스 시트에서 플랜별 모델을 골라요. PRO는 DeepSeek·Haiku·Sonnet·Luna, ULTRA는 Opus·Terra까지 보여요. 기본은 PRO Sonnet, ULTRA Opus예요. 세션을 열면 응답의 `model`을 먼저 선택하고, 없으면 플랜 기본을 써요. 플랜이 막는 모델을 보내면 `지금 플랜에서는 쓸 수 없는 모델이에요.`를 보여 주고 플랜 기본으로 돌려요 |
 
@@ -82,7 +82,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 |---|---|---|---|
 | 마이 홈 | `/my` | 완료 | 계정 카드, 사용량, 구독관리(다른 행과 같은 굵기), 내 프로필, Bot 말투·권한·메모리, 알림·테마·언어, 고객 지원. 스크롤 끝의 여백이 탭 바보다 커서 `언어`가 탭 바 위로 올라와요. 이름 이니셜은 그래프엠 클러스터 단위로 뽑고, 빈 이름이나 ZWJ 이모지이면 사람 아이콘으로 대체해요 |
 | 내 프로필 | `/my/profile/home` | 완료 | 홈의 `내 프로필`에서 들어가요. 기본 프로필과 지원용 문서를 카드로 쌓아 보여 주고, 카드를 누르면 그 프로필이 열려요. 문서 카드의 부제는 그 문서의 `applicationId`로 찾은 지원의 회사·공고예요. 여러 곳이면 첫 대상과 `외 N곳`, 없으면 `지원한 곳이 없어요`. 프로필 공개, 지원 내역 |
-| 계정 | `/my/account` | 완료 | 이름·전화번호·생년월일·사용 국가, AI 모델 개선·혜택 알림, 로그아웃, 회원 탈퇴. 생년월일·국가는 로컬 표시 |
+| 계정 | `/my/account` | 완료 | 이름·전화번호·생년월일·사용 국가, GitHub 연결 상태와 연결 해제, AI 모델 개선·혜택 알림, 로그아웃, 회원 탈퇴. 생년월일·국가는 로컬 표시 |
 | 지원 내역 | `/my/applications` | 완료 | 예전 지원함 탭. 단계 배지, 당겨서 새로고침, 공용 빈 상태. 인라인 제목 `지원 내역`. 내 프로필에서 들어가요. 회사 이니셜은 그래프엠 클러스터 단위로 뽑고, 비었거나 ZWJ 이모지이면 회사 아이콘으로 대체해요 |
 | 프로필 보기 | `/my/profile/view` | 완료 | 내 프로필 목록의 그 프로필에서 들어가요 |
 | 프로필 수정 | `/my/profile/:section` | 완료 | |

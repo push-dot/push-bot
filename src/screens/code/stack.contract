@@ -7,6 +7,7 @@ fn codeDetent(route: string): string = route == "codeModel" ? "fit-content" : ""
 component CodeScreens
   props
     route: string
+    scope: string
     sessionId: string
     plan: string
     model: string
@@ -27,7 +28,7 @@ component CodeScreens
       if route == "session"
         CodeSession(sessionId=sessionId, swap=swap, openPlan=openPlanScreen, openModel=openModel, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel)
       else if route == "codePlugins"
-        CodePlugins()
+        CodePlugins(scope=scope)
       else if route == "codeModel"
         CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)
       else

@@ -41,6 +41,23 @@ fn session() -> Session {
 }
 
 pub fn response(method: &str, path: &str, query: &[(String, String)], now: f64) -> Response {
+    let path = path.trim_start_matches('/');
+    if method == "DELETE" && path == "integrations/github" {
+        return Response {
+            status: 204,
+            headers: vec![],
+            body: vec![],
+        };
+    }
+    if method == "GET" && path == "integrations/github/repos" && query.iter().any(|(k, v)| k == "connected" && v == "0") {
+        return Response {
+            status: 409,
+            headers: vec![],
+            body: json!({ "error": { "code": "GITHUB_NOT_CONNECTED", "message": "GitHub not connected" } })
+                .to_string()
+                .into_bytes(),
+        };
+    }
     if method == "GET" && path.starts_with("code/sessions/") && path.ends_with("/files") {
         let flag = query.iter().find(|(k, _)| k == "query").map(|(_, v)| v.as_str()).unwrap_or("");
         if flag == "__github_not_connected" {
@@ -117,6 +134,9 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
     let path = path.trim_start_matches('/');
     if let Some(rest) = path.strip_prefix("bots/") {
         return bot_route(method, rest, query, now);
+    }
+    if let Some(body) = github_integration(method, path, query, now) {
+        return body;
     }
     if let Some(body) = code_plugins(method, path) {
         return body;
@@ -222,6 +242,48 @@ fn plugin_view(id: &str, name: &str, description: &str, kind: &str, installed: b
         "config": {},
         "ready": installed && enabled
     })
+}
+
+fn github_integration(method: &str, path: &str, query: &[(String, String)], now: f64) -> Option<Value> {
+    if ![
+        "integrations/github",
+        "integrations/github/install",
+        "integrations/github/authorize",
+        "integrations/github/repos",
+    ]
+    .contains(&path)
+    {
+        return None;
+    }
+    let enabled = query.iter().find(|(k, _)| k == "enabled").is_none_or(|(_, v)| v != "0");
+    let connected = query.iter().any(|(k, v)| k == "connected" && v == "1");
+    let authorized = connected && query.iter().find(|(k, _)| k == "authorized").is_none_or(|(_, v)| v != "0");
+    match (method, path) {
+        ("GET", "integrations/github") => Some(json!({ "data": {
+            "enabled": enabled,
+            "connected": connected,
+            "installationId": if connected { json!(1) } else { Value::Null },
+            "accountLogin": if connected { json!("mock-user") } else { Value::Null },
+            "connectedAt": if connected { json!(iso_string(now)) } else { Value::Null },
+            "userAuthorized": authorized,
+            "userLogin": if authorized { json!("mock-user") } else { Value::Null },
+        } })),
+        ("POST", "integrations/github/install") => Some(json!({ "data": {
+            "installUrl": "https://github.com/apps/mock/installations/new?state=mock-state",
+            "state": "mock-state",
+            "expiresAt": iso_string(now + 10.0 * MINUTE),
+        } })),
+        ("POST", "integrations/github/authorize") => Some(json!({ "data": {
+            "authorizeUrl": "https://github.com/login/oauth/authorize?state=mock-auth-state",
+            "state": "mock-auth-state",
+            "expiresAt": iso_string(now + 10.0 * MINUTE),
+        } })),
+        ("GET", "integrations/github/repos") => Some(json!({ "data": [
+            { "fullName": "mock-user/push-bot", "private": false, "defaultBranch": "main" },
+            { "fullName": "mock-user/private-repo", "private": true, "defaultBranch": "develop" }
+        ] })),
+        _ => None,
+    }
 }
 
 fn code_plugins(method: &str, path: &str) -> Option<Value> {
@@ -863,6 +925,64 @@ mod tests {
         assert_eq!(data("POST", "code/plugins/pstack/install")["data"]["installed"], true);
         assert_eq!(data("POST", "code/plugins/push-app/disable")["data"]["enabled"], false);
         assert!(data("GET", "bots/toss")["data"]["posting"].is_object());
+    }
+
+    #[test]
+    fn github_integration_is_not_connected_by_default_and_can_be_connected_or_unconfigured() {
+        let status = data("GET", "integrations/github");
+        assert_eq!(status["data"]["enabled"], true);
+        assert_eq!(status["data"]["connected"], false);
+        assert!(status["data"]["installationId"].is_null());
+        let connected = data_with("GET", "integrations/github", &[("connected".into(), "1".into())]);
+        assert_eq!(connected["data"]["connected"], true);
+        assert_eq!(connected["data"]["accountLogin"], "mock-user");
+        assert_eq!(connected["data"]["userAuthorized"], true);
+        assert_eq!(connected["data"]["userLogin"], "mock-user");
+        let unauthorized = data_with(
+            "GET",
+            "integrations/github",
+            &[("connected".into(), "1".into()), ("authorized".into(), "0".into())],
+        );
+        assert_eq!(unauthorized["data"]["userAuthorized"], false);
+        assert!(unauthorized["data"]["userLogin"].is_null());
+        let disabled = data_with("GET", "integrations/github", &[("enabled".into(), "0".into())]);
+        assert_eq!(disabled["data"]["enabled"], false);
+    }
+
+    #[test]
+    fn github_install_returns_the_url_and_state() {
+        let install = data("POST", "integrations/github/install");
+        assert_eq!(install["data"]["state"], "mock-state");
+        assert!(install["data"]["installUrl"].as_str().is_some_and(|url| url.contains("state=mock-state")));
+    }
+
+    #[test]
+    fn github_authorize_returns_the_url_and_state() {
+        let authorize = data("POST", "integrations/github/authorize");
+        assert_eq!(authorize["data"]["state"], "mock-auth-state");
+        assert!(authorize["data"]["authorizeUrl"]
+            .as_str()
+            .is_some_and(|url| url.contains("state=mock-auth-state")));
+    }
+
+    #[test]
+    fn github_repos_list_visibility_and_default_branch_and_can_be_not_connected() {
+        let repos = data("GET", "integrations/github/repos");
+        let items = repos["data"].as_array().expect("repos");
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0]["fullName"], "mock-user/push-bot");
+        assert_eq!(items[1]["private"], true);
+        let response = response("GET", "integrations/github/repos", &[("connected".into(), "0".into())], NOW);
+        assert_eq!(response.status, 409);
+        let body: Value = serde_json::from_slice(&response.body).expect("mock json");
+        assert_eq!(body["error"]["code"], "GITHUB_NOT_CONNECTED");
+    }
+
+    #[test]
+    fn github_disconnect_is_no_content() {
+        let response = response("DELETE", "integrations/github", &[], NOW);
+        assert_eq!(response.status, 204);
+        assert!(response.body.is_empty());
     }
 
     #[test]
