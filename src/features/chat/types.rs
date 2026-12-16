@@ -79,9 +79,7 @@ pub struct VaultCard {
     pub mode: String,
     pub identity: bool,
     pub status: String,
-    pub google_email: String,
     pub secret_ref: String,
-    pub choice: String,
 }
 
 pub fn vault_id(request_id: &str) -> String {
@@ -379,7 +377,6 @@ pub enum ChatAction {
     VaultStatus {
         request_id: String,
         status: String,
-        choice: String,
     },
     Reopen {
         surface_id: String,

@@ -7,6 +7,7 @@ pub enum Destination {
     Invite { code: String },
     Legal,
     Posting { id: String },
+    Session { session_id: String },
     None,
 }
 
@@ -36,6 +37,7 @@ pub fn target_destination(kind: &str, id: &str) -> Destination {
             bot_id: id.into(),
             search: String::new(),
         },
+        "code_session" if !id.is_empty() => Destination::Session { session_id: id.into() },
         "conversation" => Destination::Home,
         "posting" if !id.is_empty() => Destination::Posting { id: id.into() },
         "notice" => Destination::Legal,
@@ -97,6 +99,7 @@ pub fn path_of(dest: &Destination) -> String {
         Destination::Home => BOT_HOME_PATH.into(),
         Destination::Invite { code } => format!("/invite/{code}"),
         Destination::Legal => LEGAL_PATH.into(),
+        Destination::Session { session_id } => format!("/code/{session_id}"),
         _ => String::new(),
     }
 }
@@ -175,6 +178,10 @@ mod tests {
         let open = |link: &str| link_path(&link_destination(link).unwrap(), link);
         assert_eq!(open("/notification/bot/b1"), "/bots/b1");
         assert_eq!(open("pushbot://notification/bot/b1"), "/bots/b1");
+        assert_eq!(open("/notification/code_session/s1"), "/code/s1");
+        assert_eq!(open("pushbot://notification/code_session/s1"), "/code/s1");
+        assert_eq!(open("/notification/code_session/a%20b"), "/code/a b");
+        assert_eq!(open("/notification/code_session/"), "/");
         assert_eq!(open("/notification/conversation/c1"), "/");
         assert_eq!(open("/notification/posting/p1"), "/");
         assert_eq!(open("/notification/notice/terms-1.1"), "/my/terms/termsOfService");

@@ -437,6 +437,7 @@ test "a session with a null model uses the plan default"
 
 test "the selected model id goes on the create request"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source pushPermissionState with {"available": true, "state": "prompt"}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running", "model": "anthropic/claude-haiku-5-5"}}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
     event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
@@ -451,6 +452,7 @@ test "the selected model id goes on the create request"
   clock data
   expect sent codeSend.2 == "anthropic/claude-haiku-5-5"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST body.model == "anthropic/claude-haiku-5-5"
+  expect sent subscribePush times == 1
 
 test "the selected model id goes on a message request"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

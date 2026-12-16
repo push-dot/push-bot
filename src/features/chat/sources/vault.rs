@@ -7,9 +7,8 @@ use crate::app::App;
 use crate::features::chat::{vault_card, ChatAction, ChatItem, VaultCard};
 use crate::features::vault::{consent_title, site_line};
 use crate::features::vault::{
-    get_pending_requests, is_refused_label, post_login_method, post_secret, post_secret_cancel, post_secret_use, ERROR_EXPIRED, FAILED_CHOOSE, FAILED_EXPIRED,
-    FAILED_SUBMIT, FAILED_USE, KIND_LOGIN, KIND_OTP, METHOD_GOOGLE, METHOD_PASSWORD, NOTE_REFUSED_BODY, STATUS_APPROVED, STATUS_CANCELED, STATUS_DENIED,
-    STATUS_DONE, STATUS_EXPIRED, STATUS_PENDING,
+    get_pending_requests, is_refused_label, post_secret, post_secret_cancel, post_secret_use, ERROR_EXPIRED, FAILED_EXPIRED, FAILED_SUBMIT, FAILED_USE,
+    KIND_LOGIN, KIND_OTP, NOTE_REFUSED_BODY, STATUS_APPROVED, STATUS_CANCELED, STATUS_DENIED, STATUS_DONE, STATUS_EXPIRED, STATUS_PENDING,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -29,11 +28,10 @@ fn card_of(app: &mut App, bot: &str, request_id: &str) -> Option<VaultCard> {
     })
 }
 
-fn set_status(app: &mut App, bot: &str, request_id: &str, status: &str, choice: &str) {
+fn set_status(app: &mut App, bot: &str, request_id: &str, status: &str) {
     app.chat().sessions.of(bot).dispatch(&ChatAction::VaultStatus {
         request_id: request_id.into(),
         status: status.into(),
-        choice: choice.into(),
     });
 }
 
@@ -123,13 +121,13 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                 };
                 match &got[0] {
                     Ok(_) => {
-                        set_status(app, &bot, &request_id, STATUS_DONE, "");
+                        set_status(app, &bot, &request_id, STATUS_DONE);
                         done(true, "", false)
                     }
                     Err(f) if f.code == REFUSED_CODE => done(false, NOTE_REFUSED_BODY, true),
                     Err(f) => {
                         if expired(f) {
-                            set_status(app, &bot, &request_id, STATUS_EXPIRED, "");
+                            set_status(app, &bot, &request_id, STATUS_EXPIRED);
                         }
                         done(false, &failed_text(f, FAILED_SUBMIT), false)
                     }
@@ -139,47 +137,29 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
         "chatVaultCancel" => run(Steps::new(vec![post_secret_cancel(&request_id)], move |app, _, _, got| {
             Ok(match &got[0] {
                 Ok(_) => {
-                    set_status(app, &bot, &request_id, STATUS_CANCELED, "");
+                    set_status(app, &bot, &request_id, STATUS_CANCELED);
                     reply(true, "")
                 }
                 Err(f) => {
                     if expired(f) {
-                        set_status(app, &bot, &request_id, STATUS_EXPIRED, "");
+                        set_status(app, &bot, &request_id, STATUS_EXPIRED);
                     }
                     reply(false, &failed_text(f, FAILED_USE))
                 }
             }
             .to_value())
         })),
-        "chatVaultMethod" => {
-            let method = if text(args, 2) == METHOD_GOOGLE { METHOD_GOOGLE } else { METHOD_PASSWORD };
-            run(Steps::new(vec![post_login_method(&request_id, method)], move |app, _, _, got| {
-                Ok(match &got[0] {
-                    Ok(_) => {
-                        set_status(app, &bot, &request_id, STATUS_DONE, method);
-                        reply(true, "")
-                    }
-                    Err(f) => {
-                        if expired(f) {
-                            set_status(app, &bot, &request_id, STATUS_EXPIRED, "");
-                        }
-                        reply(false, &failed_text(f, FAILED_CHOOSE))
-                    }
-                }
-                .to_value())
-            }))
-        }
         "chatVaultUse" => {
             let approved = args.get(2).and_then(Value::as_bool).unwrap_or_default();
             run(Steps::new(vec![post_secret_use(&request_id, approved)], move |app, _, _, got| {
                 Ok(match &got[0] {
                     Ok(_) => {
-                        set_status(app, &bot, &request_id, if approved { STATUS_APPROVED } else { STATUS_DENIED }, "");
+                        set_status(app, &bot, &request_id, if approved { STATUS_APPROVED } else { STATUS_DENIED });
                         reply(true, "")
                     }
                     Err(f) => {
                         if expired(f) {
-                            set_status(app, &bot, &request_id, STATUS_EXPIRED, "");
+                            set_status(app, &bot, &request_id, STATUS_EXPIRED);
                         }
                         reply(false, &failed_text(f, FAILED_USE))
                     }

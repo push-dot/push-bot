@@ -1,9 +1,8 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-answer source vaultList with {"loaded": true, "failed": false, "secrets": [{"secretRef": "s1", "label": "사람인 로그인", "note": "사람인 · saramin.co.kr · 아직 쓰지 않았어요", "deleteTitle": "사람인 로그인을 지울까요?"}], "sites": [{"domain": "saramin.co.kr", "name": "사람인", "method": "password", "methodLabel": "아이디·비밀번호로 로그인", "changeTo": "google", "canChange": false, "changeBody": "다음 로그인부터 Google 계정으로 해요.", "disconnectTitle": "사람인 연결을 끊을까요?", "note": "아직 로그인하지 않았어요"}, {"domain": "wanted.co.kr", "name": "원티드", "method": "google", "methodLabel": "Google 계정으로 로그인", "changeTo": "password", "canChange": true, "changeBody": "다음 로그인부터 아이디·비밀번호로 해요.", "disconnectTitle": "원티드 연결을 끊을까요?", "note": "2일 전 로그인"}]}
+answer source vaultList with {"loaded": true, "failed": false, "secrets": [{"secretRef": "s1", "label": "사람인 로그인", "note": "사람인 · saramin.co.kr · 아직 쓰지 않았어요", "deleteTitle": "사람인 로그인을 지울까요?"}], "sites": [{"domain": "saramin.co.kr", "name": "사람인", "disconnectTitle": "사람인 연결을 끊을까요?", "note": "아직 로그인하지 않았어요"}, {"domain": "wanted.co.kr", "name": "원티드", "disconnectTitle": "원티드 연결을 끊을까요?", "note": "2일 전 로그인"}]}
 answer source vaultDelete with {"ok": true, "error": ""}
 answer source vaultDisconnect with {"ok": true, "error": ""}
-answer source vaultSetMethod with {"ok": true, "error": ""}
 
 test "the 로그인 정보 screen lists saved secrets and connected sites without any value"
   at "/my/vault"
@@ -13,7 +12,6 @@ test "the 로그인 정보 screen lists saved secrets and connected sites withou
   expect text "vault-secret-label-0" == "사람인 로그인"
   expect text "vault-secret-note-0" == "사람인 · saramin.co.kr · 아직 쓰지 않았어요"
   expect text "vault-site-name-0" == "사람인"
-  expect text "vault-site-method-0" == "아이디·비밀번호로 로그인"
   expect text "vault-site-note-1" == "2일 전 로그인"
 
 test "deleting a saved secret asks first and sends nothing when closed"
@@ -39,13 +37,3 @@ test "disconnecting a site asks first and then sends the domain"
   clock data
   expect sent vaultDisconnect times == 1
 
-test "a site can switch its login method, and the Google choice is hidden without a connected account"
-  at "/my/vault"
-  clock data
-  expect tree missing "vault-site-change-0"
-  expect tree has "vault-site-change-1"
-  tap "vault-site-change-1"
-  clock settle
-  tap "vault-method-confirm"
-  clock data
-  expect sent vaultSetMethod times == 1

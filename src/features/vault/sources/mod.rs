@@ -1,9 +1,6 @@
 use exact_runner::{DataError, Store, Value};
 
-use super::{
-    delete_secret, delete_site, get_secrets, get_sites, method_change_body, method_label, other_method, patch_site, rows, site_line, FAILED_DELETE,
-    FAILED_DISCONNECT, FAILED_LOAD, FAILED_METHOD, METHOD_GOOGLE,
-};
+use super::{delete_secret, delete_site, get_secrets, get_sites, rows, site_line, FAILED_DELETE, FAILED_DISCONNECT, FAILED_LOAD};
 use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
 use crate::app::steps::{Fetch, Steps};
@@ -11,11 +8,11 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::my::ago_text;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::read::{flag, list, opt_text, text};
+use crate::shared::api::contract::read::{list, opt_text, text};
 use crate::shared::api::errors::ApiFailure;
 use serde_json::Value as Json;
 
-pub const SOURCES: [&str; 4] = ["vaultList", "vaultDelete", "vaultSetMethod", "vaultDisconnect"];
+pub const SOURCES: [&str; 3] = ["vaultList", "vaultDelete", "vaultDisconnect"];
 
 fn arg(args: &[Value], at: usize) -> String {
     args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
@@ -36,7 +33,6 @@ fn write(fetch: Fetch, failed: &'static str) -> Steps {
 }
 
 pub fn list_value(secrets: Option<Json>, sites: Option<Json>, now: f64, zone: crate::shared::utils::time::Zone) -> shapes::VaultList {
-    let google = sites.as_ref().is_some_and(|s| flag(s, "googleConnected"));
     let used = |at: Option<String>, none: &str, suffix: &str| at.map_or_else(|| none.to_string(), |iso| format!("{} {suffix}", ago_text(&iso, now, zone)));
     shapes::VaultList {
         loaded: true,
@@ -53,19 +49,12 @@ pub fn list_value(secrets: Option<Json>, sites: Option<Json>, now: f64, zone: cr
             })
         }),
         sites: list(rows(sites.as_ref()), |m| {
-            let method = text(m, "method");
-            let to = other_method(&method);
             let (name, domain) = (text(m, "name"), text(m, "domain"));
             Some(shapes::VaultSite {
                 disconnect_title: super::disconnect_title(&name, &domain),
                 domain,
                 name,
-                method_label: method_label(&method).into(),
-                change_to: to.into(),
-                can_change: to != METHOD_GOOGLE || google,
-                change_body: method_change_body(to),
                 note: used(opt_text(m, "lastLoginAt"), "아직 로그인하지 않았어요", "로그인"),
-                method,
             })
         }),
     }
@@ -81,7 +70,6 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             .parallel(),
         ),
         "vaultDelete" => flow(write(delete_secret(&arg(args, 0)), FAILED_DELETE)),
-        "vaultSetMethod" => flow(write(patch_site(&arg(args, 0), &arg(args, 1)), FAILED_METHOD)),
         "vaultDisconnect" => flow(write(delete_site(&arg(args, 0)), FAILED_DISCONNECT)),
         _ => None,
     }

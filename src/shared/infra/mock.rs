@@ -1466,16 +1466,6 @@ fn pending_vault_requests() -> Vec<Value> {
         ),
         secure_input("mock-passport", "secret", "여권번호", Value::Null, "persistent", true, "pending"),
         vault_request(
-            "request_login_method",
-            "mock-method-google",
-            json!({ "site": vault_site("jobkorea.co.kr", "잡코리아"), "google": { "email": "push.user@gmail.com" }, "status": "pending" }),
-        ),
-        vault_request(
-            "request_login_method",
-            "mock-method-password",
-            json!({ "site": vault_site("jumpit.co.kr", "점핏"), "google": null, "status": "pending" }),
-        ),
-        vault_request(
             "request_secret_use",
             "mock-use",
             json!({ "secretRef": "mock-secret-1", "site": vault_site("saramin.co.kr", "사람인"), "label": "사람인 로그인", "status": "pending" }),

@@ -9,14 +9,10 @@ use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, Vie
 use crate::features::chat::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use crate::features::chat::types::{Attachment, Awaiting, ChatItem, ChatState, Link, Run, RunNotice, ToolState, VaultCard};
 use crate::features::files::storage_quota_text;
-use crate::features::vault::{
-    google_option, is_refused_label, login_method_title, method_label, secret_use_title, site_line, FLOW_LOGIN_METHOD, FLOW_SECRET_USE, MODE_EPHEMERAL,
-    NOTE_EPHEMERAL, NOTE_PERSISTENT,
-};
+use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::text::{encode_uri_component, keep_hangul_words};
 
-const CHOSEN: &str = "선택했어요";
 pub const THINK: &str = "생각 중";
 pub const QUEUE: &str = "순서를 기다리는 중";
 pub const STOP_RESUMABLE: &str = "작업을 중지했어요. 어떻게 할지 알려 주세요.";
@@ -117,7 +113,6 @@ pub struct VaultRow {
     pub title: String,
     pub site: String,
     pub note: String,
-    pub google_option: String,
     pub refused: bool,
     pub identity: bool,
 }
@@ -134,20 +129,6 @@ fn vault_row(card: &VaultCard) -> VaultRow {
         ..VaultRow::default()
     };
     match card.flow.as_str() {
-        FLOW_LOGIN_METHOD => VaultRow {
-            title: login_method_title(&card.site_name, &card.site_domain),
-            note: if card.choice.is_empty() {
-                CHOSEN.into()
-            } else {
-                method_label(&card.choice).into()
-            },
-            google_option: if card.google_email.is_empty() {
-                String::new()
-            } else {
-                google_option(&card.google_email)
-            },
-            ..base
-        },
         FLOW_SECRET_USE => VaultRow {
             title: secret_use_title(&card.site_name, &card.site_domain),
             note: card.label.clone(),

@@ -30,16 +30,8 @@ pub fn delete_secret(secret_ref: &str) -> Fetch {
     Fetch::new(Method::Delete, format!("vault/secrets/{}", encode_uri_component(secret_ref)))
 }
 
-pub fn post_login_method(request_id: &str, method: &str) -> Fetch {
-    Fetch::new(Method::Post, "vault/login-method").body(json!({ "requestId": request_id, "method": method }))
-}
-
 pub fn get_sites() -> Fetch {
     Fetch::new(Method::Get, "vault/sites")
-}
-
-pub fn patch_site(domain: &str, method: &str) -> Fetch {
-    Fetch::new(Method::Patch, format!("vault/sites/{}", encode_uri_component(domain))).body(json!({ "method": method }))
 }
 
 pub fn delete_site(domain: &str) -> Fetch {

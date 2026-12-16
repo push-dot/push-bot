@@ -33,7 +33,6 @@ shape VaultRow
   title: string
   site: string
   note: string
-  googleOption: string
   refused: bool
   identity: bool
 

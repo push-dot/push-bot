@@ -20,7 +20,7 @@ shape VaultSubmit
   error: string
   refused: bool
 
-fn vaultClosed(status: string, flow: string): string = status == "done" ? (flow == "secretUse" ? "" : "저장했어요") : status == "approved" ? "승인했어요" : status == "denied" ? "거절했어요" : status == "canceled" ? (flow == "loginMethod" ? "선택하지 않았어요" : "입력하지 않았어요") : status == "expired" ? "시간이 지났어요. 다시 요청해 주세요" : ""
+fn vaultClosed(status: string): string = status == "done" ? "저장했어요" : status == "approved" ? "승인했어요" : status == "denied" ? "거절했어요" : status == "canceled" ? "입력하지 않았어요" : status == "expired" ? "시간이 지났어요. 다시 요청해 주세요" : ""
 
 component VaultPill
   props
@@ -39,7 +39,6 @@ component VaultCard
     busy: bool
     openInput: action
     cancel: action
-    pickMethod: action
     approve: action
     deny: action
   view
@@ -54,28 +53,21 @@ component VaultCard
             text keepWords(r.vault.title) class=b2 font-weight=700 color="push.t1" testId=`vault-title-${r.vault.requestId}`
             if r.vault.site != "" and r.vault.flow == "secureInput"
               text r.vault.site class=c1 color="push.t3" testId=`vault-site-${r.vault.requestId}`
-            if r.vault.note != "" and (r.vault.status == "pending" or r.vault.flow != "loginMethod")
+            if r.vault.note != ""
               text r.vault.note class=c1 color="push.t3" testId=`vault-note-${r.vault.requestId}`
           if r.vault.status == "pending"
             if r.vault.flow == "secureInput"
               column display="flex" flex-direction="column" gap=8
                 VaultPill(label="입력하기", primary=true, disabled=busy, press=openInput(r.vault.requestId), testId=`vault-open-${r.vault.requestId}`)
                 VaultPill(label="나중에 할게요", primary=false, disabled=busy, press=cancel(r.vault.requestId), testId=`vault-cancel-${r.vault.requestId}`)
-            else if r.vault.flow == "loginMethod"
-              column display="flex" flex-direction="column" gap=8
-                if r.vault.googleOption != ""
-                  VaultPill(label=r.vault.googleOption, primary=true, disabled=busy, press=pickMethod(r.vault.requestId, "google"), testId=`vault-google-${r.vault.requestId}`)
-                VaultPill(label="아이디·비밀번호 입력하기", primary=(r.vault.googleOption == ""), disabled=busy, press=pickMethod(r.vault.requestId, "password"), testId=`vault-password-${r.vault.requestId}`)
             else
               row display="flex" gap=8
                 column flex=1
                   VaultPill(label="승인", primary=true, disabled=busy, press=approve(r.vault.requestId), testId=`vault-approve-${r.vault.requestId}`)
                 column flex=1
                   VaultPill(label="거절", primary=false, disabled=busy, press=deny(r.vault.requestId), testId=`vault-deny-${r.vault.requestId}`)
-          else if r.vault.flow == "loginMethod" and r.vault.status == "done"
-            text r.vault.note class=c1 color="push.t3" testId=`vault-state-${r.vault.requestId}`
-          else if vaultClosed(r.vault.status, r.vault.flow) != ""
-            text vaultClosed(r.vault.status, r.vault.flow) class=c1 color="push.t3" testId=`vault-state-${r.vault.requestId}`
+          else if vaultClosed(r.vault.status) != ""
+            text vaultClosed(r.vault.status) class=c1 color="push.t3" testId=`vault-state-${r.vault.requestId}`
 
 component SecureField
   props

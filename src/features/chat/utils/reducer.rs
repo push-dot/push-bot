@@ -495,14 +495,13 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             items: cards.iter().fold(s.items.clone(), |items, card| upsert_vault(&items, card)),
             ..s.clone()
         },
-        ChatAction::VaultStatus { request_id, status, choice } => ChatState {
+        ChatAction::VaultStatus { request_id, status } => ChatState {
             items: s
                 .items
                 .iter()
                 .map(|item| match item {
                     ChatItem::Vault(card) if card.request_id == *request_id => ChatItem::Vault(VaultCard {
                         status: status.clone(),
-                        choice: choice.clone(),
                         ..card.clone()
                     }),
                     other => other.clone(),

@@ -14,10 +14,6 @@ fn the_my_list_reads_secrets_and_sites_without_a_value() {
     assert!(list.loaded && !list.failed);
     assert_eq!(list.secrets[0].note, "사람인 · saramin.co.kr · 아직 쓰지 않았어요");
     assert_eq!(list.secrets[0].delete_title, "사람인 로그인을 지울까요?");
-    assert_eq!(list.sites[0].method_label, "아이디·비밀번호로 로그인");
-    assert!(!list.sites[0].can_change, "google is not connected");
-    assert!(list.sites[1].can_change, "a google site can change to a password");
-    assert_eq!(list.sites[1].change_body, "다음 로그인부터 아이디·비밀번호로 해요.");
     assert_eq!(list.sites[0].disconnect_title, "사람인 연결을 끊을까요?");
 }
 

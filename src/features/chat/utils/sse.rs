@@ -2,9 +2,9 @@ use serde_json::{Map, Value as Json};
 
 use crate::features::chat::constants::STREAM_PARSE;
 use crate::features::chat::types::{date_ms, vault_id, Attachment, Awaiting, Frame, ServerError, StatusPhase, StreamEvent, ToolFrame, ToolState, VaultCard};
-use crate::features::vault::{FLOW_LOGIN_METHOD, FLOW_SECRET_USE, FLOW_SECURE_INPUT};
+use crate::features::vault::{FLOW_SECRET_USE, FLOW_SECURE_INPUT};
 
-const EVENT_TYPES: [&str; 15] = [
+const EVENT_TYPES: [&str; 14] = [
     "token",
     "status",
     "tool",
@@ -14,7 +14,6 @@ const EVENT_TYPES: [&str; 15] = [
     "codeSession",
     "notice",
     "request_secure_input",
-    "request_login_method",
     "request_secret_use",
     "secret_in_chat",
     "cancelled",
@@ -60,10 +59,6 @@ fn fields(kind: &str) -> &'static [(&'static str, Field)] {
             ("requestId", Field::Text),
             ("kind", Field::OneOf(&["login", "otp", "secret"])),
             ("label", Field::Text),
-            ("status", Field::OneOf(&["pending", "done", "canceled", "expired"])),
-        ],
-        "request_login_method" => &[
-            ("requestId", Field::Text),
             ("status", Field::OneOf(&["pending", "done", "canceled", "expired"])),
         ],
         "request_secret_use" => &[
@@ -230,7 +225,7 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
             }
         }
         "notice" => Frame::Notice { text: text(v, "text") },
-        "request_secure_input" | "request_login_method" | "request_secret_use" => Frame::Vault(vault_card(v, kind)),
+        "request_secure_input" | "request_secret_use" => Frame::Vault(vault_card(v, kind)),
         "secret_in_chat" => Frame::SecretInChat {
             message_id: text(v, "messageId"),
         },
@@ -252,9 +247,7 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
 pub fn vault_card(v: &Map<String, Json>, kind: &str) -> VaultCard {
     let site = v.get("site").and_then(Json::as_object);
     let site_text = |key: &str| site.map(|s| text(s, key)).unwrap_or_default();
-    let google = v.get("google").and_then(Json::as_object);
     let flow = match kind {
-        "request_login_method" => FLOW_LOGIN_METHOD,
         "request_secret_use" => FLOW_SECRET_USE,
         _ => FLOW_SECURE_INPUT,
     };
@@ -270,9 +263,7 @@ pub fn vault_card(v: &Map<String, Json>, kind: &str) -> VaultCard {
         mode: text(v, "mode"),
         identity: v.get("identity") == Some(&Json::Bool(true)),
         status: text(v, "status"),
-        google_email: google.map(|g| text(g, "email")).unwrap_or_default(),
         secret_ref: text(v, "secretRef"),
-        choice: String::new(),
     }
 }
 
@@ -551,16 +542,10 @@ mod tests {
             ),
             ("r1", "secureInput", "otp", "a.kr", true)
         );
-        let method = parse(&with_stamp(2.0, json!({ "type": "request_login_method", "requestId": "m1", "site": { "domain": "a.kr", "name": "A" }, "google": { "email": "x@gmail.com" }, "status": "expired" }))).unwrap();
-        let Frame::Vault(card) = method.frame else { panic!("a vault card") };
-        assert_eq!(
-            (card.flow.as_str(), card.google_email.as_str(), card.status.as_str()),
-            ("loginMethod", "x@gmail.com", "expired")
-        );
-        let used = parse(&with_stamp(3.0, json!({ "type": "request_secret_use", "requestId": "u1", "secretRef": "s1", "site": { "domain": "a.kr", "name": "A" }, "label": "로그인", "status": "approved", "expiresAt": "2026-11-25T21:10:00Z" }))).unwrap();
+        let used = parse(&with_stamp(2.0, json!({ "type": "request_secret_use", "requestId": "u1", "secretRef": "s1", "site": { "domain": "a.kr", "name": "A" }, "label": "로그인", "status": "approved", "expiresAt": "2026-11-25T21:10:00Z" }))).unwrap();
         let Frame::Vault(card) = used.frame else { panic!("a vault card") };
         assert_eq!((card.flow.as_str(), card.secret_ref.as_str()), ("secretUse", "s1"));
-        let chat = parse(&with_stamp(4.0, json!({ "type": "secret_in_chat", "messageId": "m1" }))).unwrap();
+        let chat = parse(&with_stamp(3.0, json!({ "type": "secret_in_chat", "messageId": "m1" }))).unwrap();
         assert_eq!(chat.frame, Frame::SecretInChat { message_id: "m1".into() });
     }
 

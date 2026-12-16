@@ -170,30 +170,24 @@ fn a_card_for_a_resident_number_or_a_card_number_sends_nothing() {
 }
 
 #[test]
-fn cancel_login_method_and_secret_use_answer_the_server_and_set_the_status() {
+fn cancel_and_secret_use_answer_the_server_and_set_the_status() {
     let mut w = world(|_, _| reply(200, json!({ "data": {} })));
     seed(
         &mut w,
         vec![
             card("c1", "secureInput", "login", "로그인"),
-            card("m1", "loginMethod", "", ""),
             card("u1", "secretUse", "", "사람인 로그인"),
             card("u2", "secretUse", "", "사람인 로그인"),
         ],
     );
     assert!(ask::<shapes::VaultReply>(&mut w, "chatVaultCancel", &[s("b1"), s("c1")]).ok);
-    assert!(ask::<shapes::VaultReply>(&mut w, "chatVaultMethod", &[s("b1"), s("m1"), s("google")]).ok);
     assert!(ask::<shapes::VaultReply>(&mut w, "chatVaultUse", &[s("b1"), s("u1"), Value::Bool(true)]).ok);
     assert!(ask::<shapes::VaultReply>(&mut w, "chatVaultUse", &[s("b1"), s("u2"), Value::Bool(false)]).ok);
-    assert_eq!(
-        ["c1", "m1", "u1", "u2"].map(|id| status_of(&mut w, id)),
-        ["canceled", "done", "approved", "denied"]
-    );
+    assert_eq!(["c1", "u1", "u2"].map(|id| status_of(&mut w, id)), ["canceled", "approved", "denied"]);
     let bodies: Vec<_> = w.calls.iter().map(|c| (c.path.clone(), c.body.clone())).collect();
     assert_eq!(bodies[0], ("/vault/secrets/cancel".into(), json!({ "requestId": "c1" })));
-    assert_eq!(bodies[1], ("/vault/login-method".into(), json!({ "requestId": "m1", "method": "google" })));
-    assert_eq!(bodies[2], ("/vault/secret-use".into(), json!({ "requestId": "u1", "approved": true })));
-    assert_eq!(bodies[3].1, json!({ "requestId": "u2", "approved": false }));
+    assert_eq!(bodies[1], ("/vault/secret-use".into(), json!({ "requestId": "u1", "approved": true })));
+    assert_eq!(bodies[2].1, json!({ "requestId": "u2", "approved": false }));
 }
 
 #[test]
@@ -203,8 +197,7 @@ fn open_requests_come_back_as_cards_after_a_reload() {
             reply(
                 200,
                 json!({ "data": { "items": [
-                    { "type": "request_secure_input", "requestId": "r9", "kind": "otp", "label": "인증 코드", "site": { "domain": "a.kr", "name": "A" }, "mode": "ephemeral", "identity": false, "status": "pending" },
-                    { "type": "request_login_method", "requestId": "m9", "site": { "domain": "a.kr", "name": "A" }, "google": { "email": "x@gmail.com" }, "status": "pending" }
+                    { "type": "request_secure_input", "requestId": "r9", "kind": "otp", "label": "인증 코드", "site": { "domain": "a.kr", "name": "A" }, "mode": "ephemeral", "identity": false, "status": "pending" }
                 ] } }),
             )
         } else {
@@ -212,10 +205,7 @@ fn open_requests_come_back_as_cards_after_a_reload() {
         }
     });
     assert!(ask::<shapes::VaultReply>(&mut w, "chatVaultPending", &[s("b1"), s("e")]).ok);
-    assert_eq!((status_of(&mut w, "r9"), status_of(&mut w, "m9")), ("pending".into(), "pending".into()));
+    assert_eq!(status_of(&mut w, "r9"), "pending".to_string());
     assert_eq!(w.calls[0].path, "/vault/requests?status=pending");
-    let rows = w.app.chat().sessions.of("b1").view(0.0, "").rows;
-    let method = rows.iter().find(|r| r.vault.request_id == "m9").expect("a card");
-    assert_eq!(method.vault.google_option, "연결한 Google 계정(x@gmail.com)으로 로그인하기");
     assert!(!w.app.chat().sessions.of("b1").view(0.0, "").running);
 }

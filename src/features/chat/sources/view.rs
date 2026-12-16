@@ -104,7 +104,6 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
             title: r.vault.title,
             site: r.vault.site,
             note: r.vault.note,
-            google_option: r.vault.google_option,
             refused: r.vault.refused,
             identity: r.vault.identity,
         },

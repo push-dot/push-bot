@@ -117,28 +117,6 @@ test "the server refusing a value keeps the sheet open and clears the field"
   expect text "secure-error" == "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요."
   expect text "secure-value" == ""
 
-test "a login method card offers Google only when an account is connected"
-  at "/bots/b1"
-  clock data
-  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
-    event {"type": "request_login_method", "requestId": "m1", "site": {"domain": "wanted.co.kr", "name": "원티드"}, "google": {"email": "me@gmail.com"}, "status": "pending", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
-    event {"type": "request_login_method", "requestId": "m2", "site": {"domain": "saramin.co.kr", "name": "사람인"}, "google": null, "status": "pending", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
-    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-16T00:00:03Z", "turn": "j1"}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/login-method" method POST with 200 {"data": {}}
-  type "composer" "원티드에 지원해 줘"
-  tap "composer-send"
-  clock data
-  clock settle
-  expect text "vault-title-m1" == "원⁠티⁠드⁠에 어⁠떻⁠게 로⁠그⁠인⁠할⁠까⁠요⁠?"
-  expect text "vault-google-m1" == "연결한 Google 계정(me@gmail.com)으로 로그인하기"
-  expect tree has "vault-password-m1"
-  expect tree missing "vault-google-m2"
-  expect text "vault-password-m2" == "아이디·비밀번호 입력하기"
-  tap "vault-google-m1"
-  clock data
-  clock settle
-  expect text "vault-state-m1" == "Google 계정으로 로그인"
-
 test "a secret use card asks for the device check before it approves" on ios
   at "/bots/b1"
   clock data

@@ -508,7 +508,6 @@ fn an_answered_card_does_not_go_back_to_pending_when_a_reload_lists_it_open() {
             ChatAction::VaultStatus {
                 request_id: "r1".into(),
                 status: "done".into(),
-                choice: String::new(),
             },
             ChatAction::Vault(vec![card("pending")]),
         ],
