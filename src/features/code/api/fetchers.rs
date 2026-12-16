@@ -28,6 +28,14 @@ pub fn message_stream_path(id: &str) -> String {
     format!("{}/messages/stream", session_path(id))
 }
 
+pub fn files_path(id: &str) -> String {
+    format!("{}/files", session_path(id))
+}
+
+pub fn get_files(id: &str, query: &str) -> Fetch {
+    Fetch::new(Method::Get, files_path(id)).query("query", query)
+}
+
 pub fn active_stream_path(id: &str) -> String {
     format!("{}/stream/active", session_path(id))
 }

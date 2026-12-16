@@ -275,3 +275,173 @@ test "a long unbroken token stays inside its code bubble"
   clock data
   expect text "code-line-m1" == "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   expect text "code-line-m2" == "제⁠품⁠을⁠웹⁠플⁠랫⁠폼⁠으⁠로⁠출⁠시⁠할⁠때⁠aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+test "the Code composer stays above the buttons and gates models for PRO"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect tree has "composer"
+  expect text "composer-model" == "Sonnet"
+  expect layout "composer" bottom <= layout "composer-mention" top
+  expect layout "composer-model" right <= layout "composer-mention" left
+  expect layout "composer-mention" right <= layout "composer-send" left
+  tap "composer-model"
+  clock settle
+  expect tree has "model-sheet"
+  expect enabled "model-option-DeepSeek"
+  expect enabled "model-option-Haiku"
+  expect enabled "model-option-Sonnet"
+  expect enabled "model-option-Luna"
+  expect tree has "model-check-Sonnet"
+  expect tree missing "model-option-Opus"
+  expect tree missing "model-option-Terra"
+  tap "model-option-Haiku"
+  clock settle
+  expect text "composer-model" == "Haiku"
+
+test "ULTRA defaults to Opus and enables every ULTRA model"
+  answer source meBilling with {"plan": "ULTRA", "hasUsage": true, "percent": 0, "percentText": "0%", "amountText": "", "planLine": "ULTRA · 이번 달", "refill": "", "open": true, "bots": [], "credits": {"priceText": "", "priceUnavailable": false, "buyable": false, "terms": []}}
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  expect text "composer-model" == "Opus"
+  tap "composer-model"
+  clock settle
+  expect enabled "model-option-DeepSeek"
+  expect enabled "model-option-Haiku"
+  expect enabled "model-option-Sonnet"
+  expect enabled "model-option-Luna"
+  expect enabled "model-option-Opus"
+  expect enabled "model-option-Terra"
+  expect tree has "model-check-Opus"
+
+test "an opened session preselects its model"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "anthropic/claude-haiku-5-5", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect text "composer-model" == "Haiku"
+
+test "a session with a null model uses the plan default"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s2", "title": "옛 작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s2" method GET with 200 {"data": {"id": "s2", "title": "옛 작업", "status": "idle", "model": null, "messages": [], "events": []}}
+  at "/code/s2"
+  clock data
+  expect text "composer-model" == "Sonnet"
+
+test "the selected model id goes on the create request"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running", "model": "anthropic/claude-haiku-5-5"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  at "/code/new"
+  clock data
+  tap "composer-model"
+  clock settle
+  tap "model-option-Haiku"
+  clock settle
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.2 == "anthropic/claude-haiku-5-5"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST body.model == "anthropic/claude-haiku-5-5"
+
+test "the selected model id goes on a message request"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "anthropic/claude-haiku-5-5", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect text "composer-model" == "Haiku"
+  type "composer" "이어서"
+  tap "composer-send"
+  clock data
+  expect sent codeSend.2 == "anthropic/claude-haiku-5-5"
+
+test "a model the plan cannot use shows a short error and returns to the plan default"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "MODEL_NOT_ALLOWED", "message": "no", "details": {"requiredPlan": "ULTRA"}}}
+  at "/code/new"
+  clock data
+  tap "composer-model"
+  clock settle
+  tap "model-option-Haiku"
+  clock settle
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "지금 플랜에서는 쓸 수 없는 모델이에요."
+  expect text "composer-model" == "Sonnet"
+
+test "a session with a model the app no longer offers uses the plan default"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "옛 작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "옛 작업", "status": "idle", "model": "retired/model-1", "messages": [], "events": []}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect text "composer-model" == "Sonnet"
+
+test "a model validation error shows the same message and does not retry"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 400 {"error": {"code": "VALIDATION_ERROR", "message": "bad model"}}
+  at "/code/new"
+  clock data
+  tap "composer-model"
+  clock settle
+  tap "model-option-Haiku"
+  clock settle
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock +5000
+  expect text "code-session-error" == "지금 플랜에서는 쓸 수 없는 모델이에요."
+  expect text "composer-model" == "Sonnet"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
+
+test "the Code @ menu lists only workspace files"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 200 {"data": [{"path": "src/main.rs", "kind": "file"}, {"path": "src", "kind": "dir"}, {"path": "README.md", "kind": "file"}]}
+  at "/code/new"
+  clock data
+  tap "composer-mention"
+  clock data
+  expect text "composer" == "@"
+  expect tree has "code-mention-list"
+  expect tree has "code-file-src/main.rs"
+  expect tree has "code-file-README.md"
+  expect tree missing "code-file-src"
+  tap "code-file-src/main.rs"
+  clock data
+  expect text "composer" == "@src/main.rs "
+  expect tree missing "code-mention-list"
+
+test "the Code @ menu explains a missing GitHub connection"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 409 {"error": {"code": "GITHUB_NOT_CONNECTED", "message": "no"}}
+  at "/code/new"
+  clock data
+  tap "composer-mention"
+  clock data
+  expect tree has "code-mention-list"
+  expect text "code-mention-empty" == "GitHub를 연결하면 파일을 고를 수 있어요."
+  expect tree missing "code-mention-file-title"
+
+test "the Code @ menu says when the session has no files"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 200 {"data": []}
+  at "/code/new"
+  clock data
+  tap "composer-mention"
+  clock data
+  expect tree has "code-mention-list"
+  expect text "code-mention-empty" == "이 세션에 연결된 파일이 없어요."
+  expect tree missing "code-mention-file-title"

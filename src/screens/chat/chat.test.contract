@@ -1199,3 +1199,25 @@ test "failed and archived code session cards show their status on the card"
   clock data
   expect text "code-session-card-cs-fail-status" == "실패"
   expect text "code-session-card-cs-arch-status" == "보관됨"
+
+test "the composer moves back into the button zone when the draft shrinks or is sent"
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:00Z"}
+  at "/bots/b1"
+  clock data
+  type "composer" "짧아요"
+  clock data
+  expect layout "composer" left >= layout "composer-attach" right
+  type "composer" "이것은 버튼 존보다 훨씬 긴 메시지예요. 입력창이 자기 줄로 올라가는지 확인하려고 일부러 아주 길게 쓰고 있어요. 이 정도면 충분히 길겠죠?"
+  clock data
+  expect layout "composer" bottom <= layout "composer-attach" top
+  type "composer" "짧아요"
+  clock data
+  expect layout "composer" left >= layout "composer-attach" right
+  type "composer" "이것은 버튼 존보다 훨씬 긴 메시지예요. 입력창이 자기 줄로 올라가는지 확인하려고 일부러 아주 길게 쓰고 있어요. 이 정도면 충분히 길겠죠?"
+  clock data
+  expect layout "composer" bottom <= layout "composer-attach" top
+  tap "composer-send"
+  clock data
+  expect text "composer" == ""
+  expect layout "composer" left >= layout "composer-attach" right

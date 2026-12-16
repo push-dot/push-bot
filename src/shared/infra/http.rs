@@ -136,7 +136,7 @@ pub fn json_of(body: &[u8]) -> Option<Value> {
     serde_json::from_slice::<Value>(body).ok().filter(|v| !v.is_null())
 }
 
-fn checked(response: Response) -> Result<Response, ApiFailure> {
+pub(crate) fn checked(response: Response) -> Result<Response, ApiFailure> {
     if (200..300).contains(&response.status) {
         Ok(response)
     } else {

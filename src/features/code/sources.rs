@@ -7,14 +7,16 @@ use crate::app::runtime::Start;
 use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
-use crate::features::code::api::{get_plugins, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action};
-use crate::features::code::constants::{PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING};
+use crate::features::code::api::{
+    files as read_files, get_files, get_plugins, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
+};
+use crate::features::code::constants::{FILES_EMPTY, FILES_GITHUB_EMPTY, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 pub use session::Desk;
 use session::{list_view, Send, Stop, Thread};
 
-pub const SOURCES: [&str; 9] = [
+pub const SOURCES: [&str; 10] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -24,6 +26,7 @@ pub const SOURCES: [&str; 9] = [
     "codeThread",
     "codeSend",
     "codeStop",
+    "codeFiles",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -65,6 +68,46 @@ fn plugins_view(got: Fetched) -> Result<Value, ApiFailure> {
         Err(failure) => (Vec::new(), failure_text(&failure, PLUGINS_FAILED)),
     };
     Ok(shapes::CodePlugins { loaded: true, items, error }.to_value())
+}
+
+fn files_view(body: Fetched) -> Result<Value, ApiFailure> {
+    let (items, empty) = match body {
+        Ok(Some(body)) => {
+            let files = read_files(&body);
+            let empty = if files.iter().any(|f| f.kind == "file") {
+                String::new()
+            } else {
+                FILES_EMPTY.into()
+            };
+            (files, empty)
+        }
+        Ok(None) => (Vec::new(), FILES_EMPTY.into()),
+        Err(failure) if failure.code == "GITHUB_NOT_CONNECTED" => (Vec::new(), FILES_GITHUB_EMPTY.into()),
+        Err(_) => (Vec::new(), String::new()),
+    };
+    let items = items
+        .into_iter()
+        .filter(|f| f.kind == "file")
+        .map(|f| shapes::MentionItem {
+            id: f.path.clone(),
+            kind: "file".into(),
+            title: f.path,
+            sub: String::new(),
+            mark: String::new(),
+            color: String::new(),
+        })
+        .collect();
+    Ok(shapes::MentionView {
+        open: true,
+        empty,
+        groups: vec![shapes::MentionGroup { title: "File".into(), items }],
+        ..shapes::MentionView::default()
+    }
+    .to_value())
+}
+
+fn code_files(id: &str, query: &str) -> Steps {
+    Steps::new(vec![get_files(id, query)], |_, _, _, got| files_view(one(got)))
 }
 
 fn action_view(got: Fetched) -> Result<Value, ApiFailure> {
@@ -123,8 +166,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "codePluginUninstall" => flow(action(&id, "uninstall")),
         "codeSessions" => flow(sessions()),
         "codeThread" => owned(Thread::new(&id)),
-        "codeSend" => owned(Send::new(&id, &text_at(1))),
+        "codeSend" => owned(Send::new(&id, &text_at(1), &text_at(2))),
         "codeStop" => owned(Stop::new(&id)),
+        "codeFiles" => flow(code_files(&id, &text_at(1))),
         _ => None,
     }
 }

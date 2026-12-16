@@ -1,0 +1,42 @@
+use b1, c1 from "../../../theme/tokens.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+
+fn deepSeekId(): string = "deepseek/deepseek-v4.1-flash-1017"
+fn haikuId(): string = "anthropic/claude-haiku-5-5"
+fn sonnetId(): string = "anthropic/claude-sonnet-5-5"
+fn opusId(): string = "anthropic/claude-opus-5-5"
+fn lunaId(): string = "openai/gpt-6-luna"
+fn terraId(): string = "openai/gpt-6.1-terra"
+
+fn proModels(): string[] = ["DeepSeek", "Haiku", "Sonnet", "Luna"]
+fn ultraModels(): string[] = proModels().concat(["Opus", "Terra"])
+
+fn modelsFor(plan: string): string[] = plan == "ULTRA" ? ultraModels() : proModels()
+fn defaultModel(plan: string): string = plan == "ULTRA" ? "Opus" : "Sonnet"
+fn modelId(name: string): string = name == "DeepSeek" ? deepSeekId() : name == "Haiku" ? haikuId() : name == "Sonnet" ? sonnetId() : name == "Opus" ? opusId() : name == "Luna" ? lunaId() : name == "Terra" ? terraId() : ""
+fn allows(plan: string, name: string): bool = modelsFor(plan).includes(name)
+fn selectable(plan: string, name: string): bool = allows(plan, name)
+fn modelName(id: string): string = id == deepSeekId() ? "DeepSeek" : id == haikuId() ? "Haiku" : id == sonnetId() ? "Sonnet" : id == opusId() ? "Opus" : id == lunaId() ? "Luna" : id == terraId() ? "Terra" : ""
+fn currentModel(plan: string, picked: string, sessionModel: string): string = selectable(plan, picked) ? picked : (selectable(plan, modelName(sessionModel)) ? modelName(sessionModel) : defaultModel(plan))
+
+component CodeModelPicker
+  props
+    plan: string
+    picked: string
+    sessionModel: string
+    pick: action
+    back: action
+  derive current = currentModel(plan, picked, sessionModel)
+  action choose(name: string)
+    if selectable(plan, name)
+      pick(name)
+      back()
+  view
+    SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, closeId="code-model-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+      scroll max-height="60vh" min-height=0 testId="model-options"
+        column gap=4
+          for name in modelsFor(plan) key=name
+            button press=choose(name) appearance="none" testId=`model-option-${name}` display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(name == current ? "push.fill" : "transparent")
+              text name class=b1 font-weight=(name == current ? 700 : 400) color="push.t1" flex=1 text-align="left"
+              if name == current
+                image "symbol:checkmark" color="push.ac" font-size=16 aria-hidden=true testId=`model-check-${name}`

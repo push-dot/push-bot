@@ -41,6 +41,25 @@ fn session() -> Session {
 }
 
 pub fn response(method: &str, path: &str, query: &[(String, String)], now: f64) -> Response {
+    if method == "GET" && path.starts_with("code/sessions/") && path.ends_with("/files") {
+        let flag = query.iter().find(|(k, _)| k == "query").map(|(_, v)| v.as_str()).unwrap_or("");
+        if flag == "__github_not_connected" {
+            return Response {
+                status: 409,
+                headers: vec![],
+                body: json!({ "error": { "code": "GITHUB_NOT_CONNECTED", "message": "GitHub not connected" } })
+                    .to_string()
+                    .into_bytes(),
+            };
+        }
+        if flag == "__empty" {
+            return Response {
+                status: 200,
+                headers: vec![],
+                body: json!({ "data": [] }).to_string().into_bytes(),
+            };
+        }
+    }
     Response {
         status: 200,
         headers: vec![],
@@ -100,6 +119,9 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
         return bot_route(method, rest, query, now);
     }
     if let Some(body) = code_plugins(method, path) {
+        return body;
+    }
+    if let Some(body) = code_sessions(method, path, query) {
         return body;
     }
     if method == "GET" {
@@ -230,6 +252,43 @@ fn code_plugins(method: &str, path: &str) -> Option<Value> {
         _ => (id, "", "skill"),
     };
     Some(json!({ "data": plugin_view(id, name, description, kind, installed, enabled) }))
+}
+
+fn code_sessions(method: &str, path: &str, query: &[(String, String)]) -> Option<Value> {
+    if path == "code/sessions" {
+        return match method {
+            "GET" => Some(json!({ "data": [] })),
+            "POST" => Some(json!({ "data": { "id": "mock-code-1", "title": "Mock 세션", "status": "running", "model": null } })),
+            _ => None,
+        };
+    }
+    let rest = path.strip_prefix("code/sessions/")?;
+    let mut parts = rest.split('/');
+    let id = parts.next().unwrap_or("");
+    match (method, parts.next().unwrap_or("")) {
+        ("GET", "files") => Some(code_files(query)),
+        ("GET", "") => Some(json!({ "data": { "id": id, "title": "Mock 세션", "status": "idle", "model": null, "messages": [], "events": [] } })),
+        ("POST", "stream") => Some(json!({ "data": { "id": id, "status": "idle" } })),
+        _ => None,
+    }
+}
+
+fn code_files(query: &[(String, String)]) -> Value {
+    let q = query.iter().find(|(k, _)| k == "query").map(|(_, v)| v.as_str()).unwrap_or("");
+    let all = [
+        ("src/main.rs", "file"),
+        ("src/lib.rs", "file"),
+        ("src/app.rs", "file"),
+        ("README.md", "file"),
+        ("src", "dir"),
+        ("assets", "dir"),
+    ];
+    let items: Vec<Value> = all
+        .iter()
+        .filter(|(path, _)| q.is_empty() || path.contains(q))
+        .map(|(path, kind)| json!({ "path": path, "kind": kind }))
+        .collect();
+    json!({ "data": items })
 }
 
 fn admitted() -> Value {
@@ -804,6 +863,31 @@ mod tests {
         assert_eq!(data("POST", "code/plugins/pstack/install")["data"]["installed"], true);
         assert_eq!(data("POST", "code/plugins/push-app/disable")["data"]["enabled"], false);
         assert!(data("GET", "bots/toss")["data"]["posting"].is_object());
+    }
+
+    #[test]
+    fn code_sessions_accept_a_new_session_and_list_workspace_files() {
+        let session = data("POST", "code/sessions");
+        assert_eq!(session["data"]["id"], "mock-code-1");
+        let files = data_with("GET", "code/sessions/mock-code-1/files", &[("query".into(), "src".into())]);
+        let items = files["data"].as_array().expect("files");
+        assert!(items.iter().any(|f| f["path"] == "src/main.rs" && f["kind"] == "file"));
+        assert!(items.iter().all(|f| f["path"].as_str().is_some_and(|p| p.contains("src"))));
+    }
+
+    #[test]
+    fn code_files_can_show_github_not_connected_and_an_empty_repo() {
+        let empty = data_with("GET", "code/sessions/mock-code-1/files", &[("query".into(), "__empty".into())]);
+        assert_eq!(empty["data"].as_array().map(Vec::len), Some(0));
+        let response = response(
+            "GET",
+            "code/sessions/mock-code-1/files",
+            &[("query".into(), "__github_not_connected".into())],
+            NOW,
+        );
+        assert_eq!(response.status, 409);
+        let body: Value = serde_json::from_slice(&response.body).expect("mock json");
+        assert_eq!(body["error"]["code"], "GITHUB_NOT_CONNECTED");
     }
 
     #[test]

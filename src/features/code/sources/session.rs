@@ -10,7 +10,7 @@ use crate::features::code::api::{
     active_stream, events as read_events, get_one, message_stream, messages as read_messages, post_cancel, post_create, seq_text, session as read_session,
     sessions as read_sessions, EventWire, MessageWire, SessionWire,
 };
-use crate::features::code::constants::{RESUME_DELAYS_MS, SEND_FAILED, SESSIONS_FAILED, STREAM_LOST};
+use crate::features::code::constants::{MODEL_NOT_ALLOWED_MESSAGE, RESUME_DELAYS_MS, SEND_FAILED, SESSIONS_FAILED, STREAM_LOST};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 
@@ -42,6 +42,8 @@ struct View {
     link: String,
     delay_ms: f64,
     plan_gate: bool,
+    model_rejected: bool,
+    model: String,
 }
 
 impl View {
@@ -61,6 +63,8 @@ impl View {
             link: String::new(),
             delay_ms: 0.0,
             plan_gate: false,
+            model_rejected: false,
+            model: String::new(),
         }
     }
 
@@ -94,6 +98,8 @@ impl View {
             link: self.link.clone(),
             delay_ms: self.delay_ms,
             plan_gate: self.plan_gate,
+            model_rejected: self.model_rejected,
+            model: self.model.clone(),
         }
     }
 
@@ -106,6 +112,7 @@ impl View {
 struct Slot {
     view: View,
     pending: Option<String>,
+    pending_model: String,
     resume: bool,
     cancel: bool,
     terminal: bool,
@@ -117,6 +124,7 @@ impl Slot {
         Slot {
             view: View::fresh(route),
             pending: None,
+            pending_model: String::new(),
             resume: false,
             cancel: false,
             terminal: false,
@@ -177,6 +185,28 @@ fn title_of(text: &str) -> String {
         "Code".into()
     } else {
         title
+    }
+}
+
+fn with_model(mut body: Json, model: &str) -> Json {
+    if !model.is_empty() {
+        body["model"] = json!(model);
+    }
+    body
+}
+
+fn model_rejection(code: &str) -> bool {
+    code == "MODEL_NOT_ALLOWED" || code == "VALIDATION_ERROR"
+}
+
+fn model_rejected_outcome(outcome: &exact_runner::Outcome) -> bool {
+    match outcome {
+        exact_runner::Outcome::Response(response) if response.status == 403 || response.status == 400 => serde_json::from_slice::<Json>(&response.body)
+            .ok()
+            .and_then(|body| body.get("error")?.get("code")?.as_str().map(model_rejection))
+            .unwrap_or(false),
+        exact_runner::Outcome::Failed { message, .. } => message.contains("MODEL_NOT_ALLOWED") || message.contains("VALIDATION_ERROR"),
+        _ => false,
     }
 }
 
@@ -405,15 +435,17 @@ impl Thread {
         slot.cancel = false;
         slot.retries = 0;
         slot.view.error.clear();
+        slot.view.model_rejected = false;
         slot.view.running = true;
         slot.view.link.clear();
+        let model = slot.pending_model.clone();
         if slot.view.id.is_empty() {
-            let body = json!({ "title": title_of(&text), "text": text });
+            let body = with_model(json!({ "title": title_of(&text), "text": text }), &model);
             self.at = Step::Creating;
             return post_create(body);
         }
         let id = slot.view.id.clone();
-        let body = json!({ "text": text });
+        let body = with_model(json!({ "text": text }), &model);
         let _ = store;
         self.open_stream(message_stream(app, &id, &body, token))
     }
@@ -496,6 +528,7 @@ impl crate::app::flow::Flow for Thread {
                                 slot.view.title = session.title.clone();
                             }
                             slot.view.status = session.status.clone();
+                            slot.view.model = session.model.clone().unwrap_or_default();
                             slot.view.loaded = true;
                             (slot.cancel, session.id.clone())
                         };
@@ -509,7 +542,15 @@ impl crate::app::flow::Flow for Thread {
                     None => self.fail_send(app, SEND_FAILED.into()),
                 },
                 Ok(None) => self.fail_send(app, SEND_FAILED.into()),
-                Err(failure) => self.fail_send(app, failure_text(&failure, SEND_FAILED)),
+                Err(failure) => {
+                    if model_rejection(&failure.code) {
+                        let slot = app.code().slot(&route);
+                        slot.view.model_rejected = true;
+                        self.fail_send(app, MODEL_NOT_ALLOWED_MESSAGE.into())
+                    } else {
+                        self.fail_send(app, failure_text(&failure, SEND_FAILED))
+                    }
+                }
             },
             (Step::Loading, Got::Api(result)) => match data_of(Got::Api(result.clone())) {
                 Ok(Some(body)) => {
@@ -585,6 +626,14 @@ impl crate::app::flow::Flow for Thread {
                     slot.view.link.clear();
                     return self.done(app);
                 }
+                if model_rejected_outcome(&outcome) {
+                    slot.view.model_rejected = true;
+                    slot.view.error = MODEL_NOT_ALLOWED_MESSAGE.into();
+                    slot.view.running = false;
+                    slot.view.link.clear();
+                    slot.view.bump();
+                    return self.done(app);
+                }
                 if ended_no_active_stream(&outcome) {
                     let id = slot.view.id.clone();
                     if !id.is_empty() {
@@ -610,18 +659,21 @@ fn fill_session(view: &mut View, session: &SessionWire) {
     view.id = session.id.clone();
     view.title = session.title.clone();
     view.status = session.status.clone();
+    view.model = session.model.clone().unwrap_or_default();
 }
 
 pub struct Send {
     route: String,
     text: String,
+    model: String,
 }
 
 impl Send {
-    pub fn new(route: &str, text: &str) -> Send {
+    pub fn new(route: &str, text: &str, model: &str) -> Send {
         Send {
             route: route.into(),
             text: text.into(),
+            model: model.into(),
         }
     }
 }
@@ -639,6 +691,7 @@ impl crate::app::flow::Flow for Send {
             slot.view.title = title_of(&self.text);
         }
         slot.pending = Some(self.text.clone());
+        slot.pending_model = self.model.clone();
         slot.view.running = true;
         slot.view.loaded = true;
         slot.view.error.clear();
@@ -719,4 +772,41 @@ pub fn list_view(body: Result<Option<Json>, ApiFailure>) -> Result<Value, ApiFai
         Err(failure) => (Vec::new(), failure_text(&failure, SESSIONS_FAILED)),
     };
     Ok(shapes::CodeSessions { loaded: true, items, error }.to_value())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_model_id_is_added_to_create_and_message_bodies() {
+        let create = with_model(json!({ "title": "t", "text": "x" }), "anthropic/claude-sonnet-5-5");
+        assert_eq!(create["model"], json!("anthropic/claude-sonnet-5-5"));
+        let message = with_model(json!({ "text": "x" }), "anthropic/claude-sonnet-5-5");
+        assert_eq!(message["model"], json!("anthropic/claude-sonnet-5-5"));
+        assert!(with_model(json!({ "text": "x" }), "").get("model").is_none());
+    }
+
+    #[test]
+    fn a_stream_403_with_model_not_allowed_is_recognized() {
+        let body = serde_json::to_vec(&json!({ "error": { "code": "MODEL_NOT_ALLOWED", "details": { "requiredPlan": "ULTRA" } } })).unwrap();
+        let outcome = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 403,
+            headers: vec![],
+            body,
+        });
+        assert!(model_rejected_outcome(&outcome));
+        let invalid = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 400,
+            headers: vec![],
+            body: serde_json::to_vec(&json!({ "error": { "code": "VALIDATION_ERROR" } })).unwrap(),
+        });
+        assert!(model_rejected_outcome(&invalid));
+        let other = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 403,
+            headers: vec![],
+            body: serde_json::to_vec(&json!({ "error": { "code": "NOPE" } })).unwrap(),
+        });
+        assert!(!model_rejected_outcome(&other));
+    }
 }
