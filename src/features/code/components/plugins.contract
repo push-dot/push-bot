@@ -1,5 +1,5 @@
 use b1, b2, c1, h3, radiusPill from "../../../theme/tokens.contract"
-use GitHubStatus, GitHubReply, GitHubRepos from "../../github/index.contract"
+use GitHubStatus, GitHubReply, GitHubRepos, githubUserLine from "../../github/index.contract"
 
 shape CodePlugin
   id: string
@@ -35,6 +35,7 @@ component CodePlugins
   resource github = githubIntegration() as shape GitHubStatus else empty()
   resource repos = githubRepos() when github.connected and github.userAuthorized as shape GitHubRepos else empty()
   derive showInstall = not github.connected or installStep or (github.userAuthorized and current(repos) and not repos.connected)
+  derive userLine = githubUserLine(github.accountLogin, github.userAuthorized, github.userLogin)
   mutation changed as shape CodePluginReply refreshes plugins then afterChanged
   mutation linked as shape GitHubReply then afterLinked
   mutation authorized as shape GitHubReply then afterAuthorized
@@ -160,8 +161,8 @@ component CodePlugins
             column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
               text "GitHub" class=b1 font-weight=700
               text github.accountLogin class=c1 color="push.t2" testId="code-github-account"
-              if github.userLogin != ""
-                text github.userLogin class=c1 color="push.t3" testId="code-github-user"
+              if userLine != ""
+                text userLine class=c1 color="push.t3" testId="code-github-user"
             button press=askGithubDisconnect testId="code-github-disconnect" padding="8px 14px" background-color="push.fill" class=radiusPill
               text "연결 해제" class=c1 font-weight=700 color="push.t1"
           if disconnectError != ""

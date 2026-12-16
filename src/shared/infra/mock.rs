@@ -258,6 +258,7 @@ fn github_integration(method: &str, path: &str, query: &[(String, String)], now:
     let enabled = query.iter().find(|(k, _)| k == "enabled").is_none_or(|(_, v)| v != "0");
     let connected = query.iter().any(|(k, v)| k == "connected" && v == "1");
     let authorized = connected && query.iter().find(|(k, _)| k == "authorized").is_none_or(|(_, v)| v != "0");
+    let user_login = query.iter().find(|(k, _)| k == "login").map(|(_, v)| v.as_str()).unwrap_or("mock-user");
     match (method, path) {
         ("GET", "integrations/github") => Some(json!({ "data": {
             "enabled": enabled,
@@ -266,7 +267,7 @@ fn github_integration(method: &str, path: &str, query: &[(String, String)], now:
             "accountLogin": if connected { json!("mock-user") } else { Value::Null },
             "connectedAt": if connected { json!(iso_string(now)) } else { Value::Null },
             "userAuthorized": authorized,
-            "userLogin": if authorized { json!("mock-user") } else { Value::Null },
+            "userLogin": if authorized { json!(user_login) } else { Value::Null },
         } })),
         ("POST", "integrations/github/install") => Some(json!({ "data": {
             "installUrl": "https://github.com/apps/mock/installations/new?state=mock-state",
@@ -938,6 +939,12 @@ mod tests {
         assert_eq!(connected["data"]["accountLogin"], "mock-user");
         assert_eq!(connected["data"]["userAuthorized"], true);
         assert_eq!(connected["data"]["userLogin"], "mock-user");
+        let other = data_with(
+            "GET",
+            "integrations/github",
+            &[("connected".into(), "1".into()), ("login".into(), "other".into())],
+        );
+        assert_eq!(other["data"]["userLogin"], "other");
         let unauthorized = data_with(
             "GET",
             "integrations/github",

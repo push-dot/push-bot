@@ -23,3 +23,5 @@ shape GitHubRepos
   connected: bool
   items: GitHubRepo[]
   error: string
+
+fn githubUserLine(accountLogin: string, userAuthorized: bool, userLogin: string): string = userAuthorized and userLogin != "" and userLogin != accountLogin ? `${userLogin} 계정으로 인증됨` : ""

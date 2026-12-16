@@ -129,9 +129,22 @@ test "GitHub: connecting shows the account and the repositories the user authori
   answer source githubRepos with {"loaded": true, "connected": true, "items": [{"fullName": "acme/api", "isPrivate": false, "defaultBranch": "main"}, {"fullName": "acme/secret", "isPrivate": true, "defaultBranch": "develop"}], "error": ""}
   clock data
   expect text "code-github-account" == "acme"
-  expect text "code-github-user" == "mona"
+  expect text "code-github-user" == "mona 계정으로 인증됨"
   expect text "code-github-repo-acme/api" == "acme/api"
   expect text "code-github-repo-private-acme/secret" == "비공개"
+
+test "GitHub: the same account and user login shows the name once"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "mock-user", "userAuthorized": true, "userLogin": "mock-user", "error": ""}
+  answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-github-account" == "mock-user"
+  expect tree missing "code-github-user"
 
 test "GitHub: an installed account without user authorization asks to authorize"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -150,7 +163,7 @@ test "GitHub: an installed account without user authorization asks to authorize"
   answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
   answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
   clock data
-  expect text "code-github-user" == "mona"
+  expect text "code-github-user" == "mona 계정으로 인증됨"
   expect text "code-github-repos-empty" == "접근할 수 있는 저장소가 없어요."
 
 test "GitHub: authorize without an installation returns to the install step"
