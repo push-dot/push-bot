@@ -55,7 +55,7 @@ fn career_evidence_maps_pending_to_the_review_label() {
         data(json!([
             {
                 "id": "e1", "revision": 1, "kind": "PROJECT", "title": "프로젝트",
-                "sourceText": "요약", "sourceUrl": "https://github.com/ada/app/pull/7",
+                "sourceText": "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts", "sourceUrl": "https://github.com/ada/app/pull/7",
                 "skills": ["Rust"], "verificationStatus": "PENDING",
                 "provenance": { "codeSessionId": "cs1", "prUrl": "https://github.com/ada/app/pull/7" },
                 "supersedesId": null, "archived": false,
@@ -75,6 +75,11 @@ fn career_evidence_maps_pending_to_the_review_label() {
     assert_eq!(v.items[0].status_label, "확인 필요");
     assert!(v.items[0].needs_review);
     assert_eq!(v.items[0].source_url, "https://github.com/ada/app/pull/7");
+    assert_eq!(
+        v.items[0].summary_lines,
+        "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소 ada/app\nPR #7\n바뀐 파일 2개"
+    );
+    assert_eq!(v.items[1].summary_lines, "요약");
     assert_eq!(v.items[1].status_label, "");
     assert!(!v.items[1].needs_review);
 }

@@ -224,6 +224,31 @@ impl Session {
         self.answer = Some(pick);
     }
 
+    pub fn answer_evidence(&mut self, pick: Pick, now: f64) {
+        if self.answer.is_some() {
+            return;
+        }
+        let open = self
+            .state
+            .items
+            .iter()
+            .any(|item| matches!(item, ChatItem::EvidenceDraft { card, answer: None } if card.id == pick.surface_id));
+        if !open {
+            return;
+        }
+        let picked = if pick.option_ids.is_empty() {
+            vec![pick.option_id.clone()]
+        } else {
+            pick.option_ids.clone()
+        };
+        self.dispatch(&ChatAction::Answer {
+            surface_id: pick.surface_id.clone(),
+            picked,
+            at: now,
+        });
+        self.answer = Some(pick);
+    }
+
     pub fn edit(&mut self, surface_id: &str, edits: Vec<crate::features::a2ui::ModelEdit>) {
         let paths: HashSet<String> = edits.iter().map(|e| e.path.clone()).collect();
         let kept = self.cards.entry(surface_id.into()).or_default();

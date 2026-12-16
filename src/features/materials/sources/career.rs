@@ -9,6 +9,7 @@ use crate::features::materials::api::{
 use crate::features::materials::{needs_review, status_label, CareerEvidence};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::utils::evidence::evidence_summary_lines;
 
 pub const SAVE_FAILED: &str = "저장하지 못했어요. 다시 해 주세요.";
 
@@ -22,6 +23,7 @@ fn row(evidence: &CareerEvidence) -> shapes::CareerEvidenceRow {
     shapes::CareerEvidenceRow {
         id: evidence.id.clone(),
         title: evidence.title.clone(),
+        summary_lines: evidence_summary_lines(&evidence.source_text),
         summary: evidence.source_text.clone(),
         source_url: evidence.source_url.clone().unwrap_or_default(),
         status_label: status_label(&evidence.verification_status).into(),
@@ -37,6 +39,7 @@ fn detail(found: Option<CareerEvidence>) -> shapes::CareerEvidenceDetail {
             revision: evidence.revision as f64,
             kind: evidence.kind,
             title: evidence.title,
+            summary_lines: evidence_summary_lines(&evidence.source_text),
             source_text: evidence.source_text,
             source_url: evidence.source_url.unwrap_or_default(),
             skills: evidence.skills,
@@ -48,6 +51,7 @@ fn detail(found: Option<CareerEvidence>) -> shapes::CareerEvidenceDetail {
             revision: 0.0,
             kind: String::new(),
             title: String::new(),
+            summary_lines: String::new(),
             source_text: String::new(),
             source_url: String::new(),
             skills: vec![],

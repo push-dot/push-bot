@@ -4,6 +4,7 @@ shape CareerEvidenceRow
   id: string
   title: string
   summary: string
+  summaryLines: string
   sourceUrl: string
   statusLabel: string
   needsReview: bool
@@ -29,4 +30,4 @@ component CareerEvidenceList
                   text item.title class=b1 color="push.t1" flex=1 text-align="left"
                   if item.needsReview
                     text item.statusLabel class=c1 color="push.acText" testId=`evidence-status-${item.id}`
-                text item.summary class=b2 color="push.t2" text-align="left" testId=`evidence-summary-${item.id}`
+                text item.summaryLines class=b2 color="push.t2" text-align="left" white-space="pre-line" testId=`evidence-summary-${item.id}`

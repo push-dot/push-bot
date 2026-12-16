@@ -113,7 +113,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 option_id: text(args, 2),
                 option_ids: args.get(3).and_then(Vec::<String>::from_value).unwrap_or_default(),
             };
-            flow(super::thread::EvidenceAnswer::new(&bot, pick))
+            now_flow(bot, move |app, bot, at| app.chat().sessions.of(bot).answer_evidence(pick, at))
         }
         "chatCardEdit" => {
             let edits: Vec<_> = args

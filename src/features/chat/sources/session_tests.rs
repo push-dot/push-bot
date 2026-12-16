@@ -1502,6 +1502,9 @@ fn answer_evidence(w: &mut World, id: &str, option: &str) -> shapes::ChatView {
 fn an_evidence_draft_409_is_resolved_without_an_error_row() {
     let (mut w, _stream, id) = evidence_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
     let v = answer_evidence(&mut w, &id, "add");
+    assert!(v.sending);
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
     let row = v.rows.iter().find(|r| r.kind == "evidence").unwrap();
     assert_eq!(row.evidence.as_ref().unwrap().answer, "resolved");
     assert!(!v.rows.iter().any(|r| r.kind == "notice"));
@@ -1509,12 +1512,35 @@ fn an_evidence_draft_409_is_resolved_without_an_error_row() {
 }
 
 #[test]
-fn an_evidence_draft_add_shows_added_without_a_new_turn() {
-    let (mut w, _stream, id) = evidence_waiting(|_| Some(reply(200, json!({ "data": { "id": "card-e1", "status": "APPROVED", "optionId": "add" } }))));
+fn an_evidence_draft_add_202_follows_the_resumed_run_and_shows_the_next_bot_turn() {
+    let (mut w, _stream, id) = evidence_waiting(|_| {
+        Some(reply(
+            202,
+            json!({ "data": { "id": "card-e1", "status": "APPROVED", "optionId": "add", "jobId": "job-2" } }),
+        ))
+    });
     let before = streams(&w).len();
     let v = answer_evidence(&mut w, &id, "add");
+    assert!(v.sending);
+    let posted = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), before + 1);
+    assert_eq!(streams(&w).last().unwrap().path, "/bots/b1/stream?after=2");
+    let v = push(&mut w, posted, frame(json!({ "type": "token", "text": "이력서에 넣을까요?" }), 3.0, "job-2"));
     let row = v.rows.iter().find(|r| r.kind == "evidence").unwrap();
     assert_eq!(row.evidence.as_ref().unwrap().answer, "added");
+    assert_eq!(v.rows.last().unwrap().text, "이력서에 넣을까요?");
+}
+
+#[test]
+fn an_evidence_draft_skip_200_shows_skipped_without_a_new_turn() {
+    let (mut w, _stream, id) = evidence_waiting(|_| Some(reply(200, json!({ "data": { "id": "card-e1", "status": "APPROVED", "optionId": "skip" } }))));
+    let before = streams(&w).len();
+    let v = answer_evidence(&mut w, &id, "skip");
+    assert!(v.sending);
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    let row = v.rows.iter().find(|r| r.kind == "evidence").unwrap();
+    assert_eq!(row.evidence.as_ref().unwrap().answer, "skipped");
     assert_eq!(streams(&w).len(), before);
 }
 
