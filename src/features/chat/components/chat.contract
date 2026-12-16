@@ -566,7 +566,7 @@ component ChatScreen
               input id="find" type="search" value=findQuery input=editFind cancel=onFind(false) placeholder="채팅에서 찾기" aria-label="채팅에서 찾기" class=b1 flex=1 min-width=0 height=(xl ? 52 : 44) padding=0 border="none" outline="none" background-color="transparent" color="push.t1" testId="find-input"
               if findLabel != ""
                 text findLabel class=c1 font-weight=700 color="push.t3" testId="find-label"
-            row align-items="center" height=(xl ? 52 : 44) padding="0 4px" border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId="find-steps"
+            row align-items="center" height=(xl ? 52 : 44) padding=0 border-radius=(xl ? 26 : 22) backgroundMaterial="glass" testId="find-steps"
               button press=olderFind disabled=(findCount == 0) appearance="none" aria-label="이전 결과" testId="find-older" width=44 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center" opacity=(findCount == 0 ? 0.35 : 1)
                 image "symbol:sf/chevron.up" font-size=17 font-weight=600 color="push.t1" aria-hidden=true
               button press=newerFind disabled=(findCount == 0) appearance="none" aria-label="다음 결과" testId="find-newer" width=44 height=(xl ? 52 : 44) display="flex" align-items="center" justify-content="center" opacity=(findCount == 0 ? 0.35 : 1)
