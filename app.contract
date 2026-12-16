@@ -363,7 +363,7 @@ component PushBot
                   else if ownsMaterials(e.name)
                     MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                   else if ownsMy(e.name)
-                    MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, birthDate=birthDate, country=country, productUpdates=productUpdates, setProductUpdates=setProductUpdates)
+                    MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, birthDate=birthDate, country=country, productUpdates=productUpdates, setProductUpdates=setProductUpdates)
       else if failed(access) and access.kind != "admitted"
         AccessErrorScreen(retry=sessionChanged)
       else if access.kind == "waiting"

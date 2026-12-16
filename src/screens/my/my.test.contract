@@ -560,7 +560,7 @@ test "language opens the system settings and does not write a locale"
   clock data
   expect sent meSetTalk times == 0
   expect tree has "title-my"
-test "notifications: turning Bot 알림 on asks while undecided, and Code 알림 does not"
+test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided"
   answer source pushPermissionState with {"available": true, "state": "prompt"}
   answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
   tap "tab-my"
@@ -569,13 +569,16 @@ test "notifications: turning Bot 알림 on asks while undecided, and Code 알림
   clock settle
   clock data
   expect tree has "notify-allow"
+  tap "notify-allow"
+  clock data
+  expect sent subscribePush times == 1
   type "notify-bot" "false"
   clock data
-  expect sent subscribePush times == 0
+  expect sent subscribePush times == 1
   expect sent meSetNotify.0 == "notifyAiDone"
   type "notify-bot" "true"
   clock data
-  expect sent subscribePush times == 1
+  expect sent subscribePush times == 2
   type "notify-product" "true"
   expect state productUpdates == true
   expect text "notify-product-sub" == "새로운 기능이 생기면 먼저 알림을 받아요"
@@ -588,6 +591,9 @@ test "notifications: 알림 허용 is always there, and a denied Bot switch asks
   clock settle
   clock data
   expect tree has "notify-allow"
+  tap "notify-allow"
+  clock data
+  expect sent subscribePush times == 0
   type "notify-bot" "true"
   clock data
   expect sent subscribePush times == 0

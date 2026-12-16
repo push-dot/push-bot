@@ -18,6 +18,7 @@ component MyScreens
     pickTheme: action
     active: bool
     askPush: action
+    pushState: string
     birthDate: string
     country: string
     productUpdates: bool
@@ -35,7 +36,7 @@ component MyScreens
       else if route == "account"
         MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country)
       else if route == "notifications"
-        MyNotificationsScreen(active=active, askPush=askPush, productOn=productUpdates, setProduct=setProductUpdates)
+        MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState, productOn=productUpdates, setProduct=setProductUpdates)
       else if route == "theme"
         MyThemeScreen(theme=theme, pickTheme=pickTheme)
       else if route == "profileSection" and section == "home"
