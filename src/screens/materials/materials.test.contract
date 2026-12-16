@@ -37,6 +37,7 @@ test "a tab and a search ask the server for that tab and that search"
   expect tree missing "open-file-f1"
   expect tree has "materials-search-field"
   type "materials-search" "토스"
+  clock +230
   expect tree has "materials-search-close"
   expect layout "materials-search-close" width == 44 within 0.5
   expect tree has "materials-search-clear"
@@ -63,9 +64,12 @@ test "a blank tap exits the materials search at once and brings the tabs back"
   expect tree has "materials-search-field"
   expect tree missing "materials-search-close"
   tap "materials-search"
-  clock settle
+  clock +100
+  expect tree missing "materials-search-close"
+  clock +130
   expect focused "materials-search"
   expect tree has "materials-search-close"
+  expect layout "materials-search-field" right <= layout "materials-search-close" left
   expect tree missing "tab-doc"
   tap "materials-bottom-space"
   clock settle
@@ -393,7 +397,7 @@ test "at the largest text size the search field and cancel stay inside the bar"
   clock data
   clock settle
   type "materials-search" "토스"
-  clock settle
+  clock +230
   expect tree has "materials-search-close"
   expect layout "materials-search-field" left >= layout "materials-search-bar" left
   expect layout "materials-search-field" right <= layout "materials-search-close" left

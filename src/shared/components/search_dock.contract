@@ -1,5 +1,12 @@
 use SearchField from "./search_field.contract"
 
+shape DockMedia
+  prefersReducedMotion: bool
+
+keyframes searchCloseIn
+  from opacity=0
+  to opacity=1
+
 style searchDock
   position="absolute"
   left=16
@@ -24,16 +31,26 @@ component SearchRow
     clear: action
     cancel: action
     lostFocus: action
+  state closeReady = false
+  resource media = exactViewport() as shape DockMedia else empty()
   action dismiss
     blur(testId)
     cancel()
   action keepFocus
     preventDefault()
+  action showClose
+    closeReady = true
+  action hideClose
+    closeReady = false
+  task revealClose when open and not media.prefersReducedMotion key=open
+    after(220, showClose)
+  task resetClose when not open key=open
+    change(hideClose)
   view
     row width="100%" min-width=0 align-items="center" gap=12 testId=`${testId}-bar`
       SearchField(value=value, input=input, focus=focus, lostFocus=lostFocus, autofocus=false, alwaysClear=false, open=open, placeholder=placeholder, label=label, testId=testId, clear=clear)
-      if open
-        button appearance="none" press=dismiss pointerdown=keepFocus aria-label="검색 닫기" testId=`${testId}-close` flex-shrink=0 min-width=0 width=44 height=44 box-sizing="border-box" padding=0 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" border-radius=22
+      if open and (media.prefersReducedMotion or closeReady)
+        button appearance="none" press=dismiss pointerdown=keepFocus aria-label="검색 닫기" testId=`${testId}-close` flex-shrink=0 min-width=0 width=44 height=44 box-sizing="border-box" padding=0 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" border-radius=22 animation=(media.prefersReducedMotion ? "none" : "searchCloseIn 120ms ease-out both")
           image "symbol:close" font-size=16 font-weight=600
 
 component SearchDock
