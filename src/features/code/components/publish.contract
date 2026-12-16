@@ -1,4 +1,4 @@
-use b1, c1, c2, mono from "../../../theme/tokens.contract"
+use b1, c1, c2, mono, radiusLg from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
 shape CodePublishFile
@@ -58,7 +58,7 @@ component PublishCard
     askDiscard: action
     openDiff: action
   view
-    column display="flex" flex-direction="column" gap=12 padding=14 border-radius=20 background-color="push.fill" testId="publish-card"
+    column display="flex" flex-direction="column" gap=12 padding=12 background-color="push.fill" class=radiusLg testId="publish-card"
       column display="flex" flex-direction="column" gap=4
         text (publish.title != "" ? publish.title : "변경 사항") class=b1 font-weight=700 color="push.t1" testId="publish-title"
         if publish.summary != ""

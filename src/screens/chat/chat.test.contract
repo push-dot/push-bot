@@ -1288,3 +1288,33 @@ test "an AI bubble shows a single newline as a line break"
   clock data
   expect text "bot-j1:1" == "첫⁠째 줄\n둘⁠째 줄"
   expect layout "bot-j1:1" height >= 40
+
+test "A2UI cards use 12pt padding, a 14pt row margin, a 20pt radius and body-style questions"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "00000000-0000-4000-8000-00000000c0de", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이대로 분석을 시작할까요?", "choices": [{"id": "ready", "label": "시작하기", "recommended": true}, {"id": "cancel", "label": "닫기"}], "detail": "공고와 이력서를 비교해요."}], "answer": "pick", "open": {"path": "/open"}, "picked": {"path": "/picked"}, "selected": {"path": "/selected"}}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "token", "text": "네", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "분석해 줘"
+  tap "composer-send"
+  clock data
+  expect tree has "a2ui-surface-00000000-0000-4000-8000-00000000c0de"
+  expect layout "a2ui-root-title-q" left == layout "a2ui-surface-00000000-0000-4000-8000-00000000c0de" left + 12
+  expect layout "a2ui-root-title-q" top == layout "a2ui-surface-00000000-0000-4000-8000-00000000c0de" top + 12
+  expect layout "row-wrap-j1:2" top == layout "row-wrap-00000000-0000-4000-8000-00000000c0de" bottom + 14
+  expect sample "row-wrap-00000000-0000-4000-8000-00000000c0de" at 4 4 == "#FFFFFF" within 2
+  expect sample "a2ui-root-title-q" at 49 0.5 == "#16191D" within 2
+
+test "chat bubbles use the same 20pt radius as cards"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "네", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  type "composer" "테스트"
+  tap "composer-send"
+  clock data
+  expect text "bot-j1:1" == "네"
+  expect layout "bot-j1:1" height == 44.27 within 1
+  expect sample "bot-j1:1" at 4 39 == "#FFFFFF" within 2

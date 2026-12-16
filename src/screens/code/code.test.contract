@@ -416,6 +416,7 @@ test "the Code composer keeps a blurred draft in the one-row preview"
   expect layout "composer-preview" left >= layout "composer-attach" right
   expect layout "composer-preview" right <= layout "composer-mention" left
   expect layout "composer-preview" height == 24 within 1
+  expect layout "composer-preview" centerY == layout "composer-attach" centerY within 1
 
 test "the Code composer gates models for PRO"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

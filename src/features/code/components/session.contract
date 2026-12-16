@@ -1,4 +1,4 @@
-use b1, c1 from "../../../theme/tokens.contract"
+use b1, c1, radiusLg from "../../../theme/tokens.contract"
 use Block, BotBlockView from "../../chat/index.contract"
 use CodeComposer, Staged from "./composer.contract"
 use currentModel, modelId from "./model_picker.contract"
@@ -245,11 +245,11 @@ component CodeSession
           progress aria-label="세션을 불러오는 중이에요"
       else
         scroll flex=1 min-height=0 testId="code-transcript" scrollFollowEnd=true scroll=moved
-          column display="flex" flex-direction="column" gap=12 padding="16px 16px 8px"
+          column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
             for line in view.lines key=line.id
               row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
                 if line.role == "user"
-                  column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.bubbleFill" testId=`code-line-${line.id}`
+                  column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" testId=`code-line-${line.id}`
                     // exact-accept lower-key-position
                     for b, i in line.blocks key=i
                       BotBlockView(block=b, xl=false, color="push.t1", muted="push.t1", linkColor="push.t1")
@@ -260,7 +260,7 @@ component CodeSession
                             image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
                             text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                 else
-                  column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.fill" testId=`code-line-${line.id}`
+                  column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" testId=`code-line-${line.id}`
                     // exact-accept lower-key-position
                     for b, i in line.blocks key=i
                       BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
@@ -272,7 +272,7 @@ component CodeSession
                             text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
             if view.live != ""
               row display="flex" justify-content="flex-start"
-                column max-width="85%" box-sizing="border-box" padding="10px 14px" border-radius=18 background-color="push.fill" testId="code-live"
+                column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" testId="code-live"
                   // exact-accept lower-key-position
                   for b, i in view.liveBlocks key=i
                     BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
