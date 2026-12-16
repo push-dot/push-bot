@@ -20,4 +20,5 @@ pub const INVITE_SECRET: &str = "invite";
 pub const PUSH_TOKEN_SECRET: &str = "push-token";
 pub const NOTICE_SECRET: &str = "notice";
 pub const EXPO_TOKEN_URL: &str = "https://exp.host/--/api/v2/push/getExpoPushToken";
+pub const EAS_PROJECT_ID: &str = "82ebdded-fb2d-4e56-9c1f-ada90e33244b";
 pub const PASSED_SETTINGS: [&str; 2] = ["PUSH_BOT_EAS_PROJECT_ID", "APNS_SANDBOX"];

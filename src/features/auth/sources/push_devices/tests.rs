@@ -91,6 +91,18 @@ fn no_subscription_registers_nothing() {
 }
 
 #[test]
+fn an_empty_device_token_registers_nothing_without_a_request_or_failure() {
+    let mut w = world(None, answering(201));
+    let android = json!({ "apple": null, "android": { "token": "", "appId": "app.push.bot", "installationId": "i1" } });
+    for subscription in [apple(""), android] {
+        let id = register(&mut w, subscription);
+        w.settle();
+        assert_eq!(registered(&mut w, id), Ok(String::new()));
+    }
+    assert!(w.calls.is_empty());
+}
+
+#[test]
 fn a_rotated_token_removes_the_old_row_before_registering_the_new_one_and_the_same_token_does_not_remove_itself() {
     let mut w = world(Some(OLD), answering(201));
     register(&mut w, apple("new"));
