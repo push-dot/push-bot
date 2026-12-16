@@ -4,12 +4,20 @@ const FILES_LABEL: &str = "바뀐 파일 ";
 
 pub fn evidence_summary_lines(raw: &str) -> String {
     if raw.contains('\n') {
-        return raw.into();
+        return raw.split('\n').map(format_part).collect::<Vec<_>>().join("\n");
     }
-    parse(raw).unwrap_or_else(|| raw.into())
+    match label_parts(raw) {
+        Some(parts) => parts
+            .iter()
+            .map(|part| format_part(part))
+            .filter(|line| !line.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        None => raw.into(),
+    }
 }
 
-fn parse(raw: &str) -> Option<String> {
+fn label_parts(raw: &str) -> Option<Vec<String>> {
     let repo_at = raw.find(REPO_LABEL)?;
     let summary = raw[..repo_at].trim();
     let rest = &raw[repo_at + REPO_LABEL.len()..];
@@ -25,40 +33,63 @@ fn parse(raw: &str) -> Option<String> {
         return None;
     }
 
-    let (pr_line, files_part) = match after_repo.strip_prefix(PR_LABEL) {
+    let mut parts = Vec::new();
+    if !summary.is_empty() {
+        parts.push(summary.to_string());
+    }
+    parts.push(format!("{REPO_LABEL}{repo}"));
+    let files_part = match after_repo.strip_prefix(PR_LABEL) {
         Some(pr_rest) => {
             let files_at = pr_rest.find(" 바뀐 파일 ")?;
             let url = &pr_rest[..files_at];
             if url.is_empty() || url.contains(' ') {
                 return None;
             }
-            (pr_line(url), &pr_rest[files_at + 1..])
+            parts.push(format!("{PR_LABEL}{url}"));
+            &pr_rest[files_at + 1..]
         }
-        None => (String::new(), after_repo),
+        None => after_repo,
     };
-
     let facts = files_part.strip_prefix(FILES_LABEL)?;
-    let files_line = if facts == "없음" {
-        "바뀐 파일 없음".to_string()
-    } else {
+    if facts != "없음" {
         let (count, list) = facts.split_once(": ")?;
         let number = count.strip_suffix('개')?;
         if number.is_empty() || !number.chars().all(|c| c.is_ascii_digit()) || list.is_empty() {
             return None;
         }
-        format!("바뀐 파일 {count}")
-    };
+    }
+    parts.push(format!("{FILES_LABEL}{facts}"));
+    Some(parts)
+}
 
-    let mut lines = Vec::new();
-    if !summary.is_empty() {
-        lines.push(summary.to_string());
+fn format_part(part: &str) -> String {
+    let trimmed = part.trim();
+    if let Some(repo) = trimmed.strip_prefix(REPO_LABEL) {
+        if !repo.is_empty() && !repo.contains(' ') {
+            return format!("저장소 {repo}");
+        }
+        return part.into();
     }
-    lines.push(format!("저장소 {repo}"));
-    if !pr_line.is_empty() {
-        lines.push(pr_line);
+    if let Some(url) = trimmed.strip_prefix(PR_LABEL) {
+        if !url.is_empty() && !url.contains(' ') {
+            return pr_line(url);
+        }
+        return part.into();
     }
-    lines.push(files_line);
-    Some(lines.join("\n"))
+    if let Some(facts) = trimmed.strip_prefix(FILES_LABEL) {
+        if facts == "없음" {
+            return "바뀐 파일 없음".into();
+        }
+        if let Some((count, list)) = facts.split_once(": ") {
+            if let Some(number) = count.strip_suffix('개') {
+                if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) && !list.is_empty() {
+                    return format!("바뀐 파일 {count}");
+                }
+            }
+        }
+        return part.into();
+    }
+    part.into()
 }
 
 fn pr_line(url: &str) -> String {
@@ -80,6 +111,15 @@ mod tests {
     #[test]
     fn formats_the_server_summary_into_lines() {
         let raw = "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts";
+        assert_eq!(
+            evidence_summary_lines(raw),
+            "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소 ada/app\nPR #7\n바뀐 파일 2개"
+        );
+    }
+
+    #[test]
+    fn formats_newline_separated_server_summary_into_lines() {
+        let raw = "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소: ada/app\nPR: https://github.com/ada/app/pull/7\n바뀐 파일 2개: src/a.ts, src/b.ts";
         assert_eq!(
             evidence_summary_lines(raw),
             "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소 ada/app\nPR #7\n바뀐 파일 2개"
@@ -120,8 +160,8 @@ mod tests {
     }
 
     #[test]
-    fn keeps_existing_line_breaks() {
-        let raw = "고쳤어요.\n저장소: ada/app\nPR: https://github.com/ada/app/pull/7";
+    fn keeps_unrecognized_line_breaks() {
+        let raw = "고쳤어요.\n자료함에서 확인해요.";
         assert_eq!(evidence_summary_lines(raw), raw);
     }
 }
