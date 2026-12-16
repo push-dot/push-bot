@@ -1,5 +1,6 @@
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MentionGroup from "../../chat/index.contract"
+use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
 
 shape Staged
   path: string
@@ -34,8 +35,19 @@ component CodeComposer
     pickFile: action
     attach: action
     unstage: action
+  state focused = false
+  derive hidden = not focused and draft != ""
+  action focusIn
+    focused = true
+  action focusOut(e: FocusEvent)
+    if not e.within
+      focused = false
+  action focusInput
+    focus("composer")
+  action keepFocus
+    preventDefault()
   view
-    column gap=8
+    column gap=8 focusin=focusIn focusout=focusOut
       if mentionOpen
         column max-height=280 border-radius=26 background-color="push.bg" box-shadow="push.shadow.pop" border="1px solid push.line" overflow="hidden" testId="code-mention-list"
           scroll padding=8
@@ -60,17 +72,22 @@ component CodeComposer
           for f in attached key=f.path
             if errored(f, errorAttachment)
               text `${f.name}: ${errorMessage(f, errorText)}` class=c1 color="push.red" role="alert" testId=`code-staged-error-${f.name}`
-      row flex-wrap="wrap" align-items="stretch" min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
-        textarea id="composer" order=0 value=draft input=edit disabled=running rows=1 field-sizing="content" max-height=120 placeholder="메시지를 입력해 주세요" aria-label="메시지" border="none" outline="none" background-color="transparent" flex-grow=0 flex-basis="100%" min-width=0 padding="8px 8px 0" font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
-        row order=1 align-items="center"
+      ComposerPill(box=focused)
+        textarea id="composer" order=(focused ? 0 : 1) value=draft input=edit disabled=running rows=1 field-sizing=(focused ? "content" : "fixed") max-height=120 placeholder="메시지를 입력해 주세요" aria-label="메시지" border="none" outline="none" background-color="transparent" flex-grow=(focused ? 0 : 1) flex-basis=(focused ? "100%" : "auto") min-width=0 padding=(hidden ? "0px" : (focused ? "8px 8px 0" : "9px 4px")) font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" position=(hidden ? "absolute" : "relative") opacity=(hidden ? 0 : 1) width=(hidden ? 1 : "auto") height=(hidden ? 1 : "auto") white-space=(focused ? "pre-wrap" : "nowrap") overflow=(focused ? "visible" : "hidden") testId="composer"
+        if hidden
+          row order=1 flex=1 min-width=0 press=focusInput pointerdown=keepFocus
+            text draft font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId="composer-preview"
+        ComposerGroup(order=(focused ? 1 : 0))
           button press=attach aria-label="첨부" testId="composer-attach" display="flex" width=44 height=44 align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
               image "symbol:add" font-size=20 color="push.t1"
-          button press=openModel aria-label="모델" testId="composer-model" height=44 display="flex" align-items="center" justify-content="center"
-            column height=36 padding="0 12px" border-radius=18 flex-direction="row" align-items="center" justify-content="center" gap=4 backgroundMaterial="glass"
-              text model class=c1 font-weight=700 color="push.t1"
-        column flex=1 order=2
-        row order=3 align-items="center"
+          if focused
+            button press=openModel aria-label="모델" testId="composer-model" height=44 padding="0 4px" display="flex" align-items="center" justify-content="center"
+              column height=36 padding="0 12px" border-radius=18 flex-direction="row" align-items="center" justify-content="center" gap=4 backgroundMaterial="glass"
+                text model class=c1 font-weight=700 color="push.t1"
+        if focused
+          column flex=1 order=2
+        ComposerGroup(order=(focused ? 3 : 2))
           button press=startMention aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
             column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
               image "symbol:at" font-size=20 color="push.t1"

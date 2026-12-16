@@ -377,17 +377,53 @@ test "a long unbroken token stays inside its code bubble"
   expect text "code-line-m1" == "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   expect text "code-line-m2" == "제⁠품⁠을⁠웹⁠플⁠랫⁠폼⁠으⁠로⁠출⁠시⁠할⁠때⁠aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
-test "the Code composer stays above the buttons and gates models for PRO"
+test "the Code composer is one row until the input is focused"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   tap "tab-code"
   clock data
   tap "new-code-session"
   clock settle
   expect tree has "composer"
+  expect tree missing "composer-model"
+  expect layout "composer" left >= layout "composer-attach" right
+  expect layout "composer" right <= layout "composer-mention" left
+  expect layout "composer-mention" right <= layout "composer-send" left
+  tap "composer"
+  clock settle
+  expect focused "composer"
+  expect tree has "composer-model"
   expect text "composer-model" == "Sonnet"
   expect layout "composer" bottom <= layout "composer-mention" top
   expect layout "composer-model" right <= layout "composer-mention" left
   expect layout "composer-mention" right <= layout "composer-send" left
+  expect layout "composer-model" left == layout "composer-attach" right + 4 within 0.5
+  expect layout "composer-send" left == layout "composer-mention" right + 4 within 0.5
+
+test "the Code composer keeps a blurred draft in the one-row preview"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  tap "composer"
+  clock settle
+  type "composer" "길게 쓴 메시지"
+  clock data
+  expect tree has "composer-model"
+  tap "code-session-new" at 20 200
+  clock settle
+  expect tree missing "composer-model"
+  expect tree has "composer-preview"
+  expect text "composer-preview" == "길게 쓴 메시지"
+  expect layout "composer-preview" left >= layout "composer-attach" right
+  expect layout "composer-preview" right <= layout "composer-mention" left
+  expect layout "composer-preview" height == 24 within 1
+
+test "the Code composer gates models for PRO"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  tap "composer"
+  clock settle
+  expect text "composer-model" == "Sonnet"
   tap "composer-model"
   clock settle
   expect tree has "model-sheet"
@@ -400,6 +436,8 @@ test "the Code composer stays above the buttons and gates models for PRO"
   expect tree missing "model-option-Terra"
   tap "model-option-Haiku"
   clock settle
+  tap "composer"
+  clock settle
   expect text "composer-model" == "Haiku"
 
 test "ULTRA defaults to Opus and enables every ULTRA model"
@@ -407,6 +445,8 @@ test "ULTRA defaults to Opus and enables every ULTRA model"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/code/new"
   clock data
+  tap "composer"
+  clock settle
   expect text "composer-model" == "Opus"
   tap "composer-model"
   clock settle
@@ -425,6 +465,8 @@ test "an opened session preselects its model"
   at "/code/s1"
   clock data
   clock settle
+  tap "composer"
+  clock settle
   expect text "composer-model" == "Haiku"
 
 test "a session with a null model uses the plan default"
@@ -433,6 +475,8 @@ test "a session with a null model uses the plan default"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s2" method GET with 200 {"data": {"id": "s2", "title": "옛 작업", "status": "idle", "model": null, "messages": [], "events": []}}
   at "/code/s2"
   clock data
+  tap "composer"
+  clock settle
   expect text "composer-model" == "Sonnet"
 
 test "the selected model id goes on the create request"
@@ -443,6 +487,8 @@ test "the selected model id goes on the create request"
     event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:00Z"}
   at "/code/new"
   clock data
+  tap "composer"
+  clock settle
   tap "composer-model"
   clock settle
   tap "model-option-Haiku"
@@ -463,6 +509,8 @@ test "the selected model id goes on a message request"
   at "/code/s1"
   clock data
   clock settle
+  tap "composer"
+  clock settle
   expect text "composer-model" == "Haiku"
   type "composer" "이어서"
   tap "composer-send"
@@ -474,6 +522,8 @@ test "a model the plan cannot use shows a short error and returns to the plan de
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "MODEL_NOT_ALLOWED", "message": "no", "details": {"requiredPlan": "ULTRA"}}}
   at "/code/new"
   clock data
+  tap "composer"
+  clock settle
   tap "composer-model"
   clock settle
   tap "model-option-Haiku"
@@ -482,6 +532,8 @@ test "a model the plan cannot use shows a short error and returns to the plan de
   tap "composer-send"
   clock data
   expect text "code-session-error" == "지금 플랜에서는 쓸 수 없는 모델이에요."
+  tap "composer-preview"
+  clock settle
   expect text "composer-model" == "Sonnet"
 
 test "a session with a model the app no longer offers uses the plan default"
@@ -491,6 +543,8 @@ test "a session with a model the app no longer offers uses the plan default"
   at "/code/s1"
   clock data
   clock settle
+  tap "composer"
+  clock settle
   expect text "composer-model" == "Sonnet"
 
 test "a model validation error shows the same message and does not retry"
@@ -498,6 +552,8 @@ test "a model validation error shows the same message and does not retry"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 400 {"error": {"code": "VALIDATION_ERROR", "message": "bad model"}}
   at "/code/new"
   clock data
+  tap "composer"
+  clock settle
   tap "composer-model"
   clock settle
   tap "model-option-Haiku"
@@ -507,6 +563,8 @@ test "a model validation error shows the same message and does not retry"
   clock data
   clock +5000
   expect text "code-session-error" == "지금 플랜에서는 쓸 수 없는 모델이에요."
+  tap "composer-preview"
+  clock settle
   expect text "composer-model" == "Sonnet"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
 
@@ -926,6 +984,8 @@ test "the Code composer shows the attach button left of the model"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/code/new"
   clock data
+  tap "composer"
+  clock settle
   expect tree has "composer-attach"
   expect layout "composer-attach" right <= layout "composer-model" left
   expect layout "composer-model" right <= layout "composer-mention" left

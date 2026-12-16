@@ -1,6 +1,7 @@
 use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
 use h3, b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
+use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
@@ -703,25 +704,27 @@ component ChatScreen
                       column flex=1 min-width=0
                         text m.title class=b2 font-weight=600 line-height="1.3125rem" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
                         text m.sub class=c2 font-weight=(m.id == mention.firstId ? 700 : 400) line-height="1.3125rem" color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-          row flex-wrap=(box ? "wrap" : "nowrap") align-items=(box ? "stretch" : "flex-end") min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
+          ComposerPill(box=box)
             textarea id="composer" order=(box ? 0 : 1) value=draft input=edit resize=grow disabled=limitOut rows=1 field-sizing="content" max-height=120 placeholder=head.placeholder aria-label="메시지" border="none" outline="none" background-color="transparent" flex-grow=(box ? 0 : 1) flex-basis=(box ? "100%" : "auto") min-width=0 padding=(box ? "8px 8px 0" : "9px 4px") font-size="min(1.0625rem, 20px)" line-height="min(1.5rem, 28px)" letter-spacing=-0.34 color="push.t1" testId="composer"
-            button press=attach order=(box ? 1 : 0) aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
-              column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
-                image "symbol:add" font-size=20 color="push.t1"
+            ComposerGroup(order=(box ? 1 : 0))
+              button press=attach aria-label="첨부" testId="composer-attach" width=44 height=44 display="flex" align-items="center" justify-content="center"
+                column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
+                  image "symbol:add" font-size=20 color="push.t1"
             if box
               column flex=1 order=2
-            button press=startMention order=(box ? 3 : 2) aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
-              column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
-                image "symbol:at" font-size=20 color="push.t1"
-            if working and draft.trim() == ""
-              button press=stop order=(box ? 4 : 3) aria-label="중지" retainFocus=true testId="composer-stop" width=44 height=44 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.92
-                column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.t1"
-                  column width=11 height=11 border-radius=3 background-color="push.bg"
-            else
-              button press=submit order=(box ? 4 : 3) disabled=(not canSend) aria-label="보내기" retainFocus=true testId="composer-send" width=44 height=44 display="flex" align-items="center" justify-content="center"
-                column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color=(canSend ? "push.ac" : "push.fill2")
-                  svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
-                    path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke=(canSend ? "push.onFill" : "push.t4") stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
+            ComposerGroup(order=(box ? 3 : 2))
+              button press=startMention aria-label="언급" retainFocus=true testId="composer-mention" width=44 height=44 display="flex" align-items="center" justify-content="center"
+                column width=36 height=36 border-radius=18 align-items="center" justify-content="center" backgroundMaterial="glass"
+                  image "symbol:at" font-size=20 color="push.t1"
+              if working and draft.trim() == ""
+                button press=stop aria-label="중지" retainFocus=true testId="composer-stop" width=44 height=44 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.92
+                  column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color="push.t1"
+                    column width=11 height=11 border-radius=3 background-color="push.bg"
+              else
+                button press=submit disabled=(not canSend) aria-label="보내기" retainFocus=true testId="composer-send" width=44 height=44 display="flex" align-items="center" justify-content="center"
+                  column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color=(canSend ? "push.ac" : "push.fill2")
+                    svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
+                      path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke=(canSend ? "push.onFill" : "push.t4") stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
       column id="chat-menu" popover="auto" role="menu" toggle=menuToggled background-color="push.sheet" border-radius=16 padding=8 testId="chat-menu"
         button press=open(path("botProfile", botId)) popovertarget="chat-menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"
           text "프로필 보기" class=b1
