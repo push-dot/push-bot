@@ -1,0 +1,1 @@
+use MyVaultScreen, VaultReply from "./components/my_vault.contract"

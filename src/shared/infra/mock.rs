@@ -99,6 +99,9 @@ pub fn response(method: &str, path: &str, query: &[(String, String)], now: f64) 
             };
         }
     }
+    if let Some(response) = vault_response(method, path, now) {
+        return response;
+    }
     if method == "GET" && path.starts_with("code/sessions/") && path.ends_with("/files") {
         let flag = query.iter().find(|(k, _)| k == "query").map(|(_, v)| v.as_str()).unwrap_or("");
         if flag == "__github_not_connected" {
@@ -210,6 +213,9 @@ pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
                 ..Message::default()
             },
         ];
+    }
+    if bot_of(&request.url) == "mock-vault" {
+        return vault_frames(&at);
     }
     let (first, rest) = reply_of(bot_of(&request.url));
     [(1.0, first), (2.0, rest)]
@@ -1410,4 +1416,109 @@ mod tests {
     fn tests_never_enable_the_mock() {
         assert!(!enabled());
     }
+}
+
+fn plain(status: u16, body: Value) -> Response {
+    Response {
+        status,
+        headers: vec![],
+        body: if body.is_null() { vec![] } else { body.to_string().into_bytes() },
+    }
+}
+
+fn vault_site(domain: &str, name: &str) -> Value {
+    json!({ "domain": domain, "name": name })
+}
+
+fn vault_request(kind: &str, request_id: &str, body: Value) -> Value {
+    let mut frame = json!({ "type": kind, "requestId": request_id, "expiresAt": "2099-01-01T00:00:00Z" });
+    frame.as_object_mut().expect("an object").extend(body.as_object().expect("an object").clone());
+    frame
+}
+
+fn secure_input(request_id: &str, kind: &str, label: &str, site: Value, mode: &str, identity: bool, status: &str) -> Value {
+    vault_request(
+        "request_secure_input",
+        request_id,
+        json!({ "kind": kind, "label": label, "site": site, "mode": mode, "identity": identity, "status": status }),
+    )
+}
+
+fn pending_vault_requests() -> Vec<Value> {
+    vec![
+        secure_input("mock-login", "login", "사람인 로그인", vault_site("saramin.co.kr", "사람인"), "persistent", false, "pending"),
+        secure_input("mock-otp", "otp", "인증 코드", vault_site("wanted.co.kr", "원티드"), "ephemeral", false, "pending"),
+        secure_input("mock-passport", "secret", "여권번호", Value::Null, "persistent", true, "pending"),
+        vault_request(
+            "request_login_method",
+            "mock-method-google",
+            json!({ "site": vault_site("jobkorea.co.kr", "잡코리아"), "google": { "email": "push.user@gmail.com" }, "status": "pending" }),
+        ),
+        vault_request(
+            "request_login_method",
+            "mock-method-password",
+            json!({ "site": vault_site("jumpit.co.kr", "점핏"), "google": null, "status": "pending" }),
+        ),
+        vault_request(
+            "request_secret_use",
+            "mock-use",
+            json!({ "secretRef": "mock-secret-1", "site": vault_site("saramin.co.kr", "사람인"), "label": "사람인 로그인", "status": "pending" }),
+        ),
+    ]
+}
+
+fn vault_frames(at: &str) -> Vec<Message> {
+    let mut frames = vec![
+        secure_input("mock-done", "login", "프로그래머스 로그인", vault_site("programmers.co.kr", "프로그래머스"), "persistent", false, "done"),
+        secure_input("mock-canceled", "secret", "API 키", Value::Null, "persistent", false, "canceled"),
+        secure_input("mock-expired", "otp", "인증 코드", vault_site("remember.co.kr", "리멤버"), "ephemeral", false, "expired"),
+        secure_input("mock-refused", "secret", "주민등록번호", Value::Null, "persistent", false, "pending"),
+        vault_request(
+            "request_secret_use",
+            "mock-approved",
+            json!({ "secretRef": "mock-secret-2", "site": vault_site("saramin.co.kr", "사람인"), "label": "사람인 로그인", "status": "approved" }),
+        ),
+        json!({ "type": "secret_in_chat", "messageId": "mock-message" }),
+    ];
+    frames.extend(pending_vault_requests());
+    frames.push(json!({ "type": "done", "operation": null }));
+    frames
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut frame)| {
+            let fields = frame.as_object_mut().expect("an object");
+            fields.insert("seq".into(), json!(i as f64 + 1.0));
+            fields.insert("at".into(), json!(at));
+            fields.insert("turn".into(), json!("mock-vault-turn"));
+            Message {
+                data: frame.to_string(),
+                ..Message::default()
+            }
+        })
+        .collect()
+}
+
+fn vault_response(method: &str, path: &str, now: f64) -> Option<Response> {
+    let rest = path.strip_prefix("vault/")?;
+    Some(match (method, rest) {
+        ("GET", "requests") => plain(200, json!({ "data": { "items": pending_vault_requests() } })),
+        ("GET", "secrets") => plain(
+            200,
+            json!({ "data": { "items": [
+                { "secretRef": "mock-secret-1", "kind": "login", "label": "사람인 로그인", "site": vault_site("saramin.co.kr", "사람인"), "mode": "persistent", "createdAt": iso_string(now - 3.0 * DAY), "lastUsedAt": iso_string(now - 2.0 * HOUR) },
+                { "secretRef": "mock-secret-2", "kind": "secret", "label": "여권번호", "site": null, "mode": "persistent", "createdAt": iso_string(now - 9.0 * DAY), "lastUsedAt": null }
+            ] } }),
+        ),
+        ("GET", "sites") => plain(
+            200,
+            json!({ "data": { "googleConnected": true, "googleEmail": "push.user@gmail.com", "items": [
+                { "domain": "saramin.co.kr", "name": "사람인", "method": "password", "connectedAt": iso_string(now - 3.0 * DAY), "lastLoginAt": iso_string(now - 2.0 * HOUR) },
+                { "domain": "wanted.co.kr", "name": "원티드", "method": "google", "connectedAt": iso_string(now - 5.0 * DAY), "lastLoginAt": null }
+            ] } }),
+        ),
+        ("POST", "secrets") => plain(201, json!({ "data": { "secretRef": "mock-secret-new", "status": "saved" } })),
+        ("DELETE", _) => plain(204, Value::Null),
+        ("POST", _) | ("PATCH", _) => plain(200, json!({ "data": {} })),
+        _ => return None,
+    })
 }

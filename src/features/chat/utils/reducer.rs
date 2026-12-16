@@ -5,7 +5,9 @@ use crate::features::a2ui::with_model;
 use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RESUME_DELAYS_MS, STREAM_PARSE};
 use crate::features::chat::types::{
     date_ms, Awaiting, ChatAction, ChatItem, ChatState, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolFrame, ToolItem, ToolState,
+    VaultCard,
 };
+use crate::features::vault::{NOTICE_SECRET_IN_CHAT, STATUS_PENDING};
 use crate::shared::utils::number::js_round;
 
 pub fn empty_chat() -> ChatState {
@@ -55,6 +57,17 @@ fn upsert(items: &[ChatItem], item: ChatItem) -> Vec<ChatItem> {
         Some(i) => out[i] = merge_surface(&items[i], &item).unwrap_or(item),
     }
     out
+}
+
+fn upsert_vault(items: &[ChatItem], card: &VaultCard) -> Vec<ChatItem> {
+    let answered = items
+        .iter()
+        .any(|x| matches!(x, ChatItem::Vault(old) if old.id == card.id && old.status != STATUS_PENDING))
+        && card.status == STATUS_PENDING;
+    if answered {
+        return items.to_vec();
+    }
+    upsert(items, ChatItem::Vault(card.clone()))
 }
 
 fn running(s: &ChatState, started_at: f64) -> Run {
@@ -317,6 +330,20 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
             with_items(s, items, at)
         }
         Frame::Notice { .. } => s.clone(),
+        Frame::Vault(card) => ChatState {
+            items: upsert_vault(&s.items, card),
+            ..s.clone()
+        },
+        Frame::SecretInChat { message_id } => {
+            let mut items = s.items.clone();
+            items.push(ChatItem::Notice {
+                id: format!("secret-in-chat-{message_id}"),
+                notice: RunNotice::Failed {
+                    text: NOTICE_SECRET_IN_CHAT.into(),
+                },
+            });
+            ChatState { items, ..s.clone() }
+        }
         Frame::Cancelled { resumable } => stop(s, *resumable, ev.turn.as_deref()),
         Frame::Done { awaiting, sources, .. } => done(s, ev, *awaiting, sources),
         Frame::Error { error } => {
@@ -464,6 +491,25 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             link: s.link.clone(),
         },
         ChatAction::AnswerDone => ChatState { run: IDLE, ..s.clone() },
+        ChatAction::Vault(cards) => ChatState {
+            items: cards.iter().fold(s.items.clone(), |items, card| upsert_vault(&items, card)),
+            ..s.clone()
+        },
+        ChatAction::VaultStatus { request_id, status, choice } => ChatState {
+            items: s
+                .items
+                .iter()
+                .map(|item| match item {
+                    ChatItem::Vault(card) if card.request_id == *request_id => ChatItem::Vault(VaultCard {
+                        status: status.clone(),
+                        choice: choice.clone(),
+                        ..card.clone()
+                    }),
+                    other => other.clone(),
+                })
+                .collect(),
+            ..s.clone()
+        },
         ChatAction::Reopen { surface_id, error } => {
             let mut items = patch_model(&s.items, surface_id, &[("open", json!(true)), ("picked", json!([]))]);
             items.push(ChatItem::Error {

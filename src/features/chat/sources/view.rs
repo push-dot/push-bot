@@ -11,6 +11,7 @@ fn row_kind(kind: RowKind) -> &'static str {
         RowKind::Surface => "surface",
         RowKind::File => "file",
         RowKind::CodeSession => "codeSession",
+        RowKind::Vault => "vault",
         RowKind::Queued => "queued",
     }
 }
@@ -95,6 +96,18 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         session_id: r.session_id,
         code_status: r.code_status,
         repo_label: r.repo_label,
+        vault: shapes::VaultRow {
+            flow: r.vault.flow,
+            kind: r.vault.kind,
+            request_id: r.vault.request_id,
+            status: r.vault.status,
+            title: r.vault.title,
+            site: r.vault.site,
+            note: r.vault.note,
+            google_option: r.vault.google_option,
+            refused: r.vault.refused,
+            identity: r.vault.identity,
+        },
     }
 }
 

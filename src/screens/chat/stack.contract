@@ -1,7 +1,7 @@
-use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, MaterialPickSheet, ChangeSheet from "../../features/chat/index.contract"
+use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, MaterialPickSheet, ChangeSheet, SecureInputSheet from "../../features/chat/index.contract"
 
-fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
-fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
+fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange", "secureInput"].includes(route)
+fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange", "secureInput"].includes(route)
 fn fitsContent(route: string): bool = ["chatConsent", "quickStart"].includes(route)
 fn isQuickInput(qs: string): bool = ["link", "exp", "post"].includes(qs)
 fn chatDetent(route: string, qs: string): string = route == "quickStart" and isQuickInput(qs) ? "" : (fitsContent(route) ? "fit-content" : "")
@@ -12,6 +12,7 @@ component ChatScreens
     sessionChanged: action
     botId: string
     qs: string
+    requestId: string
     at: string
     back: action
     open: action
@@ -61,6 +62,9 @@ component ChatScreens
         else if route == "chatChange"
           column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
             ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
+        else if route == "secureInput"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            SecureInputSheet(botId=botId, requestId=requestId, back=back)
         else if route != "chat"
           column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
             QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap, onSent=onQuickSheetSent)

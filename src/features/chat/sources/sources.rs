@@ -27,7 +27,13 @@ use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 38] = [
+pub const SOURCES: [&str; 44] = [
+    "chatVaultRequest",
+    "chatVaultSubmit",
+    "chatVaultCancel",
+    "chatVaultMethod",
+    "chatVaultUse",
+    "chatVaultPending",
     "chatMentionAt",
     "chatMentionLists",
     "chatQuickStart",
@@ -314,6 +320,9 @@ fn staged_key(a: &Staged) -> String {
 
 pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Started {
     if let Some(started) = super::core::start(app, _store, source, args) {
+        return Some(started);
+    }
+    if let Some(started) = super::vault::start(app, source, args) {
         return Some(started);
     }
     let bot = text(args, 0);

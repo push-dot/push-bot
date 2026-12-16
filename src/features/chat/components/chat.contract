@@ -6,6 +6,9 @@ use UserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, 
 use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
+use VaultCard from "./vault.contract"
+use VaultReply from "../../vault/index.contract"
+use authenticate, LocalAuthentication from "@exact/local-auth"
 
 shape ChatMotion
   prefersReducedMotion: bool
@@ -79,6 +82,12 @@ component ChatRowView
     attach: action
     open: action
     openCode: action
+    openVault: action
+    vaultCancel: action
+    vaultPick: action
+    vaultApprove: action
+    vaultDeny: action
+    vaultBusy: bool
     live: bool
   state fresh = live
   view
@@ -92,6 +101,8 @@ component ChatRowView
       FileCard(row=r, live=fresh, save=save, busy=saving)
     else if r.kind == "codeSession"
       CodeSessionCard(row=r, live=fresh, open=openCode)
+    else if r.kind == "vault"
+      VaultCard(r=r, busy=vaultBusy, openInput=openVault, cancel=vaultCancel, pickMethod=vaultPick, approve=vaultApprove, deny=vaultDeny)
     else if r.kind == "queued"
       QueuedBubble(row=r, live=fresh)
     else if r.kind == "readOff"
@@ -172,7 +183,17 @@ component ChatScreen
   state alertBody = ""
   state shareError = ""
   mutation quickSheetSent as shape ChatView then afterQuickSheetSend
+  mutation vaulted as shape VaultReply then afterVault
+  mutation vaultChecked as shape LocalAuthentication then afterVaultCheck
+  state usingRequest = ""
+  state pendingSeen = false
+  resource vaultOpen = chatVaultPending(botId, epoch) when current(chat) and active as shape VaultReply else empty()
+  task adoptPending when current(vaultOpen) and not pendingSeen
+    after(1, adoptVault)
   derive view = newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), editedCard), flushed), stopped), cleared)
+  derive refusedIds = view.rows.filter(r => r.kind == "vault" and r.vault.refused and r.vault.status == "pending").map(r => r.vault.requestId)
+  task dropRefused when refusedIds.length > 0 key=refusedIds.join(" ")
+    after(1, cancelRefused)
   task quickSheetStream when showUi and quickSendBot == botId and quickSendSeq > 0 key=quickSendSeq
     after(600, fireQuickSheetSend)
   derive base = older.rows.concat(view.rows)
@@ -292,6 +313,51 @@ component ChatScreen
     send answeredCard = chatAnswer(botId, surfaceId, optionId, optionIds)
   action editCard(surfaceId: string, edits: A2uiEdit[])
     send editedCard = chatCardEdit(botId, surfaceId, edits)
+  action openVault(requestId: string)
+    sheetOpened = true
+    open(path("secureInput", botId, requestId))
+  action vaultCancel(requestId: string)
+    if not pending(vaulted)
+      send vaulted = chatVaultCancel(botId, requestId)
+  action vaultPick(requestId: string, method: string)
+    if not pending(vaulted)
+      send vaulted = chatVaultMethod(botId, requestId, method)
+  action vaultDeny(requestId: string)
+    if not pending(vaulted)
+      send vaulted = chatVaultUse(botId, requestId, false)
+  action vaultApprove(requestId: string)
+    if not pending(vaulted) and not pending(vaultChecked)
+      usingRequest = requestId
+      send vaultChecked = authenticate(reason="purpose.vault")
+  action afterVaultCheck
+    match vaultChecked
+      case some(c)
+        send vaulted = chatVaultUse(botId, usingRequest, true)
+      case none
+        match failure(vaultChecked)
+          case some(f)
+            if f.code != "USER_CANCEL"
+              alert("본인 확인에 실패했어요", "다시 해 주세요.")
+          case none
+            usingRequest = usingRequest
+  action afterVault
+    match vaulted
+      case some(r)
+        step = step + 1
+        if not r.ok
+          alert("처리하지 못했어요", r.error)
+      case none
+        step = step
+  action cancelRefused
+    if not pending(vaulted)
+      match refusedIds.at(0)
+        case some(id)
+          send vaulted = chatVaultCancel(botId, id)
+        case none
+          step = step
+  action adoptVault
+    pendingSeen = true
+    step = step + 1
   action openCodeCard(sessionId: string)
     if plan == "FREE"
       openPlanScreen()
@@ -525,7 +591,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 16) padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=18
-                ChatRowView(r=r, xl=xl, answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))
+                ChatRowView(r=r, xl=xl, answered=answerCard, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultPick=vaultPick, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion))
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")
               row pointer-events="auto" display="flex" backgroundMaterial="glass" border-radius=999

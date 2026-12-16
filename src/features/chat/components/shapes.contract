@@ -25,6 +25,18 @@ shape SourceLink
   title: string
   path: string
 
+shape VaultRow
+  flow: string
+  kind: string
+  requestId: string
+  status: string
+  title: string
+  site: string
+  note: string
+  googleOption: string
+  refused: bool
+  identity: bool
+
 shape ChatRow
   id: string
   kind: string
@@ -41,6 +53,7 @@ shape ChatRow
   sessionId: string
   codeStatus: string
   repoLabel: string
+  vault: VaultRow
 
 shape ChatView
   rows: ChatRow[]

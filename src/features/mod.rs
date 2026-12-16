@@ -10,3 +10,4 @@ pub mod github;
 pub mod materials;
 pub mod my;
 pub mod terms;
+pub mod vault;

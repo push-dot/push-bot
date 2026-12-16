@@ -30,6 +30,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "auth.apple app.push.bot",
             "device.notifications purpose.notifications",
             "device.push",
+            "device.local-auth purpose.vault",
             "secret.keep session",
             "secret.keep invite",
             "secret.keep push-token",

@@ -12,6 +12,9 @@ mod switch_tests;
 #[cfg(test)]
 mod tests;
 mod thread;
+mod vault;
+#[cfg(test)]
+mod vault_tests;
 mod view;
 
 pub(crate) use view::block as block_shape;

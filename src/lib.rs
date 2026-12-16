@@ -100,6 +100,12 @@ pub const RUST_SOURCES: &[&str] = &[
     "a2uiView",
     "a2uiPreviewFrame",
     "a2uiPreviewAnswered",
+    "chatVaultRequest",
+    "chatVaultSubmit",
+    "chatVaultCancel",
+    "chatVaultMethod",
+    "chatVaultUse",
+    "chatVaultPending",
     "chatMentionAt",
     "chatMentionLists",
     "chatQuickStart",
@@ -138,6 +144,10 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatReview",
     "profileChanges",
     "undoProfileChange",
+    "vaultList",
+    "vaultDelete",
+    "vaultSetMethod",
+    "vaultDisconnect",
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -192,6 +202,8 @@ fn shape(source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
         features::billing::shape(reply)
     } else if features::code::SOURCES.contains(&source) {
         features::code::shape(reply)
+    } else if features::vault::SOURCES.contains(&source) {
+        features::vault::shape(reply)
     } else if features::chat::SOURCES.contains(&source) {
         features::chat::shape(reply)
     } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
@@ -220,7 +232,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
@@ -256,6 +268,7 @@ impl DataSource for PushBot {
             .or_else(|| features::my::start(app, store, source, args))
             .or_else(|| features::billing::start(app, store, source, args))
             .or_else(|| features::code::start(app, store, source, args))
+            .or_else(|| features::vault::start(app, store, source, args))
             .or_else(|| library(source, args))
             .or_else(|| features::chat::start(app, store, source, args))
         {

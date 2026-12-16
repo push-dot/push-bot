@@ -90,8 +90,10 @@ pub fn base_url(origin: &str) -> String {
     format!("{origin}{API_PATH}")
 }
 
+const SECRETS_PATH: &str = "vault/secrets";
+
 pub fn needs_idempotency_key(method: Method, path: &str) -> bool {
-    method == Method::Post && !path.ends_with(STREAM_SUFFIX)
+    method == Method::Post && !path.ends_with(STREAM_SUFFIX) && path.trim_start_matches('/') != SECRETS_PATH
 }
 
 fn form_encode(text: &str) -> String {

@@ -1,0 +1,174 @@
+use b1, b2, c1 from "../../../theme/tokens.contract"
+use ChatRow from "./shapes.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+use keepWords from "../../../shared/components/text.contract"
+
+shape VaultRequest
+  found: bool
+  flow: string
+  kind: string
+  label: string
+  title: string
+  consentTitle: string
+  site: string
+  identity: bool
+  status: string
+  refused: bool
+
+shape VaultSubmit
+  ok: bool
+  error: string
+  refused: bool
+
+fn vaultClosed(status: string, flow: string): string = status == "done" ? (flow == "secretUse" ? "" : "저장했어요") : status == "approved" ? "승인했어요" : status == "denied" ? "거절했어요" : status == "canceled" ? (flow == "loginMethod" ? "선택하지 않았어요" : "입력하지 않았어요") : status == "expired" ? "시간이 지났어요. 다시 요청해 주세요" : ""
+
+component VaultPill
+  props
+    label: string
+    primary: bool
+    disabled: bool
+    press: action
+    testId: string
+  view
+    button press=press disabled=disabled appearance="none" min-height=48 padding="0 16px" border-radius=24 background-color=(primary ? "push.ac" : "push.bg") opacity=(disabled ? 0.4 : 1) display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId=testId
+      text label color=(primary ? "push.onFill" : "push.t1") class=b1 font-weight=700 text-align="center"
+
+component VaultCard
+  props
+    r: ChatRow
+    busy: bool
+    openInput: action
+    cancel: action
+    pickMethod: action
+    approve: action
+    deny: action
+  view
+    column display="flex" flex-direction="column" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" testId=`vault-card-${r.vault.requestId}`
+      column display="flex" flex-direction="column" gap=12
+        if r.vault.flow == "secureInput" and r.vault.refused
+          column display="flex" flex-direction="column" gap=4
+            text "이 정보는 받지 않아요" class=b2 font-weight=700 color="push.t1" testId=`vault-refused-title-${r.vault.requestId}`
+            text "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요." class=c1 color="push.t2" testId=`vault-refused-body-${r.vault.requestId}`
+        else
+          column display="flex" flex-direction="column" gap=4
+            text keepWords(r.vault.title) class=b2 font-weight=700 color="push.t1" testId=`vault-title-${r.vault.requestId}`
+            if r.vault.site != "" and r.vault.flow == "secureInput"
+              text r.vault.site class=c1 color="push.t3" testId=`vault-site-${r.vault.requestId}`
+            if r.vault.note != "" and (r.vault.status == "pending" or r.vault.flow != "loginMethod")
+              text r.vault.note class=c1 color="push.t3" testId=`vault-note-${r.vault.requestId}`
+          if r.vault.status == "pending"
+            if r.vault.flow == "secureInput"
+              column display="flex" flex-direction="column" gap=8
+                VaultPill(label="입력하기", primary=true, disabled=busy, press=openInput(r.vault.requestId), testId=`vault-open-${r.vault.requestId}`)
+                VaultPill(label="나중에 할게요", primary=false, disabled=busy, press=cancel(r.vault.requestId), testId=`vault-cancel-${r.vault.requestId}`)
+            else if r.vault.flow == "loginMethod"
+              column display="flex" flex-direction="column" gap=8
+                if r.vault.googleOption != ""
+                  VaultPill(label=r.vault.googleOption, primary=true, disabled=busy, press=pickMethod(r.vault.requestId, "google"), testId=`vault-google-${r.vault.requestId}`)
+                VaultPill(label="아이디·비밀번호 입력하기", primary=(r.vault.googleOption == ""), disabled=busy, press=pickMethod(r.vault.requestId, "password"), testId=`vault-password-${r.vault.requestId}`)
+            else
+              row display="flex" gap=8
+                column flex=1
+                  VaultPill(label="승인", primary=true, disabled=busy, press=approve(r.vault.requestId), testId=`vault-approve-${r.vault.requestId}`)
+                column flex=1
+                  VaultPill(label="거절", primary=false, disabled=busy, press=deny(r.vault.requestId), testId=`vault-deny-${r.vault.requestId}`)
+          else if r.vault.flow == "loginMethod" and r.vault.status == "done"
+            text r.vault.note class=c1 color="push.t3" testId=`vault-state-${r.vault.requestId}`
+          else if vaultClosed(r.vault.status, r.vault.flow) != ""
+            text vaultClosed(r.vault.status, r.vault.flow) class=c1 color="push.t3" testId=`vault-state-${r.vault.requestId}`
+
+component SecureField
+  props
+    label: string
+    value: string
+    edit: action
+    submit: action
+    secure: bool
+    autofill: string
+    numeric: bool
+    focus: bool
+    testId: string
+  view
+    row align-items="center" gap=10 height=52 box-sizing="border-box" padding="0 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId=`${testId}-field`
+      input value=value input=edit submit=submit type=(secure ? "password" : "text") autocomplete=autofill inputmode=(numeric ? "numeric" : "text") autocapitalize="none" autocorrect="off" spellcheck=false writingsuggestions=false autofocus=focus placeholder=label aria-label=label testId=testId flex=1 min-width=0 border="none" background-color="transparent" class=b1 color="push.t1"
+
+component SecureInputSheet
+  props
+    botId: string
+    requestId: string
+    back: action
+  resource req = chatVaultRequest(botId, requestId) as shape VaultRequest else empty()
+  mutation sent as shape VaultSubmit then afterSend
+  state consented = false
+  state username = ""
+  state password = ""
+  state code = ""
+  state value = ""
+  state error = ""
+  derive consenting = req.identity and not consented
+  derive open = req.found and req.status == "pending" and not req.refused
+  derive filled = req.kind == "login" ? (username.trim() != "" and password != "") : req.kind == "otp" ? code.trim() != "" : value != ""
+  derive canSend = open and filled and not consenting and not pending(sent)
+  action agree
+    consented = true
+  action editUsername(v: string)
+    username = v
+    error = ""
+  action editPassword(v: string)
+    password = v
+    error = ""
+  action editCode(v: string)
+    code = v
+    error = ""
+  action editValue(v: string)
+    value = v
+    error = ""
+  action primary
+    if consenting
+      consented = true
+    else
+      save()
+  action save
+    if canSend
+      send sent = chatVaultSubmit(botId, requestId, username.trim(), password, code.trim(), value, consented)
+  action afterSend
+    match sent
+      case some(r)
+        if r.ok
+          back()
+        else
+          error = r.error
+          if r.refused
+            username = ""
+            password = ""
+            code = ""
+            value = ""
+      case none
+        error = error
+  view
+    SheetBody(title="", description="", titleId="secure-title", testId="secure-sheet", gap=12, page=true, closeId="secure-close", close=back, actionLabel=(not open ? "" : consenting ? "동의하고 입력하기" : req.kind == "otp" ? "보내기" : "저장하기"), action=primary, actionId="secure-save", actionDisabled=(consenting ? false : not canSend), secondaryLabel=(open and consenting ? "동의하지 않아요" : ""), secondary=back, secondaryId="secure-decline", secondaryDisabled=false, slimAction=false)
+      scroll flex=1 min-height=0
+        column gap=12 padding-top=8
+          if not req.found
+            column testId="secure-loading"
+          else if req.refused
+            text "이 정보는 받지 않아요" class=b2 font-weight=700 testId="secure-refused-title"
+            text "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요." class=c1 color="push.t2" testId="secure-refused-body"
+          else if not open
+            text (req.status == "expired" ? "시간이 지났어요. 다시 요청해 주세요" : "이미 처리한 요청이에요") class=b1 color="push.t2" testId="secure-closed"
+          else if consenting
+            text req.consentTitle role="heading" aria-level=2 class=b2 font-weight=700 testId="secure-consent-title"
+            text "고유식별정보라서 따로 동의를 받아요. 암호화해서 저장하고, 마이 › 로그인 정보에서 언제든 지울 수 있어요." class=c1 color="push.t2" testId="secure-consent-body"
+          else
+            if req.site != ""
+              text req.site class=c1 color="push.t3" testId="secure-site"
+            if req.kind == "login"
+              SecureField(label="아이디", value=username, edit=editUsername, submit=save, secure=false, autofill="username", numeric=false, focus=true, testId="secure-username")
+              SecureField(label="비밀번호", value=password, edit=editPassword, submit=save, secure=true, autofill="current-password", numeric=false, focus=false, testId="secure-password")
+            else if req.kind == "otp"
+              SecureField(label="인증 코드", value=code, edit=editCode, submit=save, secure=true, autofill="one-time-code", numeric=true, focus=true, testId="secure-code")
+            else
+              SecureField(label=req.label, value=value, edit=editValue, submit=save, secure=true, autofill="off", numeric=false, focus=true, testId="secure-value")
+            text "입력한 값은 AI가 볼 수 없어요" class=c1 color="push.t3" padding="0 4px" testId="secure-hint"
+            if error != ""
+              text error class=c1 color="push.red" role="alert" padding="0 4px" testId="secure-error"
