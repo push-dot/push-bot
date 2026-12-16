@@ -209,3 +209,37 @@ fn open_requests_come_back_as_cards_after_a_reload() {
     assert_eq!(w.calls[0].path, "/vault/requests?status=pending");
     assert!(!w.app.chat().sessions.of("b1").view(0.0, "").running);
 }
+
+#[test]
+fn a_request_missing_from_the_session_is_fetched_from_pending() {
+    let mut w = world(|_, p| {
+        if p.starts_with("/vault/requests") {
+            reply(
+                200,
+                json!({ "data": { "items": [
+                    { "type": "request_secure_input", "requestId": "r9", "kind": "login", "label": "사람인 로그인", "site": { "domain": "saramin.co.kr", "name": "사람인" }, "mode": "persistent", "identity": false, "status": "pending" }
+                ] } }),
+            )
+        } else {
+            failing(404, "NOT_FOUND")
+        }
+    });
+    let view: shapes::VaultRequest = ask(&mut w, "chatVaultFetchRequest", &[s("b1"), s("r9")]);
+    assert!(view.found && !view.missing);
+    assert_eq!(view.title, "로그인 정보");
+    assert_eq!(view.site, "사람인 · saramin.co.kr");
+}
+
+#[test]
+fn a_request_that_is_not_pending_is_missing_not_loading() {
+    let mut w = world(|_, _| reply(200, json!({ "data": { "items": [] } })));
+    let view: shapes::VaultRequest = ask(&mut w, "chatVaultFetchRequest", &[s("b1"), s("nope")]);
+    assert!(!view.found && view.missing);
+}
+
+#[test]
+fn a_request_not_checked_yet_stays_loading() {
+    let mut w = world(|_, _| reply(200, json!({ "data": { "items": [] } })));
+    let view: shapes::VaultRequest = ask(&mut w, "chatVaultRequest", &[s("b1"), s("nope")]);
+    assert!(!view.found && !view.missing);
+}

@@ -1,4 +1,4 @@
-use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, MaterialPickSheet, ChangeSheet, SecureInputSheet from "../../features/chat/index.contract"
+use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, MaterialPickSheet, ChangeSheet, SecureInputSheet, VaultRequest from "../../features/chat/index.contract"
 
 fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange", "secureInput"].includes(route)
 fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange", "secureInput"].includes(route)
@@ -39,6 +39,15 @@ component ChatScreens
     noteQuickSend: action
     consumeQuickSend: action
   state threadKick = 0
+  state asked = false
+  resource initialFallback = chatVaultRequest(botId, requestId) when route == "secureInput" as shape VaultRequest else empty()
+  mutation fetched as shape VaultRequest
+  derive fallback = match fetched { case some(r) => r, case none => initialFallback }
+  task fetchPending when route == "secureInput" and not asked
+    after(1, fetchRequest)
+  action fetchRequest
+    asked = true
+    send fetched = chatVaultFetchRequest(botId, requestId)
   action onQuickSheetSent(seq: number)
     noteQuickSend(botId, qs, seq)
   view
@@ -64,7 +73,7 @@ component ChatScreens
             ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
         else if route == "secureInput"
           column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
-            SecureInputSheet(botId=botId, requestId=requestId, back=back)
+            SecureInputSheet(botId=botId, requestId=requestId, fallback=fallback, back=back)
         else if route != "chat"
           column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
             QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap, onSent=onQuickSheetSent)

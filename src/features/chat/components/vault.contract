@@ -5,6 +5,7 @@ use keepWords from "../../../shared/components/text.contract"
 
 shape VaultRequest
   found: bool
+  missing: bool
   flow: string
   kind: string
   label: string
@@ -88,8 +89,10 @@ component SecureInputSheet
   props
     botId: string
     requestId: string
+    fallback: VaultRequest
     back: action
-  resource req = chatVaultRequest(botId, requestId) as shape VaultRequest else empty()
+  resource initial = chatVaultRequest(botId, requestId) as shape VaultRequest else empty()
+  derive req = initial.found ? initial : (fallback.found or fallback.missing ? fallback : initial)
   mutation sent as shape VaultSubmit then afterSend
   state consented = false
   state username = ""
@@ -141,8 +144,12 @@ component SecureInputSheet
     SheetBody(title="", description="", titleId="secure-title", testId="secure-sheet", gap=12, page=true, closeId="secure-close", close=back, actionLabel=(not open ? "" : consenting ? "동의하고 입력하기" : req.kind == "otp" ? "보내기" : "저장하기"), action=primary, actionId="secure-save", actionDisabled=(consenting ? false : not canSend), secondaryLabel=(open and consenting ? "동의하지 않아요" : ""), secondary=back, secondaryId="secure-decline", secondaryDisabled=false, slimAction=false)
       scroll flex=1 min-height=0
         column gap=12 padding-top=8
-          if not req.found
+          if not req.found and not req.missing
             column testId="secure-loading"
+          else if req.missing
+            text "요청을 찾지 못했어요. 채팅에서 다시 열어 주세요." class=b1 color="push.t2" testId="secure-missing"
+            button press=back min-height=48 padding="0 16px" border-radius=24 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="secure-missing-close"
+              text "닫기" class=b1 font-weight=700 color="push.t1"
           else if req.refused
             text "이 정보는 받지 않아요" class=b2 font-weight=700 testId="secure-refused-title"
             text "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요." class=c1 color="push.t2" testId="secure-refused-body"

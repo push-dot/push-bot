@@ -2,7 +2,7 @@ use exact_runner::Value;
 use serde_json::{Map, Value as Json};
 
 use super::owned::owned;
-use crate::app::steps::Steps;
+use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::chat::{vault_card, ChatAction, ChatItem, VaultCard};
 use crate::features::vault::{consent_title, site_line};
@@ -72,6 +72,7 @@ fn sheet_title(card: &VaultCard) -> String {
 fn view(card: &VaultCard) -> shapes::VaultRequest {
     shapes::VaultRequest {
         found: true,
+        missing: false,
         flow: card.flow.clone(),
         kind: card.kind.clone(),
         label: card.label.clone(),
@@ -88,6 +89,26 @@ fn run(steps: Steps) -> Started {
     owned(steps)
 }
 
+fn pending_cards(got: &[Fetched]) -> Vec<VaultCard> {
+    got.first()
+        .and_then(|g| g.clone().ok().flatten())
+        .map(|data| {
+            data.get("items")
+                .unwrap_or(&data)
+                .as_array()
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(Json::as_object)
+                        .filter_map(|v| Some(vault_card(v, v.get("type")?.as_str()?)))
+                        .filter(|c| !c.request_id.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+        .unwrap_or_default()
+}
+
 pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
     let bot = text(args, 0);
     let request_id = text(args, 1);
@@ -95,6 +116,22 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
         "chatVaultRequest" => {
             let found = card_of(app, &bot, &request_id);
             super::owned::now(found.as_ref().map_or_else(shapes::VaultRequest::default, view).to_value())
+        }
+        "chatVaultFetchRequest" => {
+            let request_id = text(args, 1);
+            run(Steps::new(vec![get_pending_requests()], move |_, _, _, got| {
+                Ok(pending_cards(&got)
+                    .iter()
+                    .find(|c| c.request_id == request_id)
+                    .map_or_else(
+                        || shapes::VaultRequest {
+                            missing: true,
+                            ..Default::default()
+                        },
+                        view,
+                    )
+                    .to_value())
+            }))
         }
         "chatVaultSubmit" => {
             let Some(card) = card_of(app, &bot, &request_id).filter(|c| c.status == STATUS_PENDING && !is_refused_label(&c.label)) else {
@@ -168,22 +205,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
             }))
         }
         "chatVaultPending" => run(Steps::new(vec![get_pending_requests()], move |app, _, _, got| {
-            let cards: Vec<VaultCard> = match got.first().and_then(|g| g.clone().ok().flatten()) {
-                Some(data) => data
-                    .get("items")
-                    .unwrap_or(&data)
-                    .as_array()
-                    .map(|items| {
-                        items
-                            .iter()
-                            .filter_map(Json::as_object)
-                            .filter_map(|v| Some(vault_card(v, v.get("type")?.as_str()?)))
-                            .filter(|c| !c.request_id.is_empty())
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-                None => vec![],
-            };
+            let cards = pending_cards(&got);
             let ok = !cards.is_empty();
             if ok {
                 app.chat().sessions.of(&bot).dispatch(&ChatAction::Vault(cards));
