@@ -172,7 +172,7 @@ test "a secret use card shows its title and denies without a device check" on we
   clock data
   clock settle
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secret-use" method POST body.approved == false
-  expect text "vault-state-u3" == "거절했어요"
+  expect text "vault-state-u3" == "사용하지 않았어요"
 
 test "an approve that cannot check the device sends nothing" on web
   at "/bots/b1"
