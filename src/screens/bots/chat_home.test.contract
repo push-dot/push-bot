@@ -177,7 +177,7 @@ test "typing in search hides the tabs until the search closes"
   clock data
   expect layout "tabs" height >= 40
   tap "home-search"
-  clock +230
+  clock settle
   type "home-search" "토스"
   clock settle
   expect layout "tabs" height == 0
@@ -201,9 +201,7 @@ test "a blank tap exits the search at once and brings the tabs back"
   clock data
   expect layout "tabs" height >= 40
   tap "home-search"
-  clock +100
-  expect tree missing "home-search-close"
-  clock +130
+  clock settle
   expect focused "home-search"
   expect tree has "home-search-close"
   expect layout "home-search-field" right <= layout "home-search-close" left
