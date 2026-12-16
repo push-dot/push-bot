@@ -204,14 +204,51 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                 .to_value())
             }))
         }
-        "chatVaultPending" => run(Steps::new(vec![get_pending_requests()], move |app, _, _, got| {
-            let cards = pending_cards(&got);
-            let ok = !cards.is_empty();
-            if ok {
-                app.chat().sessions.of(&bot).dispatch(&ChatAction::Vault(cards));
-            }
-            Ok(reply(ok, "").to_value())
-        })),
+        "chatVaultPending" => {
+            let pending: Vec<String> = app
+                .chat()
+                .sessions
+                .of(&bot)
+                .state
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    ChatItem::Vault(card) if card.status == STATUS_PENDING => Some(card.request_id.clone()),
+                    _ => None,
+                })
+                .collect();
+            run(Steps::new(vec![get_pending_requests()], move |app, _, _, got| {
+                let fetched = got.first().is_some_and(Result::is_ok);
+                let cards = pending_cards(&got);
+                let ok = !cards.is_empty();
+                if fetched {
+                    let session = app.chat().sessions.of(&bot);
+                    let stale: Vec<String> = session
+                        .state
+                        .items
+                        .iter()
+                        .filter_map(|item| match item {
+                            ChatItem::Vault(card)
+                                if card.status == STATUS_PENDING
+                                    && session.known.contains(&card.id)
+                                    && pending.contains(&card.request_id)
+                                    && !cards.iter().any(|c| c.request_id == card.request_id) =>
+                            {
+                                Some(card.request_id.clone())
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    if ok {
+                        session.dispatch(&ChatAction::Vault(cards));
+                    }
+                    if !stale.is_empty() {
+                        session.dispatch(&ChatAction::VaultExpire(stale));
+                    }
+                }
+                Ok(reply(ok, "").to_value())
+            }))
+        }
         _ => None,
     }
 }

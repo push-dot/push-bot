@@ -7,7 +7,7 @@ use crate::features::chat::types::{
     date_ms, Awaiting, ChatAction, ChatItem, ChatState, EvidenceAnswer, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolAnswer,
     ToolFrame, ToolItem, ToolState, VaultCard,
 };
-use crate::features::vault::{NOTICE_SECRET_IN_CHAT, STATUS_PENDING};
+use crate::features::vault::{NOTICE_SECRET_IN_CHAT, STATUS_EXPIRED, STATUS_PENDING};
 use crate::shared::utils::number::js_round;
 
 pub fn empty_chat() -> ChatState {
@@ -346,6 +346,7 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
             with_items(s, items, at)
         }
         Frame::Notice { .. } => s.clone(),
+        Frame::UserMessage { .. } => s.clone(),
         Frame::Vault(card) => ChatState {
             items: upsert_vault(&s.items, card),
             ..s.clone()
@@ -460,10 +461,28 @@ fn set_evidence_answer(items: &[ChatItem], id: &str, answer: Option<EvidenceAnsw
         .collect()
 }
 
+fn expire_vault(items: &[ChatItem], request_id: Option<&str>) -> Vec<ChatItem> {
+    items
+        .iter()
+        .map(|item| match item {
+            ChatItem::Vault(card) if card.status == STATUS_PENDING && request_id.is_none_or(|id| id == card.request_id) => ChatItem::Vault(VaultCard {
+                status: STATUS_EXPIRED.into(),
+                ..card.clone()
+            }),
+            other => other.clone(),
+        })
+        .collect()
+}
+
 fn answer_items(items: &[ChatItem], id: &str, picked: &[String]) -> Vec<ChatItem> {
     let closed = patch_model(items, id, &[("open", json!(false)), ("picked", json!(picked))]);
     let answer = picked.first().and_then(|option| ToolAnswer::of_option(option));
-    set_tool_answer(&closed, id, answer)
+    let items = set_tool_answer(&closed, id, answer);
+    if picked.is_empty() {
+        expire_vault(&items, Some(id))
+    } else {
+        items
+    }
 }
 
 fn status_answer(items: &[ChatItem], id: &str, status: &str) -> Vec<ChatItem> {
@@ -487,7 +506,7 @@ fn awaiting_of(items: &[ChatItem], surface_id: &str) -> Awaiting {
 pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
     match action {
         ChatAction::Send { id, text, at, chips } => {
-            let mut items = s.items.clone();
+            let mut items = expire_vault(&s.items, None);
             items.push(ChatItem::User {
                 id: id.clone(),
                 text: text.clone(),
@@ -522,6 +541,38 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             items: s.items.clone(),
         },
         ChatAction::Frame(ev) => frame(s, ev),
+        ChatAction::UserMessage { local, id, text, .. } => {
+            let mut items = s.items.clone();
+            let Some(at) = items.iter().position(|item| matches!(item, ChatItem::User { id, .. } if id == local)) else {
+                return s.clone();
+            };
+            let ChatItem::User { chips, .. } = &items[at] else { unreachable!() };
+            let chips = chips.clone();
+            items[at] = ChatItem::User {
+                id: id.clone(),
+                text: text.clone(),
+                chips,
+            };
+            let run = match &s.run {
+                Run::Running {
+                    started_at,
+                    status,
+                    waiting_on,
+                    after,
+                } if after.as_deref() == Some(local.as_str()) => Run::Running {
+                    started_at: *started_at,
+                    status: status.clone(),
+                    waiting_on: waiting_on.clone(),
+                    after: Some(id.clone()),
+                },
+                _ => s.run.clone(),
+            };
+            ChatState {
+                items,
+                run,
+                link: s.link.clone(),
+            }
+        }
         ChatAction::Closed(reason) => close_link(s, reason),
         ChatAction::Stopped { resumable } => stop(s, *resumable, None),
         ChatAction::Paused => ChatState {
@@ -542,6 +593,20 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
         ChatAction::AnswerDone => ChatState { run: IDLE, ..s.clone() },
         ChatAction::Vault(cards) => ChatState {
             items: cards.iter().fold(s.items.clone(), |items, card| upsert_vault(&items, card)),
+            ..s.clone()
+        },
+        ChatAction::VaultExpire(ids) => ChatState {
+            items: s
+                .items
+                .iter()
+                .map(|item| match item {
+                    ChatItem::Vault(card) if card.status == STATUS_PENDING && ids.iter().any(|id| id == &card.request_id) => ChatItem::Vault(VaultCard {
+                        status: STATUS_EXPIRED.into(),
+                        ..card.clone()
+                    }),
+                    other => other.clone(),
+                })
+                .collect(),
             ..s.clone()
         },
         ChatAction::VaultStatus { request_id, status } => ChatState {

@@ -80,18 +80,33 @@ fn upload_code(f: &ApiFailure) -> &'static str {
 
 enum Then {
     Follow { turn: Option<String>, after: Option<f64> },
-    Resend,
-    Send { body: Outgoing, stream: u64, send: u64 },
+    Resend { local: String },
+    Send { body: Outgoing, stream: u64, send: u64, local: String },
 }
 
 enum Step {
     Start,
-    Opening { reload: bool },
+    Opening {
+        reload: bool,
+    },
     Codes,
     Token(Then),
-    Streaming { mine: u64, send_seq: u64, sent: bool },
-    Answering { pick: Pick, mine: u64 },
-    Uploading { body: Outgoing, stream: u64, send: u64 },
+    Streaming {
+        mine: u64,
+        send_seq: u64,
+        sent: bool,
+        local: Option<String>,
+    },
+    Answering {
+        pick: Pick,
+        mine: u64,
+    },
+    Uploading {
+        body: Outgoing,
+        stream: u64,
+        send: u64,
+        local: String,
+    },
 }
 
 pub struct Thread {
@@ -138,13 +153,14 @@ impl Thread {
         self.done(app, now)
     }
 
-    fn stream(&mut self, app: &mut App, request: Request, sent: bool) -> Next {
+    fn stream(&mut self, app: &mut App, request: Request, sent: bool, local: Option<String>) -> Next {
         let s = app.chat().sessions.of(&self.bot);
         s.stream += 1;
         self.at = Step::Streaming {
             mine: s.stream,
             send_seq: s.send_seq,
             sent,
+            local,
         };
         Next::Need(Need::Stream(request))
     }
@@ -175,7 +191,8 @@ impl Thread {
             return post_approval(path, json);
         }
         if matches!(s.state.link, Link::Resend) && s.inflight.is_some() {
-            return self.token(true, Then::Resend);
+            let local = s.inflight_local.clone();
+            return self.token(true, Then::Resend { local });
         }
         if let Some(mut body) = s.pending.take() {
             if !matches!(s.state.link, Link::Open { .. }) {
@@ -189,13 +206,14 @@ impl Thread {
             s.send_seq += 1;
             let send = s.send_seq;
             let stream = s.stream;
+            let local = s.pending_local.clone();
             body.chips = None;
             return match body.file.take() {
                 Some(file) => {
-                    self.at = Step::Uploading { body, stream, send };
+                    self.at = Step::Uploading { body, stream, send, local };
                     Next::Need(crate::features::files::upload_need(&file))
                 }
-                None => self.token(false, Then::Send { body, stream, send }),
+                None => self.token(false, Then::Send { body, stream, send, local }),
             };
         }
         if let Link::Resume { turn, seq, refresh, .. } = s.state.link.clone() {
@@ -218,9 +236,9 @@ impl Thread {
                     .map(|a| vec![("after".to_string(), crate::shared::utils::number::js_text(a))])
                     .unwrap_or_default();
                 let request = stream_request(app, &bot_path(&bot, "stream"), query, None, token.as_deref());
-                self.stream(app, request, false)
+                self.stream(app, request, false, None)
             }
-            Then::Resend => {
+            Then::Resend { local } => {
                 let s = app.chat().sessions.of(&bot);
                 if !matches!(s.state.link, Link::Resend) {
                     return self.finish(app, now);
@@ -229,9 +247,9 @@ impl Thread {
                 let body = s.inflight.as_ref().map(Outgoing::body).unwrap_or_default();
                 let key = s.inflight_key.clone();
                 let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&body, &key)), token.as_deref());
-                self.stream(app, request, true)
+                self.stream(app, request, true, Some(local))
             }
-            Then::Send { body, stream, send } => {
+            Then::Send { body, stream, send, local } => {
                 let retry = {
                     let s = app.chat().sessions.of(&bot);
                     if s.stream != stream || s.send_seq != send {
@@ -244,13 +262,15 @@ impl Thread {
                 if !matches!(s.state.link, Link::Open { .. }) {
                     s.retry_key = Some(key);
                     s.pending = Some(body);
+                    s.pending_local = local;
                     return self.drain(app, now);
                 }
                 let json = body.body();
                 s.inflight = Some(body);
+                s.inflight_local = local.clone();
                 app.chat().sessions.of(&bot).inflight_key = key.clone();
                 let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&json, &key)), token.as_deref());
-                self.stream(app, request, true)
+                self.stream(app, request, true, Some(local))
             }
         }
     }
@@ -302,7 +322,7 @@ impl ChatFlow for Thread {
                 self.done(app, now)
             }
             (Step::Token(then), Got::Access(token)) => self.after_token(app, store, now, then, token),
-            (Step::Streaming { mine, send_seq, sent }, got) => {
+            (Step::Streaming { mine, send_seq, sent, local }, got) => {
                 let current = {
                     let s = app.chat().sessions.of(&bot);
                     s.stream == mine && s.send_seq == send_seq
@@ -310,9 +330,9 @@ impl ChatFlow for Thread {
                 match got {
                     Got::Message(message) => {
                         if let (true, Some(action)) = (current, action_of(&message)) {
-                            app.chat().sessions.of(&bot).on_action(action);
+                            app.chat().sessions.of(&bot).on_stream_action(action, local.as_deref());
                         }
-                        self.at = Step::Streaming { mine, send_seq, sent };
+                        self.at = Step::Streaming { mine, send_seq, sent, local };
                         Next::Emit(view_of(app, &bot, now, ""))
                     }
                     Got::Ended(outcome) => {
@@ -369,11 +389,11 @@ impl ChatFlow for Thread {
                     }
                 }
             }
-            (Step::Uploading { mut body, stream, send }, got) => match data_of(got) {
+            (Step::Uploading { mut body, stream, send, local }, got) => match data_of(got) {
                 Ok(made) => {
                     let id = made.as_ref().and_then(|m| m.get("id")).and_then(Json::as_str).unwrap_or_default().to_string();
                     body.attachments.push(("file".into(), id));
-                    self.token(false, Then::Send { body, stream, send })
+                    self.token(false, Then::Send { body, stream, send, local })
                 }
                 Err(f) => {
                     let error = ServerError {
@@ -567,6 +587,7 @@ impl ChatFlow for Grant {
                     at: now,
                     send: true,
                 });
+                s.pending_local = s.inflight_local.clone();
                 s.pending = Some(held);
             }
             None => s.version += 1.0,

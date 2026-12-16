@@ -277,6 +277,11 @@ pub enum Frame {
     Notice {
         text: String,
     },
+    UserMessage {
+        id: String,
+        text: String,
+        masked: bool,
+    },
     Vault(VaultCard),
     SecretInChat {
         message_id: String,
@@ -307,6 +312,7 @@ impl Frame {
             Frame::File { .. } => "file",
             Frame::CodeSession { .. } => "codeSession",
             Frame::Notice { .. } => "notice",
+            Frame::UserMessage { .. } => "user_message",
             Frame::Vault(_) => "vault",
             Frame::SecretInChat { .. } => "secretInChat",
             Frame::Cancelled { .. } => "cancelled",
@@ -527,6 +533,12 @@ pub enum ChatAction {
         send: bool,
     },
     Frame(StreamEvent),
+    UserMessage {
+        local: String,
+        id: String,
+        text: String,
+        masked: bool,
+    },
     Closed(CloseReason),
     Stopped {
         resumable: bool,
@@ -540,6 +552,7 @@ pub enum ChatAction {
     },
     AnswerDone,
     Vault(Vec<VaultCard>),
+    VaultExpire(Vec<String>),
     VaultStatus {
         request_id: String,
         status: String,

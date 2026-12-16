@@ -90,6 +90,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             }
             if let Some(failed) = s.failed_send.take() {
                 s.retry_key = Some(failed.key);
+                s.pending_local = failed.id;
                 s.dispatch(&ChatAction::Follow {
                     turn: None,
                     after: None,
