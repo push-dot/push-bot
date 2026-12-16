@@ -1,8 +1,8 @@
-use CodeHome, CodeSession, CodePlugins, CodeModelPicker from "../../features/code/index.contract"
+use CodeHome, CodeSession, CodePlugins, CodeModelPicker, CodePublishDiff from "../../features/code/index.contract"
 
-fn ownsCode(route: string): bool = ["code", "codePlugins", "session", "codeModel"].includes(route)
-fn isCodeSheet(route: string): bool = ["codePlugins", "codeModel"].includes(route)
-fn codeDetent(route: string): string = route == "codeModel" ? "fit-content" : ""
+fn ownsCode(route: string): bool = ["code", "codePlugins", "session", "codeModel", "codePublish"].includes(route)
+fn isCodeSheet(route: string): bool = ["codePlugins", "codeModel", "codePublish"].includes(route)
+fn codeDetent(route: string): string = route == "codeModel" or route == "codePublish" ? "fit-content" : ""
 
 component CodeScreens
   props
@@ -20,15 +20,19 @@ component CodeScreens
     back: action
   action openModel
     follow(path("codeModel", sessionId))
+  action openPublish
+    follow(path("codePublish", sessionId))
   action chooseModel(name: string)
     pickModel(sessionId, name)
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "session"
-        CodeSession(sessionId=sessionId, swap=swap, openPlan=openPlanScreen, openModel=openModel, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel)
+        CodeSession(sessionId=sessionId, swap=swap, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel)
       else if route == "codePlugins"
         CodePlugins()
       else if route == "codeModel"
         CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)
+      else if route == "codePublish"
+        CodePublishDiff(sessionId=sessionId, back=back)
       else
         CodeHome(plan=plan, open=open)

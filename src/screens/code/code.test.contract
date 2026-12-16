@@ -445,3 +445,159 @@ test "the Code @ menu says when the session has no files"
   expect tree has "code-mention-list"
   expect text "code-mention-empty" == "이 세션에 연결된 파일이 없어요."
   expect tree missing "code-mention-file-title"
+
+test "a session shows its pending publish card and opens the full diff"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "버튼과 오류 문구를 다듬었어요.", "files": [{"path": "src/a.rs", "status": "modified", "added": 2, "removed": 1}, {"path": "src/b.rs", "status": "added", "added": 4, "removed": 0}], "totals": {"files": 2, "added": 6, "removed": 1}, "diff": "diff --git a/src/a.rs b/src/a.rs", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree has "publish-card"
+  expect text "publish-title" == "로그인 문구 다듬기"
+  expect text "publish-summary" == "버튼과 오류 문구를 다듬었어요."
+  expect text "publish-file-src/a.rs" == "src/a.rs"
+  expect text "publish-totals" == "파일 2개 · +6 -1"
+  expect tree has "publish-approve"
+  expect tree has "publish-discard"
+  tap "publish-diff-open"
+  clock settle
+  clock data
+  expect tree has "publish-diff-sheet"
+  expect text "publish-diff-text" == "diff --git a/src/a.rs b/src/a.rs"
+  expect tree missing "publish-diff-truncated"
+
+test "a publish_pending stream event loads the publish card"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree missing "publish-card"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "스트림에서 온 변경", "summary": "", "files": [{"path": "src/a.rs", "status": "modified", "added": 2, "removed": 1}], "totals": {"files": 1, "added": 2, "removed": 1}, "diff": "diff --git a/src/a.rs b/src/a.rs", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "작업", "seq": 1, "at": "2026-12-16T00:00:01Z"}
+    event {"type": "publish_pending", "publishId": "p1", "seq": 2, "at": "2026-12-16T00:00:02Z", "files": [{"path": "src/a.rs", "status": "modified", "added": 2, "removed": 1}], "totals": {"files": 1, "added": 2, "removed": 1}}
+    event {"type": "done", "seq": 3, "at": "2026-12-16T00:00:03Z"}
+    end
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock +1
+  clock data
+  clock settle
+  clock data
+  expect tree has "publish-card"
+  expect tree has "composer-send"
+  expect tree missing "composer-stop"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET times == 2
+  expect text "publish-title" == "스트림에서 온 변경"
+
+test "approve posts with an Idempotency-Key and shows the PR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/approve" method POST with 200 {"data": {"id": "p1", "status": "PUBLISHED", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 238, "url": "https://github.com/cyjoon/push-bot/pull/238"}, "publishedAs": "user", "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": "2026-12-16T00:01:00Z"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "publish-approve"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/approve" method POST has header "Idempotency-Key"
+  expect text "publish-published-as" == "내 GitHub 계정으로 올렸어요"
+  expect tree has "publish-pr"
+  expect tree missing "publish-approve"
+
+test "discard asks for confirmation and shows the discarded note"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/discard" method POST with 200 {"data": {"id": "p1", "status": "DISCARDED", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "publish-discard"
+  clock settle
+  expect tree has "publish-discard-confirm"
+  tap "publish-discard-confirm"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/discard" method POST has header "Idempotency-Key"
+  expect text "publish-discarded" == "변경을 올리지 않고 버렸어요."
+  expect tree missing "publish-approve"
+  expect tree missing "publish-discard"
+
+test "a PUBLISH_NOT_PENDING approve re-reads the publish state"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  at "/code/s1"
+  clock data
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PUBLISHED", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": {"number": 238, "url": "https://github.com/cyjoon/push-bot/pull/238"}, "publishedAs": "app", "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": "2026-12-16T00:01:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/approve" method POST with 409 {"error": {"code": "PUBLISH_NOT_PENDING", "message": "no"}}
+  tap "publish-approve"
+  clock data
+  clock settle
+  expect text "publish-published-as" == "Push 앱으로 올렸어요"
+  expect tree has "publish-pr"
+  expect tree missing "publish-approve"
+
+test "a GITHUB_NOT_CONNECTED approve points to the Code home connect button"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/approve" method POST with 409 {"error": {"code": "GITHUB_NOT_CONNECTED", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "publish-approve"
+  clock data
+  clock settle
+  expect text "publish-error" == "GitHub를 연결해야 올릴 수 있어요. Code 홈 위쪽 연결 버튼에서 연결해 주세요."
+  expect tree has "publish-approve"
+
+test "a GITHUB_PUSH_FAILED approve shows the failure and allows retry"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/approve" method POST with 502 {"error": {"code": "GITHUB_PUSH_FAILED", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "publish-approve"
+  clock data
+  clock settle
+  expect text "publish-failed-error" == "GitHub에 올리지 못했어요. 다시 올려 주세요."
+  expect tree has "publish-retry"
+  expect tree missing "publish-approve"
+
+test "a network failure keeps the pending card and shows a short error"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  at "/code/s1"
+  clock data
+  clock settle
+  fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish/approve"
+  tap "publish-approve"
+  clock data
+  clock settle
+  expect text "publish-error" == "인터넷 연결을 확인하고 다시 해 주세요."
+  expect tree has "publish-approve"
+
+test "a truncated diff says it is cut"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "큰 변경", "summary": "", "files": [], "totals": {"files": 0, "added": 0, "removed": 0}, "diff": "diff --git a/src/a.rs b/src/a.rs", "diffTruncated": true, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "publish-diff-open"
+  clock settle
+  clock data
+  expect tree has "publish-diff-sheet"
+  expect text "publish-diff-truncated" == "diff가 길어서 일부만 보여요."
+  expect text "publish-diff-text" == "diff --git a/src/a.rs b/src/a.rs"

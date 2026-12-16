@@ -68,6 +68,7 @@ routes nav
     codePlugins "/code/plugins"
     session "/code/:sessionId"
     codeModel "/code/:sessionId/model"
+    codePublish "/code/:sessionId/publish"
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
@@ -301,6 +302,8 @@ component PushBot
                     ModalTitleHeader(title="플러그인", titleId="code-plugins-title", closeId="code-plugins-close", back=back)
                   else if e.name == "codeModel"
                     ModalTitleHeader(title="모델", titleId="code-model-title", closeId="code-model-close", back=back)
+                  else if e.name == "codePublish"
+                    ModalTitleHeader(title="변경 사항", titleId="code-publish-title", closeId="code-publish-close", back=back)
                   else if e.name == "session"
                     CodeSessionHeader(title=(e.params.sessionId == "new" ? "새 세션" : "Code"), back=back)
                   else if e.name == "applications"

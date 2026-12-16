@@ -8,15 +8,18 @@ use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::code::api::{
-    files as read_files, get_files, get_plugins, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
+    files as read_files, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
+    publish as read_publish, PublishWire,
 };
-use crate::features::code::constants::{FILES_EMPTY, FILES_GITHUB_EMPTY, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING};
+use crate::features::code::constants::{
+    FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
+};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 pub use session::Desk;
-use session::{list_view, Send, Stop, Thread};
+use session::{list_view, PublishAction, Send, Stop, Thread};
 
-pub const SOURCES: [&str; 10] = [
+pub const SOURCES: [&str; 13] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -27,6 +30,9 @@ pub const SOURCES: [&str; 10] = [
     "codeSend",
     "codeStop",
     "codeFiles",
+    "codePublish",
+    "codeApprove",
+    "codeDiscard",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -110,6 +116,70 @@ fn code_files(id: &str, query: &str) -> Steps {
     Steps::new(vec![get_files(id, query)], |_, _, _, got| files_view(one(got)))
 }
 
+pub fn publish_shape(publish: &PublishWire) -> shapes::CodePublish {
+    shapes::CodePublish {
+        id: publish.id.clone(),
+        status: publish.status.clone(),
+        repo: publish.repo.clone(),
+        branch: publish.branch.clone(),
+        base_branch: publish.base_branch.clone(),
+        commit_sha: publish.commit_sha.clone(),
+        title: publish.title.clone(),
+        summary: publish.summary.clone(),
+        files: publish
+            .files
+            .iter()
+            .map(|file| shapes::CodePublishFile {
+                path: file.path.clone(),
+                status: file.status.clone(),
+                added: file.added,
+                removed: file.removed,
+            })
+            .collect(),
+        totals: shapes::CodePublishTotals {
+            files: publish.totals.files,
+            added: publish.totals.added,
+            removed: publish.totals.removed,
+        },
+        diff: publish.diff.clone(),
+        diff_truncated: publish.diff_truncated,
+        pull_request: shapes::CodePullRequest {
+            number: publish.pull_request.number,
+            url: publish.pull_request.url.clone(),
+        },
+        published_as: publish.published_as.clone(),
+        error: shapes::CodePublishError {
+            code: publish.error.code.clone(),
+            message: publish.error.message.clone(),
+        },
+        created_at: publish.created_at.clone(),
+        published_at: publish.published_at.clone(),
+    }
+}
+
+fn publish_sheet_view(got: Fetched) -> Result<Value, ApiFailure> {
+    let (found, publish, error) = match got {
+        Ok(Some(body)) => match read_publish(&body) {
+            Some(publish) => (true, publish, String::new()),
+            None => (false, PublishWire::default(), String::new()),
+        },
+        Ok(None) => (false, PublishWire::default(), String::new()),
+        Err(failure) if failure.status == 404 || failure.code == NO_PUBLISH => (false, PublishWire::default(), String::new()),
+        Err(failure) => (false, PublishWire::default(), failure_text(&failure, PUBLISH_LOAD_FAILED)),
+    };
+    Ok(shapes::CodePublishSheet {
+        loaded: true,
+        found,
+        error,
+        publish: publish_shape(&publish),
+    }
+    .to_value())
+}
+
+fn publish_sheet(id: &str) -> Steps {
+    Steps::new(vec![get_publish(id)], |_, _, _, got| publish_sheet_view(one(got)))
+}
+
 fn action_view(got: Fetched) -> Result<Value, ApiFailure> {
     let reply = match got {
         Ok(Some(body)) if read_plugin(&body).is_some() => shapes::CodePluginReply {
@@ -169,6 +239,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "codeSend" => owned(Send::new(&id, &text_at(1), &text_at(2))),
         "codeStop" => owned(Stop::new(&id)),
         "codeFiles" => flow(code_files(&id, &text_at(1))),
+        "codePublish" => flow(publish_sheet(&id)),
+        "codeApprove" => owned(PublishAction::approve(&id)),
+        "codeDiscard" => owned(PublishAction::discard(&id)),
         _ => None,
     }
 }
