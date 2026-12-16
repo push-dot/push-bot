@@ -98,7 +98,7 @@ test "reject answers without a device check" on web
   clock settle
   expect sent chatAnswer times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-r" method POST body.optionId == "reject"
-  expect text "tool-action-state-card-r" == "거절했어요"
+  expect text "tool-action-state-card-r" == "제출하지 않았어요"
 
 test "approve sends nothing when the device check cannot complete" on web
   at "/bots/b1"

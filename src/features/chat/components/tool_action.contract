@@ -2,7 +2,7 @@ use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 use ToolActionView, ToolActionRow from "./shapes.contract"
 use A2uiPushButton, A2uiTitle from "../../a2ui/index.contract"
 
-fn answeredText(answered: string): string = answered == "approved" ? "승인했어요" : answered == "rejected" ? "거절했어요" : answered == "resolved" ? "이미 답한 요청이에요." : ""
+fn answeredText(answered: string): string = answered == "approved" ? "승인했어요" : answered == "rejected" ? "제출하지 않았어요" : answered == "resolved" ? "이미 답한 요청이에요." : ""
 
 component ToolActionRowLine
   props
