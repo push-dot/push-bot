@@ -215,7 +215,10 @@ component ChatScreen
   state asked = false
   state shownFor = -1
   state sheetOpened = false
-  derive askNow = (view.consent and view.version != shownFor) or (head.kind == "push" and consents.off and not asked)
+  state menuOpen = false
+  action menuToggled(e: ToggleEvent)
+    menuOpen = e.newState == "open"
+  derive askNow = not menuOpen and ((view.consent and view.version != shownFor) or (head.kind == "push" and consents.off and not asked))
 
   task showConsent when active and askNow key=view.version
     after(1, askConsent)
@@ -592,7 +595,7 @@ component ChatScreen
                 column width=36 height=36 border-radius=18 align-items="center" justify-content="center" background-color=(canSend ? "push.ac" : "push.fill2")
                   svg width=18 height=18 viewBox="0 0 24 24" aria-hidden="true"
                     path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke=(canSend ? "push.onFill" : "push.t4") stroke-width=2.4 stroke-linecap="round" stroke-linejoin="round"
-      column id="chat-menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="chat-menu"
+      column id="chat-menu" popover="auto" role="menu" toggle=menuToggled background-color="push.sheet" border-radius=16 padding=8 testId="chat-menu"
         button press=open(path("botProfile", botId)) popovertarget="chat-menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"
           text "프로필 보기" class=b1
         button press=openFind popovertarget="chat-menu" popovertargetaction="hide" testId="menu-find" padding="12px 16px"

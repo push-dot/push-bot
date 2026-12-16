@@ -504,6 +504,18 @@ test "a Push Bot asks for the consent when the account has not given it"
   expect text "consent-title" == "Bot이 AI로 처리하도록 내 정보를 보내도 될까요?"
   expect tree has "consent-agree"
 
+test "the consent sheet waits while the header menu is open and opens after it closes"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false}}
+  at "/bots/b1"
+  clock data
+  tap "chat-more"
+  clock +1
+  expect tree missing "consent-sheet"
+  clock settle
+  tap "chat-more"
+  clock +1
+  expect tree has "consent-sheet"
+
 test "a busy queue says how many seconds to wait"
   at "/bots/b1"
   clock data
