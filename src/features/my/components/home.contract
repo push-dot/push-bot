@@ -102,8 +102,8 @@ component MyHomeLive
             MyGroup()
               MyPick(label=toneText, name="말투", shown="", chevron=true, title="Bot이 어떤 말투로 쓸까요?", options=home.toneOptions, value=home.toneKey, menuId="menu-home-tone", first=true, testId="my-tone", pick=pickTone)
               MyPick(label="권한", name="권한", shown=accessShown, chevron=true, title="Bot이 어떻게 실행할까요?", options=home.accessOptions, value=home.accessKey, menuId="menu-home-access", first=false, testId="my-access", pick=pickAccess)
-              MySwitch(label="메모리", sub="Push가 채팅에서 메모리를 만들도록 허용해요", learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory)
               MyRow(label="로그인 정보", value="", href=path("vault"), first=false, bold=false, testId="my-vault")
+              MySwitch(label="메모리", sub="Push가 채팅에서 메모리를 만들도록 허용해요", learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory)
             if saveError != ""
               text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"
             MyTitle(label="앱 사용")
