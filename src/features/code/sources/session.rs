@@ -7,13 +7,14 @@ use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::chat::{block_shape, keep_block_words, split_bot_text, Block};
 use crate::features::code::api::{
-    active_stream, approve_need, discard_need, events as read_events, get_one, get_publish_need, message_stream, messages as read_messages, post_cancel,
-    post_create, publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions as read_sessions, EventWire, MessageWire,
-    PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
+    active_stream, approve_need, discard_need, events as read_events, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure,
+    post_cancel, post_create, publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions as read_sessions,
+    AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
 };
 use crate::features::code::constants::{
-    GITHUB_NOT_CONNECTED, GITHUB_PUSH_FAILED, MODEL_NOT_ALLOWED_MESSAGE, NO_PUBLISH, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK,
-    PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS, SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
+    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, GITHUB_NOT_CONNECTED, GITHUB_PUSH_FAILED, MODEL_NOT_ALLOWED_MESSAGE, NO_PUBLISH,
+    PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS, SEND_FAILED,
+    SESSIONS_FAILED, STREAM_LOST,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -24,6 +25,7 @@ struct Line {
     role: String,
     body: String,
     blocks: Vec<Block>,
+    attachments: Vec<AttachmentWire>,
 }
 
 fn md_blocks(text: &str) -> Vec<Block> {
@@ -37,11 +39,13 @@ struct View {
     title: String,
     status: String,
     error: String,
+    error_attachment: String,
     running: bool,
     note: String,
     lines: Vec<Line>,
     live: String,
     seq: f64,
+    sent: f64,
     version: f64,
     link: String,
     delay_ms: f64,
@@ -61,11 +65,13 @@ impl View {
             title: if route == "new" { "새 세션".into() } else { String::new() },
             status: "idle".into(),
             error: String::new(),
+            error_attachment: String::new(),
             running: false,
             note: String::new(),
             lines: Vec::new(),
             live: String::new(),
             seq: 0.0,
+            sent: 0.0,
             version: if route == "new" { 1.0 } else { 0.0 },
             link: String::new(),
             delay_ms: 0.0,
@@ -89,6 +95,7 @@ impl View {
             title: self.title.clone(),
             status: self.status.clone(),
             error: self.error.clone(),
+            error_attachment: self.error_attachment.clone(),
             running: self.running,
             note: self.note.clone(),
             lines: self
@@ -99,11 +106,13 @@ impl View {
                     role: line.role.clone(),
                     body: line.body.clone(),
                     blocks: line.blocks.iter().cloned().map(block_shape).collect(),
+                    attachments: line.attachments.iter().map(attachment_shape).collect(),
                 })
                 .collect(),
             live: self.live.clone(),
             live_blocks: md_blocks(&self.live).into_iter().map(block_shape).collect(),
             seq: self.seq,
+            sent: self.sent,
             version: self.version,
             link: self.link.clone(),
             delay_ms: self.delay_ms,
@@ -126,6 +135,8 @@ struct Slot {
     view: View,
     pending: Option<String>,
     pending_model: String,
+    pending_attachments: Vec<String>,
+    accepted: bool,
     resume: bool,
     cancel: bool,
     terminal: bool,
@@ -139,6 +150,8 @@ impl Slot {
             view: View::fresh(route),
             pending: None,
             pending_model: String::new(),
+            pending_attachments: Vec::new(),
+            accepted: false,
             resume: false,
             cancel: false,
             terminal: false,
@@ -210,18 +223,82 @@ fn with_model(mut body: Json, model: &str) -> Json {
     body
 }
 
+fn with_attachments(mut body: Json, ids: &[String]) -> Json {
+    if !ids.is_empty() {
+        body["attachments"] = json!(ids);
+    }
+    body
+}
+
 fn model_rejection(code: &str) -> bool {
     code == "MODEL_NOT_ALLOWED" || code == "VALIDATION_ERROR"
 }
 
+fn detail<'a>(failure: &'a ApiFailure, key: &str) -> Option<&'a str> {
+    failure.details.as_ref()?.get(key)?.as_str()
+}
+
+fn is_attachment_failure(failure: &ApiFailure) -> bool {
+    detail(failure, "field") == Some("attachments") || failure.code == "ATTACHMENT_IN_USE"
+}
+
+fn send_failure(failure: &ApiFailure) -> (String, String) {
+    let id = detail(failure, "id").unwrap_or_default().to_string();
+    if detail(failure, "field") == Some("attachments") {
+        return (ATTACHMENTS_REJECTED.into(), id);
+    }
+    if failure.code == "ATTACHMENT_IN_USE" {
+        return (ATTACHMENT_IN_USE_MESSAGE.into(), id);
+    }
+    if failure.status == 413 {
+        return (ATTACHMENTS_TOO_BIG.into(), String::new());
+    }
+    (failure_text(failure, SEND_FAILED), String::new())
+}
+
 fn model_rejected_outcome(outcome: &exact_runner::Outcome) -> bool {
+    if let Some(failure) = outcome_failure(outcome) {
+        return (failure.status == 403 || failure.status == 400) && !is_attachment_failure(&failure) && model_rejection(&failure.code);
+    }
     match outcome {
-        exact_runner::Outcome::Response(response) if response.status == 403 || response.status == 400 => serde_json::from_slice::<Json>(&response.body)
-            .ok()
-            .and_then(|body| body.get("error")?.get("code")?.as_str().map(model_rejection))
-            .unwrap_or(false),
         exact_runner::Outcome::Failed { message, .. } => message.contains("MODEL_NOT_ALLOWED") || message.contains("VALIDATION_ERROR"),
         _ => false,
+    }
+}
+
+fn accept(slot: &mut Slot) {
+    if !slot.accepted {
+        slot.accepted = true;
+        slot.view.sent += 1.0;
+        slot.view.bump();
+    }
+}
+
+fn kind_label(kind: &str) -> String {
+    match kind {
+        "image" => "이미지".into(),
+        "pdf" => "PDF".into(),
+        "text" => "텍스트".into(),
+        other => other.into(),
+    }
+}
+
+fn size_label(bytes: f64) -> String {
+    if bytes >= 1024.0 * 1024.0 {
+        format!("{:.1}MB", bytes / (1024.0 * 1024.0))
+    } else if bytes >= 1024.0 {
+        format!("{}KB", (bytes / 1024.0).round() as i64)
+    } else {
+        format!("{}B", bytes.max(0.0).round() as i64)
+    }
+}
+
+fn attachment_shape(attachment: &AttachmentWire) -> shapes::CodeAttachment {
+    shapes::CodeAttachment {
+        id: attachment.id.clone(),
+        name: attachment.name.clone(),
+        kind: kind_label(&attachment.kind),
+        size: size_label(attachment.size_bytes),
     }
 }
 
@@ -331,6 +408,7 @@ fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWir
                 role: message.role,
                 body: message.body,
                 blocks,
+                attachments: message.attachments,
             }
         })
         .collect();
@@ -361,6 +439,7 @@ fn fold_live(view: &mut View) {
         role: "assistant".into(),
         body,
         blocks,
+        attachments: Vec::new(),
     });
 }
 
@@ -538,13 +617,14 @@ impl Thread {
         slot.view.running = true;
         slot.view.link.clear();
         let model = slot.pending_model.clone();
+        let attachments = slot.pending_attachments.clone();
         if slot.view.id.is_empty() {
-            let body = with_model(json!({ "title": title_of(&text), "text": text }), &model);
+            let body = with_attachments(with_model(json!({ "title": title_of(&text), "text": text }), &model), &attachments);
             self.at = Step::Creating;
             return post_create(body);
         }
         let id = slot.view.id.clone();
-        let body = with_model(json!({ "text": text }), &model);
+        let body = with_attachments(with_model(json!({ "text": text }), &model), &attachments);
         let _ = store;
         self.open_stream(message_stream(app, &id, &body, token))
     }
@@ -585,6 +665,7 @@ impl Thread {
         slot.view.running = false;
         slot.view.loaded = true;
         slot.view.link.clear();
+        slot.view.bump();
         self.done(app)
     }
 
@@ -629,6 +710,7 @@ impl crate::app::flow::Flow for Thread {
                             slot.view.status = session.status.clone();
                             slot.view.model = session.model.clone().unwrap_or_default();
                             slot.view.loaded = true;
+                            accept(slot);
                             (slot.cancel, session.id.clone())
                         };
                         self.adopt_session_route(app);
@@ -642,7 +724,12 @@ impl crate::app::flow::Flow for Thread {
                 },
                 Ok(None) => self.fail_send(app, SEND_FAILED.into()),
                 Err(failure) => {
-                    if model_rejection(&failure.code) {
+                    if is_attachment_failure(&failure) || failure.status == 413 {
+                        let (message, id) = send_failure(&failure);
+                        let slot = app.code().slot(&route);
+                        slot.view.error_attachment = id;
+                        self.fail_send(app, message)
+                    } else if model_rejection(&failure.code) {
                         let slot = app.code().slot(&route);
                         slot.view.model_rejected = true;
                         self.fail_send(app, MODEL_NOT_ALLOWED_MESSAGE.into())
@@ -743,6 +830,7 @@ impl crate::app::flow::Flow for Thread {
                     if pending {
                         slot.publish_dirty = true;
                     }
+                    accept(slot);
                     slot.terminal = apply_frame(&mut slot.view, frame);
                 }
                 self.at = Step::Streaming;
@@ -768,6 +856,16 @@ impl crate::app::flow::Flow for Thread {
                     }
                     return self.done(app);
                 }
+                if let Some(failure) = outcome_failure(&outcome) {
+                    if is_attachment_failure(&failure) || failure.status == 413 {
+                        let (message, id) = send_failure(&failure);
+                        slot.view.error_attachment = id;
+                        return self.fail_send(app, message);
+                    }
+                }
+                if matches!(&outcome, exact_runner::Outcome::Response(response) if (200..300).contains(&response.status)) {
+                    accept(slot);
+                }
                 if model_rejected_outcome(&outcome) {
                     slot.view.model_rejected = true;
                     slot.view.error = MODEL_NOT_ALLOWED_MESSAGE.into();
@@ -791,7 +889,9 @@ impl crate::app::flow::Flow for Thread {
 
 fn ended_no_active_stream(outcome: &exact_runner::Outcome) -> bool {
     match outcome {
-        exact_runner::Outcome::Response(response) if response.status == 409 => true,
+        exact_runner::Outcome::Response(response) if response.status == 409 => {
+            outcome_failure(outcome).is_some_and(|failure| failure.code == "NO_ACTIVE_STREAM")
+        }
         exact_runner::Outcome::Failed { message, .. } => message.contains("NO_ACTIVE_STREAM") || message.contains("no active stream"),
         _ => false,
     }
@@ -808,14 +908,18 @@ pub struct Send {
     route: String,
     text: String,
     model: String,
+    attachments: Vec<String>,
+    files: Vec<AttachmentWire>,
 }
 
 impl Send {
-    pub fn new(route: &str, text: &str, model: &str) -> Send {
+    pub fn new(route: &str, text: &str, model: &str, attachments: Vec<String>, files: Vec<AttachmentWire>) -> Send {
         Send {
             route: route.into(),
             text: text.into(),
             model: model.into(),
+            attachments,
+            files,
         }
     }
 }
@@ -828,15 +932,19 @@ impl crate::app::flow::Flow for Send {
             role: "user".into(),
             body: self.text.clone(),
             blocks: md_blocks(&self.text),
+            attachments: self.files.clone(),
         });
         if slot.view.title.is_empty() || slot.view.title == "새 세션" {
             slot.view.title = title_of(&self.text);
         }
         slot.pending = Some(self.text.clone());
         slot.pending_model = self.model.clone();
+        slot.pending_attachments = self.attachments.clone();
+        slot.accepted = false;
+        slot.view.error.clear();
+        slot.view.error_attachment.clear();
         slot.view.running = true;
         slot.view.loaded = true;
-        slot.view.error.clear();
         slot.view.link = "send".into();
         slot.view.delay_ms = 0.0;
         slot.resume = false;
@@ -1122,6 +1230,81 @@ mod tests {
         apply_publish(&mut view, Err(missing));
         assert!(!view.has_publish);
         assert_eq!(view.publish.id, "");
+    }
+
+    #[test]
+    fn attachments_are_added_to_create_and_message_bodies_only_when_non_empty() {
+        let ids = vec!["a".to_string(), "b".to_string()];
+        let create = with_attachments(json!({ "title": "t", "text": "x" }), &ids);
+        assert_eq!(create["attachments"], json!(["a", "b"]));
+        let message = with_attachments(json!({ "text": "x" }), &ids);
+        assert_eq!(message["attachments"], json!(["a", "b"]));
+        assert!(with_attachments(json!({ "text": "x" }), &[]).get("attachments").is_none());
+    }
+
+    #[test]
+    fn an_attachment_validation_error_is_not_a_model_rejection() {
+        let body = serde_json::to_vec(&json!({ "error": { "code": "VALIDATION_ERROR", "details": { "field": "attachments", "id": "att-1" } } })).unwrap();
+        let outcome = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 400,
+            headers: vec![],
+            body,
+        });
+        assert!(!model_rejected_outcome(&outcome));
+        let failure = outcome_failure(&outcome).unwrap();
+        let (message, id) = send_failure(&failure);
+        assert_eq!(message, ATTACHMENTS_REJECTED);
+        assert_eq!(id, "att-1");
+    }
+
+    #[test]
+    fn an_attachment_conflict_is_not_no_active_stream() {
+        let body = serde_json::to_vec(&json!({ "error": { "code": "ATTACHMENT_IN_USE", "details": { "id": "att-1" } } })).unwrap();
+        let outcome = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 409,
+            headers: vec![],
+            body,
+        });
+        assert!(!ended_no_active_stream(&outcome));
+        let failure = outcome_failure(&outcome).unwrap();
+        let (message, id) = send_failure(&failure);
+        assert_eq!(message, ATTACHMENT_IN_USE_MESSAGE);
+        assert_eq!(id, "att-1");
+    }
+
+    #[test]
+    fn only_the_no_active_stream_code_reloads_the_session() {
+        let outcome = |code: &str| {
+            exact_runner::Outcome::Response(exact_runner::Response {
+                status: 409,
+                headers: vec![],
+                body: serde_json::to_vec(&json!({ "error": { "code": code } })).unwrap(),
+            })
+        };
+        assert!(ended_no_active_stream(&outcome("NO_ACTIVE_STREAM")));
+        assert!(!ended_no_active_stream(&outcome("ATTACHMENT_IN_USE")));
+    }
+
+    #[test]
+    fn a_send_413_names_the_total_attachment_limit() {
+        let failure = ApiFailure {
+            kind: crate::shared::api::errors::ErrorKind::Invalid,
+            status: 413,
+            code: "PAYLOAD_TOO_LARGE".into(),
+            message: String::new(),
+            details: None,
+        };
+        assert_eq!(send_failure(&failure).0, ATTACHMENTS_TOO_BIG);
+    }
+
+    #[test]
+    fn attachment_labels_are_short_korean_sizes() {
+        assert_eq!(kind_label("image"), "이미지");
+        assert_eq!(kind_label("pdf"), "PDF");
+        assert_eq!(kind_label("text"), "텍스트");
+        assert_eq!(size_label(500.0), "500B");
+        assert_eq!(size_label(2048.0), "2KB");
+        assert_eq!(size_label(5.0 * 1024.0 * 1024.0), "5.0MB");
     }
 
     #[test]

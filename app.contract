@@ -47,7 +47,13 @@ shape CodeModelChoice
   sessionId: string
   model: string
 
+shape CodePick
+  sessionId: string
+  seq: number
+  files: Picked[]
+
 fn chosenModel(choices: CodeModelChoice[], sessionId: string): string = match first(choices.filter(c => c.sessionId == sessionId).map(c => c.model)) { case some(m) => m, case none => "" }
+fn chosenPick(picks: CodePick[], sessionId: string): CodePick = match first(picks.filter(c => c.sessionId == sessionId)) { case some(p) => p, case none => CodePick(sessionId="", seq=0, files=[]) }
 
 routes nav
   tab bots "/"
@@ -69,6 +75,7 @@ routes nav
     session "/code/:sessionId"
     codeModel "/code/:sessionId/model"
     codePublish "/code/:sessionId/publish"
+    codeAttach "/code/:sessionId/attach"
   tab materials "/materials"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
@@ -102,10 +109,18 @@ component PushBot
   state productUpdates = false persist
   state codePicks: CodeModelChoice[] = []
   state codeSessionModels: CodeModelChoice[] = []
+  state codePicked: CodePick[] = []
+  state codePickSeq = 0
   action setCodeModel(sessionId: string, name: string)
     codePicks = codePicks.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
   action setCodeSessionModel(sessionId: string, name: string)
     codeSessionModels = codeSessionModels.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
+  action setCodePicked(sessionId: string, files: Picked[])
+    let next = codePickSeq + 1
+    codePickSeq = next
+    codePicked = codePicked.filter(c => c.sessionId != sessionId).concat([CodePick(sessionId=sessionId, seq=next, files=files)])
+  action clearCodePicked(sessionId: string)
+    codePicked = codePicked.filter(c => c.sessionId != sessionId)
   action pickTheme(v: string)
     startViewTransition()
     theme = v
@@ -304,6 +319,8 @@ component PushBot
                     ModalTitleHeader(title="모델", titleId="code-model-title", closeId="code-model-close", back=back)
                   else if e.name == "codePublish"
                     ModalTitleHeader(title="변경 사항", titleId="code-publish-title", closeId="code-publish-close", back=back)
+                  else if e.name == "codeAttach"
+                    ModalTitleHeader(title="첨부", titleId="code-attach-title", closeId="code-attach-close", back=back)
                   else if e.name == "session"
                     CodeSessionHeader(title=(e.params.sessionId == "new" ? "새 세션" : "Code"), back=back)
                   else if e.name == "applications"
@@ -345,7 +362,7 @@ component PushBot
                   else if ownsBots(e.name)
                     BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                   else if ownsCode(e.name)
-                    CodeScreens(route=e.name, sessionId=e.params.sessionId, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back)
+                    CodeScreens(route=e.name, sessionId=e.params.sessionId, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back)
                   else if ownsMaterials(e.name)
                     MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                   else if ownsMy(e.name)

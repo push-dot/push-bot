@@ -41,6 +41,14 @@ fn session() -> Session {
 }
 
 pub fn response(method: &str, path: &str, query: &[(String, String)], now: f64) -> Response {
+    let path = path.trim_start_matches('/');
+    if method == "POST" && path == "code/attachments" {
+        return Response {
+            status: 201,
+            headers: vec![],
+            body: json!({ "data": attachment(now) }).to_string().into_bytes(),
+        };
+    }
     if method == "GET" && path.starts_with("code/sessions/") && path.ends_with("/publish") {
         let id = path.trim_start_matches("code/sessions/").trim_end_matches("/publish");
         if !is_mock_publish(id) {
@@ -290,6 +298,17 @@ fn code_plugins(method: &str, path: &str) -> Option<Value> {
     Some(json!({ "data": plugin_view(id, name, description, kind, installed, enabled) }))
 }
 
+fn attachment(now: f64) -> Value {
+    json!({
+        "id": "mock-att-1",
+        "name": "mock.png",
+        "mediaType": "image/png",
+        "kind": "image",
+        "sizeBytes": 1024,
+        "createdAt": iso_string(now)
+    })
+}
+
 fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64) -> Option<Value> {
     if path == "code/sessions" {
         return match method {
@@ -312,7 +331,14 @@ fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64)
     let sub = parts.next().unwrap_or("");
     match (method, action, sub) {
         ("GET", "files", "") => Some(code_files(query)),
-        ("GET", "", "") => Some(json!({ "data": { "id": id, "title": "Mock 세션", "status": "idle", "model": null, "messages": [], "events": [] } })),
+        ("GET", "", "") => {
+            let messages = if id == "mock-code-1" {
+                json!([{ "id": "mock-msg-1", "role": "user", "body": "첨부 확인", "attachments": [attachment(now)] }])
+            } else {
+                json!([])
+            };
+            Some(json!({ "data": { "id": id, "title": "Mock 세션", "status": "idle", "model": null, "messages": messages, "events": [] } }))
+        }
         ("POST", "stream", "") => Some(json!({ "data": { "id": id, "status": "idle" } })),
         ("GET", "publish", "") => mock_publish(id, now),
         ("POST", "publish", "approve") => mock_publish_action(id, now, "PUBLISHED"),
@@ -1016,6 +1042,18 @@ mod tests {
         for (id, title) in expected {
             assert!(items.iter().any(|s| s["id"] == id && s["title"] == title), "{id} should be listed as {title}");
         }
+    }
+
+    #[test]
+    fn code_attachments_upload_and_show_on_the_session() {
+        let response = response("POST", "code/attachments", &[], NOW);
+        assert_eq!(response.status, 201);
+        let body: Value = serde_json::from_slice(&response.body).expect("mock json");
+        assert_eq!(body["data"]["id"], "mock-att-1");
+        assert_eq!(body["data"]["kind"], "image");
+        let session = data("GET", "code/sessions/mock-code-1");
+        assert_eq!(session["data"]["messages"][0]["attachments"][0]["id"], "mock-att-1");
+        assert_eq!(session["data"]["messages"][0]["attachments"][0]["sizeBytes"], 1024);
     }
 
     #[test]

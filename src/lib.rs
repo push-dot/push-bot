@@ -151,6 +151,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codePublish",
     "codeApprove",
     "codeDiscard",
+    "codeUpload",
 ];
 
 pub struct PushBot(Runtime, Native);

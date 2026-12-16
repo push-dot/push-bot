@@ -1,12 +1,30 @@
 use exact_runner::{Message, Outcome, Response, Value};
 use serde_json::json;
 
-use super::api::{approve_path, discard_path, plugin_action_path, plugins, publish, publish_path};
+use super::api::{approve_path, discard_path, message, messages, plugin_action_path, plugins, publish, publish_path};
 use crate::app::flow::Flow;
 use crate::app::runtime::Start;
 use crate::app::world::{signed_in, World, BASE};
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
+
+#[test]
+fn messages_keep_their_attachments_and_default_to_none() {
+    let body = json!({"messages": [
+        {"id": "m1", "role": "user", "body": "x", "attachments": [
+            {"id": "a1", "name": "r.pdf", "mediaType": "application/pdf", "kind": "pdf", "sizeBytes": 1234, "createdAt": "t"}
+        ]},
+        {"id": "m2", "role": "assistant", "body": "y"}
+    ]});
+    let items = messages(&body);
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0].attachments.len(), 1);
+    assert_eq!(items[0].attachments[0].id, "a1");
+    assert_eq!(items[0].attachments[0].kind, "pdf");
+    assert_eq!(items[0].attachments[0].size_bytes, 1234.0);
+    assert!(items[1].attachments.is_empty());
+    assert!(message(&json!({"id": "m3", "role": "user", "body": "z"})).unwrap().attachments.is_empty());
+}
 
 #[test]
 fn a_plugin_list_keeps_install_and_enable_flags() {

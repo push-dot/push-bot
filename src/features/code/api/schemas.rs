@@ -41,11 +41,22 @@ pub struct SessionWire {
     pub model: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct AttachmentWire {
+    pub id: String,
+    pub name: String,
+    pub media_type: String,
+    pub kind: String,
+    pub size_bytes: f64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct MessageWire {
     pub id: String,
     pub role: String,
     pub body: String,
+    pub attachments: Vec<AttachmentWire>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -90,15 +101,36 @@ pub fn files(body: &Json) -> Vec<FileWire> {
     body.as_array().map(|items| items.iter().filter_map(file).collect()).unwrap_or_default()
 }
 
+pub fn attachment(v: &Json) -> Option<AttachmentWire> {
+    let id = text(v, "id");
+    if id.is_empty() {
+        return None;
+    }
+    Some(AttachmentWire {
+        id,
+        name: text(v, "name"),
+        media_type: text(v, "mediaType"),
+        kind: text(v, "kind"),
+        size_bytes: v.get("sizeBytes").and_then(Json::as_f64).unwrap_or_default(),
+        created_at: text(v, "createdAt"),
+    })
+}
+
 pub fn message(v: &Json) -> Option<MessageWire> {
     let id = text(v, "id");
     if id.is_empty() {
         return None;
     }
+    let attachments = v
+        .get("attachments")
+        .and_then(Json::as_array)
+        .map(|items| items.iter().filter_map(attachment).collect())
+        .unwrap_or_default();
     Some(MessageWire {
         id,
         role: text(v, "role"),
         body: text(v, "body"),
+        attachments,
     })
 }
 
