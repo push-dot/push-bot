@@ -17,7 +17,7 @@ component CodeAttachPicker
     pick(sessionId, files)
     back()
   view
-    SheetBody(title="", description="", titleId="", testId="attach-sheet", gap=8, page=false, closeId="code-attach-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title="", description="", titleId="", testId="attach-sheet", gap=8, page=false, closeId="code-attach-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       column gap=4
         button press=photo testId="code-attach-photo" display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color="transparent"
           text "사진" class=b1 color="push.t1"

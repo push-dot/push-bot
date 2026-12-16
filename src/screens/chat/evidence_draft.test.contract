@@ -23,6 +23,8 @@ test "an evidence draft card shows the title, summary and three options"
   expect text "evidence-option-card-e1-add" == "넣기"
   expect text "evidence-option-card-e1-edit" == "고치기"
   expect text "evidence-option-card-e1-skip" == "안 넣기"
+  expect sample "evidence-option-card-e1-add" at 8 24 == "#16191D" within 2
+  expect sample "evidence-option-card-e1-skip" at 8 24 == "#E9EBEE" within 2
 
 test "add answers the card and shows 경력에 넣었어요" on web
   at "/bots/b1"

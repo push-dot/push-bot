@@ -337,6 +337,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 name: h.name,
                 kind: if h.kind == BotKind::Push { "push" } else { "company" }.into(),
                 body: h.palette.body.into(),
+                bubble_ink: h.bubble_ink.into(),
                 fold_dark: h.palette.fold_dark.into(),
                 fold_light: h.palette.fold_light.into(),
                 profile_label: h.profile_label,

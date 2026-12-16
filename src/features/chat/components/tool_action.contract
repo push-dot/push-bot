@@ -34,7 +34,7 @@ component ToolActionCard
               ToolActionRowLine(row=r, cardId=view.id, index=i)
             if r.fieldIndex == 3 and view.fieldCount > 4
               button press=toggle testId=`tool-action-more-${view.id}`
-                text (expanded ? "접기" : `${view.fieldCount - 4}개 더 보기`) class=c1 font-weight=600 color="push.acText"
+                text (expanded ? "접기" : `${view.fieldCount - 4}개 더 보기`) class=c1 font-weight=600 color="push.t1"
           if view.foot != ""
             text view.foot class=c1 color="push.t3" testId=`tool-action-foot-${view.id}`
       else

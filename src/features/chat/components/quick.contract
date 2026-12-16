@@ -23,12 +23,12 @@ component PickMark
     square: bool
   view
     if square
-      column width=(on ? 22 : 18) height=(on ? 22 : 18) border-radius=7 align-items="center" justify-content="center" background-color=(on ? "push.ac" : "transparent") border=(on ? "none" : "2px solid push.t4")
+      column width=(on ? 22 : 18) height=(on ? 22 : 18) border-radius=7 align-items="center" justify-content="center" background-color=(on ? "push.t1" : "transparent") border=(on ? "none" : "2px solid push.t4")
         if on
           svg width=13 height=13 viewBox="0 0 24 24" aria-hidden="true"
-            path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="push.onFill" stroke-width=3 stroke-linecap="round" stroke-linejoin="round"
+            path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="push.bg" stroke-width=3 stroke-linecap="round" stroke-linejoin="round"
     else
-      column width=(on ? 8 : 18) height=(on ? 8 : 18) border-radius=11 border=(on ? "7px solid push.ac" : "2px solid push.t4")
+      column width=(on ? 8 : 18) height=(on ? 8 : 18) border-radius=11 border=(on ? "7px solid push.t1" : "2px solid push.t4")
 
 component QsRow
   props
@@ -169,7 +169,7 @@ component QuickStartSheet
     else
       failedStart = true
   view
-    SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), closeId="sheet-close", close=back, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title=q.title, description=(all ? "" : q.description), titleId="qs-title", testId=(all ? "quick-all" : "quick-sheet"), gap=12, page=(all or input), closeId="sheet-close", close=back, actionLabel=actionLabel, action=go, actionId="qs-go", actionDisabled=(not canGo), secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if not ready
         text (failed(q) ? "불러오지 못했어요." : "불러오는 중이에요") class=b2 color="push.t3" text-align="center" padding="24px 0 8px" testId="qs-loading"
         if failed(q)
@@ -183,7 +183,7 @@ component QuickStartSheet
             if q.layout == "link"
               input value=url input=editUrl placeholder="https://" aria-label="공고 링크" inputmode="url" autofocus=true testId="qs-url" padding="14px 16px" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass"
               if clip.url != "" and url != clip.url
-                button press=pasteClip aria-label="붙여넣기" testId="qs-paste" display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusMd background-color="push.acSoft" text-align="left"
+                button press=pasteClip aria-label="붙여넣기" testId="qs-paste" display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusMd background-color="push.fill2" text-align="left"
                   image "symbol:copy" font-size="1.125rem" color="push.t1" aria-hidden=true
                   column flex=1 min-width=0
                     text "복사한 링크" class=c2 font-weight=700 color="push.t1"
@@ -192,7 +192,7 @@ component QuickStartSheet
             if q.layout == "match"
               row flex-wrap="wrap" gap=8
                 for c in chips key=c
-                  button press=dropChip(c) aria-label=`${c} 빼기` testId=`qs-chip-${c}` display="flex" flex-direction="row" align-items="center" gap=6 padding="8px 12px" class=radiusPill background-color="push.acSoft" color="push.acText"
+                  button press=dropChip(c) aria-label=`${c} 빼기` testId=`qs-chip-${c}` display="flex" flex-direction="row" align-items="center" gap=6 padding="8px 12px" class=radiusPill background-color="push.fill2" color="push.t1"
                     text c class=c1 font-weight=700
                     image "symbol:close"
                 button press=addOpen testId="qs-add-chip" display="flex" flex-direction="row" align-items="center" gap=4 padding="8px 12px" class=radiusPill background-color="push.fill"
@@ -212,7 +212,7 @@ component QuickStartSheet
                 text `이번 주 ${q.items.length}건` class=c1 font-weight=700 color="push.t3" padding="8px 0"
               row flex-wrap="wrap" gap=8
                 for t, n in tasks key=t
-                  button press=setTask(n) role="radio" aria-checked=(n == task) testId=`qs-task-${n}` height=48 padding="0 18.5px" box-sizing="border-box" class=radiusPill background-color=(n == task ? "push.acSoft" : "push.bg2") border=(n == task ? "1.5px solid push.ac" : "1.5px solid transparent")
+                  button press=setTask(n) role="radio" aria-checked=(n == task) testId=`qs-task-${n}` height=48 padding="0 18.5px" box-sizing="border-box" class=radiusPill background-color=(n == task ? "push.fill2" : "push.bg2") border=(n == task ? "1.5px solid push.t1" : "1.5px solid transparent")
                     text t class=b1 font-weight=600
             if q.docLabel != "" and q.layout == "pick"
               button press=togglePickingDoc testId="qs-doc" aria-label=`${q.docLabel} ${docName}` display="flex" flex-direction="row" align-items="center" gap=12 padding="12px 16px" class=radiusCard background-color="push.bg2" text-align="left"
@@ -248,7 +248,7 @@ component QuickStartSheet
                   image "symbol:forward-chevron"
             if q.layout == "cards"
               for it in q.items key=it.id
-                button press=pickRow(it.id) role=(q.multi ? "checkbox" : "radio") aria-checked=ids.includes(it.id) testId=`qs-card-${it.id}` display="flex" flex-direction="row" align-items="flex-start" gap=12 padding="16px" border-radius=16 background-color=(ids.includes(it.id) and not typing ? "push.acSoft" : "push.bg2") border=(ids.includes(it.id) and not typing ? "1.5px solid push.ac" : "1.5px solid transparent") text-align="left"
+                button press=pickRow(it.id) role=(q.multi ? "checkbox" : "radio") aria-checked=ids.includes(it.id) testId=`qs-card-${it.id}` display="flex" flex-direction="row" align-items="flex-start" gap=12 padding="16px" border-radius=16 background-color=(ids.includes(it.id) and not typing ? "push.fill2" : "push.bg2") border=(ids.includes(it.id) and not typing ? "1.5px solid push.t1" : "1.5px solid transparent") text-align="left"
                   PickMark(on=(ids.includes(it.id) and not typing), square=true)
                   column flex=1 gap=4
                     text it.title class=b1 font-weight=700

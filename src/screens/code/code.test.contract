@@ -301,7 +301,7 @@ test "a finished session rebuilds after stream active returns 409"
   clock data
   clock settle
   expect text "code-line-aed3f8b5-0562-494f-ae15-83746d65f772" == "한 줄⁠로⁠만 답⁠해 줘⁠: 안⁠녕"
-  expect text "code-line-38b13e69-3e99-42bf-b4de-98a128333bd5" == "요⁠청⁠을 반⁠영⁠하⁠고 있⁠어⁠요⁠.반⁠영⁠했⁠어⁠요⁠."
+  expect text "code-line-38b13e69-3e99-42bf-b4de-98a128333bd5" == "요⁠청⁠을 반⁠영⁠하⁠고 있⁠어⁠요⁠.\n반⁠영⁠했⁠어⁠요⁠."
   expect tree missing "code-line-live-7"
   expect tree missing "composer-stop"
   expect tree has "composer-send"

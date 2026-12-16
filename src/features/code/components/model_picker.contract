@@ -32,11 +32,11 @@ component CodeModelPicker
       pick(name)
       back()
   view
-    SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, closeId="code-model-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+    SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, closeId="code-model-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       scroll max-height="60vh" min-height=0 testId="model-options"
         column gap=4
           for name in modelsFor(plan) key=name
             button press=choose(name) appearance="none" testId=`model-option-${name}` display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(name == current ? "push.fill" : "transparent")
               text name class=b1 font-weight=(name == current ? 700 : 400) color="push.t1" flex=1 text-align="left"
               if name == current
-                image "symbol:checkmark" color="push.ac" font-size=16 aria-hidden=true testId=`model-check-${name}`
+                image "symbol:checkmark" color="push.t1" font-size=16 aria-hidden=true testId=`model-check-${name}`

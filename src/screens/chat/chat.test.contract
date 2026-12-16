@@ -1261,3 +1261,30 @@ test "a send that fails before any frame shows a retry under its bubble and send
   clock data
   expect text "bot-j1:1" == "네"
   expect tree missing "user-failed-local-1"
+
+test "a Push Bot thread keeps today's neutral user bubble color"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "내 말풍선", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect tree has "user-m1"
+  expect sample "user-m1" at 5 10 == "#E1E4E8" within 2
+
+test "a company Bot thread uses the Bot color for the user bubble"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2" with 200 {"data": {"id": "b2", "kind": "company", "displayName": "모아페이", "companyName": "모아페이", "color": "teal", "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b2/transcript" method GET with 200 {"data": [{"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m2", "text": "회사 봇 질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b2"
+  clock data
+  expect tree has "user-m2"
+  expect sample "user-m2" at 5 10 == "#2BB5A0" within 2
+
+test "an AI bubble shows a single newline as a line break"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "첫째 줄\n둘째 줄", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  type "composer" "테스트"
+  tap "composer-send"
+  clock data
+  expect text "bot-j1:1" == "첫⁠째 줄\n둘⁠째 줄"
+  expect layout "bot-j1:1" height >= 40

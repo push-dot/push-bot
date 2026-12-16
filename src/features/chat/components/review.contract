@@ -1,7 +1,7 @@
 use h2, b2, c1, c2, radiusXs from "../../../theme/tokens.contract"
 use ReviewRow, ReviewPage from "./shapes.contract"
 
-fn partColor(sign: string, strong: bool): string = strong ? "push.acText" : sign == "-" ? "push.t3" : "push.t1"
+fn partColor(sign: string, strong: bool): string = strong ? "push.t1" : sign == "-" ? "push.t3" : "push.t1"
 
 component ReviewParts
   props
@@ -16,10 +16,10 @@ component ReviewChanged
   props
     r: ReviewRow
   view
-    row position="relative" margin=(r.pull ? "-2px -8px 0" : "0 -8px") padding="3px 8px 3px 24px" overflow="hidden" class=radiusXs background-color=(r.sign == "+" ? "push.acSoft" : "push.redSoft") aria-label=r.label testId=`review-${r.key}`
+    row position="relative" margin=(r.pull ? "-2px -8px 0" : "0 -8px") padding="3px 8px 3px 24px" overflow="hidden" class=radiusXs background-color=(r.sign == "+" ? "push.fill2" : "push.redSoft") aria-label=r.label testId=`review-${r.key}`
       if r.sign == "+"
-        column position="absolute" left=0 top=0 bottom=0 width=3 background-color="push.ac"
-      text (r.sign == "+" ? "+" : "−") position="absolute" left=9 top=3 font-size="0.875rem" line-height="1.3125rem" font-weight=700 color=(r.sign == "+" ? "push.acText" : "push.red") aria-hidden=true
+        column position="absolute" left=0 top=0 bottom=0 width=3 background-color="push.t1"
+      text (r.sign == "+" ? "+" : "−") position="absolute" left=9 top=3 font-size="0.875rem" line-height="1.3125rem" font-weight=700 color=(r.sign == "+" ? "push.t1" : "push.red") aria-hidden=true
       row flex=1 min-width=0 align-items="baseline" justify-content="space-between" gap=8
         ReviewParts(r=r)
         if r.date != ""

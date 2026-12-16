@@ -113,13 +113,13 @@ component A2uiChoicePicker
       if picker.chips
         row flex-wrap="wrap" gap=8
           for o in picker.options key=o.value
-            button press=press(o.press) padding="6px 12px" background-color=(o.on ? "push.acSoft" : "push.fill2") class=radiusPill aria-pressed=o.on testId=`a2ui-${id}-${o.value}`
-              text o.label class=c1 color=(o.on ? "push.acText" : "push.t1")
+            button press=press(o.press) padding="6px 12px" background-color="push.fill2" class=radiusPill aria-pressed=o.on testId=`a2ui-${id}-${o.value}`
+              text o.label class=c1 color="push.t1"
       else
         for o in picker.options key=o.value
           button press=press(o.press) display="flex" align-items="center" gap=8 padding=0 aria-pressed=o.on testId=`a2ui-${id}-${o.value}`
             // exact-accept lower-symbol-platform
-            image (o.on ? (picker.multiple ? "symbol:sf/checkmark.square.fill" : "symbol:sf/largecircle.fill.circle") : (picker.multiple ? "symbol:sf/square" : "symbol:circle")) color=(o.on ? "push.ac" : "push.t3") font-size="1.25rem" aria-hidden=true
+            image (o.on ? (picker.multiple ? "symbol:sf/checkmark.square.fill" : "symbol:sf/largecircle.fill.circle") : (picker.multiple ? "symbol:sf/square" : "symbol:circle")) color=(o.on ? "push.t1" : "push.t3") font-size="1.25rem" aria-hidden=true
             text o.label class=b2 color="push.t1"
 
 component A2uiSliderView
