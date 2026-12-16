@@ -1583,3 +1583,35 @@ fn a_stream_of_the_account_that_signed_out_never_writes_into_the_next_accounts_c
         ["user:다음 계정", "bot:다음 계정의 답"]
     );
 }
+
+#[test]
+fn a_send_waiting_on_a_token_refresh_still_posts_when_the_previous_stream_ends() {
+    let (open, fail) = (Rc::new(RefCell::new(false)), Rc::new(RefCell::new(false)));
+    let mut w = gated(open.clone(), fail, |_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "첫 번째");
+    let old = thread(&mut w, "b1", 1.0);
+    push(&mut w, old, done_frame(1.0));
+    w.now += 600_000.0;
+    send(&mut w, "b1", "두 번째");
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(w.paths().last().map(String::as_str), Some("POST /auth/refresh"));
+    push(&mut w, old, status(204));
+    *open.borrow_mut() = true;
+    w.settle();
+    let posts: Vec<_> = streams(&w).into_iter().filter(|c| c.path == "/bots/b1/messages/stream").collect();
+    assert_eq!(posts.len(), 2);
+    assert_eq!(posts[1].body, json!({ "text": "두 번째" }));
+    assert_eq!(header(posts[1], "Idempotency-Key").as_deref(), Some("key-2"));
+}
+
+#[test]
+fn a_send_replayed_before_the_transcript_loads_posts_after_it() {
+    let mut w = world(|_| empty());
+    send(&mut w, "b1", "안녕");
+    thread(&mut w, "b1", 1.0);
+    let posts: Vec<_> = streams(&w).into_iter().filter(|c| c.path == "/bots/b1/messages/stream").collect();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(posts[0].body, json!({ "text": "안녕" }));
+}
+
