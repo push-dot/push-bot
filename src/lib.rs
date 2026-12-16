@@ -153,6 +153,12 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeDiscard",
     "codeActionApprove",
     "codeActionDiscard",
+    "codeUpload",
+    "githubIntegration",
+    "githubInstall",
+    "githubAuthorize",
+    "githubRepos",
+    "githubDisconnect",
 ];
 
 pub struct PushBot(Runtime, Native);
@@ -176,7 +182,9 @@ fn library(source: &str, args: &[Value]) -> Option<Result<app::runtime::Start, D
 }
 
 fn shape(source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
-    if features::bots::SOURCES.contains(&source) {
+    if features::github::SOURCES.contains(&source) {
+        features::github::shape(reply)
+    } else if features::bots::SOURCES.contains(&source) {
         features::bots::shape(reply)
     } else if features::my::SOURCES.contains(&source) {
         features::my::shape(reply)
@@ -212,7 +220,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
@@ -243,6 +251,7 @@ impl DataSource for PushBot {
         }
         let app = &mut self.0.app;
         match features::auth::start(app, store, source, args)
+            .or_else(|| features::github::start(app, store, source, args))
             .or_else(|| features::bots::start(app, store, source, args))
             .or_else(|| features::my::start(app, store, source, args))
             .or_else(|| features::billing::start(app, store, source, args))

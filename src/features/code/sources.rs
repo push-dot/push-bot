@@ -1,4 +1,5 @@
 mod session;
+mod upload;
 
 use exact_runner::{DataError, Store, Value};
 
@@ -9,7 +10,7 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::code::api::{
     files as read_files, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
-    publish as read_publish, ActionWire, PublishWire,
+    publish as read_publish, ActionWire, AttachmentWire, PublishWire,
 };
 use crate::features::code::constants::{
     FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
@@ -18,8 +19,9 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 pub use session::Desk;
 use session::{list_view, ActionDecision, PublishAction, Send, Stop, Thread};
+pub use upload::Upload;
 
-pub const SOURCES: [&str; 15] = [
+pub const SOURCES: [&str; 16] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -35,6 +37,7 @@ pub const SOURCES: [&str; 15] = [
     "codeDiscard",
     "codeActionApprove",
     "codeActionDiscard",
+    "codeUpload",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -270,8 +273,35 @@ fn owned(flow_box: impl crate::app::flow::Flow + 'static) -> Option<Result<Start
     Some(Ok(Start::Flow(Box::new(flow_box))))
 }
 
-pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
-    let _ = app;
+fn text_list(args: &[Value], at: usize) -> Vec<String> {
+    match args.get(at) {
+        Some(Value::List(items)) => items.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn number_list(args: &[Value], at: usize) -> Vec<f64> {
+    match args.get(at) {
+        Some(Value::List(items)) => items.iter().filter_map(Value::as_number).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn attachment_files(ids: &[String], names: Vec<String>, kinds: Vec<String>, sizes: Vec<f64>) -> Vec<AttachmentWire> {
+    ids.iter()
+        .enumerate()
+        .map(|(i, id)| AttachmentWire {
+            id: id.clone(),
+            name: names.get(i).cloned().unwrap_or_default(),
+            media_type: String::new(),
+            kind: kinds.get(i).cloned().unwrap_or_default(),
+            size_bytes: sizes.get(i).copied().unwrap_or_default(),
+            created_at: String::new(),
+        })
+        .collect()
+}
+
+pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     let id = text(args);
     let text_at = |at| args.get(at).and_then(Value::as_str).unwrap_or_default().to_string();
     match source {
@@ -282,7 +312,11 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "codePluginUninstall" => flow(action(&id, "uninstall")),
         "codeSessions" => flow(sessions()),
         "codeThread" => owned(Thread::new(&id)),
-        "codeSend" => owned(Send::new(&id, &text_at(1), &text_at(2))),
+        "codeSend" => {
+            let ids = text_list(args, 3);
+            let files = attachment_files(&ids, text_list(args, 4), text_list(args, 5), number_list(args, 6));
+            owned(Send::new(&id, &text_at(1), &text_at(2), ids, files))
+        }
         "codeStop" => owned(Stop::new(&id)),
         "codeFiles" => flow(code_files(&id, &text_at(1))),
         "codePublish" => flow(publish_sheet(&id)),
@@ -290,6 +324,16 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "codeDiscard" => owned(PublishAction::discard(&id)),
         "codeActionApprove" => owned(ActionDecision::approve(&id, &text_at(1))),
         "codeActionDiscard" => owned(ActionDecision::discard(&id, &text_at(1))),
+        "codeUpload" => {
+            let boundary = format!("----pushbot{}", app.auth.key(store));
+            owned(Upload::new(
+                &id,
+                &text_at(1),
+                &text_at(2),
+                args.get(3).and_then(Value::as_number).unwrap_or_default(),
+                boundary,
+            ))
+        }
         _ => None,
     }
 }

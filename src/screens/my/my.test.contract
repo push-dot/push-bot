@@ -17,6 +17,7 @@ answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 
 answer source meSetNotify with {"ok": true, "error": ""}
 answer source meLogout with {"ok": true, "error": ""}
 answer source mePhone with {"phone": "010-1234-5678"}
+answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source meSendCode with {"ok": true, "error": ""}
 answer source meDeleteAccount with {"ok": true, "error": ""}
 answer source meSaveCareers with {"ok": true, "error": ""}
@@ -211,6 +212,34 @@ test "account: logout asks, then returns to the login gate"
   clock data
   expect tree has "title-signed-out"
 
+test "account: a connected GitHub account disconnects after a confirm"
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubDisconnect with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "account-github-status" == "연결됨 (acme)"
+  tap "account-github-disconnect"
+  clock settle
+  expect tree has "github-disconnect-confirm"
+  tap "github-disconnect-confirm"
+  expect sent githubDisconnect times == 1
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  clock data
+  expect text "account-github-status" == "연결 안 됨"
+  expect tree missing "account-github-disconnect"
+
+test "account: GitHub is not connected by default"
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  expect text "account-github-status" == "연결 안 됨"
+  expect tree missing "account-github-disconnect"
+
 test "delete: sends a code, then deletes only after the code and a confirm"
   tap "tab-my"
   clock data
@@ -363,7 +392,7 @@ test "legal pages are one document each, with the business lines under the polic
   clock settle
   clock data
   expect text "title-my-legal" == "개인정보 처리방침"
-  expect text "terms-effective" == "시행일 공개한 날 · 버전 1.1"
+  expect text "terms-effective" == "시행일 공개한 날 · 버전 1.2"
   expect tree missing "terms-agree"
   expect text "terms-block-0" == "Push 서⁠비⁠스⁠의 운⁠영⁠자⁠(⁠이⁠하 \"⁠운⁠영⁠자⁠\")⁠는 「⁠개⁠인⁠정⁠보 보⁠호⁠법⁠」 제⁠30⁠조⁠에 따⁠라⁠, 이⁠용⁠자⁠의 개⁠인⁠정⁠보⁠를 어⁠떻⁠게 처⁠리⁠하⁠고 보⁠호⁠하⁠는⁠지⁠와 이⁠용⁠자⁠가 권⁠리⁠를 어⁠떻⁠게 행⁠사⁠하⁠는⁠지 알⁠리⁠려⁠고 이 처⁠리⁠방⁠침⁠을 공⁠개⁠합⁠니⁠다⁠. 이 처⁠리⁠방⁠침⁠에⁠서 쓰⁠는 \"⁠이⁠용⁠자⁠\", \"⁠서⁠비⁠스⁠\", \"Bot\" 같⁠은 말⁠의 뜻⁠은 서⁠비⁠스 이⁠용⁠약⁠관⁠과 같⁠습⁠니⁠다⁠."
   expect text "legal-business" == "사업자 정보상호 데브씨와이준대표자 채영준사업자등록번호 488-29-02010통신판매업 신고번호 제2026-서울강서-3512호주소 서울특별시 강서구 초록마을로 9-8 401호대표전화 010-5913-6475이메일 support@push.devcyjoon.tech"

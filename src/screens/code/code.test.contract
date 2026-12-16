@@ -5,6 +5,7 @@ answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "�
 answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source getDetails with []
 answer source codeSessions with {"loaded": true, "error": "", "items": []}
+answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 
 test "a PRO person sees a pure empty Code tab with its add button"
@@ -111,6 +112,106 @@ test "a plugin list error names the failure and a retry"
   answer source codePlugins with {"loaded": true, "error": "", "items": []}
   clock data
   expect tree has "code-plugins-empty"
+
+test "GitHub: connecting shows the account and the repositories the user authorized"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubInstall with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-github-connect" == "GitHub 연결"
+  tap "code-github-connect"
+  expect sent githubInstall times == 1
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubRepos with {"loaded": true, "connected": true, "items": [{"fullName": "acme/api", "isPrivate": false, "defaultBranch": "main"}, {"fullName": "acme/secret", "isPrivate": true, "defaultBranch": "develop"}], "error": ""}
+  clock data
+  expect text "code-github-account" == "acme"
+  expect text "code-github-user" == "mona 계정으로 인증됨"
+  expect text "code-github-repo-acme/api" == "acme/api"
+  expect text "code-github-repo-private-acme/secret" == "비공개"
+
+test "GitHub: the same account and user login shows the name once"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "mock-user", "userAuthorized": true, "userLogin": "mock-user", "error": ""}
+  answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-github-account" == "mock-user"
+  expect tree missing "code-github-user"
+
+test "GitHub: an installed account without user authorization asks to authorize"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source githubAuthorize with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-github-account" == "acme"
+  expect text "code-github-authorize" == "GitHub 계정 인증"
+  tap "code-github-authorize"
+  expect sent githubAuthorize times == 1
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
+  clock data
+  expect text "code-github-user" == "mona 계정으로 인증됨"
+  expect text "code-github-repos-empty" == "접근할 수 있는 저장소가 없어요."
+
+test "GitHub: authorize without an installation returns to the install step"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": false, "userLogin": "", "error": ""}
+  answer source githubAuthorize with {"ok": false, "error": "", "configured": true, "needsInstall": true}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "code-github-authorize"
+  clock data
+  expect tree has "code-github-connect"
+  expect tree missing "code-github-authorize"
+
+test "GitHub: a server without a GitHub App hides the action"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": false, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "code-github-unavailable" == "지금은 GitHub 연결을 쓸 수 없어요."
+  expect tree missing "code-github-connect"
+
+test "GitHub: disconnect asks, deletes, and returns to the connect action"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": []}
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": true, "accountLogin": "acme", "userAuthorized": true, "userLogin": "mona", "error": ""}
+  answer source githubRepos with {"loaded": true, "connected": true, "items": [], "error": ""}
+  answer source githubDisconnect with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "code-github-disconnect"
+  clock settle
+  expect tree has "code-github-disconnect-confirm"
+  tap "code-github-disconnect-confirm"
+  expect sent githubDisconnect times == 1
+  answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
+  clock data
+  expect tree has "code-github-connect"
 
 test "the Code home lists sessions and opens one"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -818,3 +919,235 @@ test "a FAILED action ignores the server's English message"
   expect tree has "action-card-act-merge-1"
   expect text "action-failed-act-merge-1" == "GitHub에서 처리하지 못했어요."
   expect tree missing "action-approve-act-merge-1"
+
+test "the Code composer shows the attach button left of the model"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  expect tree has "composer-attach"
+  expect layout "composer-attach" right <= layout "composer-model" left
+  expect layout "composer-model" right <= layout "composer-mention" left
+  expect layout "composer-mention" right <= layout "composer-send" left
+
+test "a picked file uploads once and shows a chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  expect tree has "attach-sheet"
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect sent codeUpload times == 1
+  expect tree has "code-staged-hello.txt"
+  expect text "code-staged-hello.txt" == "hello.txt"
+  clock data
+  expect sent codeUpload times == 1
+  expect text "code-staged-hello.txt" == "hello.txt"
+
+test "a photo picked as a photo uploads as an image"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "photo.png", "mediaType": "image/png", "kind": "image", "sizeBytes": 29156, "createdAt": "2026-12-16T00:00:00Z"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-photo"
+  pick "code-attach-photo-input" "fixtures/photo.png"
+  clock settle
+  clock data
+  expect sent codeUpload.2 == "image/png"
+  expect tree has "code-staged-photo.png"
+
+test "a HEIC file picked as a file asks for the photo row"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/IMG_0412.HEIC"
+  clock settle
+  clock data
+  expect text "code-staged-IMG_0412.HEIC" == "IMG_0412.HEIC"
+  expect text "code-staged-error-IMG_0412.HEIC" == "IMG_0412.HEIC: HEIC 사진은 '사진'에서 골라 주세요."
+  expect sent codeUpload times == 0
+
+test "sending carries uploaded ids and clears the chips"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-16T00:00:00Z"}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  type "composer" "안녕"
+  tap "composer-send"
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST body.attachments.0 == "att-1"
+  expect tree missing "code-staged"
+  expect text "composer" == ""
+
+test "an attachment send error keeps the draft and marks its chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": null, "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 400 {"error": {"code": "VALIDATION_ERROR", "message": "bad", "details": {"field": "attachments", "id": "att-1"}}}
+  at "/code/s1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  type "composer" "보내기"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요."
+  expect text "composer" == "보내기"
+  expect tree has "code-staged-hello.txt"
+
+test "an attachment already used by another message keeps the draft"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": null, "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 409 {"error": {"code": "ATTACHMENT_IN_USE", "message": "used", "details": {"id": "att-1"}}}
+  at "/code/s1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  type "composer" "보내기"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
+  expect text "code-staged-error-hello.txt" == "hello.txt: 이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요."
+  expect text "composer" == "보내기"
+
+test "an oversized send keeps the draft and chips"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": null, "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 201 {"data": {"id": "att-1", "name": "hello.txt", "mediaType": "text/plain", "kind": "text", "sizeBytes": 17, "createdAt": "2026-12-16T00:00:00Z"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 413 {"error": {"code": "PAYLOAD_TOO_LARGE", "message": "big"}}
+  at "/code/s1"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  type "composer" "보내기"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "한 번에 25MB까지 보낼 수 있어요. 파일을 줄여서 다시 보내 주세요."
+  expect text "composer" == "보내기"
+  expect tree has "code-staged-hello.txt"
+
+test "a session message shows its attachment chips"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [{"id": "m1", "role": "user", "body": "첨부", "attachments": [{"id": "a1", "name": "보고서.pdf", "mediaType": "application/pdf", "kind": "pdf", "sizeBytes": 1234, "createdAt": "2026-12-16T00:00:00Z"}]}], "events": []}}
+  at "/code/s1"
+  clock data
+  expect text "code-line-m1-att-a1" == "보고서.pdf · 1KB"
+
+test "an unsupported upload shows its error on the chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 415 {"error": {"code": "UNSUPPORTED_MEDIA_TYPE", "message": "no"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 올릴 수 없는 파일이에요"
+  expect tree has "code-staged-hello.txt"
+
+test "a too-large upload shows its error on the chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 413 {"error": {"code": "PAYLOAD_TOO_LARGE", "message": "big"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 10MB까지 올릴 수 있어요"
+
+test "an upload quota shows its error on the chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 413 {"error": {"code": "PAYLOAD_TOO_LARGE", "message": "quota", "details": {"reason": "UPLOAD_QUOTA"}}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 더 올릴 수 없어요"
+
+test "an empty upload shows its error on the chip"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/attachments" method POST with 400 {"error": {"code": "VALIDATION_ERROR", "message": "empty"}}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  tap "code-attach-file"
+  pick "code-attach-file-input" "fixtures/hello.txt"
+  clock settle
+  clock data
+  expect text "code-staged-error-hello.txt" == "hello.txt: 파일을 올리지 못했어요"
+
+test "an action GITHUB_PERMISSION_REQUIRED error keeps the buttons"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 403 {"error": {"code": "GITHUB_PERMISSION_REQUIRED", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-error-act-merge-1" == "GitHub 권한이 더 필요해요. Code 홈 위쪽 연결 버튼에서 권한을 다시 허용해 주세요."
+  expect tree has "action-approve-act-merge-1"
+  expect tree has "action-discard-act-merge-1"
+
+test "an action GITHUB_REPO_NOT_ALLOWED error keeps the buttons"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": [{"id": "act-merge-1", "type": "merge", "status": "PENDING", "repo": "cyjoon/push-bot", "target": {"kind": "pull_request", "number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "title": "feat(code): add publish approval card", "body": "", "merge": {"pr": {"number": 241, "url": "https://github.com/push-dot/push-bot/pull/241"}, "method": "squash", "mergeable": "clean", "checks": {"state": "success", "passed": 3, "failed": 0, "pending": 0}}, "result": null, "actedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "decidedAt": null}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions/act-merge-1/approve" method POST with 403 {"error": {"code": "GITHUB_REPO_NOT_ALLOWED", "message": "no"}}
+  at "/code/s1"
+  clock data
+  clock settle
+  tap "action-approve-act-merge-1"
+  clock data
+  clock settle
+  expect text "action-error-act-merge-1" == "이 저장소에는 접근 권한이 없어요. GitHub 앱 설정에서 저장소를 허용해 주세요."
+  expect tree has "action-approve-act-merge-1"
+  expect tree has "action-discard-act-merge-1"

@@ -1,0 +1,27 @@
+use b1 from "../../../theme/tokens.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+
+component CodeAttachPicker
+  props
+    sessionId: string
+    pick: action
+    back: action
+  action photo
+    showPicker("code-attach-photo-input")
+  action file
+    showPicker("code-attach-file-input")
+  action pickedPhoto(files: Picked[])
+    pick(sessionId, files)
+    back()
+  action pickedFile(files: Picked[])
+    pick(sessionId, files)
+    back()
+  view
+    SheetBody(title="", description="", titleId="", testId="attach-sheet", gap=8, page=false, closeId="code-attach-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false)
+      column gap=4
+        button press=photo testId="code-attach-photo" display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color="transparent"
+          text "사진" class=b1 color="push.t1"
+        button press=file testId="code-attach-file" display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color="transparent"
+          text "파일" class=b1 color="push.t1"
+      input type="file" id="code-attach-photo-input" accept="image/png,image/jpeg,image/gif,image/webp" change=pickedPhoto display="none" aria-label="사진 첨부" testId="code-attach-photo-input"
+      input type="file" id="code-attach-file-input" change=pickedFile display="none" aria-label="파일 첨부" testId="code-attach-file-input"
