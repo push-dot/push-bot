@@ -1,8 +1,18 @@
+use exact_runner::Outcome;
 use serde_json::json;
 
 use crate::app::steps::Fetch;
-use crate::shared::infra::http::Method;
+use crate::features::code::constants::SEND_FAILED;
+use crate::shared::api::errors::{failure_from, ApiFailure};
+use crate::shared::infra::http::{json_of, Method};
 use crate::shared::utils::text::encode_uri_component;
+
+pub fn outcome_failure(outcome: &Outcome) -> Option<ApiFailure> {
+    match outcome {
+        Outcome::Response(response) => Some(failure_from(response.status, json_of(&response.body).as_ref(), SEND_FAILED)),
+        _ => None,
+    }
+}
 
 pub fn plugin_action_path(id: &str, action: &str) -> String {
     format!("code/plugins/{}/{}", encode_uri_component(id), action)

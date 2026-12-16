@@ -41,6 +41,14 @@ fn session() -> Session {
 }
 
 pub fn response(method: &str, path: &str, query: &[(String, String)], now: f64) -> Response {
+    let path = path.trim_start_matches('/');
+    if method == "POST" && path == "code/attachments" {
+        return Response {
+            status: 201,
+            headers: vec![],
+            body: json!({ "data": attachment(now) }).to_string().into_bytes(),
+        };
+    }
     if method == "GET" && path.starts_with("code/sessions/") && path.ends_with("/files") {
         let flag = query.iter().find(|(k, _)| k == "query").map(|(_, v)| v.as_str()).unwrap_or("");
         if flag == "__github_not_connected" {
@@ -121,7 +129,7 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
     if let Some(body) = code_plugins(method, path) {
         return body;
     }
-    if let Some(body) = code_sessions(method, path, query) {
+    if let Some(body) = code_sessions(method, path, query, now) {
         return body;
     }
     if method == "GET" {
@@ -254,7 +262,18 @@ fn code_plugins(method: &str, path: &str) -> Option<Value> {
     Some(json!({ "data": plugin_view(id, name, description, kind, installed, enabled) }))
 }
 
-fn code_sessions(method: &str, path: &str, query: &[(String, String)]) -> Option<Value> {
+fn attachment(now: f64) -> Value {
+    json!({
+        "id": "mock-att-1",
+        "name": "mock.png",
+        "mediaType": "image/png",
+        "kind": "image",
+        "sizeBytes": 1024,
+        "createdAt": iso_string(now)
+    })
+}
+
+fn code_sessions(method: &str, path: &str, query: &[(String, String)], now: f64) -> Option<Value> {
     if path == "code/sessions" {
         return match method {
             "GET" => Some(json!({ "data": [] })),
@@ -267,7 +286,14 @@ fn code_sessions(method: &str, path: &str, query: &[(String, String)]) -> Option
     let id = parts.next().unwrap_or("");
     match (method, parts.next().unwrap_or("")) {
         ("GET", "files") => Some(code_files(query)),
-        ("GET", "") => Some(json!({ "data": { "id": id, "title": "Mock 세션", "status": "idle", "model": null, "messages": [], "events": [] } })),
+        ("GET", "") => {
+            let messages = if id == "mock-code-1" {
+                json!([{ "id": "mock-msg-1", "role": "user", "body": "첨부 확인", "attachments": [attachment(now)] }])
+            } else {
+                json!([])
+            };
+            Some(json!({ "data": { "id": id, "title": "Mock 세션", "status": "idle", "model": null, "messages": messages, "events": [] } }))
+        }
         ("POST", "stream") => Some(json!({ "data": { "id": id, "status": "idle" } })),
         _ => None,
     }
@@ -873,6 +899,18 @@ mod tests {
         let items = files["data"].as_array().expect("files");
         assert!(items.iter().any(|f| f["path"] == "src/main.rs" && f["kind"] == "file"));
         assert!(items.iter().all(|f| f["path"].as_str().is_some_and(|p| p.contains("src"))));
+    }
+
+    #[test]
+    fn code_attachments_upload_and_show_on_the_session() {
+        let response = response("POST", "code/attachments", &[], NOW);
+        assert_eq!(response.status, 201);
+        let body: Value = serde_json::from_slice(&response.body).expect("mock json");
+        assert_eq!(body["data"]["id"], "mock-att-1");
+        assert_eq!(body["data"]["kind"], "image");
+        let session = data("GET", "code/sessions/mock-code-1");
+        assert_eq!(session["data"]["messages"][0]["attachments"][0]["id"], "mock-att-1");
+        assert_eq!(session["data"]["messages"][0]["attachments"][0]["sizeBytes"], 1024);
     }
 
     #[test]
