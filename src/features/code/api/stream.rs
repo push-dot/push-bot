@@ -4,7 +4,8 @@ use serde_json::Value as Json;
 use crate::app::flow::{Need, Next};
 use crate::app::App;
 use crate::features::code::api::{
-    active_stream_path, approve_path, cancel_path, discard_path, message_stream_path, publish_path, seq_text, session_path, sessions_path,
+    action_approve_path, action_discard_path, actions_path, active_stream_path, approve_path, cancel_path, discard_path, message_stream_path, publish_path,
+    seq_text, session_path, sessions_path,
 };
 use crate::shared::infra::constants::{ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE};
 use crate::shared::infra::http::{url_of, Method, Options};
@@ -56,6 +57,32 @@ pub fn discard_need(id: &str) -> Next {
     Next::Need(Need::Api(
         Method::Post,
         discard_path(id),
+        Options {
+            body: Some(serde_json::json!({})),
+            ..Options::default()
+        },
+    ))
+}
+
+pub fn get_actions_need(id: &str) -> Next {
+    Next::Need(Need::Api(Method::Get, actions_path(id), Options::default()))
+}
+
+pub fn action_approve_need(id: &str, action_id: &str) -> Next {
+    Next::Need(Need::Api(
+        Method::Post,
+        action_approve_path(id, action_id),
+        Options {
+            body: Some(serde_json::json!({})),
+            ..Options::default()
+        },
+    ))
+}
+
+pub fn action_discard_need(id: &str, action_id: &str) -> Next {
+    Next::Need(Need::Api(
+        Method::Post,
+        action_discard_path(id, action_id),
         Options {
             body: Some(serde_json::json!({})),
             ..Options::default()
