@@ -91,6 +91,8 @@ pub fn material(v: &Value) -> Option<Material> {
             origin: origin(&v["origin"]),
             created_by: bot_ref(&v["createdBy"]),
             updated_at: text(v, "updatedAt"),
+            base_document_id: opt_text(v, "baseDocumentId"),
+            posting_title: opt_text(v, "postingTitle"),
         },
         "posting" => Material::Posting {
             id,

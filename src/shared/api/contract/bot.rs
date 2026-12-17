@@ -112,6 +112,8 @@ pub enum Material {
         origin: Origin,
         created_by: Option<BotRef>,
         updated_at: String,
+        base_document_id: Option<String>,
+        posting_title: Option<String>,
     },
     Posting {
         id: String,

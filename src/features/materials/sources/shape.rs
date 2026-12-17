@@ -41,6 +41,7 @@ fn row(r: &MaterialRow) -> shapes::MaterialRow {
         r#type: match r.row_type {
             RowType::Section => "section",
             RowType::Material => "material",
+            RowType::Copy => "copy",
         }
         .into(),
         section: section_key(r.section).into(),

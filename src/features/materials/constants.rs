@@ -10,6 +10,7 @@ pub const ALWAYS_OPEN: &str = "상시 채용";
 pub const MADE_BY_HAND: &str = "직접 올림";
 pub const MADE_BY_BOT: &str = "Bot이 만듦";
 pub const PUSH_PROFILE: &str = "Push 프로필";
+pub const POSTING_FOR: &str = "공고용";
 pub const NEWCOMER: &str = "신입";
 pub const SOON_DAYS: i64 = 7;
 pub const JOINER: &str = " · ";
