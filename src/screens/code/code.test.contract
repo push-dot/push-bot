@@ -681,7 +681,7 @@ test "a session shows its pending publish card and opens the full diff"
   clock settle
   clock data
   expect tree has "publish-diff-sheet"
-  expect text "publish-diff-text" == "diff --git a/src/a.rs b/src/a.rs"
+  expect text "publish-diff-line-0-text" == "diff --git a/src/a.rs b/src/a.rs"
   expect tree missing "publish-diff-truncated"
 
 test "the publish summary renders inline code without backticks"
@@ -694,10 +694,10 @@ test "the publish summary renders inline code without backticks"
   expect tree has "publish-card"
   expect text "publish-summary" == "파일 qa-...txt 를 ok 로 고쳤어요."
 
-test "the full diff sheet renders its diff text in the mono style"
+test "the full diff sheet renders added and removed rows in the mono style"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [{"path": "src/a.rs", "status": "modified", "added": 2, "removed": 1}], "totals": {"files": 1, "added": 2, "removed": 1}, "diff": "diff --git a/src/a.rs b/src/a.rs", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "", "files": [{"path": "src/a.rs", "status": "modified", "added": 2, "removed": 1}], "totals": {"files": 1, "added": 2, "removed": 1}, "diff": "diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -1 +1 @@\n-old\n+new", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
   at "/code/s1"
   clock data
   clock settle
@@ -705,7 +705,14 @@ test "the full diff sheet renders its diff text in the mono style"
   clock data
   expect tree has "publish-diff-sheet"
   expect tree has "publish-diff-text"
-  expect text "publish-diff-text" == "diff --git a/src/a.rs b/src/a.rs"
+  expect text "publish-diff-line-0-text" == "diff --git a/src/a.rs b/src/a.rs"
+  expect text "publish-diff-line-1-text" == "--- a/src/a.rs"
+  expect text "publish-diff-line-2-text" == "+++ b/src/a.rs"
+  expect text "publish-diff-line-3-text" == "@@ -1 +1 @@"
+  expect text "publish-diff-line-4-sign" == "−"
+  expect text "publish-diff-line-4-text" == "old"
+  expect text "publish-diff-line-5-sign" == "+"
+  expect text "publish-diff-line-5-text" == "new"
 
 test "a long publish file list is capped at 240 and opens the diff page sheet"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -721,7 +728,7 @@ test "a long publish file list is capped at 240 and opens the diff page sheet"
   clock data
   clock settle
   expect tree has "publish-diff-sheet"
-  expect text "publish-diff-text" == "diff --git a/src/a.rs b/src/a.rs"
+  expect text "publish-diff-line-0-text" == "diff --git a/src/a.rs b/src/a.rs"
   tap "code-publish-close"
   clock settle
   expect tree missing "publish-diff-sheet"
@@ -860,7 +867,7 @@ test "a truncated diff says it is cut"
   clock data
   expect tree has "publish-diff-sheet"
   expect text "publish-diff-truncated" == "diff가 길어서 일부만 보여요."
-  expect text "publish-diff-text" == "diff --git a/src/a.rs b/src/a.rs"
+  expect text "publish-diff-line-0-text" == "diff --git a/src/a.rs b/src/a.rs"
 test "a FAILED publish shows Korean even when the server message is English"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}

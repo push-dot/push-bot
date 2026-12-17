@@ -36,7 +36,7 @@ test "a short document preview keeps its natural height and shows no open button
   expect layout "a2ui-root-body" height <= 60
   expect tree missing "a2ui-root-open"
 
-test "a tall diff preview is capped at 240 and opens the full diff text"
+test "a tall diff preview is capped at 240 and opens the full diff rows"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "a2ui", "kind": "diff", "surfaceId": "diff1", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "diff1", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "diff1", "components": [{"id": "root", "component": "PushDiff", "title": "Diff preview", "lines": [{"sign": "", "text": "line 1"}, {"sign": "-", "text": "line 2"}, {"sign": "+", "text": "line 3"}, {"sign": "", "text": "line 4"}, {"sign": "-", "text": "line 5"}, {"sign": "+", "text": "line 6"}, {"sign": "", "text": "line 7"}, {"sign": "-", "text": "line 8"}, {"sign": "+", "text": "line 9"}, {"sign": "", "text": "line 10"}, {"sign": "-", "text": "line 11"}, {"sign": "+", "text": "line 12"}, {"sign": "", "text": "line 13"}, {"sign": "-", "text": "line 14"}, {"sign": "+", "text": "line 15"}, {"sign": "", "text": "line 16"}, {"sign": "-", "text": "line 17"}, {"sign": "+", "text": "line 18"}, {"sign": "", "text": "line 19"}, {"sign": "+", "text": "line 20"}]}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "diff1", "path": "/", "value": {}}}], "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": null}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data
@@ -48,7 +48,12 @@ test "a tall diff preview is capped at 240 and opens the full diff text"
   clock data
   clock settle
   expect tree has "file-sheet"
-  expect text "file-line-19" == "+ line 20"
+  expect tree has "file-line-16"
+  expect text "file-line-16-sign" == "−"
+  expect text "file-line-16-text" == "line 17"
+  expect tree has "file-line-19"
+  expect text "file-line-19-sign" == "+"
+  expect text "file-line-19-text" == "line 20"
   tap "file-close"
   clock settle
   expect tree missing "file-sheet"

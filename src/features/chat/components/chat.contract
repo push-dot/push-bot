@@ -1,4 +1,4 @@
-use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
+use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
 use h3, b1, b2, c1, c2, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
@@ -441,7 +441,7 @@ component ChatScreen
     else if e.type == "openReview"
       review(e.lines.map(l => ReviewLine(sign=l.sign, text=l.text)))
     else if e.type == "openFile"
-      openFile(e.text)
+      openFile(e.text, e.lines.map(l => ChatFileLine(sign=l.sign, text=l.text)))
     else if e.type == "share"
       shareDocument(e.documentId, e.name)
     else if e.type == "openPosting"
@@ -631,9 +631,9 @@ component ChatScreen
     send reviewOpened = chatOpenReview(botId, lines)
   action afterReview
     open(path("chatReview", botId))
-  action openFile(text: string)
+  action openFile(text: string, lines: ChatFileLine[])
     if not pending(fileOpened)
-      send fileOpened = chatOpenFile(botId, text)
+      send fileOpened = chatOpenFile(botId, text, lines)
   action afterFileOpen
     open(path("chatFile", botId))
   view

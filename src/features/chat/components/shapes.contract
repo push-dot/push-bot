@@ -288,8 +288,13 @@ shape ReviewPage
   title: string
   rows: ReviewRow[]
 
+shape ChatFileLine
+  sign: string
+  text: string
+
 shape ChatFileView
   text: string
+  lines: ChatFileLine[]
 
 shape ChangeView
   id: string

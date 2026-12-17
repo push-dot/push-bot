@@ -1,0 +1,17 @@
+use mono from "../../theme/tokens.contract"
+
+fn diffMark(sign: string): string = sign == "-" ? "−" : sign
+
+component DiffLineRow
+  props
+    sign: string
+    text: string
+    testId: string
+    monospace: bool
+  view
+    row gap=8 align-items="flex-start" padding="6px 10px" background-color=(sign == "+" ? "push.greenSoft" : sign == "-" ? "push.redSoft" : "transparent") testId=testId
+      text diffMark(sign) width="0.625rem" flex-shrink=0 font-size="0.875rem" line-height="1.25rem" font-weight=700 color=(sign == "+" ? "push.t1" : "push.t2") testId=`${testId}-sign`
+      if monospace
+        text text flex=1 min-width=0 class=mono text-decoration=(sign == "-" ? "line-through" : "none") color=(sign == "+" ? "push.t1" : "push.t2") white-space="pre-wrap" overflow-wrap="break-word" testId=`${testId}-text`
+      else
+        text text flex=1 min-width=0 font-size="0.875rem" line-height="1.25rem" text-decoration=(sign == "-" ? "line-through" : "none") color=(sign == "+" ? "push.t1" : "push.t2") testId=`${testId}-text`

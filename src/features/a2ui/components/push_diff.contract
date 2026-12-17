@@ -1,6 +1,7 @@
-use A2uiDiff, A2uiPress, A2uiEffect from "./shapes.contract"
+use A2uiDiff, A2uiDiffLine, A2uiPress, A2uiEffect from "./shapes.contract"
 use A2uiTitle, A2uiCaption, A2uiPushLink from "./parts.contract"
 use CappedBody from "../../../shared/components/capped_body.contract"
+use DiffLineRow from "../../../shared/components/diff_line.contract"
 use radiusSm from "../../../theme/tokens.contract"
 
 fn diffLineText(sign: string, text: string): string = sign == "" ? text : sign + " " + text
@@ -14,7 +15,7 @@ component A2uiPushDiff
   action setPreviewTall(v: bool)
     previewTall = v
   action openPreview
-    press(A2uiPress(kind="local", optionId="", optionIds=[], edits=[], effect=A2uiEffect(type="openFile", documentId="", postingId="", text=diff.lines.map(l => diffLineText(l.sign, l.text)).join("\n"), name="", lines=[])))
+    press(A2uiPress(kind="local", optionId="", optionIds=[], edits=[], effect=A2uiEffect(type="openFile", documentId="", postingId="", text=diff.lines.map(l => diffLineText(l.sign, l.text)).join("\n"), name="", lines=diff.lines.map(l => A2uiDiffLine(sign=l.sign, text=l.text)))))
   view
     column gap=10 width="100%" align-items="stretch" testId=`a2ui-${id}`
       if diff.caption != ""
@@ -30,8 +31,6 @@ component A2uiPushDiff
       CappedBody(maxHeight=240, testId=`a2ui-${id}-body`, onTall=setPreviewTall)
         column overflow="hidden" class=radiusSm
           for line, i in diff.lines key=i
-            row gap=8 align-items="flex-start" padding="6px 10px" background-color=(line.sign == "+" ? "push.greenSoft" : line.sign == "-" ? "push.redSoft" : "transparent") testId=`a2ui-${id}-line-${i}`
-              text line.mark width="0.625rem" flex-shrink=0 font-size="0.875rem" line-height="1.25rem" font-weight=700 color=(line.sign == "+" ? "push.t1" : "push.t2")
-              text line.text flex=1 min-width=0 font-size="0.875rem" line-height="1.25rem" text-decoration=(line.sign == "-" ? "line-through" : "none") color=(line.sign == "+" ? "push.t1" : "push.t2")
+            DiffLineRow(sign=line.sign, text=line.text, testId=`a2ui-${id}-line-${i}`, monospace=false)
       for p in diff.review key="review"
         A2uiPushLink(label="전체 보기", press=press(p), testId=`a2ui-${id}-review`)

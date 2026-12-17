@@ -1,6 +1,7 @@
 use b1, c1, c2, mono, radiusLg from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use CappedBody from "../../../shared/components/capped_body.contract"
+use DiffLineRow from "../../../shared/components/diff_line.contract"
 use Line, RichText from "../../chat/index.contract"
 
 shape CodePublishFile
@@ -51,6 +52,8 @@ shape CodePublishSheet
 fn publishFileStatus(status: string): string = status == "added" ? "추가" : status == "modified" ? "수정" : status == "deleted" ? "삭제" : status == "renamed" ? "이름 변경" : status
 fn publishedAsText(value: string): string = value == "user" ? "내 GitHub 계정으로 올렸어요" : value == "app" ? "Push 앱으로 올렸어요" : ""
 fn publishErrorText(): string = "GitHub에 올리지 못했어요. 다시 올려 주세요."
+fn publishDiffSign(line: string): string = line.startsWith("+") and not line.startsWith("+++") ? "+" : line.startsWith("-") and not line.startsWith("---") ? "-" : ""
+fn publishDiffText(line: string): string = publishDiffSign(line) == "" ? line : line.slice(1)
 
 component PublishCard
   props
@@ -129,4 +132,7 @@ component CodePublishDiff
           if sheet.publish.diffTruncated
             text "diff가 길어서 일부만 보여요." class=c1 color="push.t3" testId="publish-diff-truncated"
           scroll flex=1 min-height=0 testId="publish-diff-scroll"
-            text sheet.publish.diff class=mono color="push.t1" white-space="pre-wrap" overflow-wrap="break-word" testId="publish-diff-text"
+            column testId="publish-diff-text"
+              // exact-accept lower-key-position
+              for line, i in sheet.publish.diff.split("\n") key=i
+                DiffLineRow(sign=publishDiffSign(line), text=publishDiffText(line), testId=`publish-diff-line-${i}`, monospace=true)
