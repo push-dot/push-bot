@@ -319,6 +319,86 @@ fn done_that_awaits_an_answer_pauses_on_the_card_the_server_named_else_the_last_
 }
 
 #[test]
+fn a_done_without_awaiting_keeps_the_open_card_the_waiting_status_named() {
+    use crate::shared::infra::mock::{open_code_event, OPEN_CODE_SURFACE_ID};
+
+    let s = run(
+        &[
+            send(),
+            ev(
+                1.0,
+                json!({ "type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": iso(0.0), "for": "answer", "cardId": OPEN_CODE_SURFACE_ID }),
+            ),
+            ev(2.0, open_code_event(2, T0_ISO)),
+            ev(3.0, json!({ "type": "done", "operation": null })),
+        ],
+        empty_chat(),
+    );
+    assert_eq!(
+        s.run,
+        Run::Awaiting {
+            awaiting: None,
+            surface_id: Some(OPEN_CODE_SURFACE_ID.into())
+        }
+    );
+}
+
+#[test]
+fn a_done_without_awaiting_goes_idle_when_the_waiting_card_was_answered_or_closed() {
+    use crate::shared::infra::mock::{open_code_event, OPEN_CODE_SURFACE_ID};
+
+    let waiting = || {
+        ev(
+            1.0,
+            json!({ "type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": iso(0.0), "for": "answer", "cardId": OPEN_CODE_SURFACE_ID }),
+        )
+    };
+    let done = || ev(4.0, json!({ "type": "done", "operation": null }));
+    let answered = run(
+        &[
+            send(),
+            waiting(),
+            ev(2.0, open_code_event(2, T0_ISO)),
+            ChatAction::Answer {
+                surface_id: OPEN_CODE_SURFACE_ID.into(),
+                picked: vec!["code".into()],
+                at: t0(),
+            },
+            done(),
+        ],
+        empty_chat(),
+    );
+    assert_eq!(answered.run, Run::Idle { interrupted: false });
+
+    let closed = run(
+        &[
+            send(),
+            waiting(),
+            ev(2.0, open_code_event(2, T0_ISO)),
+            ev(
+                3.0,
+                json!({
+                    "type": "a2ui",
+                    "kind": "choice",
+                    "surfaceId": OPEN_CODE_SURFACE_ID,
+                    "messages": [{
+                        "version": "1.0",
+                        "updateDataModel": {
+                            "surfaceId": OPEN_CODE_SURFACE_ID,
+                            "path": "/",
+                            "value": { "open": false, "picked": ["code"], "selected": { "q": ["code"] } }
+                        }
+                    }]
+                }),
+            ),
+            done(),
+        ],
+        empty_chat(),
+    );
+    assert_eq!(closed.run, Run::Idle { interrupted: false });
+}
+
+#[test]
 fn merges_later_frames_of_the_same_card_into_one_surface() {
     let s = run(
         &[

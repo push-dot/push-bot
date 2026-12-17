@@ -989,7 +989,7 @@ struct MockBot {
     fit: Option<f64>,
 }
 
-static BOTS: [MockBot; 7] = [
+static BOTS: [MockBot; 8] = [
     MockBot {
         id: "push",
         name: "Push Bot",
@@ -1057,6 +1057,16 @@ static BOTS: [MockBot; 7] = [
         preview: "채용 공고 링크를 보냈어요",
         unread: false,
         minutes_ago: 10.0,
+        posting: None,
+        fit: None,
+    },
+    MockBot {
+        id: "mock-open-code",
+        name: "Code 기획서",
+        color: Some("violet"),
+        preview: "이 기획서로 Code에서 만들까요?",
+        unread: true,
+        minutes_ago: 2.0,
         posting: None,
         fit: None,
     },
@@ -1131,6 +1141,62 @@ fn a2ui_event(kind: &str, surface_id: &str, component: Value, seq: u64, at: &str
         ],
         "seq": seq,
         "at": at
+    })
+}
+
+pub(crate) const OPEN_CODE_SURFACE_ID: &str = "mock-open-code-choice";
+
+pub(crate) fn open_code_event(seq: u64, at: &str) -> Value {
+    let id = OPEN_CODE_SURFACE_ID;
+    json!({
+        "type": "a2ui",
+        "kind": "choice",
+        "surfaceId": id,
+        "messages": [
+            { "version": "1.0", "createSurface": { "surfaceId": id, "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json" } },
+            { "version": "1.0", "updateComponents": { "surfaceId": id, "components": [{
+                "id": "root",
+                "component": "PushChoice",
+                "questions": [{
+                    "id": "q",
+                    "title": "이 기획서로 Code에서 만들까요?",
+                    "choices": [
+                        { "id": "code", "label": "Code로 만들기" },
+                        { "id": "close", "label": "닫기" }
+                    ]
+                }],
+                "answer": "pick",
+                "open": { "@path": "/open" },
+                "picked": { "@path": "/picked" },
+                "selected": { "@path": "/selected" }
+            }] } },
+            { "version": "1.0", "updateDataModel": { "surfaceId": id, "path": "/", "value": {
+                "open": true,
+                "picked": [],
+                "selected": { "q": [] }
+            } } }
+        ],
+        "seq": seq,
+        "at": at
+    })
+}
+
+fn open_code_turn(now: f64) -> Value {
+    let at = iso_string(now);
+    let plan = "# 포트폴리오 사이트\n\n첫 화면에 이름과 대표 프로젝트를 보여 줘요.";
+    json!({
+        "id": "turn-mock-open-code",
+        "status": "DONE",
+        "createdAt": &at,
+        "user": { "messageId": "turn-mock-open-code-u", "text": "포트폴리오 사이트 만들어 줘", "attachments": [] },
+        "answer": null,
+        "events": [
+            { "type": "token", "text": plan, "seq": 1, "at": &at },
+            { "type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": &at, "for": "answer", "cardId": OPEN_CODE_SURFACE_ID, "seq": 2, "at": &at },
+            open_code_event(3, &at),
+            { "type": "done", "operation": null, "seq": 4, "at": &at }
+        ],
+        "assistant": { "messageId": "turn-mock-open-code-a", "text": plan, "sources": [] }
     })
 }
 
@@ -1264,6 +1330,7 @@ fn transcript(bot: &str, now: f64) -> Value {
             "브라운 채용 공고는 [토스 채용](https://toss.im/career)에서 볼 수 있어요.\n\n전체 공고는 https://toss.im/career/jobs 에 있어요. 참고 파일은 `qa-1.txt`예요.",
             now - 10.0 * MINUTE,
         )],
+        "mock-open-code" => vec![open_code_turn(now - 2.0 * MINUTE)],
         _ => vec![],
     };
     json!({ "data": turns, "page": { "nextCursor": null, "hasMore": false }, "live": null })

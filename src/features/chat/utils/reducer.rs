@@ -1,7 +1,7 @@
 use serde_json::{json, Value as Json};
 
 use super::resume::{close_link, IDLE};
-use crate::features::a2ui::with_model;
+use crate::features::a2ui::{is_open_card, surface_of, with_model, CardInput};
 use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RESUME_DELAYS_MS, STREAM_PARSE};
 use crate::features::chat::types::{
     date_ms, Awaiting, ChatAction, ChatItem, ChatState, EvidenceAnswer, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolAnswer,
@@ -227,6 +227,28 @@ fn last_surface_id(s: &ChatState, after: Option<&str>) -> Option<String> {
     (at >= from).then(|| s.items[at].id().to_string())
 }
 
+fn open_surface(items: &[ChatItem], id: &str) -> bool {
+    items.iter().any(|item| {
+        let ChatItem::Surface {
+            id: surface_id,
+            kind,
+            messages,
+        } = item
+        else {
+            return false;
+        };
+        if surface_id != id {
+            return false;
+        }
+        let card = CardInput {
+            surface_id: surface_id.clone(),
+            kind: kind.clone(),
+            messages: Json::Array(messages.clone()).to_string(),
+        };
+        surface_of(&card).is_ok_and(|surface| is_open_card(&surface))
+    })
+}
+
 fn with_sources(items: &[ChatItem], sources: &Option<Vec<crate::features::chat::types::Attachment>>) -> Vec<ChatItem> {
     let mut out = items.to_vec();
     let Some(sources) = sources.as_ref().filter(|s| !s.is_empty()) else {
@@ -262,7 +284,13 @@ fn done(s: &ChatState, ev: &StreamEvent, awaiting: Option<Awaiting>, sources: &O
             awaiting: Some(awaiting),
             surface_id: waiting_on.or_else(|| last_surface_id(s, if is_running { after.as_deref() } else { None })),
         },
-        None => IDLE,
+        None => match waiting_on.filter(|id| open_surface(&s.items, id)) {
+            Some(surface_id) => Run::Awaiting {
+                awaiting: None,
+                surface_id: Some(surface_id),
+            },
+            None => IDLE,
+        },
     };
     ChatState {
         items,
