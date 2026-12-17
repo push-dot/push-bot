@@ -1957,3 +1957,80 @@ fn a_failed_send_marks_its_bubble_and_retry_posts_the_same_body_once_with_the_sa
     thread(&mut w, "b1", 2.0);
     assert_eq!(streams(&w).len(), 2);
 }
+
+fn mock_api(request: &Request) -> Outcome {
+    let path = request.url.replace(BASE, "");
+    let path = path.trim_start_matches('/');
+    let path = path.split('?').next().unwrap_or(path);
+    Outcome::Response(crate::shared::infra::mock::response(&request.method, path, &[], None, NOW))
+}
+
+fn mock_post(bot: &str, text: &str) -> Request {
+    let mut request = Request::get(&format!("{BASE}/bots/{bot}/messages/stream"));
+    request.method = "POST".into();
+    request.body = json!({ "text": text }).to_string().into_bytes();
+    request
+}
+
+fn deliver_mock_send(w: &mut World, id: u64, bot: &str, text: &str) {
+    for message in crate::shared::infra::mock::frames(&mock_post(bot, text), w.now) {
+        w.deliver(id, Outcome::Message(message));
+    }
+    w.deliver(id, status(204));
+    w.settle();
+}
+
+fn reopen_with_transcript(w: &mut World, bot: &str) -> shapes::ChatView {
+    let before = w.paths().len();
+    let id = thread(w, bot, 0.0);
+    assert!(
+        w.paths()[before..].iter().any(|path| path == &format!("GET /bots/{bot}/transcript?limit=30")),
+        "reopening reads the transcript"
+    );
+    answered(w, id)
+}
+
+#[test]
+fn a_generic_mock_bot_keeps_each_sent_message_and_its_reply() {
+    let mut w = world(mock_api);
+    thread(&mut w, "musinsa", 0.0);
+
+    send(&mut w, "musinsa", "첫 번째");
+    let first = thread(&mut w, "musinsa", 1.0);
+    deliver_mock_send(&mut w, first, "musinsa", "첫 번째");
+    let after_first = answered(&w, first);
+    assert_eq!(after_first.link.as_str(), "closed");
+    let rows = texts(&after_first);
+    assert_eq!(
+        &rows[rows.len() - 2..],
+        [
+            "user:첫 번째",
+            "bot:자기소개서 초안을 다듬었어요. 성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요.",
+        ]
+    );
+    let reload = thread(&mut w, "musinsa", 2.0);
+    let after_first_reload = answered(&w, reload);
+    assert_eq!(texts(&after_first_reload), rows);
+    assert_eq!(texts(&reopen_with_transcript(&mut w, "musinsa")), rows);
+
+    w.now += 1.0;
+    send(&mut w, "musinsa", "두 번째");
+    let second = thread(&mut w, "musinsa", 3.0);
+    deliver_mock_send(&mut w, second, "musinsa", "두 번째");
+    let after_second = answered(&w, second);
+    assert_eq!(after_second.link.as_str(), "closed");
+    let rows = texts(&after_second);
+    assert_eq!(
+        &rows[rows.len() - 4..],
+        [
+            "user:첫 번째",
+            "bot:자기소개서 초안을 다듬었어요. 성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요.",
+            "user:두 번째",
+            "bot:자기소개서 초안을 다듬었어요. 성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요.",
+        ]
+    );
+    let reload = thread(&mut w, "musinsa", 4.0);
+    let after_second_reload = answered(&w, reload);
+    assert_eq!(texts(&after_second_reload), rows);
+    assert_eq!(texts(&reopen_with_transcript(&mut w, "musinsa")), rows);
+}
