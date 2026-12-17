@@ -1,6 +1,6 @@
 use serde_json::Value as Json;
 
-use crate::shared::api::contract::read::{flag, number, text};
+use crate::shared::api::contract::read::{flag, number, opt_text, text};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginWire {
@@ -39,6 +39,14 @@ pub struct SessionWire {
     pub title: String,
     pub status: String,
     pub model: Option<String>,
+    pub conversation_id: Option<String>,
+    pub approval_id: Option<String>,
+}
+
+impl SessionWire {
+    pub fn is_bot_plan(&self) -> bool {
+        self.conversation_id.is_some() && self.approval_id.is_none()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -76,6 +84,8 @@ pub fn session(v: &Json) -> Option<SessionWire> {
         title: text(v, "title"),
         status: text(v, "status"),
         model: v.get("model").and_then(Json::as_str).map(str::to_string),
+        conversation_id: opt_text(v, "conversationId"),
+        approval_id: opt_text(v, "approvalId"),
     })
 }
 
