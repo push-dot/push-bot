@@ -242,6 +242,17 @@ test "a plan from Bot shows only its title in a centered glass capsule"
   expect layout "code-plan-m1" height >= 44
   expect layout "code-plan-m1" centerX == layout "code-plan-m1-wrap" centerX within 1
 
+test "a first user message with no # heading in a Bot-opened Code session stays a user bubble"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "QA 코드 체크", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "QA 코드 체크", "status": "completed", "conversationId": "c1", "approvalId": null, "messages": [{"id": "m1", "role": "user", "body": "Create a file", "createdAt": "2026-12-13T00:00:00Z"}], "events": []}}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  expect tree has "code-line-m1"
+  expect tree missing "code-plan-m1"
+
 test "an unknown Code session status says it is unknown"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "staging_check"}]}

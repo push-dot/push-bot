@@ -449,7 +449,6 @@ fn frame_of(data: &str) -> Option<Frame> {
 
 fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
     let from_bot_plan = view.from_bot_plan;
-    let session_title = view.title.clone();
     let mut first_user = true;
     view.lines = messages
         .into_iter()
@@ -460,9 +459,7 @@ fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWir
                 first_user = false;
             }
             let plan_title = if from_bot_plan && is_first_user {
-                plan_heading(&message.body)
-                    .or_else(|| (!session_title.is_empty()).then(|| session_title.clone()))
-                    .unwrap_or_default()
+                plan_heading(&message.body).unwrap_or_default()
             } else {
                 String::new()
             };
@@ -1472,14 +1469,15 @@ mod tests {
         view.from_bot_plan = true;
         view.title = "세션 제목".into();
         apply_saved(&mut view, vec![message("본문만 있어요")], Vec::new());
-        assert!(view.lines[0].plan);
-        assert_eq!(view.lines[0].plan_title, "세션 제목");
+        assert!(!view.lines[0].plan);
+        assert_eq!(view.lines[0].plan_title, "");
 
         let mut view = View::fresh("s1");
         view.from_bot_plan = true;
-        apply_saved(&mut view, vec![message("본문만 있어요")], Vec::new());
-        assert!(!view.lines[0].plan);
-        assert_eq!(view.lines[0].plan_title, "");
+        view.title = "세션 제목".into();
+        apply_saved(&mut view, vec![message("# 포트폴리오\n\n본문")], Vec::new());
+        assert!(view.lines[0].plan);
+        assert_eq!(view.lines[0].plan_title, "포트폴리오");
     }
 
     #[test]
