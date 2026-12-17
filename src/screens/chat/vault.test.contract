@@ -196,6 +196,8 @@ test "a secret use card shows its title and denies without a device check" on we
   clock settle
   expect text "vault-title-u3" == "사⁠람⁠인⁠에⁠서 저⁠장⁠한 정⁠보⁠를 써⁠도 될⁠까⁠요⁠?"
   expect text "vault-note-u3" == "사람인 로그인"
+  expect text "vault-approve-u3" == "실행"
+  expect text "vault-deny-u3" == "닫기"
   tap "vault-deny-u3"
   clock data
   clock settle
