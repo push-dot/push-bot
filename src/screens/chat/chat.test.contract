@@ -47,6 +47,21 @@ test "a document link line in a Bot reply uses the monotone link color"
   expect text "bot-doc-link" == "이⁠력⁠서 초⁠안 v1"
   expect text "bot-doc-link-tail" == " · 미⁠리⁠보⁠기"
 
+test "a bare https URL in a Bot reply is a link with the full href"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "see https://toss.im/career", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
+  type "composer" "링크 줘"
+  tap "composer-send"
+  clock data
+  clock +100
+  clock data
+  expect tree has "bot-link-https://toss.im/career"
+  expect text "bot-link-https://toss.im/career" == "https://toss.im/career"
+  expect text "bot-j1:1" == "see https://toss.im/career"
+
 test "a sent message streams tokens into one bubble and the status line goes when it is done"
   at "/bots/b1"
   clock data

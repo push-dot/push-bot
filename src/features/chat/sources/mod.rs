@@ -17,7 +17,7 @@ mod vault;
 mod vault_tests;
 mod view;
 
-pub(crate) use view::block as block_shape;
+pub(crate) use view::{block as block_shape, line as line_shape};
 
 use std::collections::HashMap;
 

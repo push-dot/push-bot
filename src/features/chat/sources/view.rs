@@ -42,7 +42,7 @@ fn mascot(m: Mascot) -> &'static str {
     }
 }
 
-fn line(l: Line) -> shapes::Line {
+pub(crate) fn line(l: Line) -> shapes::Line {
     shapes::Line {
         parts: l
             .parts
@@ -52,6 +52,7 @@ fn line(l: Line) -> shapes::Line {
                 bold: p.bold,
                 route: p.route,
                 mark: f64::from(p.mark),
+                code: p.code,
             })
             .collect(),
     }

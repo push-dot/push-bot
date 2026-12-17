@@ -5,7 +5,7 @@ use serde_json::{json, Value as Json};
 
 use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::features::chat::{block_shape, keep_block_words, split_bot_text, Block};
+use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block};
 use crate::features::code::api::{
     action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, discard_need, events as read_events,
     get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action, post_cancel, post_create,
@@ -38,6 +38,10 @@ struct Line {
 
 fn md_blocks(text: &str) -> Vec<Block> {
     split_bot_text(text).iter().map(keep_block_words).collect()
+}
+
+fn md_user_blocks(text: &str) -> Vec<Block> {
+    split_user_text(text).iter().map(keep_block_words).collect()
 }
 
 fn md_paragraphs(text: &str) -> Vec<Vec<Block>> {
@@ -456,7 +460,11 @@ fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWir
     view.lines = messages
         .into_iter()
         .map(|message| {
-            let blocks = md_blocks(&message.body);
+            let blocks = if message.role == "user" {
+                md_user_blocks(&message.body)
+            } else {
+                md_blocks(&message.body)
+            };
             let is_first_user = message.role == "user" && first_user;
             if message.role == "user" {
                 first_user = false;
@@ -1070,7 +1078,7 @@ impl crate::app::flow::Flow for Send {
             id: format!("local-{}", slot.view.lines.len() + 1),
             role: "user".into(),
             body: self.text.clone(),
-            blocks: md_blocks(&self.text),
+            blocks: md_user_blocks(&self.text),
             paragraphs: vec![],
             attachments: self.files.clone(),
             plan: false,

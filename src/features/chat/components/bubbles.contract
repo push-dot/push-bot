@@ -21,8 +21,8 @@ fn drawn(r: ChatRow): string = r.marked.parts.map(p => p.text).join("")
 
 fn markFill(mark: number): string = mark == 2 ? "push.t1" : mark == 1 ? "push.fill2" : "transparent"
 
-fn richSize(size: string, xl: bool): string = size == "user" ? (xl ? "1.3125rem" : "1rem") : size == "b1" ? (xl ? "1.3125rem" : "1rem") : size == "b2" ? "0.9375rem" : size == "h3" ? "1.0625rem" : size == "cell" ? "0.875rem" : "1rem"
-fn richLine(size: string, xl: bool): string = size == "user" ? (xl ? "1.875rem" : "1.4375rem") : size == "b1" ? (xl ? "1.9375rem" : "1.5rem") : size == "b2" ? "1.375rem" : size == "h3" ? "1.5rem" : size == "cell" ? "1.25rem" : "1.5rem"
+fn richSize(size: string, xl: bool): string = size == "user" ? (xl ? "1.3125rem" : "1rem") : size == "b1" ? (xl ? "1.3125rem" : "1rem") : size == "b2" ? "0.9375rem" : size == "h3" ? "1.0625rem" : size == "cell" ? "0.875rem" : size == "c1" ? "0.8125rem" : "1rem"
+fn richLine(size: string, xl: bool): string = size == "user" ? (xl ? "1.875rem" : "1.4375rem") : size == "b1" ? (xl ? "1.9375rem" : "1.5rem") : size == "b2" ? "1.375rem" : size == "h3" ? "1.5rem" : size == "cell" ? "1.25rem" : size == "c1" ? "1.125rem" : "1.5rem"
 fn richTrack(size: string, xl: bool): number = size == "h3" ? -0.34 : (xl and (size == "user" or size == "b1") ? -0.315 : -0.32)
 
 component RichText
@@ -38,8 +38,10 @@ component RichText
     text font-size=richSize(size, xl) line-height=richLine(size, xl) letter-spacing=richTrack(size, xl) font-weight=weight color=color opacity=opacity white-space="pre-wrap" overflow-wrap="break-word"
       // exact-accept lower-key-position
       for p, i in line.parts key=i
-        if p.route != ""
-          text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) font-weight=600 background-color=markFill(p.mark) border-radius=4
+        if p.code
+          text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+        else if p.route != ""
+          text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) font-weight=600 background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
         else if p.bold
           text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else
@@ -61,8 +63,10 @@ component RichLines
           text "\n"
         // exact-accept lower-key-position
         for p, j in l.parts key=j
-          if p.route != ""
-            text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) font-weight=600 background-color=markFill(p.mark) border-radius=4
+          if p.code
+            text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+          else if p.route != ""
+            text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) font-weight=600 background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
           else if p.bold
             text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
           else
