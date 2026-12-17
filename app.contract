@@ -9,7 +9,7 @@ use PurchaseRecovery, MyBilling, MyProfile from "./src/features/my/index.contrac
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
 use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
 use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
-use ChatNativeHeader, ChatFindHeader, QuickHeader, ChangeHeader, ReviewHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
+use ChatNativeHeader, ChatFindHeader, QuickHeader, ChangeHeader, ReviewHeader, FileHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
 use ChatHeader, Matches from "./src/features/chat/index.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use DocViewHeader from "./src/screens/materials/doc_header.contract"
@@ -68,6 +68,7 @@ routes nav
     quickStart "/bots/:botId/quick/:qs"
     quickAll "/bots/:botId/quick/:qs/all"
     chatReview "/bots/:botId/review"
+    chatFile "/bots/:botId/file"
     chatPick "/bots/:botId/pick"
     chatChange "/bots/:botId/change/:qs"
     secureInput "/bots/:botId/secure/:requestId"
@@ -311,6 +312,8 @@ component PushBot
                     QuickHeader(botId=e.params.botId, qs=e.params.qs, back=back)
                   else if e.name == "chatReview"
                     ReviewHeader(botId=e.params.botId, back=back)
+                  else if e.name == "chatFile"
+                    FileHeader(back=back)
                   else if e.name == "chatChange"
                     ChangeHeader(botId=e.params.botId, step=e.params.qs, back=back)
                   else if e.name == "secureInput"

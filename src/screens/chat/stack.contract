@@ -1,7 +1,7 @@
-use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, MaterialPickSheet, ChangeSheet, SecureInputSheet, VaultRequest from "../../features/chat/index.contract"
+use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, FileSheet, MaterialPickSheet, ChangeSheet, SecureInputSheet, VaultRequest from "../../features/chat/index.contract"
 
-fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange", "secureInput"].includes(route)
-fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange", "secureInput"].includes(route)
+fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatFile", "chatPick", "chatChange", "secureInput"].includes(route)
+fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatFile", "chatPick", "chatChange", "secureInput"].includes(route)
 fn fitsContent(route: string): bool = ["chatConsent", "quickStart"].includes(route)
 fn isQuickInput(qs: string): bool = ["link", "exp", "post"].includes(qs)
 fn chatDetent(route: string, qs: string): string = route == "quickStart" and isQuickInput(qs) ? "" : (fitsContent(route) ? "fit-content" : "")
@@ -65,6 +65,9 @@ component ChatScreens
         else if route == "chatReview"
           column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
             ReviewSheet(botId=botId, back=back)
+        else if route == "chatFile"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            FileSheet(botId=botId, back=back)
         else if route == "chatPick"
           column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
             MaterialPickSheet(botId=botId, back=back)

@@ -1,0 +1,16 @@
+component CappedBody
+  props
+    maxHeight: number
+    testId: string
+    onTall: action
+  slot
+  state tall = false
+  action fit(w: number, h: number)
+    let next = h > maxHeight
+    if next != tall
+      tall = next
+      onTall(next)
+  view
+    column max-height=maxHeight overflow="hidden" mask-image=(tall ? "linear-gradient(to bottom, black 70%, transparent)" : "none") testId=testId
+      column resize=fit flex-shrink=0
+        children

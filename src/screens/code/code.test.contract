@@ -634,6 +634,8 @@ test "a session shows its pending publish card and opens the full diff"
   expect text "publish-summary" == "버튼과 오류 문구를 다듬었어요."
   expect text "publish-file-src/a.rs" == "src/a.rs"
   expect text "publish-totals" == "파일 2개 · +6 -1"
+  expect layout "publish-files" height <= 60
+  expect tree missing "publish-files-open"
   expect tree has "publish-approve"
   expect tree has "publish-discard"
   tap "publish-diff-open"
@@ -642,6 +644,26 @@ test "a session shows its pending publish card and opens the full diff"
   expect tree has "publish-diff-sheet"
   expect text "publish-diff-text" == "diff --git a/src/a.rs b/src/a.rs"
   expect tree missing "publish-diff-truncated"
+
+test "a long publish file list is capped at 240 and opens the diff page sheet"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 200 {"data": {"id": "p1", "status": "PENDING", "repo": "push-bot", "branch": "push/code-s1", "baseBranch": "develop", "commitSha": "abc123", "title": "로그인 문구 다듬기", "summary": "버튼과 오류 문구를 다듬었어요.", "files": [{"path": "src/f1.rs", "status": "modified", "added": 1, "removed": 1}, {"path": "src/f2.rs", "status": "modified", "added": 2, "removed": 1}, {"path": "src/f3.rs", "status": "modified", "added": 3, "removed": 1}, {"path": "src/f4.rs", "status": "modified", "added": 4, "removed": 1}, {"path": "src/f5.rs", "status": "modified", "added": 5, "removed": 1}, {"path": "src/f6.rs", "status": "modified", "added": 6, "removed": 1}, {"path": "src/f7.rs", "status": "modified", "added": 7, "removed": 1}, {"path": "src/f8.rs", "status": "modified", "added": 8, "removed": 1}, {"path": "src/f9.rs", "status": "modified", "added": 9, "removed": 1}, {"path": "src/f10.rs", "status": "modified", "added": 10, "removed": 1}, {"path": "src/f11.rs", "status": "modified", "added": 11, "removed": 1}, {"path": "src/f12.rs", "status": "modified", "added": 12, "removed": 1}, {"path": "src/f13.rs", "status": "modified", "added": 13, "removed": 1}, {"path": "src/f14.rs", "status": "modified", "added": 14, "removed": 1}, {"path": "src/f15.rs", "status": "modified", "added": 15, "removed": 1}, {"path": "src/f16.rs", "status": "modified", "added": 16, "removed": 1}, {"path": "src/f17.rs", "status": "modified", "added": 17, "removed": 1}, {"path": "src/f18.rs", "status": "modified", "added": 18, "removed": 1}, {"path": "src/f19.rs", "status": "modified", "added": 19, "removed": 1}, {"path": "src/f20.rs", "status": "modified", "added": 20, "removed": 1}], "totals": {"files": 20, "added": 210, "removed": 20}, "diff": "diff --git a/src/a.rs b/src/a.rs", "diffTruncated": false, "pullRequest": null, "publishedAs": null, "error": null, "createdAt": "2026-12-16T00:00:00Z", "publishedAt": null}}
+  at "/code/s1"
+  clock data
+  clock settle
+  expect tree has "publish-card"
+  expect layout "publish-files" height == 240 within 1
+  expect tree has "publish-files-open"
+  tap "publish-files-open"
+  clock data
+  clock settle
+  expect tree has "publish-diff-sheet"
+  expect text "publish-diff-text" == "diff --git a/src/a.rs b/src/a.rs"
+  tap "code-publish-close"
+  clock settle
+  expect tree missing "publish-diff-sheet"
+  expect tree has "code-session-s1"
 
 test "a publish_pending stream event loads the publish card"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

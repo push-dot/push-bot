@@ -149,6 +149,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatDraftTake",
     "chatOpenReview",
     "chatReview",
+    "chatOpenFile",
+    "chatFile",
     "profileChanges",
     "undoProfileChange",
     "vaultList",
