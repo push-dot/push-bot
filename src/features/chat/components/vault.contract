@@ -67,9 +67,9 @@ component VaultCard
             else
               row display="flex" gap=8
                 column flex=1
-                  VaultPill(label="승인", primary=true, disabled=busy, press=approve(r.vault.requestId), testId=`vault-approve-${r.vault.requestId}`)
+                  VaultPill(label="실행", primary=true, disabled=busy, press=approve(r.vault.requestId), testId=`vault-approve-${r.vault.requestId}`)
                 column flex=1
-                  VaultPill(label="거절", primary=false, disabled=busy, press=deny(r.vault.requestId), testId=`vault-deny-${r.vault.requestId}`)
+                  VaultPill(label="닫기", primary=false, disabled=busy, press=deny(r.vault.requestId), testId=`vault-deny-${r.vault.requestId}`)
           else if vaultClosed(r.vault.status) != ""
             text vaultClosed(r.vault.status) class=c1 color="push.t3" testId=`vault-state-${r.vault.requestId}`
 
