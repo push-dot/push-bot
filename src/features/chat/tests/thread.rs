@@ -102,7 +102,6 @@ fn stored_frames_replay_into_the_same_rows_the_stream_drew_with_the_reply_source
             "User:안녕",
             "Notice:중지했어요. 고치던 내용은 반영하지 않았어요.",
             "User:정리해 줘",
-            "Notice:읽지 못했어요",
             "Bot:정리했어요"
         ]
     );

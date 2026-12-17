@@ -1454,3 +1454,50 @@ test "chat bubbles use the same 20pt radius as cards"
   expect text "bot-j1:1" == "네"
   expect layout "bot-j1:1" height == 44.27 within 1
   expect sample "bot-j1:1" at 4 39 == "#FFFFFF" within 2
+
+test "a live tool error code is not drawn as a bubble"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "tool", "name": "read", "state": "err", "summary": "일정 읽기", "result": {"error": "VALIDATION_ERROR"}, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "token", "text": "일정을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"} after 200
+  type "composer" "Show my schedule for this week."
+  tap "composer-send"
+  clock data
+  clock +100
+  clock data
+  expect tree missing "notice-tool-j1:1"
+  expect tree missing "row-wrap-tool-j1:1"
+  expect tree missing "chat-retry"
+  expect tree missing "user-failed-local-1"
+  expect text "bot-j1:2" == "일⁠정⁠을 불⁠러⁠오⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
+  clock +100
+  clock data
+  expect tree missing "chat-status"
+
+test "a restored tool error code is not drawn as a bubble"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "Show my schedule for this week.", "attachments": []}, "answer": null, "events": [{"type": "tool", "name": "read", "state": "err", "summary": "일정 읽기", "result": {"error": "VALIDATION_ERROR"}, "seq": 1, "at": "2026-12-03T00:00:01Z"}, {"type": "token", "text": "일정을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.", "seq": 2, "at": "2026-12-03T00:00:02Z"}], "assistant": {"messageId": "a1", "text": "일정을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect tree missing "notice-tool-t1:1"
+  expect tree missing "row-wrap-tool-t1:1"
+  expect tree missing "chat-retry"
+  expect text "bot-t1:2" == "일⁠정⁠을 불⁠러⁠오⁠지 못⁠했⁠어⁠요⁠. 잠⁠시 뒤⁠에 다⁠시 시⁠도⁠해 주⁠세⁠요⁠."
+
+test "a tool error with no Bot reply leaves no raw code or retry row"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "tool", "name": "read", "state": "err", "summary": "일정 읽기", "result": {"error": "VALIDATION_ERROR"}, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
+  type "composer" "Show my schedule for this week."
+  tap "composer-send"
+  clock data
+  clock +100
+  clock data
+  expect tree missing "notice-tool-j1:1"
+  expect tree missing "row-wrap-tool-j1:1"
+  expect tree missing "chat-retry"
+  expect tree missing "user-failed-local-1"
+  expect tree missing "chat-status"
