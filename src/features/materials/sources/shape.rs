@@ -94,5 +94,6 @@ pub fn detail(v: &MaterialDetailView) -> shapes::MaterialDetailView {
                 value: f.value.clone(),
             })
             .collect(),
+        is_copy: v.is_copy,
     }
 }

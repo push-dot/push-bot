@@ -16,6 +16,7 @@ shape MaterialDetailView
   openUrl: string
   openAppUrl: string
   facts: Fact[]
+  isCopy: bool
 
 component MaterialSheet
   props
@@ -46,7 +47,7 @@ component MaterialSheet
         column display="grid" grid-template-columns="max-content minmax(0, 1fr)" row-gap=8 column-gap=12 padding="14px 16px" background-color="push.bg2" class=radiusCard testId="material-facts"
           for f in detail.facts key=f.label
             text f.label class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 color="push.t3"
-            text keepWords(f.value) class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 min-width=0
+            text keepWords(f.value) class=c1 font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 min-width=0 testId=`material-fact-${f.label}`
         row gap=8
           if kind == "file" or kind == "document"
             button press=openInTab(`/materials/view/${kind}/${id}`) flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.iosSheetButtonFill" border-radius=26 class=radiusPill testId="material-open"
@@ -54,8 +55,9 @@ component MaterialSheet
           else if detail.openUrl != ""
             button press=openIt flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.iosSheetButtonFill" border-radius=26 class=radiusPill testId="material-open"
               text detail.openLabel class=h3 text-align="center"
-          button press=open(`/materials/send/${kind}/${id}`) flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.ac" border-radius=26 class=radiusPill testId="material-send"
-            text "보내기" class=h3 color="push.onFill" text-align="center"
+          if not detail.isCopy
+            button press=open(`/materials/send/${kind}/${id}`) flex=1 min-height=52 box-sizing="border-box" padding="0 16px" background-color="push.ac" border-radius=26 class=radiusPill testId="material-send"
+              text "보내기" class=h3 color="push.onFill" text-align="center"
       else if pending(detail)
         progress aria-label="불러오는 중" testId="material-loading"
       else

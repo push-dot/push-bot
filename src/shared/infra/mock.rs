@@ -1672,6 +1672,11 @@ fn document_head(id: &str, now: f64) -> Value {
         "doc-hub" => "허브 프로필",
         _ => "자료",
     };
+    let (base, posting) = match id {
+        "doc-resume-toss" => (Some("doc-resume"), Some("토스 · 백엔드 엔지니어")),
+        "doc-resume-daangn" => (Some("doc-resume"), Some("당근 · 백엔드 엔지니어")),
+        _ => (None, None),
+    };
     let mut head = json!({
         "id": id,
         "revision": 1,
@@ -1679,7 +1684,9 @@ fn document_head(id: &str, now: f64) -> Value {
         "title": title,
         "kind": "RESUME",
         "applicationId": document_application(id),
-        "updatedAt": iso_string(now - 1.0 * DAY)
+        "updatedAt": iso_string(now - 1.0 * DAY),
+        "baseDocumentId": base,
+        "postingTitle": posting,
     });
     if id == "doc-intro" {
         head["applicationIds"] = json!(["app-carrot", "app-musinsa"]);
@@ -1889,6 +1896,25 @@ mod tests {
         assert_eq!(copies[0]["postingTitle"], "토스 · 백엔드 엔지니어");
         assert_eq!(copies[1]["id"], "doc-resume-daangn");
         assert_eq!(copies[1]["postingTitle"], "당근 · 백엔드 엔지니어");
+        let head = data("GET", "documents/doc-resume-toss");
+        assert_eq!(head["data"]["baseDocumentId"], "doc-resume");
+        assert_eq!(head["data"]["postingTitle"], "토스 · 백엔드 엔지니어");
+    }
+
+    #[test]
+    fn the_pending_vault_requests_name_their_bot() {
+        let body = data("GET", "vault/requests");
+        let items = body["data"]["items"].as_array().expect("items");
+        assert!(!items.is_empty());
+        assert!(items.iter().all(|item| item["botId"] == "mock-vault"));
+    }
+
+    #[test]
+    fn only_the_vault_bot_streams_vault_requests() {
+        let request = exact_runner::Request::get("https://api.test/api/v1/bots/mock-stage-change/messages/stream");
+        assert!(frames(&request, NOW).iter().all(|frame| !frame.data.contains("request_secure_input")));
+        let request = exact_runner::Request::get("https://api.test/api/v1/bots/mock-vault/messages/stream");
+        assert!(frames(&request, NOW).iter().any(|frame| frame.data.contains("request_secure_input")));
     }
 
     #[test]
@@ -2219,7 +2245,7 @@ fn vault_site(domain: &str, name: &str) -> Value {
 }
 
 fn vault_request(kind: &str, request_id: &str, body: Value) -> Value {
-    let mut frame = json!({ "type": kind, "requestId": request_id, "expiresAt": "2099-01-01T00:00:00Z" });
+    let mut frame = json!({ "type": kind, "requestId": request_id, "expiresAt": "2099-01-01T00:00:00Z", "botId": "mock-vault" });
     frame.as_object_mut().expect("an object").extend(body.as_object().expect("an object").clone());
     frame
 }

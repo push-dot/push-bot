@@ -166,7 +166,29 @@ fn a_push_document_whose_version_profile_or_job_the_server_cannot_give_still_ope
     let mut w = world(|_, path, _| if path == "/documents/d1" { data(head()) } else { error(404, "NOT_FOUND") });
     let v = view(&mut w, "document", "d1", "j1");
     assert_eq!((v.found, v.has_posting, v.making, v.make_failed), (true, false, false, false));
+    assert!(!v.is_copy);
     assert_eq!((v.name.as_str(), v.intro.as_str(), v.careers.len()), ("", "", 0));
+}
+
+#[test]
+fn a_posting_copy_is_flagged_without_an_application() {
+    let mut w = world(|_, path, _| match base(path) {
+        "/documents/d2" => data(json!({
+            "id": "d2",
+            "title": "이력서 v3",
+            "status": "ACTIVE",
+            "applicationId": null,
+            "baseDocumentId": "d1",
+            "postingTitle": "토스 · 백엔드 엔지니어"
+        })),
+        "/documents/d2/versions" => data(json!([])),
+        "/me/profile" => data(json!({})),
+        _ => error(404, "NOT_FOUND"),
+    });
+    let v = view(&mut w, "document", "d2", "");
+    assert!(v.is_copy);
+    assert!(!v.has_posting);
+    assert_eq!(v.title, "이력서 v3");
 }
 
 #[test]

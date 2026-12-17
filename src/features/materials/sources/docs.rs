@@ -72,6 +72,7 @@ fn shape(v: DocView) -> shapes::DocView {
             })
             .collect(),
         skills: v.skills,
+        is_copy: v.is_copy,
     }
 }
 
@@ -180,10 +181,12 @@ fn parts(app: &App, id: &str, job_id: &str, doc: &Value, got: Vec<Fetched>, job:
         body.headline.clone()
     };
     let has_posting = truthy(doc.get("applicationId"));
+    let is_copy = opt_text(doc, "baseDocumentId").is_some_and(|id| !id.is_empty());
     Ok(shape(document_view(
         id,
         &text(doc, "title"),
         has_posting,
+        is_copy,
         posting.as_ref(),
         making,
         make_failed,

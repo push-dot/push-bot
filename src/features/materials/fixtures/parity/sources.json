@@ -998,7 +998,8 @@
             "label": "쓰인 대화",
             "value": "토스 Bot Bot, Push"
           }
-        ]
+        ],
+        "isCopy": false
       },
       {
         "found": true,
@@ -1026,7 +1027,8 @@
             "label": "북마크",
             "value": "11월 9일"
           }
-        ]
+        ],
+        "isCopy": false
       },
       {
         "found": true,
@@ -1050,7 +1052,8 @@
             "label": "추가",
             "value": "11월 9일"
           }
-        ]
+        ],
+        "isCopy": false
       },
       {
         "found": false,
@@ -1061,7 +1064,8 @@
         "openLabel": "",
         "openUrl": "",
         "openAppUrl": "",
-        "facts": []
+        "facts": [],
+        "isCopy": false
       }
     ]
   },
@@ -1691,7 +1695,8 @@
         "intro": "",
         "careers": [],
         "projects": [],
-        "skills": []
+        "skills": [],
+        "isCopy": false
       },
       {
         "found": true,
@@ -1720,7 +1725,8 @@
           }
         ],
         "projects": [],
-        "skills": []
+        "skills": [],
+        "isCopy": false
       },
       {
         "found": false,
@@ -1741,7 +1747,8 @@
         "intro": "",
         "careers": [],
         "projects": [],
-        "skills": []
+        "skills": [],
+        "isCopy": false
       },
       {
         "error": {

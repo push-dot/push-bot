@@ -211,6 +211,36 @@ fn open_requests_come_back_as_cards_after_a_reload() {
 }
 
 #[test]
+fn pending_cards_only_land_in_their_own_bot_thread() {
+    let mut w = world(|_, p| {
+        if p.starts_with("/vault/requests") {
+            reply(
+                200,
+                json!({ "data": { "items": [
+                    { "type": "request_secure_input", "requestId": "r9", "kind": "otp", "label": "인증 코드", "site": null, "mode": "ephemeral", "identity": false, "status": "pending", "botId": "mock-vault" }
+                ] } }),
+            )
+        } else {
+            failing(404, "NOT_FOUND")
+        }
+    });
+    let other = ask::<shapes::VaultReply>(&mut w, "chatVaultPending", &[s("b1"), s("e")]);
+    assert!(!other.ok);
+    assert!(w.app.chat().sessions.of("b1").state.items.is_empty());
+    let own = ask::<shapes::VaultReply>(&mut w, "chatVaultPending", &[s("mock-vault"), s("e")]);
+    assert!(own.ok);
+    assert!(w
+        .app
+        .chat()
+        .sessions
+        .of("mock-vault")
+        .state
+        .items
+        .iter()
+        .any(|item| matches!(item, ChatItem::Vault(card) if card.request_id == "r9")));
+}
+
+#[test]
 fn a_request_missing_from_the_session_is_fetched_from_pending() {
     let mut w = world(|_, p| {
         if p.starts_with("/vault/requests") {
