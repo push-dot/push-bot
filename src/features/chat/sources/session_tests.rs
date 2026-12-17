@@ -1201,6 +1201,53 @@ fn waiting_on(raw: &str, answer: impl Fn(&Request) -> Option<Outcome> + 'static)
     Waiting { w, v, surface: surface(&c) }
 }
 
+fn open_code_stream(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    use crate::shared::infra::mock::{open_code_event, OPEN_CODE_SURFACE_ID};
+
+    let card = open_code_event(1, AT);
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], move |r| {
+        if r.url.contains("/approvals/") {
+            return answer(r);
+        }
+        Some(if r.url.ends_with("/stream/cancel") {
+            reply(409, json!({ "error": { "code": "CONFLICT", "message": "nothing runs" } }))
+        } else if r.method == "DELETE" {
+            status(204)
+        } else {
+            empty()
+        })
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "포트폴리오 사이트 만들어 줘");
+    let stream = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        stream,
+        frame(
+            json!({ "type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": AT, "for": "answer", "cardId": OPEN_CODE_SURFACE_ID }),
+            1.0,
+            "job-1",
+        ),
+    );
+    push(
+        &mut w,
+        stream,
+        frame(
+            json!({ "type": "a2ui", "kind": "choice", "surfaceId": card["surfaceId"], "messages": card["messages"] }),
+            2.0,
+            "job-1",
+        ),
+    );
+    (w, stream, OPEN_CODE_SURFACE_ID.into())
+}
+
+fn open_code_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> Waiting {
+    let (mut w, stream, surface) = open_code_stream(answer);
+    let v = push(&mut w, stream, done_frame(3.0));
+    Waiting { w, v, surface }
+}
+
 fn choice_of(v: &shapes::ChatView) -> Option<shapes::A2uiChoice> {
     v.rows
         .iter()
@@ -1274,6 +1321,74 @@ fn the_card_waiting_for_an_answer_is_the_one_the_view_lets_answer() {
         assert_eq!(t.v.answerable, t.surface, "{version}");
         assert!(choice_of(&t.v).unwrap().live);
     }
+}
+
+#[test]
+fn the_open_code_card_renders_both_options_and_is_answerable_when_done_has_no_awaiting() {
+    use crate::shared::utils::text::keep_hangul_words;
+
+    let t = open_code_waiting(|_| Some(reply(202, json!({ "data": {} }))));
+    let choice = choice_of(&t.v).expect("the open_code card");
+    let options: Vec<(&str, String)> = choice.questions[0].options.iter().map(|o| (o.id.as_str(), o.label.clone())).collect();
+    assert_eq!(options, [("code", keep_hangul_words("Code로 만들기")), ("close", keep_hangul_words("닫기"))]);
+    assert_eq!(t.v.answerable, t.surface);
+    assert!(choice.live);
+}
+
+#[test]
+fn tapping_code_answers_the_open_code_card_and_closes_it() {
+    let mut t = open_code_waiting(|_| Some(reply(202, json!({ "data": { "status": "APPROVED", "optionId": "code" } }))));
+    let closed = answer_card(&mut t.w, &t.surface, "code");
+    let choice = choice_of(&closed).expect("the answered card");
+    assert_eq!((choice.open, choice.live), (false, false));
+    assert!(choice.questions[0].options.iter().find(|o| o.id == "code").is_some_and(|o| o.on));
+    thread(&mut t.w, "b1", 2.0);
+    let approval = t.w.calls.iter().rev().find(|c| c.path.contains("/approvals/")).unwrap();
+    assert_eq!(
+        (approval.method.as_str(), approval.path.as_str(), approval.body.clone()),
+        ("POST", format!("/bots/b1/approvals/{}", t.surface).as_str(), json!({ "optionId": "code" }))
+    );
+}
+
+#[test]
+fn tapping_close_answers_the_open_code_card_and_closes_it() {
+    let mut t = open_code_waiting(|_| Some(reply(202, json!({ "data": { "status": "APPROVED", "optionId": "close" } }))));
+    let closed = answer_card(&mut t.w, &t.surface, "close");
+    let choice = choice_of(&closed).expect("the answered card");
+    assert_eq!((choice.open, choice.live), (false, false));
+    assert!(choice.questions[0].options.iter().find(|o| o.id == "close").is_some_and(|o| o.on));
+    thread(&mut t.w, "b1", 2.0);
+    let approval = t.w.calls.iter().rev().find(|c| c.path.contains("/approvals/")).unwrap();
+    assert_eq!((approval.method.as_str(), approval.body.clone()), ("POST", json!({ "optionId": "close" })));
+}
+
+#[test]
+fn a_done_after_the_open_code_card_was_closed_does_not_make_it_answerable() {
+    let (mut w, stream, surface) = open_code_stream(|_| Some(reply(202, json!({ "data": {} }))));
+    push(
+        &mut w,
+        stream,
+        frame(
+            json!({
+                "type": "a2ui",
+                "kind": "choice",
+                "surfaceId": surface,
+                "messages": [{
+                    "version": "1.0",
+                    "updateDataModel": {
+                        "surfaceId": surface,
+                        "path": "/",
+                        "value": { "open": false, "picked": ["close"], "selected": { "q": ["close"] } }
+                    }
+                }]
+            }),
+            3.0,
+            "job-1",
+        ),
+    );
+    let v = push(&mut w, stream, done_frame(4.0));
+    assert_eq!(v.answerable, "");
+    assert!(!choice_of(&v).expect("the closed card").open);
 }
 
 #[test]

@@ -643,6 +643,56 @@ test "answering a card closes it at once, a 202 follows the resumed run, and the
   expect tree missing "chat-status"
   expect tree has "a2ui-root-on-ready"
 
+test "the open_code plan card answers code after a done with no awaiting" on web
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "open-code-choice", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "open-code-choice", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "open-code-choice", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "open-code-choice", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이 기획서로 Code에서 만들까요?", "choices": [{"id": "code", "label": "Code로 만들기"}, {"id": "close", "label": "닫기"}]}], "answer": "pick", "open": {"@path": "/open"}, "picked": {"@path": "/picked"}, "selected": {"@path": "/selected"}}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "open-code-choice", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+    end
+  type "composer" "포트폴리오 사이트 만들어 줘"
+  tap "composer-send"
+  clock data
+  expect tree has "a2ui-surface-open-code-choice"
+  expect tree has "a2ui-root-code"
+  expect tree has "a2ui-root-close"
+  expect tree has "composer-send"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/open-code-choice" method POST with 202 {"data": {"id": "open-code-choice", "status": "APPROVED", "optionId": "code"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=3" with 200
+    event {"type": "codeSession", "sessionId": "cs1", "title": "포트폴리오 사이트", "status": "active", "createdAt": "2026-12-03T00:00:04Z", "seq": 4, "at": "2026-12-03T00:00:04Z", "turn": "j1"}
+    event {"type": "token", "text": "Code 세션을 열었어요", "seq": 5, "at": "2026-12-03T00:00:05Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 6, "at": "2026-12-03T00:00:06Z", "turn": "j1"}
+    end
+  tap "a2ui-root-code"
+  clock +10
+  expect tree has "a2ui-root-on-code"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/open-code-choice" method POST body.optionId == "code"
+  expect tree has "code-session-card-cs1"
+
+test "the open_code plan card sends close and closes" on web
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "open-code-choice", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "open-code-choice", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "open-code-choice", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "open-code-choice", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이 기획서로 Code에서 만들까요?", "choices": [{"id": "code", "label": "Code로 만들기"}, {"id": "close", "label": "닫기"}]}], "answer": "pick", "open": {"@path": "/open"}, "picked": {"@path": "/picked"}, "selected": {"@path": "/selected"}}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "open-code-choice", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+    end
+  type "composer" "포트폴리오 사이트 만들어 줘"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/open-code-choice" method POST with 202 {"data": {"id": "open-code-choice", "status": "APPROVED", "optionId": "close"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=3" with 200
+    event {"type": "done", "operation": null, "seq": 4, "at": "2026-12-03T00:00:04Z", "turn": "j1"}
+    end
+  tap "a2ui-root-close"
+  clock +10
+  expect tree has "a2ui-root-on-close"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/open-code-choice" method POST body.optionId == "close"
+  expect tree has "composer-send"
+
 test "a card's 변경 asks 어떤 자료로 바꿀까요?; a listed file, a pasted link and 전체 보기 each lead back to the draft"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "a.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}, {"id": "s2", "fileName": "b.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}, {"id": "s3", "fileName": "c.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}, {"id": "s4", "fileName": "d.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
