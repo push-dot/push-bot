@@ -138,8 +138,17 @@ pub fn mark_row(row: &ChatRow, query: &str, current: i64) -> ChatRow {
                 ..row.clone()
             }
         }
-        RowKind::Bot => ChatRow {
+        RowKind::Bot if row.paragraphs.is_empty() => ChatRow {
             blocks: Arc::new(row.blocks.iter().map(|b| mark_block(b, query, current, &mut next)).collect()),
+            ..row.clone()
+        },
+        RowKind::Bot => ChatRow {
+            paragraphs: Arc::new(
+                row.paragraphs
+                    .iter()
+                    .map(|p| p.iter().map(|b| mark_block(b, query, current, &mut next)).collect())
+                    .collect(),
+            ),
             ..row.clone()
         },
         _ => row.clone(),

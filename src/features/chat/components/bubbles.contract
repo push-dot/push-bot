@@ -15,6 +15,7 @@ keyframes fadeIn
 
 fn bubbleMotion(live: bool): string = live ? "bubbleIn 220ms cubic-bezier(0.23, 1, 0.32, 1) both" : "none"
 fn rowMotion(live: bool): string = live ? "rowIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both" : "none"
+fn botParts(row: ChatRow): Block[][] = row.paragraphs.length > 0 ? row.paragraphs : [row.blocks]
 
 fn drawn(r: ChatRow): string = r.marked.parts.map(p => p.text).join("")
 
@@ -197,19 +198,22 @@ component BotBubble
     undo: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.label testId=`bot-${row.id}`
-        column gap=6
-          // exact-accept lower-key-position
-          for b, i in row.blocks key=i
-            BotBlockView(block=b, xl=xl, color="push.t1", muted="push.t3", linkColor="push.t1")
-          if row.undo != ""
-            ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo)
-          if row.sources.length > 0
-            row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
-              text "출처:" font-size="0.875rem" line-height="1.25rem" color="push.t2"
-              for s in row.sources key=s.key
-                link appearance="none" href=s.path font-size="0.875rem" line-height="1.25rem" color="push.t1" text-decoration-line="underline" testId=`source-${s.key}`
-                  text s.title
+      column max-width="88%" align-items="flex-start" gap=4
+        for p, pi in botParts(row) key=pi
+          column max-width="100%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(pi == 0 ? row.label : "") testId=(pi == 0 ? `bot-${row.id}` : `bot-${row.id}-${pi + 1}`)
+            column gap=6
+              // exact-accept lower-key-position
+              for b, i in p key=i
+                BotBlockView(block=b, xl=xl, color="push.t1", muted="push.t3", linkColor="push.t1")
+              if pi == botParts(row).length - 1
+                if row.undo != ""
+                  ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo)
+                if row.sources.length > 0
+                  row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
+                    text "출처:" font-size="0.875rem" line-height="1.25rem" color="push.t2"
+                    for s in row.sources key=s.key
+                      link appearance="none" href=s.path font-size="0.875rem" line-height="1.25rem" color="push.t1" text-decoration-line="underline" testId=`source-${s.key}`
+                        text s.title
 
 component NoticeBubble
   props

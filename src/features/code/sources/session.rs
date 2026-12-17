@@ -22,6 +22,7 @@ use crate::features::code::constants::{
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::utils::text::split_paragraphs;
 
 #[derive(Debug, Clone, PartialEq)]
 struct Line {
@@ -29,6 +30,7 @@ struct Line {
     role: String,
     body: String,
     blocks: Vec<Block>,
+    paragraphs: Vec<Vec<Block>>,
     attachments: Vec<AttachmentWire>,
     plan: bool,
     plan_title: String,
@@ -36,6 +38,14 @@ struct Line {
 
 fn md_blocks(text: &str) -> Vec<Block> {
     split_bot_text(text).iter().map(keep_block_words).collect()
+}
+
+fn md_paragraphs(text: &str) -> Vec<Vec<Block>> {
+    let parts = split_paragraphs(text);
+    if parts.len() < 2 {
+        return vec![];
+    }
+    parts.iter().map(|part| md_blocks(part)).collect()
 }
 
 fn plan_heading(body: &str) -> Option<String> {
@@ -127,6 +137,7 @@ impl View {
                     role: line.role.clone(),
                     body: line.body.clone(),
                     blocks: line.blocks.iter().cloned().map(block_shape).collect(),
+                    paragraphs: line.paragraphs.iter().map(|p| p.iter().cloned().map(block_shape).collect()).collect(),
                     attachments: line.attachments.iter().map(attachment_shape).collect(),
                     plan: line.plan,
                     plan_title: line.plan_title.clone(),
@@ -134,6 +145,10 @@ impl View {
                 .collect(),
             live: self.live.clone(),
             live_blocks: md_blocks(&self.live).into_iter().map(block_shape).collect(),
+            live_paragraphs: md_paragraphs(&self.live)
+                .into_iter()
+                .map(|p| p.into_iter().map(block_shape).collect())
+                .collect(),
             seq: self.seq,
             sent: self.sent,
             version: self.version,
@@ -455,8 +470,9 @@ fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWir
             Line {
                 id: message.id,
                 role: message.role,
-                body: message.body,
+                body: message.body.clone(),
                 blocks,
+                paragraphs: md_paragraphs(&message.body),
                 attachments: message.attachments,
                 plan,
                 plan_title,
@@ -485,11 +501,13 @@ fn fold_live(view: &mut View) {
     let id = format!("live-{}", seq_text(view.seq));
     let body = std::mem::take(&mut view.live);
     let blocks = md_blocks(&body);
+    let paragraphs = md_paragraphs(&body);
     view.lines.push(Line {
         id,
         role: "assistant".into(),
         body,
         blocks,
+        paragraphs,
         attachments: Vec::new(),
         plan: false,
         plan_title: String::new(),
@@ -1053,6 +1071,7 @@ impl crate::app::flow::Flow for Send {
             role: "user".into(),
             body: self.text.clone(),
             blocks: md_blocks(&self.text),
+            paragraphs: vec![],
             attachments: self.files.clone(),
             plan: false,
             plan_title: String::new(),

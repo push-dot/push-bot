@@ -239,6 +239,24 @@ fn a_bot_bubble_is_read_without_markdown_marks_its_label_is_the_answers_plain_wo
 }
 
 #[test]
+fn a_split_bot_reply_keeps_the_whole_text_and_groups_its_paragraphs_for_bubbles() {
+    let s = reduce(
+        &reduce(&empty_chat(), &send("u1", "봐 줘", 0.0)),
+        &frame(json!({ "type": "token", "text": "first\n\nsecond\n\nthird" }), 1.0, "j1"),
+    );
+    let row = view(&s).rows.pop().unwrap();
+    assert_eq!(row.text, "first\n\nsecond\n\nthird");
+    assert_eq!(row.paragraphs.len(), 3);
+    let single = reduce(
+        &reduce(&empty_chat(), &send("u1", "봐 줘", 0.0)),
+        &frame(json!({ "type": "token", "text": "first\nsecond" }), 1.0, "j1"),
+    );
+    let row = view(&single).rows.pop().unwrap();
+    assert_eq!(row.text, "first\nsecond");
+    assert!(row.paragraphs.is_empty());
+}
+
+#[test]
 fn a_cards_send_waits_while_messages_are_queued_as_fo_mobiles_run_surface_action_does() {
     let (shown, _) = shown_card("result-save-failed", "저장해 줘");
     let idle = reduce(&shown, &frame(json!({ "type": "done", "operation": null }), 2.0, "j1"));

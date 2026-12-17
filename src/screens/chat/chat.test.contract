@@ -1292,6 +1292,47 @@ test "an AI bubble shows a single newline as a line break"
   expect text "bot-j1:1" == "첫⁠째 줄\n둘⁠째 줄"
   expect layout "bot-j1:1" height >= 40
 
+test "an AI reply with three paragraphs shows three bubbles"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "first\n\nsecond\n\nthird", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  type "composer" "go"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "bot-j1:1" == "first"
+  expect text "bot-j1:1-2" == "second"
+  expect text "bot-j1:1-3" == "third"
+  expect layout "bot-j1:1-2" top == layout "bot-j1:1" bottom + 4 within 0.5
+  expect layout "bot-j1:1-3" top == layout "bot-j1:1-2" bottom + 4 within 0.5
+
+test "a streaming AI reply grows the last bubble and adds one at a blank line"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "first\n\nsec", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"} after 100
+    event {"type": "token", "text": "ond\n\nthird", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 200
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"} after 300
+  type "composer" "go"
+  tap "composer-send"
+  clock data
+  clock +100
+  expect text "bot-j1:1" == "first"
+  expect text "bot-j1:1-2" == "sec"
+  expect tree missing "bot-j1:1-3"
+  clock +100
+  expect text "bot-j1:1-2" == "second"
+  expect text "bot-j1:1-3" == "third"
+
+test "a user message with a blank line stays one bubble"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "first\n\nsecond", "attachments": []}, "answer": null, "events": []}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect text "user-m1" == "first\n\nsecond"
+  expect tree missing "user-m1-2"
+
 test "A2UI cards use 12pt padding, a 14pt row margin, a 20pt radius and body-style questions"
   at "/bots/b1"
   clock data

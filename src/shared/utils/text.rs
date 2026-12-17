@@ -36,6 +36,41 @@ pub fn js_trim(s: &str) -> &str {
     s.trim_matches(is_js_space)
 }
 
+fn leading_backticks(line: &str) -> usize {
+    line.trim().chars().take_while(|&c| c == '`').count()
+}
+
+pub fn split_paragraphs(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = None;
+    let mut end = 0;
+    let mut offset = 0;
+    let mut fence = 0;
+    for line in text.split('\n') {
+        let content = line.strip_suffix('\r').unwrap_or(line);
+        let trimmed = content.trim();
+        let ticks = leading_backticks(content);
+        if fence > 0 {
+            if ticks >= fence && trimmed.chars().all(|c| c == '`') {
+                fence = 0;
+            }
+        } else if ticks >= 3 && !trimmed[ticks..].contains("```") {
+            fence = ticks;
+        }
+        if fence > 0 || !trimmed.is_empty() {
+            start.get_or_insert(offset);
+            end = offset + content.len();
+        } else if let Some(from) = start.take() {
+            out.push(&text[from..end]);
+        }
+        offset += line.len() + 1;
+    }
+    if let Some(from) = start {
+        out.push(&text[from..end]);
+    }
+    out
+}
+
 fn is_letter(c: char) -> bool {
     !is_js_space(c) && c != WORD_JOINER
 }
@@ -144,6 +179,27 @@ mod tests {
     #[test]
     fn a_uri_component_escapes_all_but_the_unreserved_marks() {
         assert_eq!(encode_uri_component("a b/c?d=é'(*)~"), "a%20b%2Fc%3Fd%3D%C3%A9'(*)~");
+    }
+
+    #[test]
+    fn paragraphs_split_only_at_blank_lines() {
+        assert_eq!(split_paragraphs("a\n\nb"), ["a", "b"]);
+        assert_eq!(split_paragraphs("a\nb"), ["a\nb"]);
+        assert_eq!(split_paragraphs("a\n \n\n\nb"), ["a", "b"]);
+        assert_eq!(split_paragraphs(""), Vec::<&str>::new());
+        assert_eq!(split_paragraphs("\n\n"), Vec::<&str>::new());
+        assert_eq!(split_paragraphs("a\n\nb\n\n"), ["a", "b"]);
+        assert_eq!(split_paragraphs("a\n"), ["a"]);
+    }
+
+    #[test]
+    fn paragraphs_keep_fenced_code_together_even_while_the_fence_is_open() {
+        assert_eq!(split_paragraphs("a\n\n```\ncode\n\nmore\n```\n\nb"), ["a", "```\ncode\n\nmore\n```", "b"]);
+        assert_eq!(
+            split_paragraphs("a\n\n```rust\nfn main() {}\n\nfn other() {}"),
+            ["a", "```rust\nfn main() {}\n\nfn other() {}"]
+        );
+        assert_eq!(split_paragraphs("```\ncode\n\nmore\n```"), ["```\ncode\n\nmore\n```"]);
     }
 
     #[test]
