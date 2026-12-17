@@ -1478,7 +1478,7 @@ fn document_application(id: &str) -> Value {
 
 fn document_head(id: &str, now: f64) -> Value {
     let title = match id {
-        "doc-resume" => "이력서 v3",
+        "doc-resume" | "doc-resume-toss" | "doc-resume-daangn" => "이력서 v3",
         "doc-intro" => "경력 소개",
         "doc-hub" => "허브 프로필",
         _ => "자료",
@@ -1505,6 +1505,21 @@ fn documents(now: f64) -> Value {
         "size": 4_096,
         "createdAt": iso_string(now - 1.0 * DAY),
         "origin": "AI"
+    })
+}
+
+fn document(id: &str, title: &str, base: Option<&str>, posting: Option<&str>, now: f64) -> Value {
+    json!({
+        "kind": "document",
+        "id": id,
+        "title": title,
+        "docKind": "resume",
+        "origin": "AI",
+        "applicationId": document_application(id),
+        "createdBy": { "id": "push", "kind": "push", "displayName": "Push Bot" },
+        "updatedAt": iso_string(now - 1.0 * DAY),
+        "baseDocumentId": base,
+        "postingTitle": posting,
     })
 }
 
@@ -1545,28 +1560,27 @@ fn material(kind: &str, id: &str, title: &str, now: f64) -> Value {
             "createdBy": null,
             "updatedAt": iso_string(now - 4.0 * DAY)
         }),
-        _ => json!({
-            "kind": "document",
-            "id": id,
-            "title": title,
-            "docKind": "resume",
-            "origin": "AI",
-            "applicationId": document_application(id),
-            "createdBy": { "id": "push", "kind": "push", "displayName": "Push Bot" },
-            "updatedAt": iso_string(now - 1.0 * DAY)
-        }),
+        _ => document(id, title, None, None, now),
     }
 }
 
 fn material_of(kind: &str, id: &str, now: f64) -> Value {
     let title = match id {
-        "doc-resume" => "이력서 v3",
+        "doc-resume" | "doc-resume-toss" | "doc-resume-daangn" => "이력서 v3",
         "doc-intro" => "경력 소개",
         "file-portfolio" => "포트폴리오.pdf",
         "posting-toss" => "서버 개발자",
         "link-github" => "youngjun-dev",
         _ => "자료",
     };
+    if kind == "document" {
+        let (base, posting) = match id {
+            "doc-resume-toss" => (Some("doc-resume"), Some("토스 · 백엔드 엔지니어")),
+            "doc-resume-daangn" => (Some("doc-resume"), Some("당근 · 백엔드 엔지니어")),
+            _ => (None, None),
+        };
+        return document(id, title, base, posting, now);
+    }
     material(kind, id, title, now)
 }
 
@@ -1578,6 +1592,8 @@ fn materials(now: f64, query: &[(String, String)]) -> Value {
             "doc",
             vec![
                 material("document", "doc-resume", "이력서 v3", now),
+                document("doc-resume-toss", "이력서 v3", Some("doc-resume"), Some("토스 · 백엔드 엔지니어"), now),
+                document("doc-resume-daangn", "이력서 v3", Some("doc-resume"), Some("당근 · 백엔드 엔지니어"), now),
                 material("document", "doc-intro", "경력 소개", now),
                 material("file", "file-portfolio", "포트폴리오.pdf", now),
             ],
@@ -1664,6 +1680,21 @@ mod tests {
         assert!(data("GET", "bots/toss/transcript")["data"].as_array().is_some_and(|turns| !turns.is_empty()));
         assert_eq!(data("GET", "me/offers")["data"].as_array().map(Vec::len), Some(3));
         assert_eq!(data("GET", "materials")["data"]["sections"].as_array().map(Vec::len), Some(3));
+    }
+
+    #[test]
+    fn the_doc_list_has_a_base_with_two_posting_copies() {
+        let body = data_with("GET", "materials", &[("tab".into(), "doc".into())]);
+        let items = body["data"]["sections"][0]["items"].as_array().expect("doc items");
+        let base = items.iter().find(|i| i["id"] == "doc-resume").expect("base");
+        assert_eq!(base["baseDocumentId"], Value::Null);
+        assert_eq!(base["postingTitle"], Value::Null);
+        let copies: Vec<&Value> = items.iter().filter(|i| i["baseDocumentId"] == "doc-resume").collect();
+        assert_eq!(copies.len(), 2);
+        assert_eq!(copies[0]["id"], "doc-resume-toss");
+        assert_eq!(copies[0]["postingTitle"], "토스 · 백엔드 엔지니어");
+        assert_eq!(copies[1]["id"], "doc-resume-daangn");
+        assert_eq!(copies[1]["postingTitle"], "당근 · 백엔드 엔지니어");
     }
 
     #[test]

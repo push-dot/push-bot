@@ -19,6 +19,35 @@ test "the materials tab lists sections and rows read from materials"
   expect text "open-file-f1" == "서준_이력서11월 2일 · 직접 올림"
   expect text "open-link-l1" == "github.com/seojun-kim링크 · GitHub · 10월 3일 추가"
 
+test "posting copies sit under their base and open the copy"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 3, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "이력서 v3", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "baseDocumentId": null, "postingTitle": null}, {"kind": "document", "id": "d2", "title": "이력서 v3", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-07-16T06:00:00Z", "baseDocumentId": "d1", "postingTitle": "Backend"}, {"kind": "document", "id": "d3", "title": "이력서 v3", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-07-17T06:00:00Z", "baseDocumentId": "d1", "postingTitle": "Platform"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d2" with 200 {"data": {"kind": "document", "id": "d2", "title": "이력서 v3", "docKind": "RESUME", "origin": "AI", "createdBy": null, "updatedAt": "2026-07-16T06:00:00Z", "baseDocumentId": "d1", "postingTitle": "Backend", "usedBy": []}}
+  answer source docView with {"found": true, "kind": "document", "id": "d2", "title": "이력서 v3", "fileName": "이력서 v3", "deleteBody": "이력서 v3를 서류에서 지워요. 이 서류로 지원한 기록은 남아요.", "hasPosting": true, "makeFailed": false, "making": false, "name": "", "avatar": "", "jobLine": "", "headline": "", "intro": "", "careers": [], "projects": [], "skills": [], "postingApp": "", "postingWeb": ""}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  expect tree has "open-document-d1"
+  expect tree has "open-document-d2"
+  expect tree has "open-document-d3"
+  expect text "open-document-d1" == "이력서 v3Push 프로필 · 7월 15일"
+  expect text "open-document-d2" == "이력서 v3Push 프로필 · 7월 16일 · Backend 공고용"
+  expect text "open-document-d3" == "이력서 v3Push 프로필 · 7월 17일 · Platform 공고용"
+  expect layout "open-document-d2" left >= layout "open-document-d1" left + 20
+  expect layout "open-document-d2" top >= layout "open-document-d1" bottom
+  expect layout "open-document-d3" top >= layout "open-document-d2" bottom
+  tap "open-document-d2"
+  clock data
+  clock settle
+  expect tree has "material-facts"
+  expect text "material-title" == "이력서 v3"
+  tap "material-open"
+  clock data
+  clock settle
+  expect text "doc-title" == "이력서 v3"
+
 test "a tab and a search ask the server for that tab and that search"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots

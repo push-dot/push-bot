@@ -1,7 +1,7 @@
 use super::links::{host_of, link_label, LinkLabel};
 use crate::features::materials::constants::{
     ALWAYS_OPEN, DELETE_BODY, EMPLOYMENT_LABEL, FACT_ADDED, FACT_ADDRESS, FACT_BOOKMARK, FACT_CAREER, FACT_DEADLINE, FACT_EDITED, FACT_KIND, FACT_LOCATION,
-    FACT_MADE_AT, FACT_USED_IN, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
+    FACT_MADE_AT, FACT_USED_IN, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, POSTING_FOR, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
 };
 use crate::shared::api::contract::{
     BotKind, BotRef, LinkKind, Material, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
@@ -27,6 +27,7 @@ pub enum AddAction {
 pub enum RowType {
     Section,
     Material,
+    Copy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -214,7 +215,13 @@ fn sub_of(m: &Material, now: &Local) -> String {
             created_by,
             ..
         } => format!("{}{JOINER}{}", day_text(updated_at, now), made_by_label(*origin, created_by)),
-        Material::Document { updated_at, .. } => format!("{PUSH_PROFILE}{JOINER}{}", day_text(updated_at, now)),
+        Material::Document { updated_at, posting_title, .. } => {
+            let base = format!("{PUSH_PROFILE}{JOINER}{}", day_text(updated_at, now));
+            match posting_title.as_deref().filter(|t| !t.is_empty()) {
+                Some(posting) => format!("{base}{JOINER}{posting} {POSTING_FOR}"),
+                None => base,
+            }
+        }
         Material::Posting { deadline, bookmarked_at, .. } => {
             let deadline = deadline.as_deref().and_then(|d| now.zone.day_of(d));
             let bookmarked = day_text(bookmarked_at, now);
@@ -254,6 +261,52 @@ pub fn merge_pages(pages: &[MaterialsPage]) -> Option<MaterialsPage> {
     })
 }
 
+fn base_document_id(m: &Material) -> Option<&str> {
+    match m {
+        Material::Document {
+            base_document_id: Some(id), ..
+        } if !id.is_empty() => Some(id),
+        _ => None,
+    }
+}
+
+fn is_base_document(m: &Material) -> bool {
+    matches!(m, Material::Document { .. }) && base_document_id(m).is_none()
+}
+
+fn grouped(items: &[Material]) -> Vec<(&Material, RowType)> {
+    let bases: Vec<&str> = items.iter().filter(|m| is_base_document(m)).map(Material::id).collect();
+    let mut rows = Vec::new();
+    for m in items {
+        if let Some(base) = base_document_id(m) {
+            if bases.contains(&base) {
+                continue;
+            }
+        }
+        rows.push((m, RowType::Material));
+        if is_base_document(m) {
+            rows.extend(items.iter().filter(|c| base_document_id(c) == Some(m.id())).map(|c| (c, RowType::Copy)));
+        }
+    }
+    rows
+}
+
+fn material_row(m: &Material, row_type: RowType, now: &Local) -> MaterialRow {
+    let copy = delete_copy(m.kind(), &detail_title(m));
+    MaterialRow {
+        key: format!("{}:{}", kind_key(m.kind()), m.id()),
+        row_type,
+        section: section_of(m.kind()),
+        count: 0.0,
+        kind: m.kind(),
+        id: m.id().into(),
+        title: material_title(m),
+        sub: sub_of(m, now),
+        ask_title: copy.title,
+        done: copy.done,
+    }
+}
+
 pub fn materials_view(page: &MaterialsPage, tab: MaterialTab, q: &str, now: &Local) -> MaterialsView {
     let base = MaterialsView {
         state: ListState::List,
@@ -285,21 +338,7 @@ pub fn materials_view(page: &MaterialsPage, tab: MaterialTab, q: &str, now: &Loc
                 ask_title: String::new(),
                 done: String::new(),
             };
-            let items = s.items.iter().map(|m| {
-                let copy = delete_copy(m.kind(), &detail_title(m));
-                MaterialRow {
-                    key: format!("{}:{}", kind_key(m.kind()), m.id()),
-                    row_type: RowType::Material,
-                    section: section_of(m.kind()),
-                    count: 0.0,
-                    kind: m.kind(),
-                    id: m.id().into(),
-                    title: material_title(m),
-                    sub: sub_of(m, now),
-                    ask_title: copy.title,
-                    done: copy.done,
-                }
-            });
+            let items = grouped(&s.items).into_iter().map(|(m, row_type)| material_row(m, row_type, now));
             std::iter::once(head).chain(items).collect::<Vec<_>>()
         })
         .collect();

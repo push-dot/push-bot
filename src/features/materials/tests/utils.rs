@@ -54,6 +54,21 @@ fn doc() -> Material {
         origin: Origin::Upload,
         created_by: None,
         updated_at: iso(7, 15),
+        base_document_id: None,
+        posting_title: None,
+    }
+}
+
+fn copy(id: &str, base: &str, posting_title: &str) -> Material {
+    Material::Document {
+        id: id.into(),
+        title: "기본 이력서".into(),
+        doc_kind: "RESUME".into(),
+        origin: Origin::Upload,
+        created_by: None,
+        updated_at: iso(7, 16),
+        base_document_id: Some(base.into()),
+        posting_title: Some(posting_title.into()),
     }
 }
 
@@ -135,6 +150,65 @@ fn rows_are_section_headers_followed_by_their_materials_with_fo_mobile_copy() {
     );
     assert_eq!(view.rows[1].key, "file:f1");
     assert_eq!(view.rows[0].key, "doc");
+}
+
+#[test]
+fn posting_copies_sit_under_their_base_with_the_posting_label() {
+    let p = page(vec![
+        vec![doc(), copy("d2", "d1", "토스 · 백엔드 엔지니어"), copy("d3", "d1", "당근 · 백엔드 엔지니어")],
+        vec![],
+        vec![],
+    ]);
+    let view = materials_view(&p, ALL, "", &now());
+    let rows: Vec<(RowType, &str, &str)> = view.rows.iter().map(|r| (r.row_type, r.title.as_str(), r.sub.as_str())).collect();
+    use RowType::{Copy, Material as M, Section as S};
+    assert_eq!(
+        rows,
+        [
+            (S, "서류", ""),
+            (M, "기본 이력서", "Push 프로필 · 7월 15일"),
+            (Copy, "기본 이력서", "Push 프로필 · 7월 16일 · 토스 · 백엔드 엔지니어 공고용"),
+            (Copy, "기본 이력서", "Push 프로필 · 7월 16일 · 당근 · 백엔드 엔지니어 공고용"),
+        ]
+    );
+    assert_eq!(view.rows[2].key, "document:d2");
+    assert_eq!(view.rows[2].id, "d2");
+    assert_eq!(view.rows[3].id, "d3");
+}
+
+#[test]
+fn copies_follow_their_base_even_when_the_server_lists_them_first() {
+    let p = page(vec![vec![copy("d2", "d1", "Backend"), doc()], vec![], vec![]]);
+    let view = materials_view(&p, ALL, "", &now());
+    let ids: Vec<&str> = view.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["", "d1", "d2"]);
+}
+
+#[test]
+fn a_copy_without_its_base_is_a_top_level_row_with_the_posting_label() {
+    let p = page(vec![vec![copy("d2", "gone", "Backend")], vec![], vec![]]);
+    let view = materials_view(&p, ALL, "", &now());
+    let rows: Vec<(RowType, &str, &str)> = view.rows.iter().map(|r| (r.row_type, r.title.as_str(), r.sub.as_str())).collect();
+    assert_eq!(
+        rows,
+        [
+            (RowType::Section, "서류", ""),
+            (RowType::Material, "기본 이력서", "Push 프로필 · 7월 16일 · Backend 공고용"),
+        ]
+    );
+}
+
+#[test]
+fn a_document_without_copies_keeps_one_row_and_a_copy_without_a_posting_title_has_no_label() {
+    let view = materials_view(&page(vec![vec![doc()], vec![], vec![]]), ALL, "", &now());
+    assert_eq!(view.rows.len(), 2);
+    assert_eq!(
+        (view.rows[1].row_type, view.rows[1].title.as_str(), view.rows[1].sub.as_str()),
+        (RowType::Material, "기본 이력서", "Push 프로필 · 7월 15일")
+    );
+    let p = page(vec![vec![doc(), copy("d2", "d1", "")], vec![], vec![]]);
+    let view = materials_view(&p, ALL, "", &now());
+    assert_eq!(view.rows[2].sub, "Push 프로필 · 7월 16일");
 }
 
 #[test]
