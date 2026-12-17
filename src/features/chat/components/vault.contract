@@ -50,8 +50,11 @@ component VaultCard
             text "이 정보는 받지 않아요" class=b2 font-weight=700 color="push.t1" testId=`vault-refused-title-${r.vault.requestId}`
             text "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요." class=c1 color="push.t2" testId=`vault-refused-body-${r.vault.requestId}`
         else
-          column display="flex" flex-direction="column" gap=4
-            text keepWords(r.vault.title) class=b1 color="push.t1" testId=`vault-title-${r.vault.requestId}`
+          column display="flex" flex-direction="column" gap=4 testId=(r.vault.flow == "secretUse" ? `vault-title-question-${r.vault.requestId}` : `vault-title-field-${r.vault.requestId}`)
+            if r.vault.flow == "secretUse"
+              text keepWords(r.vault.title) class=b1 color="push.t1" testId=`vault-title-${r.vault.requestId}`
+            else
+              text keepWords(r.vault.title) class=b2 font-weight=700 color="push.t1" testId=`vault-title-${r.vault.requestId}`
             if r.vault.site != "" and r.vault.flow == "secureInput"
               text r.vault.site class=c1 color="push.t3" testId=`vault-site-${r.vault.requestId}`
             if r.vault.note != ""

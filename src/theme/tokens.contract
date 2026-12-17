@@ -31,7 +31,7 @@ style segLabel
   font-size="0.9375rem" line-height="1.375rem" font-weight=600 letter-spacing=-0.32
 
 style mono
-  font-size="0.78125rem" line-height="1.1875rem" font-weight=400 letter-spacing=-0.32
+  font-size="0.78125rem" line-height="1.1875rem" font-weight=400 letter-spacing=-0.32 font-family="ui-monospace, monospace"
 
 style chatBotXl
   font-size="1.3125rem" line-height="1.9375rem" font-weight=400 letter-spacing=-0.315

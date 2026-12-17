@@ -126,7 +126,7 @@ component BotBlockView
         for l, li in block.lines key=li
           // exact-accept lower-key-position
           for p, i in l.parts key=i
-            text p.text href=(li == 0 ? block.route : "") text-decoration-line=(li == 0 ? "underline" : "none")
+            text p.text href=(li == 0 ? block.route : "") color=(li == 0 ? linkColor : muted) text-decoration-line=(li == 0 ? "underline" : "none") testId=(li == 0 ? "bot-doc-link" : "bot-doc-link-tail")
     else if block.kind == "paragraph"
       RichLines(lines=block.lines, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl)
     else if block.kind == "list"
