@@ -149,7 +149,8 @@ pub fn stream_end() -> exact_runner::Outcome {
 }
 
 pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
-    let mut frames = raw_frames(request, now);
+    let turn = format!("mock-turn-{}", now as u64);
+    let mut frames = raw_frames(request, now, &turn);
     if request.method == "POST" {
         let at = iso_string(now);
         let text = serde_json::from_slice::<Value>(&request.body)
@@ -163,7 +164,7 @@ pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
             "masked": false,
             "seq": 0,
             "at": &at,
-            "turn": "mock-turn",
+            "turn": turn,
         });
         frames.insert(
             0,
@@ -176,7 +177,7 @@ pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
     frames
 }
 
-fn raw_frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
+fn raw_frames(request: &exact_runner::Request, now: f64, turn: &str) -> Vec<Message> {
     let at = iso_string(now);
     if request.url.contains("/code/sessions/mock-actions/") {
         return vec![
@@ -261,13 +262,18 @@ fn raw_frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
         return site_submit_frames(&at);
     }
     let (first, rest) = reply_of(bot_of(&request.url));
-    [(1.0, first), (2.0, rest)]
+    let mut frames: Vec<Message> = [(1.0, first), (2.0, rest)]
         .into_iter()
         .map(|(seq, text)| Message {
-            data: json!({ "type": "token", "text": text, "seq": seq, "at": &at, "turn": "mock-turn" }).to_string(),
+            data: json!({ "type": "token", "text": text, "seq": seq, "at": &at, "turn": turn }).to_string(),
             ..Message::default()
         })
-        .collect()
+        .collect();
+    frames.push(Message {
+        data: json!({ "type": "done", "operation": null, "seq": 3, "at": &at, "turn": turn }).to_string(),
+        ..Message::default()
+    });
+    frames
 }
 
 fn bot_of(url: &str) -> &str {
@@ -2178,12 +2184,34 @@ mod tests {
     fn a_stream_reply_is_frames_the_chat_parser_reads() {
         let request = exact_runner::Request::get("https://api.test/api/v1/bots/toss/messages/stream");
         let frames = frames(&request, NOW);
-        assert_eq!(frames.len(), 2);
-        for frame in frames {
-            let value: Value = serde_json::from_str(&frame.data).expect("a json frame");
+        assert_eq!(frames.len(), 3);
+        let values: Vec<Value> = frames.iter().map(|frame| serde_json::from_str(&frame.data).expect("a json frame")).collect();
+        for value in &values[..2] {
             assert_eq!(value["type"], "token");
             assert!(value["seq"].as_f64().is_some() && value["at"].as_str().is_some() && value["turn"].as_str().is_some());
         }
+        assert_eq!(values[2]["type"], "done");
+        assert_eq!(values[2]["seq"], 3);
+        assert_eq!(values[2]["turn"], values[0]["turn"]);
+    }
+
+    #[test]
+    fn a_generic_mock_send_uses_one_turn_for_its_user_message_tokens_and_done() {
+        let mut request = exact_runner::Request::get("https://api.test/api/v1/bots/toss/messages/stream");
+        request.method = "POST".into();
+        request.body = json!({ "text": "안녕" }).to_string().into_bytes();
+        let turn_of = |frame: &Message| {
+            serde_json::from_str::<Value>(&frame.data).expect("a json frame")["turn"]
+                .as_str()
+                .expect("a turn")
+                .to_string()
+        };
+        let first = frames(&request, NOW);
+        let turns: Vec<String> = first.iter().map(turn_of).collect();
+        assert!(turns.iter().all(|turn| turn == &turns[0]), "{turns:?}");
+        assert!(turns[0].starts_with("mock-turn-"), "{turns:?}");
+        let second = frames(&request, NOW + 1.0);
+        assert_ne!(turn_of(&second[0]), turns[0]);
     }
 
     #[test]

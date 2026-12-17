@@ -1957,3 +1957,68 @@ fn a_failed_send_marks_its_bubble_and_retry_posts_the_same_body_once_with_the_sa
     thread(&mut w, "b1", 2.0);
     assert_eq!(streams(&w).len(), 2);
 }
+
+fn mock_api(request: &Request) -> Outcome {
+    let path = request.url.replace(BASE, "");
+    let path = path.trim_start_matches('/');
+    let path = path.split('?').next().unwrap_or(path);
+    Outcome::Response(crate::shared::infra::mock::response(&request.method, path, &[], None, NOW))
+}
+
+fn mock_post(text: &str) -> Request {
+    let mut request = Request::get(&format!("{BASE}/bots/toss/messages/stream"));
+    request.method = "POST".into();
+    request.body = json!({ "text": text }).to_string().into_bytes();
+    request
+}
+
+fn deliver_mock_send(w: &mut World, id: u64, text: &str) {
+    for message in crate::shared::infra::mock::frames(&mock_post(text), w.now) {
+        w.deliver(id, Outcome::Message(message));
+    }
+    w.deliver(id, status(204));
+    w.settle();
+}
+
+#[test]
+fn a_generic_mock_bot_keeps_each_sent_message_and_its_reply() {
+    let mut w = world(mock_api);
+    thread(&mut w, "toss", 0.0);
+
+    send(&mut w, "toss", "첫 번째");
+    let first = thread(&mut w, "toss", 1.0);
+    deliver_mock_send(&mut w, first, "첫 번째");
+    let after_first = answered(&w, first);
+    assert_eq!(after_first.link.as_str(), "closed");
+    let rows = texts(&after_first);
+    assert_eq!(
+        &rows[rows.len() - 2..],
+        [
+            "user:첫 번째",
+            "bot:토스 공고와 이력서를 비교해 봤어요. 결제·정산 경험이 잘 맞아요. 자기소개서에 트래픽 개선 경험을 한 줄 더 넣을까요?",
+        ]
+    );
+    let reload = thread(&mut w, "toss", 2.0);
+    let after_first_reload = answered(&w, reload);
+    assert_eq!(texts(&after_first_reload), rows);
+
+    w.now += 1.0;
+    send(&mut w, "toss", "두 번째");
+    let second = thread(&mut w, "toss", 3.0);
+    deliver_mock_send(&mut w, second, "두 번째");
+    let after_second = answered(&w, second);
+    assert_eq!(after_second.link.as_str(), "closed");
+    let rows = texts(&after_second);
+    assert_eq!(
+        &rows[rows.len() - 4..],
+        [
+            "user:첫 번째",
+            "bot:토스 공고와 이력서를 비교해 봤어요. 결제·정산 경험이 잘 맞아요. 자기소개서에 트래픽 개선 경험을 한 줄 더 넣을까요?",
+            "user:두 번째",
+            "bot:토스 공고와 이력서를 비교해 봤어요. 결제·정산 경험이 잘 맞아요. 자기소개서에 트래픽 개선 경험을 한 줄 더 넣을까요?",
+        ]
+    );
+    let reload = thread(&mut w, "toss", 4.0);
+    let after_second_reload = answered(&w, reload);
+    assert_eq!(texts(&after_second_reload), rows);
+}
