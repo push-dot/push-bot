@@ -489,10 +489,7 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             }
         }
         ChatItem::Notice { id, notice } => text_row(id, RowKind::Notice, &notice_text(notice)),
-        ChatItem::Tool(tool) => match &tool.error {
-            Some(error) if tool.state == ToolState::Err && !error.is_empty() => text_row(&tool.id, RowKind::Notice, error),
-            _ => return None,
-        },
+        ChatItem::Tool(_) => return None,
         ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
         ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, READ_OFF_TEXT),
         ChatItem::Error { id, error } => text_row(id, RowKind::Notice, &error_text(&error.code, error.details.as_ref())),

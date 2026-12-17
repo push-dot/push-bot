@@ -989,7 +989,7 @@ struct MockBot {
     fit: Option<f64>,
 }
 
-static BOTS: [MockBot; 8] = [
+static BOTS: [MockBot; 9] = [
     MockBot {
         id: "push",
         name: "Push Bot",
@@ -1067,6 +1067,16 @@ static BOTS: [MockBot; 8] = [
         preview: "이 기획서로 Code에서 만들까요?",
         unread: true,
         minutes_ago: 2.0,
+        posting: None,
+        fit: None,
+    },
+    MockBot {
+        id: "mock-tool-error",
+        name: "도구 오류",
+        color: Some("gray"),
+        preview: "일정을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.",
+        unread: false,
+        minutes_ago: 1.0,
         posting: None,
         fit: None,
     },
@@ -1178,6 +1188,24 @@ pub(crate) fn open_code_event(seq: u64, at: &str) -> Value {
         ],
         "seq": seq,
         "at": at
+    })
+}
+
+fn tool_error_turn(now: f64) -> Value {
+    let at = iso_string(now);
+    let reply = "일정을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.";
+    json!({
+        "id": "turn-mock-tool-error",
+        "status": "DONE",
+        "createdAt": &at,
+        "user": { "messageId": "turn-mock-tool-error-u", "text": "Show my schedule for this week.", "attachments": [] },
+        "answer": null,
+        "events": [
+            { "type": "tool", "name": "read", "state": "err", "summary": "일정 읽기", "result": { "error": "VALIDATION_ERROR" }, "seq": 1, "at": &at },
+            { "type": "token", "text": reply, "seq": 2, "at": &at },
+            { "type": "done", "operation": null, "seq": 3, "at": &at }
+        ],
+        "assistant": { "messageId": "turn-mock-tool-error-a", "text": reply, "sources": [] }
     })
 }
 
@@ -1331,6 +1359,7 @@ fn transcript(bot: &str, now: f64) -> Value {
             now - 10.0 * MINUTE,
         )],
         "mock-open-code" => vec![open_code_turn(now - 2.0 * MINUTE)],
+        "mock-tool-error" => vec![tool_error_turn(now - 1.0 * MINUTE)],
         _ => vec![],
     };
     json!({ "data": turns, "page": { "nextCursor": null, "hasMore": false }, "live": null })
@@ -1689,6 +1718,17 @@ mod tests {
         assert!(answer.contains("[토스 채용](https://toss.im/career)"));
         assert!(answer.contains("https://toss.im/career/jobs"));
         assert!(answer.contains("`qa-1.txt`"));
+    }
+
+    #[test]
+    fn the_tool_error_bot_keeps_the_raw_code_in_the_event_and_the_reply_in_the_transcript() {
+        let transcript = data("GET", "bots/mock-tool-error/transcript");
+        let turns = transcript["data"].as_array().expect("turns");
+        assert_eq!(turns.len(), 1);
+        let events = turns[0]["events"].as_array().expect("events");
+        assert_eq!(events[0]["state"], "err");
+        assert_eq!(events[0]["result"]["error"], "VALIDATION_ERROR");
+        assert_eq!(events[1]["text"], turns[0]["assistant"]["text"]);
     }
 
     #[test]
