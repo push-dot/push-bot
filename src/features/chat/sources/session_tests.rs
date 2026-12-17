@@ -1571,7 +1571,36 @@ fn tool_action_body(id: &str) -> Json {
     })
 }
 
-fn tool_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+fn stage_action_body(id: &str, note: Option<&str>) -> Json {
+    let mut rows = vec![
+        json!({ "label": "지원", "value": "백엔드 엔지니어" }),
+        json!({ "label": "단계", "value": "서류 심사 → 면접" }),
+    ];
+    if let Some(note) = note {
+        rows.push(json!({ "label": "메모", "value": note }));
+    }
+    json!({
+        "type": "approval",
+        "id": id,
+        "kind": "TOOL_ACTION",
+        "title": "지원 단계를 바꿔요",
+        "summary": "지원 단계를 바꿔요",
+        "toolName": "update_application_stage",
+        "args": {
+            "application_id": "9f1c0b6e-1f6a-4b1e-9a7f-0b0a1f2f3c4d",
+            "stage": "INTERVIEW",
+            "note": note,
+        },
+        "options": [
+            { "id": "approve", "label": "실행" },
+            { "id": "reject", "label": "닫기" }
+        ],
+        "rows": rows,
+    })
+}
+
+fn action_waiting(body: Json, answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    let id = body["id"].as_str().unwrap().to_string();
     let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
     let mut w = World::new(&[("session", session)], move |r| {
         if r.url.contains("/approvals/") {
@@ -1588,14 +1617,22 @@ fn tool_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (Worl
     thread(&mut w, "b1", 0.0);
     send(&mut w, "b1", "지원해 줘");
     let stream = thread(&mut w, "b1", 1.0);
-    push(&mut w, stream, frame(tool_action_body("card-1"), 1.0, "job-1"));
+    push(&mut w, stream, frame(body, 1.0, "job-1"));
     let v = push(
         &mut w,
         stream,
         frame(json!({ "type": "done", "operation": null, "awaiting": "approval" }), 2.0, "job-1"),
     );
-    assert_eq!(v.answerable, "card-1");
-    (w, stream, "card-1".into())
+    assert_eq!(v.answerable, id);
+    (w, stream, id)
+}
+
+fn tool_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    action_waiting(tool_action_body("card-1"), answer)
+}
+
+fn stage_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    action_waiting(stage_action_body("card-stage", Some("면접 일정 조율")), answer)
 }
 
 fn evidence_body(id: &str) -> Json {
@@ -1696,6 +1733,50 @@ fn an_evidence_draft_skip_200_shows_skipped_without_a_new_turn() {
 fn a_tool_action_409_is_resolved_without_an_error_row() {
     let (mut w, _stream, id) = tool_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
     answer_card(&mut w, &id, "approve");
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "resolved");
+    assert!(!v.rows.iter().any(|r| r.kind == "notice"));
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn a_stage_change_approval_shows_the_server_rows_and_posts_approve() {
+    let (mut w, _stream, id) = stage_waiting(|_| {
+        Some(reply(
+            202,
+            json!({ "data": { "id": "card-stage", "status": "APPROVED", "optionId": "approve", "jobId": "job-2" } }),
+        ))
+    });
+    let v = answer_card(&mut w, &id, "approve");
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    let card = row.tool_action.as_ref().unwrap();
+    assert_eq!(
+        card.rows.iter().map(|row| (row.label.as_str(), row.value.as_str())).collect::<Vec<_>>(),
+        [("지원", "백엔드 엔지니어"), ("단계", "서류 심사 → 면접"), ("메모", "면접 일정 조율"),]
+    );
+    assert_eq!(card.answered, "approved");
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn a_stage_change_409_is_resolved_without_an_error_row() {
+    let (mut w, _stream, id) = stage_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
+    answer_card(&mut w, &id, "approve");
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "resolved");
+    assert!(!v.rows.iter().any(|r| r.kind == "notice"));
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn a_stage_change_reject_409_is_resolved_without_an_error_row() {
+    let (mut w, _stream, id) = stage_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
+    answer_card(&mut w, &id, "reject");
     let posted = thread(&mut w, "b1", 2.0);
     let v = answered(&w, posted);
     let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
