@@ -325,6 +325,10 @@ component ChatScreen
         scrollIntoView("transcript", r.id, block="end")
       case none
         away = false
+  action toEndNow
+    away = false
+    seenId = lastId
+    scrollIntoView("transcript-end", block="end", behavior="instant")
   action dismissKeyboard
     blur("composer")
   action edit(v: string)
@@ -477,6 +481,8 @@ component ChatScreen
     if result == "failed"
       openURL(postingWeb)
   action afterSend
+    if away
+      toEndNow()
     if view.sending
       step = step + 1
       botSent()
@@ -675,6 +681,7 @@ component ChatScreen
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`
                 ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk)
+            column id="transcript-end" height=0
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")
               row pointer-events="auto" display="flex" backgroundMaterial="glass" border-radius=999
