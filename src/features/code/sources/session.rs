@@ -161,6 +161,9 @@ impl View {
             has_publish: self.has_publish,
             publish_error: self.publish_error.clone(),
             actions: self.actions.iter().map(super::action_shape).collect(),
+            user_ink: crate::shared::utils::ink::theme_ink("push.bubbleFill"),
+            bot_ink: crate::shared::utils::ink::theme_ink("push.fill"),
+            chip_ink: crate::shared::utils::ink::theme_ink("push.bg"),
         }
     }
 
