@@ -518,6 +518,60 @@ fn tool_card(rows: Option<Vec<ToolActionRow>>) -> ToolActionCard {
     }
 }
 
+fn approval_event(id: &str) -> Json {
+    json!({
+        "type": "approval",
+        "id": id,
+        "kind": "TOOL_ACTION",
+        "title": "사이트에서 제출해요",
+        "summary": "지원서를 보내기 전에 한 번 더 확인해 주세요.",
+        "toolName": "site_submit",
+        "args": {
+            "i": 3,
+            "label": "지원하기",
+            "url": "https://example.co.kr/apply/123",
+            "fields": [{ "label": "이름", "value": "김푸시", "kind": "text" }],
+        },
+        "options": [
+            { "id": "approve", "label": "실행" },
+            { "id": "reject", "label": "닫기" }
+        ],
+        "rows": [
+            { "label": "사이트", "value": "https://example.co.kr/apply/123" },
+            { "label": "누를 버튼", "value": "지원하기" },
+            { "label": "이름", "value": "김푸시" },
+            { "label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요." }
+        ],
+        "seq": 1,
+        "at": AT,
+    })
+}
+
+#[test]
+fn a_restored_tool_action_is_answerable_until_the_transcript_answers_it() {
+    let open = turn("t1", ("u1", "지원해 줘"), vec![approval_event("card-1")], None);
+    let v = view(&restore_turns(&[open], None));
+    assert_eq!(v.answerable, "card-1");
+    let row = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap();
+    assert!(row.tool_action.as_ref().unwrap().answerable);
+
+    for status in ["APPROVED", "REJECTED", "RESOLVED", "EXPIRED"] {
+        let mut answered = turn("t1", ("u1", "지원해 줘"), vec![approval_event("card-1")], None);
+        answered.answer = Some(json!({ "id": "card-1", "status": status }));
+        let v = view(&restore_turns(&[answered], None));
+        assert_eq!(v.answerable, "", "{status}");
+        let row = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap();
+        assert!(!row.tool_action.as_ref().unwrap().answerable, "{status}");
+    }
+
+    for status in ["RESOLVED", "EXPIRED"] {
+        let mut closed = turn("t1", ("u1", "지원해 줘"), vec![approval_event("card-1")], None);
+        closed.status = status.into();
+        let v = view(&restore_turns(&[closed], None));
+        assert_eq!(v.answerable, "", "{status}");
+    }
+}
+
 #[test]
 fn a_tool_action_row_shows_the_host_and_marks_only_the_fields_between_button_and_warning() {
     let card = tool_card(Some(vec![
