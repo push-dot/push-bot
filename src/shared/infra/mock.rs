@@ -40,8 +40,20 @@ fn session() -> Session {
     }
 }
 
-pub fn response(method: &str, path: &str, query: &[(String, String)], now: f64) -> Response {
+pub fn response(method: &str, path: &str, query: &[(String, String)], request_body: Option<&Value>, now: f64) -> Response {
     let path = path.trim_start_matches('/');
+    if method == "POST" && path.starts_with("bots/") && path.contains("/approvals/") {
+        let card = path.rsplit('/').next().unwrap_or_default();
+        let option = request_body.and_then(|body| body.get("optionId")).and_then(Value::as_str).unwrap_or_default();
+        let status = if option == "approve" { "APPROVED" } else { "REJECTED" };
+        return Response {
+            status: 200,
+            headers: vec![],
+            body: json!({ "data": { "id": card, "status": status, "optionId": option, "jobId": "job-mock" } })
+                .to_string()
+                .into_bytes(),
+        };
+    }
     if method == "DELETE" && path == "integrations/github" {
         return Response {
             status: 204,
@@ -137,6 +149,34 @@ pub fn stream_end() -> exact_runner::Outcome {
 }
 
 pub fn frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
+    let mut frames = raw_frames(request, now);
+    if request.method == "POST" {
+        let at = iso_string(now);
+        let text = serde_json::from_slice::<Value>(&request.body)
+            .ok()
+            .and_then(|body| body.get("text").and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_default();
+        let message = json!({
+            "type": "user_message",
+            "id": format!("mock-user-{}", now as u64),
+            "text": text,
+            "masked": false,
+            "seq": 0,
+            "at": &at,
+            "turn": "mock-turn",
+        });
+        frames.insert(
+            0,
+            Message {
+                data: message.to_string(),
+                ..Message::default()
+            },
+        );
+    }
+    frames
+}
+
+fn raw_frames(request: &exact_runner::Request, now: f64) -> Vec<Message> {
     let at = iso_string(now);
     if request.url.contains("/code/sessions/mock-actions/") {
         return vec![
@@ -272,14 +312,17 @@ fn site_submit_rows(fields: &[Value]) -> Vec<Value> {
     rows
 }
 
-fn site_submit_card(id: &str, i: i64, fields: Vec<Value>, with_rows: bool) -> Value {
+const SITE_SUBMIT_TITLE: &str = "사이트에서 제출해요";
+const SITE_SUBMIT_SUMMARY: &str = "지원서를 보내기 전에 한 번 더 확인해 주세요.";
+
+fn site_submit_card(id: &str, i: i64, fields: Vec<Value>, with_rows: bool, summary: &str) -> Value {
     let rows = with_rows.then(|| site_submit_rows(&fields));
     let mut card = json!({
         "type": "approval",
         "id": id,
         "kind": "TOOL_ACTION",
-        "title": "사이트에서 제출해요",
-        "summary": "사이트에서 제출해요",
+        "title": SITE_SUBMIT_TITLE,
+        "summary": summary,
         "toolName": "site_submit",
         "args": {
             "i": i,
@@ -298,12 +341,28 @@ fn site_submit_card(id: &str, i: i64, fields: Vec<Value>, with_rows: bool) -> Va
     card
 }
 
+fn site_submit_turn(id: &str, i: i64, fields: Vec<Value>, with_rows: bool, summary: &str, now: f64) -> Value {
+    let at = iso_string(now);
+    let mut card = site_submit_card(id, i, fields, with_rows, summary);
+    card["seq"] = json!(1);
+    card["at"] = json!(&at);
+    json!({
+        "id": format!("turn-{id}"),
+        "status": "DONE",
+        "createdAt": &at,
+        "user": { "messageId": format!("turn-{id}-u"), "text": "지원서를 내 줘", "attachments": [] },
+        "answer": null,
+        "events": [card],
+        "assistant": null
+    })
+}
+
 fn site_submit_frames(at: &str) -> Vec<Message> {
     let frames = vec![
-        site_submit_card("mock-site-4", 3, site_submit_fields(4), true),
-        site_submit_card("mock-site-7", 7, site_submit_fields(7), true),
-        site_submit_card("mock-site-0", 0, site_submit_fields(0), true),
-        site_submit_card("mock-site-no-rows", 3, site_submit_fields(4), false),
+        site_submit_card("mock-site-4", 3, site_submit_fields(4), true, SITE_SUBMIT_SUMMARY),
+        site_submit_card("mock-site-7", 7, site_submit_fields(7), true, SITE_SUBMIT_SUMMARY),
+        site_submit_card("mock-site-0", 0, site_submit_fields(0), true, SITE_SUBMIT_SUMMARY),
+        site_submit_card("mock-site-no-rows", 3, site_submit_fields(4), false, SITE_SUBMIT_TITLE),
         json!({ "type": "done", "operation": null, "awaiting": "approval" }),
     ];
     frames
@@ -989,7 +1048,7 @@ struct MockBot {
     fit: Option<f64>,
 }
 
-static BOTS: [MockBot; 10] = [
+static BOTS: [MockBot; 14] = [
     MockBot {
         id: "push",
         name: "Push Bot",
@@ -1087,6 +1146,46 @@ static BOTS: [MockBot; 10] = [
         preview: "일정을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.",
         unread: false,
         minutes_ago: 1.0,
+        posting: None,
+        fit: None,
+    },
+    MockBot {
+        id: "mock-site-4",
+        name: "사이트 제출 4",
+        color: Some("blue"),
+        preview: SITE_SUBMIT_SUMMARY,
+        unread: false,
+        minutes_ago: 6.0,
+        posting: None,
+        fit: None,
+    },
+    MockBot {
+        id: "mock-site-7",
+        name: "사이트 제출 7",
+        color: Some("violet"),
+        preview: SITE_SUBMIT_SUMMARY,
+        unread: false,
+        minutes_ago: 7.0,
+        posting: None,
+        fit: None,
+    },
+    MockBot {
+        id: "mock-site-0",
+        name: "사이트 제출 0",
+        color: Some("coral"),
+        preview: SITE_SUBMIT_SUMMARY,
+        unread: false,
+        minutes_ago: 8.0,
+        posting: None,
+        fit: None,
+    },
+    MockBot {
+        id: "mock-site-no-rows",
+        name: "사이트 제출 요약",
+        color: Some("gray"),
+        preview: SITE_SUBMIT_TITLE,
+        unread: false,
+        minutes_ago: 9.0,
         posting: None,
         fit: None,
     },
@@ -1419,6 +1518,38 @@ fn transcript(bot: &str, now: f64) -> Value {
         "mock-open-code" => vec![open_code_turn(now - 2.0 * MINUTE)],
         "mock-stage-change" => vec![stage_change_turn(now - 1.0 * MINUTE)],
         "mock-tool-error" => vec![tool_error_turn(now - 1.0 * MINUTE)],
+        "mock-site-4" => vec![site_submit_turn(
+            "mock-site-4",
+            3,
+            site_submit_fields(4),
+            true,
+            SITE_SUBMIT_SUMMARY,
+            now - 6.0 * MINUTE,
+        )],
+        "mock-site-7" => vec![site_submit_turn(
+            "mock-site-7",
+            7,
+            site_submit_fields(7),
+            true,
+            SITE_SUBMIT_SUMMARY,
+            now - 7.0 * MINUTE,
+        )],
+        "mock-site-0" => vec![site_submit_turn(
+            "mock-site-0",
+            0,
+            site_submit_fields(0),
+            true,
+            SITE_SUBMIT_SUMMARY,
+            now - 8.0 * MINUTE,
+        )],
+        "mock-site-no-rows" => vec![site_submit_turn(
+            "mock-site-no-rows",
+            3,
+            site_submit_fields(4),
+            false,
+            SITE_SUBMIT_TITLE,
+            now - 9.0 * MINUTE,
+        )],
         _ => vec![],
     };
     json!({ "data": turns, "page": { "nextCursor": null, "hasMore": false }, "live": null })
@@ -1541,6 +1672,11 @@ fn document_head(id: &str, now: f64) -> Value {
         "doc-hub" => "허브 프로필",
         _ => "자료",
     };
+    let (base, posting) = match id {
+        "doc-resume-toss" => (Some("doc-resume"), Some("토스 · 백엔드 엔지니어")),
+        "doc-resume-daangn" => (Some("doc-resume"), Some("당근 · 백엔드 엔지니어")),
+        _ => (None, None),
+    };
     let mut head = json!({
         "id": id,
         "revision": 1,
@@ -1548,7 +1684,9 @@ fn document_head(id: &str, now: f64) -> Value {
         "title": title,
         "kind": "RESUME",
         "applicationId": document_application(id),
-        "updatedAt": iso_string(now - 1.0 * DAY)
+        "updatedAt": iso_string(now - 1.0 * DAY),
+        "baseDocumentId": base,
+        "postingTitle": posting,
     });
     if id == "doc-intro" {
         head["applicationIds"] = json!(["app-carrot", "app-musinsa"]);
@@ -1721,12 +1859,17 @@ mod tests {
     const NOW: f64 = 1_795_000_000_000.0;
 
     fn data(method: &str, path: &str) -> Value {
-        let response = response(method, path, &[], NOW);
+        let response = response(method, path, &[], None, NOW);
         serde_json::from_slice::<Value>(&response.body).expect("mock json")
     }
 
     fn data_with(method: &str, path: &str, query: &[(String, String)]) -> Value {
-        let response = response(method, path, query, NOW);
+        let response = response(method, path, query, None, NOW);
+        serde_json::from_slice::<Value>(&response.body).expect("mock json")
+    }
+
+    fn data_body(method: &str, path: &str, body: &Value) -> Value {
+        let response = response(method, path, &[], Some(body), NOW);
         serde_json::from_slice::<Value>(&response.body).expect("mock json")
     }
 
@@ -1753,6 +1896,25 @@ mod tests {
         assert_eq!(copies[0]["postingTitle"], "토스 · 백엔드 엔지니어");
         assert_eq!(copies[1]["id"], "doc-resume-daangn");
         assert_eq!(copies[1]["postingTitle"], "당근 · 백엔드 엔지니어");
+        let head = data("GET", "documents/doc-resume-toss");
+        assert_eq!(head["data"]["baseDocumentId"], "doc-resume");
+        assert_eq!(head["data"]["postingTitle"], "토스 · 백엔드 엔지니어");
+    }
+
+    #[test]
+    fn the_pending_vault_requests_name_their_bot() {
+        let body = data("GET", "vault/requests");
+        let items = body["data"]["items"].as_array().expect("items");
+        assert!(!items.is_empty());
+        assert!(items.iter().all(|item| item["botId"] == "mock-vault"));
+    }
+
+    #[test]
+    fn only_the_vault_bot_streams_vault_requests() {
+        let request = exact_runner::Request::get("https://api.test/api/v1/bots/mock-stage-change/messages/stream");
+        assert!(frames(&request, NOW).iter().all(|frame| !frame.data.contains("request_secure_input")));
+        let request = exact_runner::Request::get("https://api.test/api/v1/bots/mock-vault/messages/stream");
+        assert!(frames(&request, NOW).iter().any(|frame| frame.data.contains("request_secure_input")));
     }
 
     #[test]
@@ -1926,7 +2088,7 @@ mod tests {
         assert_eq!(items.len(), 2);
         assert_eq!(items[0]["fullName"], "mock-user/push-bot");
         assert_eq!(items[1]["private"], true);
-        let response = response("GET", "integrations/github/repos", &[("connected".into(), "0".into())], NOW);
+        let response = response("GET", "integrations/github/repos", &[("connected".into(), "0".into())], None, NOW);
         assert_eq!(response.status, 409);
         let body: Value = serde_json::from_slice(&response.body).expect("mock json");
         assert_eq!(body["error"]["code"], "GITHUB_NOT_CONNECTED");
@@ -1934,7 +2096,7 @@ mod tests {
 
     #[test]
     fn github_disconnect_is_no_content() {
-        let response = response("DELETE", "integrations/github", &[], NOW);
+        let response = response("DELETE", "integrations/github", &[], None, NOW);
         assert_eq!(response.status, 204);
         assert!(response.body.is_empty());
     }
@@ -1972,7 +2134,7 @@ mod tests {
 
     #[test]
     fn code_attachments_upload_and_show_on_the_session() {
-        let response = response("POST", "code/attachments", &[], NOW);
+        let response = response("POST", "code/attachments", &[], None, NOW);
         assert_eq!(response.status, 201);
         let body: Value = serde_json::from_slice(&response.body).expect("mock json");
         assert_eq!(body["data"]["id"], "mock-att-1");
@@ -1990,6 +2152,7 @@ mod tests {
             "GET",
             "code/sessions/mock-code-1/files",
             &[("query".into(), "__github_not_connected".into())],
+            None,
             NOW,
         );
         assert_eq!(response.status, 409);
@@ -2024,6 +2187,46 @@ mod tests {
     }
 
     #[test]
+    fn a_posted_mock_stream_echoes_the_user_message_first() {
+        let mut request = exact_runner::Request::get("https://api.test/api/v1/bots/mock-site-submit/messages/stream");
+        request.method = "POST".into();
+        request.body = json!({ "text": "지원해 줘" }).to_string().into_bytes();
+        let frames = frames(&request, NOW);
+        let first: Value = serde_json::from_str(&frames[0].data).expect("a json frame");
+        assert_eq!(first["type"], "user_message");
+        assert_eq!(first["text"], "지원해 줘");
+        assert_eq!(first["masked"], false);
+        let second: Value = serde_json::from_str(&frames[1].data).expect("a json frame");
+        assert_eq!(second["type"], "approval");
+    }
+
+    #[test]
+    fn each_site_submit_bot_opens_with_one_card_and_answers_approvals() {
+        let bots = data("GET", "bots");
+        let list = bots["data"].as_array().expect("bots");
+        for id in ["mock-site-4", "mock-site-7", "mock-site-0", "mock-site-no-rows"] {
+            assert!(list.iter().any(|bot| bot["id"] == id), "{id}");
+            let transcript = data("GET", &format!("bots/{id}/transcript"));
+            let turns = transcript["data"].as_array().expect("turns");
+            assert_eq!(turns.len(), 1, "{id}");
+            let events = turns[0]["events"].as_array().expect("events");
+            assert_eq!(events.len(), 1, "{id}");
+            assert_eq!(events[0]["type"], "approval", "{id}");
+            assert_eq!(events[0]["id"], id, "{id}");
+            let summary = events[0]["summary"].as_str().expect("summary");
+            if id == "mock-site-no-rows" {
+                assert_eq!(summary, SITE_SUBMIT_TITLE);
+            } else {
+                assert_eq!(summary, SITE_SUBMIT_SUMMARY);
+            }
+        }
+        let approved = data_body("POST", "bots/mock-site-4/approvals/mock-site-4", &json!({ "optionId": "approve" }));
+        assert_eq!(approved["data"]["status"], "APPROVED");
+        let rejected = data_body("POST", "bots/mock-site-7/approvals/mock-site-7", &json!({ "optionId": "reject" }));
+        assert_eq!(rejected["data"]["status"], "REJECTED");
+    }
+
+    #[test]
     fn tests_never_enable_the_mock() {
         assert!(!enabled());
     }
@@ -2042,7 +2245,7 @@ fn vault_site(domain: &str, name: &str) -> Value {
 }
 
 fn vault_request(kind: &str, request_id: &str, body: Value) -> Value {
-    let mut frame = json!({ "type": kind, "requestId": request_id, "expiresAt": "2099-01-01T00:00:00Z" });
+    let mut frame = json!({ "type": kind, "requestId": request_id, "expiresAt": "2099-01-01T00:00:00Z", "botId": "mock-vault" });
     frame.as_object_mut().expect("an object").extend(body.as_object().expect("an object").clone());
     frame
 }

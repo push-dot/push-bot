@@ -89,7 +89,7 @@ fn run(steps: Steps) -> Started {
     owned(steps)
 }
 
-fn pending_cards(got: &[Fetched]) -> Vec<VaultCard> {
+fn pending_cards(got: &[Fetched], bot: &str) -> Vec<VaultCard> {
     got.first()
         .and_then(|g| g.clone().ok().flatten())
         .map(|data| {
@@ -100,6 +100,7 @@ fn pending_cards(got: &[Fetched]) -> Vec<VaultCard> {
                     items
                         .iter()
                         .filter_map(Json::as_object)
+                        .filter(|v| v.get("botId").and_then(Json::as_str).is_none_or(|id| id == bot))
                         .filter_map(|v| Some(vault_card(v, v.get("type")?.as_str()?)))
                         .filter(|c| !c.request_id.is_empty())
                         .collect()
@@ -120,7 +121,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
         "chatVaultFetchRequest" => {
             let request_id = text(args, 1);
             run(Steps::new(vec![get_pending_requests()], move |_, _, _, got| {
-                Ok(pending_cards(&got)
+                Ok(pending_cards(&got, &bot)
                     .iter()
                     .find(|c| c.request_id == request_id)
                     .map_or_else(
@@ -219,7 +220,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                 .collect();
             run(Steps::new(vec![get_pending_requests()], move |app, _, _, got| {
                 let fetched = got.first().is_some_and(Result::is_ok);
-                let cards = pending_cards(&got);
+                let cards = pending_cards(&got, &bot);
                 let ok = !cards.is_empty();
                 if fetched {
                     let session = app.chat().sessions.of(&bot);

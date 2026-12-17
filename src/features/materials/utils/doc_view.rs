@@ -35,6 +35,7 @@ pub struct DocView {
     pub careers: Vec<ProfileCareer>,
     pub projects: Vec<ProfileProject>,
     pub skills: Vec<String>,
+    pub is_copy: bool,
 }
 
 pub fn job_tenure_line(category: Option<&str>, years: Option<f64>) -> String {
@@ -81,6 +82,7 @@ pub fn document_view(
     id: &str,
     title: &str,
     has_posting: bool,
+    is_copy: bool,
     posting: Option<&PostingLinks>,
     making: bool,
     make_failed: bool,
@@ -107,6 +109,7 @@ pub fn document_view(
         careers: body.careers.clone(),
         projects: body.projects.clone(),
         skills: body.skills.clone(),
+        is_copy,
     }
 }
 

@@ -1,7 +1,7 @@
 use super::links::{host_of, link_label, LinkLabel};
 use crate::features::materials::constants::{
     ALWAYS_OPEN, DELETE_BODY, EMPLOYMENT_LABEL, FACT_ADDED, FACT_ADDRESS, FACT_BOOKMARK, FACT_CAREER, FACT_DEADLINE, FACT_EDITED, FACT_KIND, FACT_LOCATION,
-    FACT_MADE_AT, FACT_USED_IN, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, POSTING_FOR, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
+    FACT_MADE_AT, FACT_POSTING, FACT_USED_IN, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, POSTING_FOR, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
 };
 use crate::shared::api::contract::{
     BotKind, BotRef, LinkKind, Material, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
@@ -82,6 +82,7 @@ pub struct MaterialDetailView {
     pub open_url: String,
     pub open_app_url: String,
     pub facts: Vec<Fact>,
+    pub is_copy: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -218,6 +219,7 @@ fn sub_of(m: &Material, now: &Local) -> String {
         Material::Document { updated_at, posting_title, .. } => {
             let base = format!("{PUSH_PROFILE}{JOINER}{}", day_text(updated_at, now));
             match posting_title.as_deref().filter(|t| !t.is_empty()) {
+                Some(posting) if is_copy(m) => format!("{posting} {POSTING_FOR}"),
                 Some(posting) => format!("{base}{JOINER}{posting} {POSTING_FOR}"),
                 None => base,
             }
@@ -270,8 +272,12 @@ fn base_document_id(m: &Material) -> Option<&str> {
     }
 }
 
+fn is_copy(m: &Material) -> bool {
+    base_document_id(m).is_some()
+}
+
 fn is_base_document(m: &Material) -> bool {
-    matches!(m, Material::Document { .. }) && base_document_id(m).is_none()
+    matches!(m, Material::Document { .. }) && !is_copy(m)
 }
 
 fn grouped(items: &[Material]) -> Vec<(&Material, RowType)> {
@@ -431,6 +437,7 @@ fn joined(parts: &[Option<String>]) -> String {
 
 pub fn detail_facts(d: &MaterialDetail, now: &Local) -> Vec<Fact> {
     let used = || Some(used_by_text(&d.used_by));
+    let copy = is_copy(&d.material);
     match &d.material {
         Material::File {
             page_count,
@@ -449,13 +456,18 @@ pub fn detail_facts(d: &MaterialDetail, now: &Local) -> Vec<Fact> {
             origin,
             created_by,
             updated_at,
+            posting_title,
             ..
-        } => facts_of(vec![
-            (FACT_KIND, Some(PUSH_PROFILE.into())),
-            (FACT_MADE_AT, made_by_fact(*origin, created_by)),
-            (FACT_EDITED, edited(updated_at, now)),
-            (FACT_USED_IN, used()),
-        ]),
+        } => {
+            let posting = if copy { posting_title.clone().unwrap_or_default() } else { String::new() };
+            facts_of(vec![
+                (FACT_KIND, Some(PUSH_PROFILE.into())),
+                (FACT_POSTING, Some(posting)),
+                (FACT_MADE_AT, made_by_fact(*origin, created_by)),
+                (FACT_EDITED, edited(updated_at, now)),
+                (FACT_USED_IN, used()),
+            ])
+        }
         Material::Posting {
             deadline,
             closed,
@@ -510,6 +522,7 @@ pub fn detail_view(d: Option<&MaterialDetail>, kind: MaterialKind, id: &str, now
             open_url: String::new(),
             open_app_url: String::new(),
             facts: vec![],
+            is_copy: false,
         };
     };
     let m = &d.material;
@@ -527,6 +540,7 @@ pub fn detail_view(d: Option<&MaterialDetail>, kind: MaterialKind, id: &str, now
         open_url: if outside { open_url.into() } else { String::new() },
         open_app_url: if outside { open_app_url.into() } else { String::new() },
         facts: detail_facts(d, now),
+        is_copy: is_copy(m),
     }
 }
 

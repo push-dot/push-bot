@@ -24,6 +24,7 @@ pub const GITHUB_ORIGIN: &str = "https://github.com/";
 pub const HTTPS: &str = "https://";
 
 pub const FACT_KIND: &str = "종류";
+pub const FACT_POSTING: &str = "공고";
 pub const FACT_MADE_AT: &str = "만든 곳";
 pub const FACT_EDITED: &str = "수정";
 pub const FACT_USED_IN: &str = "쓰인 대화";

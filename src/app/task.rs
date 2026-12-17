@@ -26,8 +26,8 @@ pub enum Want {
 
 type Fetched = Result<Response, ApiFailure>;
 
-fn mock_reply(method: Method, path: &str, query: &[(String, String)], now: f64) -> Fetched {
-    checked(mock::response(method.as_str(), path, query, now))
+fn mock_reply(method: Method, path: &str, options: &Options, now: f64) -> Fetched {
+    checked(mock::response(method.as_str(), path, &options.query, options.body.as_ref(), now))
 }
 
 enum Slot {
@@ -157,7 +157,7 @@ impl Task {
         match need {
             Need::Api(method, path, options) => {
                 if mock::enabled() {
-                    return self.resume(app, store, now, Got::Api(mock_reply(method, &path, &options.query, now)));
+                    return self.resume(app, store, now, Got::Api(mock_reply(method, &path, &options, now)));
                 }
                 let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
                 let request = exchange.send(&app.auth.base, access_token(store).as_deref());
@@ -174,7 +174,7 @@ impl Task {
             Need::All(calls) if mock::enabled() => {
                 let results: Vec<Result<Response, ApiFailure>> = calls
                     .into_iter()
-                    .map(|(method, path, options)| mock_reply(method, &path, &options.query, now))
+                    .map(|(method, path, options)| mock_reply(method, &path, &options, now))
                     .collect();
                 self.resume(app, store, now, Got::All(results))
             }
@@ -460,8 +460,12 @@ mod tests {
     #[test]
     fn mock_replies_are_checked_like_network_responses() {
         let query = [("query".to_string(), "__github_not_connected".to_string())];
-        let failure = mock_reply(Method::Get, "code/sessions/s1/files", &query, 0.0).unwrap_err();
+        let options = Options {
+            query: query.to_vec(),
+            ..Options::default()
+        };
+        let failure = mock_reply(Method::Get, "code/sessions/s1/files", &options, 0.0).unwrap_err();
         assert_eq!((failure.code.as_str(), failure.status), ("GITHUB_NOT_CONNECTED", 409));
-        assert_eq!(mock_reply(Method::Get, "code/sessions", &[], 0.0).unwrap().status, 200);
+        assert_eq!(mock_reply(Method::Get, "code/sessions", &Options::default(), 0.0).unwrap().status, 200);
     }
 }

@@ -167,13 +167,26 @@ fn posting_copies_sit_under_their_base_with_the_posting_label() {
         [
             (S, "서류", ""),
             (M, "기본 이력서", "Push 프로필 · 7월 15일"),
-            (Copy, "기본 이력서", "Push 프로필 · 7월 16일 · 토스 · 백엔드 엔지니어 공고용"),
-            (Copy, "기본 이력서", "Push 프로필 · 7월 16일 · 당근 · 백엔드 엔지니어 공고용"),
+            (Copy, "기본 이력서", "토스 · 백엔드 엔지니어 공고용"),
+            (Copy, "기본 이력서", "당근 · 백엔드 엔지니어 공고용"),
         ]
     );
     assert_eq!(view.rows[2].key, "document:d2");
     assert_eq!(view.rows[2].id, "d2");
     assert_eq!(view.rows[3].id, "d3");
+}
+
+#[test]
+fn a_copy_sub_line_is_the_posting_alone_with_or_without_a_company() {
+    let with_company = materials_view(
+        &page(vec![vec![doc(), copy("d2", "d1", "토스 · 백엔드 엔지니어")], vec![], vec![]]),
+        ALL,
+        "",
+        &now(),
+    );
+    assert_eq!(with_company.rows[2].sub, "토스 · 백엔드 엔지니어 공고용");
+    let without_company = materials_view(&page(vec![vec![doc(), copy("d2", "d1", "백엔드 엔지니어")], vec![], vec![]]), ALL, "", &now());
+    assert_eq!(without_company.rows[2].sub, "백엔드 엔지니어 공고용");
 }
 
 #[test]
@@ -189,13 +202,7 @@ fn a_copy_without_its_base_is_a_top_level_row_with_the_posting_label() {
     let p = page(vec![vec![copy("d2", "gone", "Backend")], vec![], vec![]]);
     let view = materials_view(&p, ALL, "", &now());
     let rows: Vec<(RowType, &str, &str)> = view.rows.iter().map(|r| (r.row_type, r.title.as_str(), r.sub.as_str())).collect();
-    assert_eq!(
-        rows,
-        [
-            (RowType::Section, "서류", ""),
-            (RowType::Material, "기본 이력서", "Push 프로필 · 7월 16일 · Backend 공고용"),
-        ]
-    );
+    assert_eq!(rows, [(RowType::Section, "서류", ""), (RowType::Material, "기본 이력서", "Backend 공고용"),]);
 }
 
 #[test]
@@ -300,6 +307,40 @@ fn file_facts() {
             fact("종류", "2쪽 · 312KB"),
             fact("만든 곳", "모아페이 Bot"),
             fact("수정", "11월 2일 오후 3:00"),
+            fact("쓰인 대화", "모아페이 Bot"),
+        ]
+    );
+}
+
+#[test]
+fn a_copy_detail_names_its_posting_and_marks_itself_a_copy() {
+    let v = detail_view(
+        Some(&detail(copy("d2", "d1", "토스 · 백엔드 엔지니어"))),
+        MaterialKind::Document,
+        "d2",
+        &now(),
+        "",
+        "",
+    );
+    assert!(v.is_copy);
+    assert_eq!(
+        v.facts,
+        [
+            fact("종류", "Push 프로필"),
+            fact("공고", "토스 · 백엔드 엔지니어"),
+            fact("만든 곳", "직접 올림"),
+            fact("수정", "7월 16일 오후 3:00"),
+            fact("쓰인 대화", "모아페이 Bot"),
+        ]
+    );
+    let base = detail_view(Some(&detail(doc())), MaterialKind::Document, "d1", &now(), "", "");
+    assert!(!base.is_copy);
+    assert_eq!(
+        base.facts,
+        [
+            fact("종류", "Push 프로필"),
+            fact("만든 곳", "직접 올림"),
+            fact("수정", "7월 15일 오후 3:00"),
             fact("쓰인 대화", "모아페이 Bot"),
         ]
     );
