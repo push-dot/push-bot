@@ -989,7 +989,7 @@ struct MockBot {
     fit: Option<f64>,
 }
 
-static BOTS: [MockBot; 5] = [
+static BOTS: [MockBot; 6] = [
     MockBot {
         id: "push",
         name: "Push Bot",
@@ -1039,6 +1039,16 @@ static BOTS: [MockBot; 5] = [
         minutes_ago: 30.0 * 60.0,
         posting: Some(("posting-kakao", "서버 개발자")),
         fit: Some(61.0),
+    },
+    MockBot {
+        id: "mock-file",
+        name: "긴 파일 미리보기",
+        color: Some("blue"),
+        preview: "자기소개서 초안과 이력서 변경을 보냈어요",
+        unread: false,
+        minutes_ago: 5.0,
+        posting: None,
+        fit: None,
     },
 ];
 
@@ -1099,6 +1109,106 @@ fn turn(id: &str, user: &str, answer: &str, at: f64) -> Value {
     })
 }
 
+fn a2ui_event(kind: &str, surface_id: &str, component: Value, seq: u64, at: &str) -> Value {
+    json!({
+        "type": "a2ui",
+        "kind": kind,
+        "surfaceId": surface_id,
+        "messages": [
+            { "version": "v0.9.1", "createSurface": { "surfaceId": surface_id, "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json" } },
+            { "version": "v0.9.1", "updateComponents": { "surfaceId": surface_id, "components": [component] } },
+            { "version": "v0.9.1", "updateDataModel": { "surfaceId": surface_id, "path": "/", "value": {} } }
+        ],
+        "seq": seq,
+        "at": at
+    })
+}
+
+fn long_file_turn(now: f64) -> Value {
+    let at = iso_string(now);
+    let document = json!({
+        "id": "root",
+        "component": "PushDocument",
+        "status": "writing",
+        "title": "자기소개서 초안",
+        "name": "자기소개서.md",
+        "meta": "",
+        "lines": [
+            "안녕하세요. 백엔드 개발자 김푸시예요.",
+            "저는 결제와 정산 시스템을 만들어요.",
+            "처음에는 작은 배치 프로그램부터 맡았어요.",
+            "매일 밤 실패한 거래를 다시 맞췄어요.",
+            "그러다 보니 데이터가 어긋나는 이유를 빨리 찾아요.",
+            "작년에는 정산 배치를 실시간 처리로 바꿨어요.",
+            "하루 200만 건을 처리하면서도 오류를 줄였어요.",
+            "팀에서는 주로 API 설계와 코드 리뷰를 맡아요.",
+            "새로 온 동료가 길을 잃지 않게 문서를 남겨요.",
+            "장애가 나면 로그부터 차분히 읽어요.",
+            "고객 문의를 개발 언어로 옮기는 일도 좋아해요.",
+            "이번에는 검색 API의 응답 속도를 절반으로 줄였어요.",
+            "캐시를 넣기 전에 쿼리부터 다시 살폈어요.",
+            "숫자로 확인한 뒤에야 변경을 배포했어요.",
+            "협업할 때는 짧게 자주 이야기해요.",
+            "모르는 것은 모른다고 말하고 바로 물어봐요.",
+            "퇴근 후에는 동네 러닝을 해요.",
+            "꾸준히 달리는 만큼 꾸준히 코드를 써요.",
+            "귀사의 서비스에서 결제 경험을 넓히고 싶어요.",
+            "특히 대규모 트래픽을 다루는 팀에 끌려요.",
+            "제가 만든 기능이 사용자 하루를 편하게 했으면 해요.",
+            "작은 개선을 오래 쌓는 개발자가 되고 싶어요.",
+            "함께 일하게 된다면 먼저 신뢰를 쌓을게요.",
+            "맡은 일은 끝까지 책임지고 마무리해요.",
+            "궁금한 점은 편하게 물어봐 주세요.",
+            "감사합니다."
+        ]
+    });
+    let diff = json!({
+        "id": "root",
+        "component": "PushDiff",
+        "title": "이력서 변경",
+        "lines": [
+            { "sign": "", "text": "경력" },
+            { "sign": "", "text": "백엔드 개발자 · 3년차" },
+            { "sign": "-", "text": "결제 시스템을 개발하고 유지보수했습니다." },
+            { "sign": "+", "text": "결제·정산 시스템을 개발하고 운영했어요." },
+            { "sign": "-", "text": "배치 작업을 개선했습니다." },
+            { "sign": "+", "text": "정산 배치를 실시간 처리로 바꿨어요." },
+            { "sign": "+", "text": "하루 200만 건을 안정적으로 처리했어요." },
+            { "sign": "", "text": "주요 프로젝트" },
+            { "sign": "", "text": "검색 API 개선" },
+            { "sign": "-", "text": "검색 속도를 개선했습니다." },
+            { "sign": "+", "text": "검색 API 응답 속도를 절반으로 줄였어요." },
+            { "sign": "+", "text": "쿼리를 다시 설계하고 캐시를 적용했어요." },
+            { "sign": "", "text": "협업" },
+            { "sign": "-", "text": "코드 리뷰에 참여했습니다." },
+            { "sign": "+", "text": "API 설계와 코드 리뷰를 맡았어요." },
+            { "sign": "+", "text": "새 동료를 위해 온보딩 문서를 남겼어요." },
+            { "sign": "", "text": "기술" },
+            { "sign": "", "text": "Go, PostgreSQL, Redis" },
+            { "sign": "-", "text": "AWS EC2를 사용했습니다." },
+            { "sign": "+", "text": "AWS ECS로 배포 환경을 옮겼어요." },
+            { "sign": "", "text": "자기소개" },
+            { "sign": "-", "text": "성실하고 책임감 있는 개발자입니다." },
+            { "sign": "+", "text": "작은 개선을 오래 쌓는 개발자예요." },
+            { "sign": "+", "text": "숫자로 확인한 뒤에 배포해요." },
+            { "sign": "", "text": "학력" },
+            { "sign": "", "text": "컴퓨터공학을 전공했어요." }
+        ]
+    });
+    json!({
+        "id": "turn-mock-file-1",
+        "status": "DONE",
+        "createdAt": &at,
+        "user": { "messageId": "turn-mock-file-1-u", "text": "자기소개서랑 이력서 손봐 줘", "attachments": [] },
+        "answer": null,
+        "events": [
+            a2ui_event("paper", "paper1", document, 1, &at),
+            a2ui_event("diff", "diff1", diff, 2, &at)
+        ],
+        "assistant": null
+    })
+}
+
 fn transcript(bot: &str, now: f64) -> Value {
     let turns = match bot {
         "push" => vec![
@@ -1137,6 +1247,7 @@ fn transcript(bot: &str, now: f64) -> Value {
             now - 3.0 * HOUR,
         )],
         "kakao" => vec![],
+        "mock-file" => vec![long_file_turn(now - 5.0 * MINUTE)],
         _ => vec![],
     };
     json!({ "data": turns, "page": { "nextCursor": null, "hasMore": false }, "live": null })
@@ -1440,6 +1551,42 @@ mod tests {
         assert!(data("GET", "bots/toss/transcript")["data"].as_array().is_some_and(|turns| !turns.is_empty()));
         assert_eq!(data("GET", "me/offers")["data"].as_array().map(Vec::len), Some(3));
         assert_eq!(data("GET", "materials")["data"]["sections"].as_array().map(Vec::len), Some(3));
+    }
+
+    #[test]
+    fn the_long_file_bot_lists_a_document_and_a_diff_card() {
+        let bots = data("GET", "bots");
+        let list = bots["data"].as_array().expect("bots");
+        let bot = list.iter().find(|bot| bot["id"] == "mock-file").expect("mock-file bot");
+        assert_eq!(bot["displayName"], "긴 파일 미리보기");
+
+        let transcript = data("GET", "bots/mock-file/transcript");
+        let turns = transcript["data"].as_array().expect("turns");
+        assert_eq!(turns.len(), 1);
+        let events = turns[0]["events"].as_array().expect("events");
+        assert_eq!(events.len(), 2);
+
+        let document = &events[0];
+        assert_eq!(document["kind"], "paper");
+        let card = &document["messages"][1]["updateComponents"]["components"][0];
+        assert_eq!(card["component"], "PushDocument");
+        assert_eq!(card["title"], "자기소개서 초안");
+        assert_eq!(card["lines"].as_array().map(Vec::len), Some(26));
+        assert!(card["lines"]
+            .as_array()
+            .is_some_and(|lines| lines.iter().all(|line| line.as_str().is_some_and(|text| !text.is_empty()))));
+
+        let diff = &events[1];
+        assert_eq!(diff["kind"], "diff");
+        let card = &diff["messages"][1]["updateComponents"]["components"][0];
+        assert_eq!(card["component"], "PushDiff");
+        assert_eq!(card["title"], "이력서 변경");
+        let lines = card["lines"].as_array().expect("diff lines");
+        assert_eq!(lines.len(), 26);
+        for sign in ["", "+", "-"] {
+            assert!(lines.iter().any(|line| line["sign"] == sign), "missing sign {sign:?}");
+        }
+        assert!(lines.iter().all(|line| line["text"].as_str().is_some_and(|text| !text.is_empty())));
     }
 
     #[test]
