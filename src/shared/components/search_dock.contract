@@ -1,0 +1,63 @@
+use SearchField from "./search_field.contract"
+
+shape DockMedia
+  prefersReducedMotion: bool
+
+keyframes searchCloseIn
+  from opacity=0
+  to opacity=1
+
+style searchDock
+  position="absolute"
+  left=16
+  right=16
+  z-index=5
+  align-items="center"
+
+fn searchDockBottom(keyboard: number): string = keyboard > 0 ? "10px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)"
+
+shape DockViewport
+  keyboardHeight: number
+
+component SearchRow
+  props
+    value: string
+    input: action
+    focus: action
+    open: bool
+    placeholder: string
+    label: string
+    testId: string
+    clear: action
+    cancel: action
+    lostFocus: action
+  resource media = exactViewport() as shape DockMedia else empty()
+  action dismiss
+    blur(testId)
+    cancel()
+  action keepFocus
+    preventDefault()
+  view
+    row width="100%" min-width=0 align-items="center" gap=12 testId=`${testId}-bar`
+      SearchField(value=value, input=input, focus=focus, lostFocus=lostFocus, autofocus=false, alwaysClear=false, placeholder=placeholder, label=label, testId=testId, clear=clear)
+      if open
+        button appearance="none" press=dismiss pointerdown=keepFocus aria-label="검색 닫기" testId=`${testId}-close` flex-shrink=0 min-width=0 width=44 height=44 box-sizing="border-box" padding=0 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" border-radius=22 animation=(media.prefersReducedMotion ? "none" : "searchCloseIn 120ms ease-out both")
+          image "symbol:close" font-size=16 font-weight=600
+
+component SearchDock
+  props
+    value: string
+    input: action
+    focus: action
+    open: bool
+    placeholder: string
+    label: string
+    testId: string
+    clear: action
+    cancel: action
+    lostFocus: action
+  resource media = exactViewport() as shape DockViewport else empty()
+  view
+    // exact-accept lower-list-beside-fixed
+    row class=searchDock bottom=searchDockBottom(media.keyboardHeight) gap=8
+      SearchRow(value=value, input=input, focus=focus, lostFocus=lostFocus, open=open, placeholder=placeholder, label=label, testId=testId, clear=clear, cancel=cancel)

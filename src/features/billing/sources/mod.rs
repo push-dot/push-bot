@@ -5,16 +5,16 @@ use exact_runner::{DataError, Store, Value};
 pub use settle::{Purchases, Settle, Settled};
 
 use super::api::{billing, get_billing};
-use super::constants::BILLING_FAILED;
-use super::utils::{deferred_notice, payments_open, plan_view, Footer};
+use super::constants::{BILLING_FAILED, BILLING_RESTORED, PRODUCT_PRO, PRODUCT_TOPUP, PRODUCT_ULTRA};
+use super::utils::{credits_view, deferred_notice, payments_open, plan_view, CreditsView, Footer, StorePrice};
 use crate::app::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
 use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
-use crate::features::me::get_profile;
-use crate::features::me::{month_day_text, percent_text, refill_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
+use crate::features::my::get_profile;
+use crate::features::my::{month_day_text, percent_text, refill_text, topup_text, usage_amount_text, usage_by_bot, usage_percent, usage_plan_text, user_id};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::native::purchases;
@@ -32,6 +32,18 @@ fn text(args: &[Value], at: usize) -> String {
 
 fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
+}
+
+fn store_prices(args: &[Value]) -> Vec<StorePrice> {
+    [PRODUCT_ULTRA, PRODUCT_PRO, PRODUCT_TOPUP]
+        .iter()
+        .enumerate()
+        .map(|(at, item_id)| StorePrice {
+            item_id: item_id.to_string(),
+            display_price: text(args, at),
+            title: if *item_id == PRODUCT_TOPUP { text(args, 3) } else { String::new() },
+        })
+        .collect()
 }
 
 fn ok() -> Value {
@@ -54,41 +66,55 @@ fn now_value(value: Value) -> Option<Result<Start, DataError>> {
     Some(Ok(Start::Now(value)))
 }
 
-fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
+fn credits_shape(c: CreditsView) -> shapes::MyCredits {
+    shapes::MyCredits {
+        price_text: c.price_text,
+        price_unavailable: c.price_unavailable,
+        buyable: c.buyable,
+        terms: c.terms,
+    }
+}
+
+fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure> {
     let b = billing(&got?.unwrap_or_default());
     let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
-    let plan = b.billing.plan.map_or("FREE", |p| p.as_str());
-    Ok(shapes::MeBilling {
+    let plan = b.billing.plan.map_or("", |p| p.as_str());
+    Ok(shapes::MyBilling {
         plan: plan.into(),
         has_usage: percent >= 0.0,
         percent: percent.max(0.0),
         percent_text: percent_text(percent.max(0.0)),
+        amount_text: usage_amount_text(b.billing.spent_micro_credits, b.billing.monthly_micro_credits),
         plan_line: usage_plan_text(plan),
         refill: refill_text(&month_day_text(b.billing.credits_refill_at.as_deref(), app.time_zone(store))),
+        topup_text: topup_text(b.billing.topup_micro_credits),
         open: payments_open(&b.billing),
         bots: usage_by_bot(&b.billing)
             .into_iter()
-            .map(|u| shapes::MeBotUsage {
+            .map(|u| shapes::MyBotUsage {
                 name: u.name,
+                used: u.used,
                 percent: percent_text(u.percent),
             })
             .collect(),
+        credits: credits_shape(credits_view(prices)),
     }
     .to_value())
 }
 
-fn plans_value(got: Fetched) -> Result<Value, ApiFailure> {
-    let view = plan_view(&billing(&got?.unwrap_or_default()));
-    Ok(shapes::MePlans {
+fn plans_value(got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure> {
+    let view = plan_view(&billing(&got?.unwrap_or_default()), prices);
+    Ok(shapes::MyPlans {
         header: view.header,
         plan: view.plan.as_str().into(),
         open: view.open,
         cards: view
             .cards
             .into_iter()
-            .map(|c| shapes::MePlanCard {
+            .map(|c| shapes::MyPlanCard {
                 key: c.key.as_str().into(),
-                price: c.price,
+                price_text: c.price_text,
+                price_unavailable: c.price_unavailable,
                 badge: c.badge,
                 current: c.current,
                 buyable: c.buyable,
@@ -105,6 +131,8 @@ fn plans_value(got: Fetched) -> Result<Value, ApiFailure> {
         notice_title: view.notice_title,
         notice_body: view.notice_body,
         manage_url: view.manage_url,
+        subscription_terms: view.subscription_terms,
+        credits: credits_shape(view.credits),
     }
     .to_value())
 }
@@ -154,6 +182,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     match source {
         "meBilling" | "mePlans" => {
             let plans = source == "mePlans";
+            let prices = store_prices(args);
             flow(Then::new(
                 SettleThen {
                     settle: Settle::new(false),
@@ -161,9 +190,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 },
                 Steps::new(vec![get_billing()], move |app, store, _, mut got| {
                     if plans {
-                        plans_value(got.remove(0))
+                        plans_value(got.remove(0), &prices)
                     } else {
-                        billing_value(app, store, got.remove(0))
+                        billing_value(app, store, got.remove(0), &prices)
                     }
                 }),
             ))
@@ -173,7 +202,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             asked: false,
         }),
         "meAccount" => flow(Steps::new(vec![get_profile()], |_, _, _, got| {
-            Ok(shapes::MeAccount {
+            Ok(shapes::MyAccount {
                 id: got[0].clone().ok().flatten().map(|p| user_id(&p)).unwrap_or_default(),
             }
             .to_value())
@@ -195,16 +224,25 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "meSettle" => {
             let (item, plan) = (text(args, 1), text(args, 2));
+            let restore = flag(args, 0);
             flow(SettleThen {
-                settle: Settle::new(flag(args, 0)),
+                settle: Settle::new(restore),
                 finish: Box::new(move |_, result| {
                     let value = match result {
-                        Ok(s) => shapes::MeSettle {
+                        Ok(s) => shapes::MySettle {
                             ok: s.ok,
-                            notice: if s.ok { deferred_notice(&item, &plan).into() } else { String::new() },
+                            notice: if s.ok {
+                                if restore {
+                                    BILLING_RESTORED.into()
+                                } else {
+                                    deferred_notice(&item, &plan).into()
+                                }
+                            } else {
+                                String::new()
+                            },
                             error: s.error,
                         },
-                        Err(_) => shapes::MeSettle {
+                        Err(_) => shapes::MySettle {
                             ok: false,
                             error: BILLING_FAILED.into(),
                             notice: String::new(),

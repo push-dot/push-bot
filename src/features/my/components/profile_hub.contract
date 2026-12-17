@@ -1,0 +1,71 @@
+use b1, c1, radiusCard from "../../../theme/tokens.contract"
+use MyPage, MyGroup, MyRow, MySwitch from "./parts.contract"
+use ProfileCard from "./profile_card.contract"
+use Chevron from "../../../shared/components/chevron.contract"
+use Reply, MySettings from "./shapes.contract"
+
+shape MyProfileCard
+  id: string
+  name: string
+  initial: string
+  role: string
+  detail: string
+  kind: string
+
+shape MyProfileList
+  items: MyProfileCard[]
+
+component MyProfileHub
+  props
+    active: bool
+  state writeError = ""
+  resource settings = meSettings() as shape MySettings else empty()
+  resource profiles = meProfiles() as shape MyProfileList else empty()
+  mutation changed as shape Reply queue refreshes settings then afterChanged
+  task showRefresh when active key=active
+    after(1, reload)
+  action reload
+    refresh settings
+    refresh profiles
+  action afterChanged
+    match changed
+      case some(r)
+        if not r.ok
+          writeError = r.error
+      case none
+        writeError = writeError
+  action togglePublic(on: bool)
+    send changed = meSetNotify("profilePublic", on)
+  view
+    MyPage(toast="", dismiss=reload)
+      if failed(settings)
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-hub-failed"
+          button press=reload testId="profile-hub-retry"
+            text "다시 시도"
+      else if not current(settings)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-hub-loading"
+          progress aria-label="프로필을 불러오는 중이에요"
+      else
+        if failed(profiles)
+          column align-items="center" gap=8 margin="0 20px" padding=16 background-color="push.bg2" class=radiusCard display="flex" flex-direction="column" testId="profile-list-failed"
+            text "프로필을 불러오지 못했어요" color="push.t2" class=b1
+            button press=reload testId="profile-list-retry"
+              text "다시 시도"
+        else if not current(profiles)
+          column align-items="center" justify-content="center" margin="0 20px" min-height=88 background-color="push.bg2" class=radiusCard display="flex" testId="profile-list-loading"
+            progress aria-label="프로필을 불러오는 중이에요"
+        else if profiles.items.length == 0
+          link href=path("profileSection", "view") display="flex" align-items="center" margin="0 20px" padding=16 min-height=76 background-color="push.bg2" class=radiusCard testId="profile-list-empty" aria-label="아직 프로필이 없어요"
+            text "아직 프로필이 없어요" flex=1 class=b1 color="push.t3"
+            Chevron(size=16, color="push.t3")
+        else
+          column display="flex" flex-direction="column" gap=12 testId="profile-cards"
+            for card in profiles.items key=card.id
+              ProfileCard(name=card.name, initial=card.initial, role=card.role, detail=card.detail, href=(card.kind == "base" ? path("profileSection", "view") : path("docView", "document", card.id)), testId=(card.kind == "base" ? "my-profile" : `profile-card-${card.id}`), nameId=(card.kind == "base" ? "profile-list-name" : `profile-card-${card.id}-name`), roleId=(card.kind == "base" ? "profile-list-sub" : `profile-card-${card.id}-role`))
+        column margin-top=14 display="flex" flex-direction="column"
+          MyGroup()
+            MySwitch(label="프로필 공개", sub="", learn="", href="", on=settings.profilePublic, first=true, testId="my-profile-public", toggle=togglePublic)
+            MyRow(label="지원 내역", value="", href=path("applications"), first=false, bold=false, testId="my-applications")
+        if writeError != ""
+          text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-write-error"

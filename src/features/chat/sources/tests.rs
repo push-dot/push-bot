@@ -113,7 +113,7 @@ fn a_sheet_with_a_document_reads_the_uploaded_files_as_fo_mobile_does() {
     let v: shapes::QuickView = ask(&mut w, "chatQuick", &[s("b1"), s("boost")]);
     assert_eq!(
         v.docs.iter().map(|d| (d.id.as_str(), d.name.as_str())).collect::<Vec<_>>(),
-        [("hub-profile", "허브 프로필"), ("d1", "이력서")]
+        [("hub-profile", "기본 프로필"), ("d1", "이력서")]
     );
     assert_eq!(*calls.borrow(), ["GET /me/bookmarks?limit=50", "GET /sources?kind=UPLOAD&limit=100"]);
 }
@@ -357,6 +357,21 @@ fn chips_and_posting_links_answer_without_a_request() {
     let copied: shapes::CopiedLink = ask(&mut w, "chatCopiedLink", &[s("b1")]);
     assert_eq!((copied.url.as_str(), copied.label.as_str()), ("", ""));
     assert!(calls.borrow().is_empty());
+}
+
+#[test]
+fn a_link_chip_can_store_pasted_text_without_a_native_read() {
+    let (mut w, calls) = world(|_, _| down());
+    let asked = Rc::new(RefCell::new(0));
+    let count = asked.clone();
+    w.native = Box::new(move |_| {
+        *count.borrow_mut() += 1;
+        Some(reply(200, json!("should not run")))
+    });
+    ask::<shapes::DoneShapes>(&mut w, "chatReadClipboard", &[s("b1"), s("link"), s("  https://toss.im/jobs/1  ")]);
+    let copied: shapes::CopiedLink = ask(&mut w, "chatCopiedLink", &[s("b1")]);
+    assert_eq!((copied.url.as_str(), copied.label.as_str()), ("https://toss.im/jobs/1", "toss.im/jobs/1"));
+    assert_eq!((*asked.borrow(), calls.borrow().len()), (0, 0));
 }
 
 #[test]

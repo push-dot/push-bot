@@ -1,0 +1,21 @@
+use h1, h3 from "../../theme/tokens.contract"
+
+component CodeHeader
+  props
+    open: action
+  view
+    header display="flex" align-items="center" gap=8
+      text "Code" role="status" class=h1 color="push.t1" font-size="1.0625rem" font-weight=600 testId="title-code"
+      text "" role="heading" aria-level=2 flex=1 testId="title-code-heading"
+      button buttonStyle="glass" press=open(path("codePlugins")) aria-label="연결" font-size="min(0.9375rem, 15px)" font-weight=700 testId="connect-code"
+        text "연결"
+
+component CodeSessionHeader
+  props
+    title: string
+    back: action
+  view
+    header display="flex" align-items="center" gap=8
+      button id="close" buttonStyle="glass" press=back aria-label="뒤로" testId="code-session-back" width=44 height=44 display="flex" align-items="center" justify-content="center"
+        image "symbol:back" font-size=17
+      text title role="heading" aria-level=2 class=h3 color="push.t1" flex=1 testId="title-code-session"

@@ -4,6 +4,16 @@ use crate::shared::api::contract::{
 };
 use crate::shared::utils::time::{Local, Zone};
 
+#[test]
+fn only_a_pending_evidence_needs_review() {
+    assert_eq!(status_label("PENDING"), "확인 필요");
+    assert!(needs_review("PENDING"));
+    for status in ["USER_PROVIDED", "VERIFIED", "REJECTED"] {
+        assert_eq!(status_label(status), "");
+        assert!(!needs_review(status));
+    }
+}
+
 const KST: Zone = Zone::new(540);
 
 fn now() -> Local {
@@ -44,6 +54,21 @@ fn doc() -> Material {
         origin: Origin::Upload,
         created_by: None,
         updated_at: iso(7, 15),
+        base_document_id: None,
+        posting_title: None,
+    }
+}
+
+fn copy(id: &str, base: &str, posting_title: &str) -> Material {
+    Material::Document {
+        id: id.into(),
+        title: "기본 이력서".into(),
+        doc_kind: "RESUME".into(),
+        origin: Origin::Upload,
+        created_by: None,
+        updated_at: iso(7, 16),
+        base_document_id: Some(base.into()),
+        posting_title: Some(posting_title.into()),
     }
 }
 
@@ -125,6 +150,72 @@ fn rows_are_section_headers_followed_by_their_materials_with_fo_mobile_copy() {
     );
     assert_eq!(view.rows[1].key, "file:f1");
     assert_eq!(view.rows[0].key, "doc");
+}
+
+#[test]
+fn posting_copies_sit_under_their_base_with_the_posting_label() {
+    let p = page(vec![
+        vec![doc(), copy("d2", "d1", "토스 · 백엔드 엔지니어"), copy("d3", "d1", "당근 · 백엔드 엔지니어")],
+        vec![],
+        vec![],
+    ]);
+    let view = materials_view(&p, ALL, "", &now());
+    let rows: Vec<(RowType, &str, &str)> = view.rows.iter().map(|r| (r.row_type, r.title.as_str(), r.sub.as_str())).collect();
+    use RowType::{Copy, Material as M, Section as S};
+    assert_eq!(
+        rows,
+        [
+            (S, "서류", ""),
+            (M, "기본 이력서", "Push 프로필 · 7월 15일"),
+            (Copy, "기본 이력서", "토스 · 백엔드 엔지니어 공고용"),
+            (Copy, "기본 이력서", "당근 · 백엔드 엔지니어 공고용"),
+        ]
+    );
+    assert_eq!(view.rows[2].key, "document:d2");
+    assert_eq!(view.rows[2].id, "d2");
+    assert_eq!(view.rows[3].id, "d3");
+}
+
+#[test]
+fn a_copy_sub_line_is_the_posting_alone_with_or_without_a_company() {
+    let with_company = materials_view(
+        &page(vec![vec![doc(), copy("d2", "d1", "토스 · 백엔드 엔지니어")], vec![], vec![]]),
+        ALL,
+        "",
+        &now(),
+    );
+    assert_eq!(with_company.rows[2].sub, "토스 · 백엔드 엔지니어 공고용");
+    let without_company = materials_view(&page(vec![vec![doc(), copy("d2", "d1", "백엔드 엔지니어")], vec![], vec![]]), ALL, "", &now());
+    assert_eq!(without_company.rows[2].sub, "백엔드 엔지니어 공고용");
+}
+
+#[test]
+fn copies_follow_their_base_even_when_the_server_lists_them_first() {
+    let p = page(vec![vec![copy("d2", "d1", "Backend"), doc()], vec![], vec![]]);
+    let view = materials_view(&p, ALL, "", &now());
+    let ids: Vec<&str> = view.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["", "d1", "d2"]);
+}
+
+#[test]
+fn a_copy_without_its_base_is_a_top_level_row_with_the_posting_label() {
+    let p = page(vec![vec![copy("d2", "gone", "Backend")], vec![], vec![]]);
+    let view = materials_view(&p, ALL, "", &now());
+    let rows: Vec<(RowType, &str, &str)> = view.rows.iter().map(|r| (r.row_type, r.title.as_str(), r.sub.as_str())).collect();
+    assert_eq!(rows, [(RowType::Section, "서류", ""), (RowType::Material, "기본 이력서", "Backend 공고용"),]);
+}
+
+#[test]
+fn a_document_without_copies_keeps_one_row_and_a_copy_without_a_posting_title_has_no_label() {
+    let view = materials_view(&page(vec![vec![doc()], vec![], vec![]]), ALL, "", &now());
+    assert_eq!(view.rows.len(), 2);
+    assert_eq!(
+        (view.rows[1].row_type, view.rows[1].title.as_str(), view.rows[1].sub.as_str()),
+        (RowType::Material, "기본 이력서", "Push 프로필 · 7월 15일")
+    );
+    let p = page(vec![vec![doc(), copy("d2", "d1", "")], vec![], vec![]]);
+    let view = materials_view(&p, ALL, "", &now());
+    assert_eq!(view.rows[2].sub, "Push 프로필 · 7월 16일");
 }
 
 #[test]
@@ -216,6 +307,40 @@ fn file_facts() {
             fact("종류", "2쪽 · 312KB"),
             fact("만든 곳", "모아페이 Bot"),
             fact("수정", "11월 2일 오후 3:00"),
+            fact("쓰인 대화", "모아페이 Bot"),
+        ]
+    );
+}
+
+#[test]
+fn a_copy_detail_names_its_posting_and_marks_itself_a_copy() {
+    let v = detail_view(
+        Some(&detail(copy("d2", "d1", "토스 · 백엔드 엔지니어"))),
+        MaterialKind::Document,
+        "d2",
+        &now(),
+        "",
+        "",
+    );
+    assert!(v.is_copy);
+    assert_eq!(
+        v.facts,
+        [
+            fact("종류", "Push 프로필"),
+            fact("공고", "토스 · 백엔드 엔지니어"),
+            fact("만든 곳", "직접 올림"),
+            fact("수정", "7월 16일 오후 3:00"),
+            fact("쓰인 대화", "모아페이 Bot"),
+        ]
+    );
+    let base = detail_view(Some(&detail(doc())), MaterialKind::Document, "d1", &now(), "", "");
+    assert!(!base.is_copy);
+    assert_eq!(
+        base.facts,
+        [
+            fact("종류", "Push 프로필"),
+            fact("만든 곳", "직접 올림"),
+            fact("수정", "7월 15일 오후 3:00"),
             fact("쓰인 대화", "모아페이 Bot"),
         ]
     );

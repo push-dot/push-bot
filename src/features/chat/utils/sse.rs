@@ -1,9 +1,31 @@
 use serde_json::{Map, Value as Json};
 
 use crate::features::chat::constants::STREAM_PARSE;
-use crate::features::chat::types::{date_ms, Attachment, Awaiting, Frame, ServerError, StatusPhase, StreamEvent, ToolFrame, ToolState};
+use crate::features::chat::types::{
+    date_ms, vault_id, Attachment, Awaiting, EvidenceDraftCard, Frame, ServerError, StatusPhase, StreamEvent, ToolActionArgs, ToolActionCard, ToolActionField,
+    ToolActionOption, ToolActionRow, ToolFieldKind, ToolFrame, ToolState, VaultCard,
+};
+use crate::features::vault::{FLOW_SECRET_USE, FLOW_SECURE_INPUT};
 
-const EVENT_TYPES: [&str; 10] = ["token", "status", "tool", "a2ui", "think", "file", "notice", "cancelled", "done", "error"];
+const EVENT_TYPES: [&str; 17] = [
+    "token",
+    "status",
+    "tool",
+    "approval",
+    "choice",
+    "a2ui",
+    "think",
+    "file",
+    "codeSession",
+    "notice",
+    "user_message",
+    "request_secure_input",
+    "request_secret_use",
+    "secret_in_chat",
+    "cancelled",
+    "done",
+    "error",
+];
 
 enum Field {
     Text,
@@ -29,10 +51,36 @@ fn fields(kind: &str) -> &'static [(&'static str, Field)] {
             ("state", Field::OneOf(&["run", "ok", "err", "wait"])),
             ("summary", Field::Text),
         ],
+        "approval" => &[("id", Field::Text), ("kind", Field::Text)],
+        "choice" => &[
+            ("id", Field::Text),
+            ("kind", Field::Text),
+            ("title", Field::Text),
+            ("options", Field::Array),
+            ("evidenceId", Field::Text),
+            ("summary", Field::Text),
+        ],
         "a2ui" => &[("kind", Field::Text), ("surfaceId", Field::Text), ("messages", Field::Array)],
         "think" => &[("seconds", Field::Number)],
         "file" => &[("name", Field::Text), ("fileId", Field::Text), ("downloadUrl", Field::Text)],
+        "codeSession" => &[
+            ("sessionId", Field::Text),
+            ("title", Field::Text),
+            ("status", Field::OneOf(&["creating", "ready", "active", "failed", "archived"])),
+            ("createdAt", Field::Date),
+        ],
         "notice" => &[("text", Field::Text)],
+        "request_secure_input" => &[
+            ("requestId", Field::Text),
+            ("kind", Field::OneOf(&["login", "otp", "secret"])),
+            ("label", Field::Text),
+            ("status", Field::OneOf(&["pending", "done", "canceled", "expired"])),
+        ],
+        "request_secret_use" => &[
+            ("requestId", Field::Text),
+            ("status", Field::OneOf(&["pending", "approved", "denied", "expired"])),
+        ],
+        "secret_in_chat" => &[("messageId", Field::Text)],
         "error" => &[("error", Field::Object)],
         _ => &[],
     }
@@ -58,8 +106,21 @@ fn is_valid(value: &Map<String, Json>, kind: &str) -> bool {
     if !has_fields(value, fields(kind)) {
         return false;
     }
+    if kind == "codeSession" {
+        let repo_ok = match value.get("repo") {
+            None | Some(Json::Null) => true,
+            Some(Json::Object(map)) => ["owner", "name", "ref"].iter().all(|k| map.get(*k).is_some_and(Json::is_string)),
+            Some(_) => false,
+        };
+        if !repo_ok {
+            return false;
+        }
+    }
     if kind == "error" {
         return value["error"].get("code").is_some_and(Json::is_string);
+    }
+    if kind == "user_message" {
+        return ["id", "text"].iter().all(|k| value.get(*k).is_some_and(Json::is_string)) && value.get("masked").is_some_and(Json::is_boolean);
     }
     if !has_fields(value, &STAMP) {
         return false;
@@ -135,6 +196,81 @@ fn status_phase(v: &Map<String, Json>) -> StatusPhase {
     }
 }
 
+fn tool_field(value: &Json) -> Option<ToolActionField> {
+    let field = value.as_object()?;
+    Some(ToolActionField {
+        label: field.get("label")?.as_str()?.to_string(),
+        value: field.get("value")?.as_str()?.to_string(),
+        kind: ToolFieldKind::of(field.get("kind")?.as_str()?)?,
+    })
+}
+
+fn tool_option(value: &Json) -> Option<ToolActionOption> {
+    let option = value.as_object()?;
+    Some(ToolActionOption {
+        id: option.get("id")?.as_str()?.to_string(),
+        label: option.get("label")?.as_str()?.to_string(),
+    })
+}
+
+fn tool_row(value: &Json) -> Option<ToolActionRow> {
+    let row = value.as_object()?;
+    Some(ToolActionRow {
+        label: row.get("label")?.as_str()?.to_string(),
+        value: row.get("value")?.as_str()?.to_string(),
+    })
+}
+
+fn tool_action(v: &Map<String, Json>) -> Option<ToolActionCard> {
+    if v.get("kind").and_then(Json::as_str) != Some("TOOL_ACTION") {
+        return None;
+    }
+    let id = v.get("id").and_then(Json::as_str).filter(|id| !id.is_empty())?;
+    let args = v.get("args")?.as_object()?;
+    let fields = match args.get("fields") {
+        None => Vec::new(),
+        Some(Json::Array(list)) => list.iter().map(tool_field).collect::<Option<Vec<_>>>()?,
+        Some(_) => return None,
+    };
+    let options = v.get("options")?.as_array()?.iter().map(tool_option).collect::<Option<Vec<_>>>()?;
+    let rows = match v.get("rows") {
+        None | Some(Json::Null) => None,
+        Some(Json::Array(list)) => Some(list.iter().map(tool_row).collect::<Option<Vec<_>>>()?),
+        Some(_) => return None,
+    };
+    Some(ToolActionCard {
+        id: id.into(),
+        title: text(v, "title"),
+        summary: text(v, "summary"),
+        tool: text(v, "toolName"),
+        args: ToolActionArgs {
+            i: args.get("i").and_then(Json::as_i64).unwrap_or_default(),
+            label: text(args, "label"),
+            url: text(args, "url"),
+            fields,
+        },
+        options,
+        rows,
+        foot: opt_text(v, "foot").unwrap_or_default(),
+    })
+}
+
+fn evidence_draft(v: &Map<String, Json>) -> Option<EvidenceDraftCard> {
+    if v.get("kind").and_then(Json::as_str) != Some("EVIDENCE_DRAFT") {
+        return None;
+    }
+    let id = v.get("id").and_then(Json::as_str).filter(|id| !id.is_empty())?;
+    let evidence_id = v.get("evidenceId").and_then(Json::as_str).filter(|id| !id.is_empty())?;
+    let options = v.get("options")?.as_array()?.iter().map(tool_option).collect::<Option<Vec<_>>>()?;
+    Some(EvidenceDraftCard {
+        id: id.into(),
+        title: text(v, "title"),
+        summary: text(v, "summary"),
+        evidence_id: evidence_id.into(),
+        options,
+    })
+}
+
 fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
     Some(match kind {
         "token" => Frame::Token { text: text(v, "text") },
@@ -153,6 +289,8 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
             warning: opt_text(v, "warning"),
             result: v.get("result").and_then(Json::as_object).cloned(),
         }),
+        "approval" => Frame::ToolAction(tool_action(v)?),
+        "choice" => Frame::EvidenceDraft(evidence_draft(v)?),
         "a2ui" => Frame::A2ui {
             kind: text(v, "kind"),
             surface_id: text(v, "surfaceId"),
@@ -169,7 +307,28 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
             document_id: opt_text(v, "documentId"),
             download_url: text(v, "downloadUrl"),
         },
+        "codeSession" => {
+            let repo = v.get("repo").and_then(Json::as_object);
+            Frame::CodeSession {
+                session_id: text(v, "sessionId"),
+                title: text(v, "title"),
+                status: text(v, "status"),
+                repo_owner: repo.and_then(|m| m.get("owner")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                repo_name: repo.and_then(|m| m.get("name")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                repo_ref: repo.and_then(|m| m.get("ref")).and_then(Json::as_str).unwrap_or_default().to_string(),
+                created_at: text(v, "createdAt"),
+            }
+        }
         "notice" => Frame::Notice { text: text(v, "text") },
+        "user_message" => Frame::UserMessage {
+            id: text(v, "id"),
+            text: text(v, "text"),
+            masked: v.get("masked") == Some(&Json::Bool(true)),
+        },
+        "request_secure_input" | "request_secret_use" => Frame::Vault(vault_card(v, kind)),
+        "secret_in_chat" => Frame::SecretInChat {
+            message_id: text(v, "messageId"),
+        },
         "cancelled" => Frame::Cancelled {
             resumable: v.get("resumable") == Some(&Json::Bool(true)),
         },
@@ -183,6 +342,29 @@ fn frame_of(v: &Map<String, Json>, kind: &str) -> Option<Frame> {
         },
         _ => return None,
     })
+}
+
+pub fn vault_card(v: &Map<String, Json>, kind: &str) -> VaultCard {
+    let site = v.get("site").and_then(Json::as_object);
+    let site_text = |key: &str| site.map(|s| text(s, key)).unwrap_or_default();
+    let flow = match kind {
+        "request_secret_use" => FLOW_SECRET_USE,
+        _ => FLOW_SECURE_INPUT,
+    };
+    let request_id = text(v, "requestId");
+    VaultCard {
+        id: vault_id(&request_id),
+        request_id,
+        flow: flow.into(),
+        kind: text(v, "kind"),
+        label: text(v, "label"),
+        site_name: site_text("name"),
+        site_domain: site_text("domain"),
+        mode: text(v, "mode"),
+        identity: v.get("identity") == Some(&Json::Bool(true)),
+        status: text(v, "status"),
+        secret_ref: text(v, "secretRef"),
+    }
 }
 
 pub fn event_of(value: &Json) -> Option<StreamEvent> {
@@ -304,6 +486,25 @@ mod tests {
                 },
             ),
             (
+                json!({
+                    "type": "codeSession",
+                    "sessionId": "cs1",
+                    "title": "버그 수정",
+                    "status": "ready",
+                    "repo": { "owner": "acme", "name": "api", "ref": "main" },
+                    "createdAt": "2026-11-25T21:26:38Z"
+                }),
+                Frame::CodeSession {
+                    session_id: "cs1".into(),
+                    title: "버그 수정".into(),
+                    status: "ready".into(),
+                    repo_owner: "acme".into(),
+                    repo_name: "api".into(),
+                    repo_ref: "main".into(),
+                    created_at: "2026-11-25T21:26:38Z".into(),
+                },
+            ),
+            (
                 json!({ "type": "notice", "text": "사이트를 읽지 못했어요" }),
                 Frame::Notice {
                     text: "사이트를 읽지 못했어요".into(),
@@ -323,6 +524,218 @@ mod tests {
             let seq = i as f64 + 1.0;
             assert_eq!(parse(&with_stamp(seq, body)), Some(stamped(seq, frame)));
         }
+    }
+
+    #[test]
+    fn a_tool_action_approval_reads_the_top_level_id_args_options_and_rows() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "5b0e6c1e-9a1f-5d1c-8c55-2f7d3a1b9e40",
+                "kind": "TOOL_ACTION",
+                "title": "사이트에서 제출해요",
+                "summary": "사이트에서 제출해요",
+                "toolName": "site_submit",
+                "args": {
+                    "i": 3,
+                    "label": "지원하기",
+                    "url": "https://example.co.kr/apply/123",
+                    "fields": [
+                        { "label": "이름", "value": "김푸시", "kind": "text" },
+                        { "label": "희망 직무", "value": "백엔드", "kind": "select" },
+                        { "label": "이력서", "value": "이력서.pdf", "kind": "file" },
+                        { "label": "비밀번호", "value": "••••", "kind": "secret" }
+                    ]
+                },
+                "options": [
+                    { "id": "approve", "label": "실행" },
+                    { "id": "reject", "label": "닫기" }
+                ],
+                "rows": [
+                    { "label": "사이트", "value": "https://example.co.kr/apply/123" },
+                    { "label": "누를 버튼", "value": "지원하기" },
+                    { "label": "이름", "value": "김푸시" },
+                    { "label": "희망 직무", "value": "백엔드" },
+                    { "label": "이력서", "value": "이력서.pdf" },
+                    { "label": "비밀번호", "value": "••••" },
+                    { "label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요." }
+                ]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        assert_eq!(card.id, "5b0e6c1e-9a1f-5d1c-8c55-2f7d3a1b9e40");
+        assert_eq!(card.tool, "site_submit");
+        assert_eq!(card.args.i, 3);
+        assert_eq!(card.args.label, "지원하기");
+        assert_eq!(
+            card.args.fields.iter().map(|field| field.kind).collect::<Vec<_>>(),
+            [ToolFieldKind::Text, ToolFieldKind::Select, ToolFieldKind::File, ToolFieldKind::Secret]
+        );
+        assert_eq!(card.args.fields[3].value, "••••");
+        assert_eq!(card.options.iter().map(|option| option.id.as_str()).collect::<Vec<_>>(), ["approve", "reject"]);
+        let rows = card.rows.unwrap();
+        assert_eq!(rows[5].label, "비밀번호");
+        assert_eq!(rows[5].value, "••••");
+    }
+
+    #[test]
+    fn a_tool_action_without_rows_keeps_its_title_and_summary() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "card-1",
+                "kind": "TOOL_ACTION",
+                "title": "사이트에서 제출해요",
+                "summary": "사이트에서 제출해요",
+                "toolName": "site_submit",
+                "args": { "i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": [] },
+                "options": [{ "id": "approve", "label": "실행" }]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        assert_eq!(card.id, "card-1");
+        assert!(card.rows.is_none());
+    }
+
+    #[test]
+    fn a_stage_change_approval_reads_the_posting_stage_and_note_rows() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "card-stage",
+                "kind": "TOOL_ACTION",
+                "title": "지원 단계를 바꿔요",
+                "summary": "지원 단계를 바꿔요",
+                "toolName": "update_application_stage",
+                "args": {
+                    "application_id": "9f1c0b6e-1f6a-4b1e-9a7f-0b0a1f2f3c4d",
+                    "stage": "INTERVIEW",
+                    "note": "면접 일정 조율"
+                },
+                "options": [
+                    { "id": "approve", "label": "실행" },
+                    { "id": "reject", "label": "닫기" }
+                ],
+                "rows": [
+                    { "label": "지원", "value": "백엔드 엔지니어" },
+                    { "label": "단계", "value": "서류 심사 → 면접" },
+                    { "label": "메모", "value": "면접 일정 조율" }
+                ]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        assert_eq!(card.tool, "update_application_stage");
+        assert!(card.args.fields.is_empty());
+        assert_eq!(card.options.iter().map(|option| option.id.as_str()).collect::<Vec<_>>(), ["approve", "reject"]);
+        let rows = card.rows.unwrap();
+        assert_eq!(
+            rows.iter().map(|row| (row.label.as_str(), row.value.as_str())).collect::<Vec<_>>(),
+            [("지원", "백엔드 엔지니어"), ("단계", "서류 심사 → 면접"), ("메모", "면접 일정 조율"),]
+        );
+    }
+
+    #[test]
+    fn a_stage_change_approval_without_a_note_has_no_memo_row() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "card-stage-no-note",
+                "kind": "TOOL_ACTION",
+                "title": "지원 단계를 바꿔요",
+                "summary": "지원 단계를 바꿔요",
+                "toolName": "update_application_stage",
+                "args": {
+                    "application_id": "9f1c0b6e-1f6a-4b1e-9a7f-0b0a1f2f3c4d",
+                    "stage": "SCREENING",
+                    "note": null
+                },
+                "options": [
+                    { "id": "approve", "label": "실행" },
+                    { "id": "reject", "label": "닫기" }
+                ],
+                "rows": [
+                    { "label": "지원", "value": "백엔드 엔지니어" },
+                    { "label": "단계", "value": "지원함 → 서류 심사" }
+                ]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        let rows = card.rows.unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|row| row.label != "메모"));
+    }
+
+    #[test]
+    fn a_tool_action_without_fields_still_reads_its_args_and_options() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "card-no-fields",
+                "kind": "TOOL_ACTION",
+                "title": "지원 단계를 바꿔요",
+                "summary": "지원 단계를 바꿔요",
+                "toolName": "update_application_stage",
+                "args": {
+                    "application_id": "9f1c0b6e-1f6a-4b1e-9a7f-0b0a1f2f3c4d",
+                    "stage": "INTERVIEW"
+                },
+                "options": [{ "id": "approve", "label": "실행" }]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        assert_eq!(card.id, "card-no-fields");
+        assert!(card.args.fields.is_empty());
+        assert!(card.rows.is_none());
+    }
+
+    #[test]
+    fn an_evidence_draft_choice_reads_the_top_level_id_and_keeps_the_options_in_order() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "choice",
+                "id": "approval-1",
+                "kind": "EVIDENCE_DRAFT",
+                "title": "프로젝트를 경력에 넣을까요?",
+                "options": [
+                    { "id": "add", "label": "넣기" },
+                    { "id": "edit", "label": "고치기" },
+                    { "id": "skip", "label": "안 넣기" }
+                ],
+                "evidenceId": "evidence-1",
+                "summary": "한 단락 요약"
+            }),
+        );
+        let Frame::EvidenceDraft(card) = parse(&event).unwrap().frame else {
+            panic!("not an evidence draft")
+        };
+        assert_eq!(card.id, "approval-1");
+        assert_eq!(card.evidence_id, "evidence-1");
+        assert_eq!(card.title, "프로젝트를 경력에 넣을까요?");
+        assert_eq!(card.summary, "한 단락 요약");
+        assert_eq!(
+            card.options.iter().map(|option| option.id.as_str()).collect::<Vec<_>>(),
+            ["add", "edit", "skip"]
+        );
+        assert_eq!(
+            card.options.iter().map(|option| option.label.as_str()).collect::<Vec<_>>(),
+            ["넣기", "고치기", "안 넣기"]
+        );
     }
 
     #[test]
@@ -421,5 +834,53 @@ mod tests {
     #[test]
     fn skips_a_frame_type_it_does_not_know_yet() {
         assert_eq!(parse(&with_stamp(1.0, json!({ "type": "heartbeat" }))), None);
+    }
+
+    #[test]
+    fn parses_the_stored_user_message_frame_without_a_stamp() {
+        let parsed = parse_data(r#"{"type":"user_message","id":"m1","text":"my password is ••••","masked":true}"#).unwrap();
+        assert_eq!(parsed.frame.type_name(), "user_message");
+        assert_eq!((parsed.seq, parsed.at, parsed.turn), (None, None, None));
+    }
+
+    #[test]
+    fn a_user_message_frame_without_its_stored_fields_is_a_parse_error() {
+        assert!(is_parse_error(parse_data(r#"{"type":"user_message","id":"m1","text":"x"}"#)));
+        assert!(is_parse_error(parse_data(r#"{"type":"user_message","id":"m1","text":"x","masked":"yes"}"#)));
+    }
+
+    #[test]
+    fn vault_frames_read_the_card_and_never_a_value() {
+        let secure = parse(&with_stamp(
+            1.0,
+            json!({ "type": "request_secure_input", "requestId": "r1", "kind": "otp", "label": "인증 코드", "site": { "domain": "a.kr", "name": "A" }, "mode": "ephemeral", "identity": true, "status": "pending", "expiresAt": "2026-11-25T21:10:00Z" }),
+        ))
+        .unwrap();
+        let Frame::Vault(card) = secure.frame else { panic!("a vault card") };
+        assert_eq!(
+            (
+                card.request_id.as_str(),
+                card.flow.as_str(),
+                card.kind.as_str(),
+                card.site_domain.as_str(),
+                card.identity
+            ),
+            ("r1", "secureInput", "otp", "a.kr", true)
+        );
+        let used = parse(&with_stamp(2.0, json!({ "type": "request_secret_use", "requestId": "u1", "secretRef": "s1", "site": { "domain": "a.kr", "name": "A" }, "label": "로그인", "status": "approved", "expiresAt": "2026-11-25T21:10:00Z" }))).unwrap();
+        let Frame::Vault(card) = used.frame else { panic!("a vault card") };
+        assert_eq!((card.flow.as_str(), card.secret_ref.as_str()), ("secretUse", "s1"));
+        let chat = parse(&with_stamp(3.0, json!({ "type": "secret_in_chat", "messageId": "m1" }))).unwrap();
+        assert_eq!(chat.frame, Frame::SecretInChat { message_id: "m1".into() });
+    }
+
+    #[test]
+    fn a_vault_frame_with_an_unknown_kind_or_status_is_a_parse_error() {
+        let bad_kind = with_stamp(
+            1.0,
+            json!({ "type": "request_secure_input", "requestId": "r1", "kind": "card", "label": "x", "status": "pending" }),
+        );
+        let bad_status = with_stamp(2.0, json!({ "type": "request_secret_use", "requestId": "u1", "status": "pending-ish" }));
+        assert!(is_parse_error(parse(&bad_kind)) && is_parse_error(parse(&bad_status)));
     }
 }

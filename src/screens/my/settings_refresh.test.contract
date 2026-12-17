@@ -1,0 +1,18 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+
+test "home: coming back to the tab reads the tone again"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" with 200 {"data": {"locale": "ko", "defaultTone": "as_is"}}
+  tap "tab-my"
+  clock data
+  expect text "my-tone" == "말투그대로"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" with 200 {"data": {"locale": "ko", "defaultTone": "friendly"}}
+  clock data
+  expect text "my-tone" == "말투그대로"
+  tap "tab-bots"
+  clock settle
+  tap "tab-my"
+  clock settle
+  clock data
+  expect text "my-tone" == "말투친근한 말투"

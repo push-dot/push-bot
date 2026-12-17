@@ -1,8 +1,12 @@
-use h3, b1, b2, c1, c2 from "../../../theme/tokens.contract"
-use Toast from "../../../shared/components/toast.contract"
+use h3, b2, c1 from "../../../theme/tokens.contract"
 use Mascot from "../../../shared/components/mascot.contract"
-use BotRowView, BotsData, NotificationsData, Reply from "./shapes.contract"
-use keepWords from "../../../shared/components/text.contract"
+use Skeleton from "../../../shared/components/skeleton.contract"
+use Button from "../../../shared/components/button.contract"
+use EmptyArea from "../../../shared/components/empty_area.contract"
+use Toast from "../../../shared/components/toast.contract"
+use Highlight from "../../../shared/components/highlight.contract"
+use SearchDock from "../../../shared/components/search_dock.contract"
+use BotRowView, BotsData, NoticeData, Reply from "./shapes.contract"
 
 shape SearchBotView
   row: BotRowView
@@ -32,56 +36,147 @@ shape SearchData
 shape Media
   prefersReducedMotion: bool
   keyboardHeight: number
+  accessibilityTextSize: bool
 
-component BotRow
+fn widthAt(widths: number[], i: number): number = match widths.at(i) { case some(w) => w, case none => 0 }
+
+component HomeRowBody
   props
     row: BotRowView
-    aim: action
+    line: string
+    query: string
+    live: bool
     index: number
-    still: bool
+    xl: bool
   view
-    link appearance="none" color="push.t1" text-align="left" href=path("chat", row.id) contextmenu=aim(row.id) contextPopover="menu" aria-label=row.a11y testId=`bot-${row.id}` display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=56
-      Mascot(size=52, state=row.mascot, body=row.body, foldDark=row.foldDark, foldLight=row.foldLight, unread=row.unreadDot, move=(not still and index < 8), delay=index * 160)
+    Mascot(size=52, state=row.mascot, body=row.body, foldDark=row.foldDark, foldLight=row.foldLight, unread=row.unreadDot, move=false, delay=0, eyes="auto")
+    column flex=1 min-width=0 gap=3
+      row align-items="center" gap=7
+        column flex=1 min-width=0 font-size=16 line-height="22px" font-weight=700 min-height=22
+          if query == ""
+            text row.name line-clamp=(xl ? 2 : 1)
+          else
+            Highlight(text=row.name, q=query, weight=700, testId="")
+        text row.time font-size=12 line-height="16px" color="push.t3" white-space="nowrap"
+      if line != ""
+        column font-size=14 line-height="20px" color="push.t3" min-height=40
+          if query == ""
+            text line line-clamp=2
+          else
+            Highlight(text=line, q=query, weight=400, testId="")
+
+component HomeRow
+  props
+    row: BotRowView
+    line: string
+    query: string
+    index: number
+    live: bool
+    menu: bool
+    xl: bool
+    aim: action
+    open: action
+    testId: string
+  action keepFocus
+    preventDefault()
+  view
+    if menu
+      button press=open(row.id) pointerdown=aim(row.id) contextmenu=aim(row.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 0" min-height=76 box-sizing="border-box" text-align="left" testId=testId
+        HomeRowBody(row=row, line=line, query=query, live=live, index=index, xl=xl)
+    else
+      button press=open(row.id) pointerdown=keepFocus -exact-press-scale=0.97 aria-label=row.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
+        HomeRowBody(row=row, line=line, query=query, live=live, index=index, xl=xl)
+
+component MessageRow
+  props
+    message: SearchMessageView
+    query: string
+    index: number
+    live: bool
+    open: action
+    testId: string
+  action keepFocus
+    preventDefault()
+  view
+    button press=open(message.botId) pointerdown=keepFocus aria-label=message.a11y appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box" text-align="left" testId=testId
+      Mascot(size=52, state=(message.done ? "done" : "idle"), body=message.body, foldDark=message.foldDark, foldLight=message.foldLight, unread=false, move=false, delay=0, eyes="auto")
       column flex=1 min-width=0 gap=3
         row align-items="center" gap=7
-          text row.name flex=1 min-width=0 color="push.t1" font-weight=700 font-size="1rem" line-height="1.375rem" letter-spacing=-0.32 white-space="nowrap" text-overflow="ellipsis"
-          text row.time color="push.t3" class=c2
-        if row.line != ""
-          text row.line color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 line-clamp=2
+          column flex=1 min-width=0 font-size=16 line-height="22px" font-weight=700 min-height=22
+            Highlight(text=message.name, q=query, weight=700, testId="")
+          text message.time font-size=12 line-height="16px" color="push.t3" white-space="nowrap"
+        column font-size=14 line-height="20px" color="push.t3" min-height=40
+          Highlight(text=message.snippet, q=query, weight=400, testId="")
 
-component BotsHome
+component HomeLoading
+  state nameWidths = [96, 120, 80, 110, 90, 130]
+  state lineWidths = [210, 180, 230, 160, 200, 0]
+  view
+    column role="progressbar" aria-label="Bot 목록을 불러오는 중이에요" padding-top="calc(var(--exact-safe-area-inset-top) + 4px)" testId="bots-loading"
+      column align-items="center" gap=10 padding="2px 32px 14px"
+        Skeleton(width="96px", height=96, radius=34)
+        column margin-top=6
+          Skeleton(width="72px", height=16, radius=8)
+      for i in range(6) key=i
+        row align-items="center" gap=14 padding="10px 20px" min-height=76 box-sizing="border-box"
+          Skeleton(width="52px", height=52, radius=18)
+          column flex=1 gap=8
+            Skeleton(width=`${widthAt(nameWidths, i)}px`, height=14, radius=7)
+            if widthAt(lineWidths, i) > 0
+              Skeleton(width=`${widthAt(lineWidths, i)}px`, height=12, radius=6)
+
+component ChatHome
   props
     active: bool
+    scope: string
     open: action
-    toMaterials: action
-  state searching = false
+    onSearch: action
   state text = ""
   state q = ""
+  state searchOpen = false
+  state scrolled = false
   state aimed = ""
   state toast = ""
   state toastSeq = 0
   resource data = bots() as shape BotsData else empty()
   resource media = exactViewport() as shape Media else empty()
-  resource notes = botNotifications() as shape NotificationsData else empty()
   resource found = botSearch(q) as shape SearchData else empty()
+  resource notice = currentNotice() as shape NoticeData else empty()
   mutation changed as shape Reply queue refreshes data then afterChanged
   mutation removed as shape Reply queue refreshes data then afterRemoved
   mutation readOne as shape Reply queue refreshes data
+  mutation noticeClosed as shape Reply refreshes notice
   derive aimedRow = first(data.companies.concat([data.push]).filter(r => r.id == aimed))
-  derive aimedList = data.companies.concat([data.push]).filter(r => r.id == aimed)
   derive rowName = match aimedRow { case some(r) => r.name, case none => "" }
+  derive rowLine = match aimedRow { case some(r) => r.line, case none => "" }
+  derive rowMascot = match aimedRow { case some(r) => r.mascot, case none => "idle" }
+  derive rowTime = match aimedRow { case some(r) => r.time, case none => "" }
+  derive rowBody = match aimedRow { case some(r) => r.body, case none => "push.fill2" }
+  derive rowFoldDark = match aimedRow { case some(r) => r.foldDark, case none => "push.fill2" }
+  derive rowFoldLight = match aimedRow { case some(r) => r.foldLight, case none => "push.fill2" }
+  derive rowUnread = match aimedRow { case some(r) => r.unreadDot, case none => false }
   derive rowMuted = match aimedRow { case some(r) => r.muted, case none => false }
   derive rowRevision = match aimedRow { case some(r) => r.revision, case none => 0 }
   derive rowPush = match aimedRow { case some(r) => r.push, case none => false }
-  task showRefresh when active key=active
+  derive move = not media.prefersReducedMotion
+  derive xl = media.accessibilityTextSize
+  derive hint = text.trim() == ""
+  derive querying = q != "" and not hint
+  derive noResults = querying and found.loaded and found.empty
+  derive searchFailed = querying and (failed(found) or found.failed) and not found.loaded
+  derive searchPending = querying and not failed(found) and not found.failed and (pending(found) or not found.loaded)
+  derive centred = hint or noResults or searchFailed or searchPending
+  task showRefresh when active and data.loaded key=active
     after(1, reload)
   task poll when active and data.pollMs > 0
     every(3000, reload)
   task debounce key=text
     after(300, commit)
   action reload
-    refresh data
-    refresh notes
+    if data.loaded
+      refresh data
+  action moved(x: number, y: number)
+    scrolled = y > 0
   action afterChanged
     match changed
       case some(r)
@@ -100,123 +195,133 @@ component BotsHome
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toastSeq
-    after(2500, hideToast)
+    toastSeq = toastSeq + 1
   action commit
     q = text.trim()
   action type(v: string)
     text = v
   action openSearch
-    searching = true
+    searchOpen = true
+    onSearch(true)
   action closeSearch
-    searching = false
+    searchOpen = false
     text = ""
     q = ""
+    onSearch(false)
+  action clearSearch
+    text = ""
+    q = ""
+  action retrySearch
+    refresh found
   action aim(id: string)
     aimed = id
+  action openChat(id: string)
+    open(path("chat", id))
+  action openAccount
+    open(path("my"))
+  action openNew
+    open(path("newBot"))
+  action openProfile
+    open(path("botProfile", aimed))
+  action openMessage(botId: string)
+    open(path("chat", botId))
   action toggleMute
     send changed = patchBot(aimed, rowRevision, rowMuted ? "false" : "true", "")
   action markRead
     send readOne = markBotRead(aimed)
+  action closeNotice
+    send noticeClosed = dismissNotice(notice.key)
   action askDelete
-    showModal("bot-delete")
+    showModal(`bot-delete-${scope}`)
   action confirmDelete
     send removed = deleteBot(aimed)
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" position="relative"
-      header display="flex" align-items="center" justify-content="space-between" padding="0 16px" min-height=60 box-sizing="border-box"
-        link appearance="none" color="push.t1" text-align="left" href=path("notifications") aria-label=notes.label testId="bell" width=44 height=44 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass" position="relative"
-          image "symbol:notifications"
-          if notes.unread > 0
-            column position="absolute" top=10 right=11 width=8 height=8 border-radius=4 background-color="push.ac" testId="bell-dot"
-        link appearance="none" color="push.t1" text-align="left" href=path("newBot") aria-label="새 회사 Bot 만들기" testId="new-bot" width=44 height=44 border-radius=999 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
-          image "symbol:add"
-      if searching
-        scroll flex=1 min-height=0 testId="search-results"
-          if found.botTitle != ""
-            text found.botTitle color="push.t3" font-weight=700 font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 padding="6px 20px 4px"
-          for s in found.bots key=s.row.id
-            BotRow(row=s.row, aim=aim, index=99, still=true)
-          if found.messageTitle != ""
-            text found.messageTitle color="push.t3" font-weight=700 font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 padding="14px 20px 4px"
-          for m in found.messages key=m.messageId
-            link appearance="none" color="push.t1" text-align="left" href=path("chat", m.botId) aria-label=m.a11y testId=`message-${m.messageId}` display="flex" flex-direction="row" align-items="center" gap=14 padding="10px 20px" min-height=56
-              Mascot(size=52, state=(m.done ? "done" : "idle"), body=m.body, foldDark=m.foldDark, foldLight=m.foldLight, unread=false, move=m.done, delay=0)
-              column flex=1 min-width=0 gap=3
-                row align-items="center" gap=7
-                  text m.name flex=1 min-width=0 color="push.t1" font-weight=700 font-size="1rem" line-height="1.375rem" letter-spacing=-0.32 white-space="nowrap" text-overflow="ellipsis"
-                  text m.time color="push.t3" class=c2
-                text m.snippet color="push.t3" font-size="0.875rem" line-height="1.25rem" letter-spacing=-0.32 line-clamp=2
-          if found.failed
-            text keepWords("검색하지 못했어요. 잠시 후 다시 시도해 주세요.") color="push.t3" class=b2 text-align="center" padding="40px 24px" role="alert" testId="search-error"
-          if found.empty and q != ""
-            text "검색 결과가 없어요" color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-empty"
-          if q == "" and not found.failed
-            text keepWords("Bot 이름이나 대화 내용으로 찾아보세요") color="push.t3" class=b2 text-align="center" padding="40px 24px" testId="search-hint"
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="bots-list"
+      if searchOpen
+        column flex=1 min-height=0 display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 12px)"
+          if centred
+            EmptyArea(areaId="bot-search-area", testId="bot-search")
+              column align-items="center" gap=12 padding="0 24px"
+                if hint
+                  text "Bot 이름이나 대화 내용으로 찾아보세요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                else if searchPending
+                  progress aria-label="검색하는 중이에요" testId="bot-search-progress"
+                  text "검색하는 중이에요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                else if searchFailed
+                  text "검색하지 못했어요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+                  button press=retrySearch min-height=40 padding="8px 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="bot-search-retry"
+                    text "다시 시도" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.32 color="push.t1" white-space="nowrap"
+                else
+                  text "검색 결과가 없어요" color="push.t3" font-size=15 line-height="22px" text-align="center" testId="bot-search-message"
+          else
+            scroll flex=1 min-height=0 padding-bottom=150 -exact-scroll-edge-effect-style="top right bottom left soft" testId="bot-search-scroll"
+              column display="flex" flex-direction="column"
+                if found.botTitle != ""
+                  text found.botTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="6px 20px 4px" testId="search-bot-title"
+                for b, i in found.bots key=b.row.id
+                  HomeRow(row=b.row, line=b.line, query=q, index=i, live=move, menu=false, xl=xl, aim=aim, open=openChat, testId=`search-bot-${b.row.id}`)
+                if found.messageTitle != ""
+                  text found.messageTitle font-size=13 line-height="18px" font-weight=700 color="push.t3" padding="14px 20px 4px" testId="search-message-title"
+                for m, i in found.messages key=m.messageId
+                  MessageRow(message=m, query=q, index=i, live=move, open=openMessage, testId=`search-message-${m.messageId}`)
+      else if not data.loaded and (data.failed or failed(data))
+        column padding="48px 36px 0" gap=8 align-items="center" role="alert" testId="bots-error"
+          text "Bot 목록을 불러오지 못했어요" class=h3 text-align="center"
+          text "인터넷 연결을 확인하고 다시 시도해 주세요." class=b2 color="push.t3" text-align="center"
+          Button(label="다시 시도", variant="secondary", size="sm", icon="", press=reload, disabled=false, pending=false, testId="bots-error-retry")
+      else if not data.loaded
+        HomeLoading()
       else
-        scroll refresh=reload refreshing=(pending(data) and data.pollMs == 0) flex=1 min-height=0 testId="bots-list"
-          if data.failed
-            column align-items="center" gap=8 padding="48px 36px" role="alert" testId="home-error"
-              text "Bot 목록을 불러오지 못했어요" class=h3 text-align="center"
-              text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") color="push.t3" class=b2 text-align="center"
-              button press=reload testId="retry"
-                text "다시 시도"
-          else if not data.loaded
-            column align-items="center" padding="48px 32px" testId="home-loading"
-              progress aria-label="Bot 목록을 불러오는 중이에요"
-          else
+        scroll flex=1 min-height=0 scroll=moved keyboardDismissMode="on-drag" -exact-scroll-edge-effect-style="top right bottom left soft" testId="bots-home-scroll"
+          column display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 4px)" padding-bottom=150
+            if notice.shown
+              row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
+                image "symbol:alert" font-size=18 color="push.t2" aria-hidden=true
+                text notice.title class=b2 flex=1
+                button press=closeNotice aria-label="공지 닫기" width=36 height=36 display="flex" align-items="center" justify-content="center" testId="bot-notice-close"
+                  image "symbol:close" font-size=14 color="push.t3"
             if data.hasPush
-              link appearance="none" color="push.t1" text-align="left" href=path("chat", data.push.id) contextmenu=aim(data.push.id) contextPopover="menu" aria-label=(data.push.unreadDot ? "Push Bot 대화 열기, 새 활동 있음" : "Push Bot 대화 열기") testId="hero" display="flex" flex-direction="column" align-items="center" padding="2px 32px 14px"
-                Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=(not media.prefersReducedMotion), delay=0)
-                row align-items="center" gap=6 margin-top=10
-                  text "Push Bot" class=h3 color="push.t1"
-                  if data.push.unreadDot
-                    column width=8 height=8 border-radius=4 background-color="push.ac" testId="hero-dot"
+              column width="100%" box-sizing="border-box" padding="0 20px"
+                button press=openChat(data.push.id) pointerdown=aim(data.push.id) contextmenu=aim(data.push.id) contextPopover="bot-menu" menuOrder="fixed" -exact-lift-background="transparent" -exact-press-scale=0.97 aria-label=data.push.a11y appearance="none" color="push.t1" width="100%" box-sizing="border-box" display="flex" flex-direction="column" align-items="center" padding="2px 12px 14px" testId="bot-hero"
+                  Mascot(size=96, state=data.push.mascot, body=data.push.body, foldDark=data.push.foldDark, foldLight=data.push.foldLight, unread=false, move=move, delay=0, eyes="auto")
+                  row align-items="center" gap=6 margin-top=10
+                    text "Push Bot" font-size="1.0625rem" line-height="1.5rem" font-weight=700 testId="bot-hero-name"
+                    if data.push.unreadDot
+                      column width=8 height=8 border-radius=4 background-color="push.ac" aria-hidden=true testId="bot-hero-dot"
             for r, i in data.companies key=r.id
-              BotRow(row=r, aim=aim, index=i, still=media.prefersReducedMotion)
-          column height=150
-      row position="absolute" left=16 right=16 bottom=(media.keyboardHeight > 0 ? "8px" : "calc(var(--exact-safe-area-inset-bottom) + 8px)") align-items="center" glassGroup=10 testId="search-bar"
-        row width=(searching ? 0 : 44) margin-right=(searching ? 0 : 10) opacity=(searching ? 0 : 1) testId="materials-fold" transition=(media.prefersReducedMotion ? "none" : "opacity 350ms ease-out") overflow="hidden" inert=searching -exact-layout-transition=(media.prefersReducedMotion ? "none" : "350ms ease-out")
-          button appearance="none" color="push.t1" press=toMaterials aria-label="자료" testId="materials-open" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
-            svg width=22 height=22 viewBox="0 0 24 24" aria-hidden="true"
-              path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="push.t1" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
-        row flex=1 min-width=0 align-items="center" gap=8 height=44 padding="0 16px" border-radius=22 backgroundMaterial="glass" testId="search-pill"
-          image "symbol:search"
-          if searching
-            input value=text input=type placeholder="검색" aria-label="검색" flex=1 min-width=0 autofocus=true testId="search-input"
-          else
-            button appearance="none" color="push.t3" text-align="left" press=openSearch aria-label="검색" testId="search-open" flex=1 min-width=0
-              text "검색" color="push.t3" class=b1
-        row width=(searching ? 44 : 0) margin-left=(searching ? 10 : 0) opacity=(searching ? 1 : 0) transition=(media.prefersReducedMotion ? "none" : "opacity 350ms ease-out") overflow="hidden" inert=(not searching) -exact-layout-transition=(media.prefersReducedMotion ? "none" : "350ms ease-out")
-          button appearance="none" color="push.t1" press=closeSearch aria-label="검색 닫기" testId="search-close" width=44 height=44 border-radius=22 backgroundMaterial="glass" display="flex" align-items="center" justify-content="center"
-            image "symbol:close"
-      column id="menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="row-menu"
-        for r in aimedList key=r.id
-          column contextPreview=true press=open(path("chat", r.id)) role="button" aria-label=r.a11y width=300 padding=20 gap=16 background-color="push.bg" border-radius=28 testId="row-preview"
-            row align-items="center" gap=12
-              Mascot(size=64, state=r.mascot, body=r.body, foldDark=r.foldDark, foldLight=r.foldLight, unread=r.unreadDot, move=(not media.prefersReducedMotion), delay=0)
-              column flex=1 min-width=0 gap=2
-                text r.name class=h3 line-clamp=2 testId="preview-name"
-                if r.time != ""
-                  text r.time class=c1 color="push.t3" testId="preview-time"
-            text (r.line == "" ? "아직 나눈 대화가 없어요" : r.line) class=b2 color=(r.line == "" ? "push.t3" : "push.t2") line-clamp=5 testId="preview-line"
-        if not rowPush
-          button press=open(path("botProfile", aimed)) popovertarget="menu" popovertargetaction="hide" testId="menu-profile" padding="12px 16px"
-            text "Bot 프로필 보기" class=b1
-        button press=open(path("chat", aimed)) popovertarget="menu" popovertargetaction="hide" testId="menu-find" padding="12px 16px"
-          text "채팅에서 찾기" class=b1
-        button press=markRead popovertarget="menu" popovertargetaction="hide" testId="menu-read" padding="12px 16px"
-          text "읽음으로 표시" class=b1
-        if not rowPush
-          button press=toggleMute popovertarget="menu" popovertargetaction="hide" testId="menu-mute" padding="12px 16px"
-            text (rowMuted ? "알림 켜기" : "알림 끄기") class=b1
-          button press=askDelete popovertarget="menu" popovertargetaction="hide" destructive=true testId="menu-delete" padding="12px 16px"
-            text "삭제" class=b1 color="push.red"
-      dialog id="bot-delete" role="alertdialog" aria-label=`${rowName} Bot을 삭제할까요?`
-        text "기록이 지워지고 되돌릴 수 없어요."
-        button press=confirmDelete destructive=true commandfor="bot-delete" command="close" testId="delete-confirm"
-          text "삭제"
-        button commandfor="bot-delete" command="close" testId="delete-cancel"
-          text "취소"
+              column width="100%" box-sizing="border-box" padding="0 20px"
+                HomeRow(row=r, line=r.line, query="", index=i, live=(move and i < 8), menu=true, xl=xl, aim=aim, open=openChat, testId=`bot-row-${r.id}`)
       if toast != ""
-        Toast(message=toast)
+        Toast(message=toast, dismiss=hideToast, seq=toastSeq)
+      SearchDock(value=text, input=type, focus=openSearch, lostFocus=closeSearch, open=searchOpen, placeholder="Bot 이름이나 대화 내용으로 검색", label="Bot 검색", testId="home-search", clear=clearSearch, cancel=closeSearch)
+      column id="bot-menu" popover="auto" role="menu" width=300 gap=4 padding=8 background-color="push.bg" border-radius=28 testId="bot-menu"
+        button contextPreview=true press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" aria-label=rowName display="flex" flex-direction="column" align-items="stretch" text-align="left" width="100%" box-sizing="border-box" padding=20 gap=16 background-color="push.bg" border-radius=28 testId="bot-preview"
+          row align-items="center" gap=12 width="100%"
+            Mascot(size=64, state=rowMascot, body=rowBody, foldDark=rowFoldDark, foldLight=rowFoldLight, unread=rowUnread, move=move, delay=0, eyes="auto")
+            column flex=1 min-width=0 gap=2
+              text rowName class=h3 line-clamp=2
+              text rowTime class=c1 color="push.t3"
+          text (rowLine != "" ? rowLine : "아직 나눈 대화가 없어요") class=b2 color=(rowLine != "" ? "push.t2" : "push.t3") line-clamp=5
+        if not rowPush
+          button press=openProfile popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-profile"
+            image "symbol:sf/person" aria-hidden=true
+            text "Bot 프로필 보기"
+        button press=openChat(aimed) popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-find"
+          image "symbol:sf/magnifyingglass" aria-hidden=true
+          text "채팅에서 찾기"
+        button press=markRead popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-read"
+          image "symbol:sf/checkmark.circle" aria-hidden=true
+          text "읽음으로 표시"
+        if not rowPush
+          button press=toggleMute popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-mute"
+            image (rowMuted ? "symbol:sf/bell" : "symbol:sf/bell.slash") aria-hidden=true
+            text (rowMuted ? "알림 켜기" : "알림 끄기")
+          button press=askDelete destructive=true popovertarget="bot-menu" popovertargetaction="hide" testId="bot-menu-delete"
+            image "symbol:sf/trash" aria-hidden=true
+            text "삭제"
+      dialog id=`bot-delete-${scope}` role="alertdialog" aria-label="Bot을 삭제할까요?"
+        text "대화 기록이 지워지고 되돌릴 수 없어요."
+        button press=confirmDelete destructive=true commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-confirm"
+          text "삭제"
+        button commandfor=`bot-delete-${scope}` command="close" testId="bot-delete-cancel"
+          text "취소"

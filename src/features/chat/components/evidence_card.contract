@@ -1,0 +1,23 @@
+use b2, c1, radiusLg from "../../../theme/tokens.contract"
+use EvidenceDraftView from "./shapes.contract"
+use A2uiPushButton, A2uiTitle from "../../a2ui/index.contract"
+
+fn answeredText(answer: string): string = answer == "added" ? "경력에 넣었어요" : answer == "skipped" ? "넣지 않았어요" : answer == "edited" ? "자료함에서 고칠 수 있어요" : answer == "resolved" ? "이미 답한 요청이에요." : ""
+
+component EvidenceCard
+  props
+    view: EvidenceDraftView
+    press: action
+  action choose(id: string)
+    if view.answerable
+      press(view.id, id, view.evidenceId)
+  view
+    column width="100%" box-sizing="border-box" gap=12 padding=12 background-color="push.bg2" class=radiusLg testId=`evidence-card-${view.id}`
+      A2uiTitle(text=view.title, testId=`evidence-title-${view.id}`)
+      text view.summaryLines class=b2 color="push.t2" white-space="pre-line" testId=`evidence-summary-${view.id}`
+      if view.answer != ""
+        text answeredText(view.answer) class=c1 color="push.t3" testId=`evidence-state-${view.id}`
+      else
+        row gap=8 width="100%" opacity=(view.answerable ? 1 : 0.45)
+          for o, i in view.options key=o.id
+            A2uiPushButton(label=o.label, primary=(i == 0), press=choose(o.id), testId=`evidence-option-${view.id}-${o.id}`)

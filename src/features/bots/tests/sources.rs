@@ -9,6 +9,7 @@ use crate::app::world::{signed_in, World};
 use crate::features::bots::{shape, start};
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
+use exact_runner::{FailureKind, Outcome};
 
 fn run(world: &mut World, source: &str, args: &[Value]) -> Option<u64> {
     match start(&mut world.app, &mut world.store, source, args).unwrap().unwrap() {
@@ -46,6 +47,48 @@ fn a_form_opened_again_while_a_consented_create_is_out_starts_clean() {
             ok: true,
             ..Default::default()
         }
+    );
+}
+
+#[test]
+fn a_boot_list_failure_before_the_first_answer_keeps_loading_instead_of_an_error() {
+    let mut world = World::new(&signed_in(), |_| {
+        Some(Outcome::Failed {
+            kind: FailureKind::Network,
+            message: "offline".into(),
+        })
+    });
+    let id = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, false));
+}
+
+#[test]
+fn an_aborted_list_keeps_the_home_loading_instead_of_showing_an_error() {
+    let shot = Rc::new(Cell::new(false));
+    let gate = shot.clone();
+    let mut world = World::new(&signed_in(), move |_: &exact_runner::Request| {
+        Some(if gate.get() {
+            reply(200, json!({ "data": [] }))
+        } else {
+            Outcome::Failed {
+                kind: FailureKind::Aborted,
+                message: "the app aborted the fetch".into(),
+            }
+        })
+    });
+    let first = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    let home = shapes::BotsData::from_value(&shape(world.done.remove(&first).unwrap()).unwrap()).unwrap();
+    assert_eq!((home.loaded, home.failed), (false, false));
+    shot.set(true);
+    let second = run(&mut world, "bots", &[]).unwrap();
+    world.settle();
+    assert!(
+        shapes::BotsData::from_value(&shape(world.done.remove(&second).unwrap()).unwrap())
+            .unwrap()
+            .loaded
     );
 }
 
@@ -152,7 +195,7 @@ fn a_bot_in_a_phase_this_app_does_not_know_is_left_out() {
 }
 
 #[test]
-fn on_a_native_runner_a_profile_asks_its_three_reads_at_once_and_pairs_each_reply_by_fetch() {
+fn on_a_native_runner_a_profile_asks_its_two_reads_at_once_and_pairs_each_reply_by_fetch() {
     use exact_runner::{Answer, DataSource, Target};
     let mut bot = crate::PushBot::default();
     let mut s = crate::shared::testing::store(&[(
@@ -167,17 +210,17 @@ fn on_a_native_runner_a_profile_asks_its_three_reads_at_once_and_pairs_each_repl
     let mut asked: Vec<_> = std::iter::once(first).chain(more).collect();
     assert_eq!(
         asked.iter().map(|r| r.url.rsplit("/v1/").next().unwrap().to_string()).collect::<Vec<_>>(),
-        ["bots/push", "bots/push/schedules", "bots"]
+        ["bots/push", "bots"]
     );
     let detail =
         json!({ "data": { "id": "push", "kind": "push", "displayName": "Push Bot", "lastActivityAt": "2026-12-03T00:00:00Z", "posting": null, "fit": null } });
-    let replies = [reply(200, json!({ "data": [] })), reply(200, json!({ "data": [] })), reply(200, detail)];
+    let replies = [reply(200, json!({ "data": [] })), reply(200, detail)];
     asked.reverse();
     let mut answers = vec![];
     for (request, reply) in asked.iter().zip(replies) {
         answers.push(bot.parse_fetch_for(target, request.fetch, &mut s, "botProfile", &[], reply).unwrap());
     }
-    assert!(answers[0].is_none() && answers[1].is_none());
+    assert!(answers[0].is_none());
     let Some(Answer::Now(value)) = answers.pop().unwrap() else {
         panic!("an answer")
     };
@@ -253,4 +296,40 @@ fn a_reply_for_a_fetch_no_call_owns_is_refused_and_the_newer_call_on_its_target_
         last = bot.parse_fetch_for(target, request.fetch, &mut s, "botProfile", &[], reply).unwrap();
     }
     assert!(matches!(last, Some(Answer::Now(_))), "{last:?}");
+}
+
+fn notice_answer(world: &mut World) -> shapes::NoticeData {
+    let id = run(world, "currentNotice", &[]).unwrap();
+    world.settle();
+    shapes::NoticeData::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap()
+}
+
+#[test]
+fn the_banner_shows_the_server_notice_until_that_notice_is_closed() {
+    let body =
+        json!({ "data": { "key": "terms-1.1", "title": "약관이 바뀌어요", "body": "", "url": "https://push.example/terms", "effectiveOn": "2027-01-05" } });
+    let mut world = World::new(&signed_in(), move |r: &exact_runner::Request| {
+        r.url.ends_with("/me/notice").then(|| reply(200, body.clone()))
+    });
+    let shown = notice_answer(&mut world);
+    assert_eq!((shown.shown, shown.key.as_str()), (true, "terms-1.1"));
+    assert!(shown.title.starts_with('약'));
+    assert!(matches!(
+        start(&mut world.app, &mut world.store, "dismissNotice", &[Value::str("terms-1.1")])
+            .unwrap()
+            .unwrap(),
+        Start::Now(_)
+    ));
+    assert_eq!(world.store.get("notice"), Some("terms-1.1"));
+    assert!(!notice_answer(&mut world).shown);
+}
+
+#[test]
+fn no_notice_or_a_failed_read_shows_no_banner() {
+    let mut empty = World::new(&signed_in(), |_: &exact_runner::Request| Some(reply(200, json!({ "data": null }))));
+    assert_eq!(notice_answer(&mut empty), shapes::NoticeData::default());
+    let mut failed = World::new(&signed_in(), |_: &exact_runner::Request| {
+        Some(reply(500, json!({ "error": { "code": "INTERNAL", "message": "x" } })))
+    });
+    assert_eq!(notice_answer(&mut failed), shapes::NoticeData::default());
 }

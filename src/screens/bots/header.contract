@@ -1,0 +1,23 @@
+use h3 from "../../theme/tokens.contract"
+use BotsData from "../../features/bots/index.contract"
+
+component NewBotHeader
+  props
+    organizing: bool
+    back: action
+    setOrganizing: action
+  view
+    header display="flex" align-items="center" gap=8
+      if organizing
+        button buttonStyle="glass" press=setOrganizing(false) aria-label="뒤로" testId="new-back"
+          image "symbol:back"
+      else
+        button id="close" buttonStyle="glass" press=back aria-label="닫기" testId="new-close"
+          image "symbol:close"
+      text (organizing ? "Bot 삭제" : "Bot 만들기") role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="new-title"
+
+component CompaniesHeader
+  resource data = bots() as shape BotsData else empty()
+  view
+    header display="flex" align-items="center" gap=8
+      text `회사 ${data.companyCount == "" ? "0" : data.companyCount}개` role="heading" aria-level=2 class=h3 flex=1 testId="companies-title"

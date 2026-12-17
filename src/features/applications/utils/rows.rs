@@ -1,6 +1,7 @@
 use crate::features::applications::constants::BOARD_PALETTE;
 use crate::features::materials::is_web_url;
 use crate::shared::utils::number::js_number;
+use crate::shared::utils::text::initial_of;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApplicationStage {
@@ -98,7 +99,7 @@ pub fn row_of(a: &Application) -> ApplicationRow {
     ApplicationRow {
         id: a.id.clone(),
         source_url: source_url_of(a),
-        initial: a.company.chars().next().map(String::from).unwrap_or_default(),
+        initial: initial_of(&a.company),
         brand: brand_color(&a.company).into(),
         title: a.title.clone(),
         meta: format!("{} · {}", a.company, month_day(Some(a.applied_at.as_deref().unwrap_or(&a.created_at)))),
@@ -128,6 +129,15 @@ mod tests {
     }
 
     const APPLIED_AT: Option<&str> = Some("2026-10-14T00:00:00Z");
+
+    #[test]
+    fn a_row_initial_takes_a_whole_grapheme_and_falls_back_for_a_zwj_emoji() {
+        let mut application = app("emoji", Applied, APPLIED_AT);
+        application.company = "🦊 토스".into();
+        assert_eq!(row_of(&application).initial, "🦊");
+        application.company = "👩‍💻 토스".into();
+        assert_eq!(row_of(&application).initial, "");
+    }
 
     #[test]
     fn stage_badges_use_the_push_fe_labels() {

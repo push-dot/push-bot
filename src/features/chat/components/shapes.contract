@@ -4,6 +4,7 @@ shape Part
   bold: bool
   route: string
   mark: number
+  code: bool
 
 shape Line
   parts: Part[]
@@ -25,19 +26,68 @@ shape SourceLink
   title: string
   path: string
 
+shape VaultRow
+  flow: string
+  kind: string
+  requestId: string
+  status: string
+  title: string
+  site: string
+  note: string
+  refused: bool
+  identity: bool
+
+shape ToolActionRow
+  label: string
+  value: string
+  fieldIndex: number
+
+shape ToolActionOption
+  id: string
+  label: string
+
+shape ToolActionView
+  id: string
+  title: string
+  summary: string
+  rows: ToolActionRow[]
+  hasRows: bool
+  fieldCount: number
+  foot: string
+  options: ToolActionOption[]
+  answered: string
+  answerable: bool
+
+shape EvidenceDraftView
+  id: string
+  title: string
+  summary: string
+  summaryLines: string
+  evidenceId: string
+  options: ToolActionOption[]
+  answer: string
+  answerable: bool
+
 shape ChatRow
   id: string
   kind: string
   text: string
   blocks: Block[]
+  paragraphs: Block[][]
   sources: SourceLink[]
   surfaceKind: string
   url: string
   marked: Line
   live: bool
   card: A2uiView[]
+  toolAction: option<ToolActionView>
+  evidence: option<EvidenceDraftView>
   undo: string
   label: string
+  sessionId: string
+  codeStatus: string
+  repoLabel: string
+  vault: VaultRow
 
 shape ChatView
   rows: ChatRow[]
@@ -68,6 +118,9 @@ shape ChatHeader
   name: string
   kind: string
   body: string
+  bubbleInk: string
+  botInk: string
+  chipInk: string
   foldDark: string
   foldLight: string
   profileLabel: string
@@ -126,6 +179,7 @@ shape QsItem
   badge: string
   solid: bool
   mark: string
+  markIcon: string
   color: string
   seg: number
   selected: bool
@@ -233,6 +287,14 @@ shape ReviewRow
 shape ReviewPage
   title: string
   rows: ReviewRow[]
+
+shape ChatFileLine
+  sign: string
+  text: string
+
+shape ChatFileView
+  text: string
+  lines: ChatFileLine[]
 
 shape ChangeView
   id: string

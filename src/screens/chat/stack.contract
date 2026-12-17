@@ -1,10 +1,10 @@
-use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, MaterialPickSheet, ChangeSheet from "../../features/chat/index.contract"
+use ChatScreen, ConsentSheet, QuickStartSheet, ReviewSheet, FileSheet, MaterialPickSheet, ChangeSheet, SecureInputSheet, VaultRequest from "../../features/chat/index.contract"
 
-fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
-fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatPick", "chatChange"].includes(route)
-fn fitsContent(route: string): bool = ["chatConsent", "quickStart", "chatPick", "chatChange"].includes(route)
-fn chatDetent(route: string): string = fitsContent(route) ? "fit-content" : ""
-fn chatGrabber(route: string): string = fitsContent(route) ? "visible" : "auto"
+fn isChatSheet(route: string): bool = ["chatConsent", "quickStart", "quickAll", "chatReview", "chatFile", "chatPick", "chatChange", "secureInput"].includes(route)
+fn ownsChat(route: string): bool = ["chat", "chatConsent", "quickStart", "quickAll", "chatReview", "chatFile", "chatPick", "chatChange", "secureInput"].includes(route)
+fn fitsContent(route: string): bool = ["chatConsent", "quickStart"].includes(route)
+fn isQuickInput(qs: string): bool = ["link", "exp", "post"].includes(qs)
+fn chatDetent(route: string, qs: string): string = route == "quickStart" and isQuickInput(qs) ? "" : (fitsContent(route) ? "fit-content" : "")
 
 component ChatScreens
   props
@@ -12,23 +12,71 @@ component ChatScreens
     sessionChanged: action
     botId: string
     qs: string
+    requestId: string
     at: string
     back: action
     open: action
+    openCodeSession: action
+    openPlanScreen: action
+    plan: string
     swap: action
     active: bool
     botSent: action
+    onFind: action
+    finding: bool
+    findQuery: string
+    editFind: action
+    findWant: string
+    findOrdinal: number
+    findCount: number
+    findLabel: string
+    olderFind: action
+    newerFind: action
+    quickSendSeq: number
+    quickSendGo: number
+    quickSendBot: string
+    quickSendQs: string
+    noteQuickSend: action
+    consumeQuickSend: action
+  state threadKick = 0
+  state asked = false
+  resource initialFallback = chatVaultRequest(botId, requestId) when route == "secureInput" as shape VaultRequest else empty()
+  mutation fetched as shape VaultRequest
+  derive fallback = match fetched { case some(r) => r, case none => initialFallback }
+  task fetchPending when route == "secureInput" and not asked
+    after(1, fetchRequest)
+  action fetchRequest
+    asked = true
+    send fetched = chatVaultFetchRequest(botId, requestId)
+  action onQuickSheetSent(seq: number)
+    noteQuickSend(botId, qs, seq)
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column"
-      if route == "chat"
-        ChatScreen(botId=botId, at=at, back=back, open=open, active=active, botSent=botSent)
-      else if route == "chatConsent"
-        ConsentSheet(botId=botId, back=back, open=open)
-      else if route == "chatReview"
-        ReviewSheet(botId=botId, back=back)
-      else if route == "chatPick"
-        MaterialPickSheet(botId=botId, back=back)
-      else if route == "chatChange"
-        ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
+    column flex=1 min-height=0 display="flex" flex-direction="column" position="relative"
+      if chatDetent(route, qs) == "fit-content"
+        if route == "chatConsent"
+          ConsentSheet(botId=botId, back=back, open=open)
+        else
+          QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap, onSent=onQuickSheetSent)
       else
-        QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), back=back, swap=swap)
+        ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, botSent=botSent, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick, quickSendQs=quickSendQs, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, consumeQuickSend=consumeQuickSend)
+        if route == "chatConsent"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            ConsentSheet(botId=botId, back=back, open=open)
+        else if route == "chatReview"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            ReviewSheet(botId=botId, back=back)
+        else if route == "chatFile"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            FileSheet(botId=botId, back=back)
+        else if route == "chatPick"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            MaterialPickSheet(botId=botId, back=back)
+        else if route == "chatChange"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            ChangeSheet(botId=botId, step=qs, back=back, swap=swap)
+        else if route == "secureInput"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            SecureInputSheet(botId=botId, requestId=requestId, fallback=fallback, back=back)
+        else if route != "chat"
+          column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
+            QuickStartSheet(botId=botId, qs=qs, all=(route == "quickAll"), input=isQuickInput(qs), back=back, swap=swap, onSent=onQuickSheetSent)

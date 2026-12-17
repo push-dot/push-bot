@@ -37,6 +37,7 @@ const API_PENDING: &[&str] = &[
     "src/features/auth/api/refresher.rs",
     "src/features/auth/api/refresher_tests.rs",
     "src/features/chat/api/stream.rs",
+    "src/features/code/api/stream.rs",
 ];
 const PURE: &[&str] = &["/utils/", "/types.rs", "/constants.rs"];
 const PURE_SHARED: &[&str] = &["src/shared/utils/", "src/shared/api/"];

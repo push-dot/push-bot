@@ -44,13 +44,13 @@ fo-mobile은 네이티브 모듈이 필요한 dev client라 web으로 띄울 수
 | 출처 | `출처:` 14/20 `t2`, 제목 14/20 밑줄, 가로 10·세로 6 | 같음. 누르면 `/materials/:kind/:id` |
 | 알림·오류 | 중지 문구 `stopResumable`/`stopDropped`, 오류 코드별 문구, 실패한 도구 줄 | 같은 문구(`domain/chat/thread.ts`) |
 | 상태 줄 | 마스코트 24, 간격 10, 최소 높이 40, `b2` 600 `t2`(도움 요청은 `orange`), 대기열 `· 앞에 작업 N개` | 같음. 마스코트는 상태(`think`/`work`/`idle`/`help`)대로 움직여요 |
-| 머리 | 글라스 둥근 버튼 44(뒤로, 더 보기), 가운데 글라스 알약: 마스코트 32 + 이름 `b1` 700, 최대 폭 210, 왼쪽 6·오른쪽 14 | 같음(`backgroundMaterial="glass"`, `push.shadow.glass`) |
+| 머리 | 글라스 둥근 버튼 44(뒤로, 더 보기), 가운데 글라스 알약: 마스코트 32 + 이름 `b1` 700, 최대 폭 210, 왼쪽 6·오른쪽 14, 간격 8 | 같음(줄 44, 좌우 16, `backgroundMaterial="glass"`). 찾기로 바뀔 때 250ms 페이드 |
 | 더 보기 메뉴 | 프로필 보기 · 채팅에서 찾기 · 대화 지우기(Push Bot), 회사 Bot은 삭제 | 같음. 삭제 확인 `<이름> Bot을 삭제할까요?` |
 | 실행 중 보내기 | `enqueue`: 대기 행(시계, 14/20 `t2`, 모서리 14), 실행이 끝나면 `flush` 로 하나씩 | 같음(`chatSend` 가 쌓고, `flushable` 이면 `chatFlush`). 중지 뒤에는 바로 보내지 않아요 |
 | 중지 | "중지하는 중", 409는 중지 완료, 403은 `CHAT_STOP_FORBIDDEN`, 누르는 중 다시 누르기 막음 | 같음 |
 | 연결 끊김 | 기본 문구 + `연결이 끊겼어요` | `작업 중 문제가 생겼어요. 연결이 끊겼어요. 다시 해 볼까요?` |
 | 지우기 확인 | `Push Bot과 나눈 대화를 지울까요?` 와 본문, 지우기/취소, 실패하면 `잠시 뒤에 다시 해 주세요.` | 같음, `dialog role="alertdialog"` 에 제목을 글자로도 그려요 |
-| 찾기 막대 | 글라스 칸 44, 돋보기 18, `b1`, `n/총` `c1` 700 `t3`, 이전·다음, 닫기 | 같음 |
+| 찾기 막대 | 줄 60, 글라스 칸 44(돋보기 18, `b1`, `n/총` `c1` 700 `t3`), 이전·다음 40씩, 닫기 44 | 같음(줄 60, 좌우 16, 단계 버튼 40씩 88) |
 | 입력창 | 글라스 알약(패딩 4, 둥글기 26), 원 36 버튼: `+` · `@` · 보내기(`ac`, 없으면 `fill2`) / 중지(`t1` 원 안 11×11 모서리 3), 글자 `h3` 400 | 같음 |
 | 빈 채팅 | 인사 말풍선(`onboardingGreeting`), 빠른 시작 줄 | 같은 인사. 빠른 시작은 자리만 |
 | 스크롤 | 열면 맨 아래, 맨 아래에 있으면 새 글을 따라가요, 위 끝에서 이전 페이지 | `scroll-start="end"`, `scrollFollowEnd=true`, `reachstart` |
@@ -240,11 +240,11 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 | 프로필 변경 되돌리기 | `data/api/profile-changes.ts`, `domain/chat/reducer.ts`(`update_my_profile` → 되돌리기 줄), `ProfileUndo` |
 | 문서 검토 시트 `/bots/:botId/review` | `screens/chat/review.contract`, `domain/chat/review.ts` |
 
-- **파일에서 고르기**: `+` → 자료 고르기 → `파일에서 고르기` → `chatAttach` 가 이름·크기만 보고 입력창 위 칩(초안의 파일 하나)으로 둬요. fo-mobile `attachDraftFile` 처럼 파일을 고르면 다른 칩이 빠지고, 자료함 칩을 붙이면 파일이 빠져요. 파일은 메시지를 보낼 때 세션이 `POST sources` 로 올리고 `attachments: [{kind: 'file', id}]` 로 보내요(fo-mobile `withUpload`). 칩을 빼거나 보내지 않으면 아무것도 올라가지 않아 자료함에 남지 않아요. 올리기가 실패하면 실행이 끝나고 스레드에 `파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.`(400·415·422는 `올릴 수 없는 파일이에요…`, 413은 `16MB까지…`)가 남아요. 이름이 `.pdf/.docx/.txt/.md` 가 아니면 고를 때 `올릴 수 없는 파일이에요`, 16MB를 넘으면 `16MB까지 올릴 수 있어요` 알림이에요. 보내는 형식은 확장자에서 정해요(iOS가 `.md` 에 `text/x-markdown` 을 붙여도 push-be가 받는 `text/markdown` 으로).
-- **본문 조립**: Exact에는 `FormData` 가 없어서 `kind=RESUME` 필드와 `file` 파트를 직접 써요. 머리·꼬리 사이에 파일 바이트가 들어가요. 합쳐서 4 MiB(URL·헤더 여유 64 KiB 뺌) 이하면 바이트로 보내고, 넘으면 `app:/tmp/upload/<id>.multipart` 에 머리 → 파일 → 꼬리 순서로 쓴 뒤 `exactBodyFrom` 으로 보내고 지워요. 4 MiB가 넘는 파일도 보낼 때만 디스크에서 스트리밍하고, 그 전에 `readFile` 로 한 번 JS에 읽어 본문 파일에 붙여요(최대 16 MiB, Hermes 힙 64 MiB 안).
-- **크기 상한 16MB (owner 확인 필요)**: fo-mobile·push-be는 20MB예요. Exact `readFile` 이 16 MiB까지만 돌려주고 `copyFile` 로는 이어 붙일 수 없어서, 본문 파일을 만들 수 있는 16 MiB까지로 낮췄어요. 같은 계정이어도 Push 앱에서 올라가던 16~20MB 파일이 push-bot에서는 `16MB까지 올릴 수 있어요 / 크기를 줄여서 다시 올려 주세요.` 로 막혀요. Exact에 "읽지 않고 이어 붙이기"나 `exactBodyFrom` 여러 조각이 생기면 20MB로 올려요(피드백 노트로 남겼어요).
+- **파일에서 고르기**: `+` → 자료 고르기 → `파일에서 고르기` → `chatAttach` 가 이름·크기만 보고 입력창 위 칩(초안의 파일 하나)으로 둬요. fo-mobile `attachDraftFile` 처럼 파일을 고르면 다른 칩이 빠지고, 자료함 칩을 붙이면 파일이 빠져요. 파일은 메시지를 보낼 때 세션이 `POST sources` 로 올리고 `attachments: [{kind: 'file', id}]` 로 보내요(fo-mobile `withUpload`). 칩을 빼거나 보내지 않으면 아무것도 올라가지 않아 자료함에 남지 않아요. 올리기가 실패하면 실행이 끝나고 스레드에 `파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.`(400·415·422는 `올릴 수 없는 파일이에요…`, 413은 `20MB까지…`)가 남아요. 이름이 `.pdf/.docx/.txt/.md` 가 아니면 고를 때 `올릴 수 없는 파일이에요`, 20MB를 넘으면 `20MB까지 올릴 수 있어요` 알림이에요. 보내는 형식은 확장자에서 정해요(iOS가 `.md` 에 `text/x-markdown` 을 붙여도 push-be가 받는 `text/markdown` 으로).
+- **본문 조립**: Exact에는 `FormData` 가 없어서 `kind=RESUME` 필드와 `file` 파트를 직접 써요. 머리·꼬리 사이에 파일 바이트가 들어가요. 합쳐서 4 MiB(URL·헤더 여유 64 KiB 뺌) 이하면 바이트로 보내고, 넘으면 `app:/tmp/upload/<id>.multipart` 에 머리 → 파일 → 꼬리 순서로 쓴 뒤 `exactBodyFrom` 으로 보내고 지워요. 4 MiB가 넘는 파일도 보낼 때만 디스크에서 스트리밍하고, 그 전에 `readFile` 로 한 번 JS에 읽어 본문 파일에 붙여요(최대 20 MiB, Hermes 힙 64 MiB 안).
+- **크기 상한 20MB**: fo-mobile·push-be와 같은 20MB예요. 20MB를 넘으면 `20MB까지 올릴 수 있어요 / 크기를 줄여서 다시 올려 주세요.` 로 막아요.
 - **결과 파일**: 실행이 만든 파일(`file` 프레임) 카드에 `미리보기` 와 공유 버튼이 있어요. 둘 다 `saveFile("artifact", downloadUrl, name)` 로 `app:/cache/share/<id>/<이름>` 에 받고 `share(files=[path])` 를 열어요. `downloadUrl` 은 `/api/v1` 아래만 받아요(앱 grant가 API 주소만 열려 있어요).
-- **문서 PDF·프로필 PDF·올린 파일**: 자료함 상세 시트의 공유 버튼(올린 파일은 그대로, Push 문서는 PDF), 나 › 허브 프로필의 `내보내기`(`GET me/profile/pdf`). A2UI 카드의 `share` 효과가 `ChatScreen` 의 `shareDocument(documentId, name)` 를 불러요.
+- **문서 PDF·프로필 PDF·올린 파일**: 자료함 상세 시트의 공유 버튼(올린 파일은 그대로, Push 문서는 PDF), 나 › 기본 프로필의 `내보내기`(`GET me/profile/pdf`). A2UI 카드의 `share` 효과가 `ChatScreen` 의 `shareDocument(documentId, name)` 를 불러요.
 - **문서 검토**: A2UI 카드의 `openReview` 효과가 `ChatScreen` 의 `review(lines)` 를 불러요. 줄을 봇마다 담아 두고 `/bots/:botId/review` 시트를 열어요. fo-mobile처럼 채팅에서 연 검토 시트에는 적용·되돌리기 버튼이 없어요.
 - **되돌리기**: `update_my_profile` 도구가 `changeId` 와 함께 끝나면 `프로필을 고쳤어요.` 줄 아래 `되돌리기` 가 붙어요. `GET me/profile/changes/:id` 로 상태를 읽고(404면 숨김, `undone` 이면 `되돌렸어요`, 읽는 중이나 읽기 실패면 fo-mobile처럼 버튼을 그대로 보여요), 누르면 `POST …/undo`. 409면 상태를 다시 읽고, 다른 실패는 `되돌리지 못했어요` 알림이에요.
 
@@ -258,7 +258,7 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 | 검토 카드 | 가로 16, 위 4, 안 20/18/60, 모서리 14, 간격 4, 라이트 `card` · 다크 `iosMaterial.dark` | 같은 값, `push.card`(다크도 `push.card`, 아래 참고) |
 | 검토 줄 | 제목 `h2` 22, 헤드라인 `c1` `t3` 위 -2 아래 4, 섹션 `c2` 600 `t3` 위 12, 역할 `b2` 600 14/21 + 날짜 `c2` `t3`, 본문 14/21 위아래 2 | 같은 값 |
 | 바뀐 줄 | 가로 -8, 세로 3, 왼쪽 24, 오른쪽 8, `radius.xs`, 뺀 줄 `redSoft` 취소선, 더한 줄 `acSoft` + 왼쪽 막대 3 `ac`, 부호 14/21 700 (9, 3), 굵게 `acText` 700, 바로 위가 뺀 줄이면 위 -2 | 같은 값 |
-| 업로드 문구 | `ATTACH_REJECTED`, `SIZE_LIMIT`, `UPLOAD_ERROR_TEXT` | 같은 문구(크기만 16MB), 자료함용 `PDF, Word 파일만 올릴 수 있어요.` 를 더했어요 |
+| 업로드 문구 | `ATTACH_REJECTED`, `SIZE_LIMIT`, `UPLOAD_ERROR_TEXT` | 같은 문구(크기만 20MB), 자료함용 `PDF, Word 파일만 올릴 수 있어요.` 를 더했어요 |
 | 공유 실패 | `FILE_SHARE_FAILED`, 마무리 안 된 서류 `FILE_SHARE_NOT_FINALIZED`, 아티팩트 `OPEN_FILE_FAILED` 알림 | 같은 문구 |
 
 다르게 그린 곳:
@@ -268,7 +268,7 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 | 검토 카드 다크 배경 | fo-mobile은 다크에서 `iosMaterial.dark`(#2C2C2E), 라이트에서 `card`(#FFF)예요. 두 값을 한 토큰으로 가진 게 없어 `push.card`(다크 #1C1E22)를 썼어요 |
 | 취소선 색 | fo-mobile은 빨간 줄이에요. Contract `text` 에 `text-decoration-color` 가 없어 글자색(`t3`)으로 그어요 |
 | 업로드 진행 | fo-mobile 자료함은 목록에 진행 막대 행을 그려요. 여기서는 `<이름> 올리는 중` 알림 줄이에요(Exact `exactUploadProgress` 는 iOS 검증 뒤에). 채팅은 fo-mobile처럼 보낼 때 올려서 따로 그리지 않아요 |
-| 자료함 `서류 올리기` | fo-mobile처럼 빈 목록 버튼과 `+` 메뉴 둘 다 `서류 가져오기`(파일에서 고르기 / Bot 채팅에서 새로 만들기)를 열어요. fo-mobile은 액션 시트, 여기서는 대화상자예요 |
+| 자료함 `서류 올리기` | fo-mobile처럼 빈 목록 버튼과 `+` 메뉴 둘 다 `서류 가져오기`(파일에서 고르기 / Bot 채팅에서 새로 만들기)를 열어요. fo-mobile은 액션 시트, 여기서는 공용 `SheetBody` 모달 시트예요 |
 | 선택기 형식 거르기 | fo-mobile은 선택기가 PDF·Word·텍스트만 보여 줘요. Exact `accept` 에 문서 형식을 쓰려면 app.json `file_handlers` 로 앱을 그 파일의 "열기" 대상으로 등록해야 해서, 모든 파일을 보여 주고 이름으로 막아요 |
 | 채팅 `+` | fo-mobile 처럼 자료 고르기 시트예요(아래 "자료 고르기" 절). `문서 검토`·`결과 받기` 자리는 없어요(둘 다 카드와 파일 카드에서 열려요) |
 
@@ -281,14 +281,14 @@ fo-mobile `9d2047a4` 의 `screens/chat/material-picker-screen.tsx`, `features/ch
 web 화면 테스트는 `pick` 으로 파일 선택을 대신하고, 공유 시트와 `exactBodyTo` 는 web 테스트가 흉내 내지 못해서 소스 답(`answer source saveFile`)으로 대신했어요. iOS 빌드(Xcode 27.1)가 생기면 확인해요.
 
 - [ ] `+` → 자료 고르기 → 파일에서 고르기가 문서 선택기를 열고, 고른 PDF가 칩이 되고, 보낼 때 `POST sources` 201 뒤 메시지가 나가요
-- [ ] 4 MiB 아래 파일이 바이트 본문으로, 4 MiB~16 MiB 파일이 `exactBodyFrom` 으로 `POST sources` 201을 받아요(staging). 한글 파일 이름이 서버에 그대로 저장돼요
-- [ ] 16 MiB 넘는 파일은 올리기 전에 `16MB까지 올릴 수 있어요` 알림이에요
+- [ ] 4 MiB 아래 파일이 바이트 본문으로, 4 MiB~20 MiB 파일이 `exactBodyFrom` 으로 `POST sources` 201을 받아요(staging). 한글 파일 이름이 서버에 그대로 저장돼요
+- [ ] 20 MiB 넘는 파일은 올리기 전에 `20MB까지 올릴 수 있어요` 알림이에요
 - [ ] 결과 파일 카드 `미리보기`·공유가 `exactBodyTo` 로 받고 공유 시트에 파일 이름 그대로 떠요(파일 앱 저장, 메일 첨부)
-- [ ] 자료함 상세 공유(올린 파일, Push 문서 PDF), 나 › 허브 프로필 `내보내기`(프로필 PDF)
+- [ ] 자료함 상세 공유(올린 파일, Push 문서 PDF), 나 › 기본 프로필 `내보내기`(프로필 PDF)
 - [ ] 마무리 안 된 문서 공유가 `아직 마무리되지 않은 서류라 공유할 수 없어요.` 를 보여요
 - [ ] 자료함 빈 목록 버튼과 `+` → `서류 올리기` → `서류 가져오기` → 파일에서 고르기 → 올린 뒤 목록에 나타나요
 - [ ] diff 카드의 전체 보기가 검토 시트를 모달로 열고 닫기로 채팅에 돌아와요
-- [ ] 되돌리기 → 허브 프로필이 바뀐 값에서 이전 값으로 돌아와요
+- [ ] 되돌리기 → 기본 프로필이 바뀐 값에서 이전 값으로 돌아와요
 
 ## 크레딧 배너·불빛·자료 읽기·기다림·표 열 폭
 

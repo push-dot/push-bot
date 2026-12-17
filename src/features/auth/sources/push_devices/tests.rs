@@ -91,6 +91,18 @@ fn no_subscription_registers_nothing() {
 }
 
 #[test]
+fn an_empty_device_token_registers_nothing_without_a_request_or_failure() {
+    let mut w = world(None, answering(201));
+    let android = json!({ "apple": null, "android": { "token": "", "appId": "app.push.bot", "installationId": "i1" } });
+    for subscription in [apple(""), android] {
+        let id = register(&mut w, subscription);
+        w.settle();
+        assert_eq!(registered(&mut w, id), Ok(String::new()));
+    }
+    assert!(w.calls.is_empty());
+}
+
+#[test]
 fn a_rotated_token_removes_the_old_row_before_registering_the_new_one_and_the_same_token_does_not_remove_itself() {
     let mut w = world(Some(OLD), answering(201));
     register(&mut w, apple("new"));
@@ -101,6 +113,59 @@ fn a_rotated_token_removes_the_old_row_before_registering_the_new_one_and_the_sa
     register(&mut same, apple("aa"));
     same.settle();
     assert_eq!(same.paths(), ["POST /me/devices"]);
+}
+
+#[test]
+fn a_failed_registration_names_the_server_reason_in_the_failure_message() {
+    let mut w = world(None, |_| {
+        Some(reply(422, json!({ "error": { "code": "BAD_DEVICE", "message": "device token rejected" } })))
+    });
+    let id = register(&mut w, apple("aa"));
+    w.settle();
+    let done = w.done.remove(&id).expect("the registration finished");
+    let error = crate::features::auth::sources::shape(done).unwrap_err();
+    match error {
+        exact_runner::DataError::Failed(exact_runner::failure::FailureCode::Error, message, reason) => {
+            assert_eq!(message, "HTTP 422: BAD_DEVICE: device token rejected");
+            assert_eq!(reason, "DomainError");
+        }
+        other => panic!("expected a failed registration, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_failed_registration_is_not_retried_until_a_new_registration_starts() {
+    let mut w = world(None, answering(422));
+    let id = register(&mut w, apple("aa"));
+    w.settle();
+    assert!(registered(&mut w, id).is_err());
+    assert_eq!(w.paths(), ["POST /me/devices"]);
+    w.advance(60_000.0);
+    assert_eq!(w.paths(), ["POST /me/devices"]);
+    let next = register(&mut w, apple("aa"));
+    w.settle();
+    assert!(registered(&mut w, next).is_err());
+    assert_eq!(w.paths(), ["POST /me/devices", "POST /me/devices"]);
+}
+
+#[test]
+fn a_registration_failure_body_with_tokens_does_not_leak_them_into_the_failure_message() {
+    let apns = "ab".repeat(32);
+    let body = json!({ "error": { "code": "ECHO", "message": format!("ExponentPushToken[secret] {apns}") } });
+    let mut w = world(None, move |_| Some(reply(422, body.clone())));
+    let id = register(&mut w, apple("aa"));
+    w.settle();
+    let done = w.done.remove(&id).expect("the registration finished");
+    let error = crate::features::auth::sources::shape(done).unwrap_err();
+    let message = match error {
+        exact_runner::DataError::Failed(_, message, _) => message,
+        other => panic!("expected a failed registration, got {other:?}"),
+    };
+    assert!(message.starts_with("HTTP 422: ECHO: "), "{message}");
+    assert!(!message.contains("ExponentPushToken"), "{message}");
+    assert!(!message.contains(&apns), "{message}");
+    assert!(message.contains("[redacted]"), "{message}");
+    assert!(message.chars().count() <= 200, "{message}");
 }
 
 #[test]

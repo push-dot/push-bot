@@ -4,11 +4,13 @@ use serde_json::{json, Value as Json};
 
 use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::features::chat::{
-    elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits, Mascot,
-    RowKind, ServerError, SourceLink, ToolItem, ToolState, READ_OFF_TEXT,
+    elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits,
+    EvidenceAnswer, EvidenceDraftCard, Mascot, RowKind, ServerError, SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer,
+    ToolItem, ToolState, READ_OFF_TEXT,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::text::keep_hangul_words;
 
 const AT: &str = "2026-11-25T21:00:00Z";
@@ -100,7 +102,6 @@ fn stored_frames_replay_into_the_same_rows_the_stream_drew_with_the_reply_source
             "User:안녕",
             "Notice:중지했어요. 고치던 내용은 반영하지 않았어요.",
             "User:정리해 줘",
-            "Notice:읽지 못했어요",
             "Bot:정리했어요"
         ]
     );
@@ -137,6 +138,39 @@ fn names_show_as_fo_mobile_display_name_a_file_card_without_its_extension_a_sent
         ]
     );
     assert_eq!(view(&reduce(&empty_chat(), &send("u1", "봐 줘", 0.0))).rows[0].label, "");
+}
+
+#[test]
+fn a_code_session_event_in_the_transcript_draws_a_card_with_status_and_repo() {
+    let s = restore_turns(
+        &[turn(
+            "t1",
+            ("m1", "코드 고쳐 줘"),
+            vec![json!({
+                "type": "codeSession",
+                "sessionId": "cs9",
+                "title": "API 버그",
+                "status": "archived",
+                "repo": { "owner": "acme", "name": "api", "ref": "main" },
+                "createdAt": AT,
+                "seq": 1,
+                "at": AT
+            })],
+            Some(TurnAssistant {
+                message_id: "a1".into(),
+                text: "Code로 이어갈게요".into(),
+                sources: vec![],
+            }),
+        )],
+        None,
+    );
+    let shown = view(&s);
+    let row = shown.rows.iter().find(|r| r.kind == RowKind::CodeSession).expect("code card");
+    assert_eq!(row.text, "API 버그");
+    assert_eq!(row.session_id, "cs9");
+    assert_eq!(row.code_status, "archived");
+    assert_eq!(row.label, "보관됨");
+    assert_eq!(row.repo_label, "acme/api @ main");
 }
 
 #[test]
@@ -201,6 +235,24 @@ fn a_bot_bubble_is_read_without_markdown_marks_its_label_is_the_answers_plain_wo
     );
     let row = view(&s).rows.pop().unwrap();
     assert_eq!((row.kind, row.label.as_str()), (RowKind::Bot, "토스 공고는 여기에 있어요"));
+}
+
+#[test]
+fn a_split_bot_reply_keeps_the_whole_text_and_groups_its_paragraphs_for_bubbles() {
+    let s = reduce(
+        &reduce(&empty_chat(), &send("u1", "봐 줘", 0.0)),
+        &frame(json!({ "type": "token", "text": "first\n\nsecond\n\nthird" }), 1.0, "j1"),
+    );
+    let row = view(&s).rows.pop().unwrap();
+    assert_eq!(row.text, "first\n\nsecond\n\nthird");
+    assert_eq!(row.paragraphs.len(), 3);
+    let single = reduce(
+        &reduce(&empty_chat(), &send("u1", "봐 줘", 0.0)),
+        &frame(json!({ "type": "token", "text": "first\nsecond" }), 1.0, "j1"),
+    );
+    let row = view(&single).rows.pop().unwrap();
+    assert_eq!(row.text, "first\nsecond");
+    assert!(row.paragraphs.is_empty());
 }
 
 #[test]
@@ -385,15 +437,35 @@ fn a_turn_failure_counts_only_after_the_last_message() {
 
 #[test]
 fn upload_refusals_read_as_the_files_words() {
-    for (code, status, reason) in [
+    for (code, status, details) in [
         ("UPLOAD_FAILED", 500, None),
         ("UPLOAD_REJECTED", 400, None),
         ("UPLOAD_TOO_LARGE", 413, None),
-        ("UPLOAD_QUOTA", 413, Some("UPLOAD_QUOTA")),
+        ("UPLOAD_QUOTA", 413, Some(json!({"reason": "UPLOAD_QUOTA"}))),
     ] {
-        let notice = upload_failure_of(status, UploadPurpose::Chat, reason);
-        assert_eq!(error_text(code, None), format!("{}. {}", notice.title, notice.body));
+        let f = ApiFailure {
+            kind: ErrorKind::Unknown,
+            status,
+            code: "X".into(),
+            message: String::new(),
+            details: details.clone().and_then(|d| d.as_object().cloned()),
+        };
+        let notice = upload_failure_of(&f, UploadPurpose::Chat);
+        assert_eq!(error_text(code, details.as_ref()), format!("{}. {}", notice.title, notice.body));
     }
+    let details = json!({"limitBytes": 1073741824, "usedBytes": 1073741824});
+    let f = ApiFailure {
+        kind: ErrorKind::Unknown,
+        status: 413,
+        code: "STORAGE_QUOTA_EXCEEDED".into(),
+        message: String::new(),
+        details: details.as_object().cloned(),
+    };
+    assert_eq!(upload_failure_of(&f, UploadPurpose::Chat).title, "저장 공간이 가득 찼어요");
+    assert_eq!(
+        error_text("UPLOAD_QUOTA", Some(&details)),
+        "저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요."
+    );
 }
 
 #[test]
@@ -423,4 +495,205 @@ fn the_header_pill_is_named_as_fo_mobiles_profile_label_the_spoken_name_then_pro
     };
     assert_eq!(header_of(&bot("모아페이", BotKind::Company)).profile_label, "모아페이 Bot 프로필 보기");
     assert_eq!(header_of(&bot("Push Bot", BotKind::Push)).profile_label, "Push Bot 프로필 보기");
+}
+
+fn tool_card(rows: Option<Vec<ToolActionRow>>) -> ToolActionCard {
+    ToolActionCard {
+        id: "card-1".into(),
+        title: "사이트에서 제출해요".into(),
+        summary: "사이트에서 제출해요".into(),
+        tool: "site_submit".into(),
+        args: ToolActionArgs {
+            i: 3,
+            label: "지원하기".into(),
+            url: "https://example.co.kr/apply/123".into(),
+            fields: vec![],
+        },
+        options: vec![ToolActionOption {
+            id: "approve".into(),
+            label: "실행".into(),
+        }],
+        rows,
+        foot: String::new(),
+    }
+}
+
+fn approval_event(id: &str) -> Json {
+    json!({
+        "type": "approval",
+        "id": id,
+        "kind": "TOOL_ACTION",
+        "title": "사이트에서 제출해요",
+        "summary": "지원서를 보내기 전에 한 번 더 확인해 주세요.",
+        "toolName": "site_submit",
+        "args": {
+            "i": 3,
+            "label": "지원하기",
+            "url": "https://example.co.kr/apply/123",
+            "fields": [{ "label": "이름", "value": "김푸시", "kind": "text" }],
+        },
+        "options": [
+            { "id": "approve", "label": "실행" },
+            { "id": "reject", "label": "닫기" }
+        ],
+        "rows": [
+            { "label": "사이트", "value": "https://example.co.kr/apply/123" },
+            { "label": "누를 버튼", "value": "지원하기" },
+            { "label": "이름", "value": "김푸시" },
+            { "label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요." }
+        ],
+        "seq": 1,
+        "at": AT,
+    })
+}
+
+#[test]
+fn a_restored_tool_action_is_answerable_until_the_transcript_answers_it() {
+    let open = turn("t1", ("u1", "지원해 줘"), vec![approval_event("card-1")], None);
+    let v = view(&restore_turns(&[open], None));
+    assert_eq!(v.answerable, "card-1");
+    let row = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap();
+    assert!(row.tool_action.as_ref().unwrap().answerable);
+
+    for status in ["APPROVED", "REJECTED", "RESOLVED", "EXPIRED"] {
+        let mut answered = turn("t1", ("u1", "지원해 줘"), vec![approval_event("card-1")], None);
+        answered.answer = Some(json!({ "id": "card-1", "status": status }));
+        let v = view(&restore_turns(&[answered], None));
+        assert_eq!(v.answerable, "", "{status}");
+        let row = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap();
+        assert!(!row.tool_action.as_ref().unwrap().answerable, "{status}");
+    }
+
+    for status in ["RESOLVED", "EXPIRED"] {
+        let mut closed = turn("t1", ("u1", "지원해 줘"), vec![approval_event("card-1")], None);
+        closed.status = status.into();
+        let v = view(&restore_turns(&[closed], None));
+        assert_eq!(v.answerable, "", "{status}");
+    }
+}
+
+#[test]
+fn a_tool_action_row_shows_the_host_and_marks_only_the_fields_between_button_and_warning() {
+    let card = tool_card(Some(vec![
+        ToolActionRow {
+            label: "사이트".into(),
+            value: "https://example.co.kr/apply/123".into(),
+        },
+        ToolActionRow {
+            label: "누를 버튼".into(),
+            value: "지원하기".into(),
+        },
+        ToolActionRow {
+            label: "이름".into(),
+            value: "김푸시".into(),
+        },
+        ToolActionRow {
+            label: "비밀번호".into(),
+            value: "••••".into(),
+        },
+        ToolActionRow {
+            label: "되돌릴 수 없어요".into(),
+            value: "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요.".into(),
+        },
+    ]));
+    let s = ChatState {
+        items: vec![ChatItem::ToolAction { card, answer: None }],
+        ..empty_chat()
+    };
+    let v = view(&s);
+    let row = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap();
+    let t = row.tool_action.as_ref().unwrap();
+    assert_eq!(
+        t.rows.iter().map(|r| r.value.as_str()).collect::<Vec<_>>(),
+        [
+            "example.co.kr",
+            "지원하기",
+            "김푸시",
+            "••••",
+            "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요."
+        ]
+    );
+    assert_eq!(t.rows.iter().map(|r| r.field_index).collect::<Vec<_>>(), [-1, -1, 0, 1, -1]);
+    assert_eq!(t.field_count, 2);
+    assert!(t.has_rows);
+}
+
+#[test]
+fn an_unparseable_site_url_keeps_the_row_value() {
+    let mut card = tool_card(Some(vec![ToolActionRow {
+        label: "사이트".into(),
+        value: "https://example.co.kr/apply/123".into(),
+    }]));
+    card.args.url = "not a url".into();
+    let s = ChatState {
+        items: vec![ChatItem::ToolAction { card, answer: None }],
+        ..empty_chat()
+    };
+    let v = view(&s);
+    let t = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap().tool_action.as_ref().unwrap();
+    assert_eq!(t.rows[0].value, "https://example.co.kr/apply/123");
+}
+
+#[test]
+fn a_new_message_does_not_close_an_evidence_draft_card() {
+    let card = EvidenceDraftCard {
+        id: "approval-1".into(),
+        title: "프로젝트를 경력에 넣을까요?".into(),
+        summary: "한 단락 요약".into(),
+        evidence_id: "evidence-1".into(),
+        options: vec![
+            ToolActionOption {
+                id: "add".into(),
+                label: "넣기".into(),
+            },
+            ToolActionOption {
+                id: "edit".into(),
+                label: "고치기".into(),
+            },
+            ToolActionOption {
+                id: "skip".into(),
+                label: "안 넣기".into(),
+            },
+        ],
+    };
+    let s = ChatState {
+        items: vec![ChatItem::EvidenceDraft { card, answer: None }],
+        ..empty_chat()
+    };
+    let s = reduce(&s, &send("u2", "새 메시지", 1.0));
+    let v = view(&s);
+    let row = v.rows.iter().find(|r| r.kind == RowKind::EvidenceDraft).unwrap();
+    let evidence = row.evidence.as_ref().unwrap();
+    assert_eq!(evidence.id, "approval-1");
+    assert_eq!(evidence.answer, "");
+    assert!(evidence.answerable);
+    let answered = reduce(
+        &s,
+        &ChatAction::EvidenceAnswered {
+            id: "approval-1".into(),
+            option: "add".into(),
+        },
+    );
+    let v = view(&answered);
+    let row = v.rows.iter().find(|r| r.kind == RowKind::EvidenceDraft).unwrap();
+    assert_eq!(row.evidence.as_ref().unwrap().answer, "added");
+    assert!(!row.evidence.as_ref().unwrap().answerable);
+    assert_eq!(EvidenceAnswer::Edited.as_str(), "edited");
+}
+
+#[test]
+fn a_tool_action_without_rows_falls_back_to_its_summary() {
+    let s = ChatState {
+        items: vec![ChatItem::ToolAction {
+            card: tool_card(None),
+            answer: Some(ToolAnswer::Rejected),
+        }],
+        ..empty_chat()
+    };
+    let v = view(&s);
+    let t = v.rows.iter().find(|r| r.kind == RowKind::ToolAction).unwrap().tool_action.as_ref().unwrap();
+    assert!(!t.has_rows);
+    assert!(t.rows.is_empty());
+    assert_eq!(t.summary, "사이트에서 제출해요");
+    assert_eq!(t.answered, "rejected");
 }

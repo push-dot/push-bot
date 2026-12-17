@@ -28,12 +28,3 @@ pub fn plan_limit(failure: Option<&ApiFailure>) -> Option<(f64, String)> {
     let plan = as_text(details.and_then(|d| d.get("plan")));
     (limit.is_finite() && limit.fract() == 0.0 && !plan.is_empty()).then_some((limit, plan))
 }
-
-pub fn schedule_limit(failure: &ApiFailure) -> Option<f64> {
-    failure
-        .details
-        .as_ref()
-        .and_then(|d| d.get("limit"))
-        .and_then(Json::as_f64)
-        .filter(|l| l.fract() == 0.0)
-}

@@ -117,6 +117,37 @@ pub fn real_rustup_env() -> Result<Env, String> {
     rustup_env(&utf8_process_env(), &|p| p.exists(), &is_proxy)
 }
 
+fn cargo_bin_dir(env: &Env) -> PathBuf {
+    env.get("CARGO_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_of(env))
+        .join("bin")
+}
+
+pub fn with_cargo_bin_on_path(mut env: Env) -> Env {
+    let bin = cargo_bin_dir(&env);
+    let bin_s = bin.to_string_lossy();
+    if bin_s.is_empty() {
+        return env;
+    }
+    let rest = env.get("PATH").cloned().unwrap_or_default();
+    let tail = rest
+        .split(delimiter())
+        .filter(|entry| !entry.is_empty() && Path::new(entry) != bin.as_path());
+    let path = std::iter::once(bin_s.into_owned())
+        .chain(tail.map(String::from))
+        .collect::<Vec<_>>()
+        .join(&delimiter().to_string());
+    env.insert("PATH".into(), path);
+    env
+}
+
+pub fn setup_child_env() -> Env {
+    let base = with_cargo_bin_on_path(utf8_process_env());
+    rustup_env(&base, &|p| p.exists(), &is_proxy).unwrap_or(base)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,6 +233,18 @@ mod tests {
             ),
             Err(HINT.to_string())
         );
+    }
+
+    #[test]
+    fn cargo_bin_is_prepended_even_when_rustup_is_not_installed_yet() {
+        let got = with_cargo_bin_on_path(env_of(&[("HOME", "/h"), ("PATH", "/usr/bin")]));
+        assert_eq!(got["PATH"], "/h/.cargo/bin:/usr/bin");
+        let got = with_cargo_bin_on_path(env_of(&[
+            ("HOME", "/x"),
+            ("CARGO_HOME", "/h/.cargo"),
+            ("PATH", "/usr/bin"),
+        ]));
+        assert_eq!(got["PATH"], "/h/.cargo/bin:/usr/bin");
     }
 
     #[test]

@@ -23,6 +23,7 @@
     ]
   },
   "display": "standalone",
+  "quiet_push_when_shown": true,
   "forma": "src/theme/app.forma",
   "app": {
     "id": "app.push.bot",
@@ -63,7 +64,10 @@
       "packages": [
         "@exact/purchases",
         "@exact/push",
-        "@exact/clipboard"
+        "@exact/clipboard",
+        "@exact/passkeys",
+        "@exact/sign-in",
+        "@exact/local-auth"
       ]
     }
   }

@@ -124,13 +124,14 @@ fn mark_block(block: &Block, query: &str, current: i64, next: &mut i64) -> Block
 pub fn mark_row(row: &ChatRow, query: &str, current: i64) -> ChatRow {
     let mut next = 0;
     match row.kind {
-        RowKind::User => {
+        RowKind::User | RowKind::Failed => {
             let line = Line {
                 parts: vec![Part {
                     text: row.text.clone(),
                     bold: false,
                     route: String::new(),
                     mark: MARK_NONE,
+                    code: false,
                 }],
             };
             ChatRow {
@@ -138,8 +139,17 @@ pub fn mark_row(row: &ChatRow, query: &str, current: i64) -> ChatRow {
                 ..row.clone()
             }
         }
-        RowKind::Bot => ChatRow {
+        RowKind::Bot if row.paragraphs.is_empty() => ChatRow {
             blocks: Arc::new(row.blocks.iter().map(|b| mark_block(b, query, current, &mut next)).collect()),
+            ..row.clone()
+        },
+        RowKind::Bot => ChatRow {
+            paragraphs: Arc::new(
+                row.paragraphs
+                    .iter()
+                    .map(|p| p.iter().map(|b| mark_block(b, query, current, &mut next)).collect())
+                    .collect(),
+            ),
             ..row.clone()
         },
         _ => row.clone(),

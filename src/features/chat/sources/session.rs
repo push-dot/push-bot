@@ -5,8 +5,8 @@ use serde_json::{json, Value as Json};
 use super::view::{chat_view, Extra};
 use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use crate::features::chat::{
-    empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatRow, ChatState, CloseReason, Edits,
-    RowKind, Run, ServerError, ThreadView,
+    empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow, ChatState, CloseReason,
+    Edits, Frame, RowKind, Run, ServerError, StreamEvent, ThreadView,
 };
 use crate::features::files::Picked;
 use crate::features::materials::Staged;
@@ -44,21 +44,33 @@ pub struct Pick {
 }
 
 #[derive(Debug, Clone)]
+pub struct FailedSend {
+    pub id: String,
+    pub body: Outgoing,
+    pub key: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct Session {
     pub epoch: u64,
     pub state: ChatState,
     pub version: f64,
     pub pending: Option<Outgoing>,
+    pub pending_local: String,
     pub newest: Vec<Turn>,
     pub older: Vec<Turn>,
     pub older_pages: usize,
     pub cursor: Option<String>,
     pub sent: u64,
+    pub send_seq: u64,
     pub loaded: bool,
     pub held: VecDeque<Outgoing>,
     pub stream: u64,
     pub inflight: Option<Outgoing>,
     pub inflight_key: String,
+    pub inflight_local: String,
+    pub retry_key: Option<String>,
+    pub failed_send: Option<FailedSend>,
     pub consent: Option<Outgoing>,
     pub known: HashSet<String>,
     pub answer: Option<Pick>,
@@ -73,16 +85,21 @@ impl Session {
             state: empty_chat(),
             version: 0.0,
             pending: None,
+            pending_local: String::new(),
             newest: vec![],
             older: vec![],
             older_pages: 0,
             cursor: None,
             sent: 0,
+            send_seq: 0,
             loaded: false,
             held: VecDeque::new(),
             stream: 0,
             inflight: None,
             inflight_key: String::new(),
+            inflight_local: String::new(),
+            retry_key: None,
+            failed_send: None,
             consent: None,
             known: HashSet::new(),
             answer: None,
@@ -127,8 +144,15 @@ impl Session {
     }
 
     pub fn view(&self, now: f64, stop_error: &str) -> shapes::ChatView {
-        let thread = self.thread(now);
-        let mut rows = self.live_rows(thread.rows.clone());
+        let mut thread = self.thread(now);
+        let mut rows = self.live_rows(std::mem::take(&mut thread.rows));
+        if let Some(failed) = &self.failed_send {
+            for row in &mut rows {
+                if row.id == failed.id && row.kind == RowKind::User {
+                    row.kind = RowKind::Failed;
+                }
+            }
+        }
         rows.extend(self.queued_rows());
         let interrupted = matches!(self.state.run, Run::Idle { interrupted: true });
         chat_view(
@@ -145,6 +169,8 @@ impl Session {
     }
 
     fn launch(&mut self, body: Outgoing, now: f64) {
+        self.failed_send = None;
+        self.retry_key = None;
         if let Run::Awaiting {
             surface_id: Some(surface_id), ..
         } = &self.state.run
@@ -157,12 +183,14 @@ impl Session {
             });
         }
         self.sent += 1;
+        let local = format!("local-{}", self.sent);
         self.dispatch(&ChatAction::Send {
-            id: format!("local-{}", self.sent),
+            id: local.clone(),
             text: body.text.clone(),
             at: now,
             chips: body.chips.clone(),
         });
+        self.pending_local = local;
         self.pending = Some(body);
     }
 
@@ -202,6 +230,31 @@ impl Session {
         self.answer = Some(pick);
     }
 
+    pub fn answer_evidence(&mut self, pick: Pick, now: f64) {
+        if self.answer.is_some() {
+            return;
+        }
+        let open = self
+            .state
+            .items
+            .iter()
+            .any(|item| matches!(item, ChatItem::EvidenceDraft { card, answer: None } if card.id == pick.surface_id));
+        if !open {
+            return;
+        }
+        let picked = if pick.option_ids.is_empty() {
+            vec![pick.option_id.clone()]
+        } else {
+            pick.option_ids.clone()
+        };
+        self.dispatch(&ChatAction::Answer {
+            surface_id: pick.surface_id.clone(),
+            picked,
+            at: now,
+        });
+        self.answer = Some(pick);
+    }
+
     pub fn edit(&mut self, surface_id: &str, edits: Vec<crate::features::a2ui::ModelEdit>) {
         let paths: HashSet<String> = edits.iter().map(|e| e.path.clone()).collect();
         let kept = self.cards.entry(surface_id.into()).or_default();
@@ -218,8 +271,33 @@ impl Session {
         self.older_pages = 0;
         self.cursor = next_cursor;
         self.known = rows_of(&self.state.items, &CardContext::default()).into_iter().map(|r| r.id).collect();
+        self.failed_send = None;
         self.loaded = true;
         self.version += 1.0;
+    }
+
+    pub fn has_code_cards(&self) -> bool {
+        self.state.items.iter().any(|i| matches!(i, ChatItem::CodeSession { .. }))
+    }
+
+    pub fn apply_code_statuses(&mut self, list: &Json) {
+        let current: HashMap<&str, &str> = list
+            .get("data")
+            .and_then(Json::as_array)
+            .map(|a| a.iter().filter_map(|v| Some((v.get("id")?.as_str()?, v.get("status")?.as_str()?))).collect())
+            .unwrap_or_default();
+        let mut changed = false;
+        for item in self.state.items.iter_mut() {
+            if let ChatItem::CodeSession { session_id, status, .. } = item {
+                if let Some(now) = current.get(session_id.as_str()).filter(|n| **n != status.as_str()) {
+                    *status = (*now).to_string();
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.version += 1.0;
+        }
     }
 
     pub fn on_action(&mut self, action: ChatAction) {
@@ -235,6 +313,27 @@ impl Session {
         } else {
             self.dispatch(&action);
         }
+    }
+
+    pub fn on_stream_action(&mut self, action: ChatAction, local: Option<&str>) {
+        if let (
+            Some(local),
+            ChatAction::Frame(StreamEvent {
+                frame: Frame::UserMessage { id, text, masked },
+                ..
+            }),
+        ) = (local, &action)
+        {
+            self.dispatch(&ChatAction::UserMessage {
+                local: local.into(),
+                id: id.clone(),
+                text: text.clone(),
+                masked: *masked,
+            });
+            self.inflight = None;
+            return;
+        }
+        self.on_action(action);
     }
 
     pub fn turns_shown(&self) -> Vec<Turn> {

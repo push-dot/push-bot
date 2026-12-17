@@ -8,40 +8,40 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::api::{
-    allow_read_files, delete_bot, delete_schedule, delete_site_grant, get_bot, get_bots, get_notifications, get_schedules, patch_bot, patch_schedule_enabled,
-    post_bot, post_bot_read, post_link_preview, post_notifications_read, post_schedule, put_reference_consent, search_bots, search_postings,
+    allow_read_files, delete_bot, delete_site_grant, get_bot, get_bots, get_notice, patch_bot, post_bot, post_bot_read, post_link_preview,
+    put_reference_consent, search_bots, search_postings,
 };
 use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
-use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS, SCHEDULE};
+use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS};
+use crate::features::bots::visible_notice;
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
-use crate::features::bots::{bell_label, notification_rows, unread_count, TargetKind};
 use crate::features::bots::{bot_reply_of, ok_bot_reply, BotReply};
 use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, Bot, BotRow};
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
 use crate::features::bots::{palette_of, Palette};
-use crate::features::bots::{schedule_body, schedule_row, schedule_save_error, ScheduleDraft};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{self, list};
 use crate::shared::api::contract::{BotColor, BotKind};
-use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::infra::constants::NOTICE_SECRET;
+use crate::shared::infra::secret::kept;
 use crate::shared::utils::links::posting_links;
+use crate::shared::utils::number::with_commas;
 use crate::shared::utils::text::{js_trim, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
-pub const SOURCES: [&str; 21] = [
+pub const SOURCES: [&str; 16] = [
     "bots",
     "botSwatches",
     "botSearch",
-    "botNotifications",
     "patchBot",
     "markBotRead",
     "deleteBot",
     "botProfile",
-    "botSchedules",
     "botLimitTitles",
     "newSearch",
     "createBot",
@@ -49,11 +49,8 @@ pub const SOURCES: [&str; 21] = [
     "newBotOpened",
     "takeCreateOutcome",
     "revokeSite",
-    "createSchedule",
-    "setScheduleEnabled",
-    "deleteSchedule",
-    "readNotification",
-    "readAllNotifications",
+    "currentNotice",
+    "dismissNotice",
 ];
 
 #[derive(Debug, Default)]
@@ -150,6 +147,9 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
         Ok(_) if shown => return Err(malformed_failure(200)),
         Ok(_) => return Ok(bots_failed(true)),
         Err(failure) if shown => return Err(failure),
+        Err(failure) if is_aborted(&failure) || (!shown && failure.kind == ErrorKind::Network) => {
+            return Ok(bots_failed(false));
+        }
         Err(failure) => return rethrown(failure).map(bots_failed),
     };
     if app.auth.sessions.sign_in() == asked {
@@ -190,6 +190,7 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
                 })
             })
             .collect(),
+        company_count: with_commas(company_names(&all).len() as i64),
     }
     .to_value())
 }
@@ -198,6 +199,7 @@ fn bots_failed(failed: bool) -> Value {
     shapes::BotsData {
         failed,
         push: empty_row(),
+        company_count: "0".into(),
         ..Default::default()
     }
     .to_value()
@@ -280,7 +282,7 @@ fn paint(p: Palette) -> (String, String, String) {
     (p.body.into(), p.fold_dark.into(), p.fold_light.into())
 }
 
-fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: Option<Fetched>) -> Result<Value, ApiFailure> {
+fn profile_data(app: &App, id: &str, detail: Fetched, home: Option<Fetched>) -> Result<Value, ApiFailure> {
     let failed = |failed: bool| shapes::ProfileData { failed, ..Default::default() }.to_value();
     let detail = match detail {
         Ok(detail) => detail.unwrap_or_default(),
@@ -293,11 +295,6 @@ fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: 
         .and_then(|h| h.ok().flatten())
         .map(|e| company_names(&bots_of(app, e.get("data"))))
         .unwrap_or_default();
-    let schedules = schedules
-        .ok()
-        .flatten()
-        .filter(|s| !s.is_null())
-        .map(|s| list(Some(&s), read::schedule).len() as f64);
     let bot = &profile.bot;
     let posting = profile.posting.as_ref();
     let groups = profile_groups(&ProfileGroupsInput {
@@ -308,7 +305,6 @@ fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: 
         material_count: profile.material_count,
         company_count: companies.len() as f64,
         allowed_count: profile.allowed_sites.as_ref().map_or(0.0, |s| s.len() as f64),
-        schedule_count: schedules,
     });
     let links = posting.map(|p| posting_links(&p.id));
     let (body, fold_dark, fold_light) = paint(palette_of(bot.color));
@@ -359,33 +355,6 @@ fn profile_data(app: &App, id: &str, detail: Fetched, schedules: Fetched, home: 
         companies,
     }
     .to_value())
-}
-
-fn schedules_data(got: Fetched) -> Result<Value, ApiFailure> {
-    match got {
-        Ok(rows) if !listed(rows.as_ref()) => Ok(shapes::SchedulesData {
-            failed: true,
-            ..Default::default()
-        }
-        .to_value()),
-        Ok(rows) => Ok(shapes::SchedulesData {
-            loaded: true,
-            failed: false,
-            rows: list(rows.as_ref(), read::schedule)
-                .iter()
-                .map(schedule_row)
-                .map(|r| shapes::ScheduleView {
-                    id: r.id,
-                    prompt: r.prompt,
-                    timing: r.timing,
-                    error: r.error,
-                    enabled: r.enabled,
-                })
-                .collect(),
-        }
-        .to_value()),
-        Err(failure) => rethrown(failure).map(|failed| shapes::SchedulesData { failed, ..Default::default() }.to_value()),
-    }
 }
 
 fn posting_view(row: PostingRow) -> shapes::PostingRowView {
@@ -455,55 +424,22 @@ fn new_search_data(app: &App, link: bool, got: Fetched) -> Result<Value, ApiFail
     .to_value())
 }
 
-fn notifications_data(now: &Local, got: Fetched) -> Result<Value, ApiFailure> {
+fn notice_data(store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
     let envelope = match got {
         Ok(envelope) => envelope.unwrap_or_default(),
         Err(failure) => {
-            let failed = rethrown(failure)?;
-            return Ok(shapes::NotificationsData {
-                failed,
-                label: bell_label(0),
-                ..Default::default()
-            }
-            .to_value());
+            rethrown(failure)?;
+            return Ok(shapes::NoticeData::default().to_value());
         }
     };
-    if !listed(envelope.get("data")) {
-        return Ok(shapes::NotificationsData {
-            failed: true,
-            label: bell_label(0),
-            ..Default::default()
-        }
-        .to_value());
-    }
-    let items = list(envelope.get("data"), read::notification);
-    let unread = unread_count(&items);
-    Ok(shapes::NotificationsData {
-        loaded: true,
-        failed: false,
-        unread: unread as f64,
-        label: bell_label(unread),
-        rows: notification_rows(&items, now)
-            .into_iter()
-            .map(|r| {
-                let links = (r.target_kind == TargetKind::Posting).then(|| posting_links(&r.target_id));
-                shapes::NotificationRowView {
-                    id: r.id,
-                    group: r.group,
-                    group_start: r.group_start,
-                    title: r.title,
-                    body: r.body,
-                    time: r.time,
-                    unread: r.unread,
-                    a11y: r.a11y,
-                    target_kind: r.target_kind.as_str().into(),
-                    target_id: r.target_id,
-                    path: r.path,
-                    app_url: links.as_ref().map(|l| l.app.clone()).unwrap_or_default(),
-                    web_url: links.map(|l| l.web).unwrap_or_default(),
-                }
-            })
-            .collect(),
+    let dismissed = kept(store, NOTICE_SECRET);
+    Ok(match visible_notice(envelope.get("data"), dismissed.as_deref()) {
+        Some(notice) => shapes::NoticeData {
+            shown: true,
+            key: notice.key,
+            title: keep_hangul_words(&notice.title),
+        },
+        None => shapes::NoticeData::default(),
     }
     .to_value())
 }
@@ -569,7 +505,7 @@ fn sync(app: &mut App) -> &mut Bots {
     bots
 }
 
-pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     let id = text(args, 0);
     match source {
         "botSwatches" => now_value(Value::List(swatches().iter().map(ContractValue::to_value).collect())),
@@ -603,16 +539,15 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             if id.is_empty() {
                 return now_value(shapes::ProfileData::default().to_value());
             }
-            let mut fetches = vec![get_bot(&id).or_stop(), get_schedules(&id)];
+            let mut fetches = vec![get_bot(&id).or_stop()];
             if id == "push" {
                 fetches.push(get_bots().whole());
             }
             flow(
                 Steps::new(fetches, move |app, store, _, mut got| {
                     let _ = app.time_zone(store);
-                    let home = (got.len() > 2).then(|| got.remove(2));
-                    let schedules = if got.len() > 1 { got.remove(1) } else { Ok(None) };
-                    profile_data(app, &id, got.remove(0), schedules, home)
+                    let home = (got.len() > 1).then(|| got.remove(1));
+                    profile_data(app, &id, got.remove(0), home)
                 })
                 .parallel(),
             )
@@ -642,12 +577,6 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 .parallel(),
             )
         }
-        "botSchedules" => {
-            if id.is_empty() {
-                return now_value(shapes::SchedulesData::default().to_value());
-            }
-            flow(Steps::new(vec![get_schedules(&id)], |_, _, _, mut got| schedules_data(got.remove(0))))
-        }
         "newSearch" => {
             let query = js_trim(&id).to_string();
             if query.is_empty() {
@@ -664,9 +593,6 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 new_search_data(app, link, got.remove(0))
             }))
         }
-        "botNotifications" => flow(Steps::new(vec![get_notifications().whole()], |app, store, now, mut got| {
-            notifications_data(&local(app, store, now), got.remove(0))
-        })),
         "patchBot" => {
             let revision = number(args, 1).max(sync(app).revisions.get(&id).copied().unwrap_or_default());
             let mut body = json!({ "expectedRevision": revision });
@@ -691,18 +617,12 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "deleteBot" => flow(write(delete_bot(&id))),
         "markBotRead" => flow(write(post_bot_read(&id))),
         "revokeSite" => flow(write(delete_site_grant(&id, &text(args, 1)))),
-        "setScheduleEnabled" => {
-            let enabled = args.get(2).and_then(Value::as_bool).unwrap_or_default();
-            flow(write(patch_schedule_enabled(&id, &text(args, 1), enabled)))
-        }
-        "deleteSchedule" => flow(write(delete_schedule(&id, &text(args, 1)))),
-        "readNotification" => flow(write(post_notifications_read(json!([id])))),
-        "readAllNotifications" => {
-            let unread: Vec<String> = id.split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
-            if unread.is_empty() {
-                return now_value(reply_value(ok_bot_reply()));
+        "currentNotice" => flow(Steps::new(vec![get_notice().whole()], |_, store, _, mut got| notice_data(store, got.remove(0)))),
+        "dismissNotice" => {
+            if !id.is_empty() {
+                let _ = store.set(NOTICE_SECRET, &id);
             }
-            flow(write(post_notifications_read(json!(unread))))
+            now_value(reply_value(ok_bot_reply()))
         }
         "createBot" => flow(Steps::new(vec![post_bot(&id, &text(args, 1))], |app, store, _, got| {
             let _ = app.time_zone(store);
@@ -739,31 +659,6 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 ..Default::default()
             });
             now_value(taken.to_value())
-        }
-        "createSchedule" => {
-            let draft = ScheduleDraft {
-                prompt: text(args, 1),
-                cadence: text(args, 2),
-                hour: number(args, 3),
-                weekday: number(args, 4),
-            };
-            let refused = |body: String| {
-                reply_value(BotReply {
-                    ok: false,
-                    code: SCHEDULE.into(),
-                    title: String::new(),
-                    body,
-                })
-            };
-            match schedule_body(&draft) {
-                None => now_value(refused(schedule_save_error(None))),
-                Some(body) => flow(Steps::new(vec![post_schedule(&id, body)], move |_, _, _, got| {
-                    Ok(match &got[0] {
-                        Ok(_) => reply_value(ok_bot_reply()),
-                        Err(failure) => refused(schedule_save_error(Some(failure))),
-                    })
-                })),
-            }
         }
         _ => None,
     }

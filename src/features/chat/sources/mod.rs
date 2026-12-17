@@ -12,13 +12,19 @@ mod switch_tests;
 #[cfg(test)]
 mod tests;
 mod thread;
+mod vault;
+#[cfg(test)]
+mod vault_tests;
 mod view;
+
+pub(crate) use view::{block as block_shape, line as line_shape};
 
 use std::collections::HashMap;
 
 use crate::features::chat::ReviewLine;
 use crate::features::chat::{MentionGroup, QsData};
-use crate::features::me::BillingLike;
+use crate::features::my::BillingLike;
+use session::Outgoing;
 
 pub use sources::{shape, SOURCES};
 
@@ -44,15 +50,29 @@ pub enum Mentionable {
     Failed { id: u64 },
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FileLine {
+    pub sign: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FilePreview {
+    pub text: String,
+    pub lines: Vec<FileLine>,
+}
+
 #[derive(Debug, Default)]
 pub struct Chat {
     sign_in: u64,
     reviews: HashMap<String, Vec<ReviewLine>>,
+    file_previews: HashMap<String, FilePreview>,
     changing: HashMap<String, String>,
     refused_at: HashMap<String, BillingLike>,
     drafts: HashMap<String, Vec<String>>,
     copied: HashMap<String, Copied>,
     quick: HashMap<String, QsData>,
+    quick_ready: HashMap<String, Outgoing>,
     mentions: Option<Mentionable>,
     reads: u64,
     sessions: session::Sessions,

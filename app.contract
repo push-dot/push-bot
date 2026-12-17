@@ -1,11 +1,23 @@
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
-use BotsScreens, isBotsSheet, ownsBots, botsDetent, botsGrabber from "./src/screens/bots/stack.contract"
-use ChatScreens, isChatSheet, ownsChat, chatDetent, chatGrabber from "./src/screens/chat/stack.contract"
-use MaterialsScreens, isMaterialsSheet, ownsMaterials from "./src/screens/materials/stack.contract"
-use ApplicationsScreens, ownsApplications from "./src/screens/applications/stack.contract"
-use MeScreens, ownsMe, hasOwnHeader from "./src/screens/me/stack.contract"
-use PurchaseRecovery from "./src/features/me/index.contract"
+use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
+use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
+use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./src/screens/materials/stack.contract"
+use DocView from "./src/features/materials/index.contract"
+use CodeScreens, ownsCode, isCodeSheet, codeDetent from "./src/screens/code/stack.contract"
+use MyScreens, ownsMy, isMySheet, myDetent from "./src/screens/my/stack.contract"
+use PurchaseRecovery, MyBilling, MyProfile from "./src/features/my/index.contract"
 use A2uiTestHarness from "./src/features/a2ui/index.contract"
+use CompaniesHeader, NewBotHeader from "./src/screens/bots/header.contract"
+use HomeNativeHeader from "./src/screens/bots/home_native_header.contract"
+use ChatNativeHeader, ChatFindHeader, QuickHeader, ChangeHeader, ReviewHeader, FileHeader, SecureInputHeader from "./src/screens/chat/native_header.contract"
+use ChatHeader, Matches from "./src/features/chat/index.contract"
+use MaterialsHeader from "./src/screens/materials/header.contract"
+use DocViewHeader from "./src/screens/materials/doc_header.contract"
+use SavedFile from "./src/features/files/index.contract"
+use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
+use MyHeader from "./src/screens/my/header.contract"
+use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
+use b2, c1, h3, tab from "./src/theme/tokens.contract"
 use subscribePush, pushPermissionState, PushSubscription, PushPermissionStatus from "@exact/push"
 
 font "Noto Sans KR"
@@ -31,57 +43,172 @@ shape Access
   step: string
   inviteFailed: bool
 
+shape CodeModelChoice
+  sessionId: string
+  model: string
+
+shape CodePick
+  sessionId: string
+  seq: number
+  files: Picked[]
+
+fn chosenModel(choices: CodeModelChoice[], sessionId: string): string = match first(choices.filter(c => c.sessionId == sessionId).map(c => c.model)) { case some(m) => m, case none => "" }
+fn chosenPick(picks: CodePick[], sessionId: string): CodePick = match first(picks.filter(c => c.sessionId == sessionId)) { case some(p) => p, case none => CodePick(sessionId="", seq=0, files=[]) }
+
 routes nav
   tab bots "/"
     newBot "/new-bot"
     newBotConsent "/new-bot/:postingId/:color/consent"
     botColor "/bots/:botId/color"
     botAllowed "/bots/:botId/allowed"
-    botSchedules "/bots/:botId/schedules"
     botProfile "/bots/:botId/profile"
     companies "/companies"
-    notifications "/notifications"
     chat "/bots/:botId"
     chatConsent "/bots/:botId/consent"
     quickStart "/bots/:botId/quick/:qs"
     quickAll "/bots/:botId/quick/:qs/all"
     chatReview "/bots/:botId/review"
+    chatFile "/bots/:botId/file"
     chatPick "/bots/:botId/pick"
     chatChange "/bots/:botId/change/:qs"
+    secureInput "/bots/:botId/secure/:requestId"
+  tab code "/code"
+    codePlugins "/code/plugins"
+    session "/code/:sessionId"
+    codeModel "/code/:sessionId/model"
+    codePublish "/code/:sessionId/publish"
+    codeAttach "/code/:sessionId/attach"
   tab materials "/materials"
+    evidenceEdit "/materials/evidence/:id"
     material "/materials/:kind/:id"
     linkAdd "/materials/link"
+    importMenu "/materials/import"
     botPick "/materials/send/:kind/:id"
     botCreate "/materials/create-bot"
     docView "/materials/view/:kind/:id"
     docRename "/materials/rename/:kind/:id"
     docToProfile "/docs/:id/to-profile"
-  tab applications "/applications"
-  tab me "/me"
-    profileSection "/me/profile/:section"
-    plan "/me/plan"
-    usage "/me/usage"
-    memory "/me/memory"
-    settings "/me/settings"
-    inviteSend "/me/invite"
-    deleteAccount "/me/delete"
-    terms "/me/terms/:section"
+  tab my "/my"
+    applications "/my/applications"
+    profileSection "/my/profile/:section"
+    plan "/my/plan"
+    usage "/my/usage"
+    memory "/my/memory"
+    account "/my/account"
+    notifications "/my/notifications"
+    theme "/my/theme"
+    inviteLink "/my/invite/link"
+    vault "/my/vault"
+    deleteAccount "/my/delete"
+    terms "/my/terms/:section"
   invite "/invite/:code"
   notificationOpen "/notification/:kind/:id"
+  notfound
 
 component PushBot
   state theme = "system" persist
+  state birthDate = "" persist
+  state country = "" persist
+  state productUpdates = false persist
+  state codePicks: CodeModelChoice[] = []
+  state codeSessionModels: CodeModelChoice[] = []
+  state codePicked: CodePick[] = []
+  state codePickSeq = 0
+  action setCodeModel(sessionId: string, name: string)
+    codePicks = codePicks.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
+  action setCodeSessionModel(sessionId: string, name: string)
+    codeSessionModels = codeSessionModels.filter(c => c.sessionId != sessionId).concat([CodeModelChoice(sessionId=sessionId, model=name)])
+  action setCodePicked(sessionId: string, files: Picked[])
+    let next = codePickSeq + 1
+    codePickSeq = next
+    codePicked = codePicked.filter(c => c.sessionId != sessionId).concat([CodePick(sessionId=sessionId, seq=next, files=files)])
+  action clearCodePicked(sessionId: string)
+    codePicked = codePicked.filter(c => c.sessionId != sessionId)
   action pickTheme(v: string)
+    startViewTransition()
     theme = v
     setScheme(v)
+  action setProductUpdates(on: bool)
+    productUpdates = on
   task applyTheme when theme != "system" key=theme
     after(1, reapplyTheme)
   action reapplyTheme
     setScheme(theme)
   resource access = access() as shape Access
+  resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty()
+  resource codePlan = meBilling("", "", "", "") when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty()
+  resource chatPlan = meBilling("", "", "", "") when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty()
+  resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
+  resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
+  state docShareError = ""
+  mutation docSaved as shape SavedFile then afterDocSave
+  action shareDoc
+    if not pending(docSaved) and top(nav).name == "docView"
+      send docSaved = saveFile(top(nav).params.kind == "file" ? "source" : "document", top(nav).params.id, docHead.fileName, false)
+  action afterDocSave
+    match docSaved
+      case some(f)
+        if f.ok
+          share(title=f.name, files=[f.path])
+          docShareError = ""
+        else
+          docShareError = f.errorBody
+      case none
+        docShareError = docShareError
+  task clearDocShareError when top(nav).name != "docView" and docShareError != ""
+    after(1, dropDocShareError)
+  action dropDocShareError
+    docShareError = ""
+  state organizingNewBot = false
+  action setOrganizingNewBot(v: bool)
+    organizingNewBot = v
+  state searchTab = ""
+  derive searching = searchTab != "" and searchTab == nav.tab
+  action setSearching(v: bool)
+    searchTab = v ? nav.tab : ""
+  state findChat = false
+  state findQuery = ""
+  state findHit = 0
+  state quickSendSeq = 0
+  state quickSendGo = 0
+  state quickSendBot = ""
+  state quickSendQs = ""
+  action noteQuickSend(bot: string, qs: string, go: number)
+    quickSendBot = bot
+    quickSendQs = qs
+    quickSendGo = go
+    quickSendSeq = quickSendSeq + 1
+  action consumeQuickSend(seq: number)
+    if quickSendSeq == seq
+      quickSendSeq = 0
+  resource findMatches = chatMatches(top(nav).params.botId, findQuery.trim()) when findChat and top(nav).name == "chat" and findQuery.trim() != "" as shape Matches else empty()
+  derive findHitIds = findMatches.items.map(m => m.messageId)
+  derive findHitId = match findHitIds.at(findHit) { case some(id) => id, case none => "" }
+  derive findOrdinal = findHitIds.filter(id => id == findHitId).length - 1 - findHitIds.slice(0, findHit).filter(id => id == findHitId).length
+  derive findWant = match findMatches.items.at(findHit) { case some(m) => m.messageId, case none => "" }
+  derive findLabel = findHitIds.length == 0 ? "0/0" : `${findHit + 1}/${findHitIds.length}`
+  action setFinding(v: bool)
+    findChat = v
+    findQuery = ""
+    findHit = 0
+    if v
+      focus("find")
+  action editFinding(v: string)
+    findQuery = v
+    findHit = 0
+  action olderFinding
+    findHit = findHitIds.length == 0 ? 0 : (findHit + 1) % findHitIds.length
+  action newerFinding
+    findHit = findHitIds.length == 0 ? 0 : (findHit - 1 + findHitIds.length) % findHitIds.length
+  task clearFinding when findChat and top(nav).name != "chat"
+    after(1, dropFinding)
+  action dropFinding
+    findChat = false
+    findQuery = ""
+    findHit = 0
   task sessionWatch when access.kind != "signedOut"
     every(5000, sessionChanged)
-  task resetOnLeave when access.kind != "admitted" and top(nav).name != "invite" and top(nav).name != "notificationOpen"
+  task resetOnLeave when access.kind != "admitted" and not pending(access) and top(nav).name != "invite" and top(nav).name != "notificationOpen" and not ownsCode(top(nav).name) and not ownsChat(top(nav).name)
     after(1, resetNavigation)
   action sessionChanged
     refresh access
@@ -108,7 +235,11 @@ component PushBot
   action openLaunch
     send opened = openLink(top(nav).url)
   action arrive(url: string)
-    send opened = openLink(url)
+    let backTarget = depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(e) => e.url, case none => "" }) : ""
+    if backTarget != "" and url == backTarget
+      nav = back(nav)
+    else
+      send opened = openLink(url)
   action afterOpened
     match opened
       case some(r)
@@ -118,6 +249,9 @@ component PushBot
         nav = go(nav, "/")
   action resetNavigation
     nav = go(nav, "/")
+    organizingNewBot = false
+  action goHome
+    nav = open(nav, "/")
   action pick(name: string)
     nav = select(nav, name)
   action follow(url: string)
@@ -131,13 +265,17 @@ component PushBot
   action openBotClosingSheet(id: string)
     nav = replace(back(nav), path("chat", id))
   action toPlan
-    nav = select(nav, "me")
-  action toMaterials
-    nav = select(nav, "materials")
+    nav = select(nav, "my")
+  action openCode(url: string)
+    nav = open(nav, url)
+  action openCodeSession(sessionId: string)
+    nav = open(select(nav, "code"), path("session", sessionId))
+  action openPlanScreen
+    nav = open(select(nav, "my"), path("plan"))
   action openInTab(url: string)
     nav = open(back(nav), url)
   view
-    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
+    main navigationKey=`${top(nav).id}` navigate=arrive navigationBack="close" testId="root" interactive-widget="resizes-content" width="100%" height="100%" font-family="Noto Sans KR" display="flex" flex-direction="column" background-color="push.bg"
       if access.kind == "admitted"
         PushDevice()
         PurchaseRecovery()
@@ -145,34 +283,116 @@ component PushBot
           for t in nav.tabs key=t.name
             column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
               for e in t.stack key=e.id
-                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) ? "modal" : "push") navigationBar=(e.name == "chat" or e.name == "docView" or hasOwnHeader(e.name) ? "none" : "auto") navigationDetent=(e.name == "material" ? "fit-content" : ownsChat(e.name) ? chatDetent(e.name) : botsDetent(e.name)) navigationGrabber=(e.name == "material" ? "visible" : ownsChat(e.name) ? chatGrabber(e.name) : botsGrabber(e.name)) position="absolute" inset=0 display="flex" flex-direction="column"
-                  if ownsChat(e.name)
-                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, swap=swap, active=(top(nav).name == e.name), botSent=askPush)
+                column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : e.name == "notfound" ? "none" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                  if e.name == "materials" and not searching
+                    MaterialsHeader()
+                  else if e.name == "bots" and not searching
+                    HomeNativeHeader(label=(me.name != "" ? me.name : "계정"), initial=me.initial, onAccount=follow(path("my")), onNew=follow(path("newBot")))
+                  else if e.name == "chat" and findChat
+                    ChatFindHeader(back=back)
+                  else if e.name == "chat"
+                    ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
+                  else if e.name == "materials" or e.name == "bots"
+                    text "" display="none"
+                  else if e.name == "docView"
+                    DocViewHeader(title=(not docHead.found ? "서류 보기" : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : "지원용 프로필"), found=docHead.found, menu=(e.params.kind == "file" or docHead.hasPosting), shareDisabled=pending(docSaved), back=back, share=shareDoc)
+                  else if e.name == "companies"
+                    CompaniesHeader()
+                  else if e.name == "newBot"
+                    NewBotHeader(organizing=organizingNewBot, back=back, setOrganizing=setOrganizingNewBot)
+                  else if e.name == "linkAdd"
+                    ModalTitleHeader(title="링크 추가", titleId="link-title", closeId="link-close", back=back)
+                  else if e.name == "docRename"
+                    ModalTitleHeader(title="서류 이름 바꾸기", titleId="doc-rename-title", closeId="doc-rename-close", back=back)
+                  else if e.name == "evidenceEdit"
+                    ModalTitleHeader(title="경력 고치기", titleId="evidence-edit-title", closeId="evidence-edit-close", back=back)
+                  else if e.name == "chatPick"
+                    ModalTitleHeader(title="자료 고르기", titleId="pick-title", closeId="pick-close", back=back)
+                  else if e.name == "quickAll" or (e.name == "quickStart" and isQuickInput(e.params.qs))
+                    QuickHeader(botId=e.params.botId, qs=e.params.qs, back=back)
+                  else if e.name == "chatReview"
+                    ReviewHeader(botId=e.params.botId, back=back)
+                  else if e.name == "chatFile"
+                    FileHeader(back=back)
+                  else if e.name == "chatChange"
+                    ChangeHeader(botId=e.params.botId, step=e.params.qs, back=back)
+                  else if e.name == "secureInput"
+                    SecureInputHeader(botId=e.params.botId, requestId=e.params.requestId, back=back)
+                  else if e.name == "code"
+                    CodeHeader(open=openCode)
+                  else if e.name == "codePlugins"
+                    ModalTitleHeader(title="플러그인", titleId="code-plugins-title", closeId="code-plugins-close", back=back)
+                  else if e.name == "codeModel"
+                    ModalTitleHeader(title="모델", titleId="code-model-title", closeId="code-model-close", back=back)
+                  else if e.name == "codePublish"
+                    ModalTitleHeader(title="변경 사항", titleId="code-publish-title", closeId="code-publish-close", back=back)
+                  else if e.name == "codeAttach"
+                    ModalTitleHeader(title="첨부", titleId="code-attach-title", closeId="code-attach-close", back=back)
+                  else if e.name == "session"
+                    CodeSessionHeader(title=(e.params.sessionId == "new" ? "새 세션" : "Code"), back=back)
+                  else if e.name == "applications"
+                    TitleHeader(title="지원 내역", testId="title-applications")
+                  else if e.name == "my"
+                    MyHeader(open=follow)
+                  else if e.name == "profileSection"
+                    TitleHeader(title=(e.params.section == "home" ? "내 프로필" : e.params.section == "view" ? "기본 프로필" : e.params.section == "basic" ? "기본 정보" : e.params.section == "intro" ? "소개" : e.params.section == "career" ? "경력" : "기술 스택"), testId=(e.params.section == "home" ? "title-my-profile-home" : e.params.section == "view" ? "title-my-profile" : "title-my-profile-edit"))
+                  else if e.name == "plan"
+                    TitleHeader(title="플랜", testId="title-my-plan")
+                  else if e.name == "usage"
+                    TitleHeader(title="사용량", testId="title-my-usage")
+                  else if e.name == "memory"
+                    TitleHeader(title="기억", testId="title-my-memories")
+                  else if e.name == "account"
+                    TitleHeader(title="계정", testId="title-my-account")
+                  else if e.name == "notifications"
+                    TitleHeader(title="알림 설정", testId="title-my-notifications")
+                  else if e.name == "theme"
+                    TitleHeader(title="테마", testId="title-my-theme")
+                  else if e.name == "vault"
+                    TitleHeader(title="로그인 정보", testId="title-my-vault")
+                  else if e.name == "deleteAccount"
+                    TitleHeader(title="회원 탈퇴", testId="title-my-delete")
+                  else if e.name == "terms" and e.params.section == "paidService"
+                    TitleHeader(title="유료 서비스 이용약관", testId="title-my-legal")
+                  else if e.name == "terms" and e.params.section == "privacyPolicy"
+                    TitleHeader(title="개인정보 처리방침", testId="title-my-legal")
+                  else if e.name == "terms" and e.params.section == "termsOfService"
+                    TitleHeader(title="서비스 이용약관", testId="title-my-legal")
+                  else if e.name == "terms" and e.params.section == "marketingConsent"
+                    TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
+                  if e.name == "notfound"
+                    column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="notfound-screen"
+                      text "페이지를 찾을 수 없어요" role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"
+                      text "주소가 바뀌었거나 없는 페이지예요." class=b2 color="push.t3" text-align="center" testId="notfound-body"
+                      button press=goHome min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="notfound-home"
+                        text "홈으로" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+                  else if ownsChat(e.name)
+                    ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                   else if ownsBots(e.name)
-                    BotsScreens(route=e.name, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, toMaterials=toMaterials, pushState=pushPermission.state, askPush=askPush)
+                    BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
+                  else if ownsCode(e.name)
+                    CodeScreens(route=e.name, scope=`${e.id}`, sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back)
                   else if ownsMaterials(e.name)
-                    MaterialsScreens(route=e.name, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab)
-                  else if ownsApplications(e.name)
-                    ApplicationsScreens(route=e.name, sessionChanged=sessionChanged, active=(top(nav).name == e.name))
-                  else if ownsMe(e.name)
-                    MeScreens(route=e.name, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), pushState=pushPermission.state, askPush=askPush)
+                    MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
+                  else if ownsMy(e.name)
+                    MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, birthDate=birthDate, country=country, productUpdates=productUpdates, setProductUpdates=setProductUpdates)
       else if failed(access) and access.kind != "admitted"
         AccessErrorScreen(retry=sessionChanged)
       else if access.kind == "waiting"
         WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
       else
         SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
-      row role="tablist" testId="tabs" display=(access.kind == "admitted" and not ownsChat(top(nav).name) ? "flex" : "none")
-        button role="tab" aria-controls="panel-bots" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 color=(nav.tab == "bots" ? "push.acText" : "push.t1")
-          image "symbol:messages"
-          text "Bot"
-        button role="tab" aria-controls="panel-materials" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 color=(nav.tab == "materials" ? "push.acText" : "push.t1")
-          image "symbol:document"
-          text "자료함"
-        button role="tab" aria-controls="panel-applications" aria-selected=(nav.tab == "applications") press=pick("applications") testId="tab-applications" flex=1 color=(nav.tab == "applications" ? "push.acText" : "push.t1")
-          image "symbol:article"
-          text "지원함"
-        button role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 color=(nav.tab == "me" ? "push.acText" : "push.t1")
-          image "symbol:person"
-          text "나"
+      row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
+        button role="tab" aria-controls="panel-bots" aria-label="채팅" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
+          image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
+          text "채팅" class=tab testId="tab-bots-label"
+        button role="tab" aria-controls="panel-code" aria-label="Code" aria-selected=(nav.tab == "code") press=pick("code") testId="tab-code" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "code" ? "push.acText" : "push.t1")
+          image "assets/icons/tabs/code.png" selected-image="assets/icons/tabs/code-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "code" ? "push.acText" : "push.t1") testId="tab-code-icon"
+          text "Code" class=tab testId="tab-code-label"
+        button role="tab" aria-controls="panel-materials" aria-label="보관함" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
+          image "assets/icons/tabs/materials.png" selected-image="assets/icons/tabs/materials-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
+          text "보관함" class=tab testId="tab-materials-label"
+        button role="tab" aria-controls="panel-my" aria-label="마이" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
+          image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
+          text "마이" class=tab testId="tab-my-label"
       A2uiTestHarness()

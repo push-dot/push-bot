@@ -1,6 +1,7 @@
 use crate::features::materials::{kind_key, section_key, AddAction, ListState, MaterialDetailView, MaterialRow, MaterialTab, MaterialsView, RowType};
 use crate::shapes;
 use crate::shared::api::contract::MaterialKind;
+use crate::shared::utils::number::with_commas;
 
 pub fn tab_of(tab: &str) -> Option<MaterialTab> {
     match tab {
@@ -40,10 +41,12 @@ fn row(r: &MaterialRow) -> shapes::MaterialRow {
         r#type: match r.row_type {
             RowType::Section => "section",
             RowType::Material => "material",
+            RowType::Copy => "copy",
         }
         .into(),
         section: section_key(r.section).into(),
         count: r.count,
+        count_text: with_commas(r.count as i64),
         kind: kind_key(r.kind).into(),
         id: r.id.clone(),
         title: r.title.clone(),
@@ -91,5 +94,6 @@ pub fn detail(v: &MaterialDetailView) -> shapes::MaterialDetailView {
                 value: f.value.clone(),
             })
             .collect(),
+        is_copy: v.is_copy,
     }
 }

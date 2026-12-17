@@ -337,6 +337,7 @@
             "type": "section",
             "section": "doc",
             "count": 3,
+            "countText": "3",
             "kind": "file",
             "id": "",
             "title": "서류",
@@ -349,6 +350,7 @@
             "type": "material",
             "section": "doc",
             "count": 0,
+            "countText": "0",
             "kind": "file",
             "id": "f1",
             "title": "f1_이력서",
@@ -361,6 +363,7 @@
             "type": "material",
             "section": "doc",
             "count": 0,
+            "countText": "0",
             "kind": "file",
             "id": "f2",
             "title": "f2_이력서",
@@ -390,6 +393,7 @@
             "type": "section",
             "section": "doc",
             "count": 3,
+            "countText": "3",
             "kind": "file",
             "id": "",
             "title": "서류",
@@ -402,6 +406,7 @@
             "type": "material",
             "section": "doc",
             "count": 0,
+            "countText": "0",
             "kind": "file",
             "id": "f1",
             "title": "f1_이력서",
@@ -414,6 +419,7 @@
             "type": "material",
             "section": "doc",
             "count": 0,
+            "countText": "0",
             "kind": "file",
             "id": "f2",
             "title": "f2_이력서",
@@ -426,6 +432,7 @@
             "type": "material",
             "section": "doc",
             "count": 0,
+            "countText": "0",
             "kind": "file",
             "id": "f3",
             "title": "f3_이력서",
@@ -455,6 +462,7 @@
             "type": "section",
             "section": "doc",
             "count": 1,
+            "countText": "1",
             "kind": "file",
             "id": "",
             "title": "서류",
@@ -467,6 +475,7 @@
             "type": "material",
             "section": "doc",
             "count": 0,
+            "countText": "0",
             "kind": "file",
             "id": "f1",
             "title": "f1_이력서",
@@ -479,6 +488,7 @@
             "type": "section",
             "section": "bookmark",
             "count": 2,
+            "countText": "2",
             "kind": "file",
             "id": "",
             "title": "북마크",
@@ -491,6 +501,7 @@
             "type": "material",
             "section": "bookmark",
             "count": 0,
+            "countText": "0",
             "kind": "posting",
             "id": "p1",
             "title": "토스 · 백엔드 엔지니어",
@@ -503,6 +514,7 @@
             "type": "material",
             "section": "bookmark",
             "count": 0,
+            "countText": "0",
             "kind": "posting",
             "id": "p2",
             "title": "토스 · 백엔드 엔지니어",
@@ -515,6 +527,7 @@
             "type": "section",
             "section": "link",
             "count": 1,
+            "countText": "1",
             "kind": "file",
             "id": "",
             "title": "링크",
@@ -527,6 +540,7 @@
             "type": "material",
             "section": "link",
             "count": 0,
+            "countText": "0",
             "kind": "link",
             "id": "l1",
             "title": "velog.io",
@@ -542,7 +556,7 @@
       },
       {
         "title": "북마크한 공고가 없어요",
-        "body": "채용공고에서 북마크하면 여기 모여요.\nBot한테 공고를 바로 보낼 수 있어요.",
+        "body": "공고를 북마크하면 여기 모여요.",
         "action": "browse",
         "actionLabel": "공고 둘러보기",
         "tab": "bookmark",
@@ -555,7 +569,7 @@
       },
       {
         "title": "‘토스’와 맞는 자료가 없어요",
-        "body": "자료 이름, 회사 이름, 링크 주소로\n찾아요. 다른 단어로 다시 검색해 보세요.",
+        "body": "다른 단어로 다시 검색해 보세요.",
         "action": "link",
         "actionLabel": "",
         "tab": "link",
@@ -725,6 +739,7 @@
             "type": "section",
             "section": "doc",
             "count": 3,
+            "countText": "3",
             "kind": "file",
             "id": "",
             "title": "서류",
@@ -737,6 +752,7 @@
             "type": "material",
             "section": "doc",
             "count": 0,
+            "countText": "0",
             "kind": "file",
             "id": "f1",
             "title": "f1_이력서",
@@ -766,6 +782,7 @@
             "type": "section",
             "section": "doc",
             "count": 3,
+            "countText": "3",
             "kind": "file",
             "id": "",
             "title": "서류",
@@ -778,6 +795,7 @@
             "type": "material",
             "section": "doc",
             "count": 0,
+            "countText": "0",
             "kind": "file",
             "id": "f1",
             "title": "f1_이력서",
@@ -790,7 +808,7 @@
       },
       {
         "title": "저장한 링크가 없어요",
-        "body": "GitHub, 블로그, 포트폴리오 주소를 저장해\n두면 Bot이 서류를 고칠 때 참고해요.",
+        "body": "링크는 Bot이 서류를 고칠 때 참고해요.",
         "action": "link",
         "actionLabel": "링크 추가",
         "tab": "link",
@@ -980,7 +998,8 @@
             "label": "쓰인 대화",
             "value": "토스 Bot Bot, Push"
           }
-        ]
+        ],
+        "isCopy": false
       },
       {
         "found": true,
@@ -1008,7 +1027,8 @@
             "label": "북마크",
             "value": "11월 9일"
           }
-        ]
+        ],
+        "isCopy": false
       },
       {
         "found": true,
@@ -1032,7 +1052,8 @@
             "label": "추가",
             "value": "11월 9일"
           }
-        ]
+        ],
+        "isCopy": false
       },
       {
         "found": false,
@@ -1043,7 +1064,8 @@
         "openLabel": "",
         "openUrl": "",
         "openAppUrl": "",
-        "facts": []
+        "facts": [],
+        "isCopy": false
       }
     ]
   },
@@ -1317,9 +1339,9 @@
           "name": "Push",
           "kind": "push",
           "color": "",
-          "body": "push.t1",
-          "foldDark": "push.fill2",
-          "foldLight": "push.t2"
+          "body": "push.botBody",
+          "foldDark": "push.botFoldDark",
+          "foldLight": "push.botFoldLight"
         },
         {
           "id": "b1",
@@ -1335,9 +1357,9 @@
           "name": "당근 Bot",
           "kind": "company",
           "color": "",
-          "body": "push.t1",
-          "foldDark": "push.fill2",
-          "foldLight": "push.t2"
+          "body": "push.botBody",
+          "foldDark": "push.botFoldDark",
+          "foldLight": "push.botFoldLight"
         }
       ]
     ]
@@ -1672,7 +1694,9 @@
         "headline": "",
         "intro": "",
         "careers": [],
-        "skills": []
+        "projects": [],
+        "skills": [],
+        "isCopy": false
       },
       {
         "found": true,
@@ -1700,7 +1724,9 @@
             "ended": false
           }
         ],
-        "skills": []
+        "projects": [],
+        "skills": [],
+        "isCopy": false
       },
       {
         "found": false,
@@ -1720,7 +1746,9 @@
         "headline": "",
         "intro": "",
         "careers": [],
-        "skills": []
+        "projects": [],
+        "skills": [],
+        "isCopy": false
       },
       {
         "error": {
@@ -1744,281 +1772,6 @@
       {
         "found": false,
         "title": ""
-      }
-    ]
-  },
-  {
-    "name": "doc-preview",
-    "feature": "materials",
-    "routes": [
-      {
-        "method": "GET",
-        "path": "/sources/f1/profile-draft",
-        "status": 200,
-        "body": {
-          "data": {
-            "displayName": "김서준",
-            "headline": "서버 개발자",
-            "tenureYears": 3,
-            "intro": "소개",
-            "careers": [
-              {
-                "company": "모아페이",
-                "title": "백엔드",
-                "start": "2021-03",
-                "end": ""
-              }
-            ],
-            "skills": ["Go", "SQL"]
-          }
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/materials/file/f1",
-        "status": 200,
-        "body": {
-          "data": {
-            "kind": "file",
-            "id": "f1",
-            "title": "f1_이력서.pdf",
-            "mimeType": "application/pdf",
-            "size": 1234567,
-            "pageCount": 2,
-            "origin": "AI",
-            "createdBy": {
-              "id": "b1",
-              "kind": "company",
-              "displayName": "토스 Bot",
-              "color": "blue"
-            },
-            "updatedAt": "2026-11-08T05:30:00Z",
-            "usedBy": []
-          }
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/me/profile",
-        "status": 200,
-        "body": {
-          "data": {
-            "displayName": "김서준",
-            "headline": "",
-            "contact": " seojun@example.com "
-          }
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/me/links",
-        "status": 200,
-        "body": {
-          "data": [
-            {
-              "kind": "job",
-              "url": "https://careers.example.com/1"
-            },
-            {
-              "kind": "portfolio",
-              "url": "https://www.seojun.dev/"
-            }
-          ]
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/sources/f2/profile-draft",
-        "status": 422,
-        "body": {
-          "error": {
-            "code": "UNREADABLE",
-            "message": "UNREADABLE",
-            "details": null
-          }
-        }
-      },
-      {
-        "method": "GET",
-        "path": "/sources/f3/profile-draft",
-        "status": 500,
-        "body": {
-          "error": {
-            "code": "X",
-            "message": "X",
-            "details": null
-          }
-        }
-      }
-    ],
-    "calls": [
-      {
-        "source": "docPreview",
-        "args": ["file", "f1"]
-      },
-      {
-        "source": "docPreview",
-        "args": ["file", "f2"]
-      },
-      {
-        "source": "docPreview",
-        "args": ["file", "f3"]
-      },
-      {
-        "source": "docPreview",
-        "args": ["document", "d1"]
-      }
-    ],
-    "now": 1794193200000,
-    "requests": [
-      {
-        "method": "GET",
-        "path": "/sources/f1/profile-draft",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/materials/file/f1",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/profile",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/links",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/sources/f2/profile-draft",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/materials/file/f2",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/profile",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/links",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/sources/f3/profile-draft",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/materials/file/f3",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/profile",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      },
-      {
-        "method": "GET",
-        "path": "/me/links",
-        "authorization": "Bearer a",
-        "body": null,
-        "bodyTo": null
-      }
-    ],
-    "answers": [
-      {
-        "state": "ready",
-        "pageCount": 2,
-        "preview": {
-          "has": true,
-          "label": "김서준 서류 미리보기",
-          "name": "김서준",
-          "contact": "seojun@example.com · seojun.dev",
-          "intro": "소개",
-          "careers": [
-            {
-              "company": "모아페이",
-              "role": "백엔드",
-              "period": "2021.03 – 현재",
-              "bullets": ""
-            }
-          ],
-          "projects": [],
-          "skills": "Go · SQL"
-        }
-      },
-      {
-        "state": "none",
-        "pageCount": 0,
-        "preview": {
-          "has": false,
-          "label": "",
-          "name": "",
-          "contact": "",
-          "intro": "",
-          "careers": [],
-          "projects": [],
-          "skills": ""
-        }
-      },
-      {
-        "state": "failed",
-        "pageCount": 0,
-        "preview": {
-          "has": false,
-          "label": "",
-          "name": "",
-          "contact": "",
-          "intro": "",
-          "careers": [],
-          "projects": [],
-          "skills": ""
-        }
-      },
-      {
-        "state": "none",
-        "pageCount": 0,
-        "preview": {
-          "has": false,
-          "label": "",
-          "name": "",
-          "contact": "",
-          "intro": "",
-          "careers": [],
-          "projects": [],
-          "skills": ""
-        }
       }
     ]
   },

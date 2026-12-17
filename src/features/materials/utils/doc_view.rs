@@ -1,6 +1,6 @@
 use url::Url;
 
-use super::doc_body::{DocBody, ProfileCareer};
+use super::doc_body::{DocBody, ProfileCareer, ProfileProject};
 use super::doc_copy::delete_doc_body;
 use crate::features::materials::constants::{JOB_LABELS, JOINER, NEWCOMER};
 use crate::shared::utils::names::display_name;
@@ -33,7 +33,9 @@ pub struct DocView {
     pub headline: String,
     pub intro: String,
     pub careers: Vec<ProfileCareer>,
+    pub projects: Vec<ProfileProject>,
     pub skills: Vec<String>,
+    pub is_copy: bool,
 }
 
 pub fn job_tenure_line(category: Option<&str>, years: Option<f64>) -> String {
@@ -80,6 +82,7 @@ pub fn document_view(
     id: &str,
     title: &str,
     has_posting: bool,
+    is_copy: bool,
     posting: Option<&PostingLinks>,
     making: bool,
     make_failed: bool,
@@ -104,7 +107,9 @@ pub fn document_view(
         headline: body.headline.clone(),
         intro: body.intro.clone(),
         careers: body.careers.clone(),
+        projects: body.projects.clone(),
         skills: body.skills.clone(),
+        is_copy,
     }
 }
 

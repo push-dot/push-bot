@@ -144,7 +144,7 @@ fn company_rows_carry_their_palette_and_the_push_bot_follows_the_theme() {
         }),
         &now(),
     );
-    assert_eq!(push.palette.body, "push.t1");
+    assert_eq!(push.palette.body, "push.botBody");
     assert_eq!(push.a11y, "Push Bot, 대기");
 }
 
@@ -311,7 +311,6 @@ fn base() -> ProfileGroupsInput {
         material_count: Some(4.0),
         company_count: 0.0,
         allowed_count: 2.0,
-        schedule_count: Some(1.0),
     }
 }
 
@@ -324,7 +323,7 @@ fn a_company_bot_lists_facts_documents_preferences_and_delete() {
     use ProfileRowId::*;
     assert_eq!(
         ids(&profile_groups(&base())),
-        [vec![Posting, Fit], vec![Materials, Allowed], vec![Schedules, Color, Notify], vec![Delete]]
+        [vec![Posting, Fit], vec![Materials, Allowed], vec![Color, Notify], vec![Delete]]
     );
 }
 
@@ -340,7 +339,7 @@ fn the_push_bot_has_companies_instead_of_color_and_delete() {
         company_count: 3.0,
         ..base()
     };
-    assert_eq!(ids(&profile_groups(&push)), [vec![Companies], vec![Schedules, Notify]]);
+    assert_eq!(ids(&profile_groups(&push)), [vec![Companies], vec![Notify]]);
 }
 
 #[test]
@@ -350,7 +349,6 @@ fn rows_the_server_cannot_fill_yet_are_left_out() {
         fit_score: None,
         material_count: None,
         allowed_count: 0.0,
-        schedule_count: None,
         ..base()
     };
     assert_eq!(ids(&profile_groups(&sparse)), [vec![Posting], vec![Color, Notify], vec![Delete]]);
@@ -362,6 +360,7 @@ fn values_read_like_fo_mobile() {
     let value = |id| rows.iter().find(|r| r.id == id).unwrap().value.clone();
     assert_eq!(value(ProfileRowId::Posting), "12월 25일 마감");
     assert_eq!(value(ProfileRowId::Materials), "4개");
+    assert_eq!(value(ProfileRowId::Allowed), "2곳");
     assert_eq!(deadline_value(None), "상시 채용");
 }
 
@@ -505,7 +504,7 @@ fn a_write_shows_on_the_home_before_its_reply() {
             color: Some(BotColor::Red),
         }],
     );
-    assert_eq!(push.push.palette.body, "push.t1");
+    assert_eq!(push.push.palette.body, "push.botBody");
     let deleted = edit_home(&home, &[BotEdit::Delete { id: "b1".into() }]);
     assert_eq!(deleted.companies.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["b2"]);
     assert_eq!((deleted.company_names.clone(), deleted.existing.len()), (vec!["당근".to_string()], 1));
@@ -588,197 +587,15 @@ mod errors {
     }
 }
 
-mod schedules {
-    use serde_json::json;
-
-    use crate::features::bots::{
-        hour_label, schedule_body, schedule_error_line, schedule_row, schedule_save_error, schedule_timing, toggled, without_row, ScheduleDraft,
-    };
-    use crate::shared::api::contract::BotSchedule;
-    use crate::shared::api::errors::failure_from;
-
-    #[test]
-    fn timing_reads_in_korean() {
-        assert_eq!(hour_label(0.0), "오전 12시");
-        assert_eq!(hour_label(15.0), "오후 3시");
-        assert_eq!(schedule_timing("DAILY", 9.0, None), "매일 오전 9시");
-        assert_eq!(schedule_timing("WEEKDAYS", 18.0, None), "평일 오후 6시");
-        assert_eq!(schedule_timing("WEEKLY", 9.0, Some(1.0)), "매주 월요일 오전 9시");
-        assert_eq!(schedule_timing("WEEKLY", 9.0, Some(-0.0)), "매주 일요일 오전 9시");
-        for weekday in [1.5, -1.0, 7.0, f64::NAN] {
-            assert_eq!(schedule_timing("WEEKLY", 9.0, Some(weekday)), "매주 undefined요일 오전 9시");
-        }
-    }
-
-    fn schedule() -> BotSchedule {
-        BotSchedule {
-            id: "1".into(),
-            bot_id: "b".into(),
-            prompt: "새 공고".into(),
-            cadence: "DAILY".into(),
-            hour: 9.0,
-            weekday: None,
-            enabled: true,
-            next_run_at: String::new(),
-            last_run_at: None,
-            last_error: Some("BOT_BUSY".into()),
-        }
-    }
-
-    #[test]
-    fn last_run_errors_say_why() {
-        assert_eq!(schedule_error_line(None), "");
-        assert_eq!(schedule_error_line(Some("BOT_BUSY")), "Bot이 다른 일을 하고 있어서 이번에는 건너뛰었어요");
-        assert_eq!(schedule_error_line(Some("X")), "지난번에 실행하지 못했어요");
-        assert_ne!(schedule_row(&schedule()).error, "");
-    }
-
-    #[test]
-    fn a_draft_needs_text_within_the_limit_and_sends_a_weekday_only_for_weekly() {
-        let draft = |prompt: &str, cadence: &str, weekday| ScheduleDraft {
-            prompt: prompt.into(),
-            cadence: cadence.into(),
-            hour: 9.0,
-            weekday,
-        };
-        assert_eq!(schedule_body(&draft("  ", "DAILY", 1.0)), None);
-        assert_eq!(schedule_body(&draft(&"a".repeat(501), "DAILY", 1.0)), None);
-        assert_eq!(
-            schedule_body(&draft(" 새 공고 ", "DAILY", 1.0)),
-            Some(json!({ "prompt": "새 공고", "cadence": "DAILY", "hour": 9 }))
-        );
-        assert_eq!(
-            schedule_body(&draft("x", "WEEKLY", 3.0)),
-            Some(json!({ "prompt": "x", "cadence": "WEEKLY", "hour": 9, "weekday": 3 }))
-        );
-    }
-
-    #[test]
-    fn save_errors_use_the_server_limit_else_a_default() {
-        let fail = |code: &str, details| {
-            failure_from(
-                403,
-                Some(&json!({ "error": { "code": code, "message": "m", "details": details } })),
-                "request failed",
-            )
-        };
-        assert_eq!(
-            schedule_save_error(Some(&fail("SCHEDULE_LIMIT", json!({ "limit": 3 })))),
-            "예약은 3개까지 만들 수 있어요"
-        );
-        assert_eq!(schedule_save_error(Some(&fail("SCHEDULE_LIMIT", json!(null)))), "예약은 5개까지 만들 수 있어요");
-        assert_eq!(
-            schedule_save_error(Some(&fail("CONSENT_REQUIRED", json!(null)))),
-            "Bot을 쓰려면 동의가 필요해요"
-        );
-        assert_eq!(schedule_save_error(None), "예약하지 못했어요. 잠시 뒤에 다시 해 주세요.");
-    }
-
-    #[test]
-    fn a_schedule_toggles_or_leaves_before_its_reply() {
-        let rows = vec![schedule_row(&schedule()), schedule_row(&BotSchedule { id: "2".into(), ..schedule() })];
-        assert_eq!(toggled(&rows, "2", false).iter().map(|r| r.enabled).collect::<Vec<_>>(), [true, false]);
-        assert_eq!(without_row(&rows, "1").iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["2"]);
-    }
-}
-
 mod notifications {
     use super::KST;
-    use crate::features::bots::{bell_label, notification_rows, time_label, unread_count, TargetKind};
-    use crate::shared::api::contract::{AppNotification, NotificationTarget};
-    use crate::shared::utils::text::keep_hangul_words;
-    use crate::shared::utils::time::Local;
-
-    fn now() -> Local {
-        KST.parse("2026-12-03T15:00:00").unwrap()
-    }
-
-    fn n(id: &str, created_at: &str) -> AppNotification {
-        AppNotification {
-            id: id.into(),
-            notification_type: "AI_DONE".into(),
-            title: "토스 Bot".into(),
-            body: "작업을 마쳤어요".into(),
-            target: NotificationTarget {
-                kind: "bot".into(),
-                id: "b1".into(),
-            },
-            read_at: None,
-            created_at: created_at.into(),
-        }
-    }
-
-    fn to(id: &str, kind: &str, target: &str) -> AppNotification {
-        AppNotification {
-            target: NotificationTarget {
-                kind: kind.into(),
-                id: target.into(),
-            },
-            ..n(id, "2026-12-03T14:50:00")
-        }
-    }
+    use crate::features::bots::time_label;
 
     #[test]
-    fn rows_group_by_day_with_the_first_of_each_group_marked() {
-        let rows = notification_rows(
-            &[
-                n("1", "2026-12-03T14:50:00"),
-                n("2", "2026-12-03T09:00:00"),
-                n("3", "2026-12-01T09:00:00"),
-                n("4", "2026-11-01T09:00:00"),
-            ],
-            &now(),
-        );
-        let got: Vec<(&str, &str, bool)> = rows.iter().map(|r| (r.id.as_str(), r.group.as_str(), r.group_start)).collect();
-        assert_eq!(got, [("1", "오늘", true), ("2", "오늘", false), ("3", "이번 주", true), ("4", "이전", true)]);
-    }
-
-    #[test]
-    fn rows_carry_the_route_a_tap_opens_or_the_posting_that_leaves_the_app() {
-        let rows = notification_rows(
-            &[
-                to("1", "bot", "b1"),
-                to("2", "posting", "p9"),
-                to("3", "post", "x"),
-                to("4", "conversation", "c"),
-            ],
-            &now(),
-        );
-        let got: Vec<(TargetKind, &str, &str)> = rows.iter().map(|r| (r.target_kind, r.target_id.as_str(), r.path.as_str())).collect();
-        assert_eq!(
-            got,
-            [
-                (TargetKind::Route, "", "/bots/b1"),
-                (TargetKind::Posting, "p9", ""),
-                (TargetKind::None, "", ""),
-                (TargetKind::Route, "", "/")
-            ]
-        );
-    }
-
-    #[test]
-    fn a_deadline_notification_gets_the_fixed_title_and_unread_ones_are_spoken_first() {
-        let deadline = AppNotification {
-            notification_type: "DEADLINE".into(),
-            ..to("1", "posting", "p")
-        };
-        let row = notification_rows(&[deadline], &now()).remove(0);
-        assert_eq!(row.title, keep_hangul_words("마감 임박 공고"));
-        assert_eq!(row.a11y, "안 읽음, 마감 임박 공고, 작업을 마쳤어요, 10분 전");
-        assert_eq!(row.target_kind, TargetKind::Posting);
-    }
-
-    #[test]
-    fn time_labels_and_bell_label() {
-        assert_eq!(time_label("2026-12-03T09:05:00", &now()), "오전 9:05");
-        assert_eq!(time_label("2026-12-02T09:05:00", &now()), "어제");
-        assert_eq!(time_label("2026-11-20T09:05:00", &now()), "11월 20일");
-        let read = AppNotification {
-            read_at: Some("2026-12-03T14:55:00".into()),
-            ..n("2", "2026-12-03T14:50:00")
-        };
-        assert_eq!(unread_count(&[n("1", "2026-12-03T14:50:00"), read]), 1);
-        assert_eq!(bell_label(0), "알림");
-        assert_eq!(bell_label(2), "알림 2개");
+    fn time_labels() {
+        let now = KST.parse("2026-12-03T15:00:00").unwrap();
+        assert_eq!(time_label("2026-12-03T09:05:00", &now), "오전 9:05");
+        assert_eq!(time_label("2026-12-02T09:05:00", &now), "어제");
+        assert_eq!(time_label("2026-11-20T09:05:00", &now), "11월 20일");
     }
 }

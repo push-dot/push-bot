@@ -3,6 +3,7 @@ use exact_runner::{Overlaid, Value, Write};
 use crate::features::bots::palette_of;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::BotColor;
+use crate::shared::utils::number::with_commas;
 
 enum Edit {
     Patch { id: String, muted: Option<bool>, color: Option<BotColor> },
@@ -74,6 +75,7 @@ fn edit_home(mut home: shapes::BotsData, edits: &[Edit]) -> shapes::BotsData {
                 }
                 names
             });
+            home.company_count = with_commas(home.company_names.len() as i64);
             home.existing.retain(|e| e.bot_id != *id);
         } else {
             home.companies = home.companies.iter().map(|r| edit_row(r, edit)).collect();
@@ -102,7 +104,7 @@ fn edit_profile(mut profile: shapes::ProfileData, edits: &[Edit], revoked: &[Str
     profile
 }
 
-pub fn overlay(source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Option<Overlaid> {
+pub fn overlay(source: &str, _args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Option<Overlaid> {
     let live: Vec<&Write<'_>> = writes.iter().filter(|w| !refused(w)).collect();
     let edits: Vec<Edit> = live.iter().filter_map(|w| edit_of(w)).collect();
     let value = match source {
@@ -115,22 +117,6 @@ pub fn overlay(source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>
                 .map(|w| text(w.args, 1))
                 .collect();
             edit_profile(shown, &edits, &revoked).to_value()
-        }
-        "botSchedules" => {
-            let id = text(args, 0);
-            let mut shown = shapes::SchedulesData::from_value(answer)?;
-            for w in live.iter().filter(|w| text(w.args, 0) == id) {
-                let schedule = text(w.args, 1);
-                match w.source {
-                    "setScheduleEnabled" => {
-                        let enabled = w.args.get(2).and_then(Value::as_bool).unwrap_or_default();
-                        shown.rows.iter_mut().filter(|r| r.id == schedule).for_each(|r| r.enabled = enabled);
-                    }
-                    "deleteSchedule" => shown.rows.retain(|r| r.id != schedule),
-                    _ => {}
-                }
-            }
-            shown.to_value()
         }
         _ => return None,
     };
@@ -181,6 +167,7 @@ mod tests {
                 row("b2"),
             ],
             company_names: vec!["Bot b1".into(), "Bot b2".into()],
+            company_count: "2".into(),
             existing: vec![
                 shapes::ExistingBot {
                     posting_id: "p1".into(),
@@ -303,38 +290,5 @@ mod tests {
         let shown = shapes::ProfileData::from_value(&shown.value).unwrap();
         assert_eq!((shown.muted, shown.color_name.as_str()), (true, "teal"));
         assert_eq!(shown.sites.iter().map(|s| s.host.as_str()).collect::<Vec<_>>(), ["a.com"]);
-    }
-
-    #[test]
-    fn a_toggle_and_a_delete_show_on_that_bots_schedules_and_other_sources_show_their_answer() {
-        let rows = shapes::SchedulesData {
-            loaded: true,
-            failed: false,
-            rows: ["a", "b"]
-                .map(|id| shapes::ScheduleView {
-                    id: id.into(),
-                    enabled: true,
-                    ..Default::default()
-                })
-                .to_vec(),
-        }
-        .to_value();
-        let toggle = [Value::str("b1"), Value::str("a"), Value::Bool(false)];
-        let delete = args(&["b1", "b"]);
-        let elsewhere = args(&["b2", "a"]);
-        let shown = overlay(
-            "botSchedules",
-            &[Value::str("b1")],
-            &rows,
-            &[
-                write("setScheduleEnabled", &toggle, None),
-                write("deleteSchedule", &delete, None),
-                write("deleteSchedule", &elsewhere, None),
-            ],
-        )
-        .unwrap();
-        let shown = shapes::SchedulesData::from_value(&shown.value).unwrap();
-        assert_eq!(shown.rows.iter().map(|r| (r.id.as_str(), r.enabled)).collect::<Vec<_>>(), [("a", false)]);
-        assert!(overlay("botNotifications", &[], &rows, &[]).is_none());
     }
 }

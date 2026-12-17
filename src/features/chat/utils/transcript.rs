@@ -77,7 +77,25 @@ fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
     reduce(&played, &ChatAction::Frame(done))
 }
 
-fn is_open(item: &ChatItem) -> bool {
+fn resolved_status(status: &str) -> bool {
+    ["APPROVED", "REJECTED", "RESOLVED", "EXPIRED"]
+        .iter()
+        .any(|resolved| status.eq_ignore_ascii_case(resolved))
+}
+
+fn answer_status<'a>(turn: &'a Turn, card_id: &str) -> Option<&'a str> {
+    let answer = turn.answer.as_ref()?;
+    let id = answer.get("id").or_else(|| answer.get("cardId")).and_then(Json::as_str);
+    if id.is_some_and(|id| id != card_id) {
+        return None;
+    }
+    answer.get("status")?.as_str()
+}
+
+fn is_open(turn: &Turn, item: &ChatItem) -> bool {
+    if let ChatItem::ToolAction { card, answer } = item {
+        return answer.is_none() && !resolved_status(&turn.status) && !answer_status(turn, &card.id).is_some_and(resolved_status);
+    }
     let ChatItem::Surface { id, kind, messages } = item else { return false };
     let card = CardInput {
         surface_id: id.clone(),
@@ -97,7 +115,7 @@ fn waiting_run(turn: Option<&Turn>, items: &[ChatItem]) -> Run {
         .filter(|e| e.get("type").and_then(Json::as_str) == Some("status") && e.get("phase").and_then(Json::as_str) == Some("waiting"))
         .filter_map(|e| e.get("cardId").and_then(Json::as_str))
         .last();
-    let open: Vec<&ChatItem> = items.iter().filter(|i| is_open(i)).collect();
+    let open: Vec<&ChatItem> = items.iter().filter(|i| is_open(turn, i)).collect();
     let card = open.iter().find(|x| Some(x.id()) == card_id).or(open.last());
     match card {
         Some(card) => Run::Awaiting {

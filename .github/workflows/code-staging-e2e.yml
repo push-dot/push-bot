@@ -1,0 +1,160 @@
+name: code-staging-e2e
+
+# Manual, and also on this branch so a push starts the run without the file living on develop.
+# The job is bound to the staging environment for DEV_AUTH_TOKEN. Do not echo that secret.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/code-session-stream-70dc]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 90
+    steps:
+      # Before checkout, install, or the web compile. An unset secret is an empty
+      # string (GitHub docs). The checkout token in a log is masked as ***; a blank
+      # DEV_AUTH_TOKEN is unset, not redacted. Run 49120488234 compiled for 14 minutes
+      # and only then exited 2 on this.
+      - name: Staging token
+        env:
+          DEV_AUTH_TOKEN: ${{ secrets.DEV_AUTH_TOKEN }}
+        run: |
+          if [ -n "${DEV_AUTH_TOKEN}" ]; then
+            echo "DEV_AUTH_TOKEN is set on the staging environment."
+            exit 0
+          fi
+          echo "DEV_AUTH_TOKEN is empty, so this job cannot sign in to staging."
+          echo "The job is bound to the push-bot environment named staging. GitHub returns an empty string when that secret is not set there."
+          echo "No install and no web build were started."
+          exit 2
+      # The staging gateway answers OPTIONS with 500 (worker exception "Illegal invocation")
+      # on /api/v1/health, /auth/me, /code/sessions, and /code/plugins. A browser is blocked
+      # before the real request. curl without a preflight still works. This is push-be, not the app.
+      - name: Staging CORS preflight
+        run: |
+          set -euo pipefail
+          origin=https://push-be-staging.youngjoon568.workers.dev
+          fail=0
+          for path in /api/v1/health /api/v1/auth/me /api/v1/code/sessions /api/v1/code/plugins; do
+            code=$(curl -sS -o /tmp/preflight-body -w "%{http_code}" -X OPTIONS \
+              -H "Origin: http://127.0.0.1:8765" \
+              -H "Access-Control-Request-Method: GET" \
+              -H "Access-Control-Request-Headers: authorization,content-type" \
+              --max-time 15 "$origin$path" || true)
+            echo "OPTIONS $path -> ${code:-000}"
+            case "$code" in
+              200|204) ;;
+              *) fail=1 ;;
+            esac
+          done
+          if [ "$fail" = 1 ]; then
+            echo "Staging CORS preflight failed."
+            echo "push-be-staging returns 500 on OPTIONS because the worker throws Illegal invocation."
+            echo "A browser cannot call the API. Direct curl, with no preflight, still reaches the PRO dev user."
+            echo "This is a backend defect. The app does not proxy around it. No web build was started."
+            exit 2
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            ~/.cache/push-bot/exact
+            ~/.cache/exact
+            ~/.cache/ms-playwright
+            ~/.rustup
+            ~/.cargo
+          key: exact-web-${{ runner.os }}-${{ hashFiles('exact.mjs') }}
+      # The dev loop does not listen until "JS target: push-bot built". A runner with no
+      # app target cache compiles that from scratch, and run 49120488234 also built twice
+      # ("a source moved while the first build ran") for 850828 ms. A warm target, which
+      # is what a local machine already has, is the ~18s startup. Restore-keys keep the
+      # incremental wasm across commits.
+      - uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
+        with:
+          path: |
+            target/wasm32-unknown-unknown
+            target/web-js-cache
+            target/web-js-dev-compiler-push-bot
+            target/web-js-dev-compiler-push-bot.d
+            target/web-reuse
+            target/web-loops
+          key: web-dev-${{ runner.os }}-${{ hashFiles('exact.mjs', 'Cargo.lock') }}-${{ hashFiles('src/**/*.rs', '**/*.contract', 'app.contract', 'app.json') }}
+          restore-keys: |
+            web-dev-${{ runner.os }}-${{ hashFiles('exact.mjs', 'Cargo.lock') }}-
+            web-dev-${{ runner.os }}-
+      - run: bun run setup --frozen-lockfile
+      - name: Chromium
+        run: bun .exact/checkout/node_modules/playwright-core/cli.js install --with-deps chromium
+      - name: Drive the Code UI
+        env:
+          DEV_AUTH_TOKEN: ${{ secrets.DEV_AUTH_TOKEN }}
+          E2E_BASE_URL: http://127.0.0.1:8765
+          E2E_OUT: e2e-out
+        run: |
+          set -euo pipefail
+          # One step on purpose: a later step would kill this process.
+          # The dev loop does not listen until the web build finishes, and that
+          # build took 12m7s on the web job (test start 13:55:22, "served" at
+          # 14:07:29). script(1) with a non-tty stdin does not allocate a pty
+          # ("not executed on terminal"), so the compile log stays buffered and
+          # a 10-minute curl wait ends during the compile with an empty log.
+          python3 -u - <<'PY' &
+          import errno, os, sys
+          pid, fd = os.forkpty()
+          if pid == 0:
+              os.execvp("bun", ["bun", "exact.mjs", "web", "--port", "8765"])
+          log = open("web.log", "w", buffering=1)
+          while True:
+              try:
+                  data = os.read(fd, 4096)
+              except OSError as error:
+                  if error.errno == errno.EIO:
+                      break
+                  raise
+              if not data:
+                  break
+              text = data.decode("utf-8", "replace")
+              log.write(text)
+              log.flush()
+              sys.stdout.write(text)
+              sys.stdout.flush()
+          _, status = os.waitpid(pid, 0)
+          code = os.waitstatus_to_exitcode(status)
+          sys.exit(code)
+          PY
+          echo $! > web.pid
+          ready=0
+          for _ in $(seq 1 750); do
+            if curl -sf -o /dev/null --max-time 2 http://127.0.0.1:8765/; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$(cat web.pid)" 2>/dev/null; then
+              echo "web server exited"
+              tail -n 80 web.log || true
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$ready" != 1 ]; then
+            echo "web server did not answer on 8765 after the web build window"
+            tail -n 120 web.log || true
+            exit 1
+          fi
+          sh scripts/e2e/code-staging.sh
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: code-staging-e2e
+          path: |
+            e2e-out
+            web.log
+          if-no-files-found: ignore

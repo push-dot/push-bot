@@ -21,6 +21,7 @@ use crate::features::auth::Auth;
 use crate::features::billing::Billing;
 use crate::features::bots::Bots;
 use crate::features::chat::Chat;
+use crate::features::code::Desk;
 use crate::shared::infra::expo::Expo;
 use crate::shared::utils::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use library::Library;
@@ -32,6 +33,7 @@ pub struct App {
     pub bots: Bots,
     pub billing: Billing,
     pub chat: Chat,
+    pub code: Desk,
     pub expo: Expo,
     pub zone: Zone,
     pub library: Library,
@@ -44,6 +46,7 @@ impl App {
             bots: Bots::default(),
             billing: Billing::default(),
             chat: Chat::default(),
+            code: Desk::default(),
             expo,
             zone: KOREA,
             library: Library::default(),
@@ -53,6 +56,11 @@ impl App {
     pub fn chat(&mut self) -> &mut Chat {
         self.chat.sync(self.auth.sessions.sign_in());
         &mut self.chat
+    }
+
+    pub fn code(&mut self) -> &mut Desk {
+        self.code.sync(self.auth.sessions.sign_in());
+        &mut self.code
     }
 
     pub fn library(&mut self) -> &mut Library {

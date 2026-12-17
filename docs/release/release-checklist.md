@@ -15,7 +15,7 @@
 
 ## 2. 권한 문구
 
-- 현재 코드는 사진, 파일, 알림, 위치, 카메라, 마이크 권한을 요청하지 않아요. 그래서 `app.json`에 권한 문구를 넣지 않았어요.
+- 알림 권한 창 문구는 iOS 고정 문구예요(`purpose.notifications` 는 앱이 둔 목적 문구). Info.plist에 넣을 `NS*UsageDescription` 은 없어요. 사진, 위치, 카메라, 마이크 권한은 요청하지 않아요.
 - Push 앱 `apps/fo-mobile/app.json` 에도 `NS*UsageDescription` 문구가 없어요. Push 앱이 쓰는 expo-image-picker, expo-document-picker, expo-notifications는 플러그인 기본 문구를 써요. 그래서 복사할 원문이 없어요.
 - 권한이 필요한 기능 PR이 머지되면 그 PR에서 문구를 함께 넣어요.
   - 파일 첨부: 사진 보관함과 파일 선택.
@@ -26,8 +26,10 @@
 - [x] 심사 메모 초안: `docs/release/app-review-notes.md`
 - [x] 개인정보 라벨 초안: `docs/release/privacy-label-draft.md`
 - [ ] 심사용 계정: push-dot/push-be#490 (머지 대기). 허용 목록 번호 한 개와 고정 인증번호를 production에만 켜요.
-- [ ] 개인정보 처리방침 URL (https)
-- [ ] 지원 URL
+- [x] 개인정보 처리방침 URL (https): https://push.devcyjoon.tech/privacy, 이용약관 https://push.devcyjoon.tech/terms
+- [ ] 지원 URL: fo-web에 `/support` 페이지가 필요해요(지금 404). 지원 메일 support@push.devcyjoon.tech
+- [ ] 출시 빌드 환경에 `EXACT_NON_EXEMPT_ENCRYPTION=false`
+- [ ] 심사용 번호는 App Store Connect 메모에만 적기
 - [ ] 계정 삭제 경로 실제 기기 확인
 - [ ] 구독 해지 안내 실제 기기 확인
 
@@ -40,7 +42,7 @@
 | G1 | POST SSE 스트리밍 (Bearer, JSON 본문) | 됨 | 됨 (staging 모델은 `PROVIDER_ERROR`, 토큰 스트림은 게이트 프록시) |
 | G2 | `GET stream?after=` 이어받기 | 미검증 | 됨 |
 | G3 | `secret.keep` Keychain 왕복 | 됨 (web은 localStorage라 보안 아님) | 됨 (재설치 뒤에도 남음) |
-| G4 | 푸시 토큰 (APNs를 Expo 토큰으로 바꿀 수 있는지) | 미검증 | 판정 불가 (EAS 프로젝트 ID 없음, 권한 창은 됨) |
+| G4 | 푸시 토큰 (APNs를 Expo 토큰으로 바꿀 수 있는지) | 미검증 | 판정 불가 (게이트 때 EAS 프로젝트 ID 없음, 권한 창은 됨). 지금은 `@cyjoon/push-bot` 프로젝트 ID와 push key 가 있어요(#140). 다시 확인해야 해요 |
 | G5 | `@exact/purchases` 샌드박스 구매, JWS 얻기 | 미검증 | 판정 불가 (상품·샌드박스 계정 필요) |
 | G6 | `push://postings/<id>` 열기 성공 여부 | 미검증 | 됨 (실패를 알고 웹으로) |
 | G7 | multipart 업로드 (`exactBodyFrom`) | 미검증 | 됨 (6.3 MB 원본과 같은 바이트) |

@@ -7,6 +7,7 @@ use serde_json::{json, Value as Json};
 use crate::app::kit::{ask, calls, error, fails, json as reply, n, offline, s, start, world};
 use crate::app::world::World;
 use crate::shapes;
+use crate::shapes::ContractValue;
 use crate::shared::api::errors::ErrorKind;
 
 fn file(id: &str) -> Json {
@@ -46,6 +47,62 @@ fn more(w: &mut World, tab: &str, q: &str, epoch: f64) -> bool {
 
 fn cursors(w: &World) -> Vec<Option<String>> {
     w.calls.iter().map(|c| query(&c.path, "cursor")).collect()
+}
+
+#[test]
+fn career_evidence_maps_pending_to_the_review_label() {
+    let mut w = world(|_, _, _| {
+        data(json!([
+            {
+                "id": "e1", "revision": 1, "kind": "PROJECT", "title": "프로젝트",
+                "sourceText": "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts", "sourceUrl": "https://github.com/ada/app/pull/7",
+                "skills": ["Rust"], "verificationStatus": "PENDING",
+                "provenance": { "codeSessionId": "cs1", "prUrl": "https://github.com/ada/app/pull/7" },
+                "supersedesId": null, "archived": false,
+                "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"
+            },
+            {
+                "id": "e2", "revision": 1, "kind": "PROJECT", "title": "다른 프로젝트",
+                "sourceText": "요약", "sourceUrl": null, "skills": [],
+                "verificationStatus": "USER_PROVIDED", "provenance": {},
+                "supersedesId": null, "archived": false,
+                "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"
+            }
+        ]))
+    });
+    let v: shapes::CareerEvidenceList = ask(&mut w, "careerEvidence", &[n(1.0)]);
+    assert_eq!(v.items.len(), 2);
+    assert_eq!(v.items[0].status_label, "확인 필요");
+    assert!(v.items[0].needs_review);
+    assert_eq!(v.items[0].source_url, "https://github.com/ada/app/pull/7");
+    assert_eq!(
+        v.items[0].summary_lines,
+        "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소 ada/app\nPR #7\n바뀐 파일 2개"
+    );
+    assert_eq!(v.items[1].summary_lines, "요약");
+    assert_eq!(v.items[1].status_label, "");
+    assert!(!v.items[1].needs_review);
+}
+
+#[test]
+fn saving_an_edit_creates_a_replacement_then_archives_the_draft() {
+    let mut w = world(|_, _, _| data(json!({ "id": "new" })));
+    let saved: shapes::EvidenceSaveReply = ask(
+        &mut w,
+        "saveCareerEvidence",
+        &[
+            s("e1"),
+            n(1.0),
+            s("PROJECT"),
+            s("제목"),
+            s("내용"),
+            s("https://github.com/ada/app"),
+            Vec::<String>::new().to_value(),
+        ],
+    );
+    assert!(saved.ok);
+    assert!(saved.created);
+    assert_eq!(w.paths(), ["POST /career-evidence", "POST /career-evidence/e1/archive"]);
 }
 
 #[test]
@@ -295,7 +352,7 @@ fn bot_choices_name_each_bot_with_its_palette_and_push_by_its_alias() {
             .collect::<Vec<_>>(),
         [("push", "Push", "push", ""), ("b1", "토스 Bot", "company", "blue"),]
     );
-    assert_eq!(list[0].body, "push.t1");
+    assert_eq!(list[0].body, "push.botBody");
     assert_ne!(list[1].body, list[0].body);
     assert_eq!(w.paths(), ["GET /bots"]);
     assert_eq!(fails(&mut world(|_, _, _| error(500, "X")), "botChoices", &[]).status, 500);

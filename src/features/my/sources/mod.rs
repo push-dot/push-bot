@@ -1,0 +1,971 @@
+use exact_runner::{DataError, Store, Value};
+use serde_json::{json, Value as Json};
+
+mod overlay;
+
+pub use overlay::overlay;
+
+use super::api::{
+    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_invites, get_memories,
+    get_phone, get_profile, get_settings, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify,
+    profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure,
+};
+use crate::app::flow::{data_of, Flow, Got, Next, Reply};
+use crate::app::runtime::Start;
+use crate::app::seq::Then;
+use crate::app::steps::{Fetch, Fetched, Steps};
+use crate::app::App;
+use crate::features::auth::failed as data_failed;
+use crate::features::auth::{status_of, BotAccessStatus};
+use crate::features::auth::{AccountDeleted, SignOut};
+use crate::features::billing::{billing as billing_of, get_billing};
+use crate::features::materials::avatar_src;
+use crate::features::my::{
+    ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, parse_tenure, reply_for, skills_fit, skills_from_text,
+    tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT,
+    REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
+};
+use crate::features::my::{
+    business_lines, failed_text, marketing_result, paid_lines, phone_text, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING,
+    FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
+};
+use crate::features::terms::operator;
+use crate::shapes::{self, ContractValue};
+use crate::shared::api::contract::read::{list, opt_text, text as json_text};
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::session::session_of;
+use crate::shared::utils::text::initial_of;
+
+pub const SOURCES: [&str; 23] = [
+    "meHome",
+    "meSetTalk",
+    "meMemories",
+    "meEditMemory",
+    "meRemoveMemory",
+    "meClearMemories",
+    "meClearConversationMemories",
+    "meProfile",
+    "meProfiles",
+    "meSaveProfile",
+    "meSaveCareers",
+    "meInvites",
+    "meCreateInvite",
+    "meSettings",
+    "meSetReference",
+    "meSetConversationMemory",
+    "meSetMarketing",
+    "meSetNotify",
+    "meLogout",
+    "meSendCode",
+    "meDeleteAccount",
+    "mePhone",
+    "meDesk",
+];
+
+const NOTIFY_ROWS: [(&str, &str, &str); 5] = [
+    ("notifyDeadline", "마감 임박 공고", "북마크한 공고 마감 3일 전"),
+    ("notifyOffer", "제안 받음", ""),
+    ("notifyComment", "댓글과 답글", ""),
+    ("notifyAiDone", "Bot 작업 완료", "앱을 닫아도 끝나면 알려드려요"),
+    ("notifyApplicationStage", "지원 상태 변경", ""),
+];
+
+fn text(args: &[Value], at: usize) -> String {
+    args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
+}
+
+fn flag(args: &[Value], at: usize) -> bool {
+    args.get(at).and_then(Value::as_bool).unwrap_or_default()
+}
+
+pub(super) fn ok() -> Value {
+    shapes::ReplyShapes {
+        ok: true,
+        error: String::new(),
+    }
+    .to_value()
+}
+
+pub(super) fn refused(error: String) -> Value {
+    shapes::ReplyShapes { ok: false, error }.to_value()
+}
+
+fn reply_value(failure: Option<&ApiFailure>, other: &str, invalid: &str) -> Value {
+    refused(reply_for(failure, other, invalid).error)
+}
+
+fn invalid(code: &str) -> ApiFailure {
+    ApiFailure {
+        kind: ErrorKind::Invalid,
+        status: 422,
+        code: code.into(),
+        message: code.into(),
+        details: None,
+    }
+}
+
+fn options(rows: &[(&str, &str)]) -> Vec<shapes::MyOption> {
+    rows.iter()
+        .map(|(key, label)| shapes::MyOption {
+            key: (*key).into(),
+            label: (*label).into(),
+        })
+        .collect()
+}
+
+fn write(fetch: Fetch, failure: Option<&'static str>) -> Steps {
+    Steps::new(vec![fetch], move |_, _, _, got| {
+        Ok(match &got[0] {
+            Ok(_) => ok(),
+            Err(f) => match failure {
+                Some(text) => refused(text.into()),
+                None => reply_value(Some(f), REPLY_LATER, REPLY_LATER),
+            },
+        })
+    })
+}
+
+fn flow(f: impl Flow + 'static) -> Option<Result<Start, DataError>> {
+    Some(Ok(Start::Flow(Box::new(f))))
+}
+
+fn now_value(value: Value) -> Option<Result<Start, DataError>> {
+    Some(Ok(Start::Now(value)))
+}
+
+fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure> {
+    let attempt = |at: usize| got[at].clone().ok().flatten();
+    let (profile, billing, settings, memories) = (attempt(0), attempt(1), attempt(2), attempt(3));
+    if profile.is_none() && billing.is_none() && settings.is_none() {
+        return Err(ApiFailure {
+            message: "account unavailable".into(),
+            ..invalid("ACCOUNT_UNAVAILABLE")
+        });
+    }
+    let _ = app.time_zone(store);
+    let name = profile.as_ref().map(|p| json_text(p, "displayName")).unwrap_or_default();
+    let billing = billing.map(|b| billing_of(&b));
+    let percent = billing
+        .as_ref()
+        .map_or(-1.0, |b| usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits));
+    let role = profile
+        .as_ref()
+        .map(|p| current_role(&json_text(p, "headline"), &careers(p)))
+        .filter(|r| !r.is_empty())
+        .unwrap_or_else(|| "희망 직무".into());
+    Ok(shapes::MyHomeData {
+        initial: initial_of(&name),
+        name,
+        role,
+        tenure: tenure_text(profile.as_ref().and_then(tenure)),
+        plan: billing
+            .as_ref()
+            .map(|b| b.billing.plan.map_or("", |p| p.as_str()).to_string())
+            .unwrap_or_default(),
+        usage: if percent < 0.0 { String::new() } else { usage_line_text(percent) },
+        tone_key: settings.as_ref().and_then(|s| opt_text(s, "defaultTone")).unwrap_or_else(|| "as_is".into()),
+        access_key: settings
+            .as_ref()
+            .and_then(|s| opt_text(s, "aiAccessMode"))
+            .unwrap_or_else(|| DEFAULT_ACCESS_MODE.into()),
+        tone_options: options(&TONES),
+        access_options: options(&ACCESS_MODES),
+        memories: count_text(memories.as_ref().and_then(Json::as_array).map(|m| m.len() as f64)),
+    }
+    .to_value())
+}
+
+fn profile_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
+    let p = got?.unwrap_or_default();
+    let name = json_text(&p, "displayName");
+    let careers = careers(&p);
+    let skills = skills(&p);
+    let tenure = tenure(&p);
+    Ok(shapes::MyProfile {
+        loaded: true,
+        initial: initial_of(&name),
+        name,
+        avatar: avatar_src(opt_text(&p, "avatarUrl").as_deref(), &format!("{}/", app.auth.base)),
+        photo: has_avatar(&p),
+        headline: json_text(&p, "headline"),
+        tenure: tenure_text(tenure),
+        tenure_years: tenure.map(|t| crate::shared::utils::number::json_number(t).to_string()).unwrap_or_default(),
+        intro: json_text(&p, "intro"),
+        skills_text: skills.join(", "),
+        skills,
+        careers: careers
+            .iter()
+            .map(|c| shapes::MyCareer {
+                role: c.role.clone(),
+                company: c.company.clone(),
+                period: career_period(c.started_on.as_deref(), c.ended_on.as_deref()),
+            })
+            .collect(),
+        career_drafts: careers
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let d = to_career_draft(c, i);
+                shapes::MyCareerDraft {
+                    key: d.key,
+                    company: d.company,
+                    role: d.role,
+                    start: d.start,
+                    end: d.end,
+                    current: d.current,
+                    description: d.description,
+                }
+            })
+            .collect(),
+    }
+    .to_value())
+}
+
+fn base_card(profile: &Json) -> Option<shapes::MyProfileCard> {
+    let name = json_text(profile, "displayName");
+    if name.is_empty() {
+        return None;
+    }
+    let jobs = careers(profile);
+    Some(shapes::MyProfileCard {
+        id: "base".into(),
+        initial: initial_of(&name),
+        name,
+        role: current_role(&json_text(profile, "headline"), &jobs),
+        detail: tenure_text(tenure(profile)),
+        kind: "base".into(),
+    })
+}
+
+const NO_TARGET: &str = "지원한 곳이 없어요";
+
+fn document_items(materials: &Json) -> Vec<&Json> {
+    materials
+        .get("sections")
+        .and_then(Json::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|section| section.get("items").and_then(Json::as_array))
+        .flatten()
+        .filter(|item| item.get("kind").and_then(Json::as_str) == Some("document"))
+        .collect()
+}
+
+fn application_ids(v: &Json) -> Vec<String> {
+    let mut ids = Vec::new();
+    let push = |ids: &mut Vec<String>, id: &str| {
+        let id = id.trim();
+        if !id.is_empty() && !ids.iter().any(|have| have == id) {
+            ids.push(id.to_string());
+        }
+    };
+    if let Some(id) = v.get("applicationId").and_then(Json::as_str) {
+        push(&mut ids, id);
+    }
+    if let Some(list) = v.get("applicationIds").and_then(Json::as_array) {
+        for id in list.iter().filter_map(Json::as_str) {
+            push(&mut ids, id);
+        }
+    }
+    ids
+}
+
+fn target_label(application: &Json) -> Option<String> {
+    let company = json_text(application, "company");
+    let title = json_text(application, "title");
+    let company = company.trim();
+    let title = title.trim();
+    match (company.is_empty(), title.is_empty()) {
+        (true, true) => None,
+        (false, true) => Some(company.to_string()),
+        (true, false) => Some(title.to_string()),
+        (false, false) => Some(format!("{company} · {title}")),
+    }
+}
+
+fn target_line(item: &Json, head: Option<&Json>, applications: &[Json]) -> String {
+    let mut ids = application_ids(item);
+    if let Some(head) = head {
+        for id in application_ids(head) {
+            if !ids.iter().any(|have| have == &id) {
+                ids.push(id);
+            }
+        }
+    }
+    let mut labels = Vec::new();
+    for id in ids {
+        let Some(application) = applications.iter().find(|row| json_text(row, "id") == id) else {
+            continue;
+        };
+        let Some(label) = target_label(application) else { continue };
+        if !labels.iter().any(|have| have == &label) {
+            labels.push(label);
+        }
+    }
+    match labels.as_slice() {
+        [] => NO_TARGET.to_string(),
+        [one] => one.clone(),
+        [first, rest @ ..] => format!("{first} 외 {}곳", rest.len()),
+    }
+}
+
+fn shown_documents(materials: &Json) -> Vec<&Json> {
+    document_items(materials)
+        .into_iter()
+        .filter(|item| !json_text(item, "id").is_empty() && !json_text(item, "title").is_empty())
+        .collect()
+}
+
+fn document_cards(materials: &Json, heads: &[Fetched], applications: &[Json]) -> Vec<shapes::MyProfileCard> {
+    shown_documents(materials)
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, item)| {
+            let id = json_text(item, "id");
+            let name = json_text(item, "title");
+            if id.is_empty() || name.is_empty() {
+                return None;
+            }
+            let head = heads.get(i).and_then(|row| row.as_ref().ok()).and_then(|body| body.as_ref());
+            Some(shapes::MyProfileCard {
+                id,
+                initial: initial_of(&name),
+                name,
+                role: target_line(item, head, applications),
+                detail: String::new(),
+                kind: "document".into(),
+            })
+        })
+        .collect()
+}
+
+fn unavailable() -> ApiFailure {
+    ApiFailure {
+        kind: ErrorKind::Server,
+        status: 503,
+        code: "UNAVAILABLE".into(),
+        message: "down".into(),
+        details: None,
+    }
+}
+
+fn profiles_value(profile: Fetched, materials: Option<&Json>, heads: &[Fetched], applications: &[Json]) -> Result<Value, ApiFailure> {
+    let profile = match profile {
+        Ok(Some(profile)) => profile,
+        Ok(None) => return Err(unavailable()),
+        Err(failure) => return Err(failure),
+    };
+    let mut items = Vec::new();
+    if let Some(card) = base_card(&profile) {
+        items.push(card);
+    }
+    if let Some(materials) = materials {
+        items.extend(document_cards(materials, heads, applications));
+    }
+    Ok(shapes::MyProfileList { items }.to_value())
+}
+
+fn applications_of(fetched: &Fetched) -> Vec<Json> {
+    fetched
+        .as_ref()
+        .ok()
+        .and_then(|body| body.as_ref())
+        .and_then(Json::as_array)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn missing_application_ids(items: &[&Json], heads: &[Fetched], applications: &[Json]) -> Vec<String> {
+    let mut ids = Vec::new();
+    for (i, item) in items.iter().enumerate() {
+        for id in application_ids(item) {
+            if !ids.iter().any(|have| have == &id) {
+                ids.push(id);
+            }
+        }
+        let Some(head) = heads.get(i).and_then(|row| row.as_ref().ok()).and_then(|body| body.as_ref()) else {
+            continue;
+        };
+        for id in application_ids(head) {
+            if !ids.iter().any(|have| have == &id) {
+                ids.push(id);
+            }
+        }
+    }
+    ids.retain(|id| !applications.iter().any(|row| json_text(row, "id") == *id));
+    ids
+}
+
+enum ProfilePhase {
+    Open,
+    Listed,
+    Heads {
+        profile: Fetched,
+        materials: Json,
+        applications: Vec<Json>,
+    },
+    Extra {
+        profile: Fetched,
+        materials: Json,
+        heads: Vec<Fetched>,
+        applications: Vec<Json>,
+    },
+}
+
+struct ProfileList {
+    phase: ProfilePhase,
+}
+
+impl ProfileList {
+    fn new() -> ProfileList {
+        ProfileList { phase: ProfilePhase::Open }
+    }
+}
+
+impl Flow for ProfileList {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        match std::mem::replace(&mut self.phase, ProfilePhase::Open) {
+            ProfilePhase::Open => {
+                self.phase = ProfilePhase::Listed;
+                profile_list_gather()
+            }
+            ProfilePhase::Listed => {
+                let mut rows = read_all(got);
+                let applications = rows.get(2).map(applications_of).unwrap_or_default();
+                let materials = rows.get_mut(1).and_then(|row| row.as_mut().ok()).and_then(Option::take);
+                let profile = rows.into_iter().next().unwrap_or(Err(unavailable()));
+                if profile.is_err() {
+                    return Next::Done(Reply::Answer(profiles_value(profile, None, &[], &[])));
+                }
+                let Some(materials) = materials else {
+                    return Next::Done(Reply::Answer(profiles_value(profile, None, &[], &applications)));
+                };
+                let ids: Vec<String> = shown_documents(&materials).iter().map(|item| json_text(item, "id")).collect();
+                if ids.is_empty() {
+                    return Next::Done(Reply::Answer(profiles_value(profile, Some(&materials), &[], &applications)));
+                }
+                self.phase = ProfilePhase::Heads {
+                    profile,
+                    materials,
+                    applications,
+                };
+                profile_documents(&ids)
+            }
+            ProfilePhase::Heads {
+                profile,
+                materials,
+                applications,
+            } => {
+                let heads = read_all(got);
+                let missing = missing_application_ids(&shown_documents(&materials), &heads, &applications);
+                if missing.is_empty() {
+                    return Next::Done(Reply::Answer(profiles_value(profile, Some(&materials), &heads, &applications)));
+                }
+                self.phase = ProfilePhase::Extra {
+                    profile,
+                    materials,
+                    heads,
+                    applications,
+                };
+                profile_applications(&missing)
+            }
+            ProfilePhase::Extra {
+                profile,
+                materials,
+                heads,
+                mut applications,
+            } => {
+                for row in read_all(got).into_iter().flatten().flatten() {
+                    applications.push(row);
+                }
+                Next::Done(Reply::Answer(profiles_value(profile, Some(&materials), &heads, &applications)))
+            }
+        }
+    }
+}
+
+fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
+    let mut got = got.into_iter();
+    let s = got.next().unwrap_or(Ok(None))?.unwrap_or_default();
+    let consent = got.next().and_then(|c| c.ok().flatten());
+    let tone = TONES
+        .iter()
+        .find(|t| Some(t.0) == s.get("defaultTone").and_then(Json::as_str))
+        .unwrap_or(&TONES[0]);
+    let locale = LANGS.iter().find(|l| Some(l.0) == s.get("locale").and_then(Json::as_str)).unwrap_or(&LANGS[0]);
+    Ok(shapes::MySettings {
+        loaded: true,
+        initial: String::new(),
+        name: String::new(),
+        profile_public: on(&s, "profilePublic"),
+        notifications: NOTIFY_ROWS
+            .iter()
+            .map(|(key, label, sub)| shapes::MyNotify {
+                key: (*key).into(),
+                label: (*label).into(),
+                sub: (*sub).into(),
+                on: on(&s, key),
+            })
+            .collect(),
+        marketing: consent.as_ref().and_then(|c| c.get("terms")).is_some_and(|t| on(t, "marketing")),
+        reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
+        conversation_memory: consent.as_ref().and_then(|c| c.get("conversationMemory")).is_some_and(|m| on(m, "enabled")),
+        read_files: on(&s, READ_FILES_KEY),
+        locale_key: locale.0.into(),
+        locale_label: locale.1.into(),
+        locale_options: options(&LANGS),
+        theme_options: options(&THEMES),
+        tone_key: tone.0.into(),
+        tone_label: tone_row_label(tone.1),
+        tone_options: options(&TONES),
+        support_url: support_mail(operator()),
+        business: business_lines(operator()),
+    }
+    .to_value())
+}
+
+fn draft_of(value: &Value) -> Option<CareerDraft> {
+    let d = shapes::MyCareerDraft::from_value(value)?;
+    Some(CareerDraft {
+        key: d.key,
+        company: d.company,
+        role: d.role,
+        start: d.start,
+        end: d.end,
+        current: d.current,
+        description: d.description,
+    })
+}
+
+struct Phone {
+    then: Box<dyn FnMut(String) -> Next + Send>,
+    asked: u8,
+    failed: Box<dyn Fn(&ApiFailure) -> Next + Send>,
+}
+
+impl Flow for Phone {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        self.asked += 1;
+        if self.asked == 1 {
+            return get_contact();
+        }
+        if self.asked > 2 {
+            return match data_of(got) {
+                Ok(_) => Next::Done(Reply::Answer(Ok(ok()))),
+                Err(f) => (self.failed)(&f),
+            };
+        }
+        match data_of(got) {
+            Ok(contact) => {
+                let e164 = to_e164(&contact.as_ref().map(|c| json_text(c, "phone")).unwrap_or_default());
+                if e164.is_empty() {
+                    return (self.failed)(&invalid("PHONE_MISSING"));
+                }
+                (self.then)(e164)
+            }
+            Err(f) => (self.failed)(&f),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Delete {
+    Contact,
+    Verify,
+    Remove,
+    Forget,
+}
+
+struct DeleteAccount {
+    code: String,
+    step: Delete,
+    forget: AccountDeleted,
+}
+
+impl Flow for DeleteAccount {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let answer = |v: Value| Next::Done(Reply::Answer(Ok(v)));
+        match self.step {
+            Delete::Contact if got == Got::Start => get_contact(),
+            Delete::Contact => match data_of(got) {
+                Ok(contact) => {
+                    let phone = to_e164(&contact.as_ref().map(|c| json_text(c, "phone")).unwrap_or_default());
+                    if phone.is_empty() {
+                        return answer(reply_value(Some(&invalid("PHONE_MISSING")), REPLY_DELETE_FAILED, REPLY_CODE_WRONG));
+                    }
+                    self.step = Delete::Verify;
+                    post_phone_verify(&phone, &self.code)
+                }
+                Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_CODE_WRONG)),
+            },
+            Delete::Verify => match data_of(got).and_then(|v| session_of(&v.unwrap_or_default(), now)) {
+                Ok(session) => {
+                    let _ = app.auth.sessions.save(store, &session);
+                    self.step = Delete::Remove;
+                    delete_me()
+                }
+                Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_CODE_WRONG)),
+            },
+            Delete::Remove => match data_of(got) {
+                Ok(_) => {
+                    self.step = Delete::Forget;
+                    match self.forget.step(app, store, now, Got::Start) {
+                        Next::Done(_) => answer(ok()),
+                        need => need,
+                    }
+                }
+                Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_LATER)),
+            },
+            Delete::Forget => match self.forget.step(app, store, now, got) {
+                Next::Done(_) => answer(ok()),
+                need => need,
+            },
+        }
+    }
+}
+
+pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+    match source {
+        "meHome" => flow(
+            Steps::new(vec![get_profile(), get_billing(), get_settings(), get_memories()], |app, store, _, got| {
+                home(app, store, got)
+            })
+            .parallel(),
+        ),
+        "meSetTalk" => flow(write(patch_settings(json!({ text(args, 0): text(args, 1) })), None)),
+        "meMemories" => flow(Steps::new(vec![get_memories()], |app, store, now, mut got| {
+            let zone = app.time_zone(store);
+            let rows = got.remove(0)?;
+            Ok(shapes::MyMemories {
+                loaded: true,
+                items: list(rows.as_ref(), |m| {
+                    Some(shapes::MyMemory {
+                        id: json_text(m, "id"),
+                        text: json_text(m, "text"),
+                        ago: ago_text(&json_text(m, "updatedAt"), now, zone),
+                    })
+                }),
+            }
+            .to_value())
+        })),
+        "meEditMemory" => flow(write(
+            patch_memory(&text(args, 0), &text(args, 1)),
+            Some(Box::leak(failed_text(FAILED_MEMORY_UPDATE).into_boxed_str())),
+        )),
+        "meRemoveMemory" => flow(write(
+            delete_memory(&text(args, 0)),
+            Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())),
+        )),
+        "meClearMemories" => flow(write(delete_memories(), Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())))),
+        "meClearConversationMemories" => flow(write(
+            delete_conversation_memories(),
+            Some(Box::leak(failed_text(FAILED_CONVERSATION_MEMORY_REMOVE).into_boxed_str())),
+        )),
+        "meProfile" => flow(Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0)))),
+        "meProfiles" => flow(ProfileList::new()),
+        "meSaveProfile" => {
+            let section = text(args, 0);
+            let body = match section.as_str() {
+                "basic" => match parse_tenure(&text(args, 3)) {
+                    Tenure::Invalid => return now_value(reply_value(Some(&invalid("TENURE_INVALID")), REPLY_LATER, REPLY_LATER)),
+                    tenure => json!({
+                        "displayName": text(args, 1),
+                        "headline": text(args, 2),
+                        "tenureYears": match tenure { Tenure::Years(y) => json!(y), _ => Json::Null },
+                    }),
+                },
+                "intro" => json!({ "intro": text(args, 4) }),
+                _ => {
+                    let skills = skills_from_text(&text(args, 5));
+                    if !skills_fit(&skills) {
+                        return now_value(reply_value(Some(&invalid("SKILLS_INVALID")), REPLY_LATER, REPLY_LATER));
+                    }
+                    json!({ "skills": skills })
+                }
+            };
+            flow(write(patch_profile(body), None))
+        }
+        "meSaveCareers" => {
+            let drafts: Vec<CareerDraft> = match args.first() {
+                Some(Value::List(items)) => items.iter().filter_map(draft_of).collect(),
+                _ => vec![],
+            };
+            let Some(careers) = careers_from_drafts(&drafts) else {
+                return now_value(reply_value(Some(&invalid("CAREER_INVALID")), REPLY_LATER, REPLY_LATER));
+            };
+            let careers: Vec<Json> = careers
+                .iter()
+                .map(|c| json!({ "company": c.company, "role": c.role, "startedOn": c.started_on, "endedOn": c.ended_on, "description": c.description }))
+                .collect();
+            flow(write(patch_profile(json!({ "careers": careers })), None))
+        }
+        "meInvites" => flow(Invites {
+            step: 0,
+            admitted: false,
+            left: 0.0,
+        }),
+        "meCreateInvite" => flow(Steps::new(vec![post_invite()], |_, _, _, got| {
+            Ok(match &got[0] {
+                Ok(invite) => shapes::MyInviteReply {
+                    ok: true,
+                    error: String::new(),
+                    url: invite.as_ref().map(|i| json_text(i, "url")).unwrap_or_default(),
+                },
+                Err(f) => shapes::MyInviteReply {
+                    ok: false,
+                    error: reply_for(Some(f), REPLY_LATER, REPLY_LATER).error,
+                    url: String::new(),
+                },
+            }
+            .to_value())
+        })),
+        "meSettings" => flow(Steps::new(vec![get_settings().or_stop(), get_consents()], |_, _, _, got| settings_value(got)).parallel()),
+        "meSetReference" => flow(write(put_consents(json!({ "referenceData": flag(args, 0) })), Some(FAILED_REFERENCE))),
+        "meSetConversationMemory" => flow(write(put_consents(json!({ "conversationMemory": flag(args, 0) })), Some(FAILED_REFERENCE))),
+        "meSetMarketing" => {
+            let on = flag(args, 0);
+            flow(Steps::new(vec![put_terms_consent(json!({ "marketing": on }))], move |app, store, now, got| {
+                let zone = app.time_zone(store);
+                Ok(match &got[0] {
+                    Ok(consent) => {
+                        let terms = consent.as_ref().and_then(|c| c.get("terms")).cloned().unwrap_or_default();
+                        let marketing = terms.get("marketing").and_then(Json::as_bool).unwrap_or(on);
+                        shapes::MarketingReply {
+                            ok: true,
+                            error: String::new(),
+                            message: marketing_result(marketing, terms.get("marketingAt").and_then(Json::as_str), &zone.at(now)),
+                        }
+                    }
+                    Err(_) => shapes::MarketingReply {
+                        ok: false,
+                        error: FAILED_MARKETING.into(),
+                        message: String::new(),
+                    },
+                }
+                .to_value())
+            }))
+        }
+        "meSetNotify" => flow(write(patch_settings(json!({ text(args, 0): flag(args, 1) })), None)),
+        "meLogout" => flow(Then::new(SignOut::default(), Steps::new(vec![], |_, _, _, _| Ok(ok())))),
+        "meSendCode" => flow(Phone {
+            asked: 0,
+            then: Box::new(|phone| post_phone_send(&phone)),
+            failed: Box::new(|f| Next::Done(Reply::Answer(Ok(reply_value(Some(f), REPLY_LATER, REPLY_LATER))))),
+        }),
+        "meDeleteAccount" => flow(DeleteAccount {
+            code: text(args, 0),
+            step: Delete::Contact,
+            forget: AccountDeleted::default(),
+        }),
+        "mePhone" => flow(Steps::new(vec![get_phone()], |_, _, _, got| {
+            let raw = match got.first() {
+                Some(Ok(Some(contact))) => json_text(contact, "phone"),
+                _ => String::new(),
+            };
+            Ok(shapes::MyPhone { phone: phone_text(&raw) }.to_value())
+        })),
+        "meDesk" => now_value(
+            shapes::MyDesk {
+                business: business_lines(operator()),
+                paid: paid_lines(),
+            }
+            .to_value(),
+        ),
+        _ => None,
+    }
+}
+
+struct Invites {
+    step: u8,
+    admitted: bool,
+    left: f64,
+}
+
+impl Flow for Invites {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        let done = |admitted: bool, left: f64, links: Vec<shapes::MyInviteLink>| {
+            Next::Done(Reply::Answer(Ok(shapes::MyInvites {
+                loaded: true,
+                admitted,
+                left,
+                left_text: invites_left_text(left),
+                links,
+            }
+            .to_value())))
+        };
+        match self.step {
+            0 => {
+                self.step = 1;
+                get_bot_access()
+            }
+            1 => match data_of(got) {
+                Ok(access) => {
+                    let access = access.unwrap_or_default();
+                    self.admitted = status_of(&access) == BotAccessStatus::Admitted;
+                    self.left = access
+                        .get("invitesLeft")
+                        .and_then(Json::as_f64)
+                        .unwrap_or_default()
+                        .min(INVITE_LIMIT as f64)
+                        .max(0.0);
+                    if !self.admitted {
+                        return done(false, self.left, vec![]);
+                    }
+                    self.step = 2;
+                    get_invites()
+                }
+                Err(f) => Next::Done(Reply::Answer(Err(f))),
+            },
+            _ => match data_of(got) {
+                Ok(links) => done(
+                    true,
+                    self.left,
+                    list(links.as_ref(), |l| {
+                        Some(shapes::MyInviteLink {
+                            code: json_text(l, "code"),
+                            url: json_text(l, "url"),
+                            used: l.get("usedAt").is_some_and(|u| !u.is_null()),
+                        })
+                    }),
+                ),
+                Err(f) => Next::Done(Reply::Answer(Err(f))),
+            },
+        }
+    }
+}
+
+pub fn shape(reply: Reply) -> Result<Value, DataError> {
+    match reply {
+        Reply::Answer(answer) => answer.map_err(|f| data_failed(&f.message)),
+        _ => Err(data_failed("not a me answer")),
+    }
+}
+
+#[cfg(test)]
+mod profile_list_tests {
+    use super::{profiles_value, ProfileList};
+    use crate::app::flow::Reply;
+    use crate::app::kit::{json as reply, world};
+    use crate::shapes::ContractValue;
+    use serde_json::json;
+
+    fn ok(body: serde_json::Value) -> super::Fetched {
+        Ok(Some(body))
+    }
+
+    fn profile() -> serde_json::Value {
+        json!({
+            "displayName": "김푸시",
+            "headline": "백엔드 개발자",
+            "tenureYears": 3,
+            "careers": [{"company": "푸시", "role": "개발자", "startedOn": "2020-03-01", "endedOn": null}]
+        })
+    }
+
+    fn materials() -> serde_json::Value {
+        json!({
+            "sections": [{
+                "section": "doc",
+                "items": [
+                    {"kind": "document", "id": "doc-resume", "title": "이력서 v3"},
+                    {"kind": "file", "id": "file-1", "title": "포트폴리오.pdf"},
+                    {"kind": "document", "id": "doc-intro", "title": "경력 소개"},
+                    {"kind": "document", "id": "doc-plain", "title": "기본 이력서"}
+                ]
+            }]
+        })
+    }
+
+    fn applications() -> Vec<serde_json::Value> {
+        vec![
+            json!({ "id": "app-toss", "company": "토스", "title": "서버 개발자" }),
+            json!({ "id": "app-carrot", "company": "당근", "title": "백엔드 엔지니어" }),
+            json!({ "id": "app-musinsa", "company": "무신사", "title": "플랫폼 개발자" }),
+        ]
+    }
+
+    fn heads() -> Vec<super::Fetched> {
+        vec![
+            ok(json!({ "id": "doc-resume", "applicationId": "app-toss" })),
+            ok(json!({ "id": "doc-intro", "applicationId": "app-carrot", "applicationIds": ["app-musinsa"] })),
+            ok(json!({ "id": "doc-plain", "applicationId": null })),
+        ]
+    }
+
+    fn cards(value: exact_runner::Value) -> crate::shapes::MyProfileList {
+        crate::shapes::MyProfileList::from_value(&value).expect("list")
+    }
+
+    #[test]
+    fn a_document_card_names_the_application_it_was_made_for() {
+        let value = profiles_value(ok(profile()), Some(&materials()), &heads(), &applications()).expect("cards");
+        let list = cards(value);
+        let roles: Vec<&str> = list.items.iter().map(|card| card.role.as_str()).collect();
+        assert_eq!(roles, ["개발자", "토스 · 서버 개발자", "당근 · 백엔드 엔지니어 외 1곳", "지원한 곳이 없어요"]);
+        assert_eq!(list.items[0].detail, "3년차");
+        assert_eq!(
+            list.items.iter().map(|card| card.id.as_str()).collect::<Vec<_>>(),
+            ["base", "doc-resume", "doc-intro", "doc-plain"]
+        );
+    }
+
+    #[test]
+    fn a_company_or_a_title_alone_is_still_the_target_and_a_blank_application_is_not() {
+        let materials = json!({
+            "sections": [{ "section": "doc", "items": [
+                {"kind": "document", "id": "doc-co", "title": "회사만"},
+                {"kind": "document", "id": "doc-job", "title": "공고만"},
+                {"kind": "document", "id": "doc-blank", "title": "빈 지원"}
+            ]}]
+        });
+        let heads = vec![
+            ok(json!({ "applicationId": "a1" })),
+            ok(json!({ "applicationId": "a2" })),
+            ok(json!({ "applicationId": "a3" })),
+        ];
+        let applications = vec![
+            json!({ "id": "a1", "company": "토스", "title": "" }),
+            json!({ "id": "a2", "company": "", "title": "서버 개발자" }),
+            json!({ "id": "a3", "company": "  ", "title": "" }),
+        ];
+        let list = cards(profiles_value(ok(profile()), Some(&materials), &heads, &applications).expect("cards"));
+        let roles: Vec<&str> = list.items.iter().skip(1).map(|card| card.role.as_str()).collect();
+        assert_eq!(roles, ["토스", "서버 개발자", "지원한 곳이 없어요"]);
+    }
+
+    #[test]
+    fn a_materials_failure_still_keeps_the_base_profile() {
+        let value = profiles_value(ok(profile()), None, &[], &[]).expect("base card");
+        let list = cards(value);
+        assert_eq!(list.items.len(), 1);
+        assert_eq!(list.items[0].id, "base");
+    }
+
+    #[test]
+    fn the_list_reads_each_document_and_any_application_missing_from_the_first_page() {
+        let mut w = world(|_, path, _| {
+            let body = match path.split('?').next().unwrap_or(path) {
+                "/me/profile" => profile(),
+                "/materials" => materials(),
+                "/applications" => json!([{ "id": "app-toss", "company": "토스", "title": "서버 개발자" }]),
+                "/documents/doc-resume" => json!({ "id": "doc-resume", "title": "이력서 v3", "applicationId": "app-toss" }),
+                "/documents/doc-intro" => json!({ "id": "doc-intro", "applicationId": "app-carrot" }),
+                "/documents/doc-plain" => json!({ "id": "doc-plain", "applicationId": null }),
+                "/applications/app-carrot" => json!({ "id": "app-carrot", "company": "당근", "title": "백엔드 엔지니어" }),
+                _ => json!(null),
+            };
+            reply(200, json!({ "data": body }))
+        });
+        let Reply::Answer(Ok(value)) = w.run(ProfileList::new()) else {
+            panic!("answer")
+        };
+        let list = cards(value);
+        assert_eq!(list.items[1].role, "토스 · 서버 개발자");
+        assert_eq!(list.items[2].role, "당근 · 백엔드 엔지니어");
+        assert_eq!(list.items[3].role, "지원한 곳이 없어요");
+        let paths = w.paths();
+        assert!(paths.iter().any(|path| path.contains("/documents/doc-resume")));
+        assert!(paths.iter().any(|path| path.contains("/applications/app-carrot")));
+        assert!(!paths.iter().any(|path| path.contains("/applications/app-toss")));
+    }
+}

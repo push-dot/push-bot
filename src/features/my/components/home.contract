@@ -1,0 +1,123 @@
+use b1, c1 from "../../../theme/tokens.contract"
+use MyGroup, MyTitle, MyRow, MyPick, MySwitch from "./parts.contract"
+use Chevron from "../../../shared/components/chevron.contract"
+use Toast from "../../../shared/components/toast.contract"
+use MyOption, Reply, MySettings from "./shapes.contract"
+
+shape MyHomeData
+  name: string
+  initial: string
+  role: string
+  tenure: string
+  plan: string
+  usage: string
+  toneKey: string
+  accessKey: string
+  toneOptions: MyOption[]
+  accessOptions: MyOption[]
+  memories: string
+
+fn themeName(key: string): string = (key == "light" ? "라이트" : key == "dark" ? "다크" : "시스템")
+
+component MyHome
+  props
+    active: bool
+    theme: string
+  view
+    if active
+      MyHomeLive(theme=theme)
+    else
+      column flex=1 min-height=0
+
+component MyHomeLive
+  props
+    theme: string
+  resource home = meHome() as shape MyHomeData else empty()
+  resource settings = meSettings() as shape MySettings else empty()
+  mutation saved as shape Reply refreshes home
+  mutation remembered as shape Reply queue refreshes settings then afterRemembered
+  state toast = ""
+  derive saveError = match saved { case some(r) => r.error, case none => "" }
+  derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
+  derive toneShown = match toneRow { case some(o) => o.label, case none => "" }
+  derive toneText = home.toneKey == "as_is" or toneShown == "" ? "그대로" : `${toneShown} 말투`
+  derive accessRow = first(home.accessOptions.filter(o => o.key == home.accessKey))
+  derive accessShown = match accessRow { case some(o) => o.label, case none => "" }
+  action reload
+    refresh home
+    refresh settings
+  action pickTone(v: string)
+    if not pending(saved)
+      send saved = meSetTalk("defaultTone", v)
+  action pickAccess(v: string)
+    if not pending(saved)
+      send saved = meSetTalk("aiAccessMode", v)
+  action toggleMemory(on: bool)
+    send remembered = meSetConversationMemory(on)
+  action afterRemembered
+    match remembered
+      case some(r)
+        if not r.ok
+          toast = r.error
+      case none
+        toast = toast
+  action hideToast
+    toast = ""
+  action openLanguage
+    openURL("app-settings:")
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
+      if toast != ""
+        Toast(message=toast, dismiss=hideToast, seq=0)
+      scroll flex=1 min-height=0 testId="my-home-scroll"
+        column padding="0 0 150px 0" display="flex" flex-direction="column"
+          if failed(home) or failed(settings)
+            column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+              text "불러오지 못했어요" color="push.t2" class=b1 testId="home-failed"
+              button press=reload testId="home-retry"
+                text "다시 시도"
+          else if not current(home) or not current(settings)
+            column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="home-loading"
+              progress aria-label="불러오는 중이에요"
+          else
+            MyGroup()
+              if home.name != ""
+                link href=path("account") display="flex" align-items="center" gap=12 min-height=76 aria-label=`${home.name}, 전화번호로 로그인` testId="my-account"
+                  column width="2.75rem" height="2.75rem" border-radius=22 background-color="push.t1" align-items="center" justify-content="center" display="flex"
+                    if home.initial != ""
+                      text home.initial color="push.bg" font-size="0.875rem" font-weight=700 testId="my-initial"
+                    else
+                      image "symbol:person" font-size=18 color="push.bg" aria-hidden=true testId="my-initial-icon"
+                  column flex=1 display="flex" flex-direction="column"
+                    text home.name class=b1 font-weight=700 testId="my-account-name"
+                    text "전화번호로 로그인" color="push.t3" class=c1 testId="my-account-login"
+                  Chevron(size=18, color="push.t1")
+              if home.usage != ""
+                MyRow(label=home.usage, value="", href=path("usage"), first=(home.name == ""), bold=false, testId="my-usage")
+              MyRow(label="구독관리", value="", href=path("plan"), first=(home.name == "" and home.usage == ""), bold=false, testId="my-plan")
+            column margin-top=14 display="flex" flex-direction="column"
+              MyGroup()
+                MyRow(label="내 프로필", value="", href=path("profileSection", "home"), first=true, bold=false, testId="my-profile-home")
+            MyTitle(label="Bot")
+            MyGroup()
+              MyPick(label="말투", name="말투", shown=toneText, chevron=true, title="Bot이 어떤 말투로 쓸까요?", options=home.toneOptions, value=home.toneKey, menuId="menu-home-tone", first=true, testId="my-tone", pick=pickTone)
+              MyPick(label="권한", name="권한", shown=accessShown, chevron=true, title="Bot이 어떻게 실행할까요?", options=home.accessOptions, value=home.accessKey, menuId="menu-home-access", first=false, testId="my-access", pick=pickAccess)
+              MyRow(label="로그인 정보", value="", href=path("vault"), first=false, bold=false, testId="my-vault")
+              MySwitch(label="메모리", sub="Push가 채팅에서 메모리를 만들도록 허용해요", learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory)
+            if saveError != ""
+              text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"
+            MyTitle(label="앱 사용")
+            MyGroup()
+              MyRow(label="알림 설정", value="", href=path("notifications"), first=true, bold=false, testId="my-notifications")
+              MyRow(label="테마", value=themeName(theme), href=path("theme"), first=false, bold=false, testId="my-theme")
+              column display="flex" flex-direction="column"
+                column height=1 background-color="push.line"
+                button press=openLanguage display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 testId="my-language" aria-label="언어"
+                  text "언어" flex=1 class=b1 color="push.t1" text-align="left"
+                  Chevron(size=16, color="push.t3")
+            MyTitle(label="고객 지원")
+            MyGroup()
+              MyRow(label="고객센터", value="", href=settings.supportUrl, first=true, bold=false, testId="my-support")
+              MyRow(label="개인정보 처리방침", value="", href=path("terms", "privacyPolicy"), first=false, bold=false, testId="my-privacy")
+              MyRow(label="유료 서비스 이용약관", value="", href=path("terms", "paidService"), first=false, bold=false, testId="my-paid")
+              MyRow(label="서비스 이용약관", value="", href=path("terms", "termsOfService"), first=false, bold=false, testId="my-terms")

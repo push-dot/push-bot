@@ -1,5 +1,5 @@
 use A2uiChoice, A2uiOption from "./shapes.contract"
-use A2uiPushButton, A2uiPushLink, A2uiTitle, A2uiCaption from "./parts.contract"
+use A2uiPushButton, A2uiPushLink, A2uiCaption from "./parts.contract"
 use b1, b2, c1, c2, radiusSm from "../../../theme/tokens.contract"
 
 component A2uiPushChoice
@@ -50,7 +50,7 @@ component A2uiChoiceQuestion
   view
     column gap=10 width="100%"
       if title != ""
-        A2uiTitle(text=title, testId=`a2ui-${id}-title-${qid}`)
+        text title class=b1 color="push.t1" testId=`a2ui-${id}-title-${qid}`
       if detail != ""
         text detail class=b2 color="push.t2"
       column gap=8 width="100%"
@@ -63,15 +63,15 @@ component A2uiChoiceRow
     option: A2uiOption
     press: action
   view
-    row gap=12 align-items="center" min-height=52 padding="8px 14px" box-sizing="border-box" width="100%" background-color=(option.on ? "push.acSoft" : "push.card") opacity=(option.dim ? 0.45 : 1) class=radiusSm testId=`a2ui-${id}-row-${option.id}`
+    row gap=12 align-items="center" min-height=52 padding="8px 14px" box-sizing="border-box" width="100%" background-color=(option.on ? "push.fill2" : "push.card") opacity=(option.dim ? 0.45 : 1) class=radiusSm testId=`a2ui-${id}-row-${option.id}`
       button press=press(option.press) flex=1 min-width=0 display="flex" align-items="center" gap=12 padding=0 aria-pressed=option.on testId=`a2ui-${id}-${option.id}`
         column flex=1 min-width=0 align-items="flex-start"
-          text option.label class=b1 font-weight=600 color=(option.on ? "push.acText" : "push.t1") text-align="left"
+          text option.label class=b1 font-weight=600 color="push.t1" text-align="left"
           if option.desc != ""
             text option.desc class=c1 color="push.t2" text-align="left"
         if option.recommended
-          text "추천" class=c2 font-weight=700 color="push.onFill" padding="2px 6px" background-color="push.ac" border-radius=6
+          text "추천" class=c2 font-weight=700 color="push.bg" padding="2px 6px" background-color="push.t1" border-radius=6
       if option.change
         A2uiPushLink(label="변경", press=press(option.changePress), testId=`a2ui-${id}-change-${option.id}`)
       if option.on
-        image "symbol:checkmark" color="push.acText" font-size=16 font-weight=700 aria-hidden=true testId=`a2ui-${id}-on-${option.id}`
+        image "symbol:checkmark" color="push.t1" font-size="1rem" font-weight=700 aria-hidden=true testId=`a2ui-${id}-on-${option.id}`

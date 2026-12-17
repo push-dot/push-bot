@@ -1,21 +1,29 @@
-use h3, b1, b2, c1, radiusButtonSmIos from "../../../theme/tokens.contract"
+use h3, b1, b2, c1, radiusLg, radiusButtonSmIos from "../../../theme/tokens.contract"
 use Line, Block, ChatRow from "./shapes.contract"
 use A2uiSurface from "../../a2ui/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 
 keyframes bubbleIn
-  0% opacity=0 translate="0px 18px" scale=0.94
+  0% opacity=0 translate="0px 12px" scale=0.96
   100% opacity=1 translate="0px 0px" scale=1
 keyframes rowIn
-  0% opacity=0 translate="0px 10px"
+  0% opacity=0 translate="0px 8px"
   100% opacity=1 translate="0px 0px"
+keyframes fadeIn
+  0% opacity=0
+  100% opacity=1
 
-fn bubbleMotion(live: bool): string = live ? "bubbleIn 400ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both" : "none"
-fn rowMotion(live: bool): string = live ? "rowIn 300ms ease-out both" : "none"
+fn bubbleMotion(live: bool): string = live ? "bubbleIn 220ms cubic-bezier(0.23, 1, 0.32, 1) both" : "none"
+fn rowMotion(live: bool): string = live ? "rowIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both" : "none"
+fn botParts(row: ChatRow): Block[][] = row.paragraphs.length > 0 ? row.paragraphs : [row.blocks]
 
 fn drawn(r: ChatRow): string = r.marked.parts.map(p => p.text).join("")
 
-fn markFill(mark: number): string = mark == 2 ? "push.ac" : mark == 1 ? "push.acSoft" : "transparent"
+fn markFill(mark: number): string = mark == 2 ? "push.t1" : mark == 1 ? "push.fill2" : "transparent"
+
+fn richSize(size: string, xl: bool): string = size == "user" ? (xl ? "1.3125rem" : "1rem") : size == "b1" ? (xl ? "1.3125rem" : "1rem") : size == "b2" ? "0.9375rem" : size == "h3" ? "1.0625rem" : size == "cell" ? "0.875rem" : size == "c1" ? "0.8125rem" : "1rem"
+fn richLine(size: string, xl: bool): string = size == "user" ? (xl ? "1.875rem" : "1.4375rem") : size == "b1" ? (xl ? "1.9375rem" : "1.5rem") : size == "b2" ? "1.375rem" : size == "h3" ? "1.5rem" : size == "cell" ? "1.25rem" : size == "c1" ? "1.125rem" : "1.5rem"
+fn richTrack(size: string, xl: bool): number = size == "h3" ? -0.34 : (xl and (size == "user" or size == "b1") ? -0.315 : -0.32)
 
 component RichText
   props
@@ -23,22 +31,57 @@ component RichText
     size: string
     weight: number
     color: string
+    linkColor: string
+    xl: bool
+    opacity: number
   view
-    text font-size=(size == "b2" ? 15 : size == "h3" ? 17 : size == "cell" ? 14 : 16) line-height=(size == "b2" ? "22px" : size == "h3" ? "24px" : size == "cell" ? "20px" : size == "user" ? "23px" : "24px") letter-spacing=(size == "h3" ? -0.34 : -0.32) font-weight=weight color=color white-space="pre-wrap" overflow-wrap="break-word"
+    text font-size=richSize(size, xl) line-height=richLine(size, xl) letter-spacing=richTrack(size, xl) font-weight=weight color=color opacity=opacity white-space="pre-wrap" overflow-wrap="break-word"
       // exact-accept lower-key-position
       for p, i in line.parts key=i
-        if p.route != ""
-          text p.text href=p.route color=(p.mark == 2 ? "push.onFill" : "push.ac") font-weight=600 background-color=markFill(p.mark) border-radius=4
+        if p.code
+          text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+        else if p.route != ""
+          text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
         else if p.bold
-          text p.text font-weight=700 color=(p.mark == 2 ? "push.onFill" : color) background-color=markFill(p.mark) border-radius=4
+          text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else
-          text p.text color=(p.mark == 2 ? "push.onFill" : color) background-color=markFill(p.mark) border-radius=4
+          text p.text color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+
+component RichLines
+  props
+    lines: Line[]
+    size: string
+    weight: number
+    color: string
+    linkColor: string
+    xl: bool
+  view
+    text font-size=richSize(size, xl) line-height=richLine(size, xl) letter-spacing=richTrack(size, xl) font-weight=weight color=color white-space="pre-wrap" overflow-wrap="break-word"
+      // exact-accept lower-key-position
+      for l, i in lines key=i
+        if i > 0
+          text "\n"
+        // exact-accept lower-key-position
+        for p, j in l.parts key=j
+          if p.code
+            text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+          else if p.route != ""
+            text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
+          else if p.bold
+            text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
+          else
+            text p.text color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
 
 fn widthAt(widths: string[], i: number): string = match widths.at(i) { case some(w) => w, case none => "auto" }
 
 component MdTable
   props
     block: Block
+    xl: bool
+    color: string
+    muted: string
+    linkColor: string
+    mutedOpacity: number
   view
     scroll overflow-x="auto" overflow-y="hidden" margin="2px 0" testId="md-table"
       table border-spacing=0 width="100%"
@@ -46,7 +89,7 @@ component MdTable
           tr
             // exact-accept lower-key-position
             for h, i in block.head key=i
-              th scope="col" width=widthAt(block.widths, i) text-align="left" padding=(i == block.head.length - 1 ? "6px 0" : "6px 14px 6px 0") border-bottom="1px solid push.line" font-weight=600 color="push.t3" class=c1 line-height="20px"
+              th scope="col" width=widthAt(block.widths, i) text-align="left" padding=(i == block.head.length - 1 ? "6px 0" : "6px 14px 6px 0") border-bottom="1px solid push.line" font-weight=600 color=muted opacity=mutedOpacity class=c1 line-height="1.25rem"
                 text h
         tbody
           // exact-accept lower-key-position
@@ -55,130 +98,167 @@ component MdTable
               // exact-accept lower-key-position
               for c, ci in r.cells key=ci
                 td width=widthAt(block.widths, ci) padding=(ci == r.cells.length - 1 ? "6px 0" : "6px 14px 6px 0") border-bottom=(ri == block.rows.length - 1 ? "0px solid push.line" : "1px solid push.line")
-                  RichText(line=c, size="cell", weight=400, color="push.t1")
+                  RichText(line=c, size="cell", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
 
 component BotBlockView
   props
     block: Block
+    xl: bool
+    color: string
+    muted: string
+    linkColor: string
+    mutedOpacity: number
   view
     if block.kind == "heading"
       column margin-top=(block.level == 1 ? 0 : 4)
         // exact-accept lower-key-position
         for l, i in block.lines key=i
-          RichText(line=l, size=(block.level == 1 ? "h3" : "b2"), weight=(block.level == 1 ? 700 : 600), color="push.t1")
+          RichText(line=l, size=(block.level == 1 ? "h3" : "b2"), weight=(block.level == 1 ? 700 : 600), color=color, linkColor=linkColor, xl=xl, opacity=1)
     else if block.kind == "table"
-      MdTable(block=block)
+      MdTable(block=block, xl=xl, color=color, muted=muted, linkColor=linkColor, mutedOpacity=mutedOpacity)
     else if block.kind == "sub"
       // exact-accept lower-key-position
       for l, i in block.lines key=i
-        link appearance="none" href=block.route color="push.t3"
-          RichText(line=l, size="cell", weight=400, color="push.t3")
+        if block.route != ""
+          link appearance="none" href=block.route color=muted opacity=mutedOpacity
+            RichText(line=l, size="cell", weight=400, color=muted, linkColor=linkColor, xl=xl, opacity=mutedOpacity)
+        else
+          RichText(line=l, size="cell", weight=400, color=muted, linkColor=linkColor, xl=xl, opacity=mutedOpacity)
     else if block.kind == "link"
-      text font-size=14 line-height="20px" color="push.t3"
+      text font-size="0.875rem" line-height="1.25rem" color=muted opacity=mutedOpacity
         // exact-accept lower-key-position
         for l, li in block.lines key=li
           // exact-accept lower-key-position
           for p, i in l.parts key=i
-            text p.text href=(li == 0 ? block.route : "") text-decoration-line=(li == 0 ? "underline" : "none")
+            text p.text href=(li == 0 ? block.route : "") color=(li == 0 ? linkColor : muted) text-decoration-line=(li == 0 ? "underline" : "none") testId=(li == 0 ? "bot-doc-link" : "bot-doc-link-tail")
     else if block.kind == "paragraph"
-      // exact-accept lower-key-position
-      for l, i in block.lines key=i
-        RichText(line=l, size="b1", weight=400, color="push.t1")
+      RichLines(lines=block.lines, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl)
     else if block.kind == "list"
       column gap=4 margin-top=4
         // exact-accept lower-key-position
         for l, i in block.lines key=i
-          RichText(line=l, size="b1", weight=400, color="push.t1")
+          RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
     else if block.kind == "ordered"
       column gap=2 margin-top=2
         // exact-accept lower-key-position
         for l, i in block.lines key=i
           row align-items="flex-start"
-            text `${i + 1}.` class=b1 color="push.t1" width=24 flex-shrink=0
+            text `${i + 1}.` class=b1 color=color width=24 flex-shrink=0
             column flex=1 min-width=0
-              RichText(line=l, size="b1", weight=400, color="push.t1")
+              RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
     else
       column gap=2
         // exact-accept lower-key-position
         for l, i in block.lines key=i
           row gap=13 padding-left=1 align-items="flex-start"
-            column width=6 height=6 border-radius=3 margin-top=10 flex-shrink=0 background-color="push.t1"
+            column width=6 height=6 border-radius=3 margin-top=10 flex-shrink=0 background-color=color
             column flex=1 min-width=0
-              RichText(line=l, size="b1", weight=400, color="push.t1")
+              RichText(line=l, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl, opacity=1)
 
 component UserBubble
   props
     row: ChatRow
     live: bool
-    current: bool
+    xl: bool
+    bubble: string
+    ink: string
+    chipInk: string
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-right-radius=6 background-color="push.bubbleFill" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
+      column max-width="calc(82% + 30px)" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color=bubble animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(row.label == "" ? row.text : `${row.text} ${row.label}`) testId=`user-${row.id}`
         column
           column testId=`user-text-${row.id}`
-            RichText(line=row.marked, size="user", weight=400, color="push.t1")
+            RichText(line=row.marked, size="user", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
           if row.label != ""
             row align-items="center" gap=6 margin-top=8 padding="8px 10px" border-radius=12 background-color="push.bubbleChipFill" testId=`user-chip-${row.id}`
-              image "symbol:document" color="push.t2" width=16 height=16 aria-hidden=true
-              text keepWords(row.label) class=c1 font-weight=600 line-height="23px" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0
+              image "symbol:document" color=chipInk font-size=16 aria-hidden=true
+              text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0
+
+component FailedUserBubble
+  props
+    row: ChatRow
+    live: bool
+    xl: bool
+    bubble: string
+    ink: string
+    chipInk: string
+    retry: action
+  view
+    column align-items="flex-end"
+      UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk)
+      row align-items="center" gap=8 margin-top=6
+        text "메시지를 보내지 못했어요" class=c1 color="push.t2" testId=`user-failed-${row.id}`
+        button press=retry min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
+          text "다시 보내기" class=c1 font-weight=600 color="push.t1"
 
 component BotBubble
   props
     row: ChatRow
     live: bool
-    current: bool
+    xl: bool
+    ink: string
     changeState: string
     undoBusy: bool
     undo: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" box-shadow=(current ? "0 0 0 2px push.ac" : "none") animation=bubbleMotion(live) transform-origin="right bottom" aria-label=row.label testId=`bot-${row.id}`
-        column gap=6
-          // exact-accept lower-key-position
-          for b, i in row.blocks key=i
-            BotBlockView(block=b)
-          if row.undo != ""
-            ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo)
-          if row.sources.length > 0
-            row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
-              text "출처:" font-size=14 line-height="20px" color="push.t2"
-              for s in row.sources key=s.key
-                link appearance="none" href=s.path font-size=14 line-height="20px" color="push.t1" text-decoration-line="underline" testId=`source-${s.key}`
-                  text s.title
+      column max-width="88%" align-items="flex-start" gap=4
+        for p, pi in botParts(row) key=pi
+          column max-width="100%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(pi == 0 ? row.label : "") testId=(pi == 0 ? `bot-${row.id}` : `bot-${row.id}-${pi + 1}`)
+            column gap=6
+              // exact-accept lower-key-position
+              for b, i in p key=i
+                BotBlockView(block=b, xl=xl, color=ink, muted=ink, linkColor=ink, mutedOpacity=0.6)
+              if pi == botParts(row).length - 1
+                if row.undo != ""
+                  ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo, ink=ink)
+                if row.sources.length > 0
+                  row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
+                    text "출처:" font-size="0.875rem" line-height="1.25rem" color=ink opacity=0.6
+                    for s in row.sources key=s.key
+                      link appearance="none" href=s.path font-size="0.875rem" line-height="1.25rem" color=ink text-decoration-line="underline" testId=`source-${s.key}`
+                        text s.title
 
 component NoticeBubble
   props
     row: ChatRow
     live: bool
+    xl: bool
+    ink: string
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      text drawn(row) max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" class=b1 white-space="pre-wrap" animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
+        RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
 
 component ReadOffBubble
   props
     row: ChatRow
     live: bool
+    xl: bool
+    ink: string
     attach: action
     open: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
-      column max-width="88%" padding="11px 15px" box-sizing="border-box" border-radius=20 border-bottom-left-radius=6 background-color="push.fill" color="push.t1" animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
-        text drawn(row) class=b1 white-space="pre-wrap" testId=`read-off-text-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`read-off-${row.id}`
+        column testId=`read-off-text-${row.id}`
+          RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
-            text "서류 첨부" class=c1 font-size=14 font-weight=700 color="push.t1"
-          button press=open(path("settings")) min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-settings-${row.id}`
-            text "설정 열기" class=c1 font-size=14 font-weight=700 color="push.t1"
+            text "서류 첨부" class=c1 font-size="0.875rem" font-weight=700 color=ink
+          button press=open(path("my")) min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-settings-${row.id}`
+            text "설정 열기" class=c1 font-size="0.875rem" font-weight=700 color=ink
 
 component QueuedBubble
   props
     row: ChatRow
     live: bool
+    ink: string
   view
     row justify-content="flex-end" testId=`row-${row.id}`
-      row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" box-sizing="border-box" border-radius=14 background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
-        image "symbol:history" color="push.t2" aria-hidden=true width=16 height=16
-        text drawn(row) font-size=14 line-height="20px" color="push.t2" flex-shrink=1 testId=`queued-${row.id}`
+      row align-items="center" gap=6 max-width="calc(82% + 27px)" padding="8px 12px" box-sizing="border-box" class=radiusLg background-color="push.fill" animation=bubbleMotion(live) transform-origin="right bottom"
+        image "symbol:timer" color=ink aria-hidden=true font-size=16
+        text drawn(row) font-size="0.875rem" line-height="1.25rem" color=ink flex-shrink=1 testId=`queued-${row.id}`
 
 component ProfileUndo
   props
@@ -186,13 +266,33 @@ component ProfileUndo
     state: string
     busy: bool
     undo: action
+    ink: string
   view
     column align-items="flex-start"
       if state == "done"
-        text "되돌렸어요" class=b2 color="push.t3" testId=`undone-${changeId}`
+        text "되돌렸어요" class=b2 color=ink opacity=0.6 testId=`undone-${changeId}`
       else if state != "gone"
         button press=undo(changeId) disabled=busy aria-label="되돌리기" testId=`undo-${changeId}` padding="10px 10px 10px 0" margin="-10px 0"
-          text "되돌리기" class=b2 font-weight=600 color="push.acText"
+          text "되돌리기" class=b2 font-weight=600 color=ink
+
+fn codeCardTitle(title: string): string = title != "" ? title : "Code"
+fn codeStatusLine(status: string, label: string): string = (status == "failed" or status == "archived") ? label : ""
+fn codeCardLabel(row: ChatRow): string = `${codeCardTitle(row.text)}${row.repoLabel != "" ? ` · ${row.repoLabel}` : ""}${codeStatusLine(row.codeStatus, row.label) != "" ? ` · ${codeStatusLine(row.codeStatus, row.label)}` : row.label != "" ? ` · ${row.label}` : ""} Code 세션 열기`
+
+component CodeSessionCard
+  props
+    row: ChatRow
+    live: bool
+    open: action
+  view
+    row width="100%" justify-content="center" animation=rowMotion(live) testId=`code-session-card-${row.sessionId}-wrap`
+      button press=open(row.sessionId) appearance="none" display="flex" align-items="center" justify-content="center" gap=8 min-height=44 max-width="80%" padding="0 14px" border-radius=999 backgroundMaterial="glass" testId=`code-session-card-${row.sessionId}` aria-label=codeCardLabel(row)
+        image "assets/icons/tabs/code-fill.png" width=20 height=20 object-fit="contain" aria-hidden=true testId="code-session-card-icon"
+        text keepWords(codeCardTitle(row.text)) class=b2 font-weight=600 line-clamp=1 text-align="left" testId=`code-session-card-${row.sessionId}-title`
+        if codeStatusLine(row.codeStatus, row.label) != ""
+          text codeStatusLine(row.codeStatus, row.label) class=c1 testId=`code-session-card-${row.sessionId}-status`
+        else if row.label != ""
+          text row.label class=c1 testId=`code-session-card-${row.sessionId}-hint`
 
 component FileCard
   props
@@ -201,11 +301,11 @@ component FileCard
     save: action
     busy: bool
   view
-    row align-items="center" gap=12 padding=14 border-radius=20 border-bottom-left-radius=6 background-color="push.fill" animation=rowMotion(live) testId=`file-${row.id}`
+    row align-items="center" gap=12 padding=12 class=radiusLg background-color="push.fill" animation=rowMotion(live) testId=`file-${row.id}`
       column flex=1 min-width=0 gap=4
-        text keepWords(row.label) class=b2 font-weight=700 white-space="nowrap" overflow="hidden" text-overflow="ellipsis" testId=`file-name-${row.id}`
+        text keepWords(row.label) class=b2 font-weight=700 testId=`file-name-${row.id}`
       button press=save(row.url, row.text) disabled=busy min-height=40 padding="0 14px" background-color="push.fill" class=radiusButtonSmIos testId=`file-preview-${row.id}`
-        text "미리보기" class=c1 font-size=14 font-weight=700 color="push.t1"
+        text "미리보기" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
       button press=save(row.url, row.text) disabled=busy aria-label="공유" width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`file-share-${row.id}`
         image "symbol:share" color="push.t2" width=20 height=20
 

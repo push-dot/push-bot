@@ -1,0 +1,22 @@
+build:
+  name: Exact iOS simulator
+  steps:
+    - eas/checkout
+    - run:
+        name: Prepare Exact
+        command: sh .ci/prepare-native.sh ios-sim
+    - eas/install_node_modules
+    - eas/resolve_build_config
+    - run:
+        name: Build
+        command: |
+          set -eu
+          bun "$EXACT/scripts/exact.mjs" setup --check --platform ios
+          export EXACT_BUILD_NUMBER="${ eas.job.version.buildNumber }"
+          bun exact.mjs ios --no-install --json > artifact.json
+          app=$(bun -e 'console.log(JSON.parse((await Bun.file("artifact.json").text()).trim().split("\n").pop()).path)')
+          tar -czf push-bot-simulator.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+    - eas/upload_artifact:
+        inputs:
+          type: application-archive
+          path: push-bot-simulator.tar.gz

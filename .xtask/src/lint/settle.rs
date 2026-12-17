@@ -30,7 +30,7 @@ const OPENER_SUFFIXES: &[&str] = &[
     "apply",
 ];
 const OPENER_PREFIXES: &[&str] = &["menu-", "open-", "plan-", "add-", "bot-"];
-const OPENER_NAMES: &[&str] = &["qs-doc", "schedule-add"];
+const OPENER_NAMES: &[&str] = &["qs-doc"];
 
 #[derive(Debug, PartialEq)]
 pub struct Finding {

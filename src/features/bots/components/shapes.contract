@@ -51,6 +51,7 @@ shape BotsData
   limitRows: LimitRowView[]
   companyNames: string[]
   existing: ExistingBot[]
+  companyCount: string
 
 shape Reply
   ok: bool
@@ -58,27 +59,10 @@ shape Reply
   title: string
   body: string
 
-shape NotificationRowView
-  id: string
-  group: string
-  groupStart: bool
+shape NoticeData
+  shown: bool
+  key: string
   title: string
-  body: string
-  time: string
-  unread: bool
-  a11y: string
-  targetKind: string
-  targetId: string
-  path: string
-  appUrl: string
-  webUrl: string
-
-shape NotificationsData
-  loaded: bool
-  failed: bool
-  unread: number
-  label: string
-  rows: NotificationRowView[]
 
 shape ProfileRowView
   id: string
@@ -115,18 +99,6 @@ shape ProfileData
   sites: SiteView[]
   swatches: SwatchView[]
   companies: string[]
-
-shape ScheduleView
-  id: string
-  prompt: string
-  timing: string
-  error: string
-  enabled: bool
-
-shape SchedulesData
-  loaded: bool
-  failed: bool
-  rows: ScheduleView[]
 
 shape PostingRowView
   postingId: string

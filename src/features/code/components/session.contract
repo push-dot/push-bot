@@ -1,0 +1,321 @@
+use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
+use Block, BotBlockView from "../../chat/index.contract"
+use CodeComposer, Staged from "./composer.contract"
+use currentModel, modelId from "./model_picker.contract"
+use MentionAt, MentionView from "../../chat/index.contract"
+use CodePublish, PublishCard from "./publish.contract"
+use CodeAction, ActionCard from "./actions.contract"
+
+shape CodeAttachment
+  id: string
+  name: string
+  kind: string
+  size: string
+
+shape CodeLine
+  id: string
+  role: string
+  body: string
+  blocks: Block[]
+  paragraphs: Block[][]
+  attachments: CodeAttachment[]
+  plan: bool
+  planTitle: string
+
+shape CodeUpload
+  ok: bool
+  path: string
+  id: string
+  name: string
+  kind: string
+  size: number
+  errorTitle: string
+  errorBody: string
+
+shape CodeSessionView
+  loaded: bool
+  id: string
+  title: string
+  status: string
+  error: string
+  errorAttachment: string
+  running: bool
+  note: string
+  lines: CodeLine[]
+  live: string
+  liveBlocks: Block[]
+  liveParagraphs: Block[][]
+  seq: number
+  sent: number
+  version: number
+  link: string
+  delayMs: number
+  planGate: bool
+  modelRejected: bool
+  model: string
+  publish: CodePublish
+  hasPublish: bool
+  publishError: string
+  actions: CodeAction[]
+  userInk: string
+  botInk: string
+  chipInk: string
+
+fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
+fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo" : kind == "PDF" ? "symbol:document" : "symbol:doc.text"
+fn codeParts(line: CodeLine): Block[][] = line.paragraphs.length > 0 ? line.paragraphs : [line.blocks]
+fn liveParts(view: CodeSessionView): Block[][] = view.liveParagraphs.length > 0 ? view.liveParagraphs : [view.liveBlocks]
+
+component PlanCapsule
+  props
+    id: string
+    title: string
+  view
+    row width="100%" justify-content="center" testId=`code-plan-${id}-wrap`
+      row align-items="center" justify-content="center" gap=8 min-height=44 max-width="80%" padding="0 14px" border-radius=999 backgroundMaterial="glass" testId=`code-plan-${id}`
+        image "assets/icons/mascot/push.png" width=20 height=20 object-fit="contain" aria-hidden=true testId=`code-plan-${id}-icon`
+        text title class=b2 font-weight=600 line-clamp=1 text-align="left" testId=`code-plan-${id}-title`
+
+component CodeSession
+  props
+    sessionId: string
+    askPush: action
+    swap: action
+    openPlan: action
+    openModel: action
+    openAttach: action
+    plan: string
+    pickedModel: string
+    sessionModel: string
+    pickModel: action
+    rememberModel: action
+    openPublish: action
+    pickedFiles: Picked[]
+    pickedSeq: number
+    clearPicked: action
+  state draft = ""
+  state attached: Staged[] = []
+  state queue: Picked[] = []
+  state sentDraft = ""
+  state sentIds: string[] = []
+  state sentFiles: Staged[] = []
+  state step = 0
+  state waitedFor = -1
+  state waitStart = 0
+  state firedFor = -1
+  state away = false
+  resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
+  mutation sent as shape CodeSessionView then afterSend
+  mutation stopped as shape CodeSessionView then afterStop
+  mutation uploaded as shape CodeUpload then afterUpload
+  mutation approved as shape CodeSessionView
+  mutation discarded as shape CodeSessionView
+  mutation actionApproved as shape CodeSessionView
+  mutation actionDiscarded as shape CodeSessionView
+  derive view = newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded)
+  derive canSend = draft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
+  derive model = currentModel(plan, pickedModel, sessionModel)
+  resource mentionAt = chatMentionAt(draft) as shape MentionAt else empty()
+  resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty()
+  task modelRejected when view.modelRejected key=view.modelRejected
+    after(1, useDefaultModel)
+  task sessionModel when view.model != "" key=view.model
+    after(1, rememberSessionModel)
+  task resumeNow when view.link == "resume" and view.delayMs <= 0 key=view.version
+    after(1, resume)
+  task resumeLater when view.link == "resume" and view.delayMs > 0 key=view.version
+    every(100, waitTick)
+  task followCreated when sessionId == "new" and view.id != "" and view.id != "new" and not view.running key=view.id
+    after(1, goCreated)
+  task followEnd when view.loaded and not away key=view.version
+    after(1, toEnd)
+  task accepted when view.sent > 0 key=view.sent
+    after(1, clearSent)
+  task pumpNext when queue.length > 0 and not pending(uploaded) key=queue.length
+    after(1, pump)
+  task intake when pickedSeq > 0 and pickedFiles.length > 0 key=pickedSeq
+    after(1, takePicked)
+  action goPlan
+    openPlan()
+  task planGate when view.planGate key=sessionId
+    after(1, goPlan)
+  action waitTick
+    let start = waitedFor == view.version ? waitStart : performanceNow() - 100
+    if firedFor != view.version and performanceNow() - start >= view.delayMs
+      resume()
+      firedFor = view.version
+    waitStart = start
+    waitedFor = view.version
+  action resume
+    if sessionId == "new" and view.id != ""
+      swap(path("session", view.id))
+    else
+      step = step + 1
+  action goCreated
+    swap(path("session", view.id))
+  action edit(value: string)
+    draft = value
+  action startMention
+    draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
+    focus("composer")
+  action pickFile(path: string)
+    draft = `${draft.slice(0, draft.length - mentionAt.query.length)}${path} `
+    focus("composer")
+  action attach
+    openAttach()
+  action startUpload(f: Picked)
+    send uploaded = codeUpload(f.path, f.name, f.type, f.size)
+  action enqueue(f: Picked)
+    attached = attached.concat([Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="uploading", id="", kind="", error="")])
+    startUpload(f)
+  action pump
+    match queue.at(0)
+      case some(f)
+        queue = queue.slice(1)
+        enqueue(f)
+      case none
+        queue = queue
+  action takePicked
+    let incomingFiles = pickedFiles
+    let heic = incomingFiles.filter(f => f.type == "image/heic" or f.type == "image/heif")
+    let ok = incomingFiles.filter(f => f.type != "image/heic" and f.type != "image/heif")
+    let idle = queue.length == 0 and not pending(uploaded)
+    let firstList = idle ? ok.slice(0, 1) : []
+    let rest = idle ? ok.slice(1) : ok
+    let heicStaged = heic.map(f => Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="error", id="", kind="", error="HEIC 사진은 '사진'에서 골라 주세요."))
+    let firstStaged = firstList.map(f => Staged(path=f.path, name=f.name, mime=f.type, size=f.size, status="uploading", id="", kind="", error=""))
+    clearPicked(sessionId)
+    attached = attached.concat(heicStaged).concat(firstStaged)
+    queue = idle ? rest : queue.concat(ok)
+    match firstList.at(0)
+      case some(f)
+        startUpload(f)
+      case none
+  action afterUpload
+    match uploaded
+      case some(u)
+        attached = attached.map(a => a.path == u.path ? Staged(path=a.path, name=a.name, mime=a.mime, size=a.size, status=(u.ok ? "done" : "error"), id=u.id, kind=u.kind, error=u.errorTitle) : a)
+      case none
+        attached = attached
+  action unstage(path: string)
+    attached = attached.filter(f => f.path != path)
+    queue = queue.filter(f => f.path != path)
+  action clearSent
+    if draft == sentDraft
+      draft = ""
+    attached = attached.filter(a => not sentIds.includes(a.id))
+    sentIds = []
+    sentFiles = []
+  action useDefaultModel
+    pickModel(sessionId, "")
+  action rememberSessionModel
+    rememberModel(sessionId, view.model)
+  action moved(x: number, y: number, e: ScrollEvent)
+    away = e.scrollHeight - e.scrollTop - e.clientHeight > 1
+  action toEnd
+    scrollIntoView("code-transcript-end", block="end", behavior="instant")
+  action send
+    if canSend
+      away = false
+      let doneFiles = attached.filter(a => a.status == "done")
+      let doneIds = doneFiles.map(a => a.id)
+      sentDraft = draft
+      sentFiles = doneFiles
+      sentIds = doneIds
+      send sent = codeSend(sessionId, draft.trim(), modelId(model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+  action afterSend
+    match sent
+      case some(v)
+        if v.link == "send"
+          step = step + 1
+          askPush()
+      case none
+        step = step
+  action stop
+    if view.running and not pending(stopped)
+      send stopped = codeStop(sessionId)
+  action afterStop
+    match stopped
+      case some(v)
+        if v.error == ""
+          step = step + 1
+      case none
+        step = step
+  action approve
+    if not pending(approved)
+      send approved = codeApprove(sessionId)
+  action askDiscard
+    showModal(`publish-discard-${sessionId}`)
+  action discard
+    if not pending(discarded)
+      send discarded = codeDiscard(sessionId)
+  action openDiff
+    openPublish()
+  action approveAction(actionId: string)
+    if not pending(actionApproved)
+      send actionApproved = codeActionApprove(sessionId, actionId)
+  action discardAction(actionId: string)
+    if not pending(actionDiscarded)
+      send actionDiscarded = codeActionDiscard(sessionId, actionId)
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
+      if sessionId != "new" and not view.loaded
+        column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
+          progress aria-label="세션을 불러오는 중이에요"
+      else
+        scroll flex=1 min-height=0 testId="code-transcript" scrollFollowEnd=true scroll=moved
+          column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
+            for line in view.lines key=line.id
+              if line.plan
+                PlanCapsule(id=line.id, title=line.planTitle)
+              else
+                row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
+                  if line.role == "user"
+                    column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" color=view.userInk testId=`code-line-${line.id}`
+                      // exact-accept lower-key-position
+                      for b, i in line.blocks key=i
+                        BotBlockView(block=b, xl=false, color=view.userInk, muted=view.userInk, linkColor=view.userInk, mutedOpacity=1)
+                      if line.attachments.length > 0
+                        column gap=4 padding-top=6
+                          for a in line.attachments key=a.id
+                            row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                              image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                              text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                  else
+                    column max-width="85%" align-items="flex-start" gap=4
+                      for p, pi in codeParts(line) key=pi
+                        column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? `code-line-${line.id}` : `code-line-${line.id}-${pi + 1}`)
+                          // exact-accept lower-key-position
+                          for b, i in p key=i
+                            BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+                          if pi == codeParts(line).length - 1 and line.attachments.length > 0
+                            column gap=4 padding-top=6
+                              for a in line.attachments key=a.id
+                                row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                                  image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                                  text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+            if view.live != ""
+              row display="flex" justify-content="flex-start"
+                column max-width="85%" align-items="flex-start" gap=4
+                  for p, pi in liveParts(view) key=pi
+                    column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? "code-live" : `code-live-${pi + 1}`)
+                      // exact-accept lower-key-position
+                      for b, i in p key=i
+                        BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+            if view.hasPublish
+              PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
+            for action in view.actions key=action.id
+              ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
+            column id="code-transcript-end"
+            if view.note != ""
+              text view.note class=c1 color="push.t3" testId="code-status"
+            if view.error != ""
+              text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
+        column padding="8px 12px 12px" flex-shrink=0
+          CodeComposer(draft=draft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
+      dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label="변경을 버릴까요?"
+        text "버리면 되돌릴 수 없어요." class=c1 color="push.t2"
+        button press=discard destructive=true commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-confirm"
+          text "버리기"
+        button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
+          text "닫기"

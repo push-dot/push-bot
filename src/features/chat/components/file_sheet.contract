@@ -1,0 +1,22 @@
+use b1 from "../../../theme/tokens.contract"
+use ChatFileView from "./shapes.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
+use DiffLineRow from "../../../shared/components/diff_line.contract"
+
+component FileSheet
+  props
+    botId: string
+    back: action
+  resource file = chatFile(botId) as shape ChatFileView else empty()
+  view
+    SheetBody(title="", description="", titleId="", testId="file-sheet", gap=8, page=true, closeId="file-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+      scroll flex=1 min-height=0 testId="file-scroll"
+        column testId="file-text"
+          if file.lines.length > 0
+            // exact-accept lower-key-position
+            for line, i in file.lines key=i
+              DiffLineRow(sign=line.sign, text=line.text, testId=`file-line-${i}`, monospace=false)
+          else
+            // exact-accept lower-key-position
+            for line, i in file.text.split("\n") key=i
+              text line class=b1 color="push.t1" white-space="pre-wrap" overflow-wrap="break-word" testId=`file-line-${i}`

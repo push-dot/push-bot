@@ -11,6 +11,7 @@ use crate::shared::infra::constants::{
     ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
 };
 use crate::shared::infra::http::{url_of, Method, Options};
+use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 use crate::shared::utils::text::encode_uri_component;
 
 pub fn bot_path(bot: &str, rest: &str) -> String {
@@ -31,6 +32,10 @@ pub fn transcript_need(bot: &str, cursor: Option<&str>) -> Need {
             ..Options::default()
         },
     )
+}
+
+pub fn code_sessions_need() -> Need {
+    Need::Api(Method::Get, "code/sessions".into(), Options::default())
 }
 
 pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send: Option<(&Json, &str)>, token: Option<&str>) -> Request {
@@ -93,7 +98,11 @@ pub fn delete_transcript(bot: &str) -> Next {
 }
 
 pub fn put_reference_consent() -> Next {
-    need(Method::Put, "me/consents".into(), Some(json!({ "referenceData": true })))
+    need(
+        Method::Put,
+        "me/consents".into(),
+        Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })),
+    )
 }
 
 pub fn allow_read_files() -> Next {

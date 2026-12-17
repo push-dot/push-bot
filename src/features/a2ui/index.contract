@@ -1,3 +1,4 @@
 use A2uiTestHarness from "./components/preview.contract"
 use A2uiEdit, A2uiEffect, A2uiView from "./components/shapes.contract"
 use A2uiSurface from "./components/surface.contract"
+use A2uiPushButton, A2uiTitle from "./components/parts.contract"

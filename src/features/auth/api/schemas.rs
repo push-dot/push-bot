@@ -29,6 +29,10 @@ pub fn status_of(bot_access: &Value) -> BotAccessStatus {
     }
 }
 
+pub fn phone_verified(bot_access: &Value) -> bool {
+    bot_access.get("phoneVerified").and_then(Value::as_bool).unwrap_or(true)
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -54,5 +58,12 @@ mod tests {
         assert_eq!(status_of(&json!({ "status": "ADMITTED" })), BotAccessStatus::Admitted);
         assert_eq!(status_of(&json!({ "status": "NONE" })), BotAccessStatus::None);
         assert_eq!(status_of(&json!({ "status": "WAITLISTED" })), BotAccessStatus::Waitlisted);
+    }
+
+    #[test]
+    fn only_an_explicit_false_says_the_phone_is_unverified() {
+        assert!(!phone_verified(&json!({ "status": "NONE", "phoneVerified": false })));
+        assert!(phone_verified(&json!({ "status": "NONE", "phoneVerified": true })));
+        assert!(phone_verified(&json!({ "status": "ADMITTED" })));
     }
 }

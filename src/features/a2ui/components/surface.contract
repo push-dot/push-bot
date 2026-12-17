@@ -20,7 +20,7 @@ component A2uiSurface
     edit(view.surfaceId, [A2uiEdit(path=path, kind=kind, value=value)])
 
   view
-    column width="100%" box-sizing="border-box" padding=16 background-color="push.bg2" class=radiusLg testId=`a2ui-surface-${view.surfaceId}`
+    column width="100%" box-sizing="border-box" padding=12 background-color="push.bg2" class=radiusLg testId=`a2ui-surface-${view.surfaceId}`
       if view.ok
         A2uiLevel1(view=view, at=view.root, press=onPress, edit=onEdit)
       else if view.reason != ""

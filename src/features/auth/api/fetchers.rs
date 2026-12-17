@@ -1,12 +1,28 @@
 use serde_json::{json, Value};
 
-use crate::app::flow::{api, Next};
-use crate::features::auth::constants::PUSH_APP;
-use crate::shared::infra::http::Method;
-use crate::shared::utils::constants::LEGAL_VERSION;
+use crate::app::flow::{api, Got, Need, Next};
+use crate::features::auth::constants::{AUTH_CALLBACK, PUSH_APP};
+use crate::features::auth::Provider;
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::http::{data, Method, Options};
+use crate::shared::utils::constants::{AI_TRANSFER_VERSION, LEGAL_VERSION};
 
 pub fn get_consents() -> Next {
     api(Method::Get, "me/consents", None)
+}
+
+pub fn get_entry() -> Next {
+    Next::Need(Need::All(vec![
+        (Method::Get, "me/consents".into(), Options::default()),
+        (Method::Get, "me/bot-access".into(), Options::default()),
+    ]))
+}
+
+pub fn entry_answers(got: Got) -> Vec<Result<Option<Value>, ApiFailure>> {
+    match got {
+        Got::All(answers) => answers.into_iter().map(|answer| answer.and_then(|response| data(&response))).collect(),
+        _ => vec![],
+    }
 }
 
 pub fn put_terms(marketing: bool) -> Next {
@@ -18,11 +34,19 @@ pub fn put_terms(marketing: bool) -> Next {
 }
 
 pub fn put_reference_consent() -> Next {
-    api(Method::Put, "me/consents", Some(json!({ "referenceData": true })))
+    api(
+        Method::Put,
+        "me/consents",
+        Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })),
+    )
 }
 
 pub fn allow_read_files() -> Next {
     api(Method::Patch, "me/settings", Some(json!({ "allowAiReadMyFiles": true })))
+}
+
+pub fn hide_new_profile() -> Next {
+    api(Method::Patch, "me/settings", Some(json!({ "profilePublic": false })))
 }
 
 pub fn get_bot_access() -> Next {
@@ -43,6 +67,35 @@ pub fn post_phone_send(phone: &str) -> Next {
 
 pub fn post_phone_verify(phone: &str, code: &str) -> Next {
     api(Method::Post, "auth/phone/verify", Some(json!({ "phone": phone, "code": code })))
+}
+
+pub fn get_oauth_start(provider: Provider, challenge: &str) -> Next {
+    api(
+        Method::Get,
+        format!(
+            "auth/{}/start?codeChallenge={}&codeChallengeMethod=S256&redirectUri={}",
+            provider.name(),
+            encode_component(challenge),
+            encode_component(AUTH_CALLBACK)
+        ),
+        None,
+    )
+}
+
+pub fn post_exchange(code: &str, verifier: &str) -> Next {
+    api(Method::Post, "auth/exchange", Some(json!({ "code": code, "codeVerifier": verifier })))
+}
+
+pub fn post_apple_native(identity_token: &str, nonce: &str, full_name: Value) -> Next {
+    api(
+        Method::Post,
+        "auth/apple/native",
+        Some(json!({ "identityToken": identity_token, "nonce": nonce, "fullName": full_name })),
+    )
+}
+
+pub fn post_contact_phone(phone: &str, code: &str) -> Next {
+    api(Method::Post, "me/contact/phone", Some(json!({ "phone": phone, "code": code })))
 }
 
 pub fn post_logout(body: Value) -> Next {

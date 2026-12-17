@@ -1,5 +1,6 @@
 use crate::features::bots::{color_of, palette_of, Palette};
 use crate::shared::api::contract::{BotDetail, BotKind};
+use crate::shared::utils::ink::{ink_for, theme_ink};
 use crate::shared::utils::text::keep_hangul_words;
 
 const PUSH_GREETING: &str = "안녕하세요. Push Bot이에요. 공고 찾기부터 서류, 지원까지 함께 챙길게요. 무엇부터 할까요?";
@@ -7,6 +8,9 @@ const PUSH_GREETING: &str = "안녕하세요. Push Bot이에요. 공고 찾기�
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChatHeader {
     pub palette: Palette,
+    pub bubble_ink: String,
+    pub bot_ink: String,
+    pub chip_ink: String,
     pub name: String,
     pub kind: BotKind,
     pub profile_label: String,
@@ -37,11 +41,18 @@ pub fn greeting_of(bot: &BotDetail) -> String {
 
 pub fn header_of(bot: &BotDetail) -> ChatHeader {
     let spoken = spoken_name(&bot.bot.display_name);
+    let palette = palette_of(match bot.bot.kind {
+        BotKind::Company => Some(color_of(bot.bot.color)),
+        BotKind::Push => None,
+    });
     ChatHeader {
-        palette: palette_of(match bot.bot.kind {
-            BotKind::Company => Some(color_of(bot.bot.color)),
-            BotKind::Push => None,
-        }),
+        bubble_ink: match bot.bot.kind {
+            BotKind::Company => ink_for(palette.body).into(),
+            BotKind::Push => theme_ink("push.bubbleFill"),
+        },
+        bot_ink: theme_ink("push.fill"),
+        chip_ink: theme_ink("push.bubbleChipFill"),
+        palette,
         name: bot.bot.display_name.clone(),
         kind: bot.bot.kind,
         profile_label: format!("{spoken} 프로필 보기"),
