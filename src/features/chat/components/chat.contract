@@ -43,6 +43,7 @@ fn noOptions(): string[] = []
 fn evidenceAnswerOf(rows: ChatRow[], id: string): string = match first(rows.filter(r => r.id == id)) { case some(r) => match r.evidence { case some(e) => e.answer, case none => "" }, case none => "" }
 
 fn elapsedLabel(s: number): string = s >= 60 ? `${floor(s / 60)}분 ${s % 60}초` : `${s}초`
+fn inkOr(value: string): string = value != "" ? value : "light-dark(#000000, #FFFFFF)"
 
 component StatusTail
   props
@@ -99,15 +100,16 @@ component ChatRowView
     live: bool
     userBubble: string
     userInk: string
-    userInkLight: bool
+    botInk: string
+    chipInk: string
   state fresh = live
   view
     if r.kind == "user"
-      UserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, inkLight=userInkLight)
+      UserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk)
     else if r.kind == "failed"
-      FailedUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, inkLight=userInkLight, retry=retry)
+      FailedUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, retry=retry)
     else if r.kind == "bot"
-      BotBubble(row=r, live=fresh, xl=xl, changeState=changeState, undoBusy=undoBusy, undo=undo)
+      BotBubble(row=r, live=fresh, xl=xl, ink=botInk, changeState=changeState, undoBusy=undoBusy, undo=undo)
     else if r.kind == "surface"
       SurfaceRow(row=r, live=fresh, answered=answered, edit=edit, local=local)
     else if r.kind == "toolAction"
@@ -129,11 +131,11 @@ component ChatRowView
     else if r.kind == "vault"
       VaultCard(r=r, busy=vaultBusy, openInput=openVault, cancel=vaultCancel, approve=vaultApprove, deny=vaultDeny)
     else if r.kind == "queued"
-      QueuedBubble(row=r, live=fresh)
+      QueuedBubble(row=r, live=fresh, ink=botInk)
     else if r.kind == "readOff"
-      ReadOffBubble(row=r, live=fresh, xl=xl, attach=attach, open=open)
+      ReadOffBubble(row=r, live=fresh, xl=xl, ink=botInk, attach=attach, open=open)
     else
-      NoticeBubble(row=r, live=fresh, xl=xl)
+      NoticeBubble(row=r, live=fresh, xl=xl, ink=botInk)
 
 component ChatScreen
   props
@@ -177,8 +179,9 @@ component ChatScreen
   resource head = chatBot(botId) as shape ChatHeader else empty()
   derive company = head.kind == "company"
   derive userBubble = company ? head.body : "push.bubbleFill"
-  derive userInk = company ? head.bubbleInk : "push.t1"
-  derive userInkLight = company and head.bubbleInk == "push.t1"
+  derive userInk = inkOr(head.bubbleInk)
+  derive botInk = inkOr(head.botInk)
+  derive chipInk = inkOr(head.chipInk)
   resource chat = chatThread(botId, step + threadKick) as shape ChatView else empty()
   derive want = finding ? findWant : at
   resource older = chatOlder(botId, epoch, pages, want) when current(chat) as shape OlderView else empty()
@@ -662,13 +665,13 @@ component ChatScreen
         scroll flex=1 min-height=0 padding-top=clearance padding-right=20 padding-bottom=16 padding-left=20 testId="chat-empty"
           row justify-content="flex-start"
             column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" animation=(motion.prefersReducedMotion ? "none" : "greetingIn 240ms cubic-bezier(0.23, 1, 0.32, 1) both") transform-origin="right bottom"
-              text head.greeting class=b1 white-space="pre-wrap" testId="chat-greeting"
+              text head.greeting class=b1 color=botInk white-space="pre-wrap" testId="chat-greeting"
       else
         column flex=1 min-height=0 position="relative" display="flex" flex-direction="column"
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 16) padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`
-                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, userInkLight=userInkLight)
+                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk)
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")
               row pointer-events="auto" display="flex" backgroundMaterial="glass" border-radius=999

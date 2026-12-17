@@ -118,6 +118,8 @@ shape ChatHeader
   kind: string
   body: string
   bubbleInk: string
+  botInk: string
+  chipInk: string
   foldDark: string
   foldLight: string
   profileLabel: string
