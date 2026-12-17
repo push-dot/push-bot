@@ -62,6 +62,17 @@ test "a bare https URL in a Bot reply is a link with the full href"
   expect text "bot-link-https://toss.im/career" == "https://toss.im/career"
   expect text "bot-j1:1" == "see https://toss.im/career"
 
+test "a Bot reply draws markdown https links and bare URLs as underlined links"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "채용 공고 링크랑 파일명 확인해 줘", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "브라운 채용 공고는 [토스 채용](https://toss.im/career)에서 볼 수 있어요.\n\n전체 공고는 https://toss.im/career/jobs 에 있어요. 참고 파일은 `qa-1.txt`예요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "브라운 채용 공고는 [토스 채용](https://toss.im/career)에서 볼 수 있어요.\n\n전체 공고는 https://toss.im/career/jobs 에 있어요. 참고 파일은 `qa-1.txt`예요.", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect tree has "bot-link-https://toss.im/career"
+  expect tree has "bot-link-https://toss.im/career/jobs"
+  expect text "bot-link-https://toss.im/career" == "토⁠스 채⁠용"
+  expect text "bot-link-https://toss.im/career/jobs" == "https://toss.im/career/jobs"
+  expect sample "bot-link-https://toss.im/career" at 1 20 == "#000000" within 2
+  expect sample "bot-link-https://toss.im/career/jobs" at 1 20 == "#000000" within 2
+
 test "a sent message streams tokens into one bubble and the status line goes when it is done"
   at "/bots/b1"
   clock data

@@ -41,7 +41,7 @@ component RichText
         if p.code
           text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else if p.route != ""
-          text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) font-weight=600 background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
+          text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
         else if p.bold
           text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
         else
@@ -66,7 +66,7 @@ component RichLines
           if p.code
             text p.text font-family="ui-monospace, monospace" color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
           else if p.route != ""
-            text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) font-weight=600 background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
+            text p.text href=p.route color=(p.mark == 2 ? "push.bg" : linkColor) text-decoration-line="underline" background-color=markFill(p.mark) border-radius=4 testId=`bot-link-${p.route}`
           else if p.bold
             text p.text font-weight=700 color=(p.mark == 2 ? "push.bg" : color) background-color=markFill(p.mark) border-radius=4
           else
