@@ -5,6 +5,19 @@ use Chevron from "../../../shared/components/chevron.contract"
 use ProfileData, BotsData, Reply from "./shapes.contract"
 use keepWords from "../../../shared/components/text.contract"
 
+component ProfileSkeletonGroup
+  props
+    w1: number
+    w2: number
+    gap: bool
+  view
+    column margin=(gap ? "12px 20px 0" : "0 20px") background-color="push.bg2" border-radius=20 padding="0 16px"
+      column min-height=56 justify-content="center"
+        text "" width=w1 height=14 border-radius=8 background-color="push.fill2"
+      if w2 > 0
+        column min-height=56 justify-content="center" border-top-width=1 border-top-style="solid" border-top-color="push.line"
+          text "" width=w2 height=14 border-radius=8 background-color="push.fill2"
+
 component BotProfile
   props
     id: string
@@ -39,10 +52,9 @@ component BotProfile
         toast = toast
   action hideToast
     toast = ""
-  task dismiss when toast != "" key=toastSeq
-    after(2500, hideToast)
+    toastSeq = toastSeq + 1
   action askDelete
-    showModal("profile-delete")
+    showModal(`profile-delete-${id}`)
   action confirmDelete
     if not pending(removed)
       send removed = deleteBot(p.id)
@@ -50,7 +62,7 @@ component BotProfile
     match removed
       case some(r)
         if r.ok
-          open(path("bots"))
+          back()
         else
           toast = r.title
           toastSeq = toastSeq + 1
@@ -61,19 +73,28 @@ component BotProfile
       column id="opener" change=opened display="none"
       scroll flex=1 min-height=0 testId="profile-scroll"
         if p.failed
-          column align-items="center" gap=8 padding="48px 36px" role="alert" testId="profile-error-state"
+          column align-items="center" gap=8 padding="24px 36px" role="alert" testId="profile-error-state"
             text "Bot 정보를 불러오지 못했어요" class=h3 text-align="center"
             text keepWords("인터넷 연결을 확인하고 다시 시도해 주세요.") color="push.t3" class=b2 text-align="center"
-            button press=reload testId="profile-retry"
-              text "다시 시도"
+            button press=reload testId="profile-retry" margin-top=12 min-height=40 padding="0 14px" border-radius=20 background-color="push.fill" display="flex" align-items="center" justify-content="center"
+              text "다시 시도" font-size="0.875rem" line-height="1.375rem" font-weight=600 color="push.t1"
         else if not p.loaded
-          column align-items="center" padding="48px 32px" testId="profile-loading"
-            progress aria-label="Bot 프로필을 불러오는 중이에요"
+          column role="progressbar" aria-label="Bot 프로필을 불러오는 중이에요" testId="profile-loading"
+            column align-items="center" gap=4 padding="4px 28px 20px"
+              column margin-bottom=10
+                text "" width=104 height=104 border-radius=36 background-color="push.fill2"
+              text "" width=120 height=22 border-radius=8 background-color="push.fill2"
+              column margin-top=6
+                text "" width=180 height=14 border-radius=8 background-color="push.fill2"
+            ProfileSkeletonGroup(w1=60, w2=80, gap=false)
+            ProfileSkeletonGroup(w1=60, w2=0, gap=true)
+            ProfileSkeletonGroup(w1=40, w2=60, gap=true)
+            ProfileSkeletonGroup(w1=80, w2=0, gap=true)
         else
           column align-items="center" gap=4 padding="4px 28px 20px"
             column margin-bottom=6
-              Mascot(size=104, state="idle", body=p.body, foldDark=p.foldDark, foldLight=p.foldLight, unread=false, move=false, delay=0)
-            text p.name font-size="1.375rem" line-height="1.875rem" font-weight=800 letter-spacing=-0.44 text-align="center" max-width=330 line-clamp=2 testId="profile-name"
+              Mascot(size=104, state="idle", body=p.body, foldDark=p.foldDark, foldLight=p.foldLight, unread=false, move=false, delay=0, eyes="auto")
+            text p.name font-size="1.375rem" line-height="1.875rem" font-weight=800 letter-spacing=-0.44 text-align="center" max-width="20.625rem" line-clamp=2 testId="profile-name"
             if p.sub != ""
               text p.sub color="push.t3" font-size="0.8125rem" line-height="1.125rem" letter-spacing=-0.32 text-align="center" white-space="nowrap" text-overflow="ellipsis" max-width="100%" testId="profile-sub"
           for g, i in p.groups key=g.key
@@ -96,50 +117,42 @@ component BotProfile
                   button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("botAllowed", p.id)) testId="row-allowed"
                     text r.label class=b1 line-height="1.375rem" flex=1
                     row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
-                      Chevron(size=16, color="push.t3")
-                else if r.id == "schedules"
-                  button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("botSchedules", p.id)) testId="row-schedules"
-                    text r.label class=b1 line-height="1.375rem" flex=1
-                    row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
+                      text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3"
                       Chevron(size=16, color="push.t3")
                 else if r.id == "companies"
                   button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=open(path("companies")) testId="row-companies"
                     text r.label class=b1 line-height="1.375rem" flex=1
                     row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
+                      text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3"
                       Chevron(size=16, color="push.t3")
                 else if (r.id == "posting" or r.id == "fit") and p.hasPosting
                   button appearance="none" color="push.t1" text-align="left" display="flex" flex-direction="row" min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" press=openPosting testId=`row-${r.id}`
                     text r.label class=b1 line-height="1.375rem" flex=1
                     row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
+                      text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3"
                       Chevron(size=16, color="push.t3")
                 else
                   row min-height=56 box-sizing="border-box" align-items="center" gap=12 padding="8px 0" border-top-width=(j > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" testId=`row-${r.id}`
                     text r.label class=b1 line-height="1.375rem" flex=1
                     row align-items="center" gap=2
-                      text r.value class=b2 color="push.t3"
+                      text r.value font-size="1.125rem" line-height="1.5rem" color="push.t3"
                       Chevron(size=16, color="push.t3")
           column height=24
-      dialog id="profile-delete" role="alertdialog" aria-label=`${p.name} Bot을 삭제할까요?`
+      dialog id=`profile-delete-${id}` role="alertdialog" aria-label=`${p.name} Bot을 삭제할까요?`
         text "기록이 지워지고 되돌릴 수 없어요."
-        button press=confirmDelete destructive=true commandfor="profile-delete" command="close" testId="profile-delete-confirm"
+        button press=confirmDelete destructive=true commandfor=`profile-delete-${id}` command="close" testId="profile-delete-confirm"
           text "삭제"
-        button commandfor="profile-delete" command="close"
+        button commandfor=`profile-delete-${id}` command="close"
           text "취소"
       if toast != ""
-        Toast(message=toast)
+        Toast(message=toast, dismiss=hideToast, seq=toastSeq)
 
 component BotCompanies
   resource data = bots() as shape BotsData else empty()
   view
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
-      header display="flex" align-items="center" padding="8px 16px"
-        text `회사 ${data.companyNames.length}개` role="heading" aria-level=2 flex=1 testId="companies-title"
       scroll flex=1 min-height=0
         column margin="0 20px 24px" background-color="push.bg2" border-radius=20 padding="0 16px"
-          for n in data.companyNames key=n
-            row min-height=56 box-sizing="border-box" align-items="center" padding="8px 0" border-top-width=1 border-top-style="solid" border-top-color="push.line" testId=`company-${n}`
-              text n class=b1
+          for n, i in data.companyNames key=n
+            row min-height=56 box-sizing="border-box" align-items="center" padding="8px 0" border-top-width=(i > 0 ? 1 : 0) border-top-style="solid" border-top-color="push.line" testId=`company-${n}`
+              text n class=b1 font-weight=400 flex=1

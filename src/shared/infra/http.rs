@@ -1,5 +1,5 @@
 use exact_data::crypto::{digest, format_uuid, Sha};
-use exact_runner::{Outcome, Request, Response, Store};
+use exact_runner::{FailureKind, Outcome, Request, Response, Store};
 use serde_json::Value;
 
 use super::constants::{
@@ -7,8 +7,10 @@ use super::constants::{
     NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
 };
 use super::envelope::unwrap;
-use crate::shared::api::errors::{failure_from, malformed_failure, network_failure, ApiFailure};
+use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, ApiFailure};
 use crate::shared::utils::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
+
+pub mod body;
 
 pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
 
@@ -88,8 +90,10 @@ pub fn base_url(origin: &str) -> String {
     format!("{origin}{API_PATH}")
 }
 
+const SECRETS_PATH: &str = "vault/secrets";
+
 pub fn needs_idempotency_key(method: Method, path: &str) -> bool {
-    method == Method::Post && !path.ends_with(STREAM_SUFFIX)
+    method == Method::Post && !path.ends_with(STREAM_SUFFIX) && path.trim_start_matches('/') != SECRETS_PATH
 }
 
 fn form_encode(text: &str) -> String {
@@ -134,7 +138,7 @@ pub fn json_of(body: &[u8]) -> Option<Value> {
     serde_json::from_slice::<Value>(body).ok().filter(|v| !v.is_null())
 }
 
-fn checked(response: Response) -> Result<Response, ApiFailure> {
+pub(crate) fn checked(response: Response) -> Result<Response, ApiFailure> {
     if (200..300).contains(&response.status) {
         Ok(response)
     } else {
@@ -196,6 +200,9 @@ impl Exchange {
                 }
                 _ => Step::Done(checked(response)),
             },
+            Outcome::Failed {
+                kind: FailureKind::Aborted, ..
+            } => Step::Done(Err(aborted_failure())),
             Outcome::Failed { message, .. } if !message.is_empty() => Step::Done(Err(network_failure(&message))),
             _ => Step::Done(Err(network_failure(NETWORK_ERROR_MESSAGE))),
         }
@@ -203,9 +210,11 @@ impl Exchange {
 
     pub fn refreshed(&mut self, base: &str, renewed: bool, token: Option<&str>) -> Step {
         self.retried = true;
+        let bearer = token.filter(|t| !t.is_empty());
         match (renewed, self.refused.take()) {
             (false, Some(refused)) => Step::Done(checked(refused)),
-            _ => Step::Send(self.send(base, token)),
+            (false, None) if self.sent.is_some() && bearer.is_none() => Step::Done(Err(failure_from(HTTP_UNAUTHORIZED, None, REQUEST_FAILED))),
+            _ => Step::Send(self.send(base, bearer)),
         }
     }
 }

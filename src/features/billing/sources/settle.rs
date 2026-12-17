@@ -5,7 +5,7 @@ use crate::app::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::billing::billing;
 use crate::features::billing::{is_consumable, reflects, refusal_of, verify_failure_text, Refusal, StoreItem, BILLING_FAILED, BILLING_OTHER_ACCOUNT};
-use crate::features::me::user_id;
+use crate::features::my::user_id;
 use crate::shared::api::errors::{network_failure, ApiFailure};
 use crate::shared::infra::native::purchases;
 

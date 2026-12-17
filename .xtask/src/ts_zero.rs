@@ -3,6 +3,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 const EXTENSIONS: &[&str] = &[".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+const EXACT_DATA_SHIM: &str = "app.ts";
 const GROUPS: &[&str] = &[
     "app.ts",
     "src/",
@@ -16,6 +17,8 @@ const GROUPS: &[&str] = &[
 pub fn counted(file: &str) -> bool {
     EXTENSIONS.iter().any(|e| file.ends_with(e))
         && file != "exact.mjs"
+        && file != "app.config.js"
+        && file != EXACT_DATA_SHIM
         && !file.starts_with("docs/")
 }
 
@@ -121,7 +124,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_script_and_markup_extension_is_counted_but_the_launcher_and_docs_are_not() {
+    fn every_script_and_markup_extension_is_counted_but_the_launcher_eas_config_exact_data_shim_and_docs_are_not(
+    ) {
         for file in [
             "a.ts",
             "a.tsx",
@@ -138,6 +142,8 @@ mod tests {
         }
         for file in [
             "exact.mjs",
+            "app.config.js",
+            "app.ts",
             "docs/exact-issues/x/app.ts",
             "a.rs",
             "a.json",

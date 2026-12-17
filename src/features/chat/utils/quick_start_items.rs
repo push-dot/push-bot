@@ -2,10 +2,12 @@ use serde_json::Value as Json;
 
 use crate::features::applications::{brand_color, stage_badge, stage_solid, Application, ApplicationStage};
 use crate::features::bots::{career_line, time_label};
+use crate::shared::utils::constants::ZERO_WIDTH_JOINER;
 use crate::shared::utils::names::display_name;
+use crate::shared::utils::text::{initial_of, last_graphemes};
 use crate::shared::utils::time::Local;
 
-pub const HUB_DOC: &str = "허브 프로필";
+pub const HUB_DOC: &str = "기본 프로필";
 pub const HUB_DOC_ID: &str = "hub-profile";
 const NEW_OFFER: &str = "새 제안";
 
@@ -59,6 +61,7 @@ pub struct QsItem {
     pub badge: String,
     pub solid: bool,
     pub mark: String,
+    pub mark_icon: String,
     pub color: String,
     pub seg: usize,
     pub selected: bool,
@@ -100,18 +103,22 @@ fn item(id: &str, title: &str) -> QsItem {
 }
 
 fn job(id: &str, company: &str, title: &str) -> QsItem {
+    let mark = initial_of(company);
     QsItem {
         over: company.into(),
-        mark: company.chars().next().map(String::from).unwrap_or_default(),
+        mark_icon: if mark.is_empty() { "building".into() } else { String::new() },
+        mark,
         color: brand_color(company).into(),
         ..item(id, title)
     }
 }
 
 fn person(id: &str, name: &str) -> QsItem {
-    let chars: Vec<char> = name.chars().collect();
+    let mark = last_graphemes(name, 2);
+    let mark = if mark.contains(ZERO_WIDTH_JOINER) { String::new() } else { mark };
     QsItem {
-        mark: chars[chars.len().saturating_sub(2)..].iter().collect(),
+        mark_icon: if mark.is_empty() { "person".into() } else { String::new() },
+        mark,
         color: "#1B1F26".into(),
         ..item(id, name)
     }

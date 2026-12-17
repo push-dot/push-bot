@@ -1,0 +1,15 @@
+component ComposerPill
+  props
+    box: bool
+  slot
+  view
+    row flex-wrap=(box ? "wrap" : "nowrap") align-items=(box ? "stretch" : "flex-end") min-height=52 padding=4 box-sizing="border-box" border-radius=26 backgroundMaterial="glass" box-shadow="push.shadow.glass" testId="composer-pill"
+      children
+
+component ComposerGroup
+  props
+    order: number
+  slot
+  view
+    row order=order align-items="center" gap=4
+      children

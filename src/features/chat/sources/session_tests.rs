@@ -43,6 +43,14 @@ pub fn token(text: &str, seq: f64) -> Outcome {
     frame(json!({ "type": "token", "text": text }), seq, "job-1")
 }
 
+pub fn raw(data: Json) -> Outcome {
+    Outcome::Message(Message {
+        event: "message".into(),
+        data: data.to_string(),
+        ..Message::default()
+    })
+}
+
 pub fn done_frame(seq: f64) -> Outcome {
     frame(json!({ "type": "done", "operation": null }), seq, "job-1")
 }
@@ -194,7 +202,7 @@ fn an_upload_that_fails_ends_the_run_with_its_words_and_sends_nothing() {
     for (code, text, reason) in [
         (500, "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.", None),
         (400, "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.", None),
-        (413, "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.", None),
+        (413, "20MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.", None),
         (413, "파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.", Some("UPLOAD_QUOTA")),
     ] {
         let mut w = world(move |r| {
@@ -219,6 +227,34 @@ fn an_upload_that_fails_ends_the_run_with_its_words_and_sends_nothing() {
 }
 
 #[test]
+fn a_storage_quota_upload_says_the_used_and_limit_sizes() {
+    let mut w = world(|r| {
+        if r.url.contains("/sources") {
+            reply(
+                413,
+                json!({"error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": "no", "details": {"limitBytes": 1073741824, "usedBytes": 1073741824}}}),
+            )
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = answered(&w, id);
+    assert!(streams(&w).is_empty());
+    assert_eq!(
+        texts(&v),
+        [
+            "user:봐 줘".to_string(),
+            "notice:저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.".to_string()
+        ]
+    );
+    assert!(!v.running);
+}
+
+#[test]
 fn opening_reads_the_newest_transcript_page_and_draws_its_turns_oldest_first() {
     let mut w = world(|_| page(vec![turn("t2", "두 번째", "네", 1.0), turn("t1", "처음", "안녕하세요", 1.0)], None, Json::Null));
     let id = thread(&mut w, "b1", 0.0);
@@ -240,6 +276,31 @@ fn a_run_under_way_is_followed_after_the_last_stored_frame() {
     let v = push(&mut w, id, frame(json!({ "type": "token", "text": "이에요" }), 2.0, "t1"));
     assert_eq!(v.rows.last().unwrap().text, "찾는 중이에요");
     assert!(v.running);
+}
+
+#[test]
+fn a_password_sent_in_chat_is_replaced_by_the_servers_stored_text_when_the_stream_opens() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    let sent = send(&mut w, "b1", "my password is qa-pass-1234");
+    assert_eq!(texts(&sent), ["user:my password is qa-pass-1234"]);
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(
+        &mut w,
+        id,
+        raw(json!({
+            "type": "user_message",
+            "id": "17b994cb-8580-5452-9668-35b8522b6b90",
+            "text": "my password is ••••",
+            "masked": true
+        })),
+    );
+    assert_eq!(texts(&v), ["user:my password is ••••"]);
+    let row = v.rows.iter().find(|r| r.kind == "user").unwrap();
+    assert_eq!(row.id, "17b994cb-8580-5452-9668-35b8522b6b90");
+    let session = format!("{:?}", w.app.chat().sessions.of("b1").state);
+    assert!(!session.contains("qa-pass-1234"));
+    assert!(w.app.chat().sessions.of("b1").inflight.is_none());
 }
 
 #[test]
@@ -346,6 +407,44 @@ fn a_quick_start_with_no_document_sends_the_intent_alone_and_a_plain_send_carrie
     send(&mut w, "b1", "그냥 말");
     thread(&mut w, "b1", 2.0);
     assert_eq!(streams(&w)[1].body, json!({ "text": "그냥 말" }));
+}
+
+#[test]
+fn a_link_quick_start_posts_messages_stream_after_hub_profile_loads() {
+    let hub = json!({
+        "data": [{ "id": "hub1", "title": "기본 프로필" }],
+        "page": { "nextCursor": Json::Null, "hasMore": false }
+    });
+    let mut w = world(move |r| {
+        if r.url.contains("/documents") && r.url.contains("HUB_PROFILE") {
+            reply(200, hub.clone())
+        } else {
+            empty()
+        }
+    });
+    thread(&mut w, "b1", 1.0);
+    let args = [
+        s("b1"),
+        s("link"),
+        s(""),
+        s("https://toss.im/jobs/1"),
+        s(""),
+        Value::Bool(false),
+        s(""),
+        s(""),
+        s(""),
+        n(1.0),
+    ];
+    let started: shapes::DoneShapes = ask(&mut w, "chatQuickStart", &args);
+    assert!(started.ok, "link quick start should accept the URL and hub profile");
+    let _: shapes::ChatView = ask(&mut w, "chatQuickStartSend", &[s("b1"), s("link"), n(1.0)]);
+    thread(&mut w, "b1", 2.0);
+    let posted = streams(&w);
+    let stream = posted.last().expect("messages/stream after quick start");
+    assert_eq!(stream.path, "/bots/b1/messages/stream");
+    assert_eq!(stream.body["text"], "https://toss.im/jobs/1 공고에 맞춰 기본 프로필을 고쳐 주세요");
+    assert_eq!(stream.body["intent"], "match_posting");
+    assert_eq!(stream.body["attachments"], json!([{ "kind": "document", "id": "hub1" }]));
 }
 
 #[test]
@@ -619,7 +718,7 @@ fn a_stop_answered_409_is_a_finished_stop_and_403_and_other_failures_keep_the_ru
     send(&mut w, "b1", "해 줘");
     *code.borrow_mut() = 403;
     let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
-    assert_eq!((v.running, v.stop_error.as_str()), (true, "다른 담당자가 시작한 작업이라 멈출 수 없어요"));
+    assert_eq!((v.running, v.stop_error.as_str()), (true, "다른 곳에서 시작한 작업이라 멈출 수 없어요"));
     *code.borrow_mut() = 500;
     let v: shapes::ChatView = ask(&mut w, "chatStop", &[s("b1")]);
     assert_eq!((v.running, v.stop_error.as_str()), (true, "멈추지 못했어요. 한 번 더 눌러 주세요"));
@@ -891,7 +990,11 @@ fn a_send_refused_for_the_consent_is_held_and_posts_again_once_the_person_agrees
     assert_eq!(
         tail,
         [
-            ("PUT".to_string(), "/me/consents".to_string(), json!({ "referenceData": true })),
+            (
+                "PUT".to_string(),
+                "/me/consents".to_string(),
+                json!({ "referenceData": true, "aiTransferVersion": "1.0" })
+            ),
             ("PATCH".to_string(), "/me/settings".to_string(), json!({ "allowAiReadMyFiles": true })),
         ]
     );
@@ -1098,6 +1201,53 @@ fn waiting_on(raw: &str, answer: impl Fn(&Request) -> Option<Outcome> + 'static)
     Waiting { w, v, surface: surface(&c) }
 }
 
+fn open_code_stream(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    use crate::shared::infra::mock::{open_code_event, OPEN_CODE_SURFACE_ID};
+
+    let card = open_code_event(1, AT);
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], move |r| {
+        if r.url.contains("/approvals/") {
+            return answer(r);
+        }
+        Some(if r.url.ends_with("/stream/cancel") {
+            reply(409, json!({ "error": { "code": "CONFLICT", "message": "nothing runs" } }))
+        } else if r.method == "DELETE" {
+            status(204)
+        } else {
+            empty()
+        })
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "포트폴리오 사이트 만들어 줘");
+    let stream = thread(&mut w, "b1", 1.0);
+    push(
+        &mut w,
+        stream,
+        frame(
+            json!({ "type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": AT, "for": "answer", "cardId": OPEN_CODE_SURFACE_ID }),
+            1.0,
+            "job-1",
+        ),
+    );
+    push(
+        &mut w,
+        stream,
+        frame(
+            json!({ "type": "a2ui", "kind": "choice", "surfaceId": card["surfaceId"], "messages": card["messages"] }),
+            2.0,
+            "job-1",
+        ),
+    );
+    (w, stream, OPEN_CODE_SURFACE_ID.into())
+}
+
+fn open_code_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> Waiting {
+    let (mut w, stream, surface) = open_code_stream(answer);
+    let v = push(&mut w, stream, done_frame(3.0));
+    Waiting { w, v, surface }
+}
+
 fn choice_of(v: &shapes::ChatView) -> Option<shapes::A2uiChoice> {
     v.rows
         .iter()
@@ -1171,6 +1321,74 @@ fn the_card_waiting_for_an_answer_is_the_one_the_view_lets_answer() {
         assert_eq!(t.v.answerable, t.surface, "{version}");
         assert!(choice_of(&t.v).unwrap().live);
     }
+}
+
+#[test]
+fn the_open_code_card_renders_both_options_and_is_answerable_when_done_has_no_awaiting() {
+    use crate::shared::utils::text::keep_hangul_words;
+
+    let t = open_code_waiting(|_| Some(reply(202, json!({ "data": {} }))));
+    let choice = choice_of(&t.v).expect("the open_code card");
+    let options: Vec<(&str, String)> = choice.questions[0].options.iter().map(|o| (o.id.as_str(), o.label.clone())).collect();
+    assert_eq!(options, [("code", keep_hangul_words("Code로 만들기")), ("close", keep_hangul_words("닫기"))]);
+    assert_eq!(t.v.answerable, t.surface);
+    assert!(choice.live);
+}
+
+#[test]
+fn tapping_code_answers_the_open_code_card_and_closes_it() {
+    let mut t = open_code_waiting(|_| Some(reply(202, json!({ "data": { "status": "APPROVED", "optionId": "code" } }))));
+    let closed = answer_card(&mut t.w, &t.surface, "code");
+    let choice = choice_of(&closed).expect("the answered card");
+    assert_eq!((choice.open, choice.live), (false, false));
+    assert!(choice.questions[0].options.iter().find(|o| o.id == "code").is_some_and(|o| o.on));
+    thread(&mut t.w, "b1", 2.0);
+    let approval = t.w.calls.iter().rev().find(|c| c.path.contains("/approvals/")).unwrap();
+    assert_eq!(
+        (approval.method.as_str(), approval.path.as_str(), approval.body.clone()),
+        ("POST", format!("/bots/b1/approvals/{}", t.surface).as_str(), json!({ "optionId": "code" }))
+    );
+}
+
+#[test]
+fn tapping_close_answers_the_open_code_card_and_closes_it() {
+    let mut t = open_code_waiting(|_| Some(reply(202, json!({ "data": { "status": "APPROVED", "optionId": "close" } }))));
+    let closed = answer_card(&mut t.w, &t.surface, "close");
+    let choice = choice_of(&closed).expect("the answered card");
+    assert_eq!((choice.open, choice.live), (false, false));
+    assert!(choice.questions[0].options.iter().find(|o| o.id == "close").is_some_and(|o| o.on));
+    thread(&mut t.w, "b1", 2.0);
+    let approval = t.w.calls.iter().rev().find(|c| c.path.contains("/approvals/")).unwrap();
+    assert_eq!((approval.method.as_str(), approval.body.clone()), ("POST", json!({ "optionId": "close" })));
+}
+
+#[test]
+fn a_done_after_the_open_code_card_was_closed_does_not_make_it_answerable() {
+    let (mut w, stream, surface) = open_code_stream(|_| Some(reply(202, json!({ "data": {} }))));
+    push(
+        &mut w,
+        stream,
+        frame(
+            json!({
+                "type": "a2ui",
+                "kind": "choice",
+                "surfaceId": surface,
+                "messages": [{
+                    "version": "1.0",
+                    "updateDataModel": {
+                        "surfaceId": surface,
+                        "path": "/",
+                        "value": { "open": false, "picked": ["close"], "selected": { "q": ["close"] } }
+                    }
+                }]
+            }),
+            3.0,
+            "job-1",
+        ),
+    );
+    let v = push(&mut w, stream, done_frame(4.0));
+    assert_eq!(v.answerable, "");
+    assert!(!choice_of(&v).expect("the closed card").open);
 }
 
 #[test]
@@ -1320,6 +1538,282 @@ fn a_clear_while_the_answer_is_out_keeps_the_cleared_chat_and_the_late_reply_cha
     }
 }
 
+fn tool_action_body(id: &str) -> Json {
+    json!({
+        "type": "approval",
+        "id": id,
+        "kind": "TOOL_ACTION",
+        "title": "사이트에서 제출해요",
+        "summary": "사이트에서 제출해요",
+        "toolName": "site_submit",
+        "args": {
+            "i": 3,
+            "label": "지원하기",
+            "url": "https://example.co.kr/apply/123",
+            "fields": [
+                { "label": "이름", "value": "김푸시", "kind": "text" },
+                { "label": "이력서", "value": "이력서.pdf", "kind": "file" },
+                { "label": "비밀번호", "value": "••••", "kind": "secret" }
+            ]
+        },
+        "options": [
+            { "id": "approve", "label": "실행" },
+            { "id": "reject", "label": "닫기" }
+        ],
+        "rows": [
+            { "label": "사이트", "value": "https://example.co.kr/apply/123" },
+            { "label": "누를 버튼", "value": "지원하기" },
+            { "label": "이름", "value": "김푸시" },
+            { "label": "이력서", "value": "이력서.pdf" },
+            { "label": "비밀번호", "value": "••••" },
+            { "label": "되돌릴 수 없어요", "value": "누르면 사이트에 바로 보내져요. 보낸 뒤에는 여기서 취소할 수 없어요." }
+        ]
+    })
+}
+
+fn stage_action_body(id: &str, note: Option<&str>) -> Json {
+    let mut rows = vec![
+        json!({ "label": "지원", "value": "백엔드 엔지니어" }),
+        json!({ "label": "단계", "value": "서류 심사 → 면접" }),
+    ];
+    if let Some(note) = note {
+        rows.push(json!({ "label": "메모", "value": note }));
+    }
+    json!({
+        "type": "approval",
+        "id": id,
+        "kind": "TOOL_ACTION",
+        "title": "지원 단계를 바꿔요",
+        "summary": "지원 단계를 바꿔요",
+        "toolName": "update_application_stage",
+        "args": {
+            "application_id": "9f1c0b6e-1f6a-4b1e-9a7f-0b0a1f2f3c4d",
+            "stage": "INTERVIEW",
+            "note": note,
+        },
+        "options": [
+            { "id": "approve", "label": "실행" },
+            { "id": "reject", "label": "닫기" }
+        ],
+        "rows": rows,
+    })
+}
+
+fn action_waiting(body: Json, answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    let id = body["id"].as_str().unwrap().to_string();
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], move |r| {
+        if r.url.contains("/approvals/") {
+            return answer(r);
+        }
+        Some(if r.url.ends_with("/stream/cancel") {
+            reply(409, json!({ "error": { "code": "CONFLICT", "message": "nothing runs" } }))
+        } else if r.method == "DELETE" {
+            status(204)
+        } else {
+            empty()
+        })
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "지원해 줘");
+    let stream = thread(&mut w, "b1", 1.0);
+    push(&mut w, stream, frame(body, 1.0, "job-1"));
+    let v = push(
+        &mut w,
+        stream,
+        frame(json!({ "type": "done", "operation": null, "awaiting": "approval" }), 2.0, "job-1"),
+    );
+    assert_eq!(v.answerable, id);
+    (w, stream, id)
+}
+
+fn tool_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    action_waiting(tool_action_body("card-1"), answer)
+}
+
+fn stage_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    action_waiting(stage_action_body("card-stage", Some("면접 일정 조율")), answer)
+}
+
+fn evidence_body(id: &str) -> Json {
+    json!({
+        "type": "choice",
+        "id": id,
+        "kind": "EVIDENCE_DRAFT",
+        "title": "프로젝트를 경력에 넣을까요?",
+        "options": [
+            { "id": "add", "label": "넣기" },
+            { "id": "edit", "label": "고치기" },
+            { "id": "skip", "label": "안 넣기" }
+        ],
+        "evidenceId": "evidence-1",
+        "summary": "한 단락 요약"
+    })
+}
+
+fn evidence_waiting(answer: impl Fn(&Request) -> Option<Outcome> + 'static) -> (World, u64, String) {
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let mut w = World::new(&[("session", session)], move |r| {
+        if r.url.contains("/approvals/") {
+            return answer(r);
+        }
+        Some(if r.url.ends_with("/stream/cancel") {
+            reply(409, json!({ "error": { "code": "CONFLICT", "message": "nothing runs" } }))
+        } else if r.method == "DELETE" {
+            status(204)
+        } else {
+            empty()
+        })
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "정리해 줘");
+    let stream = thread(&mut w, "b1", 1.0);
+    push(&mut w, stream, frame(evidence_body("card-e1"), 1.0, "job-1"));
+    let v = push(
+        &mut w,
+        stream,
+        frame(json!({ "type": "done", "operation": null, "awaiting": "choice" }), 2.0, "job-1"),
+    );
+    assert!(v.rows.iter().any(|r| r.kind == "evidence"));
+    assert_eq!(v.answerable, "card-e1");
+    (w, stream, "card-e1".into())
+}
+
+fn answer_evidence(w: &mut World, id: &str, option: &str) -> shapes::ChatView {
+    ask(w, "chatEvidenceAnswer", &[s("b1"), s(id), s(option), Vec::<String>::new().to_value()])
+}
+
+#[test]
+fn an_evidence_draft_409_is_resolved_without_an_error_row() {
+    let (mut w, _stream, id) = evidence_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
+    let v = answer_evidence(&mut w, &id, "add");
+    assert!(v.sending);
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    let row = v.rows.iter().find(|r| r.kind == "evidence").unwrap();
+    assert_eq!(row.evidence.as_ref().unwrap().answer, "resolved");
+    assert!(!v.rows.iter().any(|r| r.kind == "notice"));
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn an_evidence_draft_add_202_follows_the_resumed_run_and_shows_the_next_bot_turn() {
+    let (mut w, _stream, id) = evidence_waiting(|_| {
+        Some(reply(
+            202,
+            json!({ "data": { "id": "card-e1", "status": "APPROVED", "optionId": "add", "jobId": "job-2" } }),
+        ))
+    });
+    let before = streams(&w).len();
+    let v = answer_evidence(&mut w, &id, "add");
+    assert!(v.sending);
+    let posted = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), before + 1);
+    assert_eq!(streams(&w).last().unwrap().path, "/bots/b1/stream?after=2");
+    let v = push(&mut w, posted, frame(json!({ "type": "token", "text": "이력서에 넣을까요?" }), 3.0, "job-2"));
+    let row = v.rows.iter().find(|r| r.kind == "evidence").unwrap();
+    assert_eq!(row.evidence.as_ref().unwrap().answer, "added");
+    assert_eq!(v.rows.last().unwrap().text, "이력서에 넣을까요?");
+}
+
+#[test]
+fn an_evidence_draft_skip_200_shows_skipped_without_a_new_turn() {
+    let (mut w, _stream, id) = evidence_waiting(|_| Some(reply(200, json!({ "data": { "id": "card-e1", "status": "APPROVED", "optionId": "skip" } }))));
+    let before = streams(&w).len();
+    let v = answer_evidence(&mut w, &id, "skip");
+    assert!(v.sending);
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    let row = v.rows.iter().find(|r| r.kind == "evidence").unwrap();
+    assert_eq!(row.evidence.as_ref().unwrap().answer, "skipped");
+    assert_eq!(streams(&w).len(), before);
+}
+
+#[test]
+fn a_tool_action_409_is_resolved_without_an_error_row() {
+    let (mut w, _stream, id) = tool_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
+    answer_card(&mut w, &id, "approve");
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "resolved");
+    assert!(!v.rows.iter().any(|r| r.kind == "notice"));
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn a_stage_change_approval_shows_the_server_rows_and_posts_approve() {
+    let (mut w, _stream, id) = stage_waiting(|_| {
+        Some(reply(
+            202,
+            json!({ "data": { "id": "card-stage", "status": "APPROVED", "optionId": "approve", "jobId": "job-2" } }),
+        ))
+    });
+    let v = answer_card(&mut w, &id, "approve");
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    let card = row.tool_action.as_ref().unwrap();
+    assert_eq!(
+        card.rows.iter().map(|row| (row.label.as_str(), row.value.as_str())).collect::<Vec<_>>(),
+        [("지원", "백엔드 엔지니어"), ("단계", "서류 심사 → 면접"), ("메모", "면접 일정 조율"),]
+    );
+    assert_eq!(card.answered, "approved");
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn a_stage_change_409_is_resolved_without_an_error_row() {
+    let (mut w, _stream, id) = stage_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
+    answer_card(&mut w, &id, "approve");
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "resolved");
+    assert!(!v.rows.iter().any(|r| r.kind == "notice"));
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn a_stage_change_reject_409_is_resolved_without_an_error_row() {
+    let (mut w, _stream, id) = stage_waiting(|_| Some(reply(409, json!({ "error": { "code": "APPROVAL_ALREADY_RESOLVED", "message": "no" } }))));
+    answer_card(&mut w, &id, "reject");
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "resolved");
+    assert!(!v.rows.iter().any(|r| r.kind == "notice"));
+    assert_eq!(approvals(&w), 1);
+}
+
+#[test]
+fn a_tool_action_reject_reads_the_status_from_the_202_and_follows_the_resumed_run() {
+    let (mut w, _stream, id) = tool_waiting(|_| {
+        Some(reply(
+            202,
+            json!({ "data": { "id": "card-1", "status": "REJECTED", "optionId": "reject", "jobId": "job-2" } }),
+        ))
+    });
+    let closed = answer_card(&mut w, &id, "reject");
+    let row = closed.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "rejected");
+    let posted = thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).last().unwrap().path, "/bots/b1/stream?after=2");
+    let v = push(&mut w, posted, token("다시 시작해요", 3.0));
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "rejected");
+}
+
+#[test]
+fn a_tool_action_reject_without_a_job_ends_the_run_and_shows_rejected() {
+    let (mut w, _stream, id) = tool_waiting(|_| Some(reply(200, json!({ "data": { "id": "card-1", "status": "REJECTED", "optionId": "reject" } }))));
+    answer_card(&mut w, &id, "reject");
+    let posted = thread(&mut w, "b1", 2.0);
+    let v = answered(&w, posted);
+    assert!(!v.running);
+    let row = v.rows.iter().find(|r| r.kind == "toolAction").unwrap();
+    assert_eq!(row.tool_action.as_ref().unwrap().answered, "rejected");
+}
+
 #[test]
 fn a_renewal_that_fails_before_the_resend_still_sends_it_once_more_with_the_stored_token_and_its_key() {
     let (mut w, open, fail) = refused_once(|_| empty());
@@ -1411,4 +1905,132 @@ fn a_stream_of_the_account_that_signed_out_never_writes_into_the_next_accounts_c
         texts(&push(&mut w, new, token("다음 계정의 답", 1.0))),
         ["user:다음 계정", "bot:다음 계정의 답"]
     );
+}
+
+#[test]
+fn a_send_waiting_on_a_token_refresh_still_posts_when_the_previous_stream_ends() {
+    let (open, fail) = (Rc::new(RefCell::new(false)), Rc::new(RefCell::new(false)));
+    let mut w = gated(open.clone(), fail, |_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "첫 번째");
+    let old = thread(&mut w, "b1", 1.0);
+    push(&mut w, old, done_frame(1.0));
+    w.now += 600_000.0;
+    send(&mut w, "b1", "두 번째");
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(w.paths().last().map(String::as_str), Some("POST /auth/refresh"));
+    push(&mut w, old, status(204));
+    *open.borrow_mut() = true;
+    w.settle();
+    let posts: Vec<_> = streams(&w).into_iter().filter(|c| c.path == "/bots/b1/messages/stream").collect();
+    assert_eq!(posts.len(), 2);
+    assert_eq!(posts[1].body, json!({ "text": "두 번째" }));
+    assert_eq!(header(posts[1], "Idempotency-Key").as_deref(), Some("key-2"));
+}
+
+#[test]
+fn a_send_replayed_before_the_transcript_loads_posts_after_it() {
+    let mut w = world(|_| empty());
+    send(&mut w, "b1", "안녕");
+    thread(&mut w, "b1", 1.0);
+    let posts: Vec<_> = streams(&w).into_iter().filter(|c| c.path == "/bots/b1/messages/stream").collect();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(posts[0].body, json!({ "text": "안녕" }));
+}
+
+#[test]
+fn a_failed_send_marks_its_bubble_and_retry_posts_the_same_body_once_with_the_same_key() {
+    let mut w = world(|_| empty());
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "안녕");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed"));
+    let key = header(streams(&w)[0], "Idempotency-Key").unwrap();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.sending);
+    thread(&mut w, "b1", 2.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].body, json!({ "text": "안녕" }));
+    assert_eq!(header(calls[1], "Idempotency-Key").as_deref(), Some(key.as_str()));
+    thread(&mut w, "b1", 2.0);
+    assert_eq!(streams(&w).len(), 2);
+}
+
+fn mock_api(request: &Request) -> Outcome {
+    let path = request.url.replace(BASE, "");
+    let path = path.trim_start_matches('/');
+    let path = path.split('?').next().unwrap_or(path);
+    Outcome::Response(crate::shared::infra::mock::response(&request.method, path, &[], None, NOW))
+}
+
+fn mock_post(bot: &str, text: &str) -> Request {
+    let mut request = Request::get(&format!("{BASE}/bots/{bot}/messages/stream"));
+    request.method = "POST".into();
+    request.body = json!({ "text": text }).to_string().into_bytes();
+    request
+}
+
+fn deliver_mock_send(w: &mut World, id: u64, bot: &str, text: &str) {
+    for message in crate::shared::infra::mock::frames(&mock_post(bot, text), w.now) {
+        w.deliver(id, Outcome::Message(message));
+    }
+    w.deliver(id, status(204));
+    w.settle();
+}
+
+fn reopen_with_transcript(w: &mut World, bot: &str) -> shapes::ChatView {
+    let before = w.paths().len();
+    let id = thread(w, bot, 0.0);
+    assert!(
+        w.paths()[before..].iter().any(|path| path == &format!("GET /bots/{bot}/transcript?limit=30")),
+        "reopening reads the transcript"
+    );
+    answered(w, id)
+}
+
+#[test]
+fn a_generic_mock_bot_keeps_each_sent_message_and_its_reply() {
+    let mut w = world(mock_api);
+    thread(&mut w, "musinsa", 0.0);
+
+    send(&mut w, "musinsa", "첫 번째");
+    let first = thread(&mut w, "musinsa", 1.0);
+    deliver_mock_send(&mut w, first, "musinsa", "첫 번째");
+    let after_first = answered(&w, first);
+    assert_eq!(after_first.link.as_str(), "closed");
+    let rows = texts(&after_first);
+    assert_eq!(
+        &rows[rows.len() - 2..],
+        [
+            "user:첫 번째",
+            "bot:자기소개서 초안을 다듬었어요. 성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요.",
+        ]
+    );
+    let reload = thread(&mut w, "musinsa", 2.0);
+    let after_first_reload = answered(&w, reload);
+    assert_eq!(texts(&after_first_reload), rows);
+    assert_eq!(texts(&reopen_with_transcript(&mut w, "musinsa")), rows);
+
+    w.now += 1.0;
+    send(&mut w, "musinsa", "두 번째");
+    let second = thread(&mut w, "musinsa", 3.0);
+    deliver_mock_send(&mut w, second, "musinsa", "두 번째");
+    let after_second = answered(&w, second);
+    assert_eq!(after_second.link.as_str(), "closed");
+    let rows = texts(&after_second);
+    assert_eq!(
+        &rows[rows.len() - 4..],
+        [
+            "user:첫 번째",
+            "bot:자기소개서 초안을 다듬었어요. 성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요.",
+            "user:두 번째",
+            "bot:자기소개서 초안을 다듬었어요. 성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요.",
+        ]
+    );
+    let reload = thread(&mut w, "musinsa", 4.0);
+    let after_second_reload = answered(&w, reload);
+    assert_eq!(texts(&after_second_reload), rows);
+    assert_eq!(texts(&reopen_with_transcript(&mut w, "musinsa")), rows);
 }

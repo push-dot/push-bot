@@ -52,6 +52,11 @@ theme
   push.iosMaterial = light-dark(rgb(246,246,248), rgb(44,44,46))
   push.iosSheetButtonFill = rgba(120,120,128,.14)  scheme=fixed
   push.scrimPill = rgba(28,28,30,.72)  scheme=fixed
+  push.botBody = light-dark(#16191D, #FFFFFF)
+  push.botFoldDark = light-dark(#D9DDE2, #33373E)
+  push.botFoldLight = light-dark(#4B525C, #C2C7CE)
+  push.mascotFace = #5B4CF0  scheme=fixed
+  push.mascotPupil = #FFFFFF  scheme=fixed
   push.tile.navy = #1F3A8A  scheme=fixed
   push.tile.indigo = #3B5BDB  scheme=fixed
   push.tile.indigoDeep = #364FC7  scheme=fixed

@@ -11,8 +11,9 @@ const fn palette(body: &'static str, fold_dark: &'static str, fold_light: &'stat
     Palette { body, fold_dark, fold_light }
 }
 
-const PUSH_PALETTE: Palette = palette("push.t1", "push.fill2", "push.t2");
+const PUSH_PALETTE: Palette = palette("push.botBody", "push.botFoldDark", "push.botFoldLight");
 
+#[inline]
 pub fn palette_of(color: Option<BotColor>) -> Palette {
     use BotColor::*;
     match color {
@@ -31,6 +32,7 @@ pub fn palette_of(color: Option<BotColor>) -> Palette {
     }
 }
 
+#[inline]
 pub fn color_of(color: Option<BotColor>) -> BotColor {
     color.unwrap_or(BotColor::Gray)
 }

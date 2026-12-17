@@ -1,3 +1,4 @@
+mod career;
 pub(super) mod docs;
 mod feed;
 mod materials;
@@ -11,6 +12,7 @@ pub use stage::{Stage, Staged};
 
 use crate::app::flow::Flow;
 use crate::app::steps::Fetched;
+use crate::shapes::ContractValue;
 
 fn text(args: &[Value], i: usize) -> String {
     args.get(i).and_then(Value::as_str).unwrap_or_default().to_string()
@@ -24,7 +26,7 @@ fn number(args: &[Value], i: usize) -> f64 {
     args.get(i).and_then(Value::as_number).unwrap_or_default()
 }
 
-pub const SOURCES: [&str; 17] = [
+pub const SOURCES: [&str; 21] = [
     "materials",
     "moreMaterials",
     "materialDetail",
@@ -42,6 +44,10 @@ pub const SOURCES: [&str; 17] = [
     "renameDoc",
     "duplicateDoc",
     "convertDoc",
+    "careerEvidence",
+    "careerEvidenceItem",
+    "saveCareerEvidence",
+    "archiveCareerEvidence",
 ];
 
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
@@ -64,6 +70,18 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
         "renameDoc" => Box::new(docs::Rename::new(&a, &b, &c)),
         "duplicateDoc" => Box::new(docs::Duplicate::new(&a)),
         "convertDoc" => Box::new(docs::convert(&a)),
+        "careerEvidence" => Box::new(career::list(number(args, 0))),
+        "careerEvidenceItem" => Box::new(career::item(&a)),
+        "saveCareerEvidence" => Box::new(career::save(
+            &a,
+            number(args, 1),
+            &b,
+            &c,
+            &text(args, 4),
+            &text(args, 5),
+            args.get(6).and_then(Vec::<String>::from_value).unwrap_or_default(),
+        )),
+        "archiveCareerEvidence" => Box::new(career::archive(&a, number(args, 1))),
         _ => return None,
     })
 }

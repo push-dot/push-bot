@@ -1,0 +1,228 @@
+use b1, b2, c1, h3, radiusPill from "../../../theme/tokens.contract"
+use GitHubStatus, GitHubReply, GitHubRepos, githubUserLine from "../../github/index.contract"
+
+shape CodePlugin
+  id: string
+  name: string
+  description: string
+  kind: string
+  installed: bool
+  enabled: bool
+  ready: bool
+
+shape CodePlugins
+  loaded: bool
+  items: CodePlugin[]
+  error: string
+
+shape CodePluginReply
+  ok: bool
+  error: string
+
+fn kindLabel(kind: string): string = kind == "tools" ? "도구" : kind == "skill" ? "스킬" : kind
+fn statusLabel(installed: bool, enabled: bool): string = not installed ? "설치 안 됨" : enabled ? "켜짐" : "꺼짐"
+
+component CodePlugins
+  props
+    scope: string
+  state writeError = ""
+  state connectError = ""
+  state authorizeError = ""
+  state disconnectError = ""
+  state unavailable = false
+  state installStep = false
+  resource plugins = codePlugins() as shape CodePlugins else empty()
+  resource github = githubIntegration() as shape GitHubStatus else empty()
+  resource repos = githubRepos() when github.connected and github.userAuthorized as shape GitHubRepos else empty()
+  derive showInstall = not github.connected or installStep or (github.userAuthorized and current(repos) and not repos.connected)
+  derive userLine = githubUserLine(github.accountLogin, github.userAuthorized, github.userLogin)
+  mutation changed as shape CodePluginReply refreshes plugins then afterChanged
+  mutation linked as shape GitHubReply then afterLinked
+  mutation authorized as shape GitHubReply then afterAuthorized
+  mutation unlinked as shape GitHubReply then afterUnlinked
+  action keepFocus
+    preventDefault()
+  action reload
+    writeError = ""
+    refresh plugins
+  action reloadGithub
+    connectError = ""
+    authorizeError = ""
+    unavailable = false
+    installStep = false
+    refresh github
+  action reloadRepos
+    refresh repos
+  action connect
+    if not pending(linked)
+      connectError = ""
+      send linked = githubInstall()
+  action afterLinked
+    match linked
+      case some(r)
+        if r.ok
+          connectError = ""
+          unavailable = false
+          installStep = false
+          refresh github
+        else
+          connectError = r.error
+          if not r.configured
+            unavailable = true
+      case none
+        connectError = connectError
+  action authorize
+    if not pending(authorized)
+      authorizeError = ""
+      send authorized = githubAuthorize()
+  action afterAuthorized
+    match authorized
+      case some(r)
+        if r.ok
+          authorizeError = ""
+          installStep = false
+          refresh github
+          refresh repos
+        else if r.needsInstall
+          installStep = true
+          authorizeError = ""
+        else
+          authorizeError = r.error
+      case none
+        authorizeError = authorizeError
+  action askGithubDisconnect
+    showModal(`code-github-disconnect-${scope}`)
+  action disconnectGithub
+    if not pending(unlinked)
+      send unlinked = githubDisconnect()
+  action afterUnlinked
+    match unlinked
+      case some(r)
+        if r.ok
+          disconnectError = ""
+          installStep = false
+          refresh github
+          refresh repos
+        else
+          disconnectError = r.error
+      case none
+        disconnectError = disconnectError
+  action afterChanged
+    match changed
+      case some(r)
+        writeError = r.ok ? "" : r.error
+      case none
+        writeError = writeError
+  action install(id: string)
+    if not pending(changed)
+      send changed = codePluginInstall(id)
+  action enable(id: string)
+    if not pending(changed)
+      send changed = codePluginEnable(id)
+  action disable(id: string)
+    if not pending(changed)
+      send changed = codePluginDisable(id)
+  action uninstall(id: string)
+    if not pending(changed)
+      send changed = codePluginUninstall(id)
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="code-plugins"
+      column display="flex" flex-direction="column" gap=8 padding="16px 16px 12px" testId="code-github"
+        if failed(github)
+          text "GitHub 상태를 불러오지 못했어요." class=c1 color="push.t3" testId="code-github-error"
+          button press=reloadGithub testId="code-github-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
+            text "다시 시도" class=c1 font-weight=700
+        else if not current(github)
+          progress aria-label="GitHub 상태를 불러오는 중이에요"
+        else if github.error != ""
+          text github.error class=c1 color="push.t3" testId="code-github-error"
+          button press=reloadGithub testId="code-github-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
+            text "다시 시도" class=c1 font-weight=700
+        else if not github.enabled or unavailable
+          text "지금은 GitHub 연결을 쓸 수 없어요." class=c1 color="push.t3" testId="code-github-unavailable"
+        else if showInstall
+          row display="flex" align-items="center" gap=12
+            text "GitHub" flex=1 class=b1 font-weight=700
+            button press=connect disabled=pending(linked) testId="code-github-connect" padding="8px 14px" background-color="push.ac" class=radiusPill
+              text "GitHub 연결" class=c1 font-weight=700 color="push.onFill"
+          if connectError != ""
+            text connectError class=c1 color="push.red" testId="code-github-connect-error"
+        else if not github.userAuthorized
+          column display="flex" flex-direction="column" gap=2
+            text "GitHub" class=b1 font-weight=700
+            text github.accountLogin class=c1 color="push.t2" testId="code-github-account"
+          text "저장소를 보려면 GitHub 계정 인증이 필요해요." class=c1 color="push.t3"
+          button press=authorize disabled=pending(authorized) testId="code-github-authorize" padding="8px 14px" background-color="push.ac" class=radiusPill
+            text "GitHub 계정 인증" class=c1 font-weight=700 color="push.onFill"
+          if authorizeError != ""
+            text authorizeError class=c1 color="push.red" testId="code-github-authorize-error"
+        else
+          row display="flex" align-items="center" gap=12
+            column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+              text "GitHub" class=b1 font-weight=700
+              text github.accountLogin class=c1 color="push.t2" testId="code-github-account"
+              if userLine != ""
+                text userLine class=c1 color="push.t3" testId="code-github-user"
+            button press=askGithubDisconnect testId="code-github-disconnect" padding="8px 14px" background-color="push.fill" class=radiusPill
+              text "연결 해제" class=c1 font-weight=700 color="push.t1"
+          if disconnectError != ""
+            text disconnectError class=c1 color="push.red" testId="code-github-disconnect-error"
+          column display="flex" flex-direction="column" gap=4 testId="code-github-repos"
+            if not current(repos)
+              progress aria-label="저장소를 불러오는 중이에요"
+            else if repos.error != ""
+              text repos.error class=c1 color="push.t3" testId="code-github-repos-error"
+              button press=reloadRepos testId="code-github-repos-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
+                text "다시 시도" class=c1 font-weight=700
+            else if repos.items.length == 0
+              text "접근할 수 있는 저장소가 없어요." class=c1 color="push.t3" testId="code-github-repos-empty"
+            else
+              for repo in repos.items key=repo.fullName
+                row display="flex" align-items="center" gap=8 testId=`code-github-repo-${repo.fullName}`
+                  text repo.fullName flex=1 class=c1 color="push.t1"
+                  if repo.isPrivate
+                    text "비공개" class=c1 color="push.t3" testId=`code-github-repo-private-${repo.fullName}`
+      column height=1 background-color="push.line"
+      if not current(plugins)
+        column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-plugins-loading"
+          progress aria-label="플러그인을 불러오는 중이에요"
+      else if plugins.error != ""
+        column flex=1 align-items="center" justify-content="center" gap=8 padding="0 36px" role="alert" testId="code-plugins-error"
+          text plugins.error class=h3 text-align="center"
+          button press=reload pointerdown=keepFocus testId="code-plugins-retry" padding="8px 16px" background-color="push.fill" class=radiusPill
+            text "다시 시도" class=c1 font-weight=700
+      else if plugins.items.length == 0
+        column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-plugins-empty"
+          text "플러그인이 없어요" class=b2 color="push.t3"
+      else
+        scroll flex=1 min-height=0 testId="code-plugins-list"
+          column display="flex" flex-direction="column" padding="8px 16px 24px"
+            for p in plugins.items key=p.id
+              column display="flex" flex-direction="column" gap=8 padding="16px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" testId=`plugin-${p.id}`
+                row display="flex" align-items="flex-start" gap=12
+                  column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+                    text (p.name != "" ? p.name : p.id) class=b1 font-weight=700 testId=`plugin-${p.id}-name`
+                    text kindLabel(p.kind) class=c1 color="push.t3"
+                  text statusLabel(p.installed, p.enabled) class=c1 color=(p.enabled ? "push.acText" : "push.t3") testId=`plugin-${p.id}-status`
+                if p.description != ""
+                  text p.description class=c1 color="push.t2" white-space="pre-wrap" overflow-wrap="break-word"
+                row display="flex" flex-wrap="wrap" gap=8
+                  if not p.installed
+                    button press=install(p.id) disabled=pending(changed) appearance="none" min-height=36 padding="0 14px" border-radius=18 background-color="push.ac" testId=`plugin-${p.id}-install`
+                      text "설치" color="push.onFill" class=c1 font-weight=700
+                  else
+                    if p.enabled
+                      button press=disable(p.id) disabled=pending(changed) appearance="none" min-height=36 padding="0 14px" border-radius=18 background-color="push.fill" testId=`plugin-${p.id}-disable`
+                        text "끄기" color="push.t1" class=c1 font-weight=700
+                    else
+                      button press=enable(p.id) disabled=pending(changed) appearance="none" min-height=36 padding="0 14px" border-radius=18 background-color="push.ac" testId=`plugin-${p.id}-enable`
+                        text "켜기" color="push.onFill" class=c1 font-weight=700
+                    button press=uninstall(p.id) disabled=pending(changed) appearance="none" min-height=36 padding="0 14px" border-radius=18 background-color="push.fill" testId=`plugin-${p.id}-uninstall`
+                      text "제거" color="push.t1" class=c1 font-weight=700
+            if writeError != ""
+              text writeError class=c1 color="push.red" padding="12px 0 0" testId="code-plugins-write-error"
+      dialog id=`code-github-disconnect-${scope}` role="alertdialog" aria-label="GitHub 연결을 해제할까요?"
+        button press=disconnectGithub destructive=true commandfor=`code-github-disconnect-${scope}` command="close" testId="code-github-disconnect-confirm"
+          text "연결 해제"
+        button commandfor=`code-github-disconnect-${scope}` command="close" testId="code-github-disconnect-cancel"
+          text "취소"

@@ -24,6 +24,7 @@ fn arg(value: &Json) -> Value {
                     apple: apple.is_object().then(|| shapes::ApplePushSubscription {
                         app_id: apple["appId"].as_str().unwrap_or_default().into(),
                         device_token: apple["deviceToken"].as_str().unwrap_or_default().into(),
+                        environment: apple["environment"].as_str().map(Into::into),
                         installation_id: apple["installationId"].as_str().unwrap_or_default().into(),
                     }),
                 }

@@ -1,12 +1,16 @@
 use crate::features::files::constants::{
-    CHAT_EXTENSIONS, FAILED_BODY, FAILED_TITLE, FALLBACK_NAME, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MB, MIME_BY_EXT, OCTET_STREAM,
-    PDF_SOURCE_EXTENSIONS, QUOTA_BODY, QUOTA_TITLE, REJECTED_CHAT, REJECTED_MATERIAL, REJECTED_TITLE, TOO_BIG_BODY, TOO_BIG_TAIL, UPLOAD_QUOTA,
+    CHAT_EXTENSIONS, FAILED_BODY, FAILED_TITLE, FALLBACK_NAME, GB, MATERIAL_EXTENSIONS, MAX_EXTENSION_UNITS, MAX_NAME_BYTES, MB, MIME_BY_EXT, OCTET_STREAM,
+    PDF_SOURCE_EXTENSIONS, QUOTA_BODY, QUOTA_TITLE, REJECTED_CHAT, REJECTED_MATERIAL, REJECTED_TITLE, STORAGE_QUOTA_EXCEEDED, TOO_BIG_BODY, TOO_BIG_TAIL,
+    UPLOAD_QUOTA,
 };
 pub use crate::features::files::constants::{
-    DOCUMENT_NOT_FINALIZED, MAX_UPLOAD_BYTES, MAX_UPLOAD_NAME_UNITS, OPEN_FAILED, SHARE_FAILED, SHARE_NOT_FINALIZED, SOURCE_UPLOAD_KIND, TRY_LATER,
+    DOCUMENT_NOT_FINALIZED, MAX_DOCUMENT_UPLOAD_BYTES, MAX_UPLOAD_NAME_UNITS, OPEN_FAILED, SHARE_FAILED, SHARE_NOT_FINALIZED, SOURCE_UPLOAD_KIND, TRY_LATER,
 };
 use crate::features::files::types::*;
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::utils::number::to_fixed;
 use crate::shared::utils::text::is_js_space;
+use serde_json::Value as Json;
 
 fn notice(title: &str, body: &str) -> Notice {
     Notice {
@@ -29,8 +33,8 @@ pub fn mime_of(p: &Picked) -> String {
         .to_string()
 }
 
-fn too_big_title() -> String {
-    format!("{}{TOO_BIG_TAIL}", MAX_UPLOAD_BYTES / MB)
+fn too_big_title(limit: f64) -> String {
+    format!("{}{TOO_BIG_TAIL}", limit / MB)
 }
 
 fn rejected(purpose: UploadPurpose) -> Notice {
@@ -41,8 +45,10 @@ fn rejected(purpose: UploadPurpose) -> Notice {
     notice(REJECTED_TITLE, body)
 }
 
-pub fn upload_failure_kind(status: u16, reason: Option<&str>) -> UploadFailure {
-    match status {
+pub fn upload_failure_kind(f: &ApiFailure) -> UploadFailure {
+    let reason = f.details.as_ref().and_then(|d| d.get("reason")).and_then(Json::as_str);
+    match f.status {
+        413 if f.code == STORAGE_QUOTA_EXCEEDED => UploadFailure::StorageQuota,
         413 if reason == Some(UPLOAD_QUOTA) => UploadFailure::Quota,
         413 => UploadFailure::TooBig,
         400 | 415 | 422 => UploadFailure::Rejected,
@@ -50,11 +56,35 @@ pub fn upload_failure_kind(status: u16, reason: Option<&str>) -> UploadFailure {
     }
 }
 
-pub fn upload_failure_of(status: u16, purpose: UploadPurpose, reason: Option<&str>) -> Notice {
-    match upload_failure_kind(status, reason) {
+pub fn storage_size_text(bytes: f64) -> String {
+    if bytes >= GB {
+        format!("{}GB", to_fixed(bytes / GB, 1))
+    } else {
+        format!("{}MB", to_fixed(bytes / MB, 1))
+    }
+}
+
+pub fn storage_quota_text(details: Option<&Json>) -> Option<String> {
+    let details = details?;
+    let limit = details.get("limitBytes").and_then(Json::as_f64)?;
+    let used = details.get("usedBytes").and_then(Json::as_f64)?;
+    Some(format!(
+        "{} 중 {}를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.",
+        storage_size_text(used),
+        storage_size_text(limit)
+    ))
+}
+
+pub fn upload_failure_of(f: &ApiFailure, purpose: UploadPurpose) -> Notice {
+    match upload_failure_kind(f) {
         UploadFailure::Rejected => rejected(purpose),
-        UploadFailure::TooBig => notice(&too_big_title(), TOO_BIG_BODY),
+        UploadFailure::TooBig => notice(&too_big_title(MAX_DOCUMENT_UPLOAD_BYTES), TOO_BIG_BODY),
         UploadFailure::Quota => notice(QUOTA_TITLE, QUOTA_BODY),
+        UploadFailure::StorageQuota => {
+            let details = f.details.as_ref().map(|d| Json::Object(d.clone()));
+            let body = storage_quota_text(details.as_ref()).unwrap_or_else(|| "파일을 지우고 다시 올려 주세요.".into());
+            notice("저장 공간이 가득 찼어요", &body)
+        }
         UploadFailure::Failed => notice(FAILED_TITLE, FAILED_BODY),
     }
 }
@@ -67,7 +97,7 @@ pub fn refusal_of(p: &Picked, purpose: UploadPurpose) -> Option<Notice> {
     if !ends_with_extension(&p.name, names) {
         return Some(rejected(purpose));
     }
-    (p.size > MAX_UPLOAD_BYTES).then(|| notice(&too_big_title(), TOO_BIG_BODY))
+    (p.size > MAX_DOCUMENT_UPLOAD_BYTES).then(|| notice(&too_big_title(MAX_DOCUMENT_UPLOAD_BYTES), TOO_BIG_BODY))
 }
 
 pub fn pdf_name(name: &str) -> String {
@@ -147,7 +177,19 @@ mod tests {
         let no_ext = "a".repeat(250);
         assert_eq!(upload_name(&no_ext).len(), 200);
     }
+    use crate::shared::api::errors::{ApiFailure, ErrorKind};
+    use serde_json::json;
     use UploadPurpose::{Chat, Material};
+
+    fn failure(status: u16, code: &str, details: Option<Json>) -> ApiFailure {
+        ApiFailure {
+            kind: ErrorKind::Unknown,
+            status,
+            code: code.into(),
+            message: String::new(),
+            details: details.and_then(|d| d.as_object().cloned()),
+        }
+    }
 
     fn picked(name: &str, size: f64, mime_type: &str) -> Picked {
         Picked {
@@ -168,10 +210,10 @@ mod tests {
         assert_eq!(refusal_of(&named("notes.md"), Chat), None);
         assert_eq!(refusal_of(&named("notes.md"), Material).unwrap().body, "PDF, Word 파일만 올릴 수 있어요.");
         assert_eq!(refusal_of(&named("photo.png"), Chat).unwrap().title, "올릴 수 없는 파일이에요");
-        assert_eq!(refusal_of(&picked("a.pdf", MAX_UPLOAD_BYTES, ""), Chat), None);
+        assert_eq!(refusal_of(&picked("a.pdf", MAX_DOCUMENT_UPLOAD_BYTES, ""), Chat), None);
         assert_eq!(
-            refusal_of(&picked("a.pdf", MAX_UPLOAD_BYTES + 1.0, ""), Chat).unwrap().title,
-            "16MB까지 올릴 수 있어요"
+            refusal_of(&picked("a.pdf", MAX_DOCUMENT_UPLOAD_BYTES + 1.0, ""), Chat).unwrap().title,
+            "20MB까지 올릴 수 있어요"
         );
     }
 
@@ -217,15 +259,27 @@ mod tests {
 
     #[test]
     fn a_refused_upload_says_which_too_large_a_type_push_be_refuses_or_anything_else() {
-        assert_eq!(upload_failure_of(413, Material, None).title, "16MB까지 올릴 수 있어요");
+        assert_eq!(upload_failure_of(&failure(413, "X", None), Material).title, "20MB까지 올릴 수 있어요");
         assert_eq!(
-            upload_failure_of(413, Chat, Some("UPLOAD_QUOTA")),
+            upload_failure_of(&failure(413, "X", Some(json!({"reason": "UPLOAD_QUOTA"}))), Chat),
             notice("파일을 더 올릴 수 없어요", "올릴 수 있는 파일 수나 용량을 다 썼어요.")
         );
         assert_eq!(
-            upload_failure_of(400, Material, None),
+            upload_failure_of(&failure(400, "X", None), Material),
             notice("올릴 수 없는 파일이에요", "PDF, Word 파일만 올릴 수 있어요.")
         );
-        assert_eq!(upload_failure_of(500, Chat, None).body, "네트워크를 확인하고 다시 올려 주세요.");
+        assert_eq!(upload_failure_of(&failure(500, "X", None), Chat).body, "네트워크를 확인하고 다시 올려 주세요.");
+    }
+
+    #[test]
+    fn a_storage_quota_413_names_the_used_and_limit_sizes() {
+        let f = failure(413, "STORAGE_QUOTA_EXCEEDED", Some(json!({"limitBytes": 1073741824, "usedBytes": 1073741824})));
+        assert_eq!(
+            upload_failure_of(&f, Material),
+            notice("저장 공간이 가득 찼어요", "1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.")
+        );
+        assert_eq!(storage_size_text(200.0 * MB), "200.0MB");
+        assert_eq!(storage_size_text(5.0 * GB), "5.0GB");
+        assert_eq!(storage_quota_text(Some(&json!({}))), None);
     }
 }

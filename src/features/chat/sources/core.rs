@@ -5,6 +5,7 @@ use super::owned::{owned, ChatFlow};
 use super::session::{refs_of, Outgoing, Pick};
 use super::thread::{Clear, Grant, PageBack, Paged, Stop, Thread};
 use crate::app::App;
+use crate::features::chat::ChatAction;
 use crate::features::materials::MAX_ATTACHMENTS;
 use crate::shapes::{self, ContractValue};
 
@@ -77,6 +78,28 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 app.chat().sessions.of(bot).send(body, at);
             })
         }
+        "chatResend" => now_flow(bot, move |app, bot, at| {
+            let s = app.chat().sessions.of(bot);
+            if s.pending.is_some()
+                || s.retry_key.is_some()
+                || !s.held.is_empty()
+                || s.consent.is_some()
+                || matches!(s.state.run, crate::features::chat::Run::Running { .. })
+            {
+                return;
+            }
+            if let Some(failed) = s.failed_send.take() {
+                s.retry_key = Some(failed.key);
+                s.pending_local = failed.id;
+                s.dispatch(&ChatAction::Follow {
+                    turn: None,
+                    after: None,
+                    at,
+                    send: true,
+                });
+                s.pending = Some(failed.body);
+            }
+        }),
         "chatAnswer" => {
             let pick = Pick {
                 surface_id: text(args, 1),
@@ -84,6 +107,14 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 option_ids: args.get(3).and_then(Vec::<String>::from_value).unwrap_or_default(),
             };
             now_flow(bot, move |app, bot, at| app.chat().sessions.of(bot).answer(pick, at))
+        }
+        "chatEvidenceAnswer" => {
+            let pick = Pick {
+                surface_id: text(args, 1),
+                option_id: text(args, 2),
+                option_ids: args.get(3).and_then(Vec::<String>::from_value).unwrap_or_default(),
+            };
+            now_flow(bot, move |app, bot, at| app.chat().sessions.of(bot).answer_evidence(pick, at))
         }
         "chatCardEdit" => {
             let edits: Vec<_> = args
@@ -97,6 +128,16 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             now_flow(bot, move |app, bot, _| app.chat().sessions.of(bot).edit(&surface, edits))
         }
         "chatFlush" => now_flow(bot, |app, bot, at| app.chat().sessions.of(bot).flush(at)),
+        "chatQuickStartSend" => {
+            let key = text(args, 1);
+            let go_seq = number(args, 2) as u64;
+            let ready_key = format!("{bot}/{key}/{go_seq}");
+            now_flow(bot, move |app, bot, at| {
+                if let Some(body) = app.chat().quick_ready.remove(&ready_key) {
+                    app.chat().sessions.of(bot).send(body, at);
+                }
+            })
+        }
         "chatStop" => flow(Stop::new(&bot)),
         "chatClear" => flow(Clear::new(&bot)),
         "chatGrant" => flow(Grant::new(&bot)),

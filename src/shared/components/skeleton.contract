@@ -1,0 +1,20 @@
+component Skeleton
+  props
+    width: string
+    height: number
+    radius: number
+  view
+    column width=width height=height border-radius=radius background-color="push.fill2" aria-hidden=true
+
+component SkeletonRows
+  props
+    count: number
+    testId: string
+  view
+    column gap=12 padding="12px 20px" role="progressbar" aria-label="불러오는 중" testId=testId
+      for i in range(count) key=i
+        row gap=12 align-items="center"
+          Skeleton(width="44px", height=44, radius=22)
+          column flex=1 gap=8
+            Skeleton(width="70%", height=14, radius=6)
+            Skeleton(width="45%", height=12, radius=6)

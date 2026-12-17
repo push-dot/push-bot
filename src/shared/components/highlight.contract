@@ -1,0 +1,17 @@
+component Highlight
+  props
+    text: string
+    q: string
+    weight: number
+    testId: string
+  derive at = q == "" ? -1 : text.toLowerCase().indexOf(q.toLowerCase())
+  view
+    if at < 0
+      text text font-weight=weight testId=testId
+    else
+      row flex-wrap="wrap" gap=0 testId=testId
+        if at > 0
+          text text.slice(0, at) font-weight=weight
+        text text.slice(at, at + q.length) font-weight=(weight >= 600 ? 800 : 700) color="push.t1"
+        if at + q.length < text.length
+          text text.slice(at + q.length) font-weight=weight

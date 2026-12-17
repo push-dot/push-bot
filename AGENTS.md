@@ -15,6 +15,10 @@ section. Run `bun exact.mjs verify` when the features work, and `verify ios|andr
 phone app. When an iPhone app is ready to try, run `bun exact.mjs share` and send its link;
 repeat for each change the person should see. `bun exact.mjs help` lists the verbs, including
 app.json's `"commands"`.
+To look at your changes in the native app, keep `bun exact.mjs dev --ios` (or `--android`, `--mac`)
+running: a saved Contract or TypeScript change reloads the running app in place, in seconds, keeping
+its state where it can. Its first run takes a few minutes. Rebuild with that platform's `--run` only
+when native code changed.
 `bun exact.mjs update` refreshes files. Native verbs (`ios`, `mac`, `linux`, `android`, `windows`)
 name their platform in app.json on first use and build in a generated workspace;
 `update --without <platform>` stops shipping it.
@@ -29,3 +33,7 @@ command confused you, record it: `bun exact.mjs feedback note "<what happened>"`
 exact2's commit and the last exit code, never output or code. `bun exact.mjs feedback status` says
 whether notes are sent and whether to keep a diary; under `never`, skip all of this.
 <!-- exact:end -->
+
+## 현재 상태 문서
+
+화면이나 기능이 바뀌면 같은 PR에서 `docs/current-state.md`의 기준 develop SHA·날짜와 화면 상태를 갱신해요. `bun run check`가 기준 줄 형식을 검사해요.

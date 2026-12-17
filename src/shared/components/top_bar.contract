@@ -1,0 +1,18 @@
+component TopBar
+  props
+    title: string
+    testId: string
+  slot
+  view
+    column background-color="push.headerGlass" padding-top="var(--exact-safe-area-inset-top)" testId=testId
+      row min-height=56 padding="0 16px" align-items="center" gap=8
+        text title role="heading" aria-level=1 font-size="1.0625rem" line-height="1.5rem" font-weight=700 letter-spacing=-0.34 flex=1 text-align="center" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+        children
+
+component HeaderPill
+  props
+    testId: string
+  slot
+  view
+    row backgroundMaterial="glass" border-radius=22 min-height=44 padding="0 4px" align-items="center" gap=2 testId=testId
+      children

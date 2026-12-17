@@ -1,0 +1,62 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/career-evidence" method GET with 200 {"data": [{"id": "e1", "revision": 1, "kind": "PROJECT", "title": "Push Bot 프로젝트", "sourceText": "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts", "sourceUrl": "https://github.com/ada/app/pull/7", "skills": ["Rust"], "verificationStatus": "PENDING", "provenance": {"codeSessionId": "cs1", "prUrl": "https://github.com/ada/app/pull/7"}, "supersedesId": null, "archived": false, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"}, {"id": "e2", "revision": 1, "kind": "PROJECT", "title": "검색 API 개선", "sourceText": "다른 요약", "sourceUrl": null, "skills": [], "verificationStatus": "USER_PROVIDED", "provenance": {}, "supersedesId": null, "archived": false, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"}]}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/career-evidence/e1" method GET with 200 {"data": {"id": "e1", "revision": 1, "kind": "PROJECT", "title": "Push Bot 프로젝트", "sourceText": "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts", "sourceUrl": "https://github.com/ada/app/pull/7", "skills": ["Rust"], "verificationStatus": "PENDING", "provenance": {"codeSessionId": "cs1", "prUrl": "https://github.com/ada/app/pull/7"}, "supersedesId": null, "archived": false, "createdAt": "2026-12-01T00:00:00Z", "updatedAt": "2026-12-01T00:00:00Z"}}
+
+test "the career tab shows a pending evidence with 확인 필요"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "tab-career"
+  clock data
+  clock settle
+  expect tree has "evidence-row-e1"
+  expect text "evidence-status-e1" == "확인 필요"
+  expect text "evidence-summary-e1" == "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소 ada/app\nPR #7\n바뀐 파일 2개"
+  expect tree has "evidence-row-e2"
+  expect tree missing "evidence-status-e2"
+
+test "the evidence edit sheet shows the summary on separate lines and docks 저장하기" on web
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "tab-career"
+  clock data
+  clock settle
+  tap "evidence-row-e1"
+  clock data
+  clock settle
+  expect text "evidence-edit-summary-input" == "Code 세션에서 로그인 흐름을 고쳤어요.\n저장소 ada/app\nPR #7\n바뀐 파일 2개"
+  expect layout "evidence-edit-save" bottom <= layout "evidence-edit-sheet" bottom
+  expect layout "evidence-edit-save" bottom >= layout "evidence-edit-sheet" bottom - 24
+
+test "editing only the title keeps the stored summary" on web
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/career-evidence" method POST with 200 {"data": {"id": "e2"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/career-evidence/e1/archive" method POST with 200 {"data": {}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "tab-career"
+  clock data
+  clock settle
+  tap "evidence-row-e1"
+  clock data
+  clock settle
+  type "evidence-edit-title-input" "새 제목"
+  expect text "evidence-edit-title-input" == "새 제목"
+  tap "evidence-edit-save"
+  clock data
+  clock settle
+  expect sent saveCareerEvidence.3 == "새 제목"
+  expect sent saveCareerEvidence.4 == "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts"

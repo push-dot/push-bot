@@ -1,4 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 test "a signed-out person sees the login gate and no tabs"
   expect tree has "title-signed-out"
   expect tree missing "bots-list"
@@ -10,24 +12,69 @@ test "a person on the waiting list sees the waiting screen"
 
 test "an admitted person moves between the four tabs"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
   expect state nav.tab == "bots"
+  expect tree has "tab-bots-icon"
+  expect tree has "tab-code-icon"
+  expect tree has "tab-materials-icon"
+  expect tree has "tab-my-icon"
+  expect text "tab-bots-label" == "채팅"
+  expect text "tab-code-label" == "Code"
+  expect text "tab-materials-label" == "보관함"
+  expect text "tab-my-label" == "마이"
+  expect tree missing "tab-applications-icon"
+  expect tree missing "tab-projects-icon"
+  tap "tab-code"
+  expect state nav.tab == "code"
+  clock data
+  expect tree has "code-empty"
+  expect layout "title-code" x <= 60
+  expect tree has "title-code-heading"
   tap "tab-materials"
   expect state nav.tab == "materials"
-  tap "tab-applications"
-  expect state nav.tab == "applications"
-  tap "tab-me"
-  expect state nav.tab == "me"
+  expect text "title-materials" == "보관함"
+  expect layout "title-materials" x <= 60
+  expect tree has "title-materials-heading"
+  tap "tab-my"
+  expect state nav.tab == "my"
+  expect layout "title-my" x <= 60
+  expect tree has "title-my-heading"
   tap "tab-bots"
   expect state nav.tab == "bots"
 
+test "the tab bar shows on tab roots and leaves a pushed screen"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  expect layout "tabs" width >= 1
+  tap "tab-materials"
+  expect layout "tabs" width >= 1
+  type "root" "pushbot://bots/b1"
+  clock settle
+  expect tree has "chat"
+  expect layout "tabs" width == 0
+  back
+  clock settle
+  expect layout "tabs" width >= 1
+
+test "each tab keeps one icon as its selection changes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  expect tree has "tab-bots-icon"
+  expect tree has "tab-code-icon"
+  expect tree has "tab-materials-icon"
+  expect tree has "tab-my-icon"
+  tap "tab-materials"
+  expect tree has "tab-materials-icon"
+  expect tree has "tab-bots-icon"
+  expect tree has "tab-code-icon"
+  expect tree has "tab-my-icon"
+
 test "a session that ends unmounts the tabs and resets navigation"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-me"
-  expect state nav.tab == "me"
+  tap "tab-my"
+  expect state nav.tab == "my"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
   clock +1
   expect tree has "title-signed-out"
-  expect tree missing "title-me"
+  expect tree missing "title-my"
   expect state nav.tab == "bots"
 
 test "the session watch re-reads access while signed in"
@@ -43,7 +90,7 @@ test "a pushbot://bots link at launch opens that chat in the Bot tab"
 
 test "a pushbot://bots link while the app runs opens that chat, from any tab"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-me"
+  tap "tab-my"
   type "root" "pushbot://bots/b1"
   clock settle
   expect state nav.tab == "bots"
@@ -51,7 +98,7 @@ test "a pushbot://bots link while the app runs opens that chat, from any tab"
 
 test "a pushbot://invite link while the app runs is kept and lands on Bot home"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  tap "tab-me"
+  tap "tab-my"
   type "root" "pushbot://invite/abcd1234"
   clock settle
   expect state nav.tab == "bots"
@@ -69,3 +116,82 @@ test "a link to a screen the app does not have lands on Bot home"
   at "/nope"
   expect state nav.tab == "bots"
   expect tree has "bots-list"
+
+test "an unknown route shows the Korean not-found state and its home button returns to Bot home"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/nope"
+  clock settle
+  expect tree has "notfound-screen"
+  expect tree has "notfound-title"
+  expect tree has "notfound-body"
+  expect tree has "notfound-home"
+  expect text "notfound-title" == "페이지를 찾을 수 없어요"
+  expect text "notfound-body" == "주소가 바뀌었거나 없는 페이지예요."
+  tap "notfound-home"
+  clock settle
+  expect tree missing "notfound-screen"
+  expect tree has "bots-list"
+
+test "opening the Code tab URL lands on Code while access is loading"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  at "/code"
+  clock +1
+  expect state nav.tab == "code"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  tap "tab-code"
+  clock settle
+  expect state nav.tab == "code"
+  expect tree has "title-code-heading"
+  expect tree has "new-code-session"
+
+test "an admitted person can open /code directly"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code"
+  clock settle
+  expect state nav.tab == "code"
+  expect tree has "title-code-heading"
+  expect tree has "new-code-session"
+
+test "a Code session URL is kept while access is loading"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/cs-boot" method GET with 200 {"data": {"id": "cs-boot", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  at "/code/cs-boot"
+  clock +1
+  expect state nav.tab == "code"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock settle
+  expect tree has "code-session-cs-boot"
+
+test "the home bots list is not refreshed before its first answer arrives"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/"
+  clock +1
+  expect tree missing "bots-error"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots" method GET with 200 {"data": []}
+  clock data
+  expect tree has "bots-list"
+  tap "tab-my"
+  expect state nav.tab == "my"
+  tap "tab-bots"
+  expect state nav.tab == "bots"
+
+test "at the largest text size every tab icon stays inside its tab"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  expect tree has "tab-bots-icon"
+  expect text "tab-bots-label" == "채팅"
+  expect text "tab-code-label" == "Code"
+  expect text "tab-materials-label" == "보관함"
+  expect text "tab-my-label" == "마이"
+  expect layout "tabs" left >= layout "root" left
+  expect layout "tabs" right <= layout "root" right
+  expect layout "tabs" bottom <= layout "root" bottom
+  expect layout "tab-bots" left >= layout "tabs" left
+  expect layout "tab-bots" right <= layout "tabs" right
+  expect layout "tab-code" left >= layout "tabs" left
+  expect layout "tab-code" right <= layout "tabs" right
+  expect layout "tab-materials" left >= layout "tabs" left
+  expect layout "tab-materials" right <= layout "tabs" right
+  expect layout "tab-my" left >= layout "tabs" left
+  expect layout "tab-my" right <= layout "tabs" right
+  expect layout "tab-bots" bottom <= layout "tabs" bottom

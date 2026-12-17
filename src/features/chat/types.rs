@@ -67,6 +67,175 @@ pub struct ToolFrame {
     pub result: Option<Map<String, Json>>,
 }
 
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct VaultCard {
+    pub id: String,
+    pub request_id: String,
+    pub flow: String,
+    pub kind: String,
+    pub label: String,
+    pub site_name: String,
+    pub site_domain: String,
+    pub mode: String,
+    pub identity: bool,
+    pub status: String,
+    pub secret_ref: String,
+}
+
+pub fn vault_id(request_id: &str) -> String {
+    format!("vault-{request_id}")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolFieldKind {
+    Text,
+    Select,
+    File,
+    Secret,
+}
+
+impl ToolFieldKind {
+    pub fn of(value: &str) -> Option<ToolFieldKind> {
+        match value {
+            "text" => Some(ToolFieldKind::Text),
+            "select" => Some(ToolFieldKind::Select),
+            "file" => Some(ToolFieldKind::File),
+            "secret" => Some(ToolFieldKind::Secret),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionField {
+    pub label: String,
+    pub value: String,
+    pub kind: ToolFieldKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionArgs {
+    pub i: i64,
+    pub label: String,
+    pub url: String,
+    pub fields: Vec<ToolActionField>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionOption {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionRow {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionCard {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub tool: String,
+    pub args: ToolActionArgs,
+    pub options: Vec<ToolActionOption>,
+    pub rows: Option<Vec<ToolActionRow>>,
+    pub foot: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EvidenceDraftCard {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub evidence_id: String,
+    pub options: Vec<ToolActionOption>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvidenceAnswer {
+    Added,
+    Skipped,
+    Edited,
+    Resolved,
+}
+
+impl EvidenceAnswer {
+    pub fn of_option(value: &str) -> Option<EvidenceAnswer> {
+        match value {
+            "add" => Some(EvidenceAnswer::Added),
+            "skip" => Some(EvidenceAnswer::Skipped),
+            "edit" => Some(EvidenceAnswer::Edited),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EvidenceAnswer::Added => "added",
+            EvidenceAnswer::Skipped => "skipped",
+            EvidenceAnswer::Edited => "edited",
+            EvidenceAnswer::Resolved => "resolved",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolAnswer {
+    Approved,
+    Rejected,
+    Resolved,
+}
+
+impl ToolAnswer {
+    pub fn of_option(value: &str) -> Option<ToolAnswer> {
+        match value {
+            "approve" => Some(ToolAnswer::Approved),
+            "reject" => Some(ToolAnswer::Rejected),
+            _ => None,
+        }
+    }
+
+    pub fn of_status(value: &str) -> Option<ToolAnswer> {
+        match value {
+            "APPROVED" => Some(ToolAnswer::Approved),
+            "REJECTED" => Some(ToolAnswer::Rejected),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ToolAnswer::Approved => "approved",
+            ToolAnswer::Rejected => "rejected",
+            ToolAnswer::Resolved => "resolved",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionRowView {
+    pub label: String,
+    pub value: String,
+    pub field_index: i64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolActionView {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub rows: Vec<ToolActionRowView>,
+    pub has_rows: bool,
+    pub field_count: i64,
+    pub foot: String,
+    pub options: Vec<ToolActionOption>,
+    pub answered: String,
+    pub answerable: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
     Token {
@@ -78,6 +247,8 @@ pub enum Frame {
         since: String,
     },
     Tool(ToolFrame),
+    ToolAction(ToolActionCard),
+    EvidenceDraft(EvidenceDraftCard),
     A2ui {
         kind: String,
         surface_id: String,
@@ -94,8 +265,26 @@ pub enum Frame {
         document_id: Option<String>,
         download_url: String,
     },
+    CodeSession {
+        session_id: String,
+        title: String,
+        status: String,
+        repo_owner: String,
+        repo_name: String,
+        repo_ref: String,
+        created_at: String,
+    },
     Notice {
         text: String,
+    },
+    UserMessage {
+        id: String,
+        text: String,
+        masked: bool,
+    },
+    Vault(VaultCard),
+    SecretInChat {
+        message_id: String,
     },
     Cancelled {
         resumable: bool,
@@ -116,10 +305,16 @@ impl Frame {
             Frame::Token { .. } => "token",
             Frame::Status { .. } => "status",
             Frame::Tool(_) => "tool",
+            Frame::ToolAction(_) => "approval",
+            Frame::EvidenceDraft(_) => "choice",
             Frame::A2ui { .. } => "a2ui",
             Frame::Think { .. } => "think",
             Frame::File { .. } => "file",
+            Frame::CodeSession { .. } => "codeSession",
             Frame::Notice { .. } => "notice",
+            Frame::UserMessage { .. } => "user_message",
+            Frame::Vault(_) => "vault",
+            Frame::SecretInChat { .. } => "secretInChat",
             Frame::Cancelled { .. } => "cancelled",
             Frame::Done { .. } => "done",
             Frame::Error { .. } => "error",
@@ -155,6 +350,14 @@ pub enum ChatItem {
         undo: Option<String>,
     },
     Tool(ToolItem),
+    ToolAction {
+        card: ToolActionCard,
+        answer: Option<ToolAnswer>,
+    },
+    EvidenceDraft {
+        card: EvidenceDraftCard,
+        answer: Option<EvidenceAnswer>,
+    },
     Surface {
         id: String,
         kind: String,
@@ -169,10 +372,21 @@ pub enum ChatItem {
         name: String,
         url: String,
     },
+    CodeSession {
+        id: String,
+        session_id: String,
+        title: String,
+        status: String,
+        repo_owner: String,
+        repo_name: String,
+        repo_ref: String,
+        created_at: String,
+    },
     Notice {
         id: String,
         notice: RunNotice,
     },
+    Vault(VaultCard),
     Worked {
         id: String,
         seconds: f64,
@@ -204,10 +418,14 @@ impl ChatItem {
             | ChatItem::Surface { id, .. }
             | ChatItem::Think { id, .. }
             | ChatItem::File { id, .. }
+            | ChatItem::CodeSession { id, .. }
             | ChatItem::Notice { id, .. }
             | ChatItem::Worked { id, .. }
             | ChatItem::Error { id, .. } => id,
             ChatItem::Tool(tool) => &tool.id,
+            ChatItem::Vault(card) => &card.id,
+            ChatItem::ToolAction { card, .. } => &card.id,
+            ChatItem::EvidenceDraft { card, .. } => &card.id,
         }
     }
 
@@ -216,10 +434,14 @@ impl ChatItem {
             ChatItem::User { .. } => "user",
             ChatItem::AgentText { .. } => "agentText",
             ChatItem::Tool(_) => "tool",
+            ChatItem::ToolAction { .. } => "toolAction",
+            ChatItem::EvidenceDraft { .. } => "evidenceDraft",
             ChatItem::Surface { .. } => "surface",
             ChatItem::Think { .. } => "think",
             ChatItem::File { .. } => "file",
+            ChatItem::CodeSession { .. } => "codeSession",
             ChatItem::Notice { .. } => "notice",
+            ChatItem::Vault(_) => "vault",
             ChatItem::Worked { .. } => "worked",
             ChatItem::Error { .. } => "error",
         }
@@ -311,6 +533,12 @@ pub enum ChatAction {
         send: bool,
     },
     Frame(StreamEvent),
+    UserMessage {
+        local: String,
+        id: String,
+        text: String,
+        masked: bool,
+    },
     Closed(CloseReason),
     Stopped {
         resumable: bool,
@@ -323,6 +551,20 @@ pub enum ChatAction {
         at: f64,
     },
     AnswerDone,
+    Vault(Vec<VaultCard>),
+    VaultExpire(Vec<String>),
+    VaultStatus {
+        request_id: String,
+        status: String,
+    },
+    AnswerStatus {
+        id: String,
+        status: String,
+    },
+    EvidenceAnswered {
+        id: String,
+        option: String,
+    },
     Reopen {
         surface_id: String,
         error: ServerError,

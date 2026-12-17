@@ -1,7 +1,7 @@
 use super::links::{host_of, link_label, LinkLabel};
 use crate::features::materials::constants::{
     ALWAYS_OPEN, DELETE_BODY, EMPLOYMENT_LABEL, FACT_ADDED, FACT_ADDRESS, FACT_BOOKMARK, FACT_CAREER, FACT_DEADLINE, FACT_EDITED, FACT_KIND, FACT_LOCATION,
-    FACT_MADE_AT, FACT_USED_IN, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
+    FACT_MADE_AT, FACT_POSTING, FACT_USED_IN, JOINER, MADE_BY_BOT, MADE_BY_HAND, NEWCOMER, POSTING_FOR, PUSH_PROFILE, SEARCH_EMPTY_BODY, SOON_DAYS,
 };
 use crate::shared::api::contract::{
     BotKind, BotRef, LinkKind, Material, MaterialDetail, MaterialKind, MaterialSection, MaterialsPage, MaterialsSectionPage, Origin,
@@ -27,6 +27,7 @@ pub enum AddAction {
 pub enum RowType {
     Section,
     Material,
+    Copy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +82,7 @@ pub struct MaterialDetailView {
     pub open_url: String,
     pub open_app_url: String,
     pub facts: Vec<Fact>,
+    pub is_copy: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -109,26 +111,10 @@ pub fn add_label(action: AddAction) -> &'static str {
 
 fn empty_of(tab: MaterialTab) -> (&'static str, &'static str, AddAction) {
     match tab {
-        MaterialTab::All => (
-            "아직 자료가 없어요",
-            "서류를 올리거나 공고를 북마크하고, 링크를 추가하면\n여기 모여요. Bot이 만든 서류도 자동으로 들어와요.",
-            AddAction::Upload,
-        ),
-        MaterialTab::Section(MaterialSection::Doc) => (
-            "아직 서류가 없어요",
-            "이력서나 경력기술서를 올리면 모든 Bot이\n함께 써요. Bot이 고친 서류도 여기에 저장돼요.",
-            AddAction::Upload,
-        ),
-        MaterialTab::Section(MaterialSection::Bookmark) => (
-            "북마크한 공고가 없어요",
-            "채용공고에서 북마크하면 여기 모여요.\nBot한테 공고를 바로 보낼 수 있어요.",
-            AddAction::Browse,
-        ),
-        MaterialTab::Section(MaterialSection::Link) => (
-            "저장한 링크가 없어요",
-            "GitHub, 블로그, 포트폴리오 주소를 저장해\n두면 Bot이 서류를 고칠 때 참고해요.",
-            AddAction::Link,
-        ),
+        MaterialTab::All => ("아직 자료가 없어요", "서류, 링크, 북마크가 여기 모여요.", AddAction::Upload),
+        MaterialTab::Section(MaterialSection::Doc) => ("아직 서류가 없어요", "올린 서류는 모든 Bot이 함께 써요.", AddAction::Upload),
+        MaterialTab::Section(MaterialSection::Bookmark) => ("북마크한 공고가 없어요", "공고를 북마크하면 여기 모여요.", AddAction::Browse),
+        MaterialTab::Section(MaterialSection::Link) => ("저장한 링크가 없어요", "링크는 Bot이 서류를 고칠 때 참고해요.", AddAction::Link),
     }
 }
 
@@ -171,7 +157,7 @@ fn link_text(label: LinkLabel) -> &'static str {
     }
 }
 
-fn file_size(bytes: f64) -> String {
+pub fn file_size(bytes: f64) -> String {
     if bytes >= 1_000_000.0 {
         format!("{}MB", to_fixed(bytes / 1_000_000.0, 1))
     } else {
@@ -230,7 +216,14 @@ fn sub_of(m: &Material, now: &Local) -> String {
             created_by,
             ..
         } => format!("{}{JOINER}{}", day_text(updated_at, now), made_by_label(*origin, created_by)),
-        Material::Document { updated_at, .. } => format!("{PUSH_PROFILE}{JOINER}{}", day_text(updated_at, now)),
+        Material::Document { updated_at, posting_title, .. } => {
+            let base = format!("{PUSH_PROFILE}{JOINER}{}", day_text(updated_at, now));
+            match posting_title.as_deref().filter(|t| !t.is_empty()) {
+                Some(posting) if is_copy(m) => format!("{posting} {POSTING_FOR}"),
+                Some(posting) => format!("{base}{JOINER}{posting} {POSTING_FOR}"),
+                None => base,
+            }
+        }
         Material::Posting { deadline, bookmarked_at, .. } => {
             let deadline = deadline.as_deref().and_then(|d| now.zone.day_of(d));
             let bookmarked = day_text(bookmarked_at, now);
@@ -270,6 +263,56 @@ pub fn merge_pages(pages: &[MaterialsPage]) -> Option<MaterialsPage> {
     })
 }
 
+fn base_document_id(m: &Material) -> Option<&str> {
+    match m {
+        Material::Document {
+            base_document_id: Some(id), ..
+        } if !id.is_empty() => Some(id),
+        _ => None,
+    }
+}
+
+fn is_copy(m: &Material) -> bool {
+    base_document_id(m).is_some()
+}
+
+fn is_base_document(m: &Material) -> bool {
+    matches!(m, Material::Document { .. }) && !is_copy(m)
+}
+
+fn grouped(items: &[Material]) -> Vec<(&Material, RowType)> {
+    let bases: Vec<&str> = items.iter().filter(|m| is_base_document(m)).map(Material::id).collect();
+    let mut rows = Vec::new();
+    for m in items {
+        if let Some(base) = base_document_id(m) {
+            if bases.contains(&base) {
+                continue;
+            }
+        }
+        rows.push((m, RowType::Material));
+        if is_base_document(m) {
+            rows.extend(items.iter().filter(|c| base_document_id(c) == Some(m.id())).map(|c| (c, RowType::Copy)));
+        }
+    }
+    rows
+}
+
+fn material_row(m: &Material, row_type: RowType, now: &Local) -> MaterialRow {
+    let copy = delete_copy(m.kind(), &detail_title(m));
+    MaterialRow {
+        key: format!("{}:{}", kind_key(m.kind()), m.id()),
+        row_type,
+        section: section_of(m.kind()),
+        count: 0.0,
+        kind: m.kind(),
+        id: m.id().into(),
+        title: material_title(m),
+        sub: sub_of(m, now),
+        ask_title: copy.title,
+        done: copy.done,
+    }
+}
+
 pub fn materials_view(page: &MaterialsPage, tab: MaterialTab, q: &str, now: &Local) -> MaterialsView {
     let base = MaterialsView {
         state: ListState::List,
@@ -301,21 +344,7 @@ pub fn materials_view(page: &MaterialsPage, tab: MaterialTab, q: &str, now: &Loc
                 ask_title: String::new(),
                 done: String::new(),
             };
-            let items = s.items.iter().map(|m| {
-                let copy = delete_copy(m.kind(), &detail_title(m));
-                MaterialRow {
-                    key: format!("{}:{}", kind_key(m.kind()), m.id()),
-                    row_type: RowType::Material,
-                    section: section_of(m.kind()),
-                    count: 0.0,
-                    kind: m.kind(),
-                    id: m.id().into(),
-                    title: material_title(m),
-                    sub: sub_of(m, now),
-                    ask_title: copy.title,
-                    done: copy.done,
-                }
-            });
+            let items = grouped(&s.items).into_iter().map(|(m, row_type)| material_row(m, row_type, now));
             std::iter::once(head).chain(items).collect::<Vec<_>>()
         })
         .collect();
@@ -408,6 +437,7 @@ fn joined(parts: &[Option<String>]) -> String {
 
 pub fn detail_facts(d: &MaterialDetail, now: &Local) -> Vec<Fact> {
     let used = || Some(used_by_text(&d.used_by));
+    let copy = is_copy(&d.material);
     match &d.material {
         Material::File {
             page_count,
@@ -426,13 +456,18 @@ pub fn detail_facts(d: &MaterialDetail, now: &Local) -> Vec<Fact> {
             origin,
             created_by,
             updated_at,
+            posting_title,
             ..
-        } => facts_of(vec![
-            (FACT_KIND, Some(PUSH_PROFILE.into())),
-            (FACT_MADE_AT, made_by_fact(*origin, created_by)),
-            (FACT_EDITED, edited(updated_at, now)),
-            (FACT_USED_IN, used()),
-        ]),
+        } => {
+            let posting = if copy { posting_title.clone().unwrap_or_default() } else { String::new() };
+            facts_of(vec![
+                (FACT_KIND, Some(PUSH_PROFILE.into())),
+                (FACT_POSTING, Some(posting)),
+                (FACT_MADE_AT, made_by_fact(*origin, created_by)),
+                (FACT_EDITED, edited(updated_at, now)),
+                (FACT_USED_IN, used()),
+            ])
+        }
         Material::Posting {
             deadline,
             closed,
@@ -487,6 +522,7 @@ pub fn detail_view(d: Option<&MaterialDetail>, kind: MaterialKind, id: &str, now
             open_url: String::new(),
             open_app_url: String::new(),
             facts: vec![],
+            is_copy: false,
         };
     };
     let m = &d.material;
@@ -504,6 +540,7 @@ pub fn detail_view(d: Option<&MaterialDetail>, kind: MaterialKind, id: &str, now
         open_url: if outside { open_url.into() } else { String::new() },
         open_app_url: if outside { open_app_url.into() } else { String::new() },
         facts: detail_facts(d, now),
+        is_copy: is_copy(m),
     }
 }
 

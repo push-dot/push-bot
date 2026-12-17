@@ -9,7 +9,8 @@ use crate::features::auth::{access_token, Ask, Landed};
 use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::expo;
-use crate::shared::infra::http::{Exchange, Method, Options, Step};
+use crate::shared::infra::http::{checked, Exchange, Method, Options, Step};
+use crate::shared::infra::mock;
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
@@ -24,6 +25,10 @@ pub enum Want {
 }
 
 type Fetched = Result<Response, ApiFailure>;
+
+fn mock_reply(method: Method, path: &str, options: &Options, now: f64) -> Fetched {
+    checked(mock::response(method.as_str(), path, &options.query, options.body.as_ref(), now))
+}
 
 enum Slot {
     Out(Exchange),
@@ -151,6 +156,9 @@ impl Task {
     fn need(&mut self, app: &mut App, store: &mut Store, now: f64, need: Need) -> Want {
         match need {
             Need::Api(method, path, options) => {
+                if mock::enabled() {
+                    return self.resume(app, store, now, Got::Api(mock_reply(method, &path, &options, now)));
+                }
                 let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
                 let request = exchange.send(&app.auth.base, access_token(store).as_deref());
                 self.wait = Wait::Call(exchange);
@@ -162,6 +170,13 @@ impl Task {
                     results: vec![],
                 });
                 self.next_in_serial(app, store, now)
+            }
+            Need::All(calls) if mock::enabled() => {
+                let results: Vec<Result<Response, ApiFailure>> = calls
+                    .into_iter()
+                    .map(|(method, path, options)| mock_reply(method, &path, &options, now))
+                    .collect();
+                self.resume(app, store, now, Got::All(results))
             }
             Need::All(calls) => {
                 let token = access_token(store);
@@ -191,13 +206,20 @@ impl Task {
                 Want::Send(request)
             }
             Need::Stream(request) => {
-                self.wait = Wait::Stream;
                 self.streams += 1;
+                if mock::enabled() {
+                    for message in mock::frames(&request, now) {
+                        self.resume(app, store, now, Got::Message(message));
+                    }
+                    return self.resume(app, store, now, Got::Ended(mock::stream_end()));
+                }
+                self.wait = Wait::Stream;
                 Want::Stream(Request {
                     fetch: Some(self.stream_fetch()),
                     ..request
                 })
             }
+            Need::Token(_) if mock::enabled() => self.resume(app, store, now, Got::Access(access_token(store))),
             Need::Token(renew) => match app.auth.refresher.fresh(store, &app.auth.sessions, &app.auth.base, now, renew, self.id) {
                 Ask::Now(_) => self.resume(app, store, now, Got::Access(access_token(store))),
                 Ask::Start(flight, request) => {
@@ -209,6 +231,7 @@ impl Task {
                     Want::Hold
                 }
             },
+            Need::ExpoToken(_) if mock::enabled() => self.resume(app, store, now, Got::Token(Ok("ExponentPushToken[mock]".into()))),
             Need::ExpoToken(subscription) => match expo::request(&subscription, &app.expo) {
                 Ok(request) => {
                     self.wait = Wait::Expo;
@@ -427,5 +450,22 @@ impl Task {
             Wait::Hold(_, until) => Some(*until),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mock_replies_are_checked_like_network_responses() {
+        let query = [("query".to_string(), "__github_not_connected".to_string())];
+        let options = Options {
+            query: query.to_vec(),
+            ..Options::default()
+        };
+        let failure = mock_reply(Method::Get, "code/sessions/s1/files", &options, 0.0).unwrap_err();
+        assert_eq!((failure.code.as_str(), failure.status), ("GITHUB_NOT_CONNECTED", 409));
+        assert_eq!(mock_reply(Method::Get, "code/sessions", &Options::default(), 0.0).unwrap().status, 200);
     }
 }

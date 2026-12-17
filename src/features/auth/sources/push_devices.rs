@@ -55,6 +55,17 @@ fn platform_of(subscription: &Value) -> Option<&'static str> {
     }
 }
 
+fn has_device_token(subscription: &Value) -> bool {
+    let present = |name: &str, field: &str| {
+        subscription
+            .get(name)
+            .and_then(|device| device.get(field))
+            .and_then(Value::as_str)
+            .is_some_and(|token| !token.is_empty())
+    };
+    present("apple", "deviceToken") || present("android", "token")
+}
+
 #[derive(Debug, Clone, PartialEq)]
 enum RegisterStep {
     Start,
@@ -116,11 +127,11 @@ impl Flow for Register {
                 Next::Need(Need::Turn(self.id))
             }
             (RegisterStep::Waiting, _) => match platform_of(&self.subscription) {
-                None => self.finish(auth, Ok(String::new())),
-                Some(_) => {
+                Some(_) if has_device_token(&self.subscription) => {
                     self.step = RegisterStep::Exchanging;
                     Next::Need(Need::ExpoToken(self.subscription.clone()))
                 }
+                _ => self.finish(auth, Ok(String::new())),
             },
             (RegisterStep::Exchanging, Got::Token(Err(message))) => self.finish(auth, Err(network_failure(&message))),
             (RegisterStep::Exchanging, Got::Token(Ok(token))) => {

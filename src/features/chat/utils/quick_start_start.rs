@@ -137,8 +137,8 @@ pub fn start_of(key: &str, i: &QsInput) -> Option<Sent> {
         "hub" if !i.picked.is_empty() => {
             let parts = i.picked.iter().map(|p| p.title.as_str()).collect::<Vec<_>>().join(", ");
             sent(
-                "허브 프로필 다듬기".into(),
-                format!("허브 프로필의 {} 다듬어 주세요", eul_reul(&parts)),
+                "기본 프로필 다듬기".into(),
+                format!("기본 프로필의 {} 다듬어 주세요", eul_reul(&parts)),
                 "hub_profile",
                 doc_id,
             )
@@ -146,7 +146,7 @@ pub fn start_of(key: &str, i: &QsInput) -> Option<Sent> {
         "exp" => Some(topic_of(i)).filter(|t| !t.is_empty()).and_then(|topic| {
             sent(
                 format!("{topic} 프로젝트"),
-                format!("{topic}을 보여 줄 작은 프로젝트를 기획해 주세요"),
+                format!("{topic}을 보여줄 작은 프로젝트를 기획해 주세요"),
                 "experience",
                 doc_id,
             )

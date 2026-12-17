@@ -39,13 +39,16 @@ fn the_rust_list_names_the_terms_and_every_source() {
     expected.extend(super::SOURCES);
     expected.push("setTimeOffset");
     expected.extend(crate::features::bots::SOURCES);
-    expected.extend(crate::features::me::SOURCES);
+    expected.extend(crate::features::my::SOURCES);
     expected.extend(crate::features::billing::SOURCES);
     expected.extend(crate::features::materials::SOURCES);
     expected.extend(crate::features::applications::SOURCES);
     expected.extend(crate::features::files::SOURCES);
     expected.extend(crate::features::a2ui::SOURCES);
     expected.extend(crate::features::chat::SOURCES);
+    expected.extend(crate::features::vault::SOURCES);
+    expected.extend(crate::features::code::SOURCES);
+    expected.extend(crate::features::github::SOURCES);
     assert_eq!(RUST_SOURCES, expected.as_slice());
 }
 
@@ -59,21 +62,30 @@ fn every_source_the_contract_declares_is_answered_from_rust() {
         .expect("a SourceMap");
     let declared: Vec<&str> = map.lines().filter_map(|l| l.trim().strip_prefix('"')?.split('"').next()).collect();
     assert!(declared.len() > 100, "{declared:?}");
-    let missing: Vec<&&str> = declared.iter().filter(|name| !RUST_SOURCES.contains(name)).collect();
+    const TYPESCRIPT_SOURCES: &[&str] = &["chatClipboardText"];
+    let missing: Vec<&&str> = declared
+        .iter()
+        .filter(|name| !RUST_SOURCES.contains(name) && !TYPESCRIPT_SOURCES.contains(name))
+        .collect();
     assert!(missing.is_empty(), "the contract declares sources Rust does not answer: {missing:?}");
 }
 
 #[test]
-fn access_reads_consents_then_bot_access_and_answers_the_access_shape() {
+fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
     let mut bot = PushBot::default();
     let mut s = signed_in();
     let target = Target::Resource(0);
-    let first = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
-    assert!(first.url.ends_with("/me/consents"));
-    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
-    let second = later(bot.parse_for(target, &mut s, "access", &[], ok(terms)).unwrap());
-    assert!(second.url.ends_with("/me/bot-access"));
-    let value = now(bot.parse_for(target, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" }))).unwrap());
+    let consents = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    assert!(consents.url.ends_with("/me/consents"));
+    let rest = bot.more_for(target);
+    assert_eq!(rest.len(), 1);
+    assert!(rest[0].url.ends_with("/me/bot-access"));
+    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    assert!(bot.parse_fetch_for(target, consents.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
+    let value = now(bot
+        .parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
+        .unwrap()
+        .unwrap());
     assert_eq!(
         value,
         crate::shapes::ContractValue::to_value(&crate::shapes::Access {
@@ -111,16 +123,11 @@ fn a_failed_read_fails_the_resource_as_a_typescript_throw_would() {
     let mut bot = PushBot::default();
     let mut s = signed_in();
     let target = Target::Resource(0);
-    later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
-    let error = bot
-        .parse_for(
-            target,
-            &mut s,
-            "access",
-            &[],
-            reply(500, json!({ "error": { "code": "X", "message": "down" } })),
-        )
-        .unwrap_err();
+    let consents = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let rest = bot.more_for(target);
+    let reply = reply(500, json!({ "error": { "code": "X", "message": "down" } }));
+    assert!(bot.parse_fetch_for(target, consents.fetch, &mut s, "access", &[], reply).unwrap().is_none());
+    let error = bot.parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({}))).unwrap_err();
     assert!(
         matches!(error, exact_runner::DataError::Failed(exact_runner::failure::FailureCode::Error, _, ref m) if m == "down"),
         "{error:?}"
@@ -183,13 +190,26 @@ fn a_target_asked_again_while_its_first_call_is_out_answers_each_reply_in_turn()
     let mut bot = PushBot::default();
     let mut s = signed_in();
     let target = Target::Resource(0);
-    later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
-    later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
-    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
-    let first = later(bot.parse_for(target, &mut s, "access", &[], ok(terms.clone())).unwrap());
-    assert!(first.url.ends_with("/me/bot-access"));
-    now(bot.parse_for(target, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" }))).unwrap());
-    later(bot.parse_for(target, &mut s, "access", &[], ok(terms)).unwrap());
+    let first = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let second = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let older = bot.more_for(target);
+    let newer = bot.more_for(target);
+    assert_eq!((older.len(), newer.len()), (1, 1));
+    assert_ne!(older[0].fetch, newer[0].fetch);
+    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    assert!(bot
+        .parse_fetch_for(target, first.fetch, &mut s, "access", &[], ok(terms.clone()))
+        .unwrap()
+        .is_none());
+    assert!(bot
+        .parse_fetch_for(target, older[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
+        .unwrap()
+        .is_some());
+    assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
+    assert!(bot
+        .parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
+        .unwrap()
+        .is_some());
 }
 
 #[test]
@@ -199,24 +219,36 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
     let target = Target::Resource(0);
     let first = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
     let second = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let older = bot.more_for(target);
+    let newer = bot.more_for(target);
     assert_ne!(first.fetch, second.fetch);
-    let still = exact_runner::InFlight {
-        target,
-        source: "access",
-        args: &[],
-        fetch: second.fetch,
-        continuation: None,
-    };
-    bot.forgotten(&s, std::slice::from_ref(&still));
-    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
-    let next = bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap();
-    let Some(Answer::Later(next)) = next else { panic!("the second call asks on") };
-    assert!(next.url.ends_with("/me/bot-access"));
+    let still = [
+        exact_runner::InFlight {
+            target,
+            source: "access",
+            args: &[],
+            fetch: second.fetch,
+            continuation: None,
+            call: None,
+        },
+        exact_runner::InFlight {
+            target,
+            source: "access",
+            args: &[],
+            fetch: newer[0].fetch,
+            continuation: None,
+            call: None,
+        },
+    ];
+    bot.forgotten(&s, &still);
+    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
     let done = bot
-        .parse_fetch_for(target, next.fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
+        .parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
         .unwrap();
     assert!(matches!(done, Some(Answer::Now(_))));
     assert!(bot.parse_for(target, &mut s, "access", &[], ok(json!({}))).is_err());
+    assert!(bot.parse_fetch_for(target, older[0].fetch, &mut s, "access", &[], ok(json!({}))).is_err());
 }
 
 #[test]
@@ -226,18 +258,24 @@ fn the_native_runner_calls_forgotten_once_per_let_go_and_the_newer_call_still_ta
     let target = Target::Resource(0);
     let first = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
     let second = later(bot.answer_for(target, &mut s, "access", &[]).unwrap());
+    let older = bot.more_for(target);
+    let newer = bot.more_for(target);
     let still = exact_runner::InFlight {
         target,
         source: "access",
         args: &[],
         fetch: second.fetch,
         continuation: None,
+        call: None,
     };
     bot.forgotten(&s, std::slice::from_ref(&still));
-    let terms = json!({ "terms": { "version": "1.0", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
-    let Some(Answer::Later(next)) = bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap() else {
-        panic!("the newer call asks on")
-    };
-    assert_ne!(next.fetch, first.fetch);
-    assert!(next.url.ends_with("/me/bot-access"));
+    assert!(bot.parse_fetch_for(target, first.fetch, &mut s, "access", &[], ok(json!({}))).is_err());
+    assert!(bot.parse_fetch_for(target, older[0].fetch, &mut s, "access", &[], ok(json!({}))).is_err());
+    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
+    assert_ne!(newer[0].fetch, first.fetch);
+    assert!(bot
+        .parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
+        .unwrap()
+        .is_some());
 }

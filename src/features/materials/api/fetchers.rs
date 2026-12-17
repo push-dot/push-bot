@@ -24,6 +24,26 @@ fn material_path(kind: MaterialKind, id: &str) -> String {
     format!("materials/{}/{}", kind_key(kind), enc(id))
 }
 
+pub fn get_career_evidence() -> Fetch {
+    request(Method::Get, "career-evidence".into(), None)
+}
+
+pub fn get_career_evidence_item(id: &str) -> Fetch {
+    request(Method::Get, format!("career-evidence/{}", enc(id)), None)
+}
+
+pub fn post_career_evidence(body: Value) -> Fetch {
+    request(Method::Post, "career-evidence".into(), Some(body))
+}
+
+pub fn archive_career_evidence(id: &str, revision: f64) -> Fetch {
+    request(
+        Method::Post,
+        format!("career-evidence/{}/archive", enc(id)),
+        Some(json!({ "expectedRevision": json_number(revision) })),
+    )
+}
+
 pub fn get_materials(query: Vec<(String, String)>) -> Next {
     Next::Need(Need::Api(Method::Get, "materials".into(), Options { query, ..Options::default() }))
 }
@@ -127,8 +147,8 @@ pub fn get_application(id: &str) -> Fetch {
     Fetch::new(Method::Get, format!("applications/{}", enc(id)))
 }
 
-pub fn get_profile_draft(id: &str) -> Fetch {
-    Fetch::new(Method::Get, format!("sources/{}/profile-draft", enc(id)))
+pub fn get_source_head(id: &str) -> Fetch {
+    Fetch::new(Method::Get, format!("sources/{}", enc(id)))
 }
 
 pub fn get_file_material(id: &str) -> Fetch {

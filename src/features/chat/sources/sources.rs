@@ -2,6 +2,7 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::Value as Json;
 
 use super::owned::{owned, ChatFlow};
+use super::{FileLine, FilePreview};
 use crate::app::flow::Reply;
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
@@ -27,13 +28,22 @@ use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 37] = [
+pub const SOURCES: [&str; 48] = [
+    "chatVaultRequest",
+    "chatVaultFetchRequest",
+    "chatVaultSubmit",
+    "chatVaultCancel",
+    "chatVaultUse",
+    "chatVaultPending",
     "chatMentionAt",
     "chatMentionLists",
     "chatQuickStart",
+    "chatQuickStartSend",
     "chatThread",
     "chatSend",
+    "chatResend",
     "chatAnswer",
+    "chatEvidenceAnswer",
     "chatCardEdit",
     "chatFlush",
     "chatStop",
@@ -63,6 +73,8 @@ pub const SOURCES: [&str; 37] = [
     "chatDraftTake",
     "chatOpenReview",
     "chatReview",
+    "chatOpenFile",
+    "chatFile",
     "profileChanges",
     "undoProfileChange",
 ];
@@ -121,6 +133,7 @@ fn qs_item(i: &QsItem) -> shapes::QsItem {
         badge: i.badge.clone(),
         solid: i.solid,
         mark: i.mark.clone(),
+        mark_icon: i.mark_icon.clone(),
         color: i.color.clone(),
         seg: i.seg as f64,
         selected: i.selected,
@@ -314,6 +327,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     if let Some(started) = super::core::start(app, _store, source, args) {
         return Some(started);
     }
+    if let Some(started) = super::vault::start(app, source, args) {
+        return Some(started);
+    }
     let bot = text(args, 0);
     match source {
         "chatBot" => flow(Steps::new(vec![get_bot(&bot)], |_, _, _, mut got| {
@@ -324,6 +340,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 name: h.name,
                 kind: if h.kind == BotKind::Push { "push" } else { "company" }.into(),
                 body: h.palette.body.into(),
+                bubble_ink: h.bubble_ink,
+                bot_ink: h.bot_ink,
+                chip_ink: h.chip_ink,
                 fold_dark: h.palette.fold_dark.into(),
                 fold_light: h.palette.fold_light.into(),
                 profile_label: h.profile_label,
@@ -424,6 +443,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             bot,
             link: quick_start_of(&text(args, 1)).is_some_and(|q| q.layout == "link"),
             id: 0,
+            pasted: args.get(2).and_then(Value::as_str).map(str::to_string),
         }),
         "chatCopiedLink" => flow(CopiedLink { bot }),
         "chatMentionAt" => {
@@ -598,6 +618,25 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             let lines = app.chat().reviews.get(&bot).cloned().unwrap_or_default();
             now_value(review_page(&lines))
         }
+        "chatOpenFile" => {
+            let body = text(args, 1);
+            let lines = args.get(2).and_then(Vec::<shapes::ChatFileLine>::from_value).unwrap_or_default();
+            app.chat().file_previews.insert(
+                bot,
+                FilePreview {
+                    text: body,
+                    lines: lines.into_iter().map(|l| FileLine { sign: l.sign, text: l.text }).collect(),
+                },
+            );
+            now_value(shapes::DoneShapes { ok: true })
+        }
+        "chatFile" => {
+            let preview = app.chat().file_previews.get(&bot).cloned().unwrap_or_default();
+            now_value(shapes::ChatFileView {
+                text: preview.text,
+                lines: preview.lines.into_iter().map(|l| shapes::ChatFileLine { sign: l.sign, text: l.text }).collect(),
+            })
+        }
         "profileChanges" => {
             let ids = args.first().and_then(Vec::<String>::from_value).unwrap_or_default();
             let fetches = ids.iter().map(|id| get_change(id)).collect();
@@ -704,6 +743,7 @@ pub struct ReadClipboard {
     bot: String,
     link: bool,
     id: u64,
+    pasted: Option<String>,
 }
 
 impl ChatFlow for ReadClipboard {
@@ -714,6 +754,10 @@ impl ChatFlow for ReadClipboard {
             let chat = app.chat();
             if !self.link {
                 chat.copied.insert(self.bot.clone(), super::Copied::Read(String::new()));
+                return done;
+            }
+            if let Some(text) = self.pasted.take() {
+                chat.copied.insert(self.bot.clone(), super::Copied::Read(copied_link(&text)));
                 return done;
             }
             chat.reads += 1;
@@ -815,6 +859,7 @@ pub struct QuickStartSend {
     input: QsInput,
     doc_id: String,
     known: bool,
+    go_seq: u64,
     steps: Option<Steps>,
 }
 
@@ -827,6 +872,7 @@ fn split_list(text: &str) -> Vec<String> {
 }
 
 fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
+    let go_seq = args.get(9).and_then(Value::as_number).map(|n| n as u64).unwrap_or(0);
     let (bot, key) = (text(args, 0), text(args, 1));
     let reads_hub = quick_start_of(&key).is_some_and(|q| q.reads_hub);
     let doc_id = Some(text(args, 6))
@@ -847,6 +893,7 @@ fn quick_start_send(app: &mut App, args: &[Value]) -> QuickStartSend {
         key,
         doc_id,
         known,
+        go_seq,
         steps: None,
     }
 }
@@ -869,6 +916,7 @@ impl ChatFlow for QuickStartSend {
             } else if !self.doc_id.is_empty() {
                 fetches.push(documents());
             }
+            let refresh = self.go_seq;
             let (bot, key, ids, doc_id, known) = (self.bot.clone(), self.key.clone(), self.ids.clone(), self.doc_id.clone(), self.known);
             let mut input = std::mem::take(&mut self.input);
             self.steps = Some(Steps::new(fetches, move |app, store, now, got| {
@@ -899,8 +947,8 @@ impl ChatFlow for QuickStartSend {
                 }
                 let Some(sent) = start_of(&key, &input) else { return refused() };
                 let body = super::core::outgoing(app, &bot, &sent.message, Some((sent.intent, sent.document_id)));
-                let at = now;
-                app.chat().sessions.of(&bot).send(body, at);
+                let ready_key = format!("{bot}/{key}/{refresh}");
+                app.chat().quick_ready.insert(ready_key, body);
                 answer(shapes::DoneShapes { ok: true })
             }));
         }

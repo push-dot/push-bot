@@ -7,9 +7,14 @@ use serde_json::Value as Json;
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
 use crate::features::chat::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
-use crate::features::chat::types::{Attachment, Awaiting, ChatItem, ChatState, Link, Run, RunNotice, ToolState};
+use crate::features::chat::types::{
+    Attachment, Awaiting, ChatItem, ChatState, EvidenceAnswer, EvidenceDraftCard, Link, Run, RunNotice, ToolActionCard, ToolActionRowView, ToolActionView,
+    ToolAnswer, ToolState, VaultCard,
+};
+use crate::features::files::storage_quota_text;
+use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
 use crate::shared::utils::names::display_name;
-use crate::shared::utils::text::{encode_uri_component, keep_hangul_words};
+use crate::shared::utils::text::{encode_uri_component, keep_hangul_words, split_paragraphs};
 
 pub const THINK: &str = "생각 중";
 pub const QUEUE: &str = "순서를 기다리는 중";
@@ -18,7 +23,7 @@ pub const STOP_DROPPED: &str = "중지했어요. 고치던 내용은 반영하�
 pub const DEFAULT_ERROR: &str = "작업을 이어가지 못했어요. 다시 보내 주세요.";
 pub const READ_OFF_CODE: &str = "FILES_READ_OFF";
 pub const READ_OFF_TEXT: &str =
-    "내 자료 읽기가 꺼져 있어서 마이 › 서류와 북마크 공고를 읽을 수 없어요. 서류를 직접 첨부하거나, 설정에서 내 자료 읽기를 켜 주세요.";
+    "내 자료 읽기가 꺼져 있어서 보관함의 서류와 북마크 공고를 읽을 수 없어요. 서류를 직접 첨부하거나, 마이 › 권한에서 내 자료 읽기를 켜 주세요.";
 const USAGE_BODY: &str = "이번 달 사용량을 모두 썼어요.";
 const USAGE_EXHAUSTED: [&str; 2] = ["FEATURE_DISABLED", "INSUFFICIENT_CREDITS"];
 const STORED_THINKING: [&str; 2] = ["생각 중", "생각하는 중…"];
@@ -50,7 +55,7 @@ fn error_text_of(code: &str) -> Option<&'static str> {
         READ_OFF_CODE => READ_OFF_TEXT,
         UPLOAD_FAILED => "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.",
         UPLOAD_REJECTED => "올릴 수 없는 파일이에요. PDF, Word, 텍스트 파일만 올릴 수 있어요.",
-        UPLOAD_TOO_LARGE => "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.",
+        UPLOAD_TOO_LARGE => "20MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.",
         UPLOAD_QUOTA => "파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.",
         _ => return None,
     })
@@ -59,12 +64,100 @@ fn error_text_of(code: &str) -> Option<&'static str> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowKind {
     User,
+    Failed,
     Bot,
     Notice,
     ReadOff,
     Surface,
+    ToolAction,
+    EvidenceDraft,
     File,
+    CodeSession,
+    Vault,
     Queued,
+}
+
+pub fn code_session_status_label(status: &str) -> &'static str {
+    match status {
+        "creating" => "준비 중",
+        "ready" => "열기",
+        "active" => "진행 중",
+        "failed" => "실패",
+        "archived" => "보관됨",
+        "running" => "진행 중",
+        "waiting_input" => "입력 대기",
+        "completed" => "완료",
+        "idle" => "대기",
+        _ => "",
+    }
+}
+
+fn repo_label(owner: &str, name: &str, reference: &str) -> String {
+    if owner.is_empty() && name.is_empty() {
+        return String::new();
+    }
+    let repo = if owner.is_empty() {
+        name.to_string()
+    } else if name.is_empty() {
+        owner.to_string()
+    } else {
+        format!("{owner}/{name}")
+    };
+    if reference.is_empty() {
+        repo
+    } else {
+        format!("{repo} @ {reference}")
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct VaultRow {
+    pub flow: String,
+    pub kind: String,
+    pub request_id: String,
+    pub status: String,
+    pub title: String,
+    pub site: String,
+    pub note: String,
+    pub refused: bool,
+    pub identity: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EvidenceDraftView {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub evidence_id: String,
+    pub options: Vec<crate::features::chat::ToolActionOption>,
+    pub answer: String,
+    pub answerable: bool,
+}
+
+fn vault_row(card: &VaultCard) -> VaultRow {
+    let site = site_line(&card.site_name, &card.site_domain);
+    let base = VaultRow {
+        flow: card.flow.clone(),
+        kind: card.kind.clone(),
+        request_id: card.request_id.clone(),
+        status: card.status.clone(),
+        site: site.clone(),
+        identity: card.identity,
+        ..VaultRow::default()
+    };
+    match card.flow.as_str() {
+        FLOW_SECRET_USE => VaultRow {
+            title: secret_use_title(&card.site_name, &card.site_domain),
+            note: card.label.clone(),
+            ..base
+        },
+        _ => VaultRow {
+            title: card.label.clone(),
+            note: if card.mode == MODE_EPHEMERAL { NOTE_EPHEMERAL } else { NOTE_PERSISTENT }.into(),
+            refused: is_refused_label(&card.label),
+            ..base
+        },
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -80,14 +173,21 @@ pub struct ChatRow {
     pub kind: RowKind,
     pub text: String,
     pub blocks: Arc<Vec<Block>>,
+    pub paragraphs: Arc<Vec<Vec<Block>>>,
     pub sources: Vec<SourceLink>,
     pub surface_kind: String,
     pub url: String,
     pub marked: Line,
     pub live: bool,
     pub card: Vec<Arc<SurfaceView>>,
+    pub tool_action: Option<ToolActionView>,
+    pub evidence: Option<EvidenceDraftView>,
     pub undo: String,
     pub label: String,
+    pub session_id: String,
+    pub code_status: String,
+    pub repo_label: String,
+    pub vault: VaultRow,
 }
 
 impl ChatRow {
@@ -97,14 +197,21 @@ impl ChatRow {
             kind,
             text: String::new(),
             blocks: Arc::new(vec![]),
+            paragraphs: Arc::new(vec![]),
             sources: vec![],
             surface_kind: String::new(),
             url: String::new(),
             marked: Line::default(),
             live: false,
             card: vec![],
+            tool_action: None,
+            evidence: None,
             undo: String::new(),
             label: String::new(),
+            session_id: String::new(),
+            code_status: String::new(),
+            repo_label: String::new(),
+            vault: VaultRow::default(),
         }
     }
 }
@@ -176,6 +283,7 @@ impl<T: Clone> Kept<T> {
 struct Answer {
     text: String,
     blocks: Arc<Vec<Block>>,
+    paragraphs: Arc<Vec<Vec<Block>>>,
     plain: String,
 }
 
@@ -190,10 +298,17 @@ fn drawn_answer(id: &str, text: &str) -> Answer {
             Some(hit) if hit.text == text => hit,
             _ => {
                 let blocks = split_bot_text(text);
+                let parts = split_paragraphs(text);
+                let paragraphs = if parts.len() > 1 {
+                    Arc::new(parts.iter().map(|part| split_bot_text(part).iter().map(keep_block_words).collect()).collect())
+                } else {
+                    Arc::new(vec![])
+                };
                 Answer {
                     text: text.into(),
                     plain: plain_of(&blocks),
                     blocks: Arc::new(blocks.iter().map(keep_block_words).collect()),
+                    paragraphs,
                 }
             }
         })
@@ -243,6 +358,9 @@ pub fn error_text(code: &str, details: Option<&Json>) -> String {
     match code {
         STREAM_LOST => LOST_TEXT.into(),
         QUEUE_BUSY => queue_busy_text(details),
+        UPLOAD_QUOTA => storage_quota_text(details)
+            .map(|body| format!("저장 공간이 가득 찼어요. {body}"))
+            .unwrap_or_else(|| error_text_of(code).unwrap_or(DEFAULT_ERROR).into()),
         _ => error_text_of(code).unwrap_or(DEFAULT_ERROR).into(),
     }
 }
@@ -277,6 +395,71 @@ pub fn text_row(id: &str, kind: RowKind, text: &str) -> ChatRow {
     }
 }
 
+fn host_of(url: &str) -> Option<String> {
+    url::Url::parse(url).ok()?.host_str().map(str::to_string)
+}
+
+fn tool_action_view(card: &ToolActionCard, answer: Option<ToolAnswer>, answerable: bool) -> ToolActionView {
+    let raw = card.rows.clone().unwrap_or_default();
+    let button = raw.iter().position(|row| row.label == "누를 버튼");
+    let warning = raw.iter().position(|row| row.label == "되돌릴 수 없어요");
+    let fields = match (button, warning) {
+        (Some(button), Some(warning)) if button < warning => Some(button + 1..warning),
+        _ => None,
+    };
+    let mut field_index = -1i64;
+    let mut field_count = 0i64;
+    let rows = raw
+        .iter()
+        .enumerate()
+        .map(|(at, row)| {
+            let is_field = fields.as_ref().is_some_and(|range| range.contains(&at));
+            if is_field {
+                field_count += 1;
+            }
+            let value = if row.label == "사이트" {
+                host_of(&card.args.url).unwrap_or_else(|| row.value.clone())
+            } else {
+                row.value.clone()
+            };
+            ToolActionRowView {
+                label: row.label.clone(),
+                value,
+                field_index: if is_field {
+                    field_index += 1;
+                    field_index
+                } else {
+                    -1
+                },
+            }
+        })
+        .collect();
+    ToolActionView {
+        id: card.id.clone(),
+        title: card.title.clone(),
+        summary: card.summary.clone(),
+        rows,
+        has_rows: card.rows.as_ref().is_some_and(|rows| !rows.is_empty()),
+        field_count,
+        foot: card.foot.clone(),
+        options: card.options.clone(),
+        answered: answer.map_or("", ToolAnswer::as_str).into(),
+        answerable,
+    }
+}
+
+fn evidence_view(card: &EvidenceDraftCard, answer: Option<EvidenceAnswer>) -> EvidenceDraftView {
+    EvidenceDraftView {
+        id: card.id.clone(),
+        title: card.title.clone(),
+        summary: card.summary.clone(),
+        evidence_id: card.evidence_id.clone(),
+        options: card.options.clone(),
+        answer: answer.map_or("", EvidenceAnswer::as_str).into(),
+        answerable: answer.is_none(),
+    }
+}
+
 fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
     Some(match item {
         ChatItem::User { id, text, chips } => ChatRow {
@@ -290,6 +473,7 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             ChatRow {
                 text: text.clone(),
                 blocks: drawn.blocks,
+                paragraphs: drawn.paragraphs,
                 label: drawn.plain,
                 sources: sources
                     .iter()
@@ -305,13 +489,18 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             }
         }
         ChatItem::Notice { id, notice } => text_row(id, RowKind::Notice, &notice_text(notice)),
-        ChatItem::Tool(tool) => match &tool.error {
-            Some(error) if tool.state == ToolState::Err && !error.is_empty() => text_row(&tool.id, RowKind::Notice, error),
-            _ => return None,
-        },
+        ChatItem::Tool(_) => return None,
         ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
         ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, READ_OFF_TEXT),
         ChatItem::Error { id, error } => text_row(id, RowKind::Notice, &error_text(&error.code, error.details.as_ref())),
+        ChatItem::ToolAction { card, answer } => ChatRow {
+            tool_action: Some(tool_action_view(card, *answer, ctx.answerable == card.id)),
+            ..ChatRow::new(&card.id, RowKind::ToolAction)
+        },
+        ChatItem::EvidenceDraft { card, answer } => ChatRow {
+            evidence: Some(evidence_view(card, *answer)),
+            ..ChatRow::new(&card.id, RowKind::EvidenceDraft)
+        },
         ChatItem::Surface { id, kind, messages } => {
             let messages = Json::Array(messages.clone()).to_string();
             ChatRow {
@@ -326,6 +515,27 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             url: url.clone(),
             label: display_name(name).into(),
             ..ChatRow::new(id, RowKind::File)
+        },
+        ChatItem::CodeSession {
+            id,
+            session_id,
+            title,
+            status,
+            repo_owner,
+            repo_name,
+            repo_ref,
+            ..
+        } => ChatRow {
+            text: if title.is_empty() { "Code".into() } else { title.clone() },
+            label: code_session_status_label(status).into(),
+            session_id: session_id.clone(),
+            code_status: status.clone(),
+            repo_label: repo_label(repo_owner, repo_name, repo_ref),
+            ..ChatRow::new(id, RowKind::CodeSession)
+        },
+        ChatItem::Vault(card) => ChatRow {
+            vault: vault_row(card),
+            ..ChatRow::new(&card.id, RowKind::Vault)
         },
         ChatItem::Think { .. } | ChatItem::Worked { .. } => return None,
     })

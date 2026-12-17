@@ -1,11 +1,13 @@
 use serde_json::{json, Value as Json};
 
 use super::resume::{close_link, IDLE};
-use crate::features::a2ui::with_model;
-use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL};
+use crate::features::a2ui::{is_open_card, surface_of, with_model, CardInput};
+use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RESUME_DELAYS_MS, STREAM_PARSE};
 use crate::features::chat::types::{
-    date_ms, Awaiting, ChatAction, ChatItem, ChatState, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolFrame, ToolItem, ToolState,
+    date_ms, Awaiting, ChatAction, ChatItem, ChatState, EvidenceAnswer, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolAnswer,
+    ToolFrame, ToolItem, ToolState, VaultCard,
 };
+use crate::features::vault::{NOTICE_SECRET_IN_CHAT, STATUS_EXPIRED, STATUS_PENDING};
 use crate::shared::utils::number::js_round;
 
 pub fn empty_chat() -> ChatState {
@@ -55,6 +57,17 @@ fn upsert(items: &[ChatItem], item: ChatItem) -> Vec<ChatItem> {
         Some(i) => out[i] = merge_surface(&items[i], &item).unwrap_or(item),
     }
     out
+}
+
+fn upsert_vault(items: &[ChatItem], card: &VaultCard) -> Vec<ChatItem> {
+    let answered = items
+        .iter()
+        .any(|x| matches!(x, ChatItem::Vault(old) if old.id == card.id && old.status != STATUS_PENDING))
+        && card.status == STATUS_PENDING;
+    if answered {
+        return items.to_vec();
+    }
+    upsert(items, ChatItem::Vault(card.clone()))
 }
 
 fn running(s: &ChatState, started_at: f64) -> Run {
@@ -208,8 +221,32 @@ fn last_surface_id(s: &ChatState, after: Option<&str>) -> Option<String> {
         None => 0,
         Some(after) => s.items.iter().position(|x| x.id() == after).map_or(0, |i| i + 1),
     };
-    let at = last_index(&s.items, |x| matches!(x, ChatItem::Surface { .. }))?;
+    let at = last_index(&s.items, |x| {
+        matches!(x, ChatItem::Surface { .. } | ChatItem::ToolAction { .. } | ChatItem::EvidenceDraft { .. })
+    })?;
     (at >= from).then(|| s.items[at].id().to_string())
+}
+
+fn open_surface(items: &[ChatItem], id: &str) -> bool {
+    items.iter().any(|item| {
+        let ChatItem::Surface {
+            id: surface_id,
+            kind,
+            messages,
+        } = item
+        else {
+            return false;
+        };
+        if surface_id != id {
+            return false;
+        }
+        let card = CardInput {
+            surface_id: surface_id.clone(),
+            kind: kind.clone(),
+            messages: Json::Array(messages.clone()).to_string(),
+        };
+        surface_of(&card).is_ok_and(|surface| is_open_card(&surface))
+    })
 }
 
 fn with_sources(items: &[ChatItem], sources: &Option<Vec<crate::features::chat::types::Attachment>>) -> Vec<ChatItem> {
@@ -247,7 +284,13 @@ fn done(s: &ChatState, ev: &StreamEvent, awaiting: Option<Awaiting>, sources: &O
             awaiting: Some(awaiting),
             surface_id: waiting_on.or_else(|| last_surface_id(s, if is_running { after.as_deref() } else { None })),
         },
-        None => IDLE,
+        None => match waiting_on.filter(|id| open_surface(&s.items, id)) {
+            Some(surface_id) => Run::Awaiting {
+                awaiting: None,
+                surface_id: Some(surface_id),
+            },
+            None => IDLE,
+        },
     };
     ChatState {
         items,
@@ -262,6 +305,20 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
         Frame::Token { text } => token(s, ev, text),
         Frame::Status { text, phase, since } => status(s, text, phase, since),
         Frame::Tool(t) => tool(s, ev, t),
+        Frame::ToolAction(card) => {
+            let item = ChatItem::ToolAction {
+                card: card.clone(),
+                answer: None,
+            };
+            with_items(s, upsert(&s.items, item), at)
+        }
+        Frame::EvidenceDraft(card) => {
+            let item = ChatItem::EvidenceDraft {
+                card: card.clone(),
+                answer: None,
+            };
+            with_items(s, upsert(&s.items, item), at)
+        }
         Frame::A2ui { kind, surface_id, messages } => {
             let item = ChatItem::Surface {
                 id: surface_id.clone(),
@@ -287,6 +344,27 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
             };
             with_items(s, upsert(&s.items, item), at)
         }
+        Frame::CodeSession {
+            session_id,
+            title,
+            status,
+            repo_owner,
+            repo_name,
+            repo_ref,
+            created_at,
+        } => {
+            let item = ChatItem::CodeSession {
+                id: format!("code-session-{session_id}"),
+                session_id: session_id.clone(),
+                title: title.clone(),
+                status: status.clone(),
+                repo_owner: repo_owner.clone(),
+                repo_name: repo_name.clone(),
+                repo_ref: repo_ref.clone(),
+                created_at: created_at.clone(),
+            };
+            with_items(s, upsert(&s.items, item), at)
+        }
         Frame::Notice { text } if !text.is_empty() => {
             let mut items = s.items.clone();
             items.push(ChatItem::Notice {
@@ -296,6 +374,21 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
             with_items(s, items, at)
         }
         Frame::Notice { .. } => s.clone(),
+        Frame::UserMessage { .. } => s.clone(),
+        Frame::Vault(card) => ChatState {
+            items: upsert_vault(&s.items, card),
+            ..s.clone()
+        },
+        Frame::SecretInChat { message_id } => {
+            let mut items = s.items.clone();
+            items.push(ChatItem::Notice {
+                id: format!("secret-in-chat-{message_id}"),
+                notice: RunNotice::Failed {
+                    text: NOTICE_SECRET_IN_CHAT.into(),
+                },
+            });
+            ChatState { items, ..s.clone() }
+        }
         Frame::Cancelled { resumable } => stop(s, *resumable, ev.turn.as_deref()),
         Frame::Done { awaiting, sources, .. } => done(s, ev, *awaiting, sources),
         Frame::Error { error } => {
@@ -325,13 +418,33 @@ fn terminal(frame: &Frame) -> bool {
     matches!(frame, Frame::Done { .. } | Frame::Error { .. } | Frame::Cancelled { .. })
 }
 
+fn is_transient(link: &Link, ev: &StreamEvent) -> bool {
+    let Frame::Error { error } = &ev.frame else { return false };
+    let (seq, retries) = match link {
+        Link::Open { seq, retries, .. } => (*seq, *retries),
+        Link::Resume { seq, retries, .. } => (Some(*seq), *retries),
+        _ => return false,
+    };
+    ev.seq.is_none() && error.code != STREAM_PARSE && seq.is_some() && retries < RESUME_DELAYS_MS.len()
+}
+
+fn is_keepalive(frame: &Frame) -> bool {
+    matches!(frame, Frame::Notice { text } if text.is_empty())
+}
+
 fn frame(s: &ChatState, ev: &StreamEvent) -> ChatState {
     let (turn, seq) = match &s.link {
         Link::Closed | Link::Reload | Link::Resend => return s.clone(),
         Link::Open { turn, seq, .. } => (turn.clone(), *seq),
         Link::Resume { turn, seq, .. } => (turn.clone(), Some(*seq)),
     };
-    if !is_fresh(&s.link, ev) {
+    if is_keepalive(&ev.frame) {
+        return ChatState {
+            link: open_link(turn, seq.or(Some(0.0)), 0, false),
+            ..s.clone()
+        };
+    }
+    if !is_fresh(&s.link, ev) || is_transient(&s.link, ev) {
         return s.clone();
     }
     let link = if terminal(&ev.frame) {
@@ -356,6 +469,57 @@ fn patch_model(items: &[ChatItem], surface_id: &str, values: &[(&str, Json)]) ->
         .collect()
 }
 
+fn set_tool_answer(items: &[ChatItem], id: &str, answer: Option<ToolAnswer>) -> Vec<ChatItem> {
+    items
+        .iter()
+        .map(|item| match item {
+            ChatItem::ToolAction { card, .. } if card.id == id => ChatItem::ToolAction { card: card.clone(), answer },
+            other => other.clone(),
+        })
+        .collect()
+}
+
+fn set_evidence_answer(items: &[ChatItem], id: &str, answer: Option<EvidenceAnswer>) -> Vec<ChatItem> {
+    items
+        .iter()
+        .map(|item| match item {
+            ChatItem::EvidenceDraft { card, .. } if card.id == id => ChatItem::EvidenceDraft { card: card.clone(), answer },
+            other => other.clone(),
+        })
+        .collect()
+}
+
+fn expire_vault(items: &[ChatItem], request_id: Option<&str>) -> Vec<ChatItem> {
+    items
+        .iter()
+        .map(|item| match item {
+            ChatItem::Vault(card) if card.status == STATUS_PENDING && request_id.is_none_or(|id| id == card.request_id) => ChatItem::Vault(VaultCard {
+                status: STATUS_EXPIRED.into(),
+                ..card.clone()
+            }),
+            other => other.clone(),
+        })
+        .collect()
+}
+
+fn answer_items(items: &[ChatItem], id: &str, picked: &[String]) -> Vec<ChatItem> {
+    let closed = patch_model(items, id, &[("open", json!(false)), ("picked", json!(picked))]);
+    let answer = picked.first().and_then(|option| ToolAnswer::of_option(option));
+    let items = set_tool_answer(&closed, id, answer);
+    if picked.is_empty() {
+        expire_vault(&items, Some(id))
+    } else {
+        items
+    }
+}
+
+fn status_answer(items: &[ChatItem], id: &str, status: &str) -> Vec<ChatItem> {
+    match ToolAnswer::of_status(status) {
+        Some(answer) => set_tool_answer(items, id, Some(answer)),
+        None => items.to_vec(),
+    }
+}
+
 fn awaiting_of(items: &[ChatItem], surface_id: &str) -> Awaiting {
     let choice = items
         .iter()
@@ -370,7 +534,7 @@ fn awaiting_of(items: &[ChatItem], surface_id: &str) -> Awaiting {
 pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
     match action {
         ChatAction::Send { id, text, at, chips } => {
-            let mut items = s.items.clone();
+            let mut items = expire_vault(&s.items, None);
             items.push(ChatItem::User {
                 id: id.clone(),
                 text: text.clone(),
@@ -405,6 +569,38 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             items: s.items.clone(),
         },
         ChatAction::Frame(ev) => frame(s, ev),
+        ChatAction::UserMessage { local, id, text, .. } => {
+            let mut items = s.items.clone();
+            let Some(at) = items.iter().position(|item| matches!(item, ChatItem::User { id, .. } if id == local)) else {
+                return s.clone();
+            };
+            let ChatItem::User { chips, .. } = &items[at] else { unreachable!() };
+            let chips = chips.clone();
+            items[at] = ChatItem::User {
+                id: id.clone(),
+                text: text.clone(),
+                chips,
+            };
+            let run = match &s.run {
+                Run::Running {
+                    started_at,
+                    status,
+                    waiting_on,
+                    after,
+                } if after.as_deref() == Some(local.as_str()) => Run::Running {
+                    started_at: *started_at,
+                    status: status.clone(),
+                    waiting_on: waiting_on.clone(),
+                    after: Some(id.clone()),
+                },
+                _ => s.run.clone(),
+            };
+            ChatState {
+                items,
+                run,
+                link: s.link.clone(),
+            }
+        }
         ChatAction::Closed(reason) => close_link(s, reason),
         ChatAction::Stopped { resumable } => stop(s, *resumable, None),
         ChatAction::Paused => ChatState {
@@ -413,7 +609,7 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             items: s.items.clone(),
         },
         ChatAction::Answer { surface_id, picked, at } => ChatState {
-            items: patch_model(&s.items, surface_id, &[("open", json!(false)), ("picked", json!(picked))]),
+            items: answer_items(&s.items, surface_id, picked),
             run: Run::Running {
                 started_at: *at,
                 status: None,
@@ -423,8 +619,71 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
             link: s.link.clone(),
         },
         ChatAction::AnswerDone => ChatState { run: IDLE, ..s.clone() },
+        ChatAction::Vault(cards) => ChatState {
+            items: cards.iter().fold(s.items.clone(), |items, card| upsert_vault(&items, card)),
+            ..s.clone()
+        },
+        ChatAction::VaultExpire(ids) => ChatState {
+            items: s
+                .items
+                .iter()
+                .map(|item| match item {
+                    ChatItem::Vault(card) if card.status == STATUS_PENDING && ids.iter().any(|id| id == &card.request_id) => ChatItem::Vault(VaultCard {
+                        status: STATUS_EXPIRED.into(),
+                        ..card.clone()
+                    }),
+                    other => other.clone(),
+                })
+                .collect(),
+            ..s.clone()
+        },
+        ChatAction::VaultStatus { request_id, status } => ChatState {
+            items: s
+                .items
+                .iter()
+                .map(|item| match item {
+                    ChatItem::Vault(card) if card.request_id == *request_id => ChatItem::Vault(VaultCard {
+                        status: status.clone(),
+                        ..card.clone()
+                    }),
+                    other => other.clone(),
+                })
+                .collect(),
+            ..s.clone()
+        },
+        ChatAction::AnswerStatus { id, status } => ChatState {
+            items: status_answer(&s.items, id, status),
+            ..s.clone()
+        },
+        ChatAction::EvidenceAnswered { id, option } => ChatState {
+            items: set_evidence_answer(&s.items, id, EvidenceAnswer::of_option(option)),
+            ..s.clone()
+        },
         ChatAction::Reopen { surface_id, error } => {
+            let is_tool = s
+                .items
+                .iter()
+                .any(|item| matches!(item, ChatItem::ToolAction { card, .. } if card.id == *surface_id));
+            if is_tool && error.code == "APPROVAL_ALREADY_RESOLVED" {
+                return ChatState {
+                    items: set_tool_answer(&s.items, surface_id, Some(ToolAnswer::Resolved)),
+                    run: IDLE,
+                    link: s.link.clone(),
+                };
+            }
+            let is_evidence = s
+                .items
+                .iter()
+                .any(|item| matches!(item, ChatItem::EvidenceDraft { card, .. } if card.id == *surface_id));
+            if is_evidence && error.code == "APPROVAL_ALREADY_RESOLVED" {
+                return ChatState {
+                    items: set_evidence_answer(&s.items, surface_id, Some(EvidenceAnswer::Resolved)),
+                    run: IDLE,
+                    link: s.link.clone(),
+                };
+            }
             let mut items = patch_model(&s.items, surface_id, &[("open", json!(true)), ("picked", json!([]))]);
+            items = set_tool_answer(&items, surface_id, None);
             items.push(ChatItem::Error {
                 id: format!("err-answer-{}", s.items.len()),
                 error: error.clone(),

@@ -1,0 +1,60 @@
+use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
+use ApplicationsHome from "../../features/applications/index.contract"
+use TermsDocument from "../../features/terms/index.contract"
+use MyVaultScreen from "../../features/vault/index.contract"
+
+fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms"].includes(route)
+fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
+fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
+fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent"].includes(section)
+
+component MyScreens
+  props
+    route: string
+    scope: string
+    sessionChanged: action
+    back: action
+    section: string
+    theme: string
+    pickTheme: action
+    active: bool
+    askPush: action
+    pushState: string
+    birthDate: string
+    country: string
+    productUpdates: bool
+    setProductUpdates: action
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if route == "applications"
+        ApplicationsHome(active=active)
+      else if route == "plan"
+        MyPlan(scope=scope, back=back)
+      else if route == "usage"
+        MyUsage(scope=scope, back=back)
+      else if route == "memory"
+        MyMemoriesScreen(scope=scope, back=back)
+      else if route == "account"
+        MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country)
+      else if route == "notifications"
+        MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState, productOn=productUpdates, setProduct=setProductUpdates)
+      else if route == "theme"
+        MyThemeScreen(theme=theme, pickTheme=pickTheme)
+      else if route == "profileSection" and section == "home"
+        MyProfileHub(active=active)
+      else if route == "profileSection" and section == "view"
+        MyProfileScreen(back=back)
+      else if route == "profileSection"
+        MyProfileEdit(section=section, back=back)
+      else if route == "vault"
+        MyVaultScreen(scope=scope, back=back)
+      else if route == "inviteLink"
+        MyInviteSheet(back=back)
+      else if route == "deleteAccount"
+        MyDeleteScreen(scope=scope, back=back, sessionChanged=sessionChanged)
+      else if route == "terms" and isLegal(section)
+        MyLegalScreen(section=section, back=back)
+      else if route == "terms"
+        TermsDocument(kind=section, canAgree=false, showBar=false, close=back, agree=back)
+      else
+        MyHome(active=active, theme=theme)

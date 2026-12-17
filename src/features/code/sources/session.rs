@@ -1,0 +1,1729 @@
+use std::collections::HashMap;
+
+use exact_runner::{Store, Value};
+use serde_json::{json, Value as Json};
+
+use crate::app::flow::{data_of, Got, Need, Next, Reply};
+use crate::app::App;
+use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block};
+use crate::features::code::api::{
+    action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, discard_need, events as read_events,
+    get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action, post_cancel, post_create,
+    publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions as read_sessions, ActionErrorWire, ActionWire,
+    AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
+};
+use crate::features::code::constants::{
+    ACTION_BRANCH_PROTECTED, ACTION_CHECKS_FAILING, ACTION_DISCARD_FAILED, ACTION_FAILED, ACTION_GITHUB_CALL_FAILED, ACTION_GITHUB_NOT_CONNECTED,
+    ACTION_GITHUB_PERMISSION_REQUIRED, ACTION_GITHUB_REPO_NOT_ALLOWED, ACTION_NETWORK, ACTION_NOT_PENDING, ACTION_PR_NOT_FROM_SESSION, ACTION_PR_NOT_MERGEABLE,
+    ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, BRANCH_PROTECTED, CHECKS_FAILING, GITHUB_CALL_FAILED, GITHUB_NOT_CONNECTED,
+    GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NO_PUBLISH, PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE,
+    PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS, SEND_FAILED,
+    SESSIONS_FAILED, STREAM_LOST,
+};
+use crate::shapes::{self, ContractValue};
+use crate::shared::api::errors::ApiFailure;
+use crate::shared::utils::text::split_paragraphs;
+
+#[derive(Debug, Clone, PartialEq)]
+struct Line {
+    id: String,
+    role: String,
+    body: String,
+    blocks: Vec<Block>,
+    paragraphs: Vec<Vec<Block>>,
+    attachments: Vec<AttachmentWire>,
+    plan: bool,
+    plan_title: String,
+}
+
+fn md_blocks(text: &str) -> Vec<Block> {
+    split_bot_text(text).iter().map(keep_block_words).collect()
+}
+
+fn md_user_blocks(text: &str) -> Vec<Block> {
+    split_user_text(text).iter().map(keep_block_words).collect()
+}
+
+fn md_paragraphs(text: &str) -> Vec<Vec<Block>> {
+    let parts = split_paragraphs(text);
+    if parts.len() < 2 {
+        return vec![];
+    }
+    parts.iter().map(|part| md_blocks(part)).collect()
+}
+
+fn plan_heading(body: &str) -> Option<String> {
+    body.lines().find_map(|line| {
+        let rest = line.trim().strip_prefix('#')?;
+        if !rest.chars().next().is_some_and(char::is_whitespace) {
+            return None;
+        }
+        let title = rest.trim().trim_end_matches('#').trim();
+        (!title.is_empty()).then(|| title.chars().take(200).collect())
+    })
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct View {
+    loaded: bool,
+    id: String,
+    title: String,
+    status: String,
+    error: String,
+    error_attachment: String,
+    running: bool,
+    note: String,
+    lines: Vec<Line>,
+    live: String,
+    seq: f64,
+    sent: f64,
+    version: f64,
+    link: String,
+    delay_ms: f64,
+    plan_gate: bool,
+    model_rejected: bool,
+    model: String,
+    publish: PublishWire,
+    has_publish: bool,
+    publish_error: String,
+    actions: Vec<ActionWire>,
+    from_bot_plan: bool,
+}
+
+impl View {
+    fn fresh(route: &str) -> View {
+        View {
+            loaded: route == "new",
+            id: String::new(),
+            title: if route == "new" { "새 세션".into() } else { String::new() },
+            status: "idle".into(),
+            error: String::new(),
+            error_attachment: String::new(),
+            running: false,
+            note: String::new(),
+            lines: Vec::new(),
+            live: String::new(),
+            seq: 0.0,
+            sent: 0.0,
+            version: if route == "new" { 1.0 } else { 0.0 },
+            link: String::new(),
+            delay_ms: 0.0,
+            plan_gate: false,
+            model_rejected: false,
+            model: String::new(),
+            publish: PublishWire::default(),
+            has_publish: false,
+            publish_error: String::new(),
+            actions: Vec::new(),
+            from_bot_plan: false,
+        }
+    }
+
+    fn bump(&mut self) {
+        self.version += 1.0;
+    }
+
+    fn shape(&self) -> shapes::CodeSessionView {
+        shapes::CodeSessionView {
+            loaded: self.loaded,
+            id: self.id.clone(),
+            title: self.title.clone(),
+            status: self.status.clone(),
+            error: self.error.clone(),
+            error_attachment: self.error_attachment.clone(),
+            running: self.running,
+            note: self.note.clone(),
+            lines: self
+                .lines
+                .iter()
+                .map(|line| shapes::CodeLine {
+                    id: line.id.clone(),
+                    role: line.role.clone(),
+                    body: line.body.clone(),
+                    blocks: line.blocks.iter().cloned().map(block_shape).collect(),
+                    paragraphs: line.paragraphs.iter().map(|p| p.iter().cloned().map(block_shape).collect()).collect(),
+                    attachments: line.attachments.iter().map(attachment_shape).collect(),
+                    plan: line.plan,
+                    plan_title: line.plan_title.clone(),
+                })
+                .collect(),
+            live: self.live.clone(),
+            live_blocks: md_blocks(&self.live).into_iter().map(block_shape).collect(),
+            live_paragraphs: md_paragraphs(&self.live)
+                .into_iter()
+                .map(|p| p.into_iter().map(block_shape).collect())
+                .collect(),
+            seq: self.seq,
+            sent: self.sent,
+            version: self.version,
+            link: self.link.clone(),
+            delay_ms: self.delay_ms,
+            plan_gate: self.plan_gate,
+            model_rejected: self.model_rejected,
+            model: self.model.clone(),
+            publish: super::publish_shape(&self.publish),
+            has_publish: self.has_publish,
+            publish_error: self.publish_error.clone(),
+            actions: self.actions.iter().map(super::action_shape).collect(),
+            user_ink: crate::shared::utils::ink::theme_ink("push.bubbleFill"),
+            bot_ink: crate::shared::utils::ink::theme_ink("push.fill"),
+            chip_ink: crate::shared::utils::ink::theme_ink("push.bg"),
+        }
+    }
+
+    fn value(&self) -> Value {
+        self.shape().to_value()
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Slot {
+    view: View,
+    pending: Option<String>,
+    pending_model: String,
+    pending_attachments: Vec<String>,
+    accepted: bool,
+    resume: bool,
+    cancel: bool,
+    terminal: bool,
+    retries: usize,
+    publish_dirty: bool,
+    actions_dirty: bool,
+}
+
+impl Slot {
+    fn fresh(route: &str) -> Slot {
+        Slot {
+            view: View::fresh(route),
+            pending: None,
+            pending_model: String::new(),
+            pending_attachments: Vec::new(),
+            accepted: false,
+            resume: false,
+            cancel: false,
+            terminal: false,
+            retries: 0,
+            publish_dirty: false,
+            actions_dirty: false,
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Desk {
+    sign_in: u64,
+    slots: HashMap<String, Slot>,
+}
+
+impl Desk {
+    pub fn sync(&mut self, sign_in: u64) {
+        if self.sign_in != sign_in {
+            self.slots.clear();
+            self.sign_in = sign_in;
+        }
+    }
+
+    fn slot(&mut self, route: &str) -> &mut Slot {
+        self.slots.entry(route.to_string()).or_insert_with(|| Slot::fresh(route))
+    }
+
+    pub fn rename_slot(&mut self, from: &str, to: &str) {
+        if from == to || to.is_empty() {
+            return;
+        }
+        let Some(slot) = self.slots.remove(from) else {
+            return;
+        };
+        self.slots.insert(to.to_string(), slot);
+    }
+}
+
+fn answer(view: &View) -> Next {
+    Next::Done(Reply::Answer(Ok(view.value())))
+}
+
+fn emit(view: &View) -> Next {
+    Next::Emit(Reply::Answer(Ok(view.value())))
+}
+
+fn failure_text(failure: &ApiFailure, fallback: &str) -> String {
+    if failure.message.is_empty() {
+        fallback.to_string()
+    } else {
+        failure.message.clone()
+    }
+}
+
+fn title_of(text: &str) -> String {
+    let line = text.lines().next().unwrap_or("").trim();
+    let title: String = line.chars().take(40).collect();
+    if title.is_empty() {
+        "Code".into()
+    } else {
+        title
+    }
+}
+
+fn with_model(mut body: Json, model: &str) -> Json {
+    if !model.is_empty() {
+        body["model"] = json!(model);
+    }
+    body
+}
+
+fn with_attachments(mut body: Json, ids: &[String]) -> Json {
+    if !ids.is_empty() {
+        body["attachments"] = json!(ids);
+    }
+    body
+}
+
+fn model_rejection(code: &str) -> bool {
+    code == "MODEL_NOT_ALLOWED" || code == "VALIDATION_ERROR"
+}
+
+fn detail<'a>(failure: &'a ApiFailure, key: &str) -> Option<&'a str> {
+    failure.details.as_ref()?.get(key)?.as_str()
+}
+
+fn is_attachment_failure(failure: &ApiFailure) -> bool {
+    detail(failure, "field") == Some("attachments") || failure.code == "ATTACHMENT_IN_USE"
+}
+
+fn send_failure(failure: &ApiFailure) -> (String, String) {
+    let id = detail(failure, "id").unwrap_or_default().to_string();
+    if detail(failure, "field") == Some("attachments") {
+        return (ATTACHMENTS_REJECTED.into(), id);
+    }
+    if failure.code == "ATTACHMENT_IN_USE" {
+        return (ATTACHMENT_IN_USE_MESSAGE.into(), id);
+    }
+    if failure.status == 413 {
+        return (ATTACHMENTS_TOO_BIG.into(), String::new());
+    }
+    (failure_text(failure, SEND_FAILED), String::new())
+}
+
+fn model_rejected_outcome(outcome: &exact_runner::Outcome) -> bool {
+    if let Some(failure) = outcome_failure(outcome) {
+        return (failure.status == 403 || failure.status == 400) && !is_attachment_failure(&failure) && model_rejection(&failure.code);
+    }
+    match outcome {
+        exact_runner::Outcome::Failed { message, .. } => message.contains("MODEL_NOT_ALLOWED") || message.contains("VALIDATION_ERROR"),
+        _ => false,
+    }
+}
+
+fn accept(slot: &mut Slot) {
+    if !slot.accepted {
+        slot.accepted = true;
+        slot.view.sent += 1.0;
+        slot.view.bump();
+    }
+}
+
+fn kind_label(kind: &str) -> String {
+    match kind {
+        "image" => "이미지".into(),
+        "pdf" => "PDF".into(),
+        "text" => "텍스트".into(),
+        other => other.into(),
+    }
+}
+
+fn size_label(bytes: f64) -> String {
+    if bytes >= 1024.0 * 1024.0 {
+        format!("{:.1}MB", bytes / (1024.0 * 1024.0))
+    } else if bytes >= 1024.0 {
+        format!("{}KB", (bytes / 1024.0).round() as i64)
+    } else {
+        format!("{}B", bytes.max(0.0).round() as i64)
+    }
+}
+
+fn attachment_shape(attachment: &AttachmentWire) -> shapes::CodeAttachment {
+    shapes::CodeAttachment {
+        id: attachment.id.clone(),
+        name: attachment.name.clone(),
+        kind: kind_label(&attachment.kind),
+        size: size_label(attachment.size_bytes),
+    }
+}
+
+fn note_of(kind: &str, text: &str, name: &str) -> String {
+    if !text.is_empty() {
+        return text.to_string();
+    }
+    match kind {
+        "status" if name == "planning" => "계획을 세우는 중".into(),
+        "status" if name == "plugins" => "플러그인을 준비하는 중".into(),
+        "status" if name == "waiting_input" => "입력을 기다리고 있어요".into(),
+        "tool" if !name.is_empty() => format!("도구 {name}"),
+        _ => String::new(),
+    }
+}
+
+enum Frame {
+    Token {
+        seq: f64,
+        text: String,
+    },
+    Status {
+        seq: f64,
+        note: String,
+    },
+    Tool {
+        seq: f64,
+        note: String,
+    },
+    Diff {
+        seq: f64,
+        note: String,
+    },
+    PublishPending {
+        seq: f64,
+        id: String,
+        files: Vec<PublishFileWire>,
+        totals: PublishTotalsWire,
+    },
+    ActionPending {
+        seq: f64,
+        action: ActionWire,
+    },
+    Done {
+        seq: f64,
+    },
+    Error {
+        seq: f64,
+        message: String,
+    },
+    Cancelled {
+        seq: f64,
+    },
+}
+
+fn frame_of(data: &str) -> Option<Frame> {
+    let v: Json = serde_json::from_str(data).ok()?;
+    let kind = v.get("type").and_then(Json::as_str)?;
+    let seq = v.get("seq").and_then(Json::as_f64).unwrap_or(0.0);
+    let text = v.get("text").and_then(Json::as_str).unwrap_or_default();
+    let name = v.get("name").and_then(Json::as_str).unwrap_or_default();
+    let phase = v.get("phase").and_then(Json::as_str).unwrap_or_default();
+    Some(match kind {
+        "token" => Frame::Token { seq, text: text.to_string() },
+        "status" => Frame::Status {
+            seq,
+            note: note_of("status", text, phase),
+        },
+        "tool" => Frame::Tool {
+            seq,
+            note: note_of("tool", text, name),
+        },
+        "diff" => Frame::Diff {
+            seq,
+            note: v.get("path").and_then(Json::as_str).unwrap_or_default().to_string(),
+        },
+        "publish_pending" => {
+            let id = v.get("publishId").and_then(Json::as_str).unwrap_or_default();
+            if id.is_empty() {
+                return None;
+            }
+            Frame::PublishPending {
+                seq,
+                id: id.to_string(),
+                files: publish_files(v.get("files")),
+                totals: publish_totals(v.get("totals")),
+            }
+        }
+        "action_pending" => Frame::ActionPending {
+            seq,
+            action: pending_action(&v)?,
+        },
+        "done" => Frame::Done { seq },
+        "error" => Frame::Error {
+            seq,
+            message: v
+                .get("message")
+                .and_then(Json::as_str)
+                .or_else(|| v.get("error").and_then(|e| e.get("message")).and_then(Json::as_str))
+                .unwrap_or(SEND_FAILED)
+                .to_string(),
+        },
+        "cancelled" => Frame::Cancelled { seq },
+        _ => return None,
+    })
+}
+
+fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
+    let from_bot_plan = view.from_bot_plan;
+    let mut first_user = true;
+    view.lines = messages
+        .into_iter()
+        .map(|message| {
+            let blocks = if message.role == "user" {
+                md_user_blocks(&message.body)
+            } else {
+                md_blocks(&message.body)
+            };
+            let is_first_user = message.role == "user" && first_user;
+            if message.role == "user" {
+                first_user = false;
+            }
+            let plan_title = if from_bot_plan && is_first_user {
+                plan_heading(&message.body).unwrap_or_default()
+            } else {
+                String::new()
+            };
+            let plan = from_bot_plan && is_first_user && !plan_title.is_empty();
+            Line {
+                id: message.id,
+                role: message.role,
+                body: message.body.clone(),
+                blocks,
+                paragraphs: md_paragraphs(&message.body),
+                attachments: message.attachments,
+                plan,
+                plan_title,
+            }
+        })
+        .collect();
+    view.live.clear();
+    view.seq = 0.0;
+    for event in events {
+        view.seq = view.seq.max(event.seq);
+        if event.kind == "token" {
+            view.live.push_str(&event.text);
+        } else if (event.kind == "status" || event.kind == "tool") && !event.text.is_empty() {
+            view.note = event.text;
+        }
+    }
+    if view.lines.last().is_some_and(|line| line.role == "assistant" && line.body == view.live) {
+        view.live.clear();
+    }
+}
+
+fn fold_live(view: &mut View) {
+    if view.live.is_empty() {
+        return;
+    }
+    let id = format!("live-{}", seq_text(view.seq));
+    let body = std::mem::take(&mut view.live);
+    let blocks = md_blocks(&body);
+    let paragraphs = md_paragraphs(&body);
+    view.lines.push(Line {
+        id,
+        role: "assistant".into(),
+        body,
+        blocks,
+        paragraphs,
+        attachments: Vec::new(),
+        plan: false,
+        plan_title: String::new(),
+    });
+}
+
+fn apply_frame(view: &mut View, frame: Frame) -> bool {
+    match frame {
+        Frame::Token { seq, text } => {
+            view.seq = view.seq.max(seq);
+            view.live.push_str(&text);
+            view.running = true;
+            false
+        }
+        Frame::Status { seq, note } | Frame::Tool { seq, note } | Frame::Diff { seq, note } => {
+            view.seq = view.seq.max(seq);
+            if !note.is_empty() {
+                view.note = note;
+            }
+            view.running = true;
+            false
+        }
+        Frame::PublishPending { seq, id, files, totals } => {
+            view.seq = view.seq.max(seq);
+            if view.has_publish && view.publish.id == id {
+                view.publish.status = "PENDING".into();
+                view.publish.files = files;
+                view.publish.totals = totals;
+                view.publish.pull_request = Default::default();
+                view.publish.published_as.clear();
+                view.publish.error = Default::default();
+                view.publish.published_at.clear();
+            } else {
+                view.publish = PublishWire::pending(id, files, totals);
+            }
+            view.has_publish = true;
+            view.publish_error.clear();
+            view.running = true;
+            false
+        }
+        Frame::ActionPending { seq, action } => {
+            view.seq = view.seq.max(seq);
+            if !view.actions.iter().any(|existing| existing.id == action.id) {
+                view.actions.insert(0, action);
+            }
+            view.running = true;
+            false
+        }
+        Frame::Done { seq } => {
+            view.seq = view.seq.max(seq);
+            fold_live(view);
+            view.running = false;
+            view.status = "completed".into();
+            view.note.clear();
+            view.link.clear();
+            true
+        }
+        Frame::Error { seq, message } => {
+            view.seq = view.seq.max(seq);
+            view.running = false;
+            view.status = "failed".into();
+            view.error = message;
+            view.link.clear();
+            true
+        }
+        Frame::Cancelled { seq } => {
+            view.seq = view.seq.max(seq);
+            fold_live(view);
+            view.running = false;
+            view.status = "idle".into();
+            view.note.clear();
+            view.link.clear();
+            true
+        }
+    }
+}
+
+fn apply_publish(view: &mut View, result: Result<Option<Json>, ApiFailure>) {
+    match result {
+        Ok(Some(body)) => {
+            view.publish = read_publish(&body).unwrap_or_default();
+            view.has_publish = !view.publish.id.is_empty();
+            view.publish_error.clear();
+        }
+        Ok(None) => {
+            view.publish = PublishWire::default();
+            view.has_publish = false;
+            view.publish_error.clear();
+        }
+        Err(failure) if failure.status == 404 || failure.code == NO_PUBLISH => {
+            view.publish = PublishWire::default();
+            view.has_publish = false;
+            view.publish_error.clear();
+        }
+        Err(_) => {}
+    }
+}
+
+fn apply_actions(view: &mut View, result: Result<Option<Json>, ApiFailure>) {
+    match result {
+        Ok(Some(body)) => view.actions = read_actions(&body),
+        Ok(None) => view.actions.clear(),
+        Err(_) => {}
+    }
+}
+
+enum Then {
+    Send(String),
+    Follow,
+}
+
+enum AfterPublish {
+    Open,
+    Stream,
+}
+
+enum AfterActions {
+    Open,
+    Stream,
+}
+
+enum Step {
+    Start,
+    Token(Then),
+    Creating,
+    Loading,
+    Publish(AfterPublish),
+    Actions(AfterActions),
+    Cancelling,
+    Streaming,
+}
+
+pub struct Thread {
+    route: String,
+    at: Step,
+}
+
+impl Thread {
+    pub fn new(route: &str) -> Thread {
+        Thread {
+            route: route.into(),
+            at: Step::Start,
+        }
+    }
+
+    fn done(&self, app: &mut App) -> Next {
+        let view = app.code().slot(&self.route).view.clone();
+        answer(&view)
+    }
+
+    fn adopt_session_route(&mut self, app: &mut App) {
+        let id = app.code().slot(&self.route).view.id.clone();
+        if id.is_empty() || self.route == id {
+            return;
+        }
+        app.code().rename_slot(&self.route, &id);
+        self.route = id;
+    }
+
+    fn show(&self, app: &mut App) -> Next {
+        let slot = app.code().slot(&self.route);
+        slot.view.bump();
+        emit(&slot.view.clone())
+    }
+
+    fn token(&mut self, then: Then) -> Next {
+        self.at = Step::Token(then);
+        Next::Need(Need::Token(false))
+    }
+
+    fn open_stream(&mut self, request: exact_runner::Request) -> Next {
+        self.at = Step::Streaming;
+        Next::Need(Need::Stream(request))
+    }
+
+    fn follow(&mut self, app: &mut App, token: Option<&str>) -> Next {
+        let slot = app.code().slot(&self.route);
+        let id = slot.view.id.clone();
+        slot.resume = false;
+        slot.view.link.clear();
+        slot.view.running = true;
+        if id.is_empty() {
+            slot.view.error = SEND_FAILED.into();
+            slot.view.running = false;
+            return self.done(app);
+        }
+        let seq_n = slot.view.seq;
+        self.open_stream(active_stream(app, &id, seq_n, token))
+    }
+
+    fn begin_send(&mut self, app: &mut App, store: &Store, token: Option<&str>, text: String) -> Next {
+        let slot = app.code().slot(&self.route);
+        slot.terminal = false;
+        slot.cancel = false;
+        slot.retries = 0;
+        slot.view.error.clear();
+        slot.view.model_rejected = false;
+        slot.view.publish_error.clear();
+        slot.publish_dirty = false;
+        slot.actions_dirty = false;
+        slot.view.running = true;
+        slot.view.link.clear();
+        let model = slot.pending_model.clone();
+        let attachments = slot.pending_attachments.clone();
+        if slot.view.id.is_empty() {
+            let body = with_attachments(with_model(json!({ "title": title_of(&text), "text": text }), &model), &attachments);
+            self.at = Step::Creating;
+            return post_create(body);
+        }
+        let id = slot.view.id.clone();
+        let body = with_attachments(with_model(json!({ "text": text }), &model), &attachments);
+        let _ = store;
+        self.open_stream(message_stream(app, &id, &body, token))
+    }
+
+    fn lost(&mut self, app: &mut App) -> Next {
+        let route = self.route.clone();
+        let stop = {
+            let slot = app.code().slot(&route);
+            slot.terminal || slot.cancel
+        };
+        if stop {
+            let slot = app.code().slot(&route);
+            slot.view.running = false;
+            slot.view.link.clear();
+            return self.done(app);
+        }
+        let slot = app.code().slot(&route);
+        slot.retries += 1;
+        let delay = RESUME_DELAYS_MS.get(slot.retries - 1).copied();
+        if let Some(delay) = delay {
+            slot.resume = true;
+            slot.view.running = true;
+            slot.view.link = "resume".into();
+            slot.view.delay_ms = delay;
+            slot.view.bump();
+            return answer(&slot.view.clone());
+        }
+        slot.view.running = false;
+        slot.view.link.clear();
+        slot.view.error = STREAM_LOST.into();
+        slot.view.bump();
+        answer(&slot.view.clone())
+    }
+
+    fn fail_send(&mut self, app: &mut App, message: String) -> Next {
+        let slot = app.code().slot(&self.route);
+        slot.view.error = message;
+        slot.view.running = false;
+        slot.view.loaded = true;
+        slot.view.link.clear();
+        slot.view.bump();
+        self.done(app)
+    }
+
+    fn finish_open(&mut self, app: &mut App) -> Next {
+        if app.code().slot(&self.route).view.running {
+            return self.token(Then::Follow);
+        }
+        let slot = app.code().slot(&self.route);
+        fold_live(&mut slot.view);
+        slot.view.live.clear();
+        slot.view.running = false;
+        slot.view.note.clear();
+        slot.view.link.clear();
+        self.done(app)
+    }
+
+    fn load(&mut self, id: &str) -> Next {
+        self.at = Step::Loading;
+        get_one(id)
+    }
+}
+
+impl crate::app::flow::Flow for Thread {
+    fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
+        let route = self.route.clone();
+        match (std::mem::replace(&mut self.at, Step::Start), got) {
+            (Step::Start, _) => {
+                let slot = app.code().slot(&route);
+                if let Some(text) = slot.pending.take() {
+                    return self.token(Then::Send(text));
+                }
+                if slot.resume && !slot.view.id.is_empty() {
+                    return self.token(Then::Follow);
+                }
+                if route == "new" && slot.view.id.is_empty() {
+                    slot.view.loaded = true;
+                    return self.done(app);
+                }
+                let id = if slot.view.id.is_empty() { route } else { slot.view.id.clone() };
+                self.load(&id)
+            }
+            (Step::Token(then), Got::Access(token)) => match then {
+                Then::Send(text) => self.begin_send(app, store, token.as_deref(), text),
+                Then::Follow => self.follow(app, token.as_deref()),
+            },
+            (Step::Creating, Got::Api(result)) => match data_of(Got::Api(result)) {
+                Ok(Some(body)) => match read_session(&body) {
+                    Some(session) => {
+                        let (cancel, session_id) = {
+                            let slot = app.code().slot(&route);
+                            slot.view.id = session.id.clone();
+                            if slot.view.title.is_empty() || slot.view.title == "새 세션" {
+                                slot.view.title = session.title.clone();
+                            }
+                            slot.view.status = session.status.clone();
+                            slot.view.model = session.model.clone().unwrap_or_default();
+                            slot.view.loaded = true;
+                            accept(slot);
+                            (slot.cancel, session.id.clone())
+                        };
+                        self.adopt_session_route(app);
+                        if cancel {
+                            self.at = Step::Cancelling;
+                            return post_cancel(&session_id);
+                        }
+                        self.token(Then::Follow)
+                    }
+                    None => self.fail_send(app, SEND_FAILED.into()),
+                },
+                Ok(None) => self.fail_send(app, SEND_FAILED.into()),
+                Err(failure) => {
+                    if is_attachment_failure(&failure) || failure.status == 413 {
+                        let (message, id) = send_failure(&failure);
+                        let slot = app.code().slot(&route);
+                        slot.view.error_attachment = id;
+                        self.fail_send(app, message)
+                    } else if model_rejection(&failure.code) {
+                        let slot = app.code().slot(&route);
+                        slot.view.model_rejected = true;
+                        self.fail_send(app, MODEL_NOT_ALLOWED_MESSAGE.into())
+                    } else {
+                        self.fail_send(app, failure_text(&failure, SEND_FAILED))
+                    }
+                }
+            },
+            (Step::Loading, Got::Api(result)) => match data_of(Got::Api(result.clone())) {
+                Ok(Some(body)) => {
+                    let session = read_session(&body);
+                    let messages = read_messages(&body);
+                    let events = read_events(&body);
+                    let running = {
+                        let slot = app.code().slot(&route);
+                        if let Some(session) = session.as_ref() {
+                            fill_session(&mut slot.view, session);
+                        }
+                        apply_saved(&mut slot.view, messages, events);
+                        slot.view.loaded = true;
+                        slot.view.error.clear();
+                        slot.view.status == "running"
+                    };
+                    self.adopt_session_route(app);
+                    let id = app.code().slot(&self.route).view.id.clone();
+                    if !id.is_empty() {
+                        app.code().slot(&self.route).view.running = running;
+                        self.at = Step::Publish(AfterPublish::Open);
+                        return get_publish_need(&id);
+                    }
+                    let slot = app.code().slot(&self.route);
+                    if running {
+                        slot.view.running = true;
+                        self.token(Then::Follow)
+                    } else {
+                        fold_live(&mut slot.view);
+                        slot.view.live.clear();
+                        slot.view.running = false;
+                        slot.view.note.clear();
+                        slot.view.link.clear();
+                        self.done(app)
+                    }
+                }
+                Ok(None) => {
+                    let slot = app.code().slot(&route);
+                    slot.view.loaded = true;
+                    slot.view.error = SESSIONS_FAILED.into();
+                    self.done(app)
+                }
+                Err(failure) => {
+                    let slot = app.code().slot(&route);
+                    slot.view.loaded = true;
+                    slot.view.plan_gate = failure.code == "CODE_PLAN_REQUIRED";
+                    slot.view.error = if slot.view.plan_gate {
+                        String::new()
+                    } else {
+                        failure_text(&failure, SESSIONS_FAILED)
+                    };
+                    self.done(app)
+                }
+            },
+            (Step::Publish(after), Got::Api(result)) => {
+                {
+                    let slot = app.code().slot(&route);
+                    apply_publish(&mut slot.view, data_of(Got::Api(result)));
+                    slot.view.bump();
+                }
+                match after {
+                    AfterPublish::Open => {
+                        let id = app.code().slot(&route).view.id.clone();
+                        if !id.is_empty() {
+                            self.at = Step::Actions(AfterActions::Open);
+                            return get_actions_need(&id);
+                        }
+                        self.finish_open(app)
+                    }
+                    AfterPublish::Stream => {
+                        let (id, dirty) = {
+                            let slot = app.code().slot(&route);
+                            (slot.view.id.clone(), slot.actions_dirty)
+                        };
+                        if dirty && !id.is_empty() {
+                            let slot = app.code().slot(&route);
+                            slot.actions_dirty = false;
+                            self.at = Step::Actions(AfterActions::Stream);
+                            return get_actions_need(&id);
+                        }
+                        let slot = app.code().slot(&route);
+                        slot.view.running = false;
+                        slot.view.link.clear();
+                        self.done(app)
+                    }
+                }
+            }
+            (Step::Actions(after), Got::Api(result)) => {
+                {
+                    let slot = app.code().slot(&route);
+                    apply_actions(&mut slot.view, data_of(Got::Api(result)));
+                    slot.view.bump();
+                }
+                match after {
+                    AfterActions::Open => self.finish_open(app),
+                    AfterActions::Stream => {
+                        let slot = app.code().slot(&route);
+                        slot.view.running = false;
+                        slot.view.link.clear();
+                        self.done(app)
+                    }
+                }
+            }
+            (Step::Streaming, Got::Message(message)) => {
+                let cancel = app.code().slot(&route).cancel;
+                if cancel {
+                    app.code().slot(&route).view.running = false;
+                    return self.show(app);
+                }
+                if let Some(frame) = frame_of(&message.data) {
+                    let pending = matches!(&frame, Frame::PublishPending { .. });
+                    let action_pending = matches!(&frame, Frame::ActionPending { .. });
+                    let slot = app.code().slot(&route);
+                    if pending {
+                        slot.publish_dirty = true;
+                    }
+                    if action_pending {
+                        slot.actions_dirty = true;
+                    }
+                    accept(slot);
+                    slot.terminal = apply_frame(&mut slot.view, frame);
+                }
+                self.at = Step::Streaming;
+                self.show(app)
+            }
+            (Step::Cancelling, _) => {
+                let slot = app.code().slot(&route);
+                slot.view.running = false;
+                slot.view.status = "idle".into();
+                slot.view.link.clear();
+                self.done(app)
+            }
+            (Step::Streaming, Got::Ended(outcome)) => {
+                let slot = app.code().slot(&route);
+                if slot.terminal || slot.cancel {
+                    slot.view.running = false;
+                    slot.view.link.clear();
+                    let id = slot.view.id.clone();
+                    if slot.publish_dirty && !id.is_empty() {
+                        slot.publish_dirty = false;
+                        self.at = Step::Publish(AfterPublish::Stream);
+                        return get_publish_need(&id);
+                    }
+                    if slot.actions_dirty && !id.is_empty() {
+                        slot.actions_dirty = false;
+                        self.at = Step::Actions(AfterActions::Stream);
+                        return get_actions_need(&id);
+                    }
+                    return self.done(app);
+                }
+                if let Some(failure) = outcome_failure(&outcome) {
+                    if is_attachment_failure(&failure) || failure.status == 413 {
+                        let (message, id) = send_failure(&failure);
+                        slot.view.error_attachment = id;
+                        return self.fail_send(app, message);
+                    }
+                }
+                if matches!(&outcome, exact_runner::Outcome::Response(response) if (200..300).contains(&response.status)) {
+                    accept(slot);
+                }
+                if model_rejected_outcome(&outcome) {
+                    slot.view.model_rejected = true;
+                    slot.view.error = MODEL_NOT_ALLOWED_MESSAGE.into();
+                    slot.view.running = false;
+                    slot.view.link.clear();
+                    slot.view.bump();
+                    return self.done(app);
+                }
+                if ended_no_active_stream(&outcome) {
+                    let id = slot.view.id.clone();
+                    if !id.is_empty() {
+                        return self.load(&id);
+                    }
+                }
+                self.lost(app)
+            }
+            _ => self.done(app),
+        }
+    }
+}
+
+fn ended_no_active_stream(outcome: &exact_runner::Outcome) -> bool {
+    match outcome {
+        exact_runner::Outcome::Response(response) if response.status == 409 => {
+            outcome_failure(outcome).is_some_and(|failure| failure.code == "NO_ACTIVE_STREAM")
+        }
+        exact_runner::Outcome::Failed { message, .. } => message.contains("NO_ACTIVE_STREAM") || message.contains("no active stream"),
+        _ => false,
+    }
+}
+
+fn fill_session(view: &mut View, session: &SessionWire) {
+    view.id = session.id.clone();
+    view.title = session.title.clone();
+    view.status = session.status.clone();
+    view.model = session.model.clone().unwrap_or_default();
+    view.from_bot_plan = session.is_bot_plan();
+}
+
+pub struct Send {
+    route: String,
+    text: String,
+    model: String,
+    attachments: Vec<String>,
+    files: Vec<AttachmentWire>,
+}
+
+impl Send {
+    pub fn new(route: &str, text: &str, model: &str, attachments: Vec<String>, files: Vec<AttachmentWire>) -> Send {
+        Send {
+            route: route.into(),
+            text: text.into(),
+            model: model.into(),
+            attachments,
+            files,
+        }
+    }
+}
+
+impl crate::app::flow::Flow for Send {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
+        let slot = app.code().slot(&self.route);
+        slot.view.lines.push(Line {
+            id: format!("local-{}", slot.view.lines.len() + 1),
+            role: "user".into(),
+            body: self.text.clone(),
+            blocks: md_user_blocks(&self.text),
+            paragraphs: vec![],
+            attachments: self.files.clone(),
+            plan: false,
+            plan_title: String::new(),
+        });
+        if slot.view.title.is_empty() || slot.view.title == "새 세션" {
+            slot.view.title = title_of(&self.text);
+        }
+        slot.pending = Some(self.text.clone());
+        slot.pending_model = self.model.clone();
+        slot.pending_attachments = self.attachments.clone();
+        slot.accepted = false;
+        slot.view.error.clear();
+        slot.view.error_attachment.clear();
+        slot.view.running = true;
+        slot.view.loaded = true;
+        slot.view.link = "send".into();
+        slot.view.delay_ms = 0.0;
+        slot.resume = false;
+        slot.cancel = false;
+        slot.terminal = false;
+        slot.publish_dirty = false;
+        slot.actions_dirty = false;
+        slot.view.publish_error.clear();
+        slot.view.bump();
+        answer(&slot.view.clone())
+    }
+}
+
+pub struct Stop {
+    route: String,
+    at: Step,
+}
+
+impl Stop {
+    pub fn new(route: &str) -> Stop {
+        Stop {
+            route: route.into(),
+            at: Step::Start,
+        }
+    }
+}
+
+impl crate::app::flow::Flow for Stop {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        let route = self.route.clone();
+        match (std::mem::replace(&mut self.at, Step::Start), got) {
+            (Step::Start, _) => {
+                let slot = app.code().slot(&route);
+                slot.cancel = true;
+                slot.view.running = false;
+                slot.view.link.clear();
+                slot.view.bump();
+                let id = slot.view.id.clone();
+                if id.is_empty() {
+                    return answer(&slot.view.clone());
+                }
+                self.at = Step::Loading;
+                post_cancel(&id)
+            }
+            (_, Got::Api(result)) => {
+                let slot = app.code().slot(&route);
+                if let Err(failure) = data_of(Got::Api(result)) {
+                    if failure.status != 409 {
+                        slot.view.error = failure_text(&failure, SEND_FAILED);
+                    }
+                }
+                slot.view.running = false;
+                slot.view.bump();
+                answer(&slot.view.clone())
+            }
+            _ => {
+                let view = app.code().slot(&route).view.clone();
+                answer(&view)
+            }
+        }
+    }
+}
+
+pub struct PublishAction {
+    route: String,
+    approve: bool,
+    at: ActionStep,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ActionStep {
+    Start,
+    Send,
+    Reread,
+}
+
+impl PublishAction {
+    pub fn approve(route: &str) -> PublishAction {
+        PublishAction {
+            route: route.into(),
+            approve: true,
+            at: ActionStep::Start,
+        }
+    }
+
+    pub fn discard(route: &str) -> PublishAction {
+        PublishAction {
+            route: route.into(),
+            approve: false,
+            at: ActionStep::Start,
+        }
+    }
+
+    fn done(&self, app: &mut App) -> Next {
+        let view = app.code().slot(&self.route).view.clone();
+        answer(&view)
+    }
+
+    fn fail(&self, app: &mut App, failure: &ApiFailure) -> Next {
+        let slot = app.code().slot(&self.route);
+        if failure.code == GITHUB_NOT_CONNECTED {
+            slot.view.publish_error = PUBLISH_GITHUB_NOT_CONNECTED.into();
+        } else if failure.code == GITHUB_PUSH_FAILED || (self.approve && failure.status == 502) {
+            if slot.view.has_publish {
+                slot.view.publish.status = "FAILED".into();
+                slot.view.publish.error = PublishErrorWire {
+                    code: GITHUB_PUSH_FAILED.into(),
+                    message: PUBLISH_PUSH_FAILED.into(),
+                };
+                slot.view.publish_error.clear();
+            } else {
+                slot.view.publish_error = PUBLISH_PUSH_FAILED.into();
+            }
+        } else if failure.status == 0 {
+            slot.view.publish_error = PUBLISH_NETWORK.into();
+        } else if !failure.message.is_empty() {
+            slot.view.publish_error = failure.message.clone();
+        } else {
+            slot.view.publish_error = if self.approve {
+                PUBLISH_PUSH_FAILED.into()
+            } else {
+                PUBLISH_DISCARD_FAILED.into()
+            };
+        }
+        slot.view.bump();
+        self.done(app)
+    }
+}
+
+impl crate::app::flow::Flow for PublishAction {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        let route = self.route.clone();
+        match (std::mem::replace(&mut self.at, ActionStep::Start), got) {
+            (ActionStep::Start, _) => {
+                let id = app.code().slot(&route).view.id.clone();
+                if id.is_empty() {
+                    return self.done(app);
+                }
+                self.at = ActionStep::Send;
+                if self.approve {
+                    approve_need(&id)
+                } else {
+                    discard_need(&id)
+                }
+            }
+            (ActionStep::Send, Got::Api(result)) => match data_of(Got::Api(result)) {
+                Ok(Some(body)) => {
+                    let parsed = read_publish(&body);
+                    let slot = app.code().slot(&route);
+                    match parsed {
+                        Some(publish) => {
+                            slot.view.publish = publish;
+                            slot.view.has_publish = true;
+                            slot.view.publish_error.clear();
+                        }
+                        None => {
+                            slot.view.publish_error = if self.approve {
+                                PUBLISH_PUSH_FAILED.into()
+                            } else {
+                                PUBLISH_DISCARD_FAILED.into()
+                            };
+                        }
+                    }
+                    slot.view.bump();
+                    self.done(app)
+                }
+                Ok(None) => {
+                    let slot = app.code().slot(&route);
+                    slot.view.publish_error = if self.approve {
+                        PUBLISH_PUSH_FAILED.into()
+                    } else {
+                        PUBLISH_DISCARD_FAILED.into()
+                    };
+                    slot.view.bump();
+                    self.done(app)
+                }
+                Err(failure) if failure.code == PUBLISH_NOT_PENDING => {
+                    let id = app.code().slot(&route).view.id.clone();
+                    if id.is_empty() {
+                        return self.done(app);
+                    }
+                    self.at = ActionStep::Reread;
+                    get_publish_need(&id)
+                }
+                Err(failure) => self.fail(app, &failure),
+            },
+            (ActionStep::Reread, Got::Api(result)) => {
+                let slot = app.code().slot(&route);
+                apply_publish(&mut slot.view, data_of(Got::Api(result)));
+                slot.view.bump();
+                self.done(app)
+            }
+            _ => self.done(app),
+        }
+    }
+}
+
+fn action_mut<'a>(view: &'a mut View, id: &str) -> Option<&'a mut ActionWire> {
+    view.actions.iter_mut().find(|action| action.id == id)
+}
+
+fn set_action_client_error(view: &mut View, id: &str, text: String) {
+    if let Some(action) = action_mut(view, id) {
+        action.client_error = text;
+    }
+}
+
+fn set_action_failure(view: &mut View, id: &str, approve: bool, failure: &ApiFailure) {
+    let Some(action) = action_mut(view, id) else {
+        return;
+    };
+    if failure.code == GITHUB_NOT_CONNECTED {
+        action.client_error = ACTION_GITHUB_NOT_CONNECTED.into();
+    } else if failure.code == PR_NOT_FROM_SESSION {
+        action.client_error = ACTION_PR_NOT_FROM_SESSION.into();
+    } else if failure.code == PR_NOT_MERGEABLE {
+        action.client_error = ACTION_PR_NOT_MERGEABLE.into();
+    } else if failure.code == CHECKS_FAILING {
+        action.client_error = ACTION_CHECKS_FAILING.into();
+    } else if failure.code == BRANCH_PROTECTED {
+        action.client_error = ACTION_BRANCH_PROTECTED.into();
+    } else if failure.code == GITHUB_PERMISSION_REQUIRED {
+        action.client_error = ACTION_GITHUB_PERMISSION_REQUIRED.into();
+    } else if failure.code == GITHUB_REPO_NOT_ALLOWED {
+        action.client_error = ACTION_GITHUB_REPO_NOT_ALLOWED.into();
+    } else if failure.code == GITHUB_CALL_FAILED || failure.status == 502 {
+        action.status = "FAILED".into();
+        action.error = ActionErrorWire {
+            code: GITHUB_CALL_FAILED.into(),
+            message: ACTION_GITHUB_CALL_FAILED.into(),
+        };
+        action.client_error.clear();
+    } else if failure.status == 0 {
+        action.client_error = ACTION_NETWORK.into();
+    } else {
+        action.client_error = if approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+    }
+}
+
+pub struct ActionDecision {
+    route: String,
+    action_id: String,
+    approve: bool,
+    at: ActionStep,
+}
+
+impl ActionDecision {
+    pub fn approve(route: &str, action_id: &str) -> ActionDecision {
+        ActionDecision {
+            route: route.into(),
+            action_id: action_id.into(),
+            approve: true,
+            at: ActionStep::Start,
+        }
+    }
+
+    pub fn discard(route: &str, action_id: &str) -> ActionDecision {
+        ActionDecision {
+            route: route.into(),
+            action_id: action_id.into(),
+            approve: false,
+            at: ActionStep::Start,
+        }
+    }
+
+    fn done(&self, app: &mut App) -> Next {
+        let view = app.code().slot(&self.route).view.clone();
+        answer(&view)
+    }
+
+    fn fail(&self, app: &mut App, failure: &ApiFailure) -> Next {
+        let slot = app.code().slot(&self.route);
+        set_action_failure(&mut slot.view, &self.action_id, self.approve, failure);
+        slot.view.bump();
+        self.done(app)
+    }
+}
+
+impl crate::app::flow::Flow for ActionDecision {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        let route = self.route.clone();
+        match (std::mem::replace(&mut self.at, ActionStep::Start), got) {
+            (ActionStep::Start, _) => {
+                let id = app.code().slot(&route).view.id.clone();
+                if id.is_empty() || self.action_id.is_empty() {
+                    return self.done(app);
+                }
+                self.at = ActionStep::Send;
+                if self.approve {
+                    action_approve_need(&id, &self.action_id)
+                } else {
+                    action_discard_need(&id, &self.action_id)
+                }
+            }
+            (ActionStep::Send, Got::Api(result)) => match data_of(Got::Api(result)) {
+                Ok(Some(body)) => {
+                    let parsed = read_action(&body);
+                    let slot = app.code().slot(&route);
+                    match parsed {
+                        Some(action) => {
+                            if let Some(existing) = action_mut(&mut slot.view, &self.action_id) {
+                                *existing = action;
+                            } else {
+                                slot.view.actions.insert(0, action);
+                            }
+                        }
+                        None => {
+                            let text = if self.approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+                            set_action_client_error(&mut slot.view, &self.action_id, text);
+                        }
+                    }
+                    slot.view.bump();
+                    self.done(app)
+                }
+                Ok(None) => {
+                    let slot = app.code().slot(&route);
+                    let text = if self.approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+                    set_action_client_error(&mut slot.view, &self.action_id, text);
+                    slot.view.bump();
+                    self.done(app)
+                }
+                Err(failure) if failure.code == ACTION_NOT_PENDING => {
+                    let id = app.code().slot(&route).view.id.clone();
+                    if id.is_empty() {
+                        return self.done(app);
+                    }
+                    self.at = ActionStep::Reread;
+                    get_actions_need(&id)
+                }
+                Err(failure) => self.fail(app, &failure),
+            },
+            (ActionStep::Reread, Got::Api(result)) => {
+                let slot = app.code().slot(&route);
+                apply_actions(&mut slot.view, data_of(Got::Api(result)));
+                slot.view.bump();
+                self.done(app)
+            }
+            _ => self.done(app),
+        }
+    }
+}
+
+pub fn list_view(body: Result<Option<Json>, ApiFailure>) -> Result<Value, ApiFailure> {
+    let (items, error) = match body {
+        Ok(Some(body)) => (
+            read_sessions(&body)
+                .into_iter()
+                .map(|session| shapes::CodeSessionRow {
+                    id: session.id,
+                    title: session.title,
+                    status: session.status,
+                })
+                .collect(),
+            String::new(),
+        ),
+        Ok(None) => (Vec::new(), String::new()),
+        Err(failure) => (Vec::new(), failure_text(&failure, SESSIONS_FAILED)),
+    };
+    Ok(shapes::CodeSessions { loaded: true, items, error }.to_value())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plan_title_is_the_first_hash_heading() {
+        assert_eq!(plan_heading("# 포트폴리오\n\n## 공고 요건"), Some("포트폴리오".into()));
+        assert_eq!(plan_heading("본문만 있어요"), None);
+        assert_eq!(plan_heading("## 작은 제목"), None);
+        assert_eq!(plan_heading("# 닫힌 제목 #"), Some("닫힌 제목".into()));
+    }
+
+    #[test]
+    fn only_a_titled_bot_plan_becomes_a_plan_line() {
+        let message = |body: &str| MessageWire {
+            id: "m1".into(),
+            role: "user".into(),
+            body: body.into(),
+            attachments: Vec::new(),
+        };
+        let mut view = View::fresh("s1");
+        view.from_bot_plan = true;
+        view.title = "세션 제목".into();
+        apply_saved(&mut view, vec![message("본문만 있어요")], Vec::new());
+        assert!(!view.lines[0].plan);
+        assert_eq!(view.lines[0].plan_title, "");
+
+        let mut view = View::fresh("s1");
+        view.from_bot_plan = true;
+        view.title = "세션 제목".into();
+        apply_saved(&mut view, vec![message("# 포트폴리오\n\n본문")], Vec::new());
+        assert!(view.lines[0].plan);
+        assert_eq!(view.lines[0].plan_title, "포트폴리오");
+    }
+
+    #[test]
+    fn the_model_id_is_added_to_create_and_message_bodies() {
+        let create = with_model(json!({ "title": "t", "text": "x" }), "anthropic/claude-sonnet-5-5");
+        assert_eq!(create["model"], json!("anthropic/claude-sonnet-5-5"));
+        let message = with_model(json!({ "text": "x" }), "anthropic/claude-sonnet-5-5");
+        assert_eq!(message["model"], json!("anthropic/claude-sonnet-5-5"));
+        assert!(with_model(json!({ "text": "x" }), "").get("model").is_none());
+    }
+
+    #[test]
+    fn a_publish_pending_frame_parses_its_id_files_and_totals() {
+        let frame = frame_of(
+            r#"{"type":"publish_pending","publishId":"p1","seq":2,"files":[{"path":"src/a.rs","status":"modified","added":2,"removed":1}],"totals":{"files":1,"added":2,"removed":1}}"#,
+        );
+        match frame {
+            Some(Frame::PublishPending { seq, id, files, totals }) => {
+                assert_eq!(seq, 2.0);
+                assert_eq!(id, "p1");
+                assert_eq!(files.len(), 1);
+                assert_eq!(totals.added, 2.0);
+            }
+            _ => panic!("publish_pending did not parse"),
+        }
+    }
+
+    #[test]
+    fn publish_pending_merges_into_the_card_and_get_replaces_it() {
+        let mut view = View::fresh("s1");
+        view.has_publish = true;
+        view.publish = PublishWire {
+            id: "p1".into(),
+            title: "기존 제목".into(),
+            ..PublishWire::default()
+        };
+        let frame = Frame::PublishPending {
+            seq: 2.0,
+            id: "p1".into(),
+            files: vec![PublishFileWire {
+                path: "src/a.rs".into(),
+                status: "modified".into(),
+                added: 2.0,
+                removed: 1.0,
+            }],
+            totals: PublishTotalsWire {
+                files: 1.0,
+                added: 2.0,
+                removed: 1.0,
+            },
+        };
+        assert!(!apply_frame(&mut view, frame));
+        assert_eq!(view.publish.status, "PENDING");
+        assert_eq!(view.publish.title, "기존 제목");
+        assert_eq!(view.publish.files.len(), 1);
+        assert_eq!(view.seq, 2.0);
+
+        let body = json!({ "id": "p1", "status": "PUBLISHED", "title": "새 제목", "publishedAs": "user" });
+        apply_publish(&mut view, Ok(Some(body)));
+        assert_eq!(view.publish.status, "PUBLISHED");
+        assert_eq!(view.publish.title, "새 제목");
+        assert_eq!(view.publish.published_as, "user");
+        assert!(view.has_publish);
+
+        let missing = crate::shared::api::errors::failure_from(404, Some(&json!({ "error": { "code": "NO_PUBLISH" } })), "");
+        apply_publish(&mut view, Err(missing));
+        assert!(!view.has_publish);
+        assert_eq!(view.publish.id, "");
+    }
+
+    #[test]
+    fn an_action_pending_frame_inserts_once_and_keeps_the_first() {
+        let mut view = View::fresh("s1");
+        let first = Frame::ActionPending {
+            seq: 1.0,
+            action: ActionWire {
+                id: "a1".into(),
+                kind: "merge".into(),
+                status: "PENDING".into(),
+                title: "첫 제안".into(),
+                ..ActionWire::default()
+            },
+        };
+        assert!(!apply_frame(&mut view, first));
+        assert_eq!(view.actions.len(), 1);
+        let duplicate = Frame::ActionPending {
+            seq: 2.0,
+            action: ActionWire {
+                id: "a1".into(),
+                kind: "merge".into(),
+                status: "PENDING".into(),
+                title: "바뀐 제안".into(),
+                ..ActionWire::default()
+            },
+        };
+        apply_frame(&mut view, duplicate);
+        assert_eq!(view.actions.len(), 1);
+        assert_eq!(view.actions[0].title, "첫 제안");
+        assert_eq!(view.seq, 2.0);
+    }
+
+    #[test]
+    fn apply_actions_replaces_the_list_and_keeps_it_on_failure() {
+        let mut view = View::fresh("s1");
+        view.actions.push(ActionWire {
+            id: "old".into(),
+            ..ActionWire::default()
+        });
+        apply_actions(&mut view, Ok(Some(json!([{ "id": "a2", "type": "issue", "status": "PENDING" }]))));
+        assert_eq!(view.actions.len(), 1);
+        assert_eq!(view.actions[0].id, "a2");
+        let failure = crate::shared::api::errors::failure_from(500, None, "");
+        apply_actions(&mut view, Err(failure));
+        assert_eq!(view.actions.len(), 1);
+        assert_eq!(view.actions[0].id, "a2");
+    }
+
+    #[test]
+    fn action_failures_stay_pending_with_korean_except_a_github_call_failure() {
+        let mut view = View::fresh("s1");
+        view.actions.push(ActionWire {
+            id: "a1".into(),
+            status: "PENDING".into(),
+            ..ActionWire::default()
+        });
+        let conflict = crate::shared::api::errors::failure_from(409, Some(&json!({ "error": { "code": "CHECKS_FAILING", "message": "checks failed" } })), "");
+        set_action_failure(&mut view, "a1", true, &conflict);
+        assert_eq!(view.actions[0].client_error, ACTION_CHECKS_FAILING);
+        assert_eq!(view.actions[0].status, "PENDING");
+        let failed = crate::shared::api::errors::failure_from(
+            502,
+            Some(&json!({ "error": { "code": "GITHUB_CALL_FAILED", "message": "GitHub call failed" } })),
+            "",
+        );
+        set_action_failure(&mut view, "a1", true, &failed);
+        assert_eq!(view.actions[0].status, "FAILED");
+        assert_eq!(view.actions[0].error.message, ACTION_GITHUB_CALL_FAILED);
+        assert_eq!(view.actions[0].client_error, "");
+    }
+
+    #[test]
+    fn attachments_are_added_to_create_and_message_bodies_only_when_non_empty() {
+        let ids = vec!["a".to_string(), "b".to_string()];
+        let create = with_attachments(json!({ "title": "t", "text": "x" }), &ids);
+        assert_eq!(create["attachments"], json!(["a", "b"]));
+        let message = with_attachments(json!({ "text": "x" }), &ids);
+        assert_eq!(message["attachments"], json!(["a", "b"]));
+        assert!(with_attachments(json!({ "text": "x" }), &[]).get("attachments").is_none());
+    }
+
+    #[test]
+    fn an_attachment_validation_error_is_not_a_model_rejection() {
+        let body = serde_json::to_vec(&json!({ "error": { "code": "VALIDATION_ERROR", "details": { "field": "attachments", "id": "att-1" } } })).unwrap();
+        let outcome = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 400,
+            headers: vec![],
+            body,
+        });
+        assert!(!model_rejected_outcome(&outcome));
+        let failure = outcome_failure(&outcome).unwrap();
+        let (message, id) = send_failure(&failure);
+        assert_eq!(message, ATTACHMENTS_REJECTED);
+        assert_eq!(id, "att-1");
+    }
+
+    #[test]
+    fn an_attachment_conflict_is_not_no_active_stream() {
+        let body = serde_json::to_vec(&json!({ "error": { "code": "ATTACHMENT_IN_USE", "details": { "id": "att-1" } } })).unwrap();
+        let outcome = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 409,
+            headers: vec![],
+            body,
+        });
+        assert!(!ended_no_active_stream(&outcome));
+        let failure = outcome_failure(&outcome).unwrap();
+        let (message, id) = send_failure(&failure);
+        assert_eq!(message, ATTACHMENT_IN_USE_MESSAGE);
+        assert_eq!(id, "att-1");
+    }
+
+    #[test]
+    fn only_the_no_active_stream_code_reloads_the_session() {
+        let outcome = |code: &str| {
+            exact_runner::Outcome::Response(exact_runner::Response {
+                status: 409,
+                headers: vec![],
+                body: serde_json::to_vec(&json!({ "error": { "code": code } })).unwrap(),
+            })
+        };
+        assert!(ended_no_active_stream(&outcome("NO_ACTIVE_STREAM")));
+        assert!(!ended_no_active_stream(&outcome("ATTACHMENT_IN_USE")));
+    }
+
+    #[test]
+    fn a_send_413_names_the_total_attachment_limit() {
+        let failure = ApiFailure {
+            kind: crate::shared::api::errors::ErrorKind::Invalid,
+            status: 413,
+            code: "PAYLOAD_TOO_LARGE".into(),
+            message: String::new(),
+            details: None,
+        };
+        assert_eq!(send_failure(&failure).0, ATTACHMENTS_TOO_BIG);
+    }
+
+    #[test]
+    fn attachment_labels_are_short_korean_sizes() {
+        assert_eq!(kind_label("image"), "이미지");
+        assert_eq!(kind_label("pdf"), "PDF");
+        assert_eq!(kind_label("text"), "텍스트");
+        assert_eq!(size_label(500.0), "500B");
+        assert_eq!(size_label(2048.0), "2KB");
+        assert_eq!(size_label(5.0 * 1024.0 * 1024.0), "5.0MB");
+    }
+
+    #[test]
+    fn a_stream_403_with_model_not_allowed_is_recognized() {
+        let body = serde_json::to_vec(&json!({ "error": { "code": "MODEL_NOT_ALLOWED", "details": { "requiredPlan": "ULTRA" } } })).unwrap();
+        let outcome = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 403,
+            headers: vec![],
+            body,
+        });
+        assert!(model_rejected_outcome(&outcome));
+        let invalid = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 400,
+            headers: vec![],
+            body: serde_json::to_vec(&json!({ "error": { "code": "VALIDATION_ERROR" } })).unwrap(),
+        });
+        assert!(model_rejected_outcome(&invalid));
+        let other = exact_runner::Outcome::Response(exact_runner::Response {
+            status: 403,
+            headers: vec![],
+            body: serde_json::to_vec(&json!({ "error": { "code": "NOPE" } })).unwrap(),
+        });
+        assert!(!model_rejected_outcome(&other));
+    }
+}

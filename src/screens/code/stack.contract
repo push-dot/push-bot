@@ -1,0 +1,48 @@
+use CodeHome, CodeSession, CodePlugins, CodeModelPicker, CodePublishDiff, CodeAttachPicker from "../../features/code/index.contract"
+
+fn ownsCode(route: string): bool = ["code", "codePlugins", "session", "codeModel", "codePublish", "codeAttach"].includes(route)
+fn isCodeSheet(route: string): bool = ["codePlugins", "codeModel", "codePublish", "codeAttach"].includes(route)
+fn codeDetent(route: string): string = route == "codeModel" or route == "codeAttach" ? "fit-content" : ""
+
+component CodeScreens
+  props
+    route: string
+    scope: string
+    sessionId: string
+    askPush: action
+    plan: string
+    model: string
+    sessionModel: string
+    pickedFiles: Picked[]
+    pickedSeq: number
+    pickFiles: action
+    clearPicked: action
+    pickModel: action
+    rememberModel: action
+    open: action
+    follow: action
+    openPlanScreen: action
+    swap: action
+    back: action
+  action openModel
+    follow(path("codeModel", sessionId))
+  action openPublish
+    follow(path("codePublish", sessionId))
+  action openAttach
+    follow(path("codeAttach", sessionId))
+  action chooseModel(name: string)
+    pickModel(sessionId, name)
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column"
+      if route == "session"
+        CodeSession(sessionId=sessionId, askPush=askPush, swap=swap, openPlan=openPlanScreen, openModel=openModel, openPublish=openPublish, openAttach=openAttach, plan=plan, pickedModel=model, sessionModel=sessionModel, pickModel=pickModel, rememberModel=rememberModel, pickedFiles=pickedFiles, pickedSeq=pickedSeq, clearPicked=clearPicked)
+      else if route == "codePlugins"
+        CodePlugins(scope=scope)
+      else if route == "codeModel"
+        CodeModelPicker(plan=plan, picked=model, sessionModel=sessionModel, pick=chooseModel, back=back)
+      else if route == "codePublish"
+        CodePublishDiff(sessionId=sessionId, back=back)
+      else if route == "codeAttach"
+        CodeAttachPicker(sessionId=sessionId, pick=pickFiles, back=back)
+      else
+        CodeHome(plan=plan, open=open)

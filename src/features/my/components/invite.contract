@@ -1,0 +1,16 @@
+shape MyInviteLink
+  code: string
+  url: string
+  used: bool
+
+shape MyInvites
+  loaded: bool
+  admitted: bool
+  left: number
+  leftText: string
+  links: MyInviteLink[]
+
+shape MyInviteReply
+  ok: bool
+  error: string
+  url: string

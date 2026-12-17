@@ -1,15 +1,21 @@
 use super::card;
-use crate::features::chat::{Block, BlockKind, ChatRow, Line, Mascot, RowKind, ThreadView};
+use crate::features::chat::{Block, BlockKind, ChatRow, EvidenceDraftView, Line, Mascot, RowKind, ThreadView, ToolActionView};
 use crate::shapes;
+use crate::shared::utils::evidence::evidence_summary_lines;
 
 fn row_kind(kind: RowKind) -> &'static str {
     match kind {
         RowKind::User => "user",
+        RowKind::Failed => "failed",
         RowKind::Bot => "bot",
         RowKind::Notice => "notice",
         RowKind::ReadOff => "readOff",
         RowKind::Surface => "surface",
+        RowKind::ToolAction => "toolAction",
+        RowKind::EvidenceDraft => "evidence",
         RowKind::File => "file",
+        RowKind::CodeSession => "codeSession",
+        RowKind::Vault => "vault",
         RowKind::Queued => "queued",
     }
 }
@@ -36,61 +42,132 @@ fn mascot(m: Mascot) -> &'static str {
     }
 }
 
-fn line(l: &Line) -> shapes::Line {
+pub(crate) fn line(l: Line) -> shapes::Line {
     shapes::Line {
         parts: l
             .parts
-            .iter()
+            .into_iter()
             .map(|p| shapes::Part {
-                text: p.text.clone(),
+                text: p.text,
                 bold: p.bold,
-                route: p.route.clone(),
+                route: p.route,
                 mark: f64::from(p.mark),
+                code: p.code,
             })
             .collect(),
     }
 }
 
-fn block(b: &Block) -> shapes::Block {
+pub(crate) fn block(b: Block) -> shapes::Block {
     shapes::Block {
         kind: block_kind(b.kind).into(),
         level: f64::from(b.level),
-        route: b.route.clone(),
-        lines: b.lines.iter().map(line).collect(),
-        head: b.head.clone(),
+        route: b.route,
+        lines: b.lines.into_iter().map(line).collect(),
+        head: b.head,
         rows: b
             .rows
-            .iter()
+            .into_iter()
             .map(|r| shapes::TableRow {
-                cells: r.cells.iter().map(line).collect(),
+                cells: r.cells.into_iter().map(line).collect(),
             })
             .collect(),
-        widths: b.widths.clone(),
+        widths: b.widths,
     }
 }
 
-pub fn row(r: &ChatRow) -> shapes::ChatRow {
-    shapes::ChatRow {
-        id: r.id.clone(),
-        kind: row_kind(r.kind).into(),
-        text: r.text.clone(),
-        blocks: r.blocks.iter().map(block).collect(),
-        sources: r
-            .sources
-            .iter()
-            .map(|s| shapes::SourceLink {
-                key: s.key.clone(),
-                title: s.title.clone(),
-                path: s.path.clone(),
+fn tool_action(view: ToolActionView) -> shapes::ToolActionView {
+    shapes::ToolActionView {
+        id: view.id,
+        title: view.title,
+        summary: view.summary,
+        rows: view
+            .rows
+            .into_iter()
+            .map(|row| shapes::ToolActionRow {
+                label: row.label,
+                value: row.value,
+                field_index: row.field_index as f64,
             })
             .collect(),
-        surface_kind: r.surface_kind.clone(),
-        url: r.url.clone(),
-        marked: line(&r.marked),
+        has_rows: view.has_rows,
+        field_count: view.field_count as f64,
+        foot: view.foot,
+        options: view
+            .options
+            .into_iter()
+            .map(|option| shapes::ToolActionOption {
+                id: option.id,
+                label: option.label,
+            })
+            .collect(),
+        answered: view.answered,
+        answerable: view.answerable,
+    }
+}
+
+fn evidence(view: EvidenceDraftView) -> shapes::EvidenceDraftView {
+    shapes::EvidenceDraftView {
+        id: view.id,
+        title: view.title,
+        summary_lines: evidence_summary_lines(&view.summary),
+        summary: view.summary,
+        evidence_id: view.evidence_id,
+        options: view
+            .options
+            .into_iter()
+            .map(|option| shapes::ToolActionOption {
+                id: option.id,
+                label: option.label,
+            })
+            .collect(),
+        answer: view.answer,
+        answerable: view.answerable,
+    }
+}
+
+pub fn row(r: ChatRow) -> shapes::ChatRow {
+    shapes::ChatRow {
+        id: r.id,
+        kind: row_kind(r.kind).into(),
+        text: r.text,
+        blocks: std::sync::Arc::unwrap_or_clone(r.blocks).into_iter().map(block).collect(),
+        paragraphs: std::sync::Arc::unwrap_or_clone(r.paragraphs)
+            .into_iter()
+            .map(|p| p.into_iter().map(block).collect())
+            .collect(),
+        sources: r
+            .sources
+            .into_iter()
+            .map(|s| shapes::SourceLink {
+                key: s.key,
+                title: s.title,
+                path: s.path,
+            })
+            .collect(),
+        surface_kind: r.surface_kind,
+        url: r.url,
+        marked: line(r.marked),
         live: r.live,
-        card: r.card.iter().map(|c| card::view(c)).collect(),
-        undo: r.undo.clone(),
-        label: r.label.clone(),
+        card: r.card.into_iter().map(|c| card::view(&c)).collect(),
+        tool_action: r.tool_action.map(tool_action),
+        evidence: r.evidence.map(evidence),
+        undo: r.undo,
+        label: r.label,
+        session_id: r.session_id,
+        code_status: r.code_status,
+        repo_label: r.repo_label,
+        vault: shapes::VaultRow {
+            flow: r.vault.flow,
+            kind: r.vault.kind,
+            request_id: r.vault.request_id,
+            status: r.vault.status,
+            title: r.vault.title,
+            site: r.vault.site,
+            note: r.vault.note,
+            refused: r.vault.refused,
+            identity: r.vault.identity,
+        },
     }
 }
 
@@ -105,7 +182,7 @@ pub struct Extra {
 
 pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
     shapes::ChatView {
-        rows: extra.rows.iter().map(row).collect(),
+        rows: extra.rows.into_iter().map(row).collect(),
         running: t.running,
         status: t.status.clone(),
         mascot: mascot(t.mascot).into(),
@@ -126,6 +203,6 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
     }
 }
 
-pub fn rows(rows: &[ChatRow]) -> Vec<shapes::ChatRow> {
-    rows.iter().map(row).collect()
+pub fn rows(rows: Vec<ChatRow>) -> Vec<shapes::ChatRow> {
+    rows.into_iter().map(row).collect()
 }

@@ -112,6 +112,8 @@ pub enum Material {
         origin: Origin,
         created_by: Option<BotRef>,
         updated_at: String,
+        base_document_id: Option<String>,
+        posting_title: Option<String>,
     },
     Posting {
         id: String,
@@ -356,20 +358,6 @@ pub struct PostingWire {
     pub deadline: Option<String>,
     pub career_min: f64,
     pub career_max: Option<f64>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct BotSchedule {
-    pub id: String,
-    pub bot_id: String,
-    pub prompt: String,
-    pub cadence: String,
-    pub hour: f64,
-    pub weekday: Option<f64>,
-    pub enabled: bool,
-    pub next_run_at: String,
-    pub last_run_at: Option<String>,
-    pub last_error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

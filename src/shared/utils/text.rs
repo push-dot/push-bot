@@ -1,4 +1,24 @@
+use unicode_segmentation::UnicodeSegmentation;
+
 use super::constants::{WORD_JOINER, ZERO_WIDTH_JOINER};
+
+pub fn first_grapheme(text: &str) -> &str {
+    text.graphemes(true).next().unwrap_or_default()
+}
+
+pub fn last_graphemes(text: &str, count: usize) -> String {
+    let graphemes: Vec<&str> = text.graphemes(true).collect();
+    graphemes[graphemes.len().saturating_sub(count)..].concat()
+}
+
+pub fn initial_of(text: &str) -> String {
+    let first = first_grapheme(text);
+    if first.contains(ZERO_WIDTH_JOINER) {
+        String::new()
+    } else {
+        first.into()
+    }
+}
 
 const fn is_hangul(c: char) -> bool {
     matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}')
@@ -16,6 +36,41 @@ pub fn js_trim(s: &str) -> &str {
     s.trim_matches(is_js_space)
 }
 
+fn leading_backticks(line: &str) -> usize {
+    line.trim().chars().take_while(|&c| c == '`').count()
+}
+
+pub fn split_paragraphs(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = None;
+    let mut end = 0;
+    let mut offset = 0;
+    let mut fence = 0;
+    for line in text.split('\n') {
+        let content = line.strip_suffix('\r').unwrap_or(line);
+        let trimmed = content.trim();
+        let ticks = leading_backticks(content);
+        if fence > 0 {
+            if ticks >= fence && trimmed.chars().all(|c| c == '`') {
+                fence = 0;
+            }
+        } else if ticks >= 3 && !trimmed[ticks..].contains("```") {
+            fence = ticks;
+        }
+        if fence > 0 || !trimmed.is_empty() {
+            start.get_or_insert(offset);
+            end = offset + content.len();
+        } else if let Some(from) = start.take() {
+            out.push(&text[from..end]);
+        }
+        offset += line.len() + 1;
+    }
+    if let Some(from) = start {
+        out.push(&text[from..end]);
+    }
+    out
+}
+
 fn is_letter(c: char) -> bool {
     !is_js_space(c) && c != WORD_JOINER
 }
@@ -24,14 +79,41 @@ fn joins(a: char, b: char) -> bool {
     is_letter(a) && is_letter(b) && (is_hangul(a) || is_hangul(b)) && !continues(b) && a != ZERO_WIDTH_JOINER
 }
 
-pub fn keep_hangul_words(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() * 2);
+fn joiners_in(text: &str) -> usize {
+    let mut chars = text.chars().peekable();
+    let mut count = 0;
+    while let Some(a) = chars.next() {
+        if chars.peek().is_some_and(|&b| joins(a, b)) {
+            count += 1;
+        }
+    }
+    count
+}
+
+fn push_kept(out: &mut String, text: &str) {
     let mut chars = text.chars().peekable();
     while let Some(a) = chars.next() {
         out.push(a);
         if chars.peek().is_some_and(|&b| joins(a, b)) {
             out.push(WORD_JOINER);
         }
+    }
+}
+
+pub fn keep_hangul_words(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + joiners_in(text) * WORD_JOINER.len_utf8());
+    push_kept(&mut out, text);
+    out
+}
+
+pub fn keep_hangul_joined(parts: &[&str], sep: &str) -> String {
+    let capacity = sep.len() * parts.len().saturating_sub(1) + parts.iter().map(|p| p.len() + joiners_in(p) * WORD_JOINER.len_utf8()).sum::<usize>();
+    let mut out = String::with_capacity(capacity);
+    for (index, part) in parts.iter().enumerate() {
+        if index > 0 {
+            out.push_str(sep);
+        }
+        push_kept(&mut out, part);
     }
     out
 }
@@ -77,8 +159,47 @@ mod tests {
     }
 
     #[test]
+    fn initials_take_whole_grapheme_clusters() {
+        assert_eq!(first_grapheme("🦊 Fox"), "🦊");
+        assert_eq!(first_grapheme("👩‍💻 Priya"), "👩‍💻");
+        assert_eq!(first_grapheme("가́나"), "가́");
+        assert_eq!(first_grapheme(""), "");
+        assert_eq!(last_graphemes("김철수", 2), "철수");
+        assert_eq!(last_graphemes("🦊", 2), "🦊");
+    }
+
+    #[test]
+    fn an_initial_falls_back_when_it_is_empty_or_a_zwj_emoji() {
+        assert_eq!(initial_of("🦊 Fox"), "🦊");
+        assert_eq!(initial_of(""), "");
+        assert_eq!(initial_of("👩‍💻 Priya"), "");
+        assert_eq!(initial_of("김푸시"), "김");
+    }
+
+    #[test]
     fn a_uri_component_escapes_all_but_the_unreserved_marks() {
         assert_eq!(encode_uri_component("a b/c?d=é'(*)~"), "a%20b%2Fc%3Fd%3D%C3%A9'(*)~");
+    }
+
+    #[test]
+    fn paragraphs_split_only_at_blank_lines() {
+        assert_eq!(split_paragraphs("a\n\nb"), ["a", "b"]);
+        assert_eq!(split_paragraphs("a\nb"), ["a\nb"]);
+        assert_eq!(split_paragraphs("a\n \n\n\nb"), ["a", "b"]);
+        assert_eq!(split_paragraphs(""), Vec::<&str>::new());
+        assert_eq!(split_paragraphs("\n\n"), Vec::<&str>::new());
+        assert_eq!(split_paragraphs("a\n\nb\n\n"), ["a", "b"]);
+        assert_eq!(split_paragraphs("a\n"), ["a"]);
+    }
+
+    #[test]
+    fn paragraphs_keep_fenced_code_together_even_while_the_fence_is_open() {
+        assert_eq!(split_paragraphs("a\n\n```\ncode\n\nmore\n```\n\nb"), ["a", "```\ncode\n\nmore\n```", "b"]);
+        assert_eq!(
+            split_paragraphs("a\n\n```rust\nfn main() {}\n\nfn other() {}"),
+            ["a", "```rust\nfn main() {}\n\nfn other() {}"]
+        );
+        assert_eq!(split_paragraphs("```\ncode\n\nmore\n```"), ["```\ncode\n\nmore\n```"]);
     }
 
     #[test]
@@ -93,6 +214,17 @@ mod tests {
     fn latin_runs_and_spaces_stay_as_they_were() {
         assert_eq!(keep_hangul_words("see https://push.app/x now"), "see https://push.app/x now");
         assert_eq!(keep_hangul_words("Push서비스"), joined(&["Push", "서", "비", "스"]));
+    }
+
+    #[test]
+    fn joined_parts_match_keeping_their_concatenation_with_the_separator() {
+        for (parts, sep) in [
+            (["토스", "서버"].as_slice(), " · "),
+            (["서류 마감이 내일이에요", ""].as_slice(), " · "),
+            (["Push서비스", "채용"].as_slice(), " · "),
+        ] {
+            assert_eq!(keep_hangul_joined(parts, sep), keep_hangul_words(&parts.join(sep)));
+        }
     }
 
     #[test]

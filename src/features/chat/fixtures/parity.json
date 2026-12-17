@@ -204,6 +204,9 @@
         "name": "토스",
         "kind": "company",
         "body": "#8B6FE8",
+        "bubbleInk": "#000000",
+        "botInk": "light-dark(#000000, #FFFFFF)",
+        "chipInk": "light-dark(#000000, #FFFFFF)",
         "foldDark": "#564590",
         "foldLight": "#C5B7F4",
         "profileLabel": "토스 Bot 프로필 보기",
@@ -302,7 +305,7 @@
           },
           {
             "key": "hub",
-            "label": "허브 프로필 다듬기",
+            "label": "기본 프로필 다듬기",
             "icon": "qs-hub",
             "instant": false
           },
@@ -560,6 +563,7 @@
             "badge": "",
             "solid": false,
             "mark": "토",
+            "markIcon": "",
             "color": "#1864AB",
             "seg": 0,
             "selected": true,
@@ -574,6 +578,7 @@
             "badge": "",
             "solid": false,
             "mark": "당",
+            "markIcon": "",
             "color": "#3B5BDB",
             "seg": 0,
             "selected": false,
@@ -607,6 +612,7 @@
             "badge": "",
             "solid": false,
             "mark": "토",
+            "markIcon": "",
             "color": "#1864AB",
             "seg": 0,
             "selected": true,
@@ -621,6 +627,7 @@
             "badge": "",
             "solid": false,
             "mark": "당",
+            "markIcon": "",
             "color": "#3B5BDB",
             "seg": 0,
             "selected": false,
@@ -631,7 +638,7 @@
         "docs": [
           {
             "id": "hub-profile",
-            "name": "허브 프로필"
+            "name": "기본 프로필"
           },
           {
             "id": "d1",
@@ -662,6 +669,7 @@
             "badge": "면접",
             "solid": false,
             "mark": "토",
+            "markIcon": "",
             "color": "#1864AB",
             "seg": 0,
             "selected": true,
@@ -676,6 +684,7 @@
             "badge": "면접",
             "solid": false,
             "mark": "토",
+            "markIcon": "",
             "color": "#1864AB",
             "seg": 1,
             "selected": false,
@@ -1492,7 +1501,7 @@
             ]
           },
           {
-            "title": "마이 › 서류",
+            "title": "보관함 › 서류",
             "items": [
               {
                 "id": "d1",
@@ -1538,7 +1547,7 @@
             ]
           },
           {
-            "title": "마이 › 서류",
+            "title": "보관함 › 서류",
             "items": [
               {
                 "id": "d1",
@@ -1584,7 +1593,7 @@
             ]
           },
           {
-            "title": "마이 › 서류",
+            "title": "보관함 › 서류",
             "items": [
               {
                 "id": "d1",
@@ -1650,7 +1659,7 @@
             ]
           },
           {
-            "title": "마이 › 서류",
+            "title": "보관함 › 서류",
             "items": [
               {
                 "id": "d1",
@@ -2019,6 +2028,7 @@
             "kind": "user",
             "text": "검토해 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2028,14 +2038,31 @@
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2066,6 +2093,7 @@
             "kind": "user",
             "text": "검토해 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2075,14 +2103,31 @@
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2100,7 +2145,8 @@
                         "text": "좋⁠아⁠요⁠,",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -2110,6 +2156,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2118,8 +2165,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "좋아요,"
+            "label": "좋아요,",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2147,6 +2210,7 @@
             "kind": "user",
             "text": "검토해 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2156,14 +2220,31 @@
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2181,7 +2262,8 @@
                         "text": "좋⁠아⁠요⁠, 볼⁠게⁠요",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -2191,6 +2273,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2199,8 +2282,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "좋아요, 볼게요"
+            "label": "좋아요, 볼게요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2228,6 +2327,7 @@
             "kind": "user",
             "text": "검토해 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2237,14 +2337,31 @@
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2262,7 +2379,8 @@
                         "text": "좋⁠아⁠요⁠, 볼⁠게⁠요",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -2272,6 +2390,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2280,8 +2399,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "좋아요, 볼게요"
+            "label": "좋아요, 볼게요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2312,6 +2447,7 @@
             "kind": "user",
             "text": "검토해 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2321,14 +2457,31 @@
                   "text": "검⁠토⁠해 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2346,7 +2499,8 @@
                         "text": "좋⁠아⁠요⁠, 볼⁠게⁠요",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -2356,6 +2510,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2364,8 +2519,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "좋아요, 볼게요"
+            "label": "좋아요, 볼게요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -2521,6 +2692,7 @@
             "kind": "user",
             "text": "공고 봐 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2530,14 +2702,31 @@
                   "text": "공⁠고 봐 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2568,6 +2757,7 @@
             "kind": "user",
             "text": "공고 봐 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2577,14 +2767,31 @@
                   "text": "공⁠고 봐 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2615,6 +2822,7 @@
             "kind": "user",
             "text": "공고 봐 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2624,14 +2832,31 @@
                   "text": "공⁠고 봐 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -2649,7 +2874,8 @@
                         "text": "읽⁠었⁠어⁠요",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -2659,6 +2885,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2667,8 +2894,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "읽었어요"
+            "label": "읽었어요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2843,6 +3086,7 @@
             "kind": "user",
             "text": "계속",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2852,14 +3096,31 @@
                   "text": "계⁠속",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2890,6 +3151,7 @@
             "kind": "user",
             "text": "계속",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2899,14 +3161,31 @@
                   "text": "계⁠속",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "t2:4",
@@ -2924,7 +3203,8 @@
                         "text": "하⁠는 중",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -2934,6 +3214,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2942,8 +3223,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -2971,6 +3268,7 @@
             "kind": "user",
             "text": "계속",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -2980,14 +3278,31 @@
                   "text": "계⁠속",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "t2:4",
@@ -3005,7 +3320,8 @@
                         "text": "하⁠는 중",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -3015,6 +3331,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3023,8 +3340,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3055,6 +3388,7 @@
             "kind": "user",
             "text": "계속",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3064,14 +3398,31 @@
                   "text": "계⁠속",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "t2:4",
@@ -3089,7 +3440,8 @@
                         "text": "하⁠는 중",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -3099,6 +3451,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3107,8 +3460,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -3255,7 +3624,8 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": {
-          "referenceData": true
+          "referenceData": true,
+          "aiTransferVersion": "1.0"
         }
       },
       {
@@ -3303,6 +3673,7 @@
             "kind": "user",
             "text": "서류 봐 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3312,14 +3683,31 @@
                   "text": "서⁠류 봐 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3350,6 +3738,7 @@
             "kind": "user",
             "text": "서류 봐 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3359,14 +3748,31 @@
                   "text": "서⁠류 봐 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -3400,6 +3806,7 @@
             "kind": "user",
             "text": "서류 봐 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3409,14 +3816,31 @@
                   "text": "서⁠류 봐 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -3434,7 +3858,8 @@
                         "text": "봤⁠어⁠요",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -3444,6 +3869,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3452,8 +3878,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "봤어요"
+            "label": "봤어요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3614,6 +4056,7 @@
             "kind": "user",
             "text": "이전 계정",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3623,14 +4066,31 @@
                   "text": "이⁠전 계⁠정",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3681,6 +4141,7 @@
             "kind": "user",
             "text": "다음 계정",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3690,14 +4151,31 @@
                   "text": "다⁠음 계⁠정",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3728,6 +4206,7 @@
             "kind": "user",
             "text": "다음 계정",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3737,14 +4216,31 @@
                   "text": "다⁠음 계⁠정",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3772,6 +4268,7 @@
             "kind": "user",
             "text": "다음 계정",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3781,14 +4278,31 @@
                   "text": "다⁠음 계⁠정",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -3806,7 +4320,8 @@
                         "text": "다⁠음 계⁠정⁠의 답",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -3816,6 +4331,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3824,8 +4340,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "다음 계정의 답"
+            "label": "다음 계정의 답",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -3968,6 +4500,7 @@
             "kind": "user",
             "text": "해 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -3977,14 +4510,31 @@
                   "text": "해 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -4015,6 +4565,7 @@
             "kind": "user",
             "text": "해 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4024,14 +4575,31 @@
                   "text": "해 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -4049,7 +4617,8 @@
                         "text": "하⁠는 중",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -4059,6 +4628,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4067,8 +4637,24 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -4096,6 +4682,7 @@
             "kind": "user",
             "text": "해 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4105,14 +4692,31 @@
                   "text": "해 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -4130,7 +4734,8 @@
                         "text": "하⁠는 중",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -4140,6 +4745,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4148,14 +4754,31 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "stopped-2",
             "kind": "notice",
             "text": "중지했어요. 고치던 내용은 반영하지 않았어요.",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4165,14 +4788,31 @@
                   "text": "중⁠지⁠했⁠어⁠요⁠. 고⁠치⁠던 내⁠용⁠은 반⁠영⁠하⁠지 않⁠았⁠어⁠요⁠.",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -4200,6 +4840,7 @@
             "kind": "user",
             "text": "해 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4209,14 +4850,31 @@
                   "text": "해 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "job-1:1",
@@ -4234,7 +4892,8 @@
                         "text": "하⁠는 중",
                         "bold": false,
                         "route": "",
-                        "mark": 0
+                        "mark": 0,
+                        "code": false
                       }
                     ]
                   }
@@ -4244,6 +4903,7 @@
                 "widths": []
               }
             ],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4252,14 +4912,31 @@
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "하는 중"
+            "label": "하는 중",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "stopped-2",
             "kind": "notice",
             "text": "중지했어요. 고치던 내용은 반영하지 않았어요.",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4269,14 +4946,31 @@
                   "text": "중⁠지⁠했⁠어⁠요⁠. 고⁠치⁠던 내⁠용⁠은 반⁠영⁠하⁠지 않⁠았⁠어⁠요⁠.",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,
@@ -4401,6 +5095,7 @@
             "kind": "user",
             "text": "봐 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4410,14 +5105,31 @@
                   "text": "봐 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "이력서"
+            "label": "이력서",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": true,
@@ -4445,6 +5157,7 @@
             "kind": "user",
             "text": "봐 줘",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
@@ -4454,37 +5167,72 @@
                   "text": "봐 줘",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": "이력서"
+            "label": "이력서",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           },
           {
             "id": "err-1",
             "kind": "notice",
-            "text": "16MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.",
+            "text": "20MB까지 올릴 수 있어요. 크기를 줄여서 다시 올려 주세요.",
             "blocks": [],
+            "paragraphs": [],
             "sources": [],
             "surfaceKind": "",
             "url": "",
             "marked": {
               "parts": [
                 {
-                  "text": "16MB⁠까⁠지 올⁠릴 수 있⁠어⁠요⁠. 크⁠기⁠를 줄⁠여⁠서 다⁠시 올⁠려 주⁠세⁠요⁠.",
+                  "text": "20MB⁠까⁠지 올⁠릴 수 있⁠어⁠요⁠. 크⁠기⁠를 줄⁠여⁠서 다⁠시 올⁠려 주⁠세⁠요⁠.",
                   "bold": false,
                   "route": "",
-                  "mark": 0
+                  "mark": 0,
+                  "code": false
                 }
               ]
             },
             "live": true,
             "card": [],
+            "toolAction": null,
+            "evidence": null,
             "undo": "",
-            "label": ""
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
           }
         ],
         "running": false,

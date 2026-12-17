@@ -1,7 +1,8 @@
-use exact_runner::{Outcome, Request, Response};
+use exact_runner::{FailureKind, Outcome, Request, Response};
 use serde_json::{json, Value};
 
 use super::*;
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::testing::{body_of, header, offline, reply};
 
 const BASE: &str = "https://api.test/api/v1";
@@ -110,6 +111,29 @@ fn a_401_asks_for_a_refresh_once_and_retries_with_the_new_token() {
 }
 
 #[test]
+fn an_authenticated_retry_aborts_instead_of_sending_without_a_bearer_after_the_session_is_gone() {
+    let mut exchange = Exchange::new(Method::Get, "me/bot-access", Options::default(), keys());
+    exchange.send(BASE, Some("old"));
+    assert!(matches!(exchange.landed(expired()), Step::Refresh(_)));
+    assert!(matches!(
+        exchange.refreshed(BASE, false, None),
+        Step::Done(Err(ApiFailure {
+            kind: crate::shared::api::errors::ErrorKind::Unauthorized,
+            ..
+        }))
+    ));
+    let step = exchange.refreshed(BASE, false, None);
+    assert!(matches!(
+        step,
+        Step::Done(Err(ApiFailure {
+            kind: crate::shared::api::errors::ErrorKind::Unauthorized,
+            ..
+        }))
+    ));
+    assert!(!matches!(step, Step::Send(_)));
+}
+
+#[test]
 fn a_refresh_that_renews_nothing_fails_as_the_401_it_answered() {
     let (result, sent) = drive(Exchange::new(Method::Get, "bots", Options::default(), keys()), Some("old"), |_| expired(), None);
     let failure = result.unwrap_err();
@@ -160,6 +184,17 @@ fn the_error_envelope_becomes_a_domain_error_and_the_network_becomes_kind_networ
     );
     let failure = get("bots", Some("old"), |_| offline("offline")).unwrap_err();
     assert_eq!((failure.kind.as_str(), failure.status, failure.message.as_str()), ("network", 0, "offline"));
+}
+
+#[test]
+fn an_aborted_fetch_is_not_reported_as_a_network_failure() {
+    let failure = get("bots", None, |_| Outcome::Failed {
+        kind: FailureKind::Aborted,
+        message: "the app aborted the fetch".into(),
+    })
+    .unwrap_err();
+    assert_eq!(failure.code.as_str(), "ABORTED");
+    assert!(failure.message.is_empty());
 }
 
 #[test]
@@ -225,7 +260,7 @@ fn every_post_but_a_stream_carries_a_new_idempotency_key_and_other_verbs_carry_n
         (Method::Post, "bots/b1/messages/stream"),
         (Method::Get, "bots"),
         (Method::Patch, "bots/b1"),
-        (Method::Put, "bots/b1/schedule"),
+        (Method::Put, "me/consents"),
         (Method::Delete, "bots/b1"),
     ];
     let keyed: Vec<Option<String>> = calls

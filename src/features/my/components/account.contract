@@ -1,0 +1,117 @@
+use b1, b2, c1 from "../../../theme/tokens.contract"
+use MyPage, MyGroup, MyFact, MySwitch from "./parts.contract"
+use Reply, MarketingReply, MySettings, MyPhone from "./shapes.contract"
+use MyProfile from "./profile.contract"
+use GitHubStatus, GitHubReply from "../../github/index.contract"
+
+component MyAccountScreen
+  props
+    scope: string
+    sessionChanged: action
+    active: bool
+    birthDate: string
+    country: string
+  state toast = ""
+  resource settings = meSettings() as shape MySettings else empty()
+  resource profile = meProfile() as shape MyProfile else empty()
+  resource contact = mePhone() as shape MyPhone else empty()
+  resource github = githubIntegration() as shape GitHubStatus else empty()
+  mutation referenced as shape Reply queue refreshes settings then afterReferenced
+  mutation marketed as shape MarketingReply queue refreshes settings then afterMarketed
+  mutation leaving as shape Reply then afterLogout
+  mutation unlinked as shape GitHubReply then afterUnlinked
+  task showRefresh when active key=active
+    after(1, reload)
+  action reload
+    refresh settings
+    refresh profile
+    refresh contact
+    refresh github
+  action toggleReference(on: bool)
+    send referenced = meSetReference(on)
+  action afterReferenced
+    match referenced
+      case some(r)
+        if not r.ok
+          toast = r.error
+      case none
+        toast = toast
+  action toggleMarketing(on: bool)
+    send marketed = meSetMarketing(on)
+  action afterMarketed
+    match marketed
+      case some(r)
+        toast = r.ok ? r.message : r.error
+      case none
+        toast = toast
+  action hideToast
+    toast = ""
+  action askGithubDisconnect
+    showModal(`github-disconnect-${scope}`)
+  action disconnectGithub
+    if not pending(unlinked)
+      send unlinked = githubDisconnect()
+  action afterUnlinked
+    match unlinked
+      case some(r)
+        if r.ok
+          refresh github
+        else
+          toast = r.error
+      case none
+        toast = toast
+  action askLogout
+    showModal(`logout-${scope}`)
+  action logout
+    send leaving = meLogout()
+  action afterLogout
+    sessionChanged()
+  view
+    MyPage(toast=toast, dismiss=hideToast)
+      if failed(settings) or failed(profile)
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="account-failed"
+          button press=reload testId="account-retry"
+            text "다시 시도"
+      else if not current(settings) or not current(profile)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="account-loading"
+          progress aria-label="계정을 불러오는 중이에요"
+      else
+        MyGroup()
+          MyFact(label="이름", value=profile.name, first=true, testId="account-name")
+          MyFact(label="전화번호", value=contact.phone, first=false, testId="account-phone")
+          MyFact(label="생년월일", value=birthDate, first=false, testId="account-birth")
+          MyFact(label="사용 국가 설정", value=country, first=false, testId="account-country")
+          column display="flex" flex-direction="column"
+            column height=1 background-color="push.line"
+            row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+              text "GitHub" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+              if not current(github)
+                text "" class=b2 testId="account-github-status"
+              else if github.error != ""
+                text "불러오지 못했어요" color="push.t3" class=b2 testId="account-github-status"
+              else if github.connected
+                text (github.accountLogin != "" ? `연결됨 (${github.accountLogin})` : "연결됨") color="push.t2" class=b2 testId="account-github-status"
+                button press=askGithubDisconnect testId="account-github-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16
+                  text "연결 해제" class=c1 font-weight=700 color="push.t1"
+              else
+                text "연결 안 됨" color="push.t2" class=b2 testId="account-github-status"
+          MySwitch(label="AI 모델 개선에 참여하기", sub="채팅 및 코딩 세션을 Push AI 모델 학습과 개선에 활용해요.", learn="자세히 알아보기", href=path("terms", "privacyPolicy"), on=settings.reference, first=false, testId="account-reference", toggle=toggleReference)
+          MySwitch(label="혜택·이벤트 알림", sub="할인, 이벤트, 새 기능 소식을 보내드려요", learn="자세히 알아보기", href=path("terms", "marketingConsent"), on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing)
+          column display="flex" flex-direction="column"
+            column height=1 background-color="push.line"
+            button press=askLogout display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="account-logout"
+              text "로그아웃" flex=1 class=b1 line-height="1.375rem" color="push.red" text-align="left"
+            column height=1 background-color="push.line"
+            link href=path("deleteAccount") display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="account-delete"
+              text "회원 탈퇴" flex=1 class=b1 line-height="1.375rem" color="push.red"
+      dialog id=`github-disconnect-${scope}` role="alertdialog" aria-label="GitHub 연결을 해제할까요?"
+        button press=disconnectGithub destructive=true commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-confirm"
+          text "연결 해제"
+        button commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-cancel"
+          text "취소"
+      dialog id=`logout-${scope}` role="alertdialog" aria-label="로그아웃할까요?"
+        button press=logout destructive=true commandfor=`logout-${scope}` command="close" testId="logout-confirm"
+          text "로그아웃"
+        button commandfor=`logout-${scope}` command="close" testId="logout-cancel"
+          text "취소"

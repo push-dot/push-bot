@@ -1,0 +1,348 @@
+mod session;
+mod upload;
+
+use exact_runner::{DataError, Store, Value};
+
+use crate::app::flow::Reply;
+use crate::app::runtime::Start;
+use crate::app::steps::{Fetched, Steps};
+use crate::app::App;
+use crate::features::auth::failed as data_failed;
+use crate::features::chat::{inline_lines, line_shape};
+use crate::features::code::api::{
+    files as read_files, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
+    publish as read_publish, ActionWire, AttachmentWire, PublishWire,
+};
+use crate::features::code::constants::{
+    FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
+};
+use crate::shapes::{self, ContractValue};
+use crate::shared::api::errors::ApiFailure;
+pub use session::Desk;
+use session::{list_view, ActionDecision, PublishAction, Send, Stop, Thread};
+pub use upload::Upload;
+
+pub const SOURCES: [&str; 16] = [
+    "codePlugins",
+    "codePluginInstall",
+    "codePluginEnable",
+    "codePluginDisable",
+    "codePluginUninstall",
+    "codeSessions",
+    "codeThread",
+    "codeSend",
+    "codeStop",
+    "codeFiles",
+    "codePublish",
+    "codeApprove",
+    "codeDiscard",
+    "codeActionApprove",
+    "codeActionDiscard",
+    "codeUpload",
+];
+
+fn text(args: &[Value]) -> String {
+    args.first().and_then(Value::as_str).unwrap_or_default().to_string()
+}
+
+fn one(got: Vec<Fetched>) -> Fetched {
+    got.into_iter().next().unwrap_or(Ok(None))
+}
+
+fn flow(steps: Steps) -> Option<Result<Start, DataError>> {
+    Some(Ok(Start::Flow(Box::new(steps))))
+}
+
+fn failure_text(failure: &ApiFailure, fallback: &str) -> String {
+    if failure.message.is_empty() {
+        fallback.to_string()
+    } else {
+        failure.message.clone()
+    }
+}
+
+fn plugin_shape(plugin: crate::features::code::api::PluginWire) -> shapes::CodePlugin {
+    shapes::CodePlugin {
+        id: plugin.id,
+        name: plugin.name,
+        description: plugin.description,
+        kind: plugin.kind,
+        installed: plugin.installed,
+        enabled: plugin.enabled,
+        ready: plugin.ready,
+    }
+}
+
+fn plugins_view(got: Fetched) -> Result<Value, ApiFailure> {
+    let (items, error) = match got {
+        Ok(Some(body)) => (read_plugins(&body).into_iter().map(plugin_shape).collect(), String::new()),
+        Ok(None) => (Vec::new(), String::new()),
+        Err(failure) => (Vec::new(), failure_text(&failure, PLUGINS_FAILED)),
+    };
+    Ok(shapes::CodePlugins { loaded: true, items, error }.to_value())
+}
+
+fn files_view(body: Fetched) -> Result<Value, ApiFailure> {
+    let (items, empty) = match body {
+        Ok(Some(body)) => {
+            let files = read_files(&body);
+            let empty = if files.iter().any(|f| f.kind == "file") {
+                String::new()
+            } else {
+                FILES_EMPTY.into()
+            };
+            (files, empty)
+        }
+        Ok(None) => (Vec::new(), FILES_EMPTY.into()),
+        Err(failure) if failure.code == "GITHUB_NOT_CONNECTED" => (Vec::new(), FILES_GITHUB_EMPTY.into()),
+        Err(_) => (Vec::new(), String::new()),
+    };
+    let items = items
+        .into_iter()
+        .filter(|f| f.kind == "file")
+        .map(|f| shapes::MentionItem {
+            id: f.path.clone(),
+            kind: "file".into(),
+            title: f.path,
+            sub: String::new(),
+            mark: String::new(),
+            color: String::new(),
+        })
+        .collect();
+    Ok(shapes::MentionView {
+        open: true,
+        empty,
+        groups: vec![shapes::MentionGroup { title: "File".into(), items }],
+        ..shapes::MentionView::default()
+    }
+    .to_value())
+}
+
+fn code_files(id: &str, query: &str) -> Steps {
+    Steps::new(vec![get_files(id, query)], |_, _, _, got| files_view(one(got)))
+}
+
+pub fn publish_shape(publish: &PublishWire) -> shapes::CodePublish {
+    shapes::CodePublish {
+        id: publish.id.clone(),
+        status: publish.status.clone(),
+        repo: publish.repo.clone(),
+        branch: publish.branch.clone(),
+        base_branch: publish.base_branch.clone(),
+        commit_sha: publish.commit_sha.clone(),
+        title: publish.title.clone(),
+        summary: publish.summary.clone(),
+        summary_lines: inline_lines(&publish.summary).into_iter().map(line_shape).collect(),
+        files: publish
+            .files
+            .iter()
+            .map(|file| shapes::CodePublishFile {
+                path: file.path.clone(),
+                status: file.status.clone(),
+                added: file.added,
+                removed: file.removed,
+            })
+            .collect(),
+        totals: shapes::CodePublishTotals {
+            files: publish.totals.files,
+            added: publish.totals.added,
+            removed: publish.totals.removed,
+        },
+        diff: publish.diff.clone(),
+        diff_truncated: publish.diff_truncated,
+        pull_request: shapes::CodePullRequest {
+            number: publish.pull_request.number,
+            url: publish.pull_request.url.clone(),
+        },
+        published_as: publish.published_as.clone(),
+        error: shapes::CodePublishError {
+            code: publish.error.code.clone(),
+            message: publish.error.message.clone(),
+        },
+        created_at: publish.created_at.clone(),
+        published_at: publish.published_at.clone(),
+    }
+}
+
+pub fn action_shape(action: &ActionWire) -> shapes::CodeAction {
+    shapes::CodeAction {
+        id: action.id.clone(),
+        kind: action.kind.clone(),
+        status: action.status.clone(),
+        repo: action.repo.clone(),
+        target: shapes::CodeActionTarget {
+            kind: action.target.kind.clone(),
+            number: action.target.number,
+            url: action.target.url.clone(),
+        },
+        title: action.title.clone(),
+        body: action.body.clone(),
+        merge: shapes::CodeActionMerge {
+            pr: shapes::CodeActionMergePr {
+                number: action.merge.pr.number,
+                url: action.merge.pr.url.clone(),
+            },
+            method: action.merge.method.clone(),
+            mergeable: action.merge.mergeable.clone(),
+            checks: shapes::CodeActionChecks {
+                state: action.merge.checks.state.clone(),
+                passed: action.merge.checks.passed,
+                failed: action.merge.checks.failed,
+                pending: action.merge.checks.pending,
+            },
+        },
+        result: shapes::CodeActionResult {
+            url: action.result.url.clone(),
+            number: action.result.number,
+            sha: action.result.sha.clone(),
+            comment_id: action.result.comment_id,
+        },
+        acted_as: action.acted_as.clone(),
+        error: shapes::CodeActionError {
+            code: action.error.code.clone(),
+            message: action.error.message.clone(),
+        },
+        created_at: action.created_at.clone(),
+        decided_at: action.decided_at.clone(),
+        client_error: action.client_error.clone(),
+    }
+}
+
+fn publish_sheet_view(got: Fetched) -> Result<Value, ApiFailure> {
+    let (found, publish, error) = match got {
+        Ok(Some(body)) => match read_publish(&body) {
+            Some(publish) => (true, publish, String::new()),
+            None => (false, PublishWire::default(), String::new()),
+        },
+        Ok(None) => (false, PublishWire::default(), String::new()),
+        Err(failure) if failure.status == 404 || failure.code == NO_PUBLISH => (false, PublishWire::default(), String::new()),
+        Err(failure) => (false, PublishWire::default(), failure_text(&failure, PUBLISH_LOAD_FAILED)),
+    };
+    Ok(shapes::CodePublishSheet {
+        loaded: true,
+        found,
+        error,
+        publish: publish_shape(&publish),
+    }
+    .to_value())
+}
+
+fn publish_sheet(id: &str) -> Steps {
+    Steps::new(vec![get_publish(id)], |_, _, _, got| publish_sheet_view(one(got)))
+}
+
+fn action_view(got: Fetched) -> Result<Value, ApiFailure> {
+    let reply = match got {
+        Ok(Some(body)) if read_plugin(&body).is_some() => shapes::CodePluginReply {
+            ok: true,
+            error: String::new(),
+        },
+        Ok(Some(_)) | Ok(None) => shapes::CodePluginReply {
+            ok: false,
+            error: PLUGIN_ACTION_FAILED.into(),
+        },
+        Err(failure) => shapes::CodePluginReply {
+            ok: false,
+            error: failure_text(&failure, PLUGIN_ACTION_FAILED),
+        },
+    };
+    Ok(reply.to_value())
+}
+
+fn list() -> Steps {
+    Steps::new(vec![get_plugins()], |_, _, _, got| plugins_view(one(got)))
+}
+
+fn sessions() -> Steps {
+    Steps::new(vec![get_sessions()], |_, _, _, got| list_view(one(got)))
+}
+
+fn action(id: &str, verb: &str) -> Steps {
+    if id.is_empty() {
+        return Steps::new(vec![], |_, _, _, _| {
+            Ok(shapes::CodePluginReply {
+                ok: false,
+                error: PLUGIN_MISSING.into(),
+            }
+            .to_value())
+        });
+    }
+    let fetch = post_plugin_action(id, verb);
+    Steps::new(vec![fetch], |_, _, _, got| action_view(one(got)))
+}
+
+fn owned(flow_box: impl crate::app::flow::Flow + 'static) -> Option<Result<Start, DataError>> {
+    Some(Ok(Start::Flow(Box::new(flow_box))))
+}
+
+fn text_list(args: &[Value], at: usize) -> Vec<String> {
+    match args.get(at) {
+        Some(Value::List(items)) => items.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn number_list(args: &[Value], at: usize) -> Vec<f64> {
+    match args.get(at) {
+        Some(Value::List(items)) => items.iter().filter_map(Value::as_number).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn attachment_files(ids: &[String], names: Vec<String>, kinds: Vec<String>, sizes: Vec<f64>) -> Vec<AttachmentWire> {
+    ids.iter()
+        .enumerate()
+        .map(|(i, id)| AttachmentWire {
+            id: id.clone(),
+            name: names.get(i).cloned().unwrap_or_default(),
+            media_type: String::new(),
+            kind: kinds.get(i).cloned().unwrap_or_default(),
+            size_bytes: sizes.get(i).copied().unwrap_or_default(),
+            created_at: String::new(),
+        })
+        .collect()
+}
+
+pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+    let id = text(args);
+    let text_at = |at| args.get(at).and_then(Value::as_str).unwrap_or_default().to_string();
+    match source {
+        "codePlugins" => flow(list()),
+        "codePluginInstall" => flow(action(&id, "install")),
+        "codePluginEnable" => flow(action(&id, "enable")),
+        "codePluginDisable" => flow(action(&id, "disable")),
+        "codePluginUninstall" => flow(action(&id, "uninstall")),
+        "codeSessions" => flow(sessions()),
+        "codeThread" => owned(Thread::new(&id)),
+        "codeSend" => {
+            let ids = text_list(args, 3);
+            let files = attachment_files(&ids, text_list(args, 4), text_list(args, 5), number_list(args, 6));
+            owned(Send::new(&id, &text_at(1), &text_at(2), ids, files))
+        }
+        "codeStop" => owned(Stop::new(&id)),
+        "codeFiles" => flow(code_files(&id, &text_at(1))),
+        "codePublish" => flow(publish_sheet(&id)),
+        "codeApprove" => owned(PublishAction::approve(&id)),
+        "codeDiscard" => owned(PublishAction::discard(&id)),
+        "codeActionApprove" => owned(ActionDecision::approve(&id, &text_at(1))),
+        "codeActionDiscard" => owned(ActionDecision::discard(&id, &text_at(1))),
+        "codeUpload" => {
+            let boundary = format!("----pushbot{}", app.auth.key(store));
+            owned(Upload::new(
+                &id,
+                &text_at(1),
+                &text_at(2),
+                args.get(3).and_then(Value::as_number).unwrap_or_default(),
+                boundary,
+            ))
+        }
+        _ => None,
+    }
+}
+
+pub fn shape(reply: Reply) -> Result<Value, DataError> {
+    match reply {
+        Reply::Answer(answer) => answer.map_err(|failure| data_failed(&failure.message)),
+        _ => Err(data_failed("not a code answer")),
+    }
+}

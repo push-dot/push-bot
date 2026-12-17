@@ -13,6 +13,7 @@ use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Ou
 
 use crate::app::runtime::Runtime;
 use crate::app::App;
+use crate::shared::infra::constants::EAS_PROJECT_ID;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
 
@@ -21,6 +22,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "access",
     "sendCode",
     "verifyCode",
+    "linkPhone",
+    "signInWith",
     "agreeTerms",
     "recheck",
     "signOut",
@@ -30,12 +33,10 @@ pub const RUST_SOURCES: &[&str] = &[
     "bots",
     "botSwatches",
     "botSearch",
-    "botNotifications",
     "patchBot",
     "markBotRead",
     "deleteBot",
     "botProfile",
-    "botSchedules",
     "botLimitTitles",
     "newSearch",
     "createBot",
@@ -43,29 +44,31 @@ pub const RUST_SOURCES: &[&str] = &[
     "newBotOpened",
     "takeCreateOutcome",
     "revokeSite",
-    "createSchedule",
-    "setScheduleEnabled",
-    "deleteSchedule",
-    "readNotification",
-    "readAllNotifications",
+    "currentNotice",
+    "dismissNotice",
     "meHome",
     "meSetTalk",
     "meMemories",
     "meEditMemory",
     "meRemoveMemory",
     "meClearMemories",
+    "meClearConversationMemories",
     "meProfile",
+    "meProfiles",
     "meSaveProfile",
     "meSaveCareers",
     "meInvites",
     "meCreateInvite",
     "meSettings",
     "meSetReference",
+    "meSetConversationMemory",
     "meSetMarketing",
     "meSetNotify",
     "meLogout",
     "meSendCode",
     "meDeleteAccount",
+    "mePhone",
+    "meDesk",
     "meBilling",
     "mePlans",
     "meFakeBuy",
@@ -89,19 +92,34 @@ pub const RUST_SOURCES: &[&str] = &[
     "renameDoc",
     "duplicateDoc",
     "convertDoc",
+    "careerEvidence",
+    "careerEvidenceItem",
+    "saveCareerEvidence",
+    "archiveCareerEvidence",
     "applications",
     "moreApplications",
     "saveFile",
+    "previewFile",
+    "dropPreview",
     "uploadFile",
     "a2uiView",
     "a2uiPreviewFrame",
     "a2uiPreviewAnswered",
+    "chatVaultRequest",
+    "chatVaultFetchRequest",
+    "chatVaultSubmit",
+    "chatVaultCancel",
+    "chatVaultUse",
+    "chatVaultPending",
     "chatMentionAt",
     "chatMentionLists",
     "chatQuickStart",
+    "chatQuickStartSend",
     "chatThread",
     "chatSend",
+    "chatResend",
     "chatAnswer",
+    "chatEvidenceAnswer",
     "chatCardEdit",
     "chatFlush",
     "chatStop",
@@ -131,16 +149,50 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatDraftTake",
     "chatOpenReview",
     "chatReview",
+    "chatOpenFile",
+    "chatFile",
     "profileChanges",
     "undoProfileChange",
+    "vaultList",
+    "vaultDelete",
+    "vaultDisconnect",
+    "codePlugins",
+    "codePluginInstall",
+    "codePluginEnable",
+    "codePluginDisable",
+    "codePluginUninstall",
+    "codeSessions",
+    "codeThread",
+    "codeSend",
+    "codeStop",
+    "codeFiles",
+    "codePublish",
+    "codeApprove",
+    "codeDiscard",
+    "codeActionApprove",
+    "codeActionDiscard",
+    "codeUpload",
+    "githubIntegration",
+    "githubInstall",
+    "githubAuthorize",
+    "githubRepos",
+    "githubDisconnect",
 ];
 
 pub struct PushBot(Runtime, Native);
 
+fn eas_project_id(from_env: &str) -> String {
+    if from_env.is_empty() {
+        EAS_PROJECT_ID.into()
+    } else {
+        from_env.into()
+    }
+}
+
 impl Default for PushBot {
     fn default() -> PushBot {
         let expo = Expo {
-            project_id: env!("PUSH_BOT_EAS_PROJECT_ID").into(),
+            project_id: eas_project_id(env!("PUSH_BOT_EAS_PROJECT_ID")),
             development: env!("APNS_SANDBOX") == "1",
         };
         let keys = shared::infra::http::request_keys();
@@ -156,12 +208,18 @@ fn library(source: &str, args: &[Value]) -> Option<Result<app::runtime::Start, D
 }
 
 fn shape(source: &str, reply: app::flow::Reply) -> Result<Value, DataError> {
-    if features::bots::SOURCES.contains(&source) {
+    if features::github::SOURCES.contains(&source) {
+        features::github::shape(reply)
+    } else if features::bots::SOURCES.contains(&source) {
         features::bots::shape(reply)
-    } else if features::me::SOURCES.contains(&source) {
-        features::me::shape(reply)
+    } else if features::my::SOURCES.contains(&source) {
+        features::my::shape(reply)
     } else if features::billing::SOURCES.contains(&source) {
         features::billing::shape(reply)
+    } else if features::code::SOURCES.contains(&source) {
+        features::code::shape(reply)
+    } else if features::vault::SOURCES.contains(&source) {
+        features::vault::shape(reply)
     } else if features::chat::SOURCES.contains(&source) {
         features::chat::shape(reply)
     } else if features::materials::SOURCES.contains(&source) || features::applications::SOURCES.contains(&source) || features::files::SOURCES.contains(&source)
@@ -190,7 +248,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\ndevice.notifications purpose.notifications\ndevice.push\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nclipboard.read"
+            "\nnet.fetch https://exp.host\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
@@ -221,9 +279,12 @@ impl DataSource for PushBot {
         }
         let app = &mut self.0.app;
         match features::auth::start(app, store, source, args)
+            .or_else(|| features::github::start(app, store, source, args))
             .or_else(|| features::bots::start(app, store, source, args))
-            .or_else(|| features::me::start(app, store, source, args))
+            .or_else(|| features::my::start(app, store, source, args))
             .or_else(|| features::billing::start(app, store, source, args))
+            .or_else(|| features::code::start(app, store, source, args))
+            .or_else(|| features::vault::start(app, store, source, args))
             .or_else(|| library(source, args))
             .or_else(|| features::chat::start(app, store, source, args))
         {
@@ -255,7 +316,7 @@ impl DataSource for PushBot {
     }
 
     fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {
-        Ok(features::bots::overlay(source, args, answer, writes).or_else(|| features::me::overlay(source, answer, writes)))
+        Ok(features::bots::overlay(source, args, answer, writes).or_else(|| features::my::overlay(source, answer, writes)))
     }
 
     fn dispatch(&mut self, token: u64, _store: &Store) -> Dispatch {
@@ -272,5 +333,16 @@ impl DataSource for PushBot {
 
     fn forgotten(&mut self, _store: &Store, in_flight: &[InFlight<'_>]) {
         self.0.forgotten(in_flight, |t| matches!(t, Target::Sent(UNTARGETED, _)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_eas_project_id_uses_the_build_setting_unless_it_is_empty() {
+        assert_eq!(eas_project_id("from-eas-json"), "from-eas-json");
+        assert_eq!(eas_project_id(""), EAS_PROJECT_ID);
     }
 }

@@ -1,0 +1,33 @@
+use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
+
+shape CareerEvidenceRow
+  id: string
+  title: string
+  summary: string
+  summaryLines: string
+  sourceUrl: string
+  statusLabel: string
+  needsReview: bool
+
+shape CareerEvidenceList
+  items: CareerEvidenceRow[]
+
+component CareerEvidenceList
+  props
+    view: CareerEvidenceList
+    open: action
+  view
+    if view.items.length == 0
+      column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px" testId="career-empty"
+        text "아직 경력이 없어요" class=b2 color="push.t3" text-align="center"
+    else
+      scroll flex=1 min-height=0 testId="career-list"
+        column padding="8px 16px 150px" gap=8 display="flex" flex-direction="column"
+          for item in view.items key=item.id
+            button press=open(item.id) testId=`evidence-row-${item.id}` display="flex" flex-direction="column"
+              column gap=6 padding=16 background-color="push.bg2" class=radiusLg display="flex" flex-direction="column" align-items="stretch"
+                row gap=8 align-items="center" display="flex" flex-direction="row"
+                  text item.title class=b1 color="push.t1" flex=1 text-align="left"
+                  if item.needsReview
+                    text item.statusLabel class=c1 color="push.acText" testId=`evidence-status-${item.id}`
+                text item.summaryLines class=b2 color="push.t2" text-align="left" white-space="pre-line" testId=`evidence-summary-${item.id}`

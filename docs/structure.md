@@ -32,9 +32,9 @@ src/
   tests/                                                  Exact 런타임까지 도는 cargo 통합 테스트
 ```
 
-기능은 `a2ui`, `applications`, `auth`, `billing`, `bots`, `chat`, `files`, `materials`, `me`, `terms` 예요. fo-mobile 처럼 사용자가 쓰는 기능 단위로 나눠요. 기능 폴더에는 필요한 파일만 둬요.
+기능은 `a2ui`, `applications`, `auth`, `billing`, `bots`, `chat`, `code`, `files`, `materials`, `me`, `terms`, `vault` 예요. fo-mobile 처럼 사용자가 쓰는 기능 단위로 나눠요. 기능 폴더에는 필요한 파일만 둬요.
 
-- `billing` 은 fo-mobile `features/billing` 처럼 Rust 만 있어요(`api`, `utils`, `sources`). 플랜·사용량·결제 버튼 화면은 fo-mobile 처럼 `me/components/billing.contract` 예요. 둘로 나누면 `me` 의 화면 틀과 `billing` 의 결제 버튼이 서로를 `use` 해서 Contract 가 거절해요(아래 "기능 사이 use").
+- `billing` 은 fo-mobile `features/billing` 처럼 결제 데이터(`api`, `utils`, `sources`)를 두고, 여러 기능이 함께 쓰는 Pro 게이트 뷰만 `components/pro_gate.contract` 에 둬요. 플랜·사용량·결제 버튼 화면은 fo-mobile 처럼 `me/components/billing.contract` 예요. 둘로 나누면 `me` 의 화면 틀과 `billing` 의 결제 버튼이 서로를 `use` 해서 Contract 가 거절해요(아래 "기능 사이 use").
 - 푸시 기기 등록은 `auth` 안이에요(`auth/sources/push_devices.rs`, `auth/components/push_device.contract`). 상태가 `Auth` 의 필드이고 로그아웃이 그 토큰을 지워요. 따로 떼면 `auth` 와 `push` 가 서로를 불러요.
 - `materials`·`applications`·`files` 가 함께 쓰는 목록 상태 `Library` 는 조합 루트 `src/app/library.rs` 예요.
 
@@ -159,7 +159,7 @@ src/app(App, Flow 실행기)이 기능들을 조합해요
 3. 기능마다 PR 하나: codemod 커밋(`.xtask/restructure/NN_<기능>.txt`) 다음에 손으로 고친 커밋(`mod.rs`, 요청을 `api/` 로, 상수를 `constants.rs` 로). 옛 경로는 같은 PR 에서 없어져요(principle-migrate-callers-then-delete-legacy-apis). 순서: `terms`, `applications`, `files`, `me`+`billing`, `materials`, `bots`, `a2ui`, `auth`, `chat`, 그다음 `shared`(infra·domain·contract).
 4. 강제(PR): `xtask lint structure`, `xtask lint branch`, codemod 와 목록 삭제. 옛 develop 에서 실패하고 이 PR 에서 통과하는 출력을 PR 에 붙여요.
 
-각 PR 의 확인: `bun run check`(types, biome, lint, ts-zero, cargo test), CI `check`·`types`·`linux`·`web`, 옮기기 전후 `cargo test` 수가 같은지(`push-bot-data` 651, 통합 테스트 `native` 7, `send` 2, `time_offset` 2), 화면 테스트 결과가 같은지.
+각 PR 의 확인: `bun run check`(types, biome, lint, ts-zero, cargo test), CI `check`·`web`, 옮기기 전후 `cargo test` 수가 같은지(`push-bot-data` 651, 통합 테스트 `native` 7, `send` 2, `time_offset` 2), 화면 테스트 결과가 같은지.
 
 ## lint 로 지키는 것
 

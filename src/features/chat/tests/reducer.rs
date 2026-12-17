@@ -319,6 +319,86 @@ fn done_that_awaits_an_answer_pauses_on_the_card_the_server_named_else_the_last_
 }
 
 #[test]
+fn a_done_without_awaiting_keeps_the_open_card_the_waiting_status_named() {
+    use crate::shared::infra::mock::{open_code_event, OPEN_CODE_SURFACE_ID};
+
+    let s = run(
+        &[
+            send(),
+            ev(
+                1.0,
+                json!({ "type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": iso(0.0), "for": "answer", "cardId": OPEN_CODE_SURFACE_ID }),
+            ),
+            ev(2.0, open_code_event(2, T0_ISO)),
+            ev(3.0, json!({ "type": "done", "operation": null })),
+        ],
+        empty_chat(),
+    );
+    assert_eq!(
+        s.run,
+        Run::Awaiting {
+            awaiting: None,
+            surface_id: Some(OPEN_CODE_SURFACE_ID.into())
+        }
+    );
+}
+
+#[test]
+fn a_done_without_awaiting_goes_idle_when_the_waiting_card_was_answered_or_closed() {
+    use crate::shared::infra::mock::{open_code_event, OPEN_CODE_SURFACE_ID};
+
+    let waiting = || {
+        ev(
+            1.0,
+            json!({ "type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": iso(0.0), "for": "answer", "cardId": OPEN_CODE_SURFACE_ID }),
+        )
+    };
+    let done = || ev(4.0, json!({ "type": "done", "operation": null }));
+    let answered = run(
+        &[
+            send(),
+            waiting(),
+            ev(2.0, open_code_event(2, T0_ISO)),
+            ChatAction::Answer {
+                surface_id: OPEN_CODE_SURFACE_ID.into(),
+                picked: vec!["code".into()],
+                at: t0(),
+            },
+            done(),
+        ],
+        empty_chat(),
+    );
+    assert_eq!(answered.run, Run::Idle { interrupted: false });
+
+    let closed = run(
+        &[
+            send(),
+            waiting(),
+            ev(2.0, open_code_event(2, T0_ISO)),
+            ev(
+                3.0,
+                json!({
+                    "type": "a2ui",
+                    "kind": "choice",
+                    "surfaceId": OPEN_CODE_SURFACE_ID,
+                    "messages": [{
+                        "version": "1.0",
+                        "updateDataModel": {
+                            "surfaceId": OPEN_CODE_SURFACE_ID,
+                            "path": "/",
+                            "value": { "open": false, "picked": ["code"], "selected": { "q": ["code"] } }
+                        }
+                    }]
+                }),
+            ),
+            done(),
+        ],
+        empty_chat(),
+    );
+    assert_eq!(closed.run, Run::Idle { interrupted: false });
+}
+
+#[test]
 fn merges_later_frames_of_the_same_card_into_one_surface() {
     let s = run(
         &[
@@ -408,4 +488,241 @@ fn follows_a_live_run_from_the_transcript_seq_without_repeating_what_the_transcr
         restored,
     );
     assert_eq!(texts(&s), ["변경 후 역할"]);
+}
+
+#[test]
+fn a_code_session_frame_adds_a_card_and_updates_the_same_session_again() {
+    let card = ev(
+        1.0,
+        json!({
+            "type": "codeSession",
+            "sessionId": "cs1",
+            "title": "버그 수정",
+            "status": "ready",
+            "createdAt": "2026-12-03T00:00:00Z"
+        }),
+    );
+    let s = run(&[send(), card.clone()], empty_chat());
+    assert!(matches!(
+        s.items.last(),
+        Some(ChatItem::CodeSession { session_id, title, status, .. })
+            if session_id == "cs1" && title == "버그 수정" && status == "ready"
+    ));
+    let updated = ev(
+        2.0,
+        json!({
+            "type": "codeSession",
+            "sessionId": "cs1",
+            "title": "버그 수정",
+            "status": "failed",
+            "createdAt": "2026-12-03T00:00:00Z"
+        }),
+    );
+    let s2 = reduce(&s, &updated);
+    assert_eq!(s2.items.len(), 2);
+    assert!(matches!(
+        s2.items.last(),
+        Some(ChatItem::CodeSession { ref status, .. }) if status == "failed"
+    ));
+}
+
+fn vault_frame(request_id: &str, status: &str) -> Json {
+    json!({ "type": "request_secure_input", "requestId": request_id, "kind": "login", "label": "사람인 로그인", "site": { "domain": "saramin.co.kr", "name": "사람인" }, "mode": "persistent", "identity": false, "status": status, "expiresAt": "2026-11-25T21:10:00Z" })
+}
+
+fn vault_status(s: &ChatState, request_id: &str) -> Option<String> {
+    s.items.iter().find_map(|i| match i {
+        ChatItem::Vault(card) if card.request_id == request_id => Some(card.status.clone()),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_vault_request_is_one_card_and_a_repeat_frame_moves_its_status() {
+    let opened = run(
+        &[
+            send(),
+            ChatAction::Follow {
+                turn: None,
+                after: None,
+                at: t0(),
+                send: true,
+            },
+        ],
+        empty_chat(),
+    );
+    let s = run(&[ev(1.0, vault_frame("r1", "pending")), ev(2.0, vault_frame("r1", "done"))], opened);
+    assert_eq!(s.items.iter().filter(|i| matches!(i, ChatItem::Vault(_))).count(), 1);
+    assert_eq!(vault_status(&s, "r1").as_deref(), Some("done"));
+}
+
+#[test]
+fn a_vault_frame_never_starts_or_stops_a_run() {
+    let before = run(
+        &[ChatAction::Follow {
+            turn: Some("turn-1".into()),
+            after: None,
+            at: t0(),
+            send: false,
+        }],
+        empty_chat(),
+    );
+    let after = reduce(&before, &ev(1.0, vault_frame("r1", "pending")));
+    assert_eq!(after.run, before.run);
+    assert_eq!(reduce(&after, &ev(2.0, vault_frame("r1", "expired"))).run, before.run);
+}
+
+#[test]
+fn an_answered_card_does_not_go_back_to_pending_when_a_reload_lists_it_open() {
+    let card = |status: &str| crate::features::chat::VaultCard {
+        id: "vault-r1".into(),
+        request_id: "r1".into(),
+        flow: "secureInput".into(),
+        kind: "login".into(),
+        status: status.into(),
+        ..Default::default()
+    };
+    let s = run(
+        &[
+            ChatAction::Vault(vec![card("pending")]),
+            ChatAction::VaultStatus {
+                request_id: "r1".into(),
+                status: "done".into(),
+            },
+            ChatAction::Vault(vec![card("pending")]),
+        ],
+        empty_chat(),
+    );
+    assert_eq!(vault_status(&s, "r1").as_deref(), Some("done"));
+    assert_eq!(s.items.len(), 1);
+}
+
+fn pending_vault(request_id: &str) -> crate::features::chat::VaultCard {
+    crate::features::chat::VaultCard {
+        id: format!("vault-{request_id}"),
+        request_id: request_id.into(),
+        flow: "secureInput".into(),
+        kind: "login".into(),
+        status: "pending".into(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_stored_user_message_replaces_only_the_local_bubble_of_its_own_send() {
+    let s = run(
+        &[
+            ChatAction::Send {
+                id: "local-1".into(),
+                text: "my password is qa-pass-1234".into(),
+                at: t0(),
+                chips: None,
+            },
+            ChatAction::Send {
+                id: "local-2".into(),
+                text: "두 번째".into(),
+                at: t0(),
+                chips: None,
+            },
+            ChatAction::UserMessage {
+                local: "local-1".into(),
+                id: "server-1".into(),
+                text: "my password is ••••".into(),
+                masked: true,
+            },
+        ],
+        empty_chat(),
+    );
+    let users: Vec<(&str, &str)> = s
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ChatItem::User { id, text, .. } => Some((id.as_str(), text.as_str())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(users, [("server-1", "my password is ••••"), ("local-2", "두 번째")]);
+}
+
+#[test]
+fn a_stored_user_message_moves_the_runs_after_marker_to_the_server_id() {
+    let s = run(
+        &[
+            ChatAction::Send {
+                id: "local-1".into(),
+                text: "my password is qa-pass-1234".into(),
+                at: t0(),
+                chips: None,
+            },
+            ChatAction::UserMessage {
+                local: "local-1".into(),
+                id: "server-1".into(),
+                text: "my password is ••••".into(),
+                masked: true,
+            },
+        ],
+        empty_chat(),
+    );
+    assert!(matches!(s.run, Run::Running { after, .. } if after.as_deref() == Some("server-1")));
+}
+
+#[test]
+fn a_new_message_closes_a_pending_vault_card_like_other_stale_cards() {
+    let s = run(
+        &[
+            ChatAction::Vault(vec![pending_vault("r1")]),
+            ChatAction::Send {
+                id: "local-1".into(),
+                text: "다른 거 해 줘".into(),
+                at: t0(),
+                chips: None,
+            },
+        ],
+        empty_chat(),
+    );
+    assert_eq!(vault_status(&s, "r1").as_deref(), Some("expired"));
+}
+
+#[test]
+fn the_stale_close_of_an_awaiting_vault_request_expires_it() {
+    let s = run(
+        &[
+            ChatAction::Vault(vec![pending_vault("r1")]),
+            ChatAction::Answer {
+                surface_id: "r1".into(),
+                picked: vec![],
+                at: t0(),
+            },
+        ],
+        empty_chat(),
+    );
+    assert_eq!(vault_status(&s, "r1").as_deref(), Some("expired"));
+}
+
+#[test]
+fn a_password_in_chat_leaves_a_notice_that_points_to_the_secure_card() {
+    let s = run(
+        &[
+            ChatAction::Follow {
+                turn: Some("turn-1".into()),
+                after: None,
+                at: t0(),
+                send: false,
+            },
+            ev(1.0, json!({ "type": "secret_in_chat", "messageId": "m1" })),
+        ],
+        empty_chat(),
+    );
+    let notices: Vec<_> = s
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ChatItem::Notice {
+                notice: RunNotice::Failed { text },
+                ..
+            } => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notices, ["비밀번호가 보여서 메시지에서 지웠어요. 비밀번호는 보안 입력 카드로 입력해 주세요."]);
 }
