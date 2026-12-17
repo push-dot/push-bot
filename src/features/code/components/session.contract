@@ -1,4 +1,4 @@
-use b1, c1, radiusLg from "../../../theme/tokens.contract"
+use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 use Block, BotBlockView from "../../chat/index.contract"
 use CodeComposer, Staged from "./composer.contract"
 use currentModel, modelId from "./model_picker.contract"
@@ -18,6 +18,8 @@ shape CodeLine
   body: string
   blocks: Block[]
   attachments: CodeAttachment[]
+  plan: bool
+  planTitle: string
 
 shape CodeUpload
   ok: bool
@@ -56,6 +58,16 @@ shape CodeSessionView
 
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo" : kind == "PDF" ? "symbol:document" : "symbol:doc.text"
+
+component PlanCapsule
+  props
+    id: string
+    title: string
+  view
+    row width="100%" justify-content="center" testId=`code-plan-${id}-wrap`
+      row align-items="center" justify-content="center" gap=8 min-height=44 max-width="80%" padding="0 14px" border-radius=999 backgroundMaterial="glass" testId=`code-plan-${id}`
+        image "assets/icons/mascot/push.png" width=20 height=20 object-fit="contain" aria-hidden=true testId=`code-plan-${id}-icon`
+        text title class=b2 font-weight=600 line-clamp=1 text-align="left" testId=`code-plan-${id}-title`
 
 component CodeSession
   props
@@ -247,29 +259,32 @@ component CodeSession
         scroll flex=1 min-height=0 testId="code-transcript" scrollFollowEnd=true scroll=moved
           column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
             for line in view.lines key=line.id
-              row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
-                if line.role == "user"
-                  column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" testId=`code-line-${line.id}`
-                    // exact-accept lower-key-position
-                    for b, i in line.blocks key=i
-                      BotBlockView(block=b, xl=false, color="push.t1", muted="push.t1", linkColor="push.t1")
-                    if line.attachments.length > 0
-                      column gap=4 padding-top=6
-                        for a in line.attachments key=a.id
-                          row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                            image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
-                            text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
-                else
-                  column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" testId=`code-line-${line.id}`
-                    // exact-accept lower-key-position
-                    for b, i in line.blocks key=i
-                      BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
-                    if line.attachments.length > 0
-                      column gap=4 padding-top=6
-                        for a in line.attachments key=a.id
-                          row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                            image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
-                            text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+              if line.plan
+                PlanCapsule(id=line.id, title=line.planTitle)
+              else
+                row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
+                  if line.role == "user"
+                    column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" testId=`code-line-${line.id}`
+                      // exact-accept lower-key-position
+                      for b, i in line.blocks key=i
+                        BotBlockView(block=b, xl=false, color="push.t1", muted="push.t1", linkColor="push.t1")
+                      if line.attachments.length > 0
+                        column gap=4 padding-top=6
+                          for a in line.attachments key=a.id
+                            row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                              image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
+                              text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                  else
+                    column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" testId=`code-line-${line.id}`
+                      // exact-accept lower-key-position
+                      for b, i in line.blocks key=i
+                        BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
+                      if line.attachments.length > 0
+                        column gap=4 padding-top=6
+                          for a in line.attachments key=a.id
+                            row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                              image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
+                              text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
             if view.live != ""
               row display="flex" justify-content="flex-start"
                 column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" testId="code-live"

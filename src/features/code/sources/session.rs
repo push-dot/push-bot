@@ -30,10 +30,23 @@ struct Line {
     body: String,
     blocks: Vec<Block>,
     attachments: Vec<AttachmentWire>,
+    plan: bool,
+    plan_title: String,
 }
 
 fn md_blocks(text: &str) -> Vec<Block> {
     split_bot_text(text).iter().map(keep_block_words).collect()
+}
+
+fn plan_heading(body: &str) -> Option<String> {
+    body.lines().find_map(|line| {
+        let rest = line.trim().strip_prefix('#')?;
+        if !rest.chars().next().is_some_and(char::is_whitespace) {
+            return None;
+        }
+        let title = rest.trim().trim_end_matches('#').trim();
+        (!title.is_empty()).then(|| title.chars().take(200).collect())
+    })
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -60,6 +73,7 @@ struct View {
     has_publish: bool,
     publish_error: String,
     actions: Vec<ActionWire>,
+    from_bot_plan: bool,
 }
 
 impl View {
@@ -87,6 +101,7 @@ impl View {
             has_publish: false,
             publish_error: String::new(),
             actions: Vec::new(),
+            from_bot_plan: false,
         }
     }
 
@@ -113,6 +128,8 @@ impl View {
                     body: line.body.clone(),
                     blocks: line.blocks.iter().cloned().map(block_shape).collect(),
                     attachments: line.attachments.iter().map(attachment_shape).collect(),
+                    plan: line.plan,
+                    plan_title: line.plan_title.clone(),
                 })
                 .collect(),
             live: self.live.clone(),
@@ -416,16 +433,33 @@ fn frame_of(data: &str) -> Option<Frame> {
 }
 
 fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
+    let from_bot_plan = view.from_bot_plan;
+    let session_title = view.title.clone();
+    let mut first_user = true;
     view.lines = messages
         .into_iter()
         .map(|message| {
             let blocks = md_blocks(&message.body);
+            let is_first_user = message.role == "user" && first_user;
+            if message.role == "user" {
+                first_user = false;
+            }
+            let plan_title = if from_bot_plan && is_first_user {
+                plan_heading(&message.body)
+                    .or_else(|| (!session_title.is_empty()).then(|| session_title.clone()))
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            let plan = from_bot_plan && is_first_user && !plan_title.is_empty();
             Line {
                 id: message.id,
                 role: message.role,
                 body: message.body,
                 blocks,
                 attachments: message.attachments,
+                plan,
+                plan_title,
             }
         })
         .collect();
@@ -457,6 +491,8 @@ fn fold_live(view: &mut View) {
         body,
         blocks,
         attachments: Vec::new(),
+        plan: false,
+        plan_title: String::new(),
     });
 }
 
@@ -986,6 +1022,7 @@ fn fill_session(view: &mut View, session: &SessionWire) {
     view.title = session.title.clone();
     view.status = session.status.clone();
     view.model = session.model.clone().unwrap_or_default();
+    view.from_bot_plan = session.is_bot_plan();
 }
 
 pub struct Send {
@@ -1017,6 +1054,8 @@ impl crate::app::flow::Flow for Send {
             body: self.text.clone(),
             blocks: md_blocks(&self.text),
             attachments: self.files.clone(),
+            plan: false,
+            plan_title: String::new(),
         });
         if slot.view.title.is_empty() || slot.view.title == "새 세션" {
             slot.view.title = title_of(&self.text);
@@ -1393,6 +1432,36 @@ pub fn list_view(body: Result<Option<Json>, ApiFailure>) -> Result<Value, ApiFai
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plan_title_is_the_first_hash_heading() {
+        assert_eq!(plan_heading("# 포트폴리오\n\n## 공고 요건"), Some("포트폴리오".into()));
+        assert_eq!(plan_heading("본문만 있어요"), None);
+        assert_eq!(plan_heading("## 작은 제목"), None);
+        assert_eq!(plan_heading("# 닫힌 제목 #"), Some("닫힌 제목".into()));
+    }
+
+    #[test]
+    fn only_a_titled_bot_plan_becomes_a_plan_line() {
+        let message = |body: &str| MessageWire {
+            id: "m1".into(),
+            role: "user".into(),
+            body: body.into(),
+            attachments: Vec::new(),
+        };
+        let mut view = View::fresh("s1");
+        view.from_bot_plan = true;
+        view.title = "세션 제목".into();
+        apply_saved(&mut view, vec![message("본문만 있어요")], Vec::new());
+        assert!(view.lines[0].plan);
+        assert_eq!(view.lines[0].plan_title, "세션 제목");
+
+        let mut view = View::fresh("s1");
+        view.from_bot_plan = true;
+        apply_saved(&mut view, vec![message("본문만 있어요")], Vec::new());
+        assert!(!view.lines[0].plan);
+        assert_eq!(view.lines[0].plan_title, "");
+    }
 
     #[test]
     fn the_model_id_is_added_to_create_and_message_bodies() {

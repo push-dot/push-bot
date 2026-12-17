@@ -12,6 +12,18 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
 
 #[test]
+fn a_bot_plan_session_has_a_conversation_and_no_approval() {
+    let direct = super::api::session(&json!({"id": "s1", "title": "직접", "status": "idle", "conversationId": null, "approvalId": null})).unwrap();
+    assert!(!direct.is_bot_plan());
+    let approval = super::api::session(&json!({"id": "s2", "title": "승인", "status": "idle", "conversationId": "c1", "approvalId": "a1"})).unwrap();
+    assert!(!approval.is_bot_plan());
+    let plan = super::api::session(&json!({"id": "s3", "title": "기획", "status": "idle", "conversationId": "c1", "approvalId": null})).unwrap();
+    assert!(plan.is_bot_plan());
+    assert_eq!(plan.conversation_id.as_deref(), Some("c1"));
+    assert!(plan.approval_id.is_none());
+}
+
+#[test]
 fn messages_keep_their_attachments_and_default_to_none() {
     let body = json!({"messages": [
         {"id": "m1", "role": "user", "body": "x", "attachments": [

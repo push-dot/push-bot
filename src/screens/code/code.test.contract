@@ -228,6 +228,20 @@ test "the Code home lists sessions and opens one"
   expect tree has "composer"
   expect tree has "code-session-back"
 
+test "a plan from Bot shows only its title in a centered glass capsule"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "포트폴리오 사이트", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "포트폴리오 사이트", "status": "completed", "conversationId": "c1", "approvalId": null, "messages": [{"id": "m1", "role": "user", "body": "# 포트폴리오 사이트\n\n## 공고 요건\n- 하나", "createdAt": "2026-12-13T00:00:00Z"}], "events": []}}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  expect tree has "code-plan-m1"
+  expect text "code-plan-m1-title" == "포트폴리오 사이트"
+  expect tree missing "code-line-m1"
+  expect layout "code-plan-m1" height >= 44
+  expect layout "code-plan-m1" centerX == layout "code-plan-m1-wrap" centerX within 1
+
 test "an unknown Code session status says it is unknown"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "staging_check"}]}

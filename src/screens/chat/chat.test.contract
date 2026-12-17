@@ -1184,7 +1184,10 @@ test "a code session card from the transcript opens the code session for PRO"
   clock data
   expect tree has "code-session-card-cs-ready"
   expect tree has "code-session-card-icon"
-  expect text "code-session-card-cs-ready-repo" == "acme/api @ main"
+  expect tree missing "code-session-card-cs-ready-repo"
+  expect text "code-session-card-cs-ready-title" == "버⁠그 수⁠정"
+  expect layout "code-session-card-cs-ready" height >= 44
+  expect layout "code-session-card-cs-ready" centerX == layout "code-session-card-cs-ready-wrap" centerX within 1
   tap "code-session-card-cs-ready"
   expect state nav.tab == "code"
   expect tree has "code-session-cs-ready"
