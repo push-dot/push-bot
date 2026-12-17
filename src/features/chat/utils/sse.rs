@@ -227,7 +227,11 @@ fn tool_action(v: &Map<String, Json>) -> Option<ToolActionCard> {
     }
     let id = v.get("id").and_then(Json::as_str).filter(|id| !id.is_empty())?;
     let args = v.get("args")?.as_object()?;
-    let fields = args.get("fields")?.as_array()?.iter().map(tool_field).collect::<Option<Vec<_>>>()?;
+    let fields = match args.get("fields") {
+        None => Vec::new(),
+        Some(Json::Array(list)) => list.iter().map(tool_field).collect::<Option<Vec<_>>>()?,
+        Some(_) => return None,
+    };
     let options = v.get("options")?.as_array()?.iter().map(tool_option).collect::<Option<Vec<_>>>()?;
     let rows = match v.get("rows") {
         None | Some(Json::Null) => None,
@@ -596,6 +600,106 @@ mod tests {
             panic!("not a tool action")
         };
         assert_eq!(card.id, "card-1");
+        assert!(card.rows.is_none());
+    }
+
+    #[test]
+    fn a_stage_change_approval_reads_the_posting_stage_and_note_rows() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "card-stage",
+                "kind": "TOOL_ACTION",
+                "title": "지원 단계를 바꿔요",
+                "summary": "지원 단계를 바꿔요",
+                "toolName": "update_application_stage",
+                "args": {
+                    "application_id": "9f1c0b6e-1f6a-4b1e-9a7f-0b0a1f2f3c4d",
+                    "stage": "INTERVIEW",
+                    "note": "면접 일정 조율"
+                },
+                "options": [
+                    { "id": "approve", "label": "실행" },
+                    { "id": "reject", "label": "닫기" }
+                ],
+                "rows": [
+                    { "label": "지원", "value": "백엔드 엔지니어" },
+                    { "label": "단계", "value": "서류 심사 → 면접" },
+                    { "label": "메모", "value": "면접 일정 조율" }
+                ]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        assert_eq!(card.tool, "update_application_stage");
+        assert!(card.args.fields.is_empty());
+        assert_eq!(card.options.iter().map(|option| option.id.as_str()).collect::<Vec<_>>(), ["approve", "reject"]);
+        let rows = card.rows.unwrap();
+        assert_eq!(
+            rows.iter().map(|row| (row.label.as_str(), row.value.as_str())).collect::<Vec<_>>(),
+            [("지원", "백엔드 엔지니어"), ("단계", "서류 심사 → 면접"), ("메모", "면접 일정 조율"),]
+        );
+    }
+
+    #[test]
+    fn a_stage_change_approval_without_a_note_has_no_memo_row() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "card-stage-no-note",
+                "kind": "TOOL_ACTION",
+                "title": "지원 단계를 바꿔요",
+                "summary": "지원 단계를 바꿔요",
+                "toolName": "update_application_stage",
+                "args": {
+                    "application_id": "9f1c0b6e-1f6a-4b1e-9a7f-0b0a1f2f3c4d",
+                    "stage": "SCREENING",
+                    "note": null
+                },
+                "options": [
+                    { "id": "approve", "label": "실행" },
+                    { "id": "reject", "label": "닫기" }
+                ],
+                "rows": [
+                    { "label": "지원", "value": "백엔드 엔지니어" },
+                    { "label": "단계", "value": "지원함 → 서류 심사" }
+                ]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        let rows = card.rows.unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|row| row.label != "메모"));
+    }
+
+    #[test]
+    fn a_tool_action_without_fields_still_reads_its_args_and_options() {
+        let event = with_stamp(
+            1.0,
+            json!({
+                "type": "approval",
+                "id": "card-no-fields",
+                "kind": "TOOL_ACTION",
+                "title": "지원 단계를 바꿔요",
+                "summary": "지원 단계를 바꿔요",
+                "toolName": "update_application_stage",
+                "args": {
+                    "application_id": "9f1c0b6e-1f6a-4b1e-9a7f-0b0a1f2f3c4d",
+                    "stage": "INTERVIEW"
+                },
+                "options": [{ "id": "approve", "label": "실행" }]
+            }),
+        );
+        let Frame::ToolAction(card) = parse(&event).unwrap().frame else {
+            panic!("not a tool action")
+        };
+        assert_eq!(card.id, "card-no-fields");
+        assert!(card.args.fields.is_empty());
         assert!(card.rows.is_none());
     }
 

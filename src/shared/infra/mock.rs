@@ -989,7 +989,7 @@ struct MockBot {
     fit: Option<f64>,
 }
 
-static BOTS: [MockBot; 9] = [
+static BOTS: [MockBot; 10] = [
     MockBot {
         id: "push",
         name: "Push Bot",
@@ -1067,6 +1067,16 @@ static BOTS: [MockBot; 9] = [
         preview: "이 기획서로 Code에서 만들까요?",
         unread: true,
         minutes_ago: 2.0,
+        posting: None,
+        fit: None,
+    },
+    MockBot {
+        id: "mock-stage-change",
+        name: "단계 변경",
+        color: Some("violet"),
+        preview: "지원 단계를 바꿔요",
+        unread: true,
+        minutes_ago: 1.0,
         posting: None,
         fit: None,
     },
@@ -1188,6 +1198,53 @@ pub(crate) fn open_code_event(seq: u64, at: &str) -> Value {
         ],
         "seq": seq,
         "at": at
+    })
+}
+
+fn stage_change_card(id: &str) -> Value {
+    json!({
+        "type": "approval",
+        "id": id,
+        "kind": "TOOL_ACTION",
+        "title": "지원 단계를 바꿔요",
+        "summary": "지원 단계를 바꿔요",
+        "toolName": "update_application_stage",
+        "args": {
+            "application_id": "9f1c0b6e-1f6a-4b1e-9a7f-0b0a1f2f3c4d",
+            "stage": "INTERVIEW",
+            "note": "면접 일정 조율"
+        },
+        "options": [
+            { "id": "approve", "label": "실행" },
+            { "id": "reject", "label": "닫기" }
+        ],
+        "rows": [
+            { "label": "지원", "value": "백엔드 엔지니어" },
+            { "label": "단계", "value": "서류 심사 → 면접" },
+            { "label": "메모", "value": "면접 일정 조율" }
+        ]
+    })
+}
+
+fn stage_change_turn(now: f64) -> Value {
+    let at = iso_string(now);
+    let mut card = stage_change_card("mock-stage-card");
+    let fields = card.as_object_mut().expect("an object");
+    fields.insert("seq".into(), json!(2));
+    fields.insert("at".into(), json!(&at));
+    fields.insert("turn".into(), json!("turn-mock-stage-change"));
+    json!({
+        "id": "turn-mock-stage-change",
+        "status": "DONE",
+        "createdAt": &at,
+        "user": { "messageId": "turn-mock-stage-change-u", "text": "지원 단계를 면접으로 바꿔 줘", "attachments": [] },
+        "answer": null,
+        "events": [
+            { "type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": &at, "for": "answer", "cardId": "mock-stage-card", "seq": 1, "at": &at },
+            card,
+            { "type": "done", "operation": null, "awaiting": "approval", "seq": 3, "at": &at }
+        ],
+        "assistant": null
     })
 }
 
@@ -1360,6 +1417,7 @@ fn transcript(bot: &str, now: f64) -> Value {
             now - 10.0 * MINUTE,
         )],
         "mock-open-code" => vec![open_code_turn(now - 2.0 * MINUTE)],
+        "mock-stage-change" => vec![stage_change_turn(now - 1.0 * MINUTE)],
         "mock-tool-error" => vec![tool_error_turn(now - 1.0 * MINUTE)],
         _ => vec![],
     };
@@ -1695,6 +1753,18 @@ mod tests {
         assert_eq!(copies[0]["postingTitle"], "토스 · 백엔드 엔지니어");
         assert_eq!(copies[1]["id"], "doc-resume-daangn");
         assert_eq!(copies[1]["postingTitle"], "당근 · 백엔드 엔지니어");
+    }
+
+    #[test]
+    fn the_stage_change_bot_shows_an_approval_card() {
+        let transcript = data("GET", "bots/mock-stage-change/transcript");
+        let turns = transcript["data"].as_array().expect("turns");
+        assert_eq!(turns.len(), 1);
+        let events = turns[0]["events"].as_array().expect("events");
+        let card = events.iter().find(|event| event["type"] == "approval").expect("approval card");
+        assert_eq!(card["toolName"], "update_application_stage");
+        assert_eq!(card["rows"][1]["value"], "서류 심사 → 면접");
+        assert!(card["args"].get("fields").is_none());
     }
 
     #[test]
