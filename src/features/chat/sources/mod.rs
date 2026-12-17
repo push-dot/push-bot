@@ -50,11 +50,23 @@ pub enum Mentionable {
     Failed { id: u64 },
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FileLine {
+    pub sign: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FilePreview {
+    pub text: String,
+    pub lines: Vec<FileLine>,
+}
+
 #[derive(Debug, Default)]
 pub struct Chat {
     sign_in: u64,
     reviews: HashMap<String, Vec<ReviewLine>>,
-    file_previews: HashMap<String, String>,
+    file_previews: HashMap<String, FilePreview>,
     changing: HashMap<String, String>,
     refused_at: HashMap<String, BillingLike>,
     drafts: HashMap<String, Vec<String>>,

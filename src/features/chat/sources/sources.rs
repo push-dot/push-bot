@@ -2,6 +2,7 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::Value as Json;
 
 use super::owned::{owned, ChatFlow};
+use super::{FileLine, FilePreview};
 use crate::app::flow::Reply;
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
@@ -619,12 +620,22 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "chatOpenFile" => {
             let body = text(args, 1);
-            app.chat().file_previews.insert(bot, body);
+            let lines = args.get(2).and_then(Vec::<shapes::ChatFileLine>::from_value).unwrap_or_default();
+            app.chat().file_previews.insert(
+                bot,
+                FilePreview {
+                    text: body,
+                    lines: lines.into_iter().map(|l| FileLine { sign: l.sign, text: l.text }).collect(),
+                },
+            );
             now_value(shapes::DoneShapes { ok: true })
         }
         "chatFile" => {
-            let body = app.chat().file_previews.get(&bot).cloned().unwrap_or_default();
-            now_value(shapes::ChatFileView { text: body })
+            let preview = app.chat().file_previews.get(&bot).cloned().unwrap_or_default();
+            now_value(shapes::ChatFileView {
+                text: preview.text,
+                lines: preview.lines.into_iter().map(|l| shapes::ChatFileLine { sign: l.sign, text: l.text }).collect(),
+            })
         }
         "profileChanges" => {
             let ids = args.first().and_then(Vec::<String>::from_value).unwrap_or_default();
