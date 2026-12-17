@@ -315,7 +315,8 @@ test "a finished session rebuilds after stream active returns 409"
   clock data
   clock settle
   expect text "code-line-aed3f8b5-0562-494f-ae15-83746d65f772" == "한 줄⁠로⁠만 답⁠해 줘⁠: 안⁠녕"
-  expect text "code-line-38b13e69-3e99-42bf-b4de-98a128333bd5" == "요⁠청⁠을 반⁠영⁠하⁠고 있⁠어⁠요⁠.\n반⁠영⁠했⁠어⁠요⁠."
+  expect text "code-line-38b13e69-3e99-42bf-b4de-98a128333bd5" == "요⁠청⁠을 반⁠영⁠하⁠고 있⁠어⁠요⁠."
+  expect text "code-line-38b13e69-3e99-42bf-b4de-98a128333bd5-2" == "반⁠영⁠했⁠어⁠요⁠."
   expect tree missing "code-line-live-7"
   expect tree missing "composer-stop"
   expect tree has "composer-send"
@@ -377,8 +378,24 @@ test "Code markdown renders as rich text, not raw markers"
   tap "code-session-row-s1"
   clock data
   expect text "code-line-m1" == "제⁠목하⁠나둘"
-  expect text "code-line-m2" == "제⁠목하⁠나둘"
+  expect tree missing "code-line-m1-2"
+  expect text "code-line-m2" == "제⁠목"
+  expect text "code-line-m2-2" == "하⁠나둘"
   expect tree has "composer-send"
+
+test "an AI reply with three paragraphs shows three Code bubbles"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "문단", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "문단", "status": "completed", "messages": [{"id": "m1", "role": "user", "body": "go", "createdAt": "2026-12-13T00:00:00Z"}, {"id": "m2", "role": "assistant", "body": "first\n\nsecond\n\nthird", "createdAt": "2026-12-13T00:00:01Z"}], "events": []}}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  expect text "code-line-m2" == "first"
+  expect text "code-line-m2-2" == "second"
+  expect text "code-line-m2-3" == "third"
+  expect layout "code-line-m2-2" top == layout "code-line-m2" bottom + 4 within 0.5
+  expect layout "code-line-m2-3" top == layout "code-line-m2-2" bottom + 4 within 0.5
 
 test "a long unbroken token stays inside its code bubble"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

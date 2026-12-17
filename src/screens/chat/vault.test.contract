@@ -117,6 +117,18 @@ test "the server refusing a value keeps the sheet open and clears the field"
   expect text "secure-error" == "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요."
   expect text "secure-value" == ""
 
+test "a secret use card asks its question in body style"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "request_secret_use", "requestId": "u1", "secretRef": "sec-1", "site": {"domain": "saramin.co.kr", "name": "사람인"}, "label": "사람인 로그인", "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
+  type "composer" "지원서를 내 줘"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "vault-title-u1" == "사⁠람⁠인⁠에⁠서 저⁠장⁠한 정⁠보⁠를 써⁠도 될⁠까⁠요⁠?"
+
 test "a secret use card asks for the device check before it approves" on ios
   at "/bots/b1"
   clock data

@@ -17,6 +17,7 @@ shape CodeLine
   role: string
   body: string
   blocks: Block[]
+  paragraphs: Block[][]
   attachments: CodeAttachment[]
   plan: bool
   planTitle: string
@@ -43,6 +44,7 @@ shape CodeSessionView
   lines: CodeLine[]
   live: string
   liveBlocks: Block[]
+  liveParagraphs: Block[][]
   seq: number
   sent: number
   version: number
@@ -58,6 +60,8 @@ shape CodeSessionView
 
 fn newer(a: CodeSessionView, b: option<CodeSessionView>): CodeSessionView = match b { case some(v) => (v.version > a.version ? v : a), case none => a }
 fn attachmentSymbol(kind: string): string = kind == "이미지" ? "symbol:photo" : kind == "PDF" ? "symbol:document" : "symbol:doc.text"
+fn codeParts(line: CodeLine): Block[][] = line.paragraphs.length > 0 ? line.paragraphs : [line.blocks]
+fn liveParts(view: CodeSessionView): Block[][] = view.liveParagraphs.length > 0 ? view.liveParagraphs : [view.liveBlocks]
 
 component PlanCapsule
   props
@@ -275,22 +279,26 @@ component CodeSession
                               image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
                               text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
                   else
-                    column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" testId=`code-line-${line.id}`
-                      // exact-accept lower-key-position
-                      for b, i in line.blocks key=i
-                        BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
-                      if line.attachments.length > 0
-                        column gap=4 padding-top=6
-                          for a in line.attachments key=a.id
-                            row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                              image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
-                              text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                    column max-width="85%" align-items="flex-start" gap=4
+                      for p, pi in codeParts(line) key=pi
+                        column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" testId=(pi == 0 ? `code-line-${line.id}` : `code-line-${line.id}-${pi + 1}`)
+                          // exact-accept lower-key-position
+                          for b, i in p key=i
+                            BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
+                          if pi == codeParts(line).length - 1 and line.attachments.length > 0
+                            column gap=4 padding-top=6
+                              for a in line.attachments key=a.id
+                                row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                                  image attachmentSymbol(a.kind) font-size=14 color="push.t2" aria-hidden=true
+                                  text `${a.name} · ${a.size}` class=c1 color="push.t1" white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
             if view.live != ""
               row display="flex" justify-content="flex-start"
-                column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" testId="code-live"
-                  // exact-accept lower-key-position
-                  for b, i in view.liveBlocks key=i
-                    BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
+                column max-width="85%" align-items="flex-start" gap=4
+                  for p, pi in liveParts(view) key=pi
+                    column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" testId=(pi == 0 ? "code-live" : `code-live-${pi + 1}`)
+                      // exact-accept lower-key-position
+                      for b, i in p key=i
+                        BotBlockView(block=b, xl=false, color="push.t1", muted="push.t3", linkColor="push.t1")
             if view.hasPublish
               PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
             for action in view.actions key=action.id

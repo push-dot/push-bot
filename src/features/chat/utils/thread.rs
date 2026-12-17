@@ -14,7 +14,7 @@ use crate::features::chat::types::{
 use crate::features::files::storage_quota_text;
 use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
 use crate::shared::utils::names::display_name;
-use crate::shared::utils::text::{encode_uri_component, keep_hangul_words};
+use crate::shared::utils::text::{encode_uri_component, keep_hangul_words, split_paragraphs};
 
 pub const THINK: &str = "생각 중";
 pub const QUEUE: &str = "순서를 기다리는 중";
@@ -173,6 +173,7 @@ pub struct ChatRow {
     pub kind: RowKind,
     pub text: String,
     pub blocks: Arc<Vec<Block>>,
+    pub paragraphs: Arc<Vec<Vec<Block>>>,
     pub sources: Vec<SourceLink>,
     pub surface_kind: String,
     pub url: String,
@@ -196,6 +197,7 @@ impl ChatRow {
             kind,
             text: String::new(),
             blocks: Arc::new(vec![]),
+            paragraphs: Arc::new(vec![]),
             sources: vec![],
             surface_kind: String::new(),
             url: String::new(),
@@ -281,6 +283,7 @@ impl<T: Clone> Kept<T> {
 struct Answer {
     text: String,
     blocks: Arc<Vec<Block>>,
+    paragraphs: Arc<Vec<Vec<Block>>>,
     plain: String,
 }
 
@@ -295,10 +298,17 @@ fn drawn_answer(id: &str, text: &str) -> Answer {
             Some(hit) if hit.text == text => hit,
             _ => {
                 let blocks = split_bot_text(text);
+                let parts = split_paragraphs(text);
+                let paragraphs = if parts.len() > 1 {
+                    Arc::new(parts.iter().map(|part| split_bot_text(part).iter().map(keep_block_words).collect()).collect())
+                } else {
+                    Arc::new(vec![])
+                };
                 Answer {
                     text: text.into(),
                     plain: plain_of(&blocks),
                     blocks: Arc::new(blocks.iter().map(keep_block_words).collect()),
+                    paragraphs,
                 }
             }
         })
@@ -463,6 +473,7 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             ChatRow {
                 text: text.clone(),
                 blocks: drawn.blocks,
+                paragraphs: drawn.paragraphs,
                 label: drawn.plain,
                 sources: sources
                     .iter()

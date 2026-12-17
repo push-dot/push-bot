@@ -131,6 +131,10 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         kind: row_kind(r.kind).into(),
         text: r.text,
         blocks: std::sync::Arc::unwrap_or_clone(r.blocks).into_iter().map(block).collect(),
+        paragraphs: std::sync::Arc::unwrap_or_clone(r.paragraphs)
+            .into_iter()
+            .map(|p| p.into_iter().map(block).collect())
+            .collect(),
         sources: r
             .sources
             .into_iter()

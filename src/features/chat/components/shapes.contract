@@ -72,6 +72,7 @@ shape ChatRow
   kind: string
   text: string
   blocks: Block[]
+  paragraphs: Block[][]
   sources: SourceLink[]
   surfaceKind: string
   url: string
