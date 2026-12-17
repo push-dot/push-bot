@@ -1307,7 +1307,8 @@ fn long_file_turn(now: f64) -> Value {
         "answer": null,
         "events": [
             a2ui_event("paper", "paper1", document, 1, &at),
-            a2ui_event("diff", "diff1", diff, 2, &at)
+            a2ui_event("diff", "diff1", diff, 2, &at),
+            { "type": "token", "text": "자기소개서 초안과 이력서 변경을 준비했어요.\n\n[이력서 초안 v1](/documents/d1) · 미리보기", "seq": 3, "at": &at }
         ],
         "assistant": null
     })
@@ -1676,7 +1677,7 @@ mod tests {
         let turns = transcript["data"].as_array().expect("turns");
         assert_eq!(turns.len(), 1);
         let events = turns[0]["events"].as_array().expect("events");
-        assert_eq!(events.len(), 2);
+        assert_eq!(events.len(), 3);
 
         let document = &events[0];
         assert_eq!(document["kind"], "paper");
@@ -1699,6 +1700,11 @@ mod tests {
             assert!(lines.iter().any(|line| line["sign"] == sign), "missing sign {sign:?}");
         }
         assert!(lines.iter().all(|line| line["text"].as_str().is_some_and(|text| !text.is_empty())));
+
+        let link = &events[2];
+        assert_eq!(link["type"], "token");
+        let text = link["text"].as_str().expect("link text");
+        assert!(text.contains("[이력서 초안 v1](/documents/d1) · 미리보기"));
     }
 
     #[test]

@@ -122,6 +122,21 @@ fn app_path_len(s: &str) -> Option<usize> {
     Some(1 + len)
 }
 
+fn link_target_len(target: &str) -> Option<usize> {
+    if let Some(len) = app_path_len(target) {
+        return Some(len);
+    }
+    let prefix = url_prefix_len(target)?;
+    let mut end = 0;
+    for (at, c) in target.char_indices() {
+        if is_url_stop(c) {
+            break;
+        }
+        end = at + c.len_utf8();
+    }
+    (end > prefix).then_some(end)
+}
+
 fn link_at(s: &str) -> Option<(&str, &str, usize)> {
     let rest = s.strip_prefix('[')?;
     let close = rest.find(']')?;
@@ -130,12 +145,12 @@ fn link_at(s: &str) -> Option<(&str, &str, usize)> {
     }
     let label = &rest[..close];
     let target = rest[close + 1..].strip_prefix('(')?;
-    let path_len = app_path_len(target)?;
-    if !target[path_len..].starts_with(')') {
+    let target_len = link_target_len(target)?;
+    if !target[target_len..].starts_with(')') {
         return None;
     }
-    let end = 1 + close + 1 + 1 + path_len + 1;
-    Some((label, &target[..path_len], end))
+    let end = 1 + close + 1 + 1 + target_len + 1;
+    Some((label, &target[..target_len], end))
 }
 
 fn backtick_run(s: &str) -> usize {
@@ -171,7 +186,7 @@ fn url_prefix_len(s: &str) -> Option<usize> {
 }
 
 fn is_url_stop(c: char) -> bool {
-    is_js_space(c) || matches!(c, '`' | '"' | '<' | '>')
+    !c.is_ascii() || is_js_space(c) || matches!(c, '`' | '"' | '<' | '>' | ')' | ']' | '}')
 }
 
 fn is_url_trailing(c: char) -> bool {
@@ -226,6 +241,9 @@ fn url_at(s: &str) -> Option<(String, usize)> {
 
 fn line_link(line: &str) -> Option<(&str, &str, &str)> {
     let (label, route, end) = link_at(line)?;
+    if !route.starts_with('/') {
+        return None;
+    }
     let tail = &line[end..];
     dotted(tail).then_some((label, route, tail))
 }
@@ -682,6 +700,41 @@ mod tests {
         assert_eq!(
             parts_of("(https://a.com)"),
             [part("(", false, ""), part("https://a.com", false, "https://a.com"), part(")", false, "")]
+        );
+    }
+
+    #[test]
+    fn an_https_markdown_link_is_one_link_part_and_keeps_the_korean_tail() {
+        assert_eq!(
+            parts_of("[토스 채용](https://toss.im/career)에서"),
+            [part("토스 채용", false, "https://toss.im/career"), part("에서", false, "")]
+        );
+        assert_eq!(parts_of("[이력서](/documents/d1)"), [part("이력서", false, "/documents/d1")]);
+    }
+
+    #[test]
+    fn a_bare_url_stops_at_a_closing_bracket_or_the_first_non_ascii_character() {
+        assert_eq!(
+            parts_of("https://toss.im/career/jobs 에"),
+            [
+                part("https://toss.im/career/jobs", false, "https://toss.im/career/jobs"),
+                part(" 에", false, "")
+            ]
+        );
+        assert_eq!(
+            parts_of("https://a.com/x에서"),
+            [part("https://a.com/x", false, "https://a.com/x"), part("에서", false, "")]
+        );
+    }
+
+    #[test]
+    fn an_https_link_at_the_start_of_a_line_stays_an_inline_link() {
+        let blocks = split_bot_text("[토스 채용](https://toss.im/career)에서");
+        assert_eq!(blocks[0].kind, BlockKind::Paragraph);
+        assert_eq!(blocks[0].route, "");
+        assert_eq!(
+            blocks[0].lines[0].parts,
+            [part("토스 채용", false, "https://toss.im/career"), part("에서", false, "")]
         );
     }
 
