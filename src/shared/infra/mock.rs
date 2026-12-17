@@ -989,7 +989,7 @@ struct MockBot {
     fit: Option<f64>,
 }
 
-static BOTS: [MockBot; 6] = [
+static BOTS: [MockBot; 7] = [
     MockBot {
         id: "push",
         name: "Push Bot",
@@ -1047,6 +1047,16 @@ static BOTS: [MockBot; 6] = [
         preview: "자기소개서 초안과 이력서 변경을 보냈어요",
         unread: false,
         minutes_ago: 5.0,
+        posting: None,
+        fit: None,
+    },
+    MockBot {
+        id: "mock-brown",
+        name: "브라운",
+        color: Some("brown"),
+        preview: "채용 공고 링크를 보냈어요",
+        unread: false,
+        minutes_ago: 10.0,
         posting: None,
         fit: None,
     },
@@ -1228,16 +1238,16 @@ fn transcript(bot: &str, now: f64) -> Value {
         )],
         "carrot" => vec![
             turn(
-                "turn-carrot-1",
-                "새 공고 찾아 줘",
-                "당근에서 백엔드 공고 두 건을 찾았어요. 지금 경력과 가장 잘 맞는 건 **백엔드 엔지니어** 공고예요.",
-                now - 5.0 * HOUR,
-            ),
-            turn(
                 "turn-carrot-2",
                 "적합도도 볼래",
                 "적합도는 **74점**이에요. 검색 API 경험이 강점으로 잡혔어요.",
                 now - 42.0 * MINUTE,
+            ),
+            turn(
+                "turn-carrot-1",
+                "새 공고 찾아 줘",
+                "당근에서 백엔드 공고 두 건을 찾았어요. 지금 경력과 가장 잘 맞는 건 **백엔드 엔지니어** 공고예요.",
+                now - 5.0 * HOUR,
             ),
         ],
         "musinsa" => vec![turn(
@@ -1248,6 +1258,12 @@ fn transcript(bot: &str, now: f64) -> Value {
         )],
         "kakao" => vec![],
         "mock-file" => vec![long_file_turn(now - 5.0 * MINUTE)],
+        "mock-brown" => vec![turn(
+            "turn-mock-brown-1",
+            "채용 공고 링크랑 파일명 확인해 줘",
+            "브라운 채용 공고는 [토스 채용](https://toss.im/career)에서 볼 수 있어요.\n\n전체 공고는 https://toss.im/career/jobs 에 있어요. 참고 파일은 `qa-1.txt`예요.",
+            now - 10.0 * MINUTE,
+        )],
         _ => vec![],
     };
     json!({ "data": turns, "page": { "nextCursor": null, "hasMore": false }, "live": null })
@@ -1587,6 +1603,46 @@ mod tests {
             assert!(lines.iter().any(|line| line["sign"] == sign), "missing sign {sign:?}");
         }
         assert!(lines.iter().all(|line| line["text"].as_str().is_some_and(|text| !text.is_empty())));
+    }
+
+    #[test]
+    fn the_brown_bot_has_a_dark_color_and_a_two_paragraph_reply() {
+        let bots = data("GET", "bots");
+        let list = bots["data"].as_array().expect("bots");
+        let bot = list.iter().find(|bot| bot["id"] == "mock-brown").expect("mock-brown bot");
+        assert_eq!(bot["displayName"], "브라운");
+        assert_eq!(bot["color"], "brown");
+
+        let transcript = data("GET", "bots/mock-brown/transcript");
+        let turns = transcript["data"].as_array().expect("turns");
+        assert_eq!(turns.len(), 1);
+        assert_eq!(turns[0]["user"]["text"], "채용 공고 링크랑 파일명 확인해 줘");
+        let answer = turns[0]["assistant"]["text"].as_str().expect("answer");
+        assert_eq!(answer.split("\n\n").count(), 2);
+        assert!(answer.contains("[토스 채용](https://toss.im/career)"));
+        assert!(answer.contains("https://toss.im/career/jobs"));
+        assert!(answer.contains("`qa-1.txt`"));
+    }
+
+    #[test]
+    fn every_mock_transcript_lists_turns_newest_first() {
+        let bots = data("GET", "bots");
+        for bot in bots["data"].as_array().expect("bots") {
+            let id = bot["id"].as_str().expect("bot id");
+            let transcript = data("GET", &format!("bots/{id}/transcript"));
+            let turns = transcript["data"].as_array().expect("turns");
+            let times: Vec<&str> = turns.iter().map(|turn| turn["createdAt"].as_str().expect("createdAt")).collect();
+            assert!(times.windows(2).all(|pair| pair[0] >= pair[1]), "{id} is not newest-first: {times:?}");
+        }
+
+        let carrot = data("GET", "bots/carrot/transcript");
+        let ids: Vec<&str> = carrot["data"]
+            .as_array()
+            .expect("turns")
+            .iter()
+            .map(|turn| turn["id"].as_str().expect("turn id"))
+            .collect();
+        assert_eq!(ids, ["turn-carrot-2", "turn-carrot-1"]);
     }
 
     #[test]
