@@ -71,7 +71,7 @@ component ActionCard
         column display="flex" flex-direction="column" gap=4
           row display="flex" align-items="center" gap=8
             if actionPrUrl(action) != ""
-              link href=actionPrUrl(action) testId=`action-pr-${action.id}`
+              link href=actionPrUrl(action) color="push.t1" testId=`action-pr-${action.id}`
                 text `PR #${actionPrNumber(action)}` class=b1 font-weight=700 color="push.t1"
             else
               text `PR #${actionPrNumber(action)}` class=b1 font-weight=700 color="push.t1"
@@ -92,7 +92,7 @@ component ActionCard
       else if action.kind == "comment"
         column display="flex" flex-direction="column" gap=4
           if action.target.url != ""
-            link href=action.target.url testId=`action-target-${action.id}`
+            link href=action.target.url color="push.t1" testId=`action-target-${action.id}`
               text actionTargetLabel(action.target) class=b1 font-weight=700 color="push.t1"
           else
             text actionTargetLabel(action.target) class=b1 font-weight=700 color="push.t1"
@@ -112,7 +112,7 @@ component ActionCard
           if actionActor(action.kind, action.actedAs) != ""
             text actionActor(action.kind, action.actedAs) class=c1 color="push.t3" testId=`action-acted-as-${action.id}`
           if action.result.url != ""
-            link href=action.result.url testId=`action-result-${action.id}`
+            link href=action.result.url color="push.t1" testId=`action-result-${action.id}`
               text actionResultLabel(action.kind) class=b1 font-weight=700 color="push.t1"
       else if action.status == "DISCARDED"
         text "제안을 취소했어요." class=c1 color="push.t3" testId=`action-discarded-${action.id}`

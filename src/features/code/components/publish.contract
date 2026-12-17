@@ -94,7 +94,7 @@ component PublishCard
           if publishedAsText(publish.publishedAs) != ""
             text publishedAsText(publish.publishedAs) class=c1 color="push.t3" testId="publish-published-as"
           if publish.pullRequest.url != ""
-            link href=publish.pullRequest.url testId="publish-pr"
+            link href=publish.pullRequest.url color="push.t1" testId="publish-pr"
               text "PR 보기" class=b1 font-weight=700 color="push.t1"
       else if publish.status == "DISCARDED"
         text "변경을 올리지 않고 버렸어요." class=c1 color="push.t3" testId="publish-discarded"
