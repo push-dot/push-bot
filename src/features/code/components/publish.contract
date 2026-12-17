@@ -1,5 +1,6 @@
 use b1, c1, c2, mono, radiusLg from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
+use CappedBody from "../../../shared/components/capped_body.contract"
 
 shape CodePublishFile
   path: string
@@ -57,19 +58,28 @@ component PublishCard
     approve: action
     askDiscard: action
     openDiff: action
+  state filesTall = false
+  action setFilesTall(v: bool)
+    filesTall = v
   view
     column display="flex" flex-direction="column" gap=12 padding=12 background-color="push.fill" class=radiusLg testId="publish-card"
       column display="flex" flex-direction="column" gap=4
-        text (publish.title != "" ? publish.title : "변경 사항") class=b1 font-weight=700 color="push.t1" testId="publish-title"
+        row display="flex" align-items="flex-start" gap=8
+          text (publish.title != "" ? publish.title : "변경 사항") class=b1 font-weight=700 color="push.t1" flex=1 min-width=0 testId="publish-title"
+          if filesTall and publish.files.length > 0
+            button press=openDiff aria-label="크게 보기" width=44 height=44 display="flex" align-items="center" justify-content="center" testId="publish-files-open"
+              image "symbol:open-app" color="push.t2" font-size=18 aria-hidden=true
         if publish.summary != ""
           text publish.summary class=c1 color="push.t3" white-space="pre-wrap" testId="publish-summary"
       column display="flex" flex-direction="column" gap=4
-        for f in publish.files key=f.path
-          row display="flex" align-items="center" gap=8
-            text f.path class=c1 color="push.t1" flex=1 min-width=0 overflow-wrap="break-word" testId=`publish-file-${f.path}`
-            text publishFileStatus(f.status) class=c2 color="push.t3"
-            text `+${f.added}` class=c2 color="push.green"
-            text `-${f.removed}` class=c2 color="push.red"
+        CappedBody(maxHeight=240, testId="publish-files", onTall=setFilesTall)
+          column display="flex" flex-direction="column" gap=4
+            for f in publish.files key=f.path
+              row display="flex" align-items="center" gap=8
+                text f.path class=c1 color="push.t1" flex=1 min-width=0 overflow-wrap="break-word" testId=`publish-file-${f.path}`
+                text publishFileStatus(f.status) class=c2 color="push.t3"
+                text `+${f.added}` class=c2 color="push.green"
+                text `-${f.removed}` class=c2 color="push.red"
         text `파일 ${publish.totals.files}개 · +${publish.totals.added} -${publish.totals.removed}` class=c1 color="push.t3" testId="publish-totals"
       button press=openDiff appearance="none" align-self="flex-start" min-height=36 padding="0 14px" border-radius=18 background-color="push.bg" testId="publish-diff-open"
         text "전체 diff 보기" class=c1 font-weight=700 color="push.t1"
@@ -102,7 +112,7 @@ component CodePublishDiff
     back: action
   resource sheet = codePublish(sessionId) as shape CodePublishSheet else empty()
   view
-    SheetBody(title="", description="", titleId="", testId="publish-diff-sheet", gap=8, page=false, closeId="publish-diff-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title="", description="", titleId="", testId="publish-diff-sheet", gap=8, page=true, closeId="publish-diff-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
       if not current(sheet)
         column align-items="center" justify-content="center" display="flex" padding=24
           progress aria-label="변경 사항을 불러오는 중이에요"
@@ -111,8 +121,8 @@ component CodePublishDiff
       else if not sheet.found
         text "보여 줄 변경 사항이 없어요." class=b1 color="push.t3" testId="publish-diff-empty"
       else
-        column display="flex" flex-direction="column" gap=8 min-height=0
+        column display="flex" flex-direction="column" gap=8 flex=1 min-height=0
           if sheet.publish.diffTruncated
             text "diff가 길어서 일부만 보여요." class=c1 color="push.t3" testId="publish-diff-truncated"
-          scroll max-height="60vh" min-height=0 testId="publish-diff-scroll"
+          scroll flex=1 min-height=0 testId="publish-diff-scroll"
             text sheet.publish.diff class=mono color="push.t1" white-space="pre-wrap" overflow-wrap="break-word" testId="publish-diff-text"

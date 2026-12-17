@@ -27,7 +27,7 @@ use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 46] = [
+pub const SOURCES: [&str; 48] = [
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -72,6 +72,8 @@ pub const SOURCES: [&str; 46] = [
     "chatDraftTake",
     "chatOpenReview",
     "chatReview",
+    "chatOpenFile",
+    "chatFile",
     "profileChanges",
     "undoProfileChange",
 ];
@@ -612,6 +614,15 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "chatReview" => {
             let lines = app.chat().reviews.get(&bot).cloned().unwrap_or_default();
             now_value(review_page(&lines))
+        }
+        "chatOpenFile" => {
+            let body = text(args, 1);
+            app.chat().file_previews.insert(bot, body);
+            now_value(shapes::DoneShapes { ok: true })
+        }
+        "chatFile" => {
+            let body = app.chat().file_previews.get(&bot).cloned().unwrap_or_default();
+            now_value(shapes::ChatFileView { text: body })
         }
         "profileChanges" => {
             let ids = args.first().and_then(Vec::<String>::from_value).unwrap_or_default();

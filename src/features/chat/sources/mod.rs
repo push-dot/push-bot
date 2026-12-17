@@ -54,6 +54,7 @@ pub enum Mentionable {
 pub struct Chat {
     sign_in: u64,
     reviews: HashMap<String, Vec<ReviewLine>>,
+    file_previews: HashMap<String, String>,
     changing: HashMap<String, String>,
     refused_at: HashMap<String, BillingLike>,
     drafts: HashMap<String, Vec<String>>,

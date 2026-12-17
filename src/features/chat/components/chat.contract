@@ -207,6 +207,7 @@ component ChatScreen
   mutation taken as shape Mentioned then afterTake
   mutation saved as shape SavedFile then afterSave
   mutation reviewOpened as shape Done then afterReview
+  mutation fileOpened as shape Done then afterFileOpen
   mutation postingLinked as shape PostingLink then afterPostingLink
   mutation changeOpened as shape Done then afterChangeOpen
   mutation converted as shape Converted then afterConvert
@@ -436,6 +437,8 @@ component ChatScreen
       open(path("material", "document", e.documentId))
     else if e.type == "openReview"
       review(e.lines.map(l => ReviewLine(sign=l.sign, text=l.text)))
+    else if e.type == "openFile"
+      openFile(e.text)
     else if e.type == "share"
       shareDocument(e.documentId, e.name)
     else if e.type == "openPosting"
@@ -625,6 +628,11 @@ component ChatScreen
     send reviewOpened = chatOpenReview(botId, lines)
   action afterReview
     open(path("chatReview", botId))
+  action openFile(text: string)
+    if not pending(fileOpened)
+      send fileOpened = chatOpenFile(botId, text)
+  action afterFileOpen
+    open(path("chatFile", botId))
   view
     column flex=1 min-height=0 display=(showUi ? "flex" : "none") flex-direction="column" background-color="push.bg" color="push.t1" testId=(showUi ? "chat" : "chat-driver") aria-hidden=(not showUi) --chat-top="var(--exact-safe-area-inset-top)" --chat-window-top="var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top))"
       column id="find-group" position="absolute" top=0 left=0 right=0 z-index=6 display="flex" flex-direction="column" -exact-safe-area-ignore="container top" padding-top="var(--exact-window-safe-area-inset-top, var(--exact-safe-area-inset-top))" padding-left=16 padding-right=16 pointer-events=(finding ? "auto" : "none") background-color=(finding ? "push.headerGlass" : "transparent") testId="find-group"

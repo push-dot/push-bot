@@ -2,7 +2,7 @@ use CodeHome, CodeSession, CodePlugins, CodeModelPicker, CodePublishDiff, CodeAt
 
 fn ownsCode(route: string): bool = ["code", "codePlugins", "session", "codeModel", "codePublish", "codeAttach"].includes(route)
 fn isCodeSheet(route: string): bool = ["codePlugins", "codeModel", "codePublish", "codeAttach"].includes(route)
-fn codeDetent(route: string): string = route == "codeModel" or route == "codePublish" or route == "codeAttach" ? "fit-content" : ""
+fn codeDetent(route: string): string = route == "codeModel" or route == "codeAttach" ? "fit-content" : ""
 
 component CodeScreens
   props

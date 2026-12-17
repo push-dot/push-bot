@@ -284,6 +284,9 @@ shape ReviewPage
   title: string
   rows: ReviewRow[]
 
+shape ChatFileView
+  text: string
+
 shape ChangeView
   id: string
   state: string

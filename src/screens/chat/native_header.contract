@@ -53,6 +53,15 @@ component ReviewHeader
         image "symbol:close"
       text page.title role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="review-title"
 
+component FileHeader
+  props
+    back: action
+  view
+    header display="flex" align-items="center" gap=8
+      button id="close" buttonStyle="glass" press=back aria-label="닫기" testId="file-close"
+        image "symbol:close"
+      text "전체 보기" role="heading" aria-level=2 class=h3 flex=1 text-align="center" testId="file-title"
+
 component ChatFindHeader
   props
     back: action
