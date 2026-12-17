@@ -1,0 +1,41 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": true, "updatedAt": null, "terms": {"version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}]
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+
+test "a card streamed after a send stays above the composer while the keyboard is up"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문 1", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 1 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변 1 입니다.", "sources": []}}, {"id": "t2", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m2", "text": "질문 2", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 2 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a2", "text": "답변 2 입니다.", "sources": []}}, {"id": "t3", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m3", "text": "질문 3", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 3 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a3", "text": "답변 3 입니다.", "sources": []}}, {"id": "t4", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m4", "text": "질문 4", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 4 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a4", "text": "답변 4 입니다.", "sources": []}}, {"id": "t5", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m5", "text": "질문 5", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 5 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a5", "text": "답변 5 입니다.", "sources": []}}, {"id": "t6", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m6", "text": "질문 6", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 6 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a6", "text": "답변 6 입니다.", "sources": []}}, {"id": "t7", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m7", "text": "질문 7", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 7 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a7", "text": "답변 7 입니다.", "sources": []}}, {"id": "t8", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m8", "text": "질문 8", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 8 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a8", "text": "답변 8 입니다.", "sources": []}}, {"id": "t9", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m9", "text": "질문 9", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 9 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a9", "text": "답변 9 입니다.", "sources": []}}, {"id": "t10", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m10", "text": "질문 10", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 10 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a10", "text": "답변 10 입니다.", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "approval", "id": "card-kb", "kind": "TOOL_ACTION", "title": "사이트에서 제출해요", "summary": "지원서를 보내기 전에 한 번 더 확인해 주세요.", "toolName": "site_submit", "args": {"i": 3, "label": "지원하기", "url": "https://example.co.kr/apply/123", "fields": []}, "options": [{"id": "approve", "label": "실행"}, {"id": "reject", "label": "닫기"}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  at "/bots/b1"
+  resize 420x900
+  clock data
+  clock settle
+  tap "transcript" into "t1:1"
+  clock settle
+  type "composer" "지원해 줘"
+  keyboard height 300
+  resize 420x600
+  clock settle
+  tap "composer-send"
+  clock data
+  clock settle
+  expect tree has "tool-action-option-card-kb-approve"
+  expect layout "tool-action-option-card-kb-approve" bottom <= layout "composer" top within 1
+  expect layout "tool-action-option-card-kb-approve" bottom <= layout "transcript" bottom within 1
+
+test "tapping the transcript puts the keyboard away"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문 1", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변 1 입니다.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변 1 입니다.", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  resize 420x900
+  clock data
+  clock settle
+  tap "composer"
+  expect focused "composer"
+  tap "transcript" at 200 700
+  expect focused "transcript"

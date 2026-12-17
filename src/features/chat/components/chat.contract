@@ -176,6 +176,7 @@ component ChatScreen
   derive xl = motion.accessibilityTextSize
   derive headerH = xl ? 52 : 44
   derive clearance = finding ? "calc(var(--chat-window-top) + 68px)" : "calc(var(--chat-top) + 8px)"
+  derive transcriptPad = motion.keyboardHeight > 0 ? 8 : 16
   resource head = chatBot(botId) as shape ChatHeader else empty()
   derive company = head.kind == "company"
   derive userBubble = company ? head.body : "push.bubbleFill"
@@ -324,6 +325,8 @@ component ChatScreen
         scrollIntoView("transcript", r.id, block="end")
       case none
         away = false
+  action dismissKeyboard
+    blur("composer")
   action edit(v: string)
     draft = v
     if v == "" or (box and v.length < wrapLength)
@@ -668,7 +671,7 @@ component ChatScreen
               text head.greeting class=b1 color=botInk white-space="pre-wrap" testId="chat-greeting"
       else
         column flex=1 min-height=0 position="relative" display="flex" flex-direction="column"
-          list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=(motion.keyboardHeight > 0 ? 8 : 16) padding-left=20 testId="transcript"
+          list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`
                 ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk)
