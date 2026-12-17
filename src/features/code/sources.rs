@@ -8,6 +8,7 @@ use crate::app::runtime::Start;
 use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
+use crate::features::chat::{inline_lines, line_shape};
 use crate::features::code::api::{
     files as read_files, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
     publish as read_publish, ActionWire, AttachmentWire, PublishWire,
@@ -131,6 +132,7 @@ pub fn publish_shape(publish: &PublishWire) -> shapes::CodePublish {
         commit_sha: publish.commit_sha.clone(),
         title: publish.title.clone(),
         summary: publish.summary.clone(),
+        summary_lines: inline_lines(&publish.summary).into_iter().map(line_shape).collect(),
         files: publish
             .files
             .iter()

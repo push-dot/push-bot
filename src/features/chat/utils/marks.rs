@@ -131,6 +131,7 @@ pub fn mark_row(row: &ChatRow, query: &str, current: i64) -> ChatRow {
                     bold: false,
                     route: String::new(),
                     mark: MARK_NONE,
+                    code: false,
                 }],
             };
             ChatRow {

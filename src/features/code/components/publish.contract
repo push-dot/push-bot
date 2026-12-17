@@ -1,6 +1,7 @@
 use b1, c1, c2, mono, radiusLg from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use CappedBody from "../../../shared/components/capped_body.contract"
+use Line, RichText from "../../chat/index.contract"
 
 shape CodePublishFile
   path: string
@@ -30,6 +31,7 @@ shape CodePublish
   commitSha: string
   title: string
   summary: string
+  summaryLines: Line[]
   files: CodePublishFile[]
   totals: CodePublishTotals
   diff: string
@@ -70,7 +72,9 @@ component PublishCard
             button press=openDiff aria-label="크게 보기" width=44 height=44 display="flex" align-items="center" justify-content="center" testId="publish-files-open"
               image "symbol:open-app" color="push.t2" font-size=18 aria-hidden=true
         if publish.summary != ""
-          text publish.summary class=c1 color="push.t3" white-space="pre-wrap" testId="publish-summary"
+          column testId="publish-summary"
+            for l, i in publish.summaryLines key=i
+              RichText(line=l, size="c1", weight=400, color="push.t3", linkColor="push.t3", xl=false, opacity=1)
       column display="flex" flex-direction="column" gap=4
         CappedBody(maxHeight=240, testId="publish-files", onTall=setFilesTall)
           column display="flex" flex-direction="column" gap=4

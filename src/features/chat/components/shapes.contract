@@ -4,6 +4,7 @@ shape Part
   bold: bool
   route: string
   mark: number
+  code: bool
 
 shape Line
   parts: Part[]

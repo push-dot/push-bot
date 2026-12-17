@@ -8,6 +8,7 @@ pub struct Part {
     pub bold: bool,
     pub route: String,
     pub mark: u8,
+    pub code: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -137,6 +138,92 @@ fn link_at(s: &str) -> Option<(&str, &str, usize)> {
     Some((label, &target[..path_len], end))
 }
 
+fn backtick_run(s: &str) -> usize {
+    s.chars().take_while(|&c| c == '`').count()
+}
+
+fn code_at(s: &str) -> Option<(String, usize)> {
+    let open = backtick_run(s);
+    if open == 0 {
+        return None;
+    }
+    let after = &s[open..];
+    let mut at = 0;
+    while at < after.len() {
+        let rest = &after[at..];
+        let run = backtick_run(rest);
+        if run == open {
+            return Some((after[..at].into(), open + at + run));
+        }
+        at += if run > 0 { run } else { rest.chars().next().map_or(1, char::len_utf8) };
+    }
+    None
+}
+
+fn url_prefix_len(s: &str) -> Option<usize> {
+    if s.starts_with("https://") {
+        Some("https://".len())
+    } else if s.starts_with("http://") {
+        Some("http://".len())
+    } else {
+        None
+    }
+}
+
+fn is_url_stop(c: char) -> bool {
+    is_js_space(c) || matches!(c, '`' | '"' | '<' | '>')
+}
+
+fn is_url_trailing(c: char) -> bool {
+    matches!(
+        c,
+        '.' | ','
+            | ';'
+            | ':'
+            | '!'
+            | '?'
+            | ')'
+            | ']'
+            | '}'
+            | '>'
+            | '\''
+            | '"'
+            | '`'
+            | '。'
+            | '、'
+            | '，'
+            | '．'
+            | '：'
+            | '；'
+            | '！'
+            | '？'
+            | '」'
+            | '』'
+            | '〉'
+            | '》'
+            | '】'
+            | '）'
+            | '］'
+            | '｝'
+            | '”'
+            | '’'
+            | '…'
+    )
+}
+
+fn url_at(s: &str) -> Option<(String, usize)> {
+    let prefix = url_prefix_len(s)?;
+    let mut end = 0;
+    for (at, c) in s.char_indices() {
+        if is_url_stop(c) {
+            break;
+        }
+        end = at + c.len_utf8();
+    }
+    let url = s[..end].trim_end_matches(is_url_trailing);
+    (url.len() > prefix).then(|| (url.into(), url.len()))
+}
+
 fn line_link(line: &str) -> Option<(&str, &str, &str)> {
     let (label, route, end) = link_at(line)?;
     let tail = &line[end..];
@@ -167,36 +254,70 @@ fn plain_part(text: &str) -> Part {
         bold: false,
         route: String::new(),
         mark: 0,
+        code: false,
     }
 }
 
-pub fn parts_of(text: &str) -> Vec<Part> {
+fn part_at(s: &str, inline_code: bool, autolink: bool) -> Option<(usize, Part)> {
+    if inline_code {
+        if let Some((text, end)) = code_at(s) {
+            return Some((
+                end,
+                Part {
+                    text,
+                    bold: false,
+                    route: String::new(),
+                    mark: 0,
+                    code: true,
+                },
+            ));
+        }
+    }
+    if let Some(end) = bold_at(s) {
+        return Some((
+            end,
+            Part {
+                text: s[2..end - 2].into(),
+                bold: true,
+                route: String::new(),
+                mark: 0,
+                code: false,
+            },
+        ));
+    }
+    if let Some((label, route, end)) = link_at(s) {
+        return Some((
+            end,
+            Part {
+                route: route.into(),
+                ..plain_part(label)
+            },
+        ));
+    }
+    if autolink {
+        if let Some((url, end)) = url_at(s) {
+            return Some((
+                end,
+                Part {
+                    text: url.clone(),
+                    bold: false,
+                    route: url,
+                    mark: 0,
+                    code: false,
+                },
+            ));
+        }
+    }
+    None
+}
+
+fn parts_of_with(text: &str, inline_code: bool, autolink: bool) -> Vec<Part> {
     let mut parts = vec![];
     let mut plain_from = 0;
     let mut at = 0;
     while at < text.len() {
         let here = &text[at..];
-        let found = match bold_at(here) {
-            Some(end) => Some((
-                end,
-                Part {
-                    text: here[2..end - 2].into(),
-                    bold: true,
-                    route: String::new(),
-                    mark: 0,
-                },
-            )),
-            None => link_at(here).map(|(label, route, end)| {
-                (
-                    end,
-                    Part {
-                        route: route.into(),
-                        ..plain_part(label)
-                    },
-                )
-            }),
-        };
-        match found {
+        match part_at(here, inline_code, autolink) {
             Some((end, part)) => {
                 parts.push(plain_part(&text[plain_from..at]));
                 parts.push(part);
@@ -211,8 +332,14 @@ pub fn parts_of(text: &str) -> Vec<Part> {
     parts
 }
 
-fn line_of(text: &str) -> Line {
-    Line { parts: parts_of(text) }
+pub fn parts_of(text: &str) -> Vec<Part> {
+    parts_of_with(text, true, true)
+}
+
+fn line_of_with(text: &str, inline_code: bool, autolink: bool) -> Line {
+    Line {
+        parts: parts_of_with(text, inline_code, autolink),
+    }
 }
 
 fn cells_of(line: &str) -> Vec<String> {
@@ -261,18 +388,56 @@ fn list_kind(line: &str) -> Option<(BlockKind, &str)> {
     list_item(line).map(|text| (BlockKind::List, text))
 }
 
-pub fn split_bot_text(text: &str) -> Vec<Block> {
+fn leading_ticks(line: &str) -> usize {
+    line.trim_start_matches(is_js_space).chars().take_while(|&c| c == '`').count()
+}
+
+fn fence_open(line: &str) -> Option<usize> {
+    let t = js_trim(line);
+    let ticks = leading_ticks(line);
+    (ticks >= 3 && !t[ticks..].contains("```")).then_some(ticks)
+}
+
+fn is_fence_close(line: &str, fence: usize) -> bool {
+    let t = js_trim(line);
+    leading_ticks(line) >= fence && !t.is_empty() && t.chars().all(|c| c == '`')
+}
+
+fn mark_code_lines(text: &str) -> Vec<(&str, bool)> {
+    let mut out = vec![];
+    let mut fence = 0;
+    for line in text.split('\n') {
+        if fence > 0 {
+            out.push((line, true));
+            if is_fence_close(line, fence) {
+                fence = 0;
+            }
+            continue;
+        }
+        if let Some(ticks) = fence_open(line) {
+            fence = ticks;
+            out.push((line, true));
+            continue;
+        }
+        out.push((line, false));
+    }
+    out
+}
+
+fn split_text(text: &str, inline_code: bool, autolink: bool) -> Vec<Block> {
     let mut blocks: Vec<Block> = vec![];
-    let lines: Vec<&str> = text.split('\n').collect();
+    let lines = mark_code_lines(text);
     let mut at = 0;
     while at < lines.len() {
-        let line = lines[at];
-        if is_table(line) && is_table_rule(lines.get(at + 1).copied().unwrap_or_default()) {
+        let (line, in_code) = lines[at];
+        let code = inline_code && !in_code;
+        let links = autolink && !in_code;
+        if is_table(line) && is_table_rule(lines.get(at + 1).copied().map_or("", |(l, _)| l)) {
             let mut rows = vec![];
             let mut end = at + 2;
-            while lines.get(end).is_some_and(|l| is_table(l)) {
+            while let Some((row, _)) = lines.get(end).copied().filter(|(l, _)| is_table(l)) {
                 rows.push(TableRow {
-                    cells: cells_of(lines[end]).iter().map(|c| line_of(c)).collect(),
+                    cells: cells_of(row).iter().map(|c| line_of_with(c, code, links)).collect(),
                 });
                 end += 1;
             }
@@ -291,7 +456,7 @@ pub fn split_bot_text(text: &str) -> Vec<Block> {
         if let Some((hashes, text)) = heading(line) {
             blocks.push(Block {
                 level: if hashes < MINOR_HEADING_FROM { 1 } else { 2 },
-                lines: vec![line_of(text)],
+                lines: vec![line_of_with(text, code, links)],
                 ..block(BlockKind::Heading)
             });
             continue;
@@ -300,11 +465,11 @@ pub fn split_bot_text(text: &str) -> Vec<Block> {
             blocks.push(match line_link(text) {
                 Some((label, route, tail)) => Block {
                     route: route.into(),
-                    lines: vec![line_of(&format!("{label}{tail}"))],
+                    lines: vec![line_of_with(&format!("{label}{tail}"), code, links)],
                     ..block(BlockKind::Sub)
                 },
                 None => Block {
-                    lines: vec![line_of(text)],
+                    lines: vec![line_of_with(text, code, links)],
                     ..block(BlockKind::Sub)
                 },
             });
@@ -313,7 +478,7 @@ pub fn split_bot_text(text: &str) -> Vec<Block> {
         if let Some((label, route, tail)) = line_link(js_trim(line)) {
             blocks.push(Block {
                 route: route.into(),
-                lines: vec![line_of(label), line_of(tail.trim_end_matches(is_js_space))],
+                lines: vec![line_of_with(label, code, links), line_of_with(tail.trim_end_matches(is_js_space), code, links)],
                 ..block(BlockKind::Link)
             });
             continue;
@@ -321,20 +486,35 @@ pub fn split_bot_text(text: &str) -> Vec<Block> {
         let item = list_kind(line);
         let last = blocks.last_mut();
         match (item, last) {
-            (Some((kind, text)), Some(last)) if last.kind == kind => last.lines.push(line_of(text)),
+            (Some((kind, text)), Some(last)) if last.kind == kind => last.lines.push(line_of_with(text, code, links)),
             (Some((kind, text)), _) => blocks.push(Block {
-                lines: vec![line_of(text)],
+                lines: vec![line_of_with(text, code, links)],
                 ..block(kind)
             }),
             (None, _) if js_trim(line).is_empty() => {}
-            (None, Some(last)) if last.kind == BlockKind::Paragraph => last.lines.push(line_of(js_trim(line))),
+            (None, Some(last)) if last.kind == BlockKind::Paragraph => last.lines.push(line_of_with(js_trim(line), code, links)),
             (None, _) => blocks.push(Block {
-                lines: vec![line_of(js_trim(line))],
+                lines: vec![line_of_with(js_trim(line), code, links)],
                 ..block(BlockKind::Paragraph)
             }),
         }
     }
     blocks
+}
+
+pub fn split_bot_text(text: &str) -> Vec<Block> {
+    split_text(text, true, true)
+}
+
+pub fn split_user_text(text: &str) -> Vec<Block> {
+    split_text(text, false, false)
+}
+
+pub fn inline_lines(text: &str) -> Vec<Line> {
+    mark_code_lines(text)
+        .into_iter()
+        .map(|(line, in_code)| line_of_with(line, !in_code, false))
+        .collect()
 }
 
 pub fn line_text(line: &Line) -> String {
@@ -400,6 +580,17 @@ mod tests {
             bold,
             route: route.into(),
             mark: 0,
+            code: false,
+        }
+    }
+
+    fn code_part(text: &str) -> Part {
+        Part {
+            text: text.into(),
+            bold: false,
+            route: String::new(),
+            mark: 0,
+            code: true,
         }
     }
 
@@ -476,5 +667,59 @@ mod tests {
         assert_eq!(cells_of("| a \\| b | c |"), ["a | b", "c"]);
         assert!(!is_table_rule("| -- |"));
         assert!(is_table_rule(" |:---:| --- | "));
+    }
+
+    #[test]
+    fn a_bare_url_is_a_link_and_trailing_punctuation_stays_plain() {
+        assert_eq!(
+            parts_of("이어져요: https://toss.im/career"),
+            [part("이어져요: ", false, ""), part("https://toss.im/career", false, "https://toss.im/career")]
+        );
+        assert_eq!(
+            parts_of("https://a.com."),
+            [part("https://a.com", false, "https://a.com"), part(".", false, "")]
+        );
+        assert_eq!(
+            parts_of("(https://a.com)"),
+            [part("(", false, ""), part("https://a.com", false, "https://a.com"), part(")", false, "")]
+        );
+    }
+
+    #[test]
+    fn two_bare_urls_in_one_line_are_two_links() {
+        assert_eq!(
+            parts_of("https://a.com 그리고 https://b.com"),
+            [
+                part("https://a.com", false, "https://a.com"),
+                part(" 그리고 ", false, ""),
+                part("https://b.com", false, "https://b.com"),
+            ]
+        );
+    }
+
+    #[test]
+    fn inline_code_keeps_urls_and_markers_literal() {
+        assert_eq!(parts_of("`https://a.com`"), [code_part("https://a.com")]);
+        assert_eq!(
+            parts_of("명령은 `git status` 예요"),
+            [part("명령은 ", false, ""), code_part("git status"), part(" 예요", false, "")]
+        );
+    }
+
+    #[test]
+    fn code_fences_and_user_text_do_not_autolink_or_parse_inline_code() {
+        for blocks in [split_bot_text("```\nhttps://a.com `ok`\n```"), split_user_text("https://a.com `ok`")] {
+            let parts: Vec<&Part> = blocks.iter().flat_map(|b| b.lines.iter()).flat_map(|l| l.parts.iter()).collect();
+            assert!(parts.iter().all(|p| p.route.is_empty()));
+            assert!(parts.iter().all(|p| !p.code));
+        }
+    }
+
+    #[test]
+    fn a_publish_summary_parses_inline_code_but_not_bare_urls() {
+        assert_eq!(
+            inline_lines("`qa.txt` 그리고 https://a.com")[0].parts,
+            [code_part("qa.txt"), part(" 그리고 https://a.com", false, "")]
+        );
     }
 }
