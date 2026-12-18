@@ -15,7 +15,7 @@ shape CodeSessions
   items: CodeSessionRow[]
 
 fn newSessionPath(plan: string): string = plan == "FREE" ? path("plan") : path("session", "new")
-fn sessionStatus(status: string): string = status == "running" ? "진행 중" : status == "waiting_input" ? "입력 대기" : status == "failed" ? "실패" : status == "completed" ? "완료" : "알 수 없음"
+fn sessionStatus(status: string): string = status == "running" ? "진행 중" : status == "waiting_input" ? "입력 대기" : status == "failed" ? "실패" : status == "completed" ? "완료" : status == "idle" ? "대기 중" : "알 수 없음"
 
 component CodeHome
   props
@@ -40,7 +40,7 @@ component CodeHome
         EmptyState(areaId="code-empty-area", testId="code-empty", title="아직 Code 세션이 없어요", body="새 세션을 시작하면 여기에 모여요.", actionLabel="새 세션", actionTestId="code-empty-action", act=open(newSessionPath(plan)))
       else
         scroll flex=1 min-height=0 testId="code-sessions"
-          column display="flex" flex-direction="column" padding="8px 16px 24px"
+          column display="flex" flex-direction="column" padding="8px 16px" padding-bottom=150
             for s in sessions.items key=s.id
               button press=open(path("session", s.id)) appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" -exact-press-scale=0.97 testId=`code-session-row-${s.id}`
                 text (s.title != "" ? s.title : "Code") class=b1 font-weight=700 testId=`code-session-row-${s.id}-title`

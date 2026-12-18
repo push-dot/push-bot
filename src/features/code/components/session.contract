@@ -5,6 +5,7 @@ use currentModel, modelId from "./model_picker.contract"
 use MentionAt, MentionView from "../../chat/index.contract"
 use CodePublish, PublishCard from "./publish.contract"
 use CodeAction, ActionCard from "./actions.contract"
+use EmptyState from "../../../shared/components/empty_state.contract"
 
 shape CodeAttachment
   id: string
@@ -158,6 +159,8 @@ component CodeSession
   action startMention
     draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
     focus("composer")
+  action focusComposer
+    focus("composer")
   action pickFile(path: string)
     draft = `${draft.slice(0, draft.length - mentionAt.query.length)}${path} `
     focus("composer")
@@ -263,54 +266,57 @@ component CodeSession
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
           progress aria-label="세션을 불러오는 중이에요"
       else
-        scroll flex=1 min-height=0 testId="code-transcript" scrollFollowEnd=true scroll=moved
-          column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
-            for line in view.lines key=line.id
-              if line.plan
-                PlanCapsule(id=line.id, title=line.planTitle)
-              else
-                row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
-                  if line.role == "user"
-                    column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" color=view.userInk testId=`code-line-${line.id}`
-                      // exact-accept lower-key-position
-                      for b, i in line.blocks key=i
-                        BotBlockView(block=b, xl=false, color=view.userInk, muted=view.userInk, linkColor=view.userInk, mutedOpacity=1)
-                      if line.attachments.length > 0
-                        column gap=4 padding-top=6
-                          for a in line.attachments key=a.id
-                            row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                              image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
-                              text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
-                  else
-                    column max-width="85%" align-items="flex-start" gap=4
-                      for p, pi in codeParts(line) key=pi
-                        column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? `code-line-${line.id}` : `code-line-${line.id}-${pi + 1}`)
-                          // exact-accept lower-key-position
-                          for b, i in p key=i
-                            BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
-                          if pi == codeParts(line).length - 1 and line.attachments.length > 0
-                            column gap=4 padding-top=6
-                              for a in line.attachments key=a.id
-                                row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
-                                  image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
-                                  text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
-            if view.live != ""
-              row display="flex" justify-content="flex-start"
-                column max-width="85%" align-items="flex-start" gap=4
-                  for p, pi in liveParts(view) key=pi
-                    column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? "code-live" : `code-live-${pi + 1}`)
-                      // exact-accept lower-key-position
-                      for b, i in p key=i
-                        BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
-            if view.hasPublish
-              PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
-            for action in view.actions key=action.id
-              ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
-            column id="code-transcript-end"
-            if view.note != ""
-              text view.note class=c1 color="push.t3" testId="code-status"
-            if view.error != ""
-              text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
+        if view.loaded and queue.length == 0 and not pending(sent) and not pending(uploaded) and sessionId != "new" and view.lines.length == 0 and view.live == "" and not view.running and not view.hasPublish and view.actions.length == 0 and view.note == "" and view.error == ""
+          EmptyState(areaId="code-session-empty-area", testId="code-session-empty", title="아직 메시지가 없어요", body="메시지를 보내면 여기에 나와요.", actionLabel="", actionTestId="code-session-empty-action", act=focusComposer)
+        else
+          scroll flex=1 min-height=0 testId="code-transcript" scrollFollowEnd=true scroll=moved
+            column display="flex" flex-direction="column" gap=8 padding="16px 16px 8px"
+              for line in view.lines key=line.id
+                if line.plan
+                  PlanCapsule(id=line.id, title=line.planTitle)
+                else
+                  row display="flex" justify-content=(line.role == "user" ? "flex-end" : "flex-start")
+                    if line.role == "user"
+                      column max-width="85%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.bubbleFill" color=view.userInk testId=`code-line-${line.id}`
+                        // exact-accept lower-key-position
+                        for b, i in line.blocks key=i
+                          BotBlockView(block=b, xl=false, color=view.userInk, muted=view.userInk, linkColor=view.userInk, mutedOpacity=1)
+                        if line.attachments.length > 0
+                          column gap=4 padding-top=6
+                            for a in line.attachments key=a.id
+                              row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                                image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                                text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                    else
+                      column max-width="85%" align-items="flex-start" gap=4
+                        for p, pi in codeParts(line) key=pi
+                          column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? `code-line-${line.id}` : `code-line-${line.id}-${pi + 1}`)
+                            // exact-accept lower-key-position
+                            for b, i in p key=i
+                              BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+                            if pi == codeParts(line).length - 1 and line.attachments.length > 0
+                              column gap=4 padding-top=6
+                                for a in line.attachments key=a.id
+                                  row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
+                                    image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
+                                    text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+              if view.live != ""
+                row display="flex" justify-content="flex-start"
+                  column max-width="85%" align-items="flex-start" gap=4
+                    for p, pi in liveParts(view) key=pi
+                      column max-width="100%" box-sizing="border-box" padding="10px 14px" class=radiusLg background-color="push.fill" color=view.botInk testId=(pi == 0 ? "code-live" : `code-live-${pi + 1}`)
+                        // exact-accept lower-key-position
+                        for b, i in p key=i
+                          BotBlockView(block=b, xl=false, color=view.botInk, muted=view.botInk, linkColor=view.botInk, mutedOpacity=0.6)
+              if view.hasPublish
+                PublishCard(publish=view.publish, publishError=view.publishError, busy=pending(approved) or pending(discarded), approve=approve, askDiscard=askDiscard, openDiff=openDiff)
+              for action in view.actions key=action.id
+                ActionCard(action=action, busy=pending(actionApproved) or pending(actionDiscarded), approve=approveAction, discard=discardAction)
+              column id="code-transcript-end"
+              if view.note != ""
+                text view.note class=c1 color="push.t3" testId="code-status"
+              if view.error != ""
+                text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
         column padding="8px 12px 12px" flex-shrink=0
           CodeComposer(draft=draft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
       dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label="변경을 버릴까요?"
