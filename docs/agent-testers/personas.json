@@ -1,0 +1,53 @@
+[
+  {
+    "id": "jiwoo",
+    "platform": "ios",
+    "profile": "Job seeker, 28, reads Korean, uses the app daily to compare postings with her resume and chat with Bots.",
+    "goal": "Sign in, open a Bot chat, send a few real questions about a job posting, open the materials (자료함) and My tabs, and report anything broken, confusing or untranslated.",
+    "locale": "ko-KR",
+    "geo": [
+      37.5665,
+      126.978
+    ],
+    "device": {
+      "simulator": "iPhone 17 Pro",
+      "ios": 27,
+      "text_size": "large",
+      "theme": "light"
+    }
+  },
+  {
+    "id": "seojun",
+    "platform": "ios",
+    "profile": "Developer, 35, reads Korean, dark mode, impatient, tries odd inputs.",
+    "goal": "Sign in, use the Code tab and a Bot chat, send long, empty and emoji-only messages, leave and reopen screens, and try to break the flows.",
+    "locale": "ko-KR",
+    "geo": [
+      35.1796,
+      129.0756
+    ],
+    "device": {
+      "simulator": "iPhone 17",
+      "ios": 27,
+      "text_size": "large",
+      "theme": "dark"
+    }
+  },
+  {
+    "id": "youngsook",
+    "platform": "ios",
+    "profile": "Retired teacher, 68, reads Korean, the largest accessibility text on a small iPhone.",
+    "goal": "Sign in and finish one task (ask a Bot something and read the answer): every button and line must stay readable and reachable.",
+    "locale": "ko-KR",
+    "geo": [
+      35.8714,
+      128.6014
+    ],
+    "device": {
+      "simulator": "iPhone 16e",
+      "ios": 27,
+      "text_size": "accessibility-extra-extra-extra-large",
+      "theme": "light"
+    }
+  }
+]
