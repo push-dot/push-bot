@@ -345,11 +345,11 @@ component SignedOutScreen
               svg viewBox="0 0 16 16" width=16 height=16 aria-hidden="true"
                 path d="M3 6l5 5 5-5" fill="none" stroke="push.t3" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
             row flex=1 min-width=0 height=56 box-sizing="border-box" padding="0 14px" border-radius=20 background-color="push.bg2" border=(phoneFocused ? "2px solid push.ac" : "2px solid transparent") align-items="center"
-              input value=formatNational(digits) input=editPhone focus=focusPhone blur=blurPhone submit=sendCode inputmode="tel" autocomplete="tel-national" autofocus=true maxlength=13 placeholder="010-1234-5678" aria-label="휴대폰 번호" testId="phone-input" border="none" background-color="push.bg2" flex=1 min-width=0 font-size="1.1875rem" font-weight=700 letter-spacing=0.4 color="push.t1" outline="none"
+              input value=formatNational(digits) input=editPhone focus=focusPhone blur=blurPhone submit=sendCode inputmode="tel" autocomplete="tel-national" autofocus=true keyboardDoneButton=false maxlength=13 placeholder="010-1234-5678" aria-label="휴대폰 번호" testId="phone-input" border="none" background-color="push.bg2" flex=1 min-width=0 font-size="1.1875rem" font-weight=700 letter-spacing=0.4 color="push.t1" outline="none"
           if notice != ""
             text notice class=c1 color="push.red" role="alert" margin-top=12 testId="phone-error"
-        column padding="14px 16px 6px"
-          button press=sendCode disabled=(not ready or pending(sent)) appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(ready and not pending(sent) ? 1 : 0.45) testId="send-code"
+        row role="toolbar" toolbarPlacement="keyboard" padding="14px 16px 6px" testId="phone-keyboard-toolbar"
+          button press=sendCode disabled=(not ready or pending(sent)) appearance="none" display="flex" flex=1 align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(ready and not pending(sent) ? 1 : 0.45) testId="send-code"
             row align-items="center" justify-content="center" gap=8
               if pending(sent)
                 progress width=20 height=20 color="push.onFill" aria-label="인증번호를 보내는 중이에요" testId="send-code-progress"
