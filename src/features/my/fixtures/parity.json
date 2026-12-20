@@ -737,6 +737,22 @@
               "text": "스타트업",
               "createdAt": "2026-12-01T00:00:00Z",
               "updatedAt": "2026-12-01T09:00:00+09:00"
+            },
+            {
+              "id": "m3",
+              "text": "재택 근무",
+              "createdAt": "2026-12-03T00:00:00Z",
+              "updatedAt": "2026-12-03T11:30:00+09:00",
+              "sourceConversationId": "c1",
+              "sourceMessageId": "msg1"
+            },
+            {
+              "id": "m4",
+              "text": "조용한 곳",
+              "createdAt": "2026-12-01T00:00:00Z",
+              "updatedAt": "2026-12-01T09:00:00+09:00",
+              "sourceConversationId": null,
+              "sourceMessageId": null
             }
           ]
         }
@@ -827,13 +843,29 @@
             "id": "m1",
             "text": "서울 근무",
             "ago": "30분 전",
-            "updatedAt": "2026-12-03T11:30:00+09:00"
+            "updatedAt": "2026-12-03T11:30:00+09:00",
+            "source": ""
           },
           {
             "id": "m2",
             "text": "스타트업",
             "ago": "12월 1일",
-            "updatedAt": "2026-12-01T09:00:00+09:00"
+            "updatedAt": "2026-12-01T09:00:00+09:00",
+            "source": ""
+          },
+          {
+            "id": "m3",
+            "text": "재택 근무",
+            "ago": "30분 전",
+            "updatedAt": "2026-12-03T11:30:00+09:00",
+            "source": "대화에서 저장했어요"
+          },
+          {
+            "id": "m4",
+            "text": "조용한 곳",
+            "ago": "12월 1일",
+            "updatedAt": "2026-12-01T09:00:00+09:00",
+            "source": "지운 대화에서 저장했어요"
           }
         ]
       },

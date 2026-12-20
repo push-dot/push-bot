@@ -3,7 +3,7 @@ answer source access with {"kind": "admitted", "step": "", "inviteFailed": false
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
 answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택과 4배 사용량"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
-answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z"}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z"}]}
+answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
 answer source meEditMemory with {"ok": true, "error": "", "updatedAt": "2026-12-03T00:00:00Z", "conflict": false, "serverText": "", "serverUpdatedAt": ""}
 answer source meRemoveMemory with {"ok": true, "error": ""}
 answer source meClearMemories with {"ok": true, "error": ""}
@@ -141,7 +141,7 @@ test "memories: a list refresh during a failed save keeps the draft"
   clock data
   tap "memory-0"
   type "memory-input" "내 초안"
-  answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "다른 곳에서 고친 글", "ago": "방금", "updatedAt": "2026-12-03T02:00:00Z"}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z"}]}
+  answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "다른 곳에서 고친 글", "ago": "방금", "updatedAt": "2026-12-03T02:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
   tap "memory-save"
   clock data
   expect tree has "memory-input"
@@ -219,6 +219,17 @@ test "an empty memory list says so"
   clock settle
   clock data
   expect text "memories-empty" == "아직 기억한 내용이 없어요"
+
+test "memories: each row says whether its source conversation is gone"
+  answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": "대화에서 저장했어요"}, {"id": "m2", "text": "스타트업", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": "지운 대화에서 저장했어요"}, {"id": "m3", "text": "재택 근무", "ago": "그제", "updatedAt": "2026-12-01T00:00:00Z", "source": ""}]}
+  tap "tab-my"
+  clock data
+  type "root" "/my/memory"
+  clock settle
+  clock data
+  expect text "memory-source-0" == "대화에서 저장했어요"
+  expect text "memory-source-1" == "지운 대화에서 저장했어요"
+  expect tree missing "memory-source-2"
 
 test "invite: the header 초대 opens a sheet with the reusable link"
   answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}

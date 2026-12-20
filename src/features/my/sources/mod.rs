@@ -78,6 +78,14 @@ fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
 }
 
+fn memory_source(m: &Json) -> String {
+    match m.get("sourceConversationId") {
+        Some(Json::String(_)) => "대화에서 저장했어요".to_string(),
+        Some(Json::Null) => "지운 대화에서 저장했어요".to_string(),
+        _ => String::new(),
+    }
+}
+
 pub(super) fn ok() -> Value {
     shapes::ReplyShapes {
         ok: true,
@@ -668,6 +676,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                         text: json_text(m, "text"),
                         ago: ago_text(&json_text(m, "updatedAt"), now, zone),
                         updated_at: json_text(m, "updatedAt"),
+                        source: memory_source(m),
                     })
                 }),
             }
@@ -1032,6 +1041,13 @@ mod profile_list_tests {
 #[cfg(test)]
 mod memory_edit_tests {
     use super::*;
+
+    #[test]
+    fn a_memory_source_says_whether_its_conversation_is_gone() {
+        assert_eq!(memory_source(&json!({ "sourceConversationId": "c1" })), "대화에서 저장했어요");
+        assert_eq!(memory_source(&json!({ "sourceConversationId": null })), "지운 대화에서 저장했어요");
+        assert_eq!(memory_source(&json!({})), "");
+    }
 
     #[test]
     fn a_409_carries_the_current_server_row() {

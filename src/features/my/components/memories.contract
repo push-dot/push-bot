@@ -8,6 +8,7 @@ shape MyMemory
   text: string
   ago: string
   updatedAt: string
+  source: string
 
 shape MyMemories
   loaded: bool
@@ -167,6 +168,8 @@ component MyMemoriesScreen
                   button press=edit(m.id, m.text, m.updatedAt) testId=`memory-${i}` display="flex" flex-direction="column" align-items="flex-start" gap=4 min-height=56 box-sizing="border-box" padding="12px 0" justify-content="center"
                     text keepWords(m.text) class=b1 color="push.t1" text-align="left"
                     text m.ago color="push.t3" class=c1
+                    if m.source != ""
+                      text m.source color="push.t3" class=c1 testId=`memory-source-${i}`
           MyNote(text="눌러서 고치거나 지울 수 있어요.", testId="memories-hint")
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
