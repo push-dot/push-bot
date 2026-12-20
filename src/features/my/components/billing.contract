@@ -173,6 +173,8 @@ component MyLegalLinks
     row gap=16 padding="12px 24px 0 24px" display="flex" align-items="center"
       link href=path("terms", "termsOfService") testId=`${testId}-terms`
         text "이용약관" color="push.t2" class=c1 text-decoration="underline"
+      link href=path("terms", "paidService") testId=`${testId}-paid`
+        text "유료 서비스 이용약관" color="push.t2" class=c1 text-decoration="underline"
       link href=path("terms", "privacyPolicy") testId=`${testId}-privacy`
         text "개인정보 처리방침" color="push.t2" class=c1 text-decoration="underline"
 

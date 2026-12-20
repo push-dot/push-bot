@@ -1,6 +1,6 @@
 # Push Bot 현재 상태
 
-- 기준: develop `e548f61e94425e8b067ac890244f6c3d3feac29e` · 2026-12-18
+- 기준: develop `5c7c4f55a9cd2e5783accfd5062840ef781be02b` · 2026-12-20
 - 화면이나 기능이 바뀌는 PR에서 이 파일의 기준 SHA·날짜와 아래 표를 함께 고쳐요. `bun run check`가 형식과 develop 최신 SHA를 검사하고, 이 문서를 고치는 PR은 SHA 검사에서 예외예요.
 
 ## 앱 개요

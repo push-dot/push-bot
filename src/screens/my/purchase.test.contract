@@ -266,6 +266,7 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   expect text "plan-subscription-terms-4" == "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요."
   expect text "plan-credit-terms-2" == "환불되면 그 결제로 받은 크레딧만큼 잔액에서 회수해요."
   expect text "plan-legal-terms" == "이용약관"
+  expect text "plan-legal-paid" == "유료 서비스 이용약관"
   expect text "plan-legal-privacy" == "개인정보 처리방침"
   expect text "plan-restore" == "구매 항목 복원"
   expect text "plan-header" == "Push 업그레이드하기"
