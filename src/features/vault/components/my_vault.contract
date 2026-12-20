@@ -1,5 +1,6 @@
 use b1, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyTitle, MyNote from "../../my/index.contract"
+use authenticate, LocalAuthentication from "@exact/local-auth"
 
 shape VaultSecret
   secretRef: string
@@ -30,6 +31,8 @@ component MyVaultScreen
   resource vault = vaultList() as shape VaultList else empty()
   mutation removed as shape VaultReply refreshes vault
   mutation left as shape VaultReply refreshes vault
+  mutation deleteCheck as shape LocalAuthentication then afterDeleteCheck
+  mutation disconnectCheck as shape LocalAuthentication then afterDisconnectCheck
   state target = ""
   state targetTitle = ""
   state toast = ""
@@ -42,15 +45,29 @@ component MyVaultScreen
     targetTitle = title
     showModal(`vault-delete-${scope}`)
   action drop
-    if target != "" and not pending(removed)
-      send removed = vaultDelete(target)
+    if target != "" and not pending(deleteCheck)
+      send deleteCheck = authenticate(reason="purpose.vault")
+  action afterDeleteCheck
+    match deleteCheck
+      case some(c)
+        if target != "" and not pending(removed)
+          send removed = vaultDelete(target)
+      case none
+        target = target
   action askDisconnect(domain: string, title: string)
     target = domain
     targetTitle = title
     showModal(`vault-disconnect-${scope}`)
   action disconnect
-    if target != "" and not pending(left)
-      send left = vaultDisconnect(target)
+    if target != "" and not pending(disconnectCheck)
+      send disconnectCheck = authenticate(reason="purpose.vault")
+  action afterDisconnectCheck
+    match disconnectCheck
+      case some(c)
+        if target != "" and not pending(left)
+          send left = vaultDisconnect(target)
+      case none
+        target = target
   derive writeError = match removed { case some(r) => r.error, case none => match left { case some(r) => r.error, case none => "" } }
   view
     MyPage(toast=toast, dismiss=hideToast)

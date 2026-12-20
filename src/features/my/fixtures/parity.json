@@ -737,6 +737,22 @@
               "text": "스타트업",
               "createdAt": "2026-12-01T00:00:00Z",
               "updatedAt": "2026-12-01T09:00:00+09:00"
+            },
+            {
+              "id": "m3",
+              "text": "재택 근무",
+              "createdAt": "2026-12-03T00:00:00Z",
+              "updatedAt": "2026-12-03T11:30:00+09:00",
+              "sourceConversationId": "c1",
+              "sourceMessageId": "msg1"
+            },
+            {
+              "id": "m4",
+              "text": "조용한 곳",
+              "createdAt": "2026-12-01T00:00:00Z",
+              "updatedAt": "2026-12-01T09:00:00+09:00",
+              "sourceConversationId": null,
+              "sourceMessageId": null
             }
           ]
         }
@@ -826,18 +842,40 @@
           {
             "id": "m1",
             "text": "서울 근무",
-            "ago": "30분 전"
+            "ago": "30분 전",
+            "updatedAt": "2026-12-03T11:30:00+09:00",
+            "source": ""
           },
           {
             "id": "m2",
             "text": "스타트업",
-            "ago": "12월 1일"
+            "ago": "12월 1일",
+            "updatedAt": "2026-12-01T09:00:00+09:00",
+            "source": ""
+          },
+          {
+            "id": "m3",
+            "text": "재택 근무",
+            "ago": "30분 전",
+            "updatedAt": "2026-12-03T11:30:00+09:00",
+            "source": "대화에서 저장했어요"
+          },
+          {
+            "id": "m4",
+            "text": "조용한 곳",
+            "ago": "12월 1일",
+            "updatedAt": "2026-12-01T09:00:00+09:00",
+            "source": "지운 대화에서 저장했어요"
           }
         ]
       },
       {
         "ok": true,
-        "error": ""
+        "error": "",
+        "updatedAt": "2026-12-03T11:30:00+09:00",
+        "conflict": false,
+        "serverText": "",
+        "serverUpdatedAt": ""
       },
       {
         "ok": true,
@@ -2065,5 +2103,55 @@
       }
     ],
     "secretsAfter": {}
+  },
+  {
+    "name": "integrations",
+    "secrets": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    },
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/integrations/google",
+        "status": 200,
+        "body": {
+          "data": {
+            "enabled": true,
+            "connected": true,
+            "scopes": ["https://www.googleapis.com/auth/gmail.readonly"],
+            "gmailStatus": "CONNECTED",
+            "calendarStatus": "CONNECTED",
+            "needsReauth": false,
+            "lastSyncedAt": "2026-12-03T09:00:00+09:00"
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "source": "meGoogleIntegration",
+        "args": []
+      }
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/integrations/google",
+        "authorization": "Bearer t",
+        "body": null
+      }
+    ],
+    "answers": [
+      {
+        "enabled": true,
+        "state": "connected",
+        "status": "연결됨",
+        "synced": "마지막 동기화 3시간 전",
+        "error": ""
+      }
+    ],
+    "secretsAfter": {
+      "session": "{\"accessToken\":\"t\",\"refreshToken\":\"r\",\"accessExpiresAt\":1796267400000}"
+    }
   }
 ]

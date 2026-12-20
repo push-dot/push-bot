@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::features::chat::constants::*;
 use crate::features::chat::ServerError;
 use crate::shared::infra::constants::{
-    ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
+    ACCEPT_HEADER, AUTHORIZATION_HEADER, CLIENT_APP, CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER, IDEMPOTENCY_KEY_HEADER, JSON_TYPE,
 };
 use crate::shared::infra::http::{url_of, Method, Options};
 use crate::shared::utils::constants::AI_TRANSFER_VERSION;
@@ -43,6 +43,7 @@ pub fn stream_request(app: &App, path: &str, query: Vec<(String, String)>, send:
     let mut headers = vec![
         (ACCEPT_HEADER.to_string(), EVENT_STREAM.to_string()),
         (CLIENT_APP_HEADER.to_string(), CLIENT_APP.to_string()),
+        (CLIENT_VERSION_HEADER.to_string(), app.version.clone()),
         (A2UI_VERSION_HEADER.to_string(), A2UI_VERSION.to_string()),
     ];
     if let Some((body, key)) = send {

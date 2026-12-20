@@ -195,3 +195,27 @@ test "at the largest text size every tab icon stays inside its tab"
   expect layout "tab-my" left >= layout "tabs" left
   expect layout "tab-my" right <= layout "tabs" right
   expect layout "tab-bots" bottom <= layout "tabs" bottom
+
+test "a stored minimum above this app version gates the first frame offline"
+  stored minAppVersion "2.0.0"
+  expect tree has "update-required-title"
+  expect tree has "update-required-cta"
+  expect tree missing "tabs"
+  expect tree missing "title-signed-out"
+
+test "a stored minimum at or below this app version does not gate"
+  stored minAppVersion "1.0.0"
+  expect tree missing "update-required-title"
+  expect tree has "title-signed-out"
+
+test "a 426 stores the minimum and raises the gate"
+  secret "session" "{\"accessToken\":\"a\",\"refreshToken\":\"r\",\"accessExpiresAt\":9000000000000}"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 426 {"error": {"code": "UPGRADE_REQUIRED", "message": "update the app", "requestId": "req_1", "details": {"minVersion": "2.0.0"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bot-access" method GET with 426 {"error": {"code": "UPGRADE_REQUIRED", "message": "update the app", "requestId": "req_1", "details": {"minVersion": "2.0.0"}}}
+  clock data
+  clock +1000
+  clock +1
+  expect tree has "update-required-title"
+  clock +1
+  expect state minAppVersion == "2.0.0"
+  expect tree missing "tabs"

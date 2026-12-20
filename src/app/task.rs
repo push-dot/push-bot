@@ -160,7 +160,7 @@ impl Task {
                     return self.resume(app, store, now, Got::Api(mock_reply(method, &path, &options, now)));
                 }
                 let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
-                let request = exchange.send(&app.auth.base, access_token(store).as_deref());
+                let request = exchange.send_with_version(&app.auth.base, access_token(store).as_deref(), &app.version);
                 self.wait = Wait::Call(exchange);
                 Want::Send(request)
             }
@@ -184,7 +184,7 @@ impl Task {
                 let mut slots = vec![];
                 for (index, (method, path, options)) in calls.into_iter().enumerate() {
                     let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
-                    let request = exchange.send(&app.auth.base, token.as_deref());
+                    let request = exchange.send_with_version(&app.auth.base, token.as_deref(), &app.version);
                     requests.push(Request {
                         fetch: Some(fetch_of(self.id, index)),
                         ..request
@@ -282,6 +282,10 @@ impl Task {
 
     pub fn streaming(&self) -> bool {
         matches!(self.wait, Wait::Stream)
+    }
+
+    pub fn awaits_api(&self) -> bool {
+        matches!(self.wait, Wait::Call(_) | Wait::Flight(..) | Wait::Stream | Wait::Token(_) | Wait::All(_))
     }
 
     pub fn owns(&self, fetch: u64) -> bool {

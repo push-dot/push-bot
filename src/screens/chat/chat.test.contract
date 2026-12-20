@@ -1549,3 +1549,54 @@ test "a tool error with no Bot reply leaves no raw code or retry row"
   expect tree missing "chat-retry"
   expect tree missing "user-failed-local-1"
   expect tree missing "chat-status"
+
+test "a running tool activity row shows only its label"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "tool", "name": "read_saved", "state": "run", "summary": "저장한 공고를 봐요", "label": "저장한 공고를 보는 중", "status": "running", "startedAt": "2026-12-21T01:02:03.456Z", "seq": 1, "at": "2026-12-21T01:02:03.456Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-21T01:02:03.500Z", "turn": "j1"}
+  type "composer" "저장한 공고 보여 줘"
+  tap "composer-send"
+  clock data
+  expect text "tool-line-tool-j1:1" == "저장한 공고를 보는 중"
+  expect tree missing "tool-status-tool-j1:1"
+
+test "a finished tool activity row is one summary line with no 완료 status"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "tool", "name": "read_saved", "state": "run", "summary": "저장한 공고를 보는 중", "label": "저장한 공고를 보는 중", "status": "running", "startedAt": "2026-12-21T01:02:03.456Z", "seq": 1, "at": "2026-12-21T01:02:03.456Z", "turn": "j1"}
+    event {"type": "tool", "name": "read_saved", "state": "ok", "summary": "저장한 공고를 봐요", "label": "저장한 공고를 보는 중", "status": "done", "startedAt": "2026-12-21T01:02:03.456Z", "endedAt": "2026-12-21T01:02:04.656Z", "seq": 2, "at": "2026-12-21T01:02:04.656Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-21T01:02:04.700Z", "turn": "j1"}
+  type "composer" "저장한 공고 보여 줘"
+  tap "composer-send"
+  clock data
+  expect text "tool-line-tool-j1:1" == "저장한 공고를 봐요 · 1.2초"
+  expect tree missing "tool-status-tool-j1:1"
+
+test "a finished tool activity row under a second shows the summary without time"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "tool", "name": "read_saved", "state": "run", "summary": "저장한 공고를 보는 중", "label": "저장한 공고를 보는 중", "status": "running", "startedAt": "2026-12-21T01:02:03.100Z", "seq": 1, "at": "2026-12-21T01:02:03.100Z", "turn": "j1"}
+    event {"type": "tool", "name": "read_saved", "state": "ok", "summary": "저장한 공고를 봐요", "label": "저장한 공고를 보는 중", "status": "done", "startedAt": "2026-12-21T01:02:03.100Z", "endedAt": "2026-12-21T01:02:03.600Z", "seq": 2, "at": "2026-12-21T01:02:03.600Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-21T01:02:03.700Z", "turn": "j1"}
+  type "composer" "저장한 공고 보여 줘"
+  tap "composer-send"
+  clock data
+  expect text "tool-line-tool-j1:1" == "저장한 공고를 봐요"
+  expect tree missing "tool-status-tool-j1:1"
+
+test "a failed tool activity row keeps the failure mark beside its summary"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "tool", "name": "read_saved", "state": "run", "summary": "저장한 공고를 보는 중", "label": "저장한 공고를 보는 중", "status": "running", "startedAt": "2026-12-21T01:02:03.456Z", "seq": 1, "at": "2026-12-21T01:02:03.456Z", "turn": "j1"}
+    event {"type": "tool", "name": "read_saved", "state": "err", "summary": "저장한 공고를 보지 못했어요", "label": "저장한 공고를 보는 중", "status": "failed", "startedAt": "2026-12-21T01:02:03.456Z", "endedAt": "2026-12-21T01:02:04.656Z", "result": {"error": "NOT_FOUND"}, "seq": 2, "at": "2026-12-21T01:02:04.656Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-21T01:02:04.700Z", "turn": "j1"}
+  type "composer" "저장한 공고 보여 줘"
+  tap "composer-send"
+  clock data
+  expect text "tool-status-tool-j1:1" == "실패"
+  expect text "tool-line-tool-j1:1" == "저장한 공고를 보지 못했어요 · 1.2초"

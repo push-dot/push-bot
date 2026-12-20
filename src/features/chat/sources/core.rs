@@ -100,6 +100,9 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 s.pending = Some(failed.body);
             }
         }),
+        "chatReconnectTick" => now_flow(bot, move |app, bot, at| {
+            app.chat().sessions.of(bot).dispatch(&ChatAction::Tick { at });
+        }),
         "chatAnswer" => {
             let pick = Pick {
                 surface_id: text(args, 1),

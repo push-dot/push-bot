@@ -51,6 +51,56 @@ fn resume(seq: f64, retries: usize, delay_ms: f64, refresh: bool) -> Link {
     }
 }
 
+fn follow_at(at: f64) -> ChatAction {
+    ChatAction::Follow {
+        turn: Some("job-1".into()),
+        after: Some(1.0),
+        at,
+        send: false,
+    }
+}
+
+#[test]
+fn one_failed_reconnect_then_a_recovered_stream_keeps_the_banner_off() {
+    let s = run(&[send(), token(1.0, "안"), ENDED, follow_at(0.0), token(2.0, "녕")], empty_chat());
+    assert!(!s.reconnecting_banner);
+    assert_eq!(s.reconnect_failures, 0);
+}
+
+#[test]
+fn two_consecutive_failed_reconnects_turn_the_banner_on() {
+    let s = run(&[send(), token(1.0, "안"), ENDED, follow_at(0.0), ENDED], empty_chat());
+    assert!(s.reconnecting_banner);
+    assert_eq!(s.reconnect_failures, 2);
+}
+
+#[test]
+fn a_reconnect_attempt_still_running_after_3s_turns_the_banner_on() {
+    let mut s = run(&[send(), token(1.0, "안"), ENDED], empty_chat());
+    s = reduce(&s, &follow_at(1_000.0));
+    assert!(!s.reconnecting_banner);
+    s = reduce(&s, &ChatAction::Tick { at: 3_999.0 });
+    assert!(!s.reconnecting_banner);
+    s = reduce(&s, &ChatAction::Tick { at: 4_000.0 });
+    assert!(s.reconnecting_banner);
+}
+
+#[test]
+fn a_tick_after_the_reconnect_succeeds_does_not_turn_the_banner_on() {
+    let mut s = run(&[send(), token(1.0, "안"), ENDED, follow_at(0.0), token(2.0, "녕")], empty_chat());
+    s = reduce(&s, &ChatAction::Tick { at: 10_000.0 });
+    assert!(!s.reconnecting_banner);
+}
+
+#[test]
+fn receiving_an_event_turns_the_reconnect_banner_off() {
+    let mut s = run(&[send(), token(1.0, "안"), ENDED, follow_at(0.0), ENDED], empty_chat());
+    assert!(s.reconnecting_banner);
+    s = reduce(&s, &token(2.0, "녕"));
+    assert!(!s.reconnecting_banner);
+    assert_eq!(s.reconnect_failures, 0);
+}
+
 #[test]
 fn closes_quietly_when_the_done_frame_came_before_the_stream_ended() {
     let s = run(&[send(), token(1.0, "네"), done(2.0), ENDED], empty_chat());

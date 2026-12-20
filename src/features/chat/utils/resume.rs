@@ -29,6 +29,20 @@ pub fn fail(s: &ChatState, error: ServerError) -> ChatState {
         items,
         run: IDLE,
         link: Link::Closed,
+        reconnecting_banner: false,
+        reconnect_failures: 0,
+        reconnect_started_at: None,
+    }
+}
+
+fn resumed(s: &ChatState, link: Link) -> ChatState {
+    let failures = s.reconnect_failures.saturating_add(1);
+    ChatState {
+        link,
+        reconnecting_banner: s.reconnecting_banner || failures >= 2,
+        reconnect_failures: failures,
+        reconnect_started_at: None,
+        ..s.clone()
     }
 }
 
@@ -44,6 +58,9 @@ pub fn close_link(s: &ChatState, reason: &CloseReason) -> ChatState {
             return ChatState {
                 run,
                 link: Link::Reload,
+                reconnecting_banner: false,
+                reconnect_failures: 0,
+                reconnect_started_at: None,
                 ..s.clone()
             };
         }
@@ -55,6 +72,9 @@ pub fn close_link(s: &ChatState, reason: &CloseReason) -> ChatState {
     if refresh && open && seq.is_none() && resend {
         return ChatState {
             link: Link::Resend,
+            reconnecting_banner: false,
+            reconnect_failures: 0,
+            reconnect_started_at: None,
             ..s.clone()
         };
     }
@@ -67,16 +87,16 @@ pub fn close_link(s: &ChatState, reason: &CloseReason) -> ChatState {
         RESUME_DELAYS_MS.get(retries).copied()
     };
     match delay_ms {
-        Some(delay_ms) if retries < RESUME_DELAYS_MS.len() => ChatState {
-            link: Link::Resume {
+        Some(delay_ms) if retries < RESUME_DELAYS_MS.len() => resumed(
+            s,
+            Link::Resume {
                 turn: turn.clone(),
                 seq,
                 retries: retries + 1,
                 delay_ms,
                 refresh,
             },
-            ..s.clone()
-        },
+        ),
         _ => fail(s, lost()),
     }
 }

@@ -22,18 +22,118 @@ test "deleting a saved secret asks first and sends nothing when closed"
   tap "vault-delete-cancel"
   clock settle
   expect sent vaultDelete times == 0
+  expect tree has "vault-secret-0"
+
+test "delete sends only after the device check succeeds" on ios
+  at "/my/vault"
+  clock data
+  prefer permission.local-auth granted
+  tap "vault-secret-delete-0"
+  clock settle
+  tap "vault-delete-confirm"
+  expect sent vaultDelete times == 0
+  presence allow
+  clock data
+  clock settle
+  expect sent vaultDelete times == 1
+
+test "a cancelled device check keeps the saved secret" on ios
+  at "/my/vault"
+  clock data
+  prefer permission.local-auth granted
+  tap "vault-secret-delete-0"
+  clock settle
+  tap "vault-delete-confirm"
+  expect sent vaultDelete times == 0
+  presence cancel
+  clock data
+  clock settle
+  expect sent vaultDelete times == 0
+  expect tree has "vault-secret-0"
+
+test "a failed device check keeps the saved secret" on ios
+  at "/my/vault"
+  clock data
+  prefer permission.local-auth granted
+  tap "vault-secret-delete-0"
+  clock settle
+  tap "vault-delete-confirm"
+  expect sent vaultDelete times == 0
+  presence fail
+  clock data
+  clock settle
+  expect sent vaultDelete times == 0
+  expect tree has "vault-secret-0"
+
+test "delete sends nothing when the device check cannot complete" on web
+  at "/my/vault"
+  clock data
   tap "vault-secret-delete-0"
   clock settle
   tap "vault-delete-confirm"
   clock data
-  expect sent vaultDelete times == 1
+  clock settle
+  expect sent vaultDelete times == 0
+  expect tree has "vault-secret-0"
 
-test "disconnecting a site asks first and then sends the domain"
+test "disconnecting a site asks first and sends nothing when closed"
+  at "/my/vault"
+  clock data
+  tap "vault-site-disconnect-1"
+  clock settle
+  tap "vault-disconnect-cancel"
+  clock settle
+  expect sent vaultDisconnect times == 0
+  expect tree has "vault-site-1"
+
+test "disconnect sends only after the device check succeeds" on ios
+  at "/my/vault"
+  clock data
+  prefer permission.local-auth granted
+  tap "vault-site-disconnect-1"
+  clock settle
+  tap "vault-disconnect-confirm"
+  expect sent vaultDisconnect times == 0
+  presence allow
+  clock data
+  clock settle
+  expect sent vaultDisconnect times == 1
+
+test "a cancelled device check keeps the connected site" on ios
+  at "/my/vault"
+  clock data
+  prefer permission.local-auth granted
+  tap "vault-site-disconnect-1"
+  clock settle
+  tap "vault-disconnect-confirm"
+  expect sent vaultDisconnect times == 0
+  presence cancel
+  clock data
+  clock settle
+  expect sent vaultDisconnect times == 0
+  expect tree has "vault-site-1"
+
+test "a failed device check keeps the connected site" on ios
+  at "/my/vault"
+  clock data
+  prefer permission.local-auth granted
+  tap "vault-site-disconnect-1"
+  clock settle
+  tap "vault-disconnect-confirm"
+  expect sent vaultDisconnect times == 0
+  presence fail
+  clock data
+  clock settle
+  expect sent vaultDisconnect times == 0
+  expect tree has "vault-site-1"
+
+test "disconnect sends nothing when the device check cannot complete" on web
   at "/my/vault"
   clock data
   tap "vault-site-disconnect-1"
   clock settle
   tap "vault-disconnect-confirm"
   clock data
-  expect sent vaultDisconnect times == 1
-
+  clock settle
+  expect sent vaultDisconnect times == 0
+  expect tree has "vault-site-1"

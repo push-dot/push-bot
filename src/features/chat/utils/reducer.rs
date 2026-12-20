@@ -2,7 +2,7 @@ use serde_json::{json, Value as Json};
 
 use super::resume::{close_link, IDLE};
 use crate::features::a2ui::{is_open_card, surface_of, with_model, CardInput};
-use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RESUME_DELAYS_MS, STREAM_PARSE};
+use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RECONNECT_BANNER_MS, RESUME_DELAYS_MS, STREAM_PARSE};
 use crate::features::chat::types::{
     date_ms, Awaiting, ChatAction, ChatItem, ChatState, EvidenceAnswer, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolAnswer,
     ToolFrame, ToolItem, ToolState, VaultCard,
@@ -15,6 +15,9 @@ pub fn empty_chat() -> ChatState {
         items: vec![],
         run: IDLE,
         link: Link::Closed,
+        reconnecting_banner: false,
+        reconnect_failures: 0,
+        reconnect_started_at: None,
     }
 }
 
@@ -87,6 +90,7 @@ fn with_items(s: &ChatState, items: Vec<ChatItem>, at: &str) -> ChatState {
         run: running(s, date_ms(at)),
         items,
         link: s.link.clone(),
+        ..s.clone()
     }
 }
 
@@ -150,11 +154,44 @@ fn non_empty(value: &Option<String>) -> Option<String> {
     value.clone().filter(|v| !v.is_empty())
 }
 
+fn tool_status(t: &ToolFrame) -> String {
+    t.status.as_deref().filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(|| {
+        match t.state {
+            ToolState::Run => "running",
+            ToolState::Wait => "waiting",
+            ToolState::Ok => "done",
+            ToolState::Err => "failed",
+        }
+        .into()
+    })
+}
+
 fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
-    let open = last_index(
-        &s.items,
-        |x| matches!(x, ChatItem::Tool(item) if item.name == t.name && matches!(item.state, ToolState::Run | ToolState::Wait)),
-    );
+    let turn = format!("tool-{}:", ev.turn.as_deref().unwrap_or("undefined"));
+    let in_turn = |item: &ToolItem| item.id.starts_with(&turn);
+    let started = t.started_at.as_deref().filter(|at| !at.is_empty());
+    let keyed = started.and_then(|at| {
+        last_index(
+            &s.items,
+            |x| matches!(x, ChatItem::Tool(item) if in_turn(item) && item.name == t.name && item.started_at.as_deref() == Some(at)),
+        )
+    });
+    let open = keyed.or_else(|| {
+        last_index(
+            &s.items,
+            |x| matches!(x, ChatItem::Tool(item) if in_turn(item) && item.name == t.name && matches!(item.state, ToolState::Run | ToolState::Wait)),
+        )
+    });
+    let previous = open.and_then(|i| match &s.items[i] {
+        ChatItem::Tool(item) => Some(item),
+        _ => None,
+    });
+    let terminal = matches!(t.state, ToolState::Ok | ToolState::Err);
+    let started_at = if terminal {
+        t.started_at.clone().or_else(|| previous.and_then(|p| p.started_at.clone()))
+    } else {
+        previous.and_then(|p| p.started_at.clone()).or_else(|| t.started_at.clone())
+    };
     let error = if t.state == ToolState::Err { result_text(t, "error") } else { None };
     let item = ChatItem::Tool(ToolItem {
         id: open.map_or_else(|| format!("tool-{}", stamp_id(ev)), |i| s.items[i].id().to_string()),
@@ -166,6 +203,11 @@ fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
         extra: t.extra.clone().filter(|e| !e.is_empty()),
         warning: non_empty(&t.warning),
         error: non_empty(&error),
+        label: non_empty(&t.label).or_else(|| previous.and_then(|p| p.label.clone())),
+        status: tool_status(t),
+        summary: t.summary.clone(),
+        started_at,
+        ended_at: t.ended_at.clone(),
     });
     let mut items = s.items.clone();
     match open {
@@ -215,6 +257,9 @@ fn stop(s: &ChatState, resumable: bool, turn: Option<&str>) -> ChatState {
         ),
         run: Run::Idle { interrupted: true },
         link: Link::Closed,
+        reconnecting_banner: false,
+        reconnect_failures: 0,
+        reconnect_started_at: None,
     }
 }
 
@@ -298,6 +343,7 @@ fn done(s: &ChatState, ev: &StreamEvent, awaiting: Option<Awaiting>, sources: &O
         items,
         run,
         link: s.link.clone(),
+        ..s.clone()
     }
 }
 
@@ -403,6 +449,7 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
                 run: IDLE,
                 items: upsert(&s.items, ChatItem::Error { id, error: error.clone() }),
                 link: s.link.clone(),
+                ..s.clone()
             }
         }
     }
@@ -443,6 +490,9 @@ fn frame(s: &ChatState, ev: &StreamEvent) -> ChatState {
     if is_keepalive(&ev.frame) {
         return ChatState {
             link: open_link(turn, seq.or(Some(0.0)), 0, false),
+            reconnecting_banner: false,
+            reconnect_failures: 0,
+            reconnect_started_at: None,
             ..s.clone()
         };
     }
@@ -454,7 +504,13 @@ fn frame(s: &ChatState, ev: &StreamEvent) -> ChatState {
     } else {
         open_link(ev.turn.clone().or(turn), ev.seq.or(seq), 0, false)
     };
-    ChatState { link, ..apply_event(s, ev) }
+    ChatState {
+        link,
+        reconnecting_banner: false,
+        reconnect_failures: 0,
+        reconnect_started_at: None,
+        ..apply_event(s, ev)
+    }
 }
 
 fn patch_model(items: &[ChatItem], surface_id: &str, values: &[(&str, Json)]) -> Vec<ChatItem> {
@@ -551,25 +607,42 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
                     after: Some(id.clone()),
                 },
                 link: open_link(None, None, 0, true),
+                reconnecting_banner: false,
+                reconnect_failures: 0,
+                reconnect_started_at: None,
             }
         }
         ChatAction::Resent => ChatState {
             link: open_link(None, None, 0, false),
+            reconnecting_banner: false,
+            reconnect_failures: 0,
+            reconnect_started_at: None,
             ..s.clone()
         },
-        ChatAction::Follow { turn, after, at, send } => ChatState {
-            run: running(s, *at),
-            link: open_link(
-                turn.clone(),
-                *after,
-                match s.link {
-                    Link::Resume { retries, .. } => retries,
-                    _ => 0,
-                },
-                *send,
-            ),
-            items: s.items.clone(),
-        },
+        ChatAction::Follow { turn, after, at, send } => {
+            let reconnect = !*send
+                && match &s.link {
+                    Link::Resume { .. } => true,
+                    Link::Open { retries, .. } => *retries > 0,
+                    _ => false,
+                };
+            ChatState {
+                run: running(s, *at),
+                link: open_link(
+                    turn.clone(),
+                    *after,
+                    match s.link {
+                        Link::Resume { retries, .. } => retries,
+                        _ => 0,
+                    },
+                    *send,
+                ),
+                items: s.items.clone(),
+                reconnecting_banner: reconnect && s.reconnecting_banner,
+                reconnect_failures: if reconnect { s.reconnect_failures } else { 0 },
+                reconnect_started_at: if reconnect { Some(*at) } else { None },
+            }
+        }
         ChatAction::Frame(ev) => frame(s, ev),
         ChatAction::UserMessage { local, id, text, .. } => {
             let mut items = s.items.clone();
@@ -601,14 +674,30 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
                 items,
                 run,
                 link: s.link.clone(),
+                ..s.clone()
             }
         }
         ChatAction::Closed(reason) => close_link(s, reason),
+        ChatAction::Tick { at } => {
+            let reconnecting = matches!(s.link, Link::Open { retries, .. } if retries > 0);
+            let expired = s.reconnect_started_at.is_some_and(|started| at - started >= RECONNECT_BANNER_MS);
+            if reconnecting && expired {
+                ChatState {
+                    reconnecting_banner: true,
+                    ..s.clone()
+                }
+            } else {
+                s.clone()
+            }
+        }
         ChatAction::Stopped { resumable } => stop(s, *resumable, None),
         ChatAction::Paused => ChatState {
             run: IDLE,
             link: Link::Closed,
             items: s.items.clone(),
+            reconnecting_banner: false,
+            reconnect_failures: 0,
+            reconnect_started_at: None,
         },
         ChatAction::Answer { surface_id, picked, at } => ChatState {
             items: answer_items(&s.items, surface_id, picked),
@@ -619,6 +708,7 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
                 after: Some(surface_id.clone()),
             },
             link: s.link.clone(),
+            ..s.clone()
         },
         ChatAction::AnswerDone => ChatState { run: IDLE, ..s.clone() },
         ChatAction::Vault(cards) => ChatState {
@@ -671,6 +761,7 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
                     items: set_tool_answer(&s.items, surface_id, Some(ToolAnswer::Resolved)),
                     run: IDLE,
                     link: s.link.clone(),
+                    ..s.clone()
                 };
             }
             let is_evidence = s
@@ -682,6 +773,7 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
                     items: set_evidence_answer(&s.items, surface_id, Some(EvidenceAnswer::Resolved)),
                     run: IDLE,
                     link: s.link.clone(),
+                    ..s.clone()
                 };
             }
             let mut items = patch_model(&s.items, surface_id, &[("open", json!(true)), ("picked", json!([]))]);
@@ -697,6 +789,7 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
                     surface_id: Some(surface_id.clone()),
                 },
                 link: s.link.clone(),
+                ..s.clone()
             }
         }
     }

@@ -23,10 +23,13 @@ use crate::features::bots::Bots;
 use crate::features::chat::Chat;
 use crate::features::code::Desk;
 use crate::shared::infra::expo::Expo;
+use crate::shared::infra::update::UpdateGate;
 use crate::shared::utils::time::{Zone, KOREA, MAX_OFFSET_MIN};
+use crate::shared::utils::version::DEFAULT_APP_VERSION;
 use library::Library;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
+pub const UPDATE_TOPIC: &str = "pushbot:update";
 
 pub struct App {
     pub auth: Auth,
@@ -37,6 +40,8 @@ pub struct App {
     pub expo: Expo,
     pub zone: Zone,
     pub library: Library,
+    pub version: String,
+    pub update: UpdateGate,
 }
 
 impl App {
@@ -50,7 +55,17 @@ impl App {
             expo,
             zone: KOREA,
             library: Library::default(),
+            version: DEFAULT_APP_VERSION.into(),
+            update: UpdateGate::default(),
         }
+    }
+
+    pub fn set_client_version(&mut self, version: &str) {
+        if version.is_empty() || self.version == version {
+            return;
+        }
+        self.version = version.into();
+        self.auth.refresher.set_client_version(version);
     }
 
     pub fn chat(&mut self) -> &mut Chat {

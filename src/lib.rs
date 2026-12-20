@@ -12,7 +12,7 @@ mod shapes {
 use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Overlaid, Store, Target, Value, Write};
 
 use crate::app::runtime::Runtime;
-use crate::app::App;
+use crate::app::{App, UPDATE_TOPIC};
 use crate::shared::infra::constants::EAS_PROJECT_ID;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
@@ -29,6 +29,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "signOut",
     "openLink",
     "pushRegister",
+    "updateGate",
     "setTimeOffset",
     "bots",
     "botSwatches",
@@ -69,6 +70,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "meDeleteAccount",
     "mePhone",
     "meDesk",
+    "meGoogleIntegration",
+    "meGoogleReconnect",
     "meBilling",
     "mePlans",
     "meFakeBuy",
@@ -118,6 +121,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatThread",
     "chatSend",
     "chatResend",
+    "chatReconnectTick",
     "chatAnswer",
     "chatEvidenceAnswer",
     "chatCardEdit",
@@ -249,7 +253,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
@@ -278,6 +282,19 @@ impl DataSource for PushBot {
             let ok = self.0.app.set_time_offset(minutes, &self.1);
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok })));
         }
+        if source == "updateGate" {
+            let app = &mut self.0.app;
+            app.set_client_version(args.get(1).and_then(Value::as_str).unwrap_or_default());
+            store.observe_topic(UPDATE_TOPIC);
+            let stored = args.first().and_then(Value::as_str).unwrap_or_default();
+            let min_version = app.update.effective_min(stored).to_string();
+            let required = app.update.required(stored, &app.version);
+            return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::UpdateGate {
+                min_version,
+                known: app.update.known,
+                required,
+            })));
+        }
         let app = &mut self.0.app;
         match features::auth::start(app, store, source, args)
             .or_else(|| features::github::start(app, store, source, args))
@@ -295,9 +312,15 @@ impl DataSource for PushBot {
     }
 
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
-        self.0
+        let revision = self.0.app.update.revision;
+        let answer = self
+            .0
             .parse(target, None, store, outcome, shape)?
-            .ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
+            .ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()));
+        if self.0.app.update.revision != revision {
+            self.1.changed(UPDATE_TOPIC);
+        }
+        answer
     }
 
     fn parse_fetch_for(
@@ -309,7 +332,12 @@ impl DataSource for PushBot {
         _args: &[Value],
         outcome: Outcome,
     ) -> Result<Option<Answer>, DataError> {
-        self.0.parse(target, fetch, store, outcome, shape)
+        let revision = self.0.app.update.revision;
+        let answer = self.0.parse(target, fetch, store, outcome, shape);
+        if self.0.app.update.revision != revision {
+            self.1.changed(UPDATE_TOPIC);
+        }
+        answer
     }
 
     fn more_for(&mut self, target: Target) -> Vec<exact_runner::Request> {

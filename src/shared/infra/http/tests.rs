@@ -75,6 +75,7 @@ fn sends_json_with_the_stored_bearer_token_and_the_query() {
         [
             ("Accept", "application/json"),
             ("X-Client-App", "push-bot"),
+            ("X-Client-Version", "1.0.0"),
             ("Content-Type", "application/json"),
             ("Authorization", "Bearer old"),
             ("Idempotency-Key", "key-1"),

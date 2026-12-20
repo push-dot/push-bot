@@ -17,6 +17,7 @@ fn row_kind(kind: RowKind) -> &'static str {
         RowKind::CodeSession => "codeSession",
         RowKind::Vault => "vault",
         RowKind::Queued => "queued",
+        RowKind::Tool => "tool",
     }
 }
 
@@ -152,6 +153,13 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         live: r.live,
         card: r.card.into_iter().map(|c| card::view(&c)).collect(),
         tool_action: r.tool_action.map(tool_action),
+        tool: r.tool.map(|tool| shapes::ToolRow {
+            label: tool.label,
+            status: tool.status,
+            elapsed: tool.elapsed,
+            summary: tool.summary,
+            line: tool.line,
+        }),
         evidence: r.evidence.map(evidence),
         undo: r.undo,
         label: r.label,
@@ -190,6 +198,8 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
         link: t.link.into(),
         delay_ms: t.delay_ms,
         refresh: t.refresh,
+        reconnecting_banner: t.reconnecting_banner,
+        reconnect_started_at: t.reconnect_started_at,
         answerable: t.answerable.clone(),
         newest_result: t.newest_result.clone(),
         version: extra.version,

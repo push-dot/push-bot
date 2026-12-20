@@ -1,0 +1,92 @@
+use b1, b2, c1 from "../../../theme/tokens.contract"
+use MyPage, MyGroup from "./parts.contract"
+use GitHubStatus, GitHubReply from "../../github/index.contract"
+use Reply from "./shapes.contract"
+
+shape GoogleConnection
+  enabled: bool
+  state: string
+  status: string
+  synced: string
+  error: string
+
+component MyConnectionsScreen
+  props
+    back: action
+  resource google = meGoogleIntegration() as shape GoogleConnection else empty()
+  resource github = githubIntegration() as shape GitHubStatus else empty()
+  mutation googleLinked as shape Reply then afterGoogleLinked
+  mutation githubLinked as shape GitHubReply then afterGithubLinked
+  state toast = ""
+  action reload
+    refresh google
+    refresh github
+  action connectGoogle
+    if not pending(googleLinked)
+      send googleLinked = meGoogleReconnect()
+  action afterGoogleLinked
+    match googleLinked
+      case some(r)
+        if r.ok
+          refresh google
+        else
+          toast = r.error
+      case none
+        toast = toast
+  action connectGithub
+    if not pending(githubLinked)
+      send githubLinked = githubInstall()
+  action afterGithubLinked
+    match githubLinked
+      case some(r)
+        if r.ok
+          refresh github
+        else if r.error != ""
+          toast = r.error
+      case none
+        toast = toast
+  action hideToast
+    toast = ""
+  view
+    MyPage(toast=toast, dismiss=hideToast)
+      if failed(google) or failed(github) or google.error != "" or github.error != ""
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="connections-failed"
+          button press=reload testId="connections-retry"
+            text "다시 시도"
+      else if not current(google) or not current(github)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="connections-loading"
+          progress aria-label="연결 상태를 불러오는 중이에요"
+      else
+        MyGroup()
+          column display="flex" flex-direction="column"
+            row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+              column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+                text "Google" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+                text "Gmail·캘린더" color="push.t3" class=c1
+              if not google.enabled
+                text "지금은 쓸 수 없어요" color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+              else if google.state == "reauth"
+                text "다시 연결이 필요해요" color="push.t2" class=b2 text-align="right" testId="connection-google-reauth"
+                button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16
+                  text "다시 연결" class=c1 font-weight=700 color="push.t1"
+              else if google.state == "disconnected"
+                text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+                button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-connect" padding="8px 12px" background-color="push.fill" border-radius=16
+                  text "연결하기" class=c1 font-weight=700 color="push.t1"
+              else
+                text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+            if google.synced != ""
+              text google.synced color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-google-synced"
+          column height=1 background-color="push.line"
+          column display="flex" flex-direction="column"
+            row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+              text "GitHub" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+              if not github.enabled
+                text "지금은 쓸 수 없어요" color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+              else if github.connected
+                text (github.accountLogin != "" ? `연결됨 (${github.accountLogin})` : "연결됨") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+              else
+                text "연결 안 됨" color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+                button press=connectGithub disabled=pending(githubLinked) testId="connection-github-connect" padding="8px 12px" background-color="push.fill" border-radius=16
+                  text "연결하기" class=c1 font-weight=700 color="push.t1"

@@ -13,6 +13,32 @@ pub fn get_settings() -> Fetch {
     Fetch::new(Method::Get, "me/settings")
 }
 
+pub fn get_google_integration() -> Fetch {
+    Fetch::new(Method::Get, "integrations/google")
+}
+
+pub const GOOGLE_REDIRECT_URI: &str = "push://integrations/google/callback";
+
+pub fn post_google_connect(code_challenge: &str) -> Next {
+    api(
+        Method::Post,
+        "integrations/google/connect",
+        Some(json!({
+            "codeChallenge": code_challenge,
+            "codeChallengeMethod": "S256",
+            "redirectUri": GOOGLE_REDIRECT_URI,
+        })),
+    )
+}
+
+pub fn post_google_complete(integration_code: &str, code_verifier: &str) -> Next {
+    api(
+        Method::Post,
+        "integrations/google/complete",
+        Some(json!({ "integrationCode": integration_code, "codeVerifier": code_verifier })),
+    )
+}
+
 pub fn patch_settings(body: Json) -> Fetch {
     Fetch::new(Method::Patch, "me/settings").body(body)
 }
@@ -21,8 +47,12 @@ pub fn get_memories() -> Fetch {
     Fetch::new(Method::Get, "me/memories")
 }
 
-pub fn patch_memory(id: &str, text: &str) -> Fetch {
-    Fetch::new(Method::Patch, format!("me/memories/{}", encode_uri_component(id))).body(json!({ "text": text }))
+pub fn patch_memory(id: &str, text: &str, expected_updated_at: &str) -> Fetch {
+    let mut body = json!({ "text": text });
+    if !expected_updated_at.is_empty() {
+        body["expectedUpdatedAt"] = json!(expected_updated_at);
+    }
+    Fetch::new(Method::Patch, format!("me/memories/{}", encode_uri_component(id))).body(body)
 }
 
 pub fn delete_memory(id: &str) -> Fetch {

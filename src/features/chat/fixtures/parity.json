@@ -1950,7 +1950,25 @@
         "args": [
           {
             "type": "message",
-            "data": "{\"type\":\"token\",\"text\":\"볼게요\",\"seq\":2,\"at\":\"2026-12-03T03:00:00Z\",\"turn\":\"job-1\"}"
+            "data": "{\"type\": \"tool\", \"name\": \"read_posting\", \"state\": \"run\", \"summary\": \"공고 읽는 중\", \"label\": \"공고 읽기\", \"status\": \"running\", \"startedAt\": \"2026-12-03T03:00:00Z\", \"seq\": 2, \"at\": \"2026-12-03T03:00:00Z\", \"turn\": \"job-1\"}"
+          }
+        ]
+      },
+      {
+        "source": "@push",
+        "args": [
+          {
+            "type": "message",
+            "data": "{\"type\": \"tool\", \"name\": \"read_posting\", \"state\": \"ok\", \"summary\": \"공고 읽음\", \"label\": \"공고 읽기\", \"status\": \"done\", \"startedAt\": \"2026-12-03T03:00:00Z\", \"endedAt\": \"2026-12-03T03:00:03.200Z\", \"seq\": 3, \"at\": \"2026-12-03T03:00:00Z\", \"turn\": \"job-1\"}"
+          }
+        ]
+      },
+      {
+        "source": "@push",
+        "args": [
+          {
+            "type": "message",
+            "data": "{\"type\":\"token\",\"text\":\"볼게요\",\"seq\":4,\"at\":\"2026-12-03T03:00:00Z\",\"turn\":\"job-1\"}"
           }
         ]
       },
@@ -1973,7 +1991,7 @@
         "args": [
           {
             "type": "message",
-            "data": "{\"type\":\"done\",\"operation\":null,\"seq\":3,\"at\":\"2026-12-03T03:00:00Z\",\"turn\":\"job-1\"}"
+            "data": "{\"type\":\"done\",\"operation\":null,\"seq\":5,\"at\":\"2026-12-03T03:00:00Z\",\"turn\":\"job-1\"}"
           }
         ]
       }
@@ -1995,7 +2013,7 @@
       },
       {
         "method": "GET",
-        "path": "/bots/b1/stream?after=2",
+        "path": "/bots/b1/stream?after=4",
         "authorization": "Bearer t",
         "body": null
       }
@@ -2009,17 +2027,19 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
-        "elapsed": -1,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "answerable": "",
         "newestResult": "",
-        "awaiting": false,
-        "creditsOut": false,
-        "failed": false,
         "version": 1,
         "sending": false,
         "flushable": false,
         "stopError": "",
-        "consent": false
+        "elapsed": -1,
+        "consent": false,
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false
       },
       {
         "rows": [
@@ -2047,6 +2067,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -2072,17 +2093,19 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
-        "elapsed": 0,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "answerable": "",
         "newestResult": "",
-        "awaiting": false,
-        "creditsOut": false,
-        "failed": false,
         "version": 2,
         "sending": true,
         "flushable": false,
         "stopError": "",
-        "consent": false
+        "elapsed": 0,
+        "consent": false,
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false
       },
       {
         "pending": true
@@ -2113,6 +2136,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -2169,6 +2193,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "좋아요,",
@@ -2194,17 +2219,19 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
-        "elapsed": 0,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "answerable": "",
         "newestResult": "",
-        "awaiting": false,
-        "creditsOut": false,
-        "failed": false,
         "version": 3,
         "sending": false,
         "flushable": false,
         "stopError": "",
-        "consent": false
+        "elapsed": 0,
+        "consent": false,
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false
       },
       {
         "rows": [
@@ -2232,6 +2259,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -2254,7 +2282,7 @@
             "id": "job-1:1",
             "messageId": "job-1:1",
             "kind": "bot",
-            "text": "좋아요, 볼게요",
+            "text": "좋아요, ",
             "blocks": [
               {
                 "kind": "paragraph",
@@ -2264,7 +2292,7 @@
                   {
                     "parts": [
                       {
-                        "text": "좋⁠아⁠요⁠, 볼⁠게⁠요",
+                        "text": "좋⁠아⁠요⁠,",
                         "bold": false,
                         "route": "",
                         "mark": 0,
@@ -2288,9 +2316,51 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
-            "label": "좋아요, 볼게요",
+            "label": "좋아요,",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "tool-job-1:2",
+            "messageId": "",
+            "kind": "tool",
+            "text": "",
+            "blocks": [],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": {
+              "label": "공고 읽기",
+              "status": "진행 중",
+              "elapsed": "",
+              "summary": "공고 읽는 중",
+              "line": "공고 읽기"
+            },
+            "evidence": null,
+            "undo": "",
+            "label": "",
             "sessionId": "",
             "codeStatus": "",
             "repoLabel": "",
@@ -2313,17 +2383,19 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
-        "elapsed": 0,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "answerable": "",
         "newestResult": "",
-        "awaiting": false,
-        "creditsOut": false,
-        "failed": false,
         "version": 4,
         "sending": false,
         "flushable": false,
         "stopError": "",
-        "consent": false
+        "elapsed": 0,
+        "consent": false,
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false
       },
       {
         "rows": [
@@ -2351,6 +2423,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -2373,7 +2446,7 @@
             "id": "job-1:1",
             "messageId": "job-1:1",
             "kind": "bot",
-            "text": "좋아요, 볼게요",
+            "text": "좋아요, ",
             "blocks": [
               {
                 "kind": "paragraph",
@@ -2383,7 +2456,7 @@
                   {
                     "parts": [
                       {
-                        "text": "좋⁠아⁠요⁠, 볼⁠게⁠요",
+                        "text": "좋⁠아⁠요⁠,",
                         "bold": false,
                         "route": "",
                         "mark": 0,
@@ -2407,9 +2480,493 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
-            "label": "좋아요, 볼게요",
+            "label": "좋아요,",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "tool-job-1:2",
+            "messageId": "",
+            "kind": "tool",
+            "text": "",
+            "blocks": [],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": {
+              "label": "공고 읽기",
+              "status": "완료",
+              "elapsed": "3.2초",
+              "summary": "공고 읽음",
+              "line": "공고 읽음 · 3.2초"
+            },
+            "evidence": null,
+            "undo": "",
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          }
+        ],
+        "running": true,
+        "status": "생각 중",
+        "mascot": "think",
+        "link": "open",
+        "delayMs": 0,
+        "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
+        "answerable": "",
+        "newestResult": "",
+        "version": 5,
+        "sending": false,
+        "flushable": false,
+        "stopError": "",
+        "elapsed": 0,
+        "consent": false,
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false
+      },
+      {
+        "rows": [
+          {
+            "id": "local-1",
+            "messageId": "",
+            "kind": "user",
+            "text": "검토해 줘",
+            "blocks": [],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": [
+                {
+                  "text": "검⁠토⁠해 줘",
+                  "bold": false,
+                  "route": "",
+                  "mark": 0,
+                  "code": false
+                }
+              ]
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": null,
+            "evidence": null,
+            "undo": "",
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "job-1:1",
+            "messageId": "job-1:1",
+            "kind": "bot",
+            "text": "좋아요, ",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "route": "",
+                "lines": [
+                  {
+                    "parts": [
+                      {
+                        "text": "좋⁠아⁠요⁠,",
+                        "bold": false,
+                        "route": "",
+                        "mark": 0,
+                        "code": false
+                      }
+                    ]
+                  }
+                ],
+                "head": [],
+                "rows": [],
+                "widths": []
+              }
+            ],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": null,
+            "evidence": null,
+            "undo": "",
+            "label": "좋아요,",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "tool-job-1:2",
+            "messageId": "",
+            "kind": "tool",
+            "text": "",
+            "blocks": [],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": {
+              "label": "공고 읽기",
+              "status": "완료",
+              "elapsed": "3.2초",
+              "summary": "공고 읽음",
+              "line": "공고 읽음 · 3.2초"
+            },
+            "evidence": null,
+            "undo": "",
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "job-1:4",
+            "messageId": "job-1:4",
+            "kind": "bot",
+            "text": "볼게요",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "route": "",
+                "lines": [
+                  {
+                    "parts": [
+                      {
+                        "text": "볼⁠게⁠요",
+                        "bold": false,
+                        "route": "",
+                        "mark": 0,
+                        "code": false
+                      }
+                    ]
+                  }
+                ],
+                "head": [],
+                "rows": [],
+                "widths": []
+              }
+            ],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": null,
+            "evidence": null,
+            "undo": "",
+            "label": "볼게요",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          }
+        ],
+        "running": true,
+        "status": "생각 중",
+        "mascot": "think",
+        "link": "open",
+        "delayMs": 0,
+        "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
+        "answerable": "",
+        "newestResult": "",
+        "version": 6,
+        "sending": false,
+        "flushable": false,
+        "stopError": "",
+        "elapsed": 0,
+        "consent": false,
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false
+      },
+      {
+        "rows": [
+          {
+            "id": "local-1",
+            "messageId": "",
+            "kind": "user",
+            "text": "검토해 줘",
+            "blocks": [],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": [
+                {
+                  "text": "검⁠토⁠해 줘",
+                  "bold": false,
+                  "route": "",
+                  "mark": 0,
+                  "code": false
+                }
+              ]
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": null,
+            "evidence": null,
+            "undo": "",
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "job-1:1",
+            "messageId": "job-1:1",
+            "kind": "bot",
+            "text": "좋아요, ",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "route": "",
+                "lines": [
+                  {
+                    "parts": [
+                      {
+                        "text": "좋⁠아⁠요⁠,",
+                        "bold": false,
+                        "route": "",
+                        "mark": 0,
+                        "code": false
+                      }
+                    ]
+                  }
+                ],
+                "head": [],
+                "rows": [],
+                "widths": []
+              }
+            ],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": null,
+            "evidence": null,
+            "undo": "",
+            "label": "좋아요,",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "tool-job-1:2",
+            "messageId": "",
+            "kind": "tool",
+            "text": "",
+            "blocks": [],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": {
+              "label": "공고 읽기",
+              "status": "완료",
+              "elapsed": "3.2초",
+              "summary": "공고 읽음",
+              "line": "공고 읽음 · 3.2초"
+            },
+            "evidence": null,
+            "undo": "",
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "job-1:4",
+            "messageId": "job-1:4",
+            "kind": "bot",
+            "text": "볼게요",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "route": "",
+                "lines": [
+                  {
+                    "parts": [
+                      {
+                        "text": "볼⁠게⁠요",
+                        "bold": false,
+                        "route": "",
+                        "mark": 0,
+                        "code": false
+                      }
+                    ]
+                  }
+                ],
+                "head": [],
+                "rows": [],
+                "widths": []
+              }
+            ],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": null,
+            "evidence": null,
+            "undo": "",
+            "label": "볼게요",
             "sessionId": "",
             "codeStatus": "",
             "repoLabel": "",
@@ -2432,17 +2989,19 @@
         "link": "resume",
         "delayMs": 1000,
         "refresh": false,
-        "elapsed": 0,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "answerable": "",
         "newestResult": "",
-        "awaiting": false,
-        "creditsOut": false,
-        "failed": false,
-        "version": 5,
+        "version": 7,
         "sending": false,
         "flushable": false,
         "stopError": "",
-        "consent": false
+        "elapsed": 0,
+        "consent": false,
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false
       },
       {
         "pending": true
@@ -2473,6 +3032,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -2495,7 +3055,7 @@
             "id": "job-1:1",
             "messageId": "job-1:1",
             "kind": "bot",
-            "text": "좋아요, 볼게요",
+            "text": "좋아요, ",
             "blocks": [
               {
                 "kind": "paragraph",
@@ -2505,7 +3065,7 @@
                   {
                     "parts": [
                       {
-                        "text": "좋⁠아⁠요⁠, 볼⁠게⁠요",
+                        "text": "좋⁠아⁠요⁠,",
                         "bold": false,
                         "route": "",
                         "mark": 0,
@@ -2529,9 +3089,108 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
-            "label": "좋아요, 볼게요",
+            "label": "좋아요,",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "tool-job-1:2",
+            "messageId": "",
+            "kind": "tool",
+            "text": "",
+            "blocks": [],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": {
+              "label": "공고 읽기",
+              "status": "완료",
+              "elapsed": "3.2초",
+              "summary": "공고 읽음",
+              "line": "공고 읽음 · 3.2초"
+            },
+            "evidence": null,
+            "undo": "",
+            "label": "",
+            "sessionId": "",
+            "codeStatus": "",
+            "repoLabel": "",
+            "vault": {
+              "flow": "",
+              "kind": "",
+              "requestId": "",
+              "status": "",
+              "title": "",
+              "site": "",
+              "note": "",
+              "refused": false,
+              "identity": false
+            }
+          },
+          {
+            "id": "job-1:4",
+            "messageId": "job-1:4",
+            "kind": "bot",
+            "text": "볼게요",
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "route": "",
+                "lines": [
+                  {
+                    "parts": [
+                      {
+                        "text": "볼⁠게⁠요",
+                        "bold": false,
+                        "route": "",
+                        "mark": 0,
+                        "code": false
+                      }
+                    ]
+                  }
+                ],
+                "head": [],
+                "rows": [],
+                "widths": []
+              }
+            ],
+            "paragraphs": [],
+            "sources": [],
+            "surfaceKind": "",
+            "url": "",
+            "marked": {
+              "parts": []
+            },
+            "live": true,
+            "card": [],
+            "toolAction": null,
+            "tool": null,
+            "evidence": null,
+            "undo": "",
+            "label": "볼게요",
             "sessionId": "",
             "codeStatus": "",
             "repoLabel": "",
@@ -2554,17 +3213,19 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
-        "elapsed": -1,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "answerable": "",
         "newestResult": "",
-        "awaiting": false,
-        "creditsOut": false,
-        "failed": false,
-        "version": 7,
+        "version": 9,
         "sending": false,
         "flushable": false,
         "stopError": "",
-        "consent": false
+        "elapsed": -1,
+        "consent": false,
+        "awaiting": false,
+        "creditsOut": false,
+        "failed": false
       }
     ],
     "secretsAfter": {
@@ -2682,6 +3343,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -2720,6 +3383,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -2745,6 +3409,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -2786,6 +3452,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -2811,6 +3478,8 @@
         "link": "resend",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -2852,6 +3521,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -2908,6 +3578,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "읽었어요",
@@ -2933,6 +3604,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -3080,6 +3753,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -3118,6 +3793,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -3143,6 +3819,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -3184,6 +3862,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -3240,6 +3919,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "하는 중",
@@ -3265,6 +3945,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -3303,6 +3985,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -3359,6 +4042,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "하는 중",
@@ -3384,6 +4068,8 @@
         "link": "resume",
         "delayMs": 0,
         "refresh": true,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -3425,6 +4111,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -3481,6 +4168,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "하는 중",
@@ -3506,6 +4194,8 @@
         "link": "reload",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -3526,6 +4216,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -3674,6 +4366,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -3712,6 +4406,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -3737,6 +4432,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -3778,6 +4475,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -3803,6 +4501,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -3847,6 +4547,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -3903,6 +4604,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "봤어요",
@@ -3928,6 +4630,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -4061,6 +4765,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -4099,6 +4805,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -4124,6 +4831,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -4147,6 +4856,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -4185,6 +4896,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -4210,6 +4922,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -4251,6 +4965,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -4276,6 +4991,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -4314,6 +5031,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -4370,6 +5088,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "다음 계정의 답",
@@ -4395,6 +5114,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -4510,6 +5231,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -4548,6 +5271,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -4573,6 +5297,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -4614,6 +5340,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -4670,6 +5397,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "하는 중",
@@ -4695,6 +5423,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -4733,6 +5463,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -4789,6 +5520,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "하는 중",
@@ -4831,6 +5563,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -4856,6 +5589,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -4894,6 +5629,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -4950,6 +5686,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "하는 중",
@@ -4992,6 +5729,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -5017,6 +5755,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -5107,6 +5847,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",
@@ -5152,6 +5894,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "이력서",
@@ -5177,6 +5920,8 @@
         "link": "open",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": 0,
         "answerable": "",
         "newestResult": "",
@@ -5215,6 +5960,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "이력서",
@@ -5257,6 +6003,7 @@
             "live": true,
             "card": [],
             "toolAction": null,
+            "tool": null,
             "evidence": null,
             "undo": "",
             "label": "",
@@ -5282,6 +6029,8 @@
         "link": "closed",
         "delayMs": 0,
         "refresh": false,
+        "reconnectingBanner": false,
+        "reconnectStartedAt": -1,
         "elapsed": -1,
         "answerable": "",
         "newestResult": "",

@@ -357,10 +357,17 @@ fn fresh_refreshes_first_when_access_expires_within_a_minute_and_renew_always_do
 }
 
 #[test]
-fn the_exchange_sends_only_json_headers_and_reads_the_grant_inside_data() {
-    let request = exchange_request(BASE, "r1");
+fn the_exchange_sends_json_and_client_version_headers_and_reads_the_grant_inside_data() {
+    let request = exchange_request(BASE, "r1", "1.0.0");
     assert_eq!(request.url, "https://api.test/api/v1/auth/refresh");
-    assert_eq!((header(&request, "Authorization"), header(&request, "X-Client-App")), (None, None));
+    assert_eq!(
+        (
+            header(&request, "Authorization"),
+            header(&request, "X-Client-App"),
+            header(&request, "X-Client-Version"),
+        ),
+        (None, None, Some("1.0.0"))
+    );
     assert_eq!(exchange_reply(grant(2)).unwrap().refresh_token, "r2");
     let failure = exchange_reply(reply(500, json!("x"))).unwrap_err();
     assert_eq!((failure.kind, failure.message.as_str()), (ErrorKind::Server, "refresh failed"));

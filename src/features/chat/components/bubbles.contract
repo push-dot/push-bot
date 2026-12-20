@@ -1,5 +1,5 @@
 use h3, b1, b2, c1, radiusLg, radiusButtonSmIos from "../../../theme/tokens.contract"
-use Line, Block, ChatRow from "./shapes.contract"
+use Line, Block, ChatRow, ToolRow from "./shapes.contract"
 use A2uiSurface from "../../a2ui/index.contract"
 use keepWords from "../../../shared/components/text.contract"
 
@@ -230,6 +230,25 @@ component NoticeBubble
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
         RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+
+component ToolActivityBubble
+  props
+    row: ChatRow
+    tool: ToolRow
+    live: bool
+    xl: bool
+    ink: string
+  view
+    row justify-content="flex-start" testId=`row-${row.id}`
+      column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`tool-${row.id}`
+        if tool.status == "완료"
+          text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
+        else if tool.status == "실패"
+          row align-items="center" gap=6
+            text tool.status class=c1 color=ink opacity=0.6 testId=`tool-status-${row.id}`
+            text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
+        else
+          text tool.line class=c1 font-weight=600 color=ink testId=`tool-line-${row.id}`
 
 component ReadOffBubble
   props

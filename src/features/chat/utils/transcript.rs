@@ -143,6 +143,9 @@ pub fn restore_turns(turns: &[Turn], live: Option<&Live>) -> ChatState {
         run: waiting_run(Some(newest), &s.items[earlier_count..]),
         items: s.items,
         link: Link::Closed,
+        reconnecting_banner: false,
+        reconnect_failures: 0,
+        reconnect_started_at: None,
     }
 }
 

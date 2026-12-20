@@ -1,0 +1,101 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+
+test "Google NEEDS_REAUTH shows the reauth line"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "title-my-connections" == "연결"
+  expect text "connection-google-reauth" == "다시 연결이 필요해요"
+  expect tree missing "connection-google-status"
+  expect text "connection-google-reconnect" == "다시 연결"
+
+test "Google CONNECTED shows 연결됨"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-03T09:00:00+09:00"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-status" == "연결됨"
+  expect tree has "connection-google-synced"
+  expect tree missing "connection-google-reauth"
+
+test "Google DISCONNECTED shows 연결 안 됨"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-status" == "연결 안 됨"
+  expect text "connection-google-connect" == "연결하기"
+
+test "GitHub connected shows the account login"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
+  at "/my/connections"
+  clock data
+  expect text "connection-github-status" == "연결됨 (octocat)"
+
+test "a service the server disabled says it cannot be used now"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-status" == "지금은 쓸 수 없어요"
+  expect text "connection-github-status" == "지금은 쓸 수 없어요"
+
+test "a failed status read shows the retry"
+  at "/my/connections"
+  clock data
+  expect tree has "connections-failed"
+  expect tree has "connections-retry"
+
+test "a successful Google reconnect clears the reauth line"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source meGoogleReconnect with {"ok": true, "error": ""}
+  at "/my/connections"
+  clock data
+  expect tree has "connection-google-reconnect"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-20T09:00:00+09:00"}}
+  tap "connection-google-reconnect"
+  clock data
+  expect tree missing "connection-google-reconnect"
+  expect tree missing "connection-google-reauth"
+  expect text "connection-google-status" == "연결됨"
+
+test "a failed Google reconnect keeps the reauth line and shows the retry toast"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source meGoogleReconnect with {"ok": false, "error": "연결하지 못했어요. 다시 시도해 주세요."}
+  at "/my/connections"
+  clock data
+  tap "connection-google-reconnect"
+  clock data
+  expect text "toast" == "연결하지 못했어요. 다시 시도해 주세요."
+  expect text "connection-google-reauth" == "다시 연결이 필요해요"
+  expect tree has "connection-google-reconnect"
+
+test "GitHub 연결하기 starts the install flow and shows the connected account"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source githubInstall with {"ok": true, "error": "", "configured": true, "needsInstall": false}
+  at "/my/connections"
+  clock data
+  expect text "connection-github-connect" == "연결하기"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": true, "installationId": 7, "accountLogin": "octocat", "connectedAt": "2026-12-01T00:00:00Z", "userAuthorized": true, "userLogin": "mona"}}
+  tap "connection-github-connect"
+  clock data
+  expect text "connection-github-status" == "연결됨 (octocat)"
+  expect tree missing "connection-github-connect"
+
+test "the 연결 row opens the connections screen"
+  at "/my"
+  clock data
+  expect text "my-connections" == "연결"
+  tap "my-connections"
+  clock settle
+  clock data
+  expect text "title-my-connections" == "연결"

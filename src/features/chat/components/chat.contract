@@ -5,7 +5,7 @@ use Toast from "../../../shared/components/toast.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
 use QuickChips from "./quick.contract"
-use UserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow from "./bubbles.contract"
+use UserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow, ToolActivityBubble from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
@@ -121,6 +121,12 @@ component ChatRowView
           ToolActionCard(view=t, press=toolAnswer)
         case none
           column
+    else if r.kind == "tool"
+      match r.tool
+        case some(t)
+          ToolActivityBubble(row=r, tool=t, live=fresh, xl=xl, ink=botInk)
+        case none
+          column
     else if r.kind == "evidence"
       match r.evidence
         case some(e)
@@ -195,6 +201,7 @@ component ChatScreen
   resource credits = chatCredits(botId, view.creditsOut, active) as shape CreditBanner else empty()
   mutation sent as shape ChatView then afterSend
   mutation retried as shape ChatView then afterSend
+  mutation reconnectTicked as shape ChatView
   mutation answeredCard as shape ChatView then afterSend
   mutation answeredEvidence as shape ChatView then afterEvidenceAnswer
   mutation toolChecked as shape LocalAuthentication then afterToolCheck
@@ -235,7 +242,7 @@ component ChatScreen
   derive vaultAdopted = current(vaultOpen) and vaultOpen.ok and not pendingSeen
   task adoptPending when vaultAdopted
     after(1, adoptVault)
-  derive view = newer(newer(newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), answeredEvidence), editedCard), flushed), stopped), cleared), retried)
+  derive view = newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), answeredEvidence), editedCard), flushed), stopped), cleared), retried), reconnectTicked)
   derive refusedIds = view.rows.filter(r => r.kind == "vault" and r.vault.refused and r.vault.status == "pending").map(r => r.vault.requestId)
   task dropRefused when refusedIds.length > 0 key=refusedIds.join(" ")
     after(1, cancelRefused)
@@ -316,6 +323,10 @@ component ChatScreen
     after(1, resume)
   task resend when view.link == "resend" key=view.version
     after(1, resume)
+  task reconnectBannerTimer when view.reconnectStartedAt > 0 key=view.reconnectStartedAt
+    after(3000, reconnectTick)
+  action reconnectTick
+    send reconnectTicked = chatReconnectTick(botId)
   task focusTask when older.focusId != "" key=older.focusId
     after(1, toFocus)
   action resume
@@ -721,6 +732,9 @@ component ChatScreen
             text statusText class=b2 font-weight=600 color=(stopping ? "push.t3" : view.mascot == "help" ? "push.orange" : "push.t2") white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 testId="chat-status-text"
             if view.elapsed >= 0 and not stopping
               StatusTail(base=view.elapsed)
+      if view.reconnectingBanner
+        row role="status" aria-live="polite" margin="0 16px 7px" align-items="center" gap=10 padding="10px 10px 10px 14px" border-radius=18 background-color="push.bg2" testId="reconnect-banner"
+          text "다시 연결하는 중이에요" class=c1 font-size="0.875rem" line-height="1.25rem" color="push.t1" flex=1 min-width=0
       if limitOut and credits.text != ""
         CreditBannerView(banner=credits, go=open(path("plan")))
       else if limitOut

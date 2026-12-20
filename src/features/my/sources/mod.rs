@@ -1,14 +1,17 @@
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
+mod google;
 mod overlay;
 
+pub use google::GoogleReconnect;
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_invites, get_memories,
-    get_phone, get_profile, get_settings, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify,
-    profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure,
+    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_google_integration,
+    get_invites, get_memories, get_phone, get_profile, get_settings, google_integration, has_avatar, on, patch_memory, patch_profile, patch_settings,
+    post_invite, post_phone_send, post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all,
+    skills, tenure,
 };
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
@@ -21,9 +24,10 @@ use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
 use crate::features::my::{
-    ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, parse_tenure, reply_for, skills_fit, skills_from_text,
-    tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT,
-    REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
+    ago_text, career_period, careers_from_drafts, count_text, current_role, google_connection_state, google_synced_text, invites_left_text, parse_tenure,
+    reduce, reply_for, skills_fit, skills_from_text, tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, GoogleLinkState,
+    MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, REPLY_CODE_WRONG, REPLY_DELETE_FAILED,
+    REPLY_LATER, TONES,
 };
 use crate::features::my::{
     business_lines, failed_text, marketing_result, paid_lines, phone_text, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING,
@@ -35,8 +39,9 @@ use crate::shared::api::contract::read::{list, opt_text, text as json_text};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 use crate::shared::utils::text::initial_of;
+use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 23] = [
+pub const SOURCES: [&str; 25] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -60,7 +65,11 @@ pub const SOURCES: [&str; 23] = [
     "meDeleteAccount",
     "mePhone",
     "meDesk",
+    "meGoogleIntegration",
+    "meGoogleReconnect",
 ];
+
+pub const GOOGLE_STATUS_FAILED: &str = "Google 연결 상태를 불러오지 못했어요.";
 
 const NOTIFY_ROWS: [(&str, &str, &str); 5] = [
     ("notifyDeadline", "마감 임박 공고", "북마크한 공고 마감 3일 전"),
@@ -76,6 +85,14 @@ fn text(args: &[Value], at: usize) -> String {
 
 fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
+}
+
+fn memory_source(m: &Json) -> String {
+    match m.get("sourceConversationId") {
+        Some(Json::String(_)) => "대화에서 저장했어요".to_string(),
+        Some(Json::Null) => "지운 대화에서 저장했어요".to_string(),
+        _ => String::new(),
+    }
 }
 
 pub(super) fn ok() -> Value {
@@ -123,6 +140,30 @@ fn write(fetch: Fetch, failure: Option<&'static str>) -> Steps {
             },
         })
     })
+}
+
+fn memory_conflict(failure: &ApiFailure) -> Option<ServerMemory> {
+    if failure.status != 409 {
+        return None;
+    }
+    let current = failure.details.as_ref()?.get("current")?.as_object()?;
+    Some(ServerMemory {
+        text: current.get("text")?.as_str()?.to_string(),
+        updated_at: current.get("updatedAt")?.as_str()?.to_string(),
+    })
+}
+
+fn memory_edit_reply(state: &MemoryEditState) -> Value {
+    let ok = !state.saving && state.editing.is_empty() && state.error.is_empty();
+    shapes::MemoryEditReply {
+        ok,
+        error: state.error.clone(),
+        updated_at: if ok { state.original_updated_at.clone() } else { String::new() },
+        conflict: state.conflict.is_some(),
+        server_text: state.conflict.as_ref().map(|c| c.text.clone()).unwrap_or_default(),
+        server_updated_at: state.conflict.as_ref().map(|c| c.updated_at.clone()).unwrap_or_default(),
+    }
+    .to_value()
 }
 
 fn flow(f: impl Flow + 'static) -> Option<Result<Start, DataError>> {
@@ -624,6 +665,37 @@ impl Flow for DeleteAccount {
     }
 }
 
+fn google_integration_value(got: Fetched, now: f64, zone: Zone) -> Value {
+    let value = match got {
+        Ok(Some(body)) => {
+            let wire = google_integration(&body);
+            let state = google_connection_state(&wire);
+            shapes::GoogleConnection {
+                enabled: wire.enabled,
+                state: state.as_str().into(),
+                status: state.text().into(),
+                synced: google_synced_text(wire.last_synced_at.as_deref(), now, zone),
+                error: String::new(),
+            }
+        }
+        Ok(None) => shapes::GoogleConnection {
+            enabled: false,
+            state: GoogleLinkState::Disconnected.as_str().into(),
+            status: GoogleLinkState::Disconnected.text().into(),
+            synced: String::new(),
+            error: String::new(),
+        },
+        Err(_) => shapes::GoogleConnection {
+            enabled: false,
+            state: GoogleLinkState::Disconnected.as_str().into(),
+            status: GoogleLinkState::Disconnected.text().into(),
+            synced: String::new(),
+            error: GOOGLE_STATUS_FAILED.into(),
+        },
+    };
+    value.to_value()
+}
+
 pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     match source {
         "meHome" => flow(
@@ -643,15 +715,51 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                         id: json_text(m, "id"),
                         text: json_text(m, "text"),
                         ago: ago_text(&json_text(m, "updatedAt"), now, zone),
+                        updated_at: json_text(m, "updatedAt"),
+                        source: memory_source(m),
                     })
                 }),
             }
             .to_value())
         })),
-        "meEditMemory" => flow(write(
-            patch_memory(&text(args, 0), &text(args, 1)),
-            Some(Box::leak(failed_text(FAILED_MEMORY_UPDATE).into_boxed_str())),
-        )),
+        "meEditMemory" => {
+            let id = text(args, 0);
+            let draft = text(args, 1);
+            let expected = text(args, 2);
+            flow(Steps::new(vec![patch_memory(&id, &draft, &expected)], move |_, _, _, got| {
+                let state = MemoryEditState {
+                    editing: id.clone(),
+                    draft: draft.clone(),
+                    original_updated_at: expected.clone(),
+                    saving: true,
+                    ..Default::default()
+                };
+                let state = match &got[0] {
+                    Ok(Some(memory)) => reduce(
+                        &state,
+                        &MemoryEditEvent::Saved {
+                            updated_at: json_text(memory, "updatedAt"),
+                        },
+                    ),
+                    Ok(None) => reduce(
+                        &state,
+                        &MemoryEditEvent::SaveFailed {
+                            error: failed_text(FAILED_MEMORY_UPDATE),
+                        },
+                    ),
+                    Err(failure) => match memory_conflict(failure) {
+                        Some(server) => reduce(&state, &MemoryEditEvent::Conflicted(server)),
+                        None => reduce(
+                            &state,
+                            &MemoryEditEvent::SaveFailed {
+                                error: failed_text(FAILED_MEMORY_UPDATE),
+                            },
+                        ),
+                    },
+                };
+                Ok(memory_edit_reply(&state))
+            }))
+        }
         "meRemoveMemory" => flow(write(
             delete_memory(&text(args, 0)),
             Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())),
@@ -771,6 +879,11 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             }
             .to_value(),
         ),
+        "meGoogleIntegration" => flow(Steps::new(vec![get_google_integration()], |app, store, now, mut got| {
+            let zone = app.time_zone(store);
+            Ok(google_integration_value(got.remove(0), now, zone))
+        })),
+        "meGoogleReconnect" => flow(GoogleReconnect::new()),
         _ => None,
     }
 }
@@ -967,5 +1080,43 @@ mod profile_list_tests {
         assert!(paths.iter().any(|path| path.contains("/documents/doc-resume")));
         assert!(paths.iter().any(|path| path.contains("/applications/app-carrot")));
         assert!(!paths.iter().any(|path| path.contains("/applications/app-toss")));
+    }
+}
+
+#[cfg(test)]
+mod memory_edit_tests {
+    use super::*;
+
+    #[test]
+    fn a_memory_source_says_whether_its_conversation_is_gone() {
+        assert_eq!(memory_source(&json!({ "sourceConversationId": "c1" })), "대화에서 저장했어요");
+        assert_eq!(memory_source(&json!({ "sourceConversationId": null })), "지운 대화에서 저장했어요");
+        assert_eq!(memory_source(&json!({})), "");
+    }
+
+    #[test]
+    fn a_409_carries_the_current_server_row() {
+        let details = json!({ "current": { "text": "서버에서 고친 글", "updatedAt": "v9" } });
+        let failure = ApiFailure {
+            kind: ErrorKind::Conflict,
+            status: 409,
+            code: "CONFLICT".into(),
+            message: "x".into(),
+            details: details.as_object().cloned(),
+        };
+        assert_eq!(
+            memory_conflict(&failure),
+            Some(ServerMemory {
+                text: "서버에서 고친 글".into(),
+                updated_at: "v9".into()
+            })
+        );
+        assert_eq!(
+            memory_conflict(&ApiFailure {
+                status: 500,
+                ..failure.clone()
+            }),
+            None
+        );
     }
 }
