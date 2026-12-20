@@ -1,6 +1,7 @@
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup from "./parts.contract"
-use GitHubStatus from "../../github/index.contract"
+use GitHubStatus, GitHubReply from "../../github/index.contract"
+use Reply from "./shapes.contract"
 
 shape GoogleConnection
   enabled: bool
@@ -14,10 +15,36 @@ component MyConnectionsScreen
     back: action
   resource google = meGoogleIntegration() as shape GoogleConnection else empty()
   resource github = githubIntegration() as shape GitHubStatus else empty()
+  mutation googleLinked as shape Reply then afterGoogleLinked
+  mutation githubLinked as shape GitHubReply then afterGithubLinked
   state toast = ""
   action reload
     refresh google
     refresh github
+  action connectGoogle
+    if not pending(googleLinked)
+      send googleLinked = meGoogleReconnect()
+  action afterGoogleLinked
+    match googleLinked
+      case some(r)
+        if r.ok
+          refresh google
+        else
+          toast = r.error
+      case none
+        toast = toast
+  action connectGithub
+    if not pending(githubLinked)
+      send githubLinked = githubInstall()
+  action afterGithubLinked
+    match githubLinked
+      case some(r)
+        if r.ok
+          refresh github
+        else if r.error != ""
+          toast = r.error
+      case none
+        toast = toast
   action hideToast
     toast = ""
   view
@@ -41,6 +68,12 @@ component MyConnectionsScreen
                 text "지금은 쓸 수 없어요" color="push.t2" class=b2 text-align="right" testId="connection-google-status"
               else if google.state == "reauth"
                 text "다시 연결이 필요해요" color="push.t2" class=b2 text-align="right" testId="connection-google-reauth"
+                button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16
+                  text "다시 연결" class=c1 font-weight=700 color="push.t1"
+              else if google.state == "disconnected"
+                text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+                button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-connect" padding="8px 12px" background-color="push.fill" border-radius=16
+                  text "연결하기" class=c1 font-weight=700 color="push.t1"
               else
                 text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
             if google.synced != ""
@@ -55,3 +88,5 @@ component MyConnectionsScreen
                 text (github.accountLogin != "" ? `연결됨 (${github.accountLogin})` : "연결됨") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
               else
                 text "연결 안 됨" color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+                button press=connectGithub disabled=pending(githubLinked) testId="connection-github-connect" padding="8px 12px" background-color="push.fill" border-radius=16
+                  text "연결하기" class=c1 font-weight=700 color="push.t1"

@@ -1,8 +1,10 @@
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
+mod google;
 mod overlay;
 
+pub use google::GoogleReconnect;
 pub use overlay::overlay;
 
 use super::api::{
@@ -39,7 +41,7 @@ use crate::shared::api::session::session_of;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 24] = [
+pub const SOURCES: [&str; 25] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -64,6 +66,7 @@ pub const SOURCES: [&str; 24] = [
     "mePhone",
     "meDesk",
     "meGoogleIntegration",
+    "meGoogleReconnect",
 ];
 
 pub const GOOGLE_STATUS_FAILED: &str = "Google 연결 상태를 불러오지 못했어요.";
@@ -880,6 +883,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             let zone = app.time_zone(store);
             Ok(google_integration_value(got.remove(0), now, zone))
         })),
+        "meGoogleReconnect" => flow(GoogleReconnect::new()),
         _ => None,
     }
 }

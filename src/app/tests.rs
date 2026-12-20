@@ -27,6 +27,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "auth.session https://github.com",
             "auth.callback push://auth/callback",
             "auth.callback push://integrations/github/callback",
+            "auth.callback push://integrations/google/callback",
             "auth.apple app.push.bot",
             "device.notifications purpose.notifications",
             "device.push",
