@@ -13,3 +13,8 @@ EXACT_IDENTITY=$(security find-identity -v -p codesigning "$CI_KEYCHAIN" | awk '
 test "$(printf '%s\n' "$EXACT_IDENTITY" | wc -l | tr -d ' ')" = 1
 test -n "$EXACT_IDENTITY"
 export EXACT_IDENTITY
+if ! test -n "${EXACT_PROFILE:-}" || ! test -f "$EXACT_PROFILE"; then
+  echo 'EXACT_PROFILE 비밀 파일이 없어요' >&2
+  exit 1
+fi
+export EXACT_PROFILE

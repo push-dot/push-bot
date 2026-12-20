@@ -1,9 +1,13 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
 answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩44,000", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩14,000", "familyShareable": false, "apple": null, "android": null}]
+test "the start screen uses a fixed column instead of a scroll container"
+  expect tree has "welcome-fixed"
+  expect tree missing "welcome-scroll"
+
 test "the start screen asks for a phone number, which must be complete before a code is sent"
-  expect text "title-signed-out" == "AI 에이전트와 함께하는 커리어,\nPush에서 시작하기"
-  expect text "signed-out-benefit" == "지원 현황과 서류를 한곳에서 관리하고\nBot에게 맡겨요."
+  expect text "title-signed-out" == "쌓아온 커리어,\nAI 에이전트 Bot이 대신 Push해요"
+  expect tree missing "signed-out-benefit"
   tap "start-phone"
   expect text "title-phone" == "휴대폰 번호를 입력해 주세요"
   expect disabled "send-code"
@@ -14,15 +18,43 @@ test "the start screen asks for a phone number, which must be complete before a 
   type "phone-input" "0151234567"
   expect disabled "send-code"
 
-test "a window under 700 high lifts the start logo to 48 and shrinks it to 104, as fo-mobile's compact sign-in"
+test "the phone screen keeps the send-code CTA in a keyboard toolbar"
+  tap "start-phone"
+  expect tree has "phone-keyboard-toolbar"
+  expect tree has "send-code"
+  expect layout "send-code" left == layout "phone-keyboard-toolbar" left + 16 within 0.5
+  expect layout "send-code" right == layout "phone-keyboard-toolbar" right - 16 within 0.5
+  expect layout "send-code" top == layout "phone-keyboard-toolbar" top + 14 within 0.5
+  expect disabled "send-code"
+  type "phone-input" "01012345678"
+  expect enabled "send-code"
+
+test "a window under 700 high shrinks the start logo to 104 and centers the hero above the actions"
   size 375x667
   expect layout "mascot-logo" height == 104 within 0.5
-  expect layout "signed-out-hero" y == 48 within 0.5
+  expect layout "signed-out-hero" y == 63.5 within 0.5
+  expect layout "title-signed-out" height == 56 within 0.5
 
-test "a regular window keeps the start logo 148 high, 132 from the top"
+test "the narrowest phone keeps the new title on two lines above the actions"
+  size 320x568
+  expect layout "title-signed-out" height == 48 within 0.5
+  expect layout "signed-out-hero" height == 182 within 0.5
+  expect layout "signed-out-hero" y == 18 within 0.5
+  expect layout "start-phone" bottom == 480 within 0.5
+
+test "a tall 375 wide phone steps the title down to two lines"
+  size 375x812
+  expect layout "title-signed-out" height == 56 within 0.5
+
+test "a 390 wide phone keeps the new title on two lines"
+  size 390x844
+  expect layout "title-signed-out" height == 66 within 0.5
+
+test "a regular window keeps the start logo 148 high and centers the hero above the actions"
   size 393x852
   expect layout "mascot-logo" height == 148 within 0.5
-  expect layout "signed-out-hero" y == 132 within 0.5
+  expect layout "signed-out-hero" y == 129 within 0.5
+  expect layout "title-signed-out" height == 66 within 0.5
 
 test "the start mascot blinks its eyes as the clock moves"
   expect tree has "mascot-eye-open"
@@ -443,15 +475,20 @@ test "a resend held back counts down, and a later refusal says why instead of th
 
 test "the start screen offers Google, Apple and GitHub above the phone link, as fo-mobile's sign-in does" on web, ios
   size 393x852
+  expect tree has "start-google"
+  expect tree has "start-apple"
+  expect tree has "start-github"
+  expect tree has "start-phone"
   expect text "start-google" == "Google로 시작하기"
   expect text "start-apple" == "Apple로 계속하기"
   expect text "start-github" == "GitHub로 시작하기"
   expect text "start-phone" == "휴대폰 번호로 시작하기"
   expect layout "start-google" height == 56 within 0.5
   expect layout "start-apple" height == 56 within 0.5
-  expect layout "start-apple" y == 648 within 0.5
-  expect layout "start-github" y == 716 within 0.5
+  expect layout "start-apple" y == 584 within 0.5
+  expect layout "start-github" y == 652 within 0.5
   expect layout "start-phone" height == 44 within 0.5
+  expect layout "start-phone" bottom == 764 within 0.5
 
 test "each provider button asks its own sign-in, and a dismissed one leaves the start screen as it was"
   answer source signInWith with {"ok": false, "message": ""}
@@ -461,7 +498,7 @@ test "each provider button asks its own sign-in, and a dismissed one leaves the 
   tap "start-github"
   clock data
   expect sent signInWith.0 == "github"
-  expect text "title-signed-out" == "AI 에이전트와 함께하는 커리어,\nPush에서 시작하기"
+  expect text "title-signed-out" == "쌓아온 커리어,\nAI 에이전트 Bot이 대신 Push해요"
   expect enabled "start-google"
 
 test "the Apple button asks Apple's sign-in where the host offers it" on web, ios
@@ -480,7 +517,7 @@ test "a failed sign-in says which provider failed in an alert that closes back t
   clock data
   expect text "login-failed-body" == "잠시 후 다시 시도해 주세요."
   tap "login-failed-close"
-  expect text "title-signed-out" == "AI 에이전트와 함께하는 커리어,\nPush에서 시작하기"
+  expect text "title-signed-out" == "쌓아온 커리어,\nAI 에이전트 Bot이 대신 Push해요"
 
 test "a signed-in social account with no verified phone is asked for one and links it to the account"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}

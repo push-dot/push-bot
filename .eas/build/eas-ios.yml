@@ -15,6 +15,14 @@ build:
           export EXACT_BUILD_NUMBER="${ eas.job.version.buildNumber }"
           . .ci/sign-ios.sh
           bun exact.mjs ios --device --archive out.ipa --json > artifact.json
+          CHECK=$(mktemp -d)
+          trap 'rm -rf "$CHECK"' EXIT
+          unzip -q out.ipa -d "$CHECK"
+          APP=$(echo "$CHECK"/Payload/*.app)
+          if ! codesign -d --entitlements :- "$APP" 2>/dev/null | grep -q 'com.apple.developer.applesignin'; then
+            echo 'IPA 에 Sign in with Apple 권한이 없어요' >&2
+            exit 1
+          fi
     - eas/upload_artifact:
         inputs:
           type: application-archive
