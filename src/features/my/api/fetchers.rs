@@ -13,6 +13,10 @@ pub fn get_settings() -> Fetch {
     Fetch::new(Method::Get, "me/settings")
 }
 
+pub fn get_google_integration() -> Fetch {
+    Fetch::new(Method::Get, "integrations/google")
+}
+
 pub fn patch_settings(body: Json) -> Fetch {
     Fetch::new(Method::Patch, "me/settings").body(body)
 }

@@ -1,0 +1,57 @@
+use b1, b2, c1 from "../../../theme/tokens.contract"
+use MyPage, MyGroup from "./parts.contract"
+use GitHubStatus from "../../github/index.contract"
+
+shape GoogleConnection
+  enabled: bool
+  state: string
+  status: string
+  synced: string
+  error: string
+
+component MyConnectionsScreen
+  props
+    back: action
+  resource google = meGoogleIntegration() as shape GoogleConnection else empty()
+  resource github = githubIntegration() as shape GitHubStatus else empty()
+  state toast = ""
+  action reload
+    refresh google
+    refresh github
+  action hideToast
+    toast = ""
+  view
+    MyPage(toast=toast, dismiss=hideToast)
+      if failed(google) or failed(github) or google.error != "" or github.error != ""
+        column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
+          text "불러오지 못했어요" color="push.t2" class=b1 testId="connections-failed"
+          button press=reload testId="connections-retry"
+            text "다시 시도"
+      else if not current(google) or not current(github)
+        column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="connections-loading"
+          progress aria-label="연결 상태를 불러오는 중이에요"
+      else
+        MyGroup()
+          column display="flex" flex-direction="column"
+            row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+              column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+                text "Google" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+                text "Gmail·캘린더" color="push.t3" class=c1
+              if not google.enabled
+                text "지금은 쓸 수 없어요" color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+              else if google.state == "reauth"
+                text "다시 연결이 필요해요" color="push.t2" class=b2 text-align="right" testId="connection-google-reauth"
+              else
+                text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+            if google.synced != ""
+              text google.synced color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-google-synced"
+          column height=1 background-color="push.line"
+          column display="flex" flex-direction="column"
+            row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+              text "GitHub" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+              if not github.enabled
+                text "지금은 쓸 수 없어요" color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+              else if github.connected
+                text (github.accountLogin != "" ? `연결됨 (${github.accountLogin})` : "연결됨") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+              else
+                text "연결 안 됨" color="push.t2" class=b2 text-align="right" testId="connection-github-status"

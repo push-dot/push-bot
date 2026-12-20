@@ -1,9 +1,9 @@
-use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
+use MyHome, MyMemoriesScreen, MyProfileHub, MyProfileScreen, MyProfileEdit, MyInviteSheet, MyAccountScreen, MyConnectionsScreen, MyNotificationsScreen, MyThemeScreen, MyDeleteScreen, MyLegalScreen, MyUsage, MyPlan from "../../features/my/index.contract"
 use ApplicationsHome from "../../features/applications/index.contract"
 use TermsDocument from "../../features/terms/index.contract"
 use MyVaultScreen from "../../features/vault/index.contract"
 
-fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms"].includes(route)
+fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "connections", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms"].includes(route)
 fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
 fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
 fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent"].includes(section)
@@ -36,6 +36,8 @@ component MyScreens
         MyMemoriesScreen(scope=scope, back=back)
       else if route == "account"
         MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country)
+      else if route == "connections"
+        MyConnectionsScreen(back=back)
       else if route == "notifications"
         MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState, productOn=productUpdates, setProduct=setProductUpdates)
       else if route == "theme"

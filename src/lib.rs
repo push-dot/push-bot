@@ -69,6 +69,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "meDeleteAccount",
     "mePhone",
     "meDesk",
+    "meGoogleIntegration",
     "meBilling",
     "mePlans",
     "meFakeBuy",

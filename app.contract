@@ -99,6 +99,7 @@ routes nav
     theme "/my/theme"
     inviteLink "/my/invite/link"
     vault "/my/vault"
+    connections "/my/connections"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
   invite "/invite/:code"
@@ -350,6 +351,8 @@ component PushBot
                     TitleHeader(title="테마", testId="title-my-theme")
                   else if e.name == "vault"
                     TitleHeader(title="로그인 정보", testId="title-my-vault")
+                  else if e.name == "connections"
+                    TitleHeader(title="연결", testId="title-my-connections")
                   else if e.name == "deleteAccount"
                     TitleHeader(title="회원 탈퇴", testId="title-my-delete")
                   else if e.name == "terms" and e.params.section == "paidService"

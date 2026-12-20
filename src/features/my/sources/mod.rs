@@ -6,9 +6,10 @@ mod overlay;
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_invites, get_memories,
-    get_phone, get_profile, get_settings, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_phone_send, post_phone_verify,
-    profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure,
+    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_google_integration,
+    get_invites, get_memories, get_phone, get_profile, get_settings, google_integration, has_avatar, on, patch_memory, patch_profile, patch_settings,
+    post_invite, post_phone_send, post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all,
+    skills, tenure,
 };
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
@@ -21,9 +22,10 @@ use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
 use crate::features::my::{
-    ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, parse_tenure, reduce, reply_for, skills_fit, skills_from_text,
-    tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, ACCESS_MODES,
-    DEFAULT_ACCESS_MODE, INVITE_LIMIT, REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
+    ago_text, career_period, careers_from_drafts, count_text, current_role, google_connection_state, google_synced_text, invites_left_text, parse_tenure,
+    reduce, reply_for, skills_fit, skills_from_text, tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, GoogleLinkState,
+    MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, REPLY_CODE_WRONG, REPLY_DELETE_FAILED,
+    REPLY_LATER, TONES,
 };
 use crate::features::my::{
     business_lines, failed_text, marketing_result, paid_lines, phone_text, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING,
@@ -35,8 +37,9 @@ use crate::shared::api::contract::read::{list, opt_text, text as json_text};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 use crate::shared::utils::text::initial_of;
+use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 23] = [
+pub const SOURCES: [&str; 24] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -60,7 +63,10 @@ pub const SOURCES: [&str; 23] = [
     "meDeleteAccount",
     "mePhone",
     "meDesk",
+    "meGoogleIntegration",
 ];
+
+pub const GOOGLE_STATUS_FAILED: &str = "Google 연결 상태를 불러오지 못했어요.";
 
 const NOTIFY_ROWS: [(&str, &str, &str); 5] = [
     ("notifyDeadline", "마감 임박 공고", "북마크한 공고 마감 3일 전"),
@@ -656,6 +662,37 @@ impl Flow for DeleteAccount {
     }
 }
 
+fn google_integration_value(got: Fetched, now: f64, zone: Zone) -> Value {
+    let value = match got {
+        Ok(Some(body)) => {
+            let wire = google_integration(&body);
+            let state = google_connection_state(&wire);
+            shapes::GoogleConnection {
+                enabled: wire.enabled,
+                state: state.as_str().into(),
+                status: state.text().into(),
+                synced: google_synced_text(wire.last_synced_at.as_deref(), now, zone),
+                error: String::new(),
+            }
+        }
+        Ok(None) => shapes::GoogleConnection {
+            enabled: false,
+            state: GoogleLinkState::Disconnected.as_str().into(),
+            status: GoogleLinkState::Disconnected.text().into(),
+            synced: String::new(),
+            error: String::new(),
+        },
+        Err(_) => shapes::GoogleConnection {
+            enabled: false,
+            state: GoogleLinkState::Disconnected.as_str().into(),
+            status: GoogleLinkState::Disconnected.text().into(),
+            synced: String::new(),
+            error: GOOGLE_STATUS_FAILED.into(),
+        },
+    };
+    value.to_value()
+}
+
 pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     match source {
         "meHome" => flow(
@@ -839,6 +876,10 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             }
             .to_value(),
         ),
+        "meGoogleIntegration" => flow(Steps::new(vec![get_google_integration()], |app, store, now, mut got| {
+            let zone = app.time_zone(store);
+            Ok(google_integration_value(got.remove(0), now, zone))
+        })),
         _ => None,
     }
 }

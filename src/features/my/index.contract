@@ -1,4 +1,5 @@
 use MyAccountScreen from "./components/account.contract"
+use MyConnectionsScreen from "./components/connections.contract"
 use MyBilling, MyCheckout, MyPlan, MyUsage, PurchaseRecovery from "./components/billing.contract"
 use MyDeleteScreen from "./components/delete.contract"
 use MyHome from "./components/home.contract"
