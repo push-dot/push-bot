@@ -437,7 +437,7 @@ fn evidence_turn(now: f64) -> Value {
     let mut event = evidence_choice(
         "mock-evidence-1",
         "mock-career-1",
-        "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts",
+        "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: example.com/ada/app PR: https://example.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts",
     );
     event["seq"] = json!(1);
     event["at"] = json!(&at);
@@ -455,11 +455,11 @@ fn evidence_turn(now: f64) -> Value {
 fn reply_of(bot: &str) -> (&'static str, &'static str) {
     match bot {
         "toss" => (
-            "토스 공고와 이력서를 비교해 봤어요. ",
+            "새벽항해 공고와 이력서를 비교해 봤어요. ",
             "결제·정산 경험이 잘 맞아요. 자기소개서에 트래픽 개선 경험을 한 줄 더 넣을까요?",
         ),
         "carrot" => (
-            "당근에서 새 공고 2건을 찾았어요. ",
+            "모아모빌리티에서 새 공고 2건을 찾았어요. ",
             "백엔드 엔지니어 공고가 지금 경력과 가장 잘 맞아요. 적합도를 볼까요?",
         ),
         "musinsa" => (
@@ -467,8 +467,16 @@ fn reply_of(bot: &str) -> (&'static str, &'static str) {
             "성과를 숫자로 바꾼 문장 세 개를 봐 주세요. 마음에 드는 문장을 골라 주시면 이어서 고칠게요.",
         ),
         "kakao" => (
-            "카카오 면접 예상 질문을 정리했어요. ",
+            "한결소프트 면접 예상 질문을 정리했어요. ",
             "기술 질문 다섯 개와 경험 질문 세 개예요. 하나씩 답변을 연습해 볼까요?",
+        ),
+        "green" => (
+            "푸른들푸드에서 새 공고 1건을 찾았어요. ",
+            "품질 관리 직무가 지금 경력과 잘 맞아요. 공고 내용을 정리해 볼까요?",
+        ),
+        "daon" => (
+            "다온페이 결제 백엔드 공고를 정리했어요. ",
+            "결제·정산 경험이 강점으로 보여요. 자격 요건부터 볼까요?",
         ),
         _ => ("확인했어요. ", "자료함과 프로필을 함께 보고 다음에 할 일을 정리해 드릴게요."),
     }
@@ -540,7 +548,7 @@ fn body(method: &str, path: &str, query: &[(String, String)], now: f64) -> Value
         ("GET", "me/settings") | ("PATCH", "me/settings") => settings(),
         ("GET", "me/memories") => memories(now),
         ("GET", "me/notice") => json!({ "data": null }),
-        ("GET", "me/contact") => json!({ "data": { "phone": "01012345678" } }),
+        ("GET", "me/contact") => json!({ "data": { "phone": "" } }),
         ("GET", "me/offers") => offers(now),
         ("GET", "me/bookmarks") | ("GET", "me/posting-views") | ("GET", "postings") => json!({ "data": postings(now) }),
         ("GET", "me/follows") => json!({ "data": persons() }),
@@ -953,26 +961,26 @@ fn profile() -> Value {
     json!({
         "data": {
             "userId": "mock-user",
-            "displayName": "영준",
-            "headline": "5년차 백엔드 개발자",
-            "intro": "결제와 정산 시스템을 만들어 왔어요. 지금은 검색 API를 다듬고 있어요.",
-            "tenureYears": 5,
+            "displayName": "김서연",
+            "headline": "백엔드 개발자를 준비하고 있어요",
+            "intro": "결제와 정산 시스템을 만드는 백엔드 개발자를 준비하고 있어요. 작은 개선을 오래 쌓는 습관을 들이고 있어요.",
+            "tenureYears": 0,
             "avatarUrl": null,
             "skills": ["Kotlin", "Spring Boot", "PostgreSQL", "Kafka", "AWS"],
             "careers": [
                 {
-                    "company": "토스",
-                    "role": "서버 개발자",
-                    "startedOn": "2021-03-02",
-                    "endedOn": null,
-                    "description": "결제 정산 배치를 하루 두 번에서 실시간으로 바꿨어요."
+                    "company": "새벽항해",
+                    "role": "백엔드 인턴",
+                    "startedOn": "2025-06-02",
+                    "endedOn": "2025-12-26",
+                    "description": "결제 정산 배치의 실패 알림을 정리해 재처리 시간을 줄였어요."
                 },
                 {
-                    "company": "당근",
-                    "role": "백엔드 엔지니어",
-                    "startedOn": "2019-01-07",
-                    "endedOn": "2021-02-26",
-                    "description": "중고거래 검색 API 응답 시간을 절반으로 줄였어요."
+                    "company": "한결소프트",
+                    "role": "서버 개발 인턴",
+                    "startedOn": "2024-07-01",
+                    "endedOn": "2024-08-30",
+                    "description": "사내 검색 API 응답 시간을 재는 스크립트를 만들었어요."
                 }
             ]
         }
@@ -987,11 +995,11 @@ fn career_evidence_item(id: &str, status: &str, now: f64) -> Value {
         "kind": "PROJECT",
         "title": if pending { "Push Bot 프로젝트" } else { "검색 API 개선" },
         "sourceText": if pending {
-            "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: ada/app PR: https://github.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts"
+            "Code 세션에서 로그인 흐름을 고쳤어요. 저장소: example.com/ada/app PR: https://example.com/ada/app/pull/7 바뀐 파일 2개: src/a.ts, src/b.ts"
         } else {
             "검색 API 응답 시간을 절반으로 줄였어요."
         },
-        "sourceUrl": if pending { json!("https://github.com/ada/app/pull/7") } else { json!("https://github.com/ada/app") },
+        "sourceUrl": if pending { json!("https://example.com/ada/app/pull/7") } else { json!("https://example.com/ada/app") },
         "skills": ["Rust"],
         "verificationStatus": status,
         "provenance": {
@@ -1000,7 +1008,7 @@ fn career_evidence_item(id: &str, status: &str, now: f64) -> Value {
             "contentHash": "",
             "sourceLocation": null,
             "codeSessionId": "mock-session",
-            "prUrl": if pending { json!("https://github.com/ada/app/pull/7") } else { Value::Null }
+            "prUrl": if pending { json!("https://example.com/ada/app/pull/7") } else { Value::Null }
         },
         "supersedesId": null,
         "archived": false,
@@ -1063,9 +1071,9 @@ fn billing(now: f64) -> Value {
             "topupMicroCredits": 9000000,
             "paymentsEnabled": true,
             "usageByBot": [
-                { "id": "toss", "name": "토스", "usedMicroCredits": 96000 },
-                { "id": "carrot", "name": "당근", "usedMicroCredits": 60000 },
-                { "id": "musinsa", "name": "무신사", "usedMicroCredits": 48000 },
+                { "id": "toss", "name": "새벽항해", "usedMicroCredits": 96000 },
+                { "id": "carrot", "name": "모아모빌리티", "usedMicroCredits": 60000 },
+                { "id": "musinsa", "name": "온결헬스", "usedMicroCredits": 48000 },
                 { "id": "push", "name": "Push Bot", "usedMicroCredits": 30000 }
             ]
         }
@@ -1083,7 +1091,7 @@ struct MockBot {
     fit: Option<f64>,
 }
 
-static BOTS: [MockBot; 14] = [
+static BOTS: [MockBot; 16] = [
     MockBot {
         id: "push",
         name: "Push Bot",
@@ -1096,43 +1104,63 @@ static BOTS: [MockBot; 14] = [
     },
     MockBot {
         id: "toss",
-        name: "토스",
+        name: "새벽항해",
         color: Some("violet"),
-        preview: "서류 마감이 내일이에요",
+        preview: "백엔드 엔지니어 공고, 서류 마감이 내일이에요",
         unread: true,
-        minutes_ago: 3.0,
-        posting: Some(("posting-toss", "서버 개발자")),
+        minutes_ago: 0.0,
+        posting: Some(("posting-toss", "백엔드 엔지니어")),
         fit: Some(82.0),
     },
     MockBot {
         id: "carrot",
-        name: "당근",
+        name: "모아모빌리티",
         color: Some("coral"),
-        preview: "새 공고 2건을 찾았어요",
+        preview: "백엔드 엔지니어 서류 합격 소식이에요",
         unread: true,
-        minutes_ago: 42.0,
+        minutes_ago: 12.0,
         posting: Some(("posting-carrot", "백엔드 엔지니어")),
         fit: Some(74.0),
     },
     MockBot {
         id: "musinsa",
-        name: "무신사",
+        name: "온결헬스",
         color: Some("gray"),
-        preview: "자기소개서 초안을 다듬었어요",
+        preview: "자기소개서에서 고친 문장 세 개를 보냈어요",
         unread: false,
         minutes_ago: 3.0 * 60.0,
-        posting: Some(("posting-musinsa", "플랫폼 개발자")),
+        posting: Some(("posting-musinsa", "플랫폼 엔지니어")),
         fit: Some(68.0),
     },
     MockBot {
         id: "kakao",
-        name: "카카오",
+        name: "한결소프트",
         color: Some("amber"),
-        preview: "면접 예상 질문을 정리했어요",
+        preview: "서버 개발자 면접 예상 질문을 정리했어요",
         unread: false,
         minutes_ago: 30.0 * 60.0,
         posting: Some(("posting-kakao", "서버 개발자")),
         fit: Some(61.0),
+    },
+    MockBot {
+        id: "green",
+        name: "푸른들푸드",
+        color: Some("green"),
+        preview: "품질 관리 직무 공고를 새로 찾았어요",
+        unread: false,
+        minutes_ago: 50.0 * 60.0,
+        posting: Some(("posting-green", "식품 품질 관리")),
+        fit: Some(77.0),
+    },
+    MockBot {
+        id: "daon",
+        name: "다온페이",
+        color: Some("blue"),
+        preview: "결제 백엔드 공고의 자격 요건을 정리했어요",
+        unread: false,
+        minutes_ago: 5.0 * 24.0 * 60.0,
+        posting: Some(("posting-daon", "결제 백엔드 엔지니어")),
+        fit: Some(88.0),
     },
     MockBot {
         id: "mock-file",
@@ -1258,14 +1286,21 @@ fn bot_json(bot: &MockBot, now: f64) -> Value {
         "fit": bot.fit.map(|score| json!({ "score": score })),
         "materialCount": 5,
         "allowedSites": [
-            { "id": "site-toss", "host": "toss.im", "allowedAt": iso_string(now - 6.0 * DAY), "kind": "posting" }
+            { "id": "site-example", "host": "example.com", "allowedAt": iso_string(now - 6.0 * DAY), "kind": "posting" }
         ]
     })
 }
 
+const PROMO_BOT_IDS: [&str; 7] = ["push", "toss", "carrot", "musinsa", "kakao", "green", "daon"];
+
+fn promo_bots() -> Vec<&'static MockBot> {
+    BOTS.iter().filter(|bot| PROMO_BOT_IDS.contains(&bot.id)).collect()
+}
+
 fn bots(now: f64) -> Value {
+    let visible: Vec<&MockBot> = if enabled() { promo_bots() } else { BOTS.iter().collect() };
     json!({
-        "data": BOTS.iter().map(|bot| bot_json(bot, now)).collect::<Vec<_>>(),
+        "data": visible.iter().map(|bot| bot_json(bot, now)).collect::<Vec<_>>(),
         "limit": { "plan": "PRO", "max": 10, "used": 4, "table": { "FREE": 3, "PRO": 10, "ULTRA": 50 } }
     })
 }
@@ -1512,14 +1547,14 @@ fn transcript(bot: &str, now: f64) -> Value {
             turn(
                 "turn-push-1",
                 "이번 주에 지원할 공고 정리해 줘",
-                "## 이번 주 지원\n- **토스** 서버 개발자 · 목요일 마감\n- **당근** 백엔드 엔지니어 · 다음 주 월요일 마감\n\n토스 공고부터 서류를 맞춰 볼까요?",
+                "## 이번 주 지원\n- **새벽항해** 백엔드 엔지니어 · 목요일 마감\n- **모아모빌리티** 백엔드 엔지니어 · 다음 주 월요일 마감\n\n새벽항해 공고부터 서류를 맞춰 볼까요?",
                 now - 26.0 * HOUR,
             ),
         ],
         "toss" => vec![turn(
             "turn-toss-1",
-            "내 이력서랑 공고 비교해 줘",
-            "토스 서버 개발자 공고와 이력서를 비교했어요.\n\n- **맞는 부분** 결제·정산 경험\n- **보완할 부분** 대용량 트래픽 경험\n\n자기소개서에 트래픽 개선 경험을 한 줄 더 넣을까요?",
+            "이 공고 정리해 줘\nhttps://example.com/jobs/saebyeok-backend\n\n새벽항해 백엔드 엔지니어 공고야. 내 이력서랑 맞는 포인트도 같이 봐 줘",
+            "새벽항해 백엔드 엔지니어 공고를 정리했어요.\n\n## 자격 요건\n- 백엔드 개발 경력 3년 이상\n- Kotlin 또는 Java로 API를 만들어 본 경험\n- 관계형 데이터베이스를 다뤄 본 경험\n- 협업할 때 진행 상황을 먼저 공유하는 습관\n\n## 우대 사항\n- 결제·정산처럼 정확성이 중요한 서비스를 운영해 본 경험\n- 대용량 트래픽을 처리해 본 경험\n- 테스트 코드를 꾸준히 작성해 온 경험\n\n## 준비할 것\n- 이력서에서 결제·정산 경험을 첫 문단으로 옮기기\n- 트래픽 개선 전후 수치를 한 줄로 정리하기\n- 지원 동기에 새벽항해의 항해 비유를 억지로 넣지 않기",
             now - 3.0 * HOUR,
         )],
         "carrot" => vec![
@@ -1532,22 +1567,34 @@ fn transcript(bot: &str, now: f64) -> Value {
             turn(
                 "turn-carrot-1",
                 "새 공고 찾아 줘",
-                "당근에서 백엔드 공고 두 건을 찾았어요. 지금 경력과 가장 잘 맞는 건 **백엔드 엔지니어** 공고예요.",
+                "모아모빌리티에서 백엔드 공고 두 건을 찾았어요. 지금 경력과 가장 잘 맞는 건 **백엔드 엔지니어** 공고예요.",
                 now - 5.0 * HOUR,
             ),
         ],
         "musinsa" => vec![turn(
             "turn-musinsa-1",
-            "자기소개서 초안 써 줘",
-            "무신사 플랫폼 개발자 공고에 맞춰 초안을 썼어요.\n\n> 결제 정산 배치를 실시간으로 바꾸며 하루 200만 건의 정산을 안정적으로 처리했습니다.\n\n숫자를 더 넣을까요?",
+            "이 문단 좀 고쳐 줘\n\n저는 대학 때부터 개발에 관심이 많았고 여러 프로젝트를 통해 다양한 경험을 쌓았습니다. 특히 팀 프로젝트에서 맡은 바 책임을 다해 좋은 결과를 낼 수 있었습니다. 입사 후에도 성실히 노력하는 인재가 되겠습니다.",
+            "이렇게 바꾸면 어때요?\n\n> 교내 중고 거래 앱을 만들며 첫 배포를 경험했어요. 결제 오류를 줄이려고 밤새 로그를 뒤졌고, 그 과정에서 문제를 끝까지 붙드는 습관이 생겼어요. 한결소프트에서도 고객 문의가 들어오면 재현부터 하고 원인을 찾아 공유하겠습니다.\n\n## 고친 이유\n- **추상적인 표현을 구체적 경험으로 바꿨어요.** \"다양한 경험\"보다 프로젝트 하나가 더 기억에 남아요.\n- **회사에서 할 일을 마지막 문장에 넣었어요.** 입사 후 포부가 직무와 이어져요.\n- **해요체로 통일했어요.** 자기소개서 전체 톤과 맞추기 쉬워요.",
             now - 3.0 * HOUR,
         )],
         "kakao" => vec![],
+        "green" => vec![turn(
+            "turn-green-1",
+            "푸른들푸드 품질 관리 공고에서 뭘 준비하면 좋을까?",
+            "푸른들푸드 품질 관리 공고를 보면 준비할 것이 보여요.\n\n- **자격 요건** 식품위생법을 이해하고 품질 검사 성적서를 다뤄 본 경험\n- **우대 사항** 생산 라인 개선이나 불량률 감소를 숫자로 보여 준 경험\n- **준비할 것** 학교 프로젝트에서 기준을 세우고 검사한 사례 한 가지\n\n경험을 한 문단으로 정리해 볼까요?",
+            now - 50.0 * HOUR,
+        )],
+        "daon" => vec![turn(
+            "turn-daon-1",
+            "다온페이 결제 백엔드 공고 자격 요건 알려 줘",
+            "다온페이 결제 백엔드 엔지니어 공고의 자격 요건이에요.\n\n- 결제나 정산 도메인에서 일해 본 경험\n- Kotlin과 Spring Boot로 API를 만든 경험\n- 장애가 나도 데이터가 어긋나지 않게 설계한 경험\n\n우대 사항은 대규모 결제 트래픽과 메시지 큐 운영 경험이에요.",
+            now - 5.0 * DAY,
+        )],
         "mock-file" => vec![long_file_turn(now - 5.0 * MINUTE)],
         "mock-brown" => vec![turn(
             "turn-mock-brown-1",
             "채용 공고 링크랑 파일명 확인해 줘",
-            "브라운 채용 공고는 [토스 채용](https://toss.im/career)에서 볼 수 있어요.\n\n전체 공고는 https://toss.im/career/jobs 에 있어요. 참고 파일은 `qa-1.txt`예요.",
+            "브라운 채용 공고는 [새벽항해 채용](https://example.com/careers)에서 볼 수 있어요.\n\n전체 공고는 https://example.com/careers/jobs 에 있어요. 참고 파일은 `qa-1.txt`예요.",
             now - 10.0 * MINUTE,
         )],
         "mock-open-code" => vec![open_code_turn(now - 2.0 * MINUTE)],
@@ -1624,26 +1671,26 @@ fn offers(now: f64) -> Value {
             {
                 "id": "offer-toss",
                 "status": "SENT",
-                "message": "안녕하세요! 토스에서 결제 정산 시스템을 함께 만들 서버 개발자를 찾고 있어요. 편하실 때 이야기 나눌 수 있을까요?",
+                "message": "안녕하세요! 새벽항해에서 결제 정산 시스템을 함께 만들 백엔드 엔지니어를 찾고 있어요. 편하실 때 이야기 나눌 수 있을까요?",
                 "createdAt": iso_string(now - 2.0 * HOUR),
                 "sender": { "displayName": "김민수" },
-                "posting": { "id": "posting-toss", "company": "토스", "title": "서버 개발자" }
+                "posting": { "id": "posting-toss", "company": "새벽항해", "title": "백엔드 엔지니어" }
             },
             {
                 "id": "offer-carrot",
                 "status": "READ",
-                "message": "당근 백엔드 팀에서 커피챗 제안드려요. 중고거래 검색 경험을 듣고 싶어요.",
+                "message": "모아모빌리티 백엔드 팀에서 커피챗 제안드려요. 검색 API 경험을 듣고 싶어요.",
                 "createdAt": iso_string(now - 9.0 * HOUR),
                 "sender": { "displayName": "박지영" },
-                "posting": { "id": "posting-carrot", "company": "당근", "title": "백엔드 엔지니어" }
+                "posting": { "id": "posting-carrot", "company": "모아모빌리티", "title": "백엔드 엔지니어" }
             },
             {
                 "id": "offer-musinsa",
                 "status": "SENT",
-                "message": "무신사 플랫폼 팀에서 함께 일하고 싶어 연락드렸어요. 짧게 통화 가능하실까요?",
+                "message": "온결헬스 플랫폼 팀에서 함께 일하고 싶어 연락드렸어요. 짧게 통화 가능하실까요?",
                 "createdAt": iso_string(now - 2.0 * DAY),
                 "sender": { "displayName": "이도현" },
-                "posting": { "id": "posting-musinsa", "company": "무신사", "title": "플랫폼 개발자" }
+                "posting": { "id": "posting-musinsa", "company": "온결헬스", "title": "플랫폼 엔지니어" }
             }
         ]
     })
@@ -1651,9 +1698,9 @@ fn offers(now: f64) -> Value {
 
 fn postings(now: f64) -> Vec<Value> {
     [
-        ("posting-toss", "토스", "서버 개발자", "서울", 3.0, 8.0, 5.0),
-        ("posting-carrot", "당근", "백엔드 엔지니어", "서울", 2.0, 6.0, 12.0),
-        ("posting-musinsa", "무신사", "플랫폼 개발자", "서울", 4.0, 9.0, 20.0),
+        ("posting-toss", "새벽항해", "백엔드 엔지니어", "서울", 3.0, 8.0, 5.0),
+        ("posting-carrot", "모아모빌리티", "백엔드 엔지니어", "서울", 2.0, 6.0, 12.0),
+        ("posting-musinsa", "온결헬스", "플랫폼 엔지니어", "서울", 4.0, 9.0, 20.0),
     ]
     .into_iter()
     .map(|(id, company, title, location, career_min, career_max, days)| {
@@ -1672,25 +1719,34 @@ fn postings(now: f64) -> Vec<Value> {
 
 fn persons() -> Vec<Value> {
     vec![
-        json!({ "userId": "person-1", "displayName": "김민수", "headline": "토스 서버 개발자" }),
-        json!({ "userId": "person-2", "displayName": "박지영", "headline": "당근 백엔드 엔지니어" }),
+        json!({ "userId": "person-1", "displayName": "김민수", "headline": "새벽항해 백엔드 엔지니어" }),
+        json!({ "userId": "person-2", "displayName": "박지영", "headline": "모아모빌리티 백엔드 엔지니어" }),
     ]
 }
 
 fn links(now: f64) -> Vec<Value> {
-    vec![json!({
-        "id": "link-github",
-        "title": "youngjun-dev",
-        "url": "https://github.com/youngjun-dev",
-        "kind": "github",
-        "addedAt": iso_string(now - 12.0 * DAY)
-    })]
+    vec![
+        json!({
+            "id": "link-portfolio",
+            "title": "포트폴리오",
+            "url": "https://example.com/portfolio",
+            "kind": "portfolio",
+            "addedAt": iso_string(now - 12.0 * DAY)
+        }),
+        json!({
+            "id": "link-blog",
+            "title": "기술 블로그",
+            "url": "https://example.com/blog",
+            "kind": "blog",
+            "addedAt": iso_string(now - 12.0 * DAY)
+        }),
+    ]
 }
 
 fn sources(now: f64) -> Value {
     json!({
         "id": "source-resume",
-        "fileName": "이력서_영준.pdf",
+        "fileName": "김서연_이력서_2026.pdf",
         "size": 182_400,
         "createdAt": iso_string(now - 4.0 * DAY),
         "origin": "UPLOAD"
@@ -1707,14 +1763,16 @@ fn document_application(id: &str) -> Value {
 
 fn document_head(id: &str, now: f64) -> Value {
     let title = match id {
-        "doc-resume" | "doc-resume-toss" | "doc-resume-daangn" => "이력서 v3",
-        "doc-intro" => "경력 소개",
+        "doc-resume" => "김서연_이력서_2026.pdf",
+        "doc-resume-toss" => "김서연_이력서_새벽항해.pdf",
+        "doc-resume-daangn" => "김서연_이력서_모아모빌리티.pdf",
+        "doc-intro" => "김서연_자기소개서_2026.pdf",
         "doc-hub" => "허브 프로필",
         _ => "자료",
     };
     let (base, posting) = match id {
-        "doc-resume-toss" => (Some("doc-resume"), Some("토스 · 백엔드 엔지니어")),
-        "doc-resume-daangn" => (Some("doc-resume"), Some("당근 · 백엔드 엔지니어")),
+        "doc-resume-toss" => (Some("doc-resume"), Some("새벽항해 · 백엔드 엔지니어")),
+        "doc-resume-daangn" => (Some("doc-resume"), Some("모아모빌리티 · 백엔드 엔지니어")),
         _ => (None, None),
     };
     let mut head = json!({
@@ -1765,7 +1823,7 @@ fn material(kind: &str, id: &str, title: &str, now: f64) -> Value {
             "kind": "posting",
             "id": id,
             "title": title,
-            "company": "토스",
+            "company": "새벽항해",
             "deadline": iso_string(now + 5.0 * DAY),
             "closed": false,
             "careerMin": 3.0,
@@ -1774,17 +1832,24 @@ fn material(kind: &str, id: &str, title: &str, now: f64) -> Value {
             "location": "서울",
             "bookmarkedAt": iso_string(now - 2.0 * DAY)
         }),
-        "link" => json!({
-            "kind": "link",
-            "id": id,
-            "title": title,
-            "url": "https://github.com/youngjun-dev",
-            "host": "github.com",
-            "linkKind": "github",
-            "addedAt": iso_string(now - 12.0 * DAY),
-            "lastCheckedAt": iso_string(now - 1.0 * DAY),
-            "lastCheckOk": true
-        }),
+        "link" => {
+            let (url, host, link_kind) = match id {
+                "link-portfolio" => ("https://example.com/portfolio", "example.com", "portfolio"),
+                "link-blog" => ("https://example.com/blog", "example.com", "blog"),
+                _ => ("https://example.com", "example.com", "other"),
+            };
+            json!({
+                "kind": "link",
+                "id": id,
+                "title": title,
+                "url": url,
+                "host": host,
+                "linkKind": link_kind,
+                "addedAt": iso_string(now - 12.0 * DAY),
+                "lastCheckedAt": iso_string(now - 1.0 * DAY),
+                "lastCheckOk": true
+            })
+        }
         "file" => json!({
             "kind": "file",
             "id": id,
@@ -1802,17 +1867,21 @@ fn material(kind: &str, id: &str, title: &str, now: f64) -> Value {
 
 fn material_of(kind: &str, id: &str, now: f64) -> Value {
     let title = match id {
-        "doc-resume" | "doc-resume-toss" | "doc-resume-daangn" => "이력서 v3",
-        "doc-intro" => "경력 소개",
-        "file-portfolio" => "포트폴리오.pdf",
-        "posting-toss" => "서버 개발자",
-        "link-github" => "youngjun-dev",
+        "doc-resume" => "김서연_이력서_2026.pdf",
+        "doc-resume-toss" => "김서연_이력서_새벽항해.pdf",
+        "doc-resume-daangn" => "김서연_이력서_모아모빌리티.pdf",
+        "doc-intro" => "김서연_자기소개서_2026.pdf",
+        "file-portfolio" => "김서연_포트폴리오_2026.pdf",
+        "file-coverletter" => "김서연_자기소개서_한결소프트.pdf",
+        "posting-toss" => "백엔드 엔지니어",
+        "link-portfolio" => "포트폴리오",
+        "link-blog" => "기술 블로그",
         _ => "자료",
     };
     if kind == "document" {
         let (base, posting) = match id {
-            "doc-resume-toss" => (Some("doc-resume"), Some("토스 · 백엔드 엔지니어")),
-            "doc-resume-daangn" => (Some("doc-resume"), Some("당근 · 백엔드 엔지니어")),
+            "doc-resume-toss" => (Some("doc-resume"), Some("새벽항해 · 백엔드 엔지니어")),
+            "doc-resume-daangn" => (Some("doc-resume"), Some("모아모빌리티 · 백엔드 엔지니어")),
             _ => (None, None),
         };
         return document(id, title, base, posting, now);
@@ -1827,15 +1896,34 @@ fn materials(now: f64, query: &[(String, String)]) -> Value {
         (
             "doc",
             vec![
-                material("document", "doc-resume", "이력서 v3", now),
-                document("doc-resume-toss", "이력서 v3", Some("doc-resume"), Some("토스 · 백엔드 엔지니어"), now),
-                document("doc-resume-daangn", "이력서 v3", Some("doc-resume"), Some("당근 · 백엔드 엔지니어"), now),
-                material("document", "doc-intro", "경력 소개", now),
-                material("file", "file-portfolio", "포트폴리오.pdf", now),
+                material("document", "doc-resume", "김서연_이력서_2026.pdf", now),
+                document(
+                    "doc-resume-toss",
+                    "김서연_이력서_새벽항해.pdf",
+                    Some("doc-resume"),
+                    Some("새벽항해 · 백엔드 엔지니어"),
+                    now,
+                ),
+                document(
+                    "doc-resume-daangn",
+                    "김서연_이력서_모아모빌리티.pdf",
+                    Some("doc-resume"),
+                    Some("모아모빌리티 · 백엔드 엔지니어"),
+                    now,
+                ),
+                material("document", "doc-intro", "김서연_자기소개서_2026.pdf", now),
+                material("file", "file-portfolio", "김서연_포트폴리오_2026.pdf", now),
+                material("file", "file-coverletter", "김서연_자기소개서_한결소프트.pdf", now),
             ],
         ),
-        ("bookmark", vec![material("posting", "posting-toss", "서버 개발자", now)]),
-        ("link", vec![material("link", "link-github", "youngjun-dev", now)]),
+        ("bookmark", vec![material("posting", "posting-toss", "백엔드 엔지니어", now)]),
+        (
+            "link",
+            vec![
+                material("link", "link-portfolio", "포트폴리오", now),
+                material("link", "link-blog", "기술 블로그", now),
+            ],
+        ),
     ];
     let mut counts = serde_json::Map::new();
     let mut kept = Vec::new();
@@ -1851,44 +1939,83 @@ fn materials(now: f64, query: &[(String, String)]) -> Value {
     json!({ "data": { "counts": counts, "sections": kept } })
 }
 
-fn applications(now: f64) -> Value {
+fn applications(_now: f64) -> Value {
     json!({
         "data": [
             {
                 "id": "app-toss",
                 "jobId": "job-toss",
                 "postingId": "posting-toss",
-                "sourceUrl": "https://toss.im/careers/server",
-                "company": "토스",
-                "title": "서버 개발자",
+                "sourceUrl": "https://example.com/jobs/saebyeok-backend",
+                "company": "새벽항해",
+                "title": "백엔드 엔지니어",
                 "stage": "INTERVIEW",
-                "appliedAt": iso_string(now - 6.0 * DAY),
-                "createdAt": iso_string(now - 8.0 * DAY)
+                "deadline": "2026-12-24",
+                "appliedAt": "2026-12-24T09:00:00Z",
+                "createdAt": "2026-12-20T09:00:00Z"
             },
             {
                 "id": "app-carrot",
                 "jobId": "job-carrot",
                 "postingId": "posting-carrot",
-                "sourceUrl": "https://about.daangn.com/jobs/backend",
-                "company": "당근",
+                "sourceUrl": "https://example.com/jobs/moa-backend",
+                "company": "모아모빌리티",
                 "title": "백엔드 엔지니어",
                 "stage": "SCREENING",
-                "appliedAt": iso_string(now - 3.0 * DAY),
-                "createdAt": iso_string(now - 4.0 * DAY)
+                "deadline": "2026-12-28",
+                "appliedAt": "2026-12-26T09:00:00Z",
+                "createdAt": "2026-12-21T09:00:00Z"
             },
             {
                 "id": "app-musinsa",
                 "jobId": "job-musinsa",
                 "postingId": "posting-musinsa",
-                "sourceUrl": "https://musinsa.careers/platform",
-                "company": "무신사",
-                "title": "플랫폼 개발자",
-                "stage": "READY",
-                "appliedAt": null,
-                "createdAt": iso_string(now - 1.0 * DAY)
+                "sourceUrl": "https://example.com/jobs/ongyeol-platform",
+                "company": "온결헬스",
+                "title": "플랫폼 엔지니어",
+                "stage": "SCREENING",
+                "deadline": "2027-01-05",
+                "appliedAt": "2026-12-28T09:00:00Z",
+                "createdAt": "2026-12-22T09:00:00Z"
+            },
+            {
+                "id": "app-kakao",
+                "jobId": "job-kakao",
+                "postingId": "posting-kakao",
+                "sourceUrl": "https://example.com/jobs/hangyeol-server",
+                "company": "한결소프트",
+                "title": "서버 개발자",
+                "stage": "INTERVIEW",
+                "deadline": "2027-01-08",
+                "appliedAt": "2027-01-02T09:00:00Z",
+                "createdAt": "2026-12-23T09:00:00Z"
+            },
+            {
+                "id": "app-daon",
+                "jobId": "job-daon",
+                "postingId": "posting-daon",
+                "sourceUrl": "https://example.com/jobs/daon-payment",
+                "company": "다온페이",
+                "title": "결제 백엔드 엔지니어",
+                "stage": "OFFER",
+                "deadline": "2027-01-15",
+                "appliedAt": "2027-01-05T09:00:00Z",
+                "createdAt": "2026-12-24T09:00:00Z"
+            },
+            {
+                "id": "app-green",
+                "jobId": "job-green",
+                "postingId": "posting-green",
+                "sourceUrl": "https://example.com/jobs/green-quality",
+                "company": "푸른들푸드",
+                "title": "식품 품질 관리",
+                "stage": "APPLIED",
+                "deadline": "2027-01-15",
+                "appliedAt": "2027-01-10T09:00:00Z",
+                "createdAt": "2026-12-26T09:00:00Z"
             }
         ],
-        "page": { "hasMore": false, "nextCursor": null, "total": 3 }
+        "page": { "hasMore": false, "nextCursor": null, "total": 6 }
     })
 }
 
@@ -1933,12 +2060,12 @@ mod tests {
         let copies: Vec<&Value> = items.iter().filter(|i| i["baseDocumentId"] == "doc-resume").collect();
         assert_eq!(copies.len(), 2);
         assert_eq!(copies[0]["id"], "doc-resume-toss");
-        assert_eq!(copies[0]["postingTitle"], "토스 · 백엔드 엔지니어");
+        assert_eq!(copies[0]["postingTitle"], "새벽항해 · 백엔드 엔지니어");
         assert_eq!(copies[1]["id"], "doc-resume-daangn");
-        assert_eq!(copies[1]["postingTitle"], "당근 · 백엔드 엔지니어");
+        assert_eq!(copies[1]["postingTitle"], "모아모빌리티 · 백엔드 엔지니어");
         let head = data("GET", "documents/doc-resume-toss");
         assert_eq!(head["data"]["baseDocumentId"], "doc-resume");
-        assert_eq!(head["data"]["postingTitle"], "토스 · 백엔드 엔지니어");
+        assert_eq!(head["data"]["postingTitle"], "새벽항해 · 백엔드 엔지니어");
     }
 
     #[test]
@@ -2024,8 +2151,8 @@ mod tests {
         assert_eq!(turns[0]["user"]["text"], "채용 공고 링크랑 파일명 확인해 줘");
         let answer = turns[0]["assistant"]["text"].as_str().expect("answer");
         assert_eq!(answer.split("\n\n").count(), 2);
-        assert!(answer.contains("[토스 채용](https://toss.im/career)"));
-        assert!(answer.contains("https://toss.im/career/jobs"));
+        assert!(answer.contains("[새벽항해 채용](https://example.com/careers)"));
+        assert!(answer.contains("https://example.com/careers/jobs"));
         assert!(answer.contains("`qa-1.txt`"));
     }
 
@@ -2359,8 +2486,8 @@ fn pending_vault_requests() -> Vec<Value> {
         secure_input(
             "mock-login",
             "login",
-            "사람인 로그인",
-            vault_site("saramin.co.kr", "사람인"),
+            "새벽항해 채용 로그인",
+            vault_site("example.com", "새벽항해 채용"),
             "persistent",
             false,
             "pending",
@@ -2369,7 +2496,7 @@ fn pending_vault_requests() -> Vec<Value> {
             "mock-otp",
             "otp",
             "인증 코드",
-            vault_site("wanted.co.kr", "원티드"),
+            vault_site("example.com", "모아모빌리티 채용"),
             "ephemeral",
             false,
             "pending",
@@ -2378,7 +2505,7 @@ fn pending_vault_requests() -> Vec<Value> {
         vault_request(
             "request_secret_use",
             "mock-use",
-            json!({ "secretRef": "mock-secret-1", "site": vault_site("saramin.co.kr", "사람인"), "label": "사람인 로그인", "status": "pending" }),
+            json!({ "secretRef": "mock-secret-1", "site": vault_site("example.com", "새벽항해 채용"), "label": "새벽항해 채용 로그인", "status": "pending" }),
         ),
     ]
 }
@@ -2408,7 +2535,7 @@ fn vault_frames(at: &str) -> Vec<Message> {
         vault_request(
             "request_secret_use",
             "mock-approved",
-            json!({ "secretRef": "mock-secret-2", "site": vault_site("saramin.co.kr", "사람인"), "label": "사람인 로그인", "status": "approved" }),
+            json!({ "secretRef": "mock-secret-2", "site": vault_site("example.com", "새벽항해 채용"), "label": "새벽항해 채용 로그인", "status": "approved" }),
         ),
         json!({ "type": "secret_in_chat", "messageId": "mock-message" }),
     ];
@@ -2437,15 +2564,15 @@ fn vault_response(method: &str, path: &str, now: f64) -> Option<Response> {
         ("GET", "secrets") => plain(
             200,
             json!({ "data": { "items": [
-                { "secretRef": "mock-secret-1", "kind": "login", "label": "사람인 로그인", "site": vault_site("saramin.co.kr", "사람인"), "mode": "persistent", "createdAt": iso_string(now - 3.0 * DAY), "lastUsedAt": iso_string(now - 2.0 * HOUR) },
+                { "secretRef": "mock-secret-1", "kind": "login", "label": "새벽항해 채용 로그인", "site": vault_site("example.com", "새벽항해 채용"), "mode": "persistent", "createdAt": iso_string(now - 3.0 * DAY), "lastUsedAt": iso_string(now - 2.0 * HOUR) },
                 { "secretRef": "mock-secret-2", "kind": "secret", "label": "여권번호", "site": null, "mode": "persistent", "createdAt": iso_string(now - 9.0 * DAY), "lastUsedAt": null }
             ] } }),
         ),
         ("GET", "sites") => plain(
             200,
             json!({ "data": { "googleConnected": true, "googleEmail": "push.user@gmail.com", "items": [
-                { "domain": "saramin.co.kr", "name": "사람인", "method": "password", "connectedAt": iso_string(now - 3.0 * DAY), "lastLoginAt": iso_string(now - 2.0 * HOUR) },
-                { "domain": "wanted.co.kr", "name": "원티드", "method": "google", "connectedAt": iso_string(now - 5.0 * DAY), "lastLoginAt": null }
+                { "domain": "example.com", "name": "새벽항해 채용", "method": "password", "connectedAt": iso_string(now - 3.0 * DAY), "lastLoginAt": iso_string(now - 2.0 * HOUR) },
+                { "domain": "example.com", "name": "모아모빌리티 채용", "method": "google", "connectedAt": iso_string(now - 5.0 * DAY), "lastLoginAt": null }
             ] } }),
         ),
         ("POST", "secrets") => plain(201, json!({ "data": { "secretRef": "mock-secret-new", "status": "saved" } })),
