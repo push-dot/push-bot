@@ -537,6 +537,9 @@ pub struct ChatState {
     pub items: Vec<ChatItem>,
     pub run: Run,
     pub link: Link,
+    pub reconnecting_banner: bool,
+    pub reconnect_failures: usize,
+    pub reconnect_started_at: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -569,6 +572,9 @@ pub enum ChatAction {
         masked: bool,
     },
     Closed(CloseReason),
+    Tick {
+        at: f64,
+    },
     Stopped {
         resumable: bool,
     },

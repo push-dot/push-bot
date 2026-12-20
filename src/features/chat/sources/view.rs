@@ -190,6 +190,8 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
         link: t.link.into(),
         delay_ms: t.delay_ms,
         refresh: t.refresh,
+        reconnecting_banner: t.reconnecting_banner,
+        reconnect_started_at: t.reconnect_started_at,
         answerable: t.answerable.clone(),
         newest_result: t.newest_result.clone(),
         version: extra.version,

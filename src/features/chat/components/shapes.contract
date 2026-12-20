@@ -98,6 +98,8 @@ shape ChatView
   link: string
   delayMs: number
   refresh: bool
+  reconnectingBanner: bool
+  reconnectStartedAt: number
   answerable: string
   newestResult: string
   version: number
