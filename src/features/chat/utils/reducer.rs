@@ -154,11 +154,44 @@ fn non_empty(value: &Option<String>) -> Option<String> {
     value.clone().filter(|v| !v.is_empty())
 }
 
+fn tool_status(t: &ToolFrame) -> String {
+    t.status.as_deref().filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(|| {
+        match t.state {
+            ToolState::Run => "running",
+            ToolState::Wait => "waiting",
+            ToolState::Ok => "done",
+            ToolState::Err => "failed",
+        }
+        .into()
+    })
+}
+
 fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
-    let open = last_index(
-        &s.items,
-        |x| matches!(x, ChatItem::Tool(item) if item.name == t.name && matches!(item.state, ToolState::Run | ToolState::Wait)),
-    );
+    let turn = format!("tool-{}:", ev.turn.as_deref().unwrap_or("undefined"));
+    let in_turn = |item: &ToolItem| item.id.starts_with(&turn);
+    let started = t.started_at.as_deref().filter(|at| !at.is_empty());
+    let keyed = started.and_then(|at| {
+        last_index(
+            &s.items,
+            |x| matches!(x, ChatItem::Tool(item) if in_turn(item) && item.name == t.name && item.started_at.as_deref() == Some(at)),
+        )
+    });
+    let open = keyed.or_else(|| {
+        last_index(
+            &s.items,
+            |x| matches!(x, ChatItem::Tool(item) if in_turn(item) && item.name == t.name && matches!(item.state, ToolState::Run | ToolState::Wait)),
+        )
+    });
+    let previous = open.and_then(|i| match &s.items[i] {
+        ChatItem::Tool(item) => Some(item),
+        _ => None,
+    });
+    let terminal = matches!(t.state, ToolState::Ok | ToolState::Err);
+    let started_at = if terminal {
+        t.started_at.clone().or_else(|| previous.and_then(|p| p.started_at.clone()))
+    } else {
+        previous.and_then(|p| p.started_at.clone()).or_else(|| t.started_at.clone())
+    };
     let error = if t.state == ToolState::Err { result_text(t, "error") } else { None };
     let item = ChatItem::Tool(ToolItem {
         id: open.map_or_else(|| format!("tool-{}", stamp_id(ev)), |i| s.items[i].id().to_string()),
@@ -170,6 +203,11 @@ fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
         extra: t.extra.clone().filter(|e| !e.is_empty()),
         warning: non_empty(&t.warning),
         error: non_empty(&error),
+        label: non_empty(&t.label).or_else(|| previous.and_then(|p| p.label.clone())),
+        status: tool_status(t),
+        summary: t.summary.clone(),
+        started_at,
+        ended_at: t.ended_at.clone(),
     });
     let mut items = s.items.clone();
     match open {

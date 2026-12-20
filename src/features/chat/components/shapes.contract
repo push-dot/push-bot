@@ -68,6 +68,12 @@ shape EvidenceDraftView
   answer: string
   answerable: bool
 
+shape ToolRow
+  label: string
+  status: string
+  elapsed: string
+  summary: string
+
 shape ChatRow
   id: string
   messageId: string
@@ -82,6 +88,7 @@ shape ChatRow
   live: bool
   card: A2uiView[]
   toolAction: option<ToolActionView>
+  tool: option<ToolRow>
   evidence: option<EvidenceDraftView>
   undo: string
   label: string

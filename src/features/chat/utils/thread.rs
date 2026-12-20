@@ -9,7 +9,7 @@ use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, Vie
 use crate::features::chat::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use crate::features::chat::types::{
     Attachment, Awaiting, ChatItem, ChatState, EvidenceAnswer, EvidenceDraftCard, Link, Run, RunNotice, ToolActionCard, ToolActionRowView, ToolActionView,
-    ToolAnswer, ToolState, VaultCard,
+    ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
 };
 use crate::features::files::storage_quota_text;
 use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
@@ -75,6 +75,7 @@ pub enum RowKind {
     CodeSession,
     Vault,
     Queued,
+    Tool,
 }
 
 pub fn code_session_status_label(status: &str) -> &'static str {
@@ -90,6 +91,23 @@ pub fn code_session_status_label(status: &str) -> &'static str {
         "idle" => "대기",
         _ => "",
     }
+}
+
+pub fn tool_status_label(status: &str) -> &'static str {
+    match status {
+        "running" => "진행 중",
+        "waiting" => "대기",
+        "done" => "완료",
+        "failed" => "실패",
+        _ => "",
+    }
+}
+
+fn tool_elapsed(tool: &ToolItem) -> String {
+    if !matches!(tool.status.as_str(), "done" | "failed") {
+        return String::new();
+    }
+    tool.elapsed_seconds().map(|seconds| format!("{:.1}초", seconds.max(0.0))).unwrap_or_default()
 }
 
 fn repo_label(owner: &str, name: &str, reference: &str) -> String {
@@ -182,6 +200,7 @@ pub struct ChatRow {
     pub live: bool,
     pub card: Vec<Arc<SurfaceView>>,
     pub tool_action: Option<ToolActionView>,
+    pub tool: Option<ToolRowView>,
     pub evidence: Option<EvidenceDraftView>,
     pub undo: String,
     pub label: String,
@@ -207,6 +226,7 @@ impl ChatRow {
             live: false,
             card: vec![],
             tool_action: None,
+            tool: None,
             evidence: None,
             undo: String::new(),
             label: String::new(),
@@ -500,7 +520,18 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             }
         }
         ChatItem::Notice { id, notice } => text_row(id, RowKind::Notice, &notice_text(notice)),
-        ChatItem::Tool(_) => return None,
+        ChatItem::Tool(tool) => {
+            let label = tool.label.clone().filter(|l| !l.is_empty())?;
+            ChatRow {
+                tool: Some(ToolRowView {
+                    label,
+                    status: tool_status_label(&tool.status).into(),
+                    elapsed: tool_elapsed(tool),
+                    summary: tool.summary.clone(),
+                }),
+                ..ChatRow::new(&tool.id, RowKind::Tool)
+            }
+        }
         ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
         ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, READ_OFF_TEXT),
         ChatItem::Error { id, error } => text_row(id, RowKind::Notice, &error_text(&error.code, error.details.as_ref())),

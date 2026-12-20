@@ -406,6 +406,40 @@ fn a_run_that_ends_on_a_card_says_what_it_waits_for_with_a_tail_that_counts_from
 }
 
 #[test]
+fn a_tool_activity_row_shows_the_server_label_status_elapsed_and_summary() {
+    let started = "2026-11-25T21:00:01Z";
+    let ended = "2026-11-25T21:00:04.200Z";
+    let sent = reduce(&empty_chat(), &send("u1", "공고 읽어 줘", 0.0));
+    let s = reduce(
+        &reduce(
+            &sent,
+            &frame(
+                json!({ "type": "tool", "name": "read_posting", "state": "run", "summary": "공고 읽는 중", "label": "공고 읽기", "status": "running", "startedAt": started }),
+                1.0,
+                "j1",
+            ),
+        ),
+        &frame(
+            json!({ "type": "tool", "name": "read_posting", "state": "ok", "summary": "공고 읽음", "label": "공고 읽기", "status": "done", "startedAt": started, "endedAt": ended }),
+            2.0,
+            "j1",
+        ),
+    );
+    let rows = view(&s).rows;
+    let row = rows.iter().find(|r| r.kind == RowKind::Tool).expect("tool row");
+    let tool = row.tool.as_ref().expect("tool view");
+    assert_eq!(
+        (tool.label.as_str(), tool.status.as_str(), tool.elapsed.as_str(), tool.summary.as_str()),
+        ("공고 읽기", "완료", "3.2초", "공고 읽음")
+    );
+    let old = reduce(
+        &reduce(&empty_chat(), &send("u1", "읽어 줘", 0.0)),
+        &frame(json!({ "type": "tool", "name": "read", "state": "ok", "summary": "읽음" }), 1.0, "j1"),
+    );
+    assert!(view(&old).rows.iter().all(|r| r.kind != RowKind::Tool));
+}
+
+#[test]
 fn a_turn_failure_counts_only_after_the_last_message() {
     let error = ChatItem::Error {
         id: "e".into(),
@@ -431,6 +465,11 @@ fn a_turn_failure_counts_only_after_the_last_message() {
         extra: None,
         warning: None,
         error: Some("안 돼요".into()),
+        label: None,
+        status: "failed".into(),
+        summary: "r".into(),
+        started_at: None,
+        ended_at: None,
     });
     assert!(turn_failed(&[user("해 줘"), tool]));
 }

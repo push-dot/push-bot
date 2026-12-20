@@ -5,7 +5,7 @@ use Toast from "../../../shared/components/toast.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
 use QuickChips from "./quick.contract"
-use UserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow from "./bubbles.contract"
+use UserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow, ToolActivityBubble from "./bubbles.contract"
 use SavedFile from "../../files/index.contract"
 use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
@@ -119,6 +119,12 @@ component ChatRowView
       match r.toolAction
         case some(t)
           ToolActionCard(view=t, press=toolAnswer)
+        case none
+          column
+    else if r.kind == "tool"
+      match r.tool
+        case some(t)
+          ToolActivityBubble(row=r, tool=t, live=fresh, xl=xl, ink=botInk)
         case none
           column
     else if r.kind == "evidence"

@@ -17,6 +17,7 @@ fn row_kind(kind: RowKind) -> &'static str {
         RowKind::CodeSession => "codeSession",
         RowKind::Vault => "vault",
         RowKind::Queued => "queued",
+        RowKind::Tool => "tool",
     }
 }
 
@@ -152,6 +153,12 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         live: r.live,
         card: r.card.into_iter().map(|c| card::view(&c)).collect(),
         tool_action: r.tool_action.map(tool_action),
+        tool: r.tool.map(|tool| shapes::ToolRow {
+            label: tool.label,
+            status: tool.status,
+            elapsed: tool.elapsed,
+            summary: tool.summary,
+        }),
         evidence: r.evidence.map(evidence),
         undo: r.undo,
         label: r.label,

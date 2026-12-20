@@ -1,5 +1,6 @@
 use serde_json::{Map, Value as Json};
 
+use crate::features::chat::constants::MS_PER_SECOND;
 use crate::shared::utils::time::Zone;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +94,10 @@ pub struct ToolFrame {
     pub extra: Option<Vec<String>>,
     pub warning: Option<String>,
     pub result: Option<Map<String, Json>>,
+    pub label: Option<String>,
+    pub status: Option<String>,
+    pub started_at: Option<String>,
+    pub ended_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -262,6 +267,14 @@ pub struct ToolActionView {
     pub options: Vec<ToolActionOption>,
     pub answered: String,
     pub answerable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolRowView {
+    pub label: String,
+    pub status: String,
+    pub elapsed: String,
+    pub summary: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -437,6 +450,22 @@ pub struct ToolItem {
     pub extra: Option<Vec<String>>,
     pub warning: Option<String>,
     pub error: Option<String>,
+    pub label: Option<String>,
+    pub status: String,
+    pub summary: String,
+    pub started_at: Option<String>,
+    pub ended_at: Option<String>,
+}
+
+impl ToolItem {
+    pub fn elapsed_seconds(&self) -> Option<f64> {
+        let start = date_ms(self.started_at.as_deref()?);
+        let end = date_ms(self.ended_at.as_deref()?);
+        if start.is_nan() || end.is_nan() {
+            return None;
+        }
+        Some((end - start) / MS_PER_SECOND)
+    }
 }
 
 impl ChatItem {
