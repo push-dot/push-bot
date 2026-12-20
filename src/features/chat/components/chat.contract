@@ -1,6 +1,8 @@
-use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Staged, Done, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
+use ChatView, OlderView, MarkedView, ConsentState, CreditBanner, ChatHeader, Staged, Done, ReportReply, MentionView, Mentioned, PostingLink, Converted, ReviewLine, ChatFileLine, ChangeView, MentionAt, ChatRow from "./shapes.contract"
 use h3, b1, b2, c1, c2, radiusSm, radiusLg from "../../../theme/tokens.contract"
 use BlinkingMascot from "../../../shared/components/mascot.contract"
+use Toast from "../../../shared/components/toast.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 use ComposerPill, ComposerGroup from "../../../shared/components/composer.contract"
 use QuickChips from "./quick.contract"
 use UserBubble, FailedUserBubble, BotBubble, NoticeBubble, ReadOffBubble, QueuedBubble, FileCard, CodeSessionCard, SurfaceRow from "./bubbles.contract"
@@ -97,6 +99,7 @@ component ChatRowView
     vaultDeny: action
     vaultBusy: bool
     retry: action
+    aimReport: action
     live: bool
     userBubble: string
     userInk: string
@@ -109,7 +112,7 @@ component ChatRowView
     else if r.kind == "failed"
       FailedUserBubble(row=r, live=fresh, xl=xl, bubble=userBubble, ink=userInk, chipInk=chipInk, retry=retry)
     else if r.kind == "bot"
-      BotBubble(row=r, live=fresh, xl=xl, ink=botInk, changeState=changeState, undoBusy=undoBusy, undo=undo)
+      BotBubble(row=r, live=fresh, xl=xl, ink=botInk, changeState=changeState, undoBusy=undoBusy, undo=undo, aimReport=aimReport)
     else if r.kind == "surface"
       SurfaceRow(row=r, live=fresh, answered=answered, edit=edit, local=local)
     else if r.kind == "toolAction"
@@ -200,6 +203,7 @@ component ChatScreen
   mutation stopped as shape ChatView then afterStop
   mutation cleared as shape ChatView then afterClear
   mutation removed as shape Reply then afterRemove
+  mutation reported as shape ReportReply then afterReport
   mutation unstaged as shape Done refreshes staged
   mutation quickSent as shape Done then afterQuick
   mutation copied as shape Done
@@ -219,6 +223,9 @@ component ChatScreen
   state alertTitle = ""
   state alertBody = ""
   state shareError = ""
+  state reportMessageId = ""
+  state reportToast = ""
+  state reportToastSeq = 0
   mutation quickSheetSent as shape ChatView then afterQuickSheetSend
   mutation vaulted as shape VaultReply then afterVault
   mutation vaultChecked as shape LocalAuthentication then afterVaultCheck
@@ -549,6 +556,23 @@ component ChatScreen
           deleteFailed = true
       case none
         deleteFailed = false
+  action aimReport(messageId: string)
+    reportMessageId = messageId
+  action askReport
+    if reportMessageId != ""
+      showModal(`chat-report-${botId}`)
+  action report(reason: string)
+    if reportMessageId != "" and not pending(reported)
+      send reported = chatReport(botId, reportMessageId, reason, "")
+  action afterReport
+    reportToastSeq = reportToastSeq + 1
+    match reported
+      case some(r)
+        reportToast = r.ok ? "신고했어요. 검토할게요." : "신고하지 못했어요. 다시 시도해 주세요."
+      case none
+        reportToast = "신고하지 못했어요. 다시 시도해 주세요."
+  action hideReportToast
+    reportToast = ""
   action quick(key: string, instant: bool)
     if instant
       if not pending(quickSent)
@@ -680,7 +704,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`
-                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk)
+                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk)
             column id="transcript-end" height=0
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")
@@ -764,6 +788,9 @@ component ChatScreen
         else
           button press=askDelete popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-delete" padding="12px 16px"
             text "삭제" class=b1 color="push.red"
+      column id="bot-report-menu" popover="auto" role="menu" background-color="push.sheet" border-radius=16 padding=8 testId="bot-report-menu"
+        button press=askReport popovertarget="bot-report-menu" popovertargetaction="hide" testId="bot-report-menu-report" padding="12px 16px"
+          text "신고" class=b1
       column id="chat-opener" change=postingOpened display="none"
       dialog id=`chat-alert-${botId}` role="alertdialog" aria-label=alertTitle
         text alertBody testId="chat-alert-body"
@@ -781,3 +808,14 @@ component ChatScreen
           text "삭제"
         button commandfor=`chat-delete-${botId}` command="close"
           text "취소"
+      dialog id=`chat-report-${botId}` aria-label="신고"
+        SheetBody(title="신고", description="", titleId="report-title", testId="report-sheet", gap=8, page=false, closeId="", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
+          column gap=8
+            button press=report("harmful") commandfor=`chat-report-${botId}` command="close" testId="report-reason-harmful" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
+              text "부적절해요" class=b1 color="push.t1"
+            button press=report("wrong") commandfor=`chat-report-${botId}` command="close" testId="report-reason-wrong" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
+              text "틀린 내용이에요" class=b1 color="push.t1"
+            button press=report("other") commandfor=`chat-report-${botId}` command="close" testId="report-reason-other" width="100%" box-sizing="border-box" min-height=52 padding="0 16px" border-radius=16 background-color="push.fill" display="flex" align-items="center"
+              text "기타" class=b1 color="push.t1"
+      if reportToast != ""
+        Toast(message=reportToast, dismiss=hideReportToast, seq=reportToastSeq)

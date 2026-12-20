@@ -12,11 +12,11 @@ use crate::features::chat::api::{
     bookmarks, documents, get_billing, get_bot, get_change, get_consents, get_hub_profile, get_links, get_matches, need_fetch, post_profile, post_undo,
     read_change,
 };
-use crate::features::chat::constants::{LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS};
+use crate::features::chat::constants::{LIST_LIMIT, MENTION_BOOKMARK_LIMIT, MENTION_FRESH_MS, OPTIONAL_KEYS, REPORT_NOTE_LIMIT};
 use crate::features::chat::{
     change_view, copied_link, doc_choices, filter_mentions, first_mention, insert_mention, items_of, mention_empty, mention_groups, mention_query,
     pick_sections, picked_of, quick_start_of, quick_starts_for, start_of, with_material, MentionGroup, MentionKind, MentionSources, QsInput, QsItem, QsSources,
-    HUB_DOC_ID, NEEDS,
+    ReportReason, HUB_DOC_ID, NEEDS,
 };
 use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_view, ReviewKind, ReviewLine, ReviewSign, REVIEW_TITLE};
 use crate::features::files::{refusal_of, Picked, UploadPurpose, TRY_LATER};
@@ -28,7 +28,7 @@ use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 48] = [
+pub const SOURCES: [&str; 49] = [
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -69,6 +69,7 @@ pub const SOURCES: [&str; 48] = [
     "chatConvert",
     "chatChangeOpen",
     "chatChange",
+    "chatReport",
     "chatDraftAdd",
     "chatDraftTake",
     "chatOpenReview",
@@ -392,6 +393,36 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 }),
             })
         })),
+        "chatReport" => {
+            let message_id = text(args, 1);
+            let reason = text(args, 2);
+            let note = text(args, 3);
+            match ReportReason::of(&reason) {
+                Some(reason) if note.chars().count() <= REPORT_NOTE_LIMIT => {
+                    let reason = reason.as_str();
+                    flow(Steps::new(vec![wire::report_message(&message_id, &bot, reason, &note)], |_, _, _, got| {
+                        Ok(match got.into_iter().next().unwrap_or(Ok(None)) {
+                            Ok(v) => shapes::ReportReply {
+                                ok: true,
+                                error: String::new(),
+                                id: v.as_ref().and_then(|v| v.get("id")).and_then(Json::as_str).unwrap_or_default().into(),
+                            },
+                            Err(_) => shapes::ReportReply {
+                                ok: false,
+                                error: String::new(),
+                                id: String::new(),
+                            },
+                        }
+                        .to_value())
+                    }))
+                }
+                _ => now_value(shapes::ReportReply {
+                    ok: false,
+                    error: String::new(),
+                    id: String::new(),
+                }),
+            }
+        }
         "chatStaged" => {
             let items = app
                 .library()

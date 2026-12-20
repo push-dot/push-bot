@@ -129,6 +129,7 @@ fn evidence(view: EvidenceDraftView) -> shapes::EvidenceDraftView {
 pub fn row(r: ChatRow) -> shapes::ChatRow {
     shapes::ChatRow {
         id: r.id,
+        message_id: r.message_id,
         kind: row_kind(r.kind).into(),
         text: r.text,
         blocks: std::sync::Arc::unwrap_or_clone(r.blocks).into_iter().map(block).collect(),

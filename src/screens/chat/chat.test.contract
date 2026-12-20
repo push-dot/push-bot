@@ -1428,6 +1428,44 @@ test "a streaming AI reply grows the last bubble and adds one at a blank line"
   expect text "bot-j1:1-2" == "second"
   expect text "bot-j1:1-3" == "third"
 
+test "an AI answer reports its message id, Bot id and reason"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST with 201 {"data": {"id": "r1"}}
+  at "/bots/b1"
+  clock data
+  tap "bot-t1:1" contextmenu
+  clock settle
+  expect tree has "bot-report-menu-report"
+  expect text "bot-report-menu-report" == "신고"
+  tap "bot-report-menu-report"
+  clock settle
+  expect tree has "report-sheet"
+  expect text "report-reason-harmful" == "부적절해요"
+  expect text "report-reason-wrong" == "틀린 내용이에요"
+  expect text "report-reason-other" == "기타"
+  tap "report-reason-harmful"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST body.messageId == "a1"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST body.botId == "b1"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST body.reason == "harmful"
+  expect text "toast" == "신고했어요. 검토할게요."
+
+test "a failed AI answer report says so"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "질문", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "답변", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "답변", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST with 500 {"error": {"code": "INTERNAL", "message": "down"}}
+  at "/bots/b1"
+  clock data
+  tap "bot-t1:1" contextmenu
+  clock settle
+  tap "bot-report-menu-report"
+  clock settle
+  tap "report-reason-other"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/message-reports" method POST body.reason == "other"
+  expect text "toast" == "신고하지 못했어요. 다시 시도해 주세요."
+
 test "a user message with a blank line stays one bubble"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "first\n\nsecond", "attachments": []}, "answer": null, "events": []}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"

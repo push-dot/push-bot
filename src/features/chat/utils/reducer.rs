@@ -111,6 +111,7 @@ fn token(s: &ChatState, ev: &StreamEvent, text: &str) -> ChatState {
             text: text.into(),
             sources: None,
             undo: None,
+            message_id: None,
         }),
     }
     with_items(s, items, at_of(ev))
@@ -184,6 +185,7 @@ fn tool(s: &ChatState, ev: &StreamEvent, t: &ToolFrame) -> ChatState {
                 text: PROFILE_SAVED.into(),
                 sources: None,
                 undo: Some(change),
+                message_id: None,
             },
         ),
         None => items,
