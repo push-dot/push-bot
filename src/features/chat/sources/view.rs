@@ -158,6 +158,7 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
             status: tool.status,
             elapsed: tool.elapsed,
             summary: tool.summary,
+            line: tool.line,
         }),
         evidence: r.evidence.map(evidence),
         undo: r.undo,

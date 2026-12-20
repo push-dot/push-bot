@@ -73,6 +73,7 @@ shape ToolRow
   status: string
   elapsed: string
   summary: string
+  line: string
 
 shape ChatRow
   id: string

@@ -275,6 +275,7 @@ pub struct ToolRowView {
     pub status: String,
     pub elapsed: String,
     pub summary: String,
+    pub line: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]

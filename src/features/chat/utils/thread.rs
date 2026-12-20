@@ -107,7 +107,24 @@ fn tool_elapsed(tool: &ToolItem) -> String {
     if !matches!(tool.status.as_str(), "done" | "failed") {
         return String::new();
     }
-    tool.elapsed_seconds().map(|seconds| format!("{:.1}초", seconds.max(0.0))).unwrap_or_default()
+    tool.elapsed_seconds()
+        .filter(|seconds| *seconds >= 1.0)
+        .map(|seconds| format!("{:.1}초", seconds))
+        .unwrap_or_default()
+}
+
+fn tool_line(tool: &ToolItem, label: &str) -> String {
+    let text = match tool.status.as_str() {
+        "done" | "failed" if !tool.summary.is_empty() => tool.summary.clone(),
+        "done" | "failed" => label.to_string(),
+        _ => label.to_string(),
+    };
+    let elapsed = tool_elapsed(tool);
+    if elapsed.is_empty() {
+        text
+    } else {
+        format!("{text} · {elapsed}")
+    }
 }
 
 fn repo_label(owner: &str, name: &str, reference: &str) -> String {
@@ -522,12 +539,14 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
         ChatItem::Notice { id, notice } => text_row(id, RowKind::Notice, &notice_text(notice)),
         ChatItem::Tool(tool) => {
             let label = tool.label.clone().filter(|l| !l.is_empty())?;
+            let line = tool_line(tool, &label);
             ChatRow {
                 tool: Some(ToolRowView {
                     label,
                     status: tool_status_label(&tool.status).into(),
                     elapsed: tool_elapsed(tool),
                     summary: tool.summary.clone(),
+                    line,
                 }),
                 ..ChatRow::new(&tool.id, RowKind::Tool)
             }

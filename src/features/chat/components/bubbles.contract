@@ -241,13 +241,14 @@ component ToolActivityBubble
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`tool-${row.id}`
-        text tool.label class=c1 font-weight=600 color=ink
-        row align-items="center" gap=6 margin-top=4
-          text tool.status class=c1 color=ink opacity=0.6
-          if tool.elapsed != ""
-            text tool.elapsed class=c1 color=ink opacity=0.6 font-variant-numeric="tabular-nums"
-        if tool.summary != ""
-          text tool.summary class=c1 color=ink opacity=0.6 margin-top=4
+        if tool.status == "완료"
+          text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
+        else if tool.status == "실패"
+          row align-items="center" gap=6
+            text tool.status class=c1 color=ink opacity=0.6 testId=`tool-status-${row.id}`
+            text tool.line class=c1 color=ink opacity=0.6 testId=`tool-line-${row.id}`
+        else
+          text tool.line class=c1 font-weight=600 color=ink testId=`tool-line-${row.id}`
 
 component ReadOffBubble
   props

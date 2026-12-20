@@ -37,6 +37,15 @@ fn view(s: &ChatState) -> crate::features::chat::ThreadView {
     thread_of(s, 0.0, &Edits::new(), false)
 }
 
+fn tool_row(s: &ChatState) -> crate::features::chat::ToolRowView {
+    view(s)
+        .rows
+        .into_iter()
+        .find(|r| r.kind == RowKind::Tool)
+        .and_then(|r| r.tool)
+        .expect("tool row")
+}
+
 fn turn(id: &str, user: (&str, &str), events: Vec<Json>, assistant: Option<TurnAssistant>) -> Turn {
     Turn {
         id: id.into(),
@@ -429,14 +438,136 @@ fn a_tool_activity_row_shows_the_server_label_status_elapsed_and_summary() {
     let row = rows.iter().find(|r| r.kind == RowKind::Tool).expect("tool row");
     let tool = row.tool.as_ref().expect("tool view");
     assert_eq!(
-        (tool.label.as_str(), tool.status.as_str(), tool.elapsed.as_str(), tool.summary.as_str()),
-        ("공고 읽기", "완료", "3.2초", "공고 읽음")
+        (
+            tool.label.as_str(),
+            tool.status.as_str(),
+            tool.elapsed.as_str(),
+            tool.summary.as_str(),
+            tool.line.as_str()
+        ),
+        ("공고 읽기", "완료", "3.2초", "공고 읽음", "공고 읽음 · 3.2초")
     );
     let old = reduce(
         &reduce(&empty_chat(), &send("u1", "읽어 줘", 0.0)),
         &frame(json!({ "type": "tool", "name": "read", "state": "ok", "summary": "읽음" }), 1.0, "j1"),
     );
     assert!(view(&old).rows.iter().all(|r| r.kind != RowKind::Tool));
+}
+
+#[test]
+fn a_running_tool_row_reads_as_the_label_only() {
+    let sent = reduce(&empty_chat(), &send("u1", "공고 읽어 줘", 0.0));
+    let s = reduce(
+        &sent,
+        &frame(
+            json!({ "type": "tool", "name": "read_posting", "state": "run", "summary": "공고 읽는 중", "label": "공고 읽기", "status": "running", "startedAt": "2026-11-25T21:00:01Z" }),
+            1.0,
+            "j1",
+        ),
+    );
+    let tool = tool_row(&s);
+    assert_eq!(tool.line, "공고 읽기");
+    assert_eq!(tool.status, "진행 중");
+}
+
+#[test]
+fn a_waiting_tool_row_reads_as_the_label_only() {
+    let sent = reduce(&empty_chat(), &send("u1", "제출해 줘", 0.0));
+    let s = reduce(
+        &sent,
+        &frame(
+            json!({ "type": "tool", "name": "site_submit", "state": "wait", "summary": "승인 기다리는 중", "label": "사이트 제출", "status": "waiting", "startedAt": "2026-11-25T21:00:01Z" }),
+            1.0,
+            "j1",
+        ),
+    );
+    let tool = tool_row(&s);
+    assert_eq!(tool.line, "사이트 제출");
+    assert_eq!(tool.status, "대기");
+}
+
+#[test]
+fn a_finished_tool_row_under_a_second_drops_the_time() {
+    let sent = reduce(&empty_chat(), &send("u1", "공고 읽어 줘", 0.0));
+    let s = reduce(
+        &reduce(
+            &sent,
+            &frame(
+                json!({ "type": "tool", "name": "read_posting", "state": "run", "summary": "공고 읽는 중", "label": "공고 읽기", "status": "running", "startedAt": "2026-12-21T01:02:03.100Z" }),
+                1.0,
+                "j1",
+            ),
+        ),
+        &frame(
+            json!({ "type": "tool", "name": "read_posting", "state": "ok", "summary": "공고 읽음", "label": "공고 읽기", "status": "done", "startedAt": "2026-12-21T01:02:03.100Z", "endedAt": "2026-12-21T01:02:03.500Z" }),
+            2.0,
+            "j1",
+        ),
+    );
+    let tool = tool_row(&s);
+    assert_eq!(tool.line, "공고 읽음");
+    assert_eq!(tool.elapsed, "");
+}
+
+#[test]
+fn a_finished_tool_row_of_one_point_two_seconds_appends_the_time() {
+    let sent = reduce(&empty_chat(), &send("u1", "공고 읽어 줘", 0.0));
+    let s = reduce(
+        &reduce(
+            &sent,
+            &frame(
+                json!({ "type": "tool", "name": "read_posting", "state": "run", "summary": "공고 읽는 중", "label": "공고 읽기", "status": "running", "startedAt": "2026-12-21T01:02:03.456Z" }),
+                1.0,
+                "j1",
+            ),
+        ),
+        &frame(
+            json!({ "type": "tool", "name": "read_posting", "state": "ok", "summary": "공고 읽음", "label": "공고 읽기", "status": "done", "startedAt": "2026-12-21T01:02:03.456Z", "endedAt": "2026-12-21T01:02:04.656Z" }),
+            2.0,
+            "j1",
+        ),
+    );
+    let tool = tool_row(&s);
+    assert_eq!(tool.line, "공고 읽음 · 1.2초");
+    assert_eq!(tool.elapsed, "1.2초");
+}
+
+#[test]
+fn a_failed_tool_row_keeps_the_failure_status_beside_the_summary() {
+    let sent = reduce(&empty_chat(), &send("u1", "공고 읽어 줘", 0.0));
+    let s = reduce(
+        &reduce(
+            &sent,
+            &frame(
+                json!({ "type": "tool", "name": "read_posting", "state": "run", "summary": "공고 읽는 중", "label": "공고 읽기", "status": "running", "startedAt": "2026-11-25T21:00:01Z" }),
+                1.0,
+                "j1",
+            ),
+        ),
+        &frame(
+            json!({ "type": "tool", "name": "read_posting", "state": "err", "summary": "공고를 읽지 못했어요", "label": "공고 읽기", "status": "failed", "startedAt": "2026-11-25T21:00:01Z", "endedAt": "2026-11-25T21:00:02Z", "result": { "error": "NOT_FOUND" } }),
+            2.0,
+            "j1",
+        ),
+    );
+    let tool = tool_row(&s);
+    assert_eq!(tool.line, "공고를 읽지 못했어요 · 1.0초");
+    assert_eq!(tool.status, "실패");
+}
+
+#[test]
+fn a_finished_tool_row_falls_back_to_the_label_when_the_summary_is_empty() {
+    let sent = reduce(&empty_chat(), &send("u1", "공고 읽어 줘", 0.0));
+    let s = reduce(
+        &sent,
+        &frame(
+            json!({ "type": "tool", "name": "read_posting", "state": "ok", "summary": "", "label": "공고 읽기", "status": "done", "startedAt": "2026-11-25T21:00:01Z", "endedAt": "2026-11-25T21:00:04.200Z" }),
+            1.0,
+            "j1",
+        ),
+    );
+    let tool = tool_row(&s);
+    assert_eq!(tool.line, "공고 읽기 · 3.2초");
 }
 
 #[test]

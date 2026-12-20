@@ -1,7 +1,9 @@
 use serde_json::{json, Value as Json};
 
 use crate::features::chat::types::date_ms;
-use crate::features::chat::{empty_chat, event_of, reduce, Attachment, Awaiting, ChatAction, ChatItem, ChatState, Link, Run, RunNotice, RunStatus, ToolState};
+use crate::features::chat::{
+    empty_chat, event_of, reduce, Attachment, Awaiting, ChatAction, ChatItem, ChatState, Link, Run, RunNotice, RunStatus, ToolItem, ToolState,
+};
 use crate::shared::utils::time::iso_string;
 
 const T0_ISO: &str = "2026-11-25T21:00:00Z";
@@ -777,6 +779,30 @@ fn a_tool_row_measures_elapsed_from_the_server_timestamps() {
     );
     let ChatItem::Tool(tool) = &s.items[1] else { panic!() };
     assert_eq!(tool.elapsed_seconds(), Some(3.2));
+}
+
+#[test]
+fn tool_elapsed_reads_millisecond_iso_timestamps_and_the_old_second_precision() {
+    let tool = |started: &str, ended: &str| ToolItem {
+        id: "tool-turn-1:1".into(),
+        name: "read_posting".into(),
+        action: "공고 읽는 중".into(),
+        state: ToolState::Ok,
+        target: None,
+        result: None,
+        extra: None,
+        warning: None,
+        error: None,
+        label: Some("공고 읽기".into()),
+        status: "done".into(),
+        summary: "공고 읽음".into(),
+        started_at: Some(started.into()),
+        ended_at: Some(ended.into()),
+    };
+    assert_eq!(tool("2026-12-21T01:02:03.456Z", "2026-12-21T01:02:04.656Z").elapsed_seconds(), Some(1.2));
+    assert_eq!(tool("2026-12-21T01:02:03.100Z", "2026-12-21T01:02:03.600Z").elapsed_seconds(), Some(0.5));
+    assert_eq!(tool("2026-12-21T01:02:03Z", "2026-12-21T01:02:05Z").elapsed_seconds(), Some(2.0));
+    assert_eq!(tool("2026-12-21T01:02:03.456Z", "2026-12-21T01:02:03.456Z").elapsed_seconds(), Some(0.0));
 }
 
 #[test]

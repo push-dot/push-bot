@@ -2355,7 +2355,8 @@
               "label": "공고 읽기",
               "status": "진행 중",
               "elapsed": "",
-              "summary": "공고 읽는 중"
+              "summary": "공고 읽는 중",
+              "line": "공고 읽기"
             },
             "evidence": null,
             "undo": "",
@@ -2518,7 +2519,8 @@
               "label": "공고 읽기",
               "status": "완료",
               "elapsed": "3.2초",
-              "summary": "공고 읽음"
+              "summary": "공고 읽음",
+              "line": "공고 읽음 · 3.2초"
             },
             "evidence": null,
             "undo": "",
@@ -2681,7 +2683,8 @@
               "label": "공고 읽기",
               "status": "완료",
               "elapsed": "3.2초",
-              "summary": "공고 읽음"
+              "summary": "공고 읽음",
+              "line": "공고 읽음 · 3.2초"
             },
             "evidence": null,
             "undo": "",
@@ -2901,7 +2904,8 @@
               "label": "공고 읽기",
               "status": "완료",
               "elapsed": "3.2초",
-              "summary": "공고 읽음"
+              "summary": "공고 읽음",
+              "line": "공고 읽음 · 3.2초"
             },
             "evidence": null,
             "undo": "",
@@ -3124,7 +3128,8 @@
               "label": "공고 읽기",
               "status": "완료",
               "elapsed": "3.2초",
-              "summary": "공고 읽음"
+              "summary": "공고 읽음",
+              "line": "공고 읽음 · 3.2초"
             },
             "evidence": null,
             "undo": "",
