@@ -77,3 +77,11 @@ pub fn get_links() -> Fetch {
 pub fn get_hub_profile() -> Fetch {
     listed("documents", &[("kind", HUB_PROFILE_KIND.into())], 1)
 }
+
+pub fn report_message(message_id: &str, bot_id: &str, reason: &str, note: &str) -> Fetch {
+    let mut body = json!({ "messageId": message_id, "botId": bot_id, "reason": reason });
+    if !note.is_empty() {
+        body["note"] = json!(note);
+    }
+    Fetch::new(Method::Post, "me/message-reports").body(body)
+}

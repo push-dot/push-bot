@@ -44,11 +44,18 @@ fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
         },
         ..with_user
     };
-    let streamed = events
+    let mut streamed = events
         .iter()
         .filter(|e| e.get("type").and_then(Json::as_str) != Some("status"))
         .filter_map(|e| as_frame(turn, e))
         .fold(opened, |acc, ev| reduce(&acc, &ChatAction::Frame(ev)));
+    if let Some(assistant) = turn.assistant.as_ref() {
+        for item in &mut streamed.items[user_count..] {
+            if let ChatItem::AgentText { message_id, .. } = item {
+                *message_id = Some(assistant.message_id.clone());
+            }
+        }
+    }
     let spoke = streamed.items[user_count..].iter().any(|i| matches!(i, ChatItem::AgentText { .. }));
     let mut played = streamed;
     if let Some(assistant) = turn.assistant.as_ref().filter(|a| !a.text.is_empty() && !spoke) {
@@ -57,6 +64,7 @@ fn replay(s: ChatState, turn: &Turn, live: Option<&Live>) -> ChatState {
             text: assistant.text.clone(),
             sources: None,
             undo: None,
+            message_id: Some(assistant.message_id.clone()),
         });
     }
     let Some(assistant) = turn.assistant.as_ref() else { return played };

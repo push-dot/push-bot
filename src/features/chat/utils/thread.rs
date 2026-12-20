@@ -170,6 +170,7 @@ pub struct SourceLink {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChatRow {
     pub id: String,
+    pub message_id: String,
     pub kind: RowKind,
     pub text: String,
     pub blocks: Arc<Vec<Block>>,
@@ -194,6 +195,7 @@ impl ChatRow {
     pub fn new(id: &str, kind: RowKind) -> ChatRow {
         ChatRow {
             id: id.into(),
+            message_id: String::new(),
             kind,
             text: String::new(),
             blocks: Arc::new(vec![]),
@@ -468,7 +470,13 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
             label: chips.iter().flatten().map(|c| display_name(c)).collect::<Vec<_>>().join(", "),
             ..ChatRow::new(id, RowKind::User)
         },
-        ChatItem::AgentText { id, text, sources, undo } => {
+        ChatItem::AgentText {
+            id,
+            text,
+            sources,
+            undo,
+            message_id,
+        } => {
             let drawn = drawn_answer(id, text);
             ChatRow {
                 text: text.clone(),
@@ -485,6 +493,7 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
                     })
                     .collect(),
                 undo: undo.clone().unwrap_or_default(),
+                message_id: message_id.clone().unwrap_or_else(|| id.clone()),
                 ..ChatRow::new(id, RowKind::Bot)
             }
         }

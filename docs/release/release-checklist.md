@@ -10,7 +10,7 @@
   - 밝은 아이콘: `icons` 의 `any maskable`.
   - 다크 아이콘: `color_scheme_dark.icons` 의 `any`.
   - 틴트 아이콘: `icons` 의 `monochrome`. Exact iOS 빌드는 투명한 픽셀이 없는 monochrome PNG 를 거부해요. Push 앱 틴트 파일은 불투명한 회색조 그림이라, 밝기를 알파로 옮긴 흰 그림(`LA`, 배경 투명)으로 바꿔 넣었어요. iOS가 틴트할 때 쓰는 모양은 같아요. 홈 화면 틴트 모드는 실기기에서 눈으로 확인해야 해요(미완료).
-- [ ] 버전 번호와 빌드 번호 (출시 빌드 PR에서 정해요)
+- [x] 버전 1.0.0 (app.config.js `EXACT_VERSION`), 빌드 번호는 EAS remote autoIncrement(production)
 - [ ] 서버: 출시 빌드 환경에 `PUSH_BOT_API_ORIGIN=https://push-be.youngjoon568.workers.dev` 를 넣어요. 값이 없으면 빌드가 멈춰요(README의 `PUSH_BOT_API_ORIGIN` 설명)
 
 ## 2. 권한 문구
@@ -31,7 +31,9 @@
 - [ ] 출시 빌드 환경에 `EXACT_NON_EXEMPT_ENCRYPTION=false`
 - [ ] 심사용 번호는 App Store Connect 메모에만 적기
 - [ ] 계정 삭제 경로 실제 기기 확인
+  - 코드 확인: /my → 계정(my-account) → 회원 탈퇴(account-delete) 2탭이면 삭제 화면에 닿아요.
 - [ ] 구독 해지 안내 실제 기기 확인
+- [x] 결제 화면: 상품명·가격·월간·자동 갱신·약관 3종·구매 복원 표시
 
 ## 4. iOS 검증 게이트 G1~G8
 
@@ -52,7 +54,7 @@ G1이 "안 됨"이면 채팅 송신 방식을 바꿔요.
 
 ## 5. TestFlight
 
-- [ ] App Store Connect에 앱 `Push Bot`, 번들 `app.push.bot` 을 만들어요.
+- [x] App Store Connect에 앱 `Push Bot`, 번들 `app.push.bot` (앱 ID 6843635252)
 - [ ] 릴리스 빌드를 만들고 TestFlight에 올려요. 절차는 출시 빌드 PR에서 정해요.
 - [ ] 외부 테스트 1회
 
@@ -60,9 +62,9 @@ G1이 "안 됨"이면 채팅 송신 방식을 바꿔요.
 
 가격은 Push 앱과 같게 맞춰요.
 
-- [ ] 구독 그룹 1개
-- [ ] `push.bot.pro.monthly` (자동 갱신 구독, 월간)
-- [ ] `push.bot.ultra.monthly` (자동 갱신 구독, 월간)
+- [x] 구독 그룹 1개 (그룹 ID 22711148)
+- [x] `push.bot.pro.monthly` (자동 갱신 구독, 월간)
+- [x] `push.bot.ultra.monthly` (자동 갱신 구독, 월간)
 - [ ] `push.bot.credits.topup` (소모성 충전)
 - [ ] App Store Server Notifications URL (push-be 쪽 엔드포인트)
 - [ ] push-be #489 머지(`APPLE_BOT_BUNDLE_ID=app.push.bot`, `IAP_BOT_PRODUCT_*`), App Store Server Notifications가 push-bot 번들도 받는지 확인

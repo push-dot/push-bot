@@ -19,6 +19,34 @@ impl Awaiting {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReportReason {
+    Harmful,
+    Wrong,
+    Other,
+}
+
+impl ReportReason {
+    pub const ALL: [ReportReason; 3] = [ReportReason::Harmful, ReportReason::Wrong, ReportReason::Other];
+
+    pub fn of(value: &str) -> Option<ReportReason> {
+        match value {
+            "harmful" => Some(ReportReason::Harmful),
+            "wrong" => Some(ReportReason::Wrong),
+            "other" => Some(ReportReason::Other),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ReportReason::Harmful => "harmful",
+            ReportReason::Wrong => "wrong",
+            ReportReason::Other => "other",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolState {
     Run,
     Ok,
@@ -348,6 +376,7 @@ pub enum ChatItem {
         text: String,
         sources: Option<Vec<Attachment>>,
         undo: Option<String>,
+        message_id: Option<String>,
     },
     Tool(ToolItem),
     ToolAction {

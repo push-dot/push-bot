@@ -470,6 +470,7 @@ fn follows_a_live_run_from_the_transcript_seq_without_repeating_what_the_transcr
             text: "변경 후 ".into(),
             sources: None,
             undo: None,
+            message_id: None,
         }],
         ..empty_chat()
     };

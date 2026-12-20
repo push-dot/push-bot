@@ -200,11 +200,12 @@ component BotBubble
     changeState: string
     undoBusy: bool
     undo: action
+    aimReport: action
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" align-items="flex-start" gap=4
         for p, pi in botParts(row) key=pi
-          column max-width="100%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(pi == 0 ? row.label : "") testId=(pi == 0 ? `bot-${row.id}` : `bot-${row.id}-${pi + 1}`)
+          column max-width="100%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" aria-label=(pi == 0 ? row.label : "") testId=(pi == 0 ? `bot-${row.id}` : `bot-${row.id}-${pi + 1}`) pointerdown=aimReport(row.messageId) contextmenu=aimReport(row.messageId) contextPopover="bot-report-menu" menuOrder="fixed"
             column gap=6
               // exact-accept lower-key-position
               for b, i in p key=i

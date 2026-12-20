@@ -70,6 +70,7 @@ shape EvidenceDraftView
 
 shape ChatRow
   id: string
+  messageId: string
   kind: string
   text: string
   blocks: Block[]
@@ -147,6 +148,11 @@ shape Staged
 
 shape Done
   ok: bool
+
+shape ReportReply
+  ok: bool
+  error: string
+  id: string
 
 shape ConsentState
   off: bool

@@ -28,3 +28,4 @@ pub const UPLOAD_TOO_LARGE: &str = "UPLOAD_TOO_LARGE";
 pub const UPLOAD_QUOTA: &str = "UPLOAD_QUOTA";
 pub const PROFILE_UPDATE_TOOL: &str = "update_my_profile";
 pub const PROFILE_SAVED: &str = "프로필을 고쳤어요.";
+pub const REPORT_NOTE_LIMIT: usize = 500;
