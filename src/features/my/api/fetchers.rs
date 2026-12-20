@@ -21,8 +21,12 @@ pub fn get_memories() -> Fetch {
     Fetch::new(Method::Get, "me/memories")
 }
 
-pub fn patch_memory(id: &str, text: &str) -> Fetch {
-    Fetch::new(Method::Patch, format!("me/memories/{}", encode_uri_component(id))).body(json!({ "text": text }))
+pub fn patch_memory(id: &str, text: &str, expected_updated_at: &str) -> Fetch {
+    let mut body = json!({ "text": text });
+    if !expected_updated_at.is_empty() {
+        body["expectedUpdatedAt"] = json!(expected_updated_at);
+    }
+    Fetch::new(Method::Patch, format!("me/memories/{}", encode_uri_component(id))).body(body)
 }
 
 pub fn delete_memory(id: &str) -> Fetch {

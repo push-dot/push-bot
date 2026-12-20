@@ -826,18 +826,24 @@
           {
             "id": "m1",
             "text": "서울 근무",
-            "ago": "30분 전"
+            "ago": "30분 전",
+            "updatedAt": "2026-12-03T11:30:00+09:00"
           },
           {
             "id": "m2",
             "text": "스타트업",
-            "ago": "12월 1일"
+            "ago": "12월 1일",
+            "updatedAt": "2026-12-01T09:00:00+09:00"
           }
         ]
       },
       {
         "ok": true,
-        "error": ""
+        "error": "",
+        "updatedAt": "2026-12-03T11:30:00+09:00",
+        "conflict": false,
+        "serverText": "",
+        "serverUpdatedAt": ""
       },
       {
         "ok": true,

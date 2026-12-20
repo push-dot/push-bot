@@ -21,9 +21,9 @@ use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
 use crate::features::my::{
-    ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, parse_tenure, reply_for, skills_fit, skills_from_text,
-    tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, Tenure, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT,
-    REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
+    ago_text, career_period, careers_from_drafts, count_text, current_role, invites_left_text, parse_tenure, reduce, reply_for, skills_fit, skills_from_text,
+    tenure_text, to_career_draft, to_e164, usage_line_text, usage_percent, CareerDraft, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, ACCESS_MODES,
+    DEFAULT_ACCESS_MODE, INVITE_LIMIT, REPLY_CODE_WRONG, REPLY_DELETE_FAILED, REPLY_LATER, TONES,
 };
 use crate::features::my::{
     business_lines, failed_text, marketing_result, paid_lines, phone_text, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING,
@@ -123,6 +123,30 @@ fn write(fetch: Fetch, failure: Option<&'static str>) -> Steps {
             },
         })
     })
+}
+
+fn memory_conflict(failure: &ApiFailure) -> Option<ServerMemory> {
+    if failure.status != 409 {
+        return None;
+    }
+    let current = failure.details.as_ref()?.get("current")?.as_object()?;
+    Some(ServerMemory {
+        text: current.get("text")?.as_str()?.to_string(),
+        updated_at: current.get("updatedAt")?.as_str()?.to_string(),
+    })
+}
+
+fn memory_edit_reply(state: &MemoryEditState) -> Value {
+    let ok = !state.saving && state.editing.is_empty() && state.error.is_empty();
+    shapes::MemoryEditReply {
+        ok,
+        error: state.error.clone(),
+        updated_at: if ok { state.original_updated_at.clone() } else { String::new() },
+        conflict: state.conflict.is_some(),
+        server_text: state.conflict.as_ref().map(|c| c.text.clone()).unwrap_or_default(),
+        server_updated_at: state.conflict.as_ref().map(|c| c.updated_at.clone()).unwrap_or_default(),
+    }
+    .to_value()
 }
 
 fn flow(f: impl Flow + 'static) -> Option<Result<Start, DataError>> {
@@ -643,15 +667,50 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                         id: json_text(m, "id"),
                         text: json_text(m, "text"),
                         ago: ago_text(&json_text(m, "updatedAt"), now, zone),
+                        updated_at: json_text(m, "updatedAt"),
                     })
                 }),
             }
             .to_value())
         })),
-        "meEditMemory" => flow(write(
-            patch_memory(&text(args, 0), &text(args, 1)),
-            Some(Box::leak(failed_text(FAILED_MEMORY_UPDATE).into_boxed_str())),
-        )),
+        "meEditMemory" => {
+            let id = text(args, 0);
+            let draft = text(args, 1);
+            let expected = text(args, 2);
+            flow(Steps::new(vec![patch_memory(&id, &draft, &expected)], move |_, _, _, got| {
+                let state = MemoryEditState {
+                    editing: id.clone(),
+                    draft: draft.clone(),
+                    original_updated_at: expected.clone(),
+                    saving: true,
+                    ..Default::default()
+                };
+                let state = match &got[0] {
+                    Ok(Some(memory)) => reduce(
+                        &state,
+                        &MemoryEditEvent::Saved {
+                            updated_at: json_text(memory, "updatedAt"),
+                        },
+                    ),
+                    Ok(None) => reduce(
+                        &state,
+                        &MemoryEditEvent::SaveFailed {
+                            error: failed_text(FAILED_MEMORY_UPDATE),
+                        },
+                    ),
+                    Err(failure) => match memory_conflict(failure) {
+                        Some(server) => reduce(&state, &MemoryEditEvent::Conflicted(server)),
+                        None => reduce(
+                            &state,
+                            &MemoryEditEvent::SaveFailed {
+                                error: failed_text(FAILED_MEMORY_UPDATE),
+                            },
+                        ),
+                    },
+                };
+                Ok(memory_edit_reply(&state))
+            }))
+        }
         "meRemoveMemory" => flow(write(
             delete_memory(&text(args, 0)),
             Some(Box::leak(failed_text(FAILED_MEMORY_REMOVE).into_boxed_str())),
@@ -967,5 +1026,36 @@ mod profile_list_tests {
         assert!(paths.iter().any(|path| path.contains("/documents/doc-resume")));
         assert!(paths.iter().any(|path| path.contains("/applications/app-carrot")));
         assert!(!paths.iter().any(|path| path.contains("/applications/app-toss")));
+    }
+}
+
+#[cfg(test)]
+mod memory_edit_tests {
+    use super::*;
+
+    #[test]
+    fn a_409_carries_the_current_server_row() {
+        let details = json!({ "current": { "text": "서버에서 고친 글", "updatedAt": "v9" } });
+        let failure = ApiFailure {
+            kind: ErrorKind::Conflict,
+            status: 409,
+            code: "CONFLICT".into(),
+            message: "x".into(),
+            details: details.as_object().cloned(),
+        };
+        assert_eq!(
+            memory_conflict(&failure),
+            Some(ServerMemory {
+                text: "서버에서 고친 글".into(),
+                updated_at: "v9".into()
+            })
+        );
+        assert_eq!(
+            memory_conflict(&ApiFailure {
+                status: 500,
+                ..failure.clone()
+            }),
+            None
+        );
     }
 }

@@ -7,10 +7,23 @@ shape MyMemory
   id: string
   text: string
   ago: string
+  updatedAt: string
 
 shape MyMemories
   loaded: bool
   items: MyMemory[]
+
+shape MemoryEditReply
+  ok: bool
+  error: string
+  updatedAt: string
+  conflict: bool
+  serverText: string
+  serverUpdatedAt: string
+
+shape MemoryConflict
+  text: string
+  updatedAt: string
 
 component MyMemoriesScreen
   props
@@ -18,35 +31,83 @@ component MyMemoriesScreen
     back: action
   resource memories = meMemories() as shape MyMemories else empty()
   mutation changed as shape Reply refreshes memories
+  mutation saved as shape MemoryEditReply refreshes memories then afterSave
   mutation forgot as shape Reply then afterForgot
   state toast = ""
   state editing = ""
   state draft = ""
   state original = ""
-  derive writeError = match changed { case some(r) => r.error, case none => "" }
-  derive saveable = draft.trim() != "" and draft.trim().length <= 300 and draft.trim() != original
+  state originalUpdatedAt = ""
+  state saving = false
+  state conflict: option<MemoryConflict> = none
+  derive writeError = match saved { case some(r) => saving ? "" : r.error, case none => "" }
+  derive saveable = draft.trim() != "" and draft.trim().length <= 300 and draft.trim() != original and not saving
+  derive conflicting = match conflict { case some(_) => true, case none => false }
+  derive conflictText = match conflict { case some(c) => c.text, case none => "" }
   action reload
     refresh memories
-  action edit(id: string, text: string)
-    editing = id
-    draft = text
-    original = text
+  action edit(id: string, text: string, updatedAt: string)
+    if not saving
+      editing = id
+      draft = text
+      original = text
+      originalUpdatedAt = updatedAt
+      conflict = none
   action type(v: string)
     draft = v
   action cancel
     editing = ""
+    saving = false
+    conflict = none
   action save
-    if saveable and not pending(changed)
-      send changed = meEditMemory(editing, draft.trim())
-      editing = ""
+    if saveable and not pending(saved)
+      saving = true
+      conflict = none
+      send saved = meEditMemory(editing, draft.trim(), originalUpdatedAt)
+  action afterSave
+    saving = false
+    match saved
+      case some(r)
+        if r.ok and r.updatedAt != ""
+          editing = ""
+          conflict = none
+          toast = "저장됐어요"
+        else if r.conflict
+          conflict = some(MemoryConflict(text=r.serverText, updatedAt=r.serverUpdatedAt))
+        else
+          conflict = none
+      case none
+        conflict = none
+  action useServer
+    match conflict
+      case some(c)
+        draft = c.text
+        original = c.text
+        originalUpdatedAt = c.updatedAt
+        conflict = none
+      case none
+        conflict = none
+  action retrySave
+    match conflict
+      case some(c)
+        if draft.trim() != "" and draft.trim().length <= 300 and not saving and not pending(saved)
+          originalUpdatedAt = c.updatedAt
+          saving = true
+          conflict = none
+          send saved = meEditMemory(editing, draft.trim(), c.updatedAt)
+      case none
+        conflict = none
   action drop
-    if not pending(changed)
+    if not pending(changed) and not saving
       send changed = meRemoveMemory(editing)
       editing = ""
+      conflict = none
   action askClear
     showModal(`clear-memories-${scope}`)
   action clear
     editing = ""
+    saving = false
+    conflict = none
     send changed = meClearMemories()
   action askForget
     showModal(`forget-conversations-${scope}`)
@@ -85,6 +146,15 @@ component MyMemoriesScreen
                 if editing == m.id
                   column padding="12px 0" gap=8 display="flex" flex-direction="column"
                     input value=draft input=type aria-label="기억" maxlength=300 testId="memory-input"
+                    if conflicting
+                      column gap=6 padding="10px 12px" border-radius=12 background-color="push.fill" display="flex" flex-direction="column" testId="memory-conflict"
+                        text "다른 곳에서 먼저 고친 내용이 있어요." color="push.t2" class=c1
+                        text conflictText color="push.t1" class=b1 testId="memory-conflict-text"
+                        row display="flex" flex-wrap="wrap" gap=8
+                          button press=useServer testId="memory-use-server"
+                            text "서버 글 쓰기" color="push.acText" font-weight=700
+                          button press=retrySave testId="memory-retry-save"
+                            text "내 글로 다시 저장" color="push.acText" font-weight=700
                     row display="flex" flex-wrap="wrap" gap=8
                       button press=drop testId="memory-remove"
                         text "지우기" color="push.red"
@@ -92,16 +162,16 @@ component MyMemoriesScreen
                       button press=cancel testId="memory-cancel"
                         text "취소"
                       button press=save disabled=(not saveable) testId="memory-save"
-                        text "저장" color="push.acText" font-weight=700
+                        text (saving ? "저장 중이에요" : "저장") color="push.acText" font-weight=700 testId="memory-save-label"
                 else
-                  button press=edit(m.id, m.text) testId=`memory-${i}` display="flex" flex-direction="column" align-items="flex-start" gap=4 min-height=56 box-sizing="border-box" padding="12px 0" justify-content="center"
+                  button press=edit(m.id, m.text, m.updatedAt) testId=`memory-${i}` display="flex" flex-direction="column" align-items="flex-start" gap=4 min-height=56 box-sizing="border-box" padding="12px 0" justify-content="center"
                     text keepWords(m.text) class=b1 color="push.t1" text-align="left"
                     text m.ago color="push.t3" class=c1
           MyNote(text="눌러서 고치거나 지울 수 있어요.", testId="memories-hint")
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="memories-error"
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
-          MyButton(label="모두 지우기", kind="quiet", disabled=pending(changed), press=askClear, testId="memories-clear")
+          MyButton(label="모두 지우기", kind="quiet", disabled=(pending(changed) or saving), press=askClear, testId="memories-clear")
       if current(memories)
         MyNote(text="다른 대화에서 나눈 내용(대화 기억)은 이 목록과 따로 저장돼요.", testId="conversation-memory-intro")
         column padding="8px 20px 0 20px" display="flex" flex-direction="column"
