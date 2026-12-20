@@ -8,3 +8,4 @@ pub mod number;
 pub mod push_be;
 pub mod text;
 pub mod time;
+pub mod version;

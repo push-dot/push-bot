@@ -317,6 +317,7 @@ fn a_send_posts_the_text_with_staged_materials_folds_tokens_and_resumes_after_a_
     for (name, value) in [
         ("Authorization", "Bearer old"),
         ("X-Client-App", "push-bot"),
+        ("X-Client-Version", "1.0.0"),
         ("A2UI-Version", "1.0"),
         ("Content-Type", "application/json"),
         ("Accept", "text/event-stream"),

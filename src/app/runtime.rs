@@ -203,6 +203,11 @@ impl Runtime {
         let want = if running.held.take().is_some() {
             running.task.again(&mut self.app, store, now)
         } else {
+            if running.task.awaits_api() {
+                if let Outcome::Response(response) = &outcome {
+                    self.app.update.observe(response);
+                }
+            }
             let (want, landed) = running.task.landed_fetch(&mut self.app, store, now, fetch, outcome);
             for waiter in landed.waiters {
                 self.release(waiter, landed.renewed);

@@ -1,9 +1,11 @@
-use exact_runner::DataSource;
+use exact_runner::{Answer, DataSource, Target, Value};
 
+use crate::app::App;
 use crate::shared::infra::constants::{ENV_FILES, ORIGIN_SETTING, TRUST_SETTING};
 use crate::shared::infra::http::API_ORIGIN;
 use crate::shared::infra::origin::resolve_origin;
-use crate::PushBot;
+use crate::shared::testing::header;
+use crate::{shapes, PushBot};
 
 #[test]
 fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
@@ -47,6 +49,42 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
 }
 
 #[test]
+fn every_api_request_carries_the_client_version() {
+    let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+    app.set_client_version("1.10.0");
+    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    assert_eq!(header(&chat, "X-Client-Version"), Some("1.10.0"));
+    assert_eq!(header(&chat, "X-Client-App"), Some("push-bot"));
+}
+
+#[test]
+fn the_update_gate_uses_the_stored_minimum_until_the_server_answers() {
+    let mut bot = PushBot::default();
+    let mut store = crate::shared::testing::store(&[]);
+    let mut answer = |bot: &mut PushBot, args: &[Value]| match bot.answer_for(Target::Resource(0), &mut store, "updateGate", args) {
+        Ok(Answer::Now(value)) => value,
+        other => panic!("expected a synchronous gate, got {other:?}"),
+    };
+    let args = [Value::str("2.0.0"), Value::str("1.0.0")];
+    assert_eq!(
+        answer(&mut bot, &args),
+        shapes::ContractValue::to_value(&shapes::UpdateGate {
+            min_version: "2.0.0".into(),
+            known: false,
+            required: true,
+        })
+    );
+    assert_eq!(
+        answer(&mut bot, &[Value::str("1.0.0"), Value::str("1.0.0")]),
+        shapes::ContractValue::to_value(&shapes::UpdateGate {
+            min_version: "1.0.0".into(),
+            known: false,
+            required: false,
+        })
+    );
+}
+
+#[test]
 fn the_legal_version_the_terms_are_signed_under_is_the_one_every_shipped_document_names() {
     let named: std::collections::BTreeSet<String> = crate::features::terms::documents()
         .iter()
@@ -60,4 +98,39 @@ fn the_legal_version_the_terms_are_signed_under_is_the_one_every_shipped_documen
         })
         .collect();
     assert_eq!(named.into_iter().collect::<Vec<_>>(), [crate::shared::utils::constants::LEGAL_VERSION]);
+}
+
+#[test]
+fn a_426_from_an_api_call_updates_the_gate_source() {
+    use exact_runner::{Outcome, Response};
+    let mut bot = PushBot::default();
+    let mut store = crate::shared::testing::store(&[(
+        "session",
+        &serde_json::json!({"accessToken":"a","refreshToken":"r","accessExpiresAt": 9_000_000.0}).to_string(),
+    )]);
+    store.set_epoch_at_zero(1_000_000.0);
+    let request = match bot.answer_for(Target::Resource(0), &mut store, "bots", &[]) {
+        Ok(Answer::Later(request)) => request,
+        other => panic!("expected the bots request, got {other:?}"),
+    };
+    let response = Response {
+        status: 426,
+        headers: vec![],
+        body: serde_json::json!({"error":{"code":"UPGRADE_REQUIRED","details":{"minVersion":"2.0.0"}}})
+            .to_string()
+            .into_bytes(),
+    };
+    let _ = bot.parse_fetch_for(Target::Resource(0), request.fetch, &mut store, "bots", &[], Outcome::Response(response));
+    let gate = match bot.answer_for(Target::Resource(1), &mut store, "updateGate", &[Value::str(""), Value::str("1.0.0")]) {
+        Ok(Answer::Now(value)) => value,
+        other => panic!("expected the gate, got {other:?}"),
+    };
+    assert_eq!(
+        gate,
+        shapes::ContractValue::to_value(&shapes::UpdateGate {
+            min_version: "2.0.0".into(),
+            known: true,
+            required: true,
+        })
+    );
 }

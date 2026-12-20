@@ -37,6 +37,7 @@ fn ok(body: Json) -> Outcome {
 fn the_rust_list_names_the_terms_and_every_source() {
     let mut expected = vec!["termsDocument"];
     expected.extend(super::SOURCES);
+    expected.push("updateGate");
     expected.push("setTimeOffset");
     expected.extend(crate::features::bots::SOURCES);
     expected.extend(crate::features::my::SOURCES);

@@ -61,7 +61,10 @@ fn subscription(value: Option<&Value>) -> Json {
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     let flow = |f: Box<dyn crate::app::flow::Flow>| Some(Ok(Start::Flow(f)));
     match source {
-        "access" => flow(Box::new(AccessFlow::default())),
+        "access" => {
+            app.set_client_version(&text(args, 0));
+            flow(Box::new(AccessFlow::default()))
+        }
         "sendCode" => flow(Box::new(SendCode(text(args, 0)))),
         "verifyCode" => flow(Box::new(VerifyCode {
             phone: text(args, 0),

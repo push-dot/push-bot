@@ -6,9 +6,10 @@ use serde_json::json;
 use crate::features::auth::constants::{REFRESH_FAILED, REFRESH_MAX_BYTES, REFRESH_PATH};
 use crate::shared::api::errors::{failure_from, malformed_failure, network_failure, ApiFailure, ErrorKind};
 use crate::shared::api::session::{is_access_expiring, parse_grant, session_from_grant, SessionGrant};
-use crate::shared::infra::constants::{ACCEPT_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE};
+use crate::shared::infra::constants::{ACCEPT_HEADER, CLIENT_VERSION_HEADER, CONTENT_TYPE_HEADER, JSON_TYPE, NETWORK_ERROR_MESSAGE};
 use crate::shared::infra::http::{json_of, url_of};
 use crate::shared::infra::secret::Sessions;
+use crate::shared::utils::version::DEFAULT_APP_VERSION;
 
 pub type Waiter = u64;
 
@@ -48,12 +49,27 @@ pub struct Refresher {
     generation: Generation,
     flights: Vec<Flight>,
     next: u64,
+    client_version: Option<String>,
 }
 
-pub fn exchange_request(base: &str, refresh_token: &str) -> Request {
+impl Refresher {
+    pub fn set_client_version(&mut self, version: &str) {
+        self.client_version = Some(version.into());
+    }
+
+    fn client_version(&self) -> &str {
+        self.client_version.as_deref().unwrap_or(DEFAULT_APP_VERSION)
+    }
+}
+
+pub fn exchange_request(base: &str, refresh_token: &str, version: &str) -> Request {
     let request = Request {
         method: "POST".into(),
-        headers: vec![(ACCEPT_HEADER.into(), JSON_TYPE.into()), (CONTENT_TYPE_HEADER.into(), JSON_TYPE.into())],
+        headers: vec![
+            (ACCEPT_HEADER.into(), JSON_TYPE.into()),
+            (CONTENT_TYPE_HEADER.into(), JSON_TYPE.into()),
+            (CLIENT_VERSION_HEADER.into(), version.into()),
+        ],
         body: json!({ "refreshToken": refresh_token }).to_string().into_bytes(),
         ..Request::get(&url_of(base, REFRESH_PATH, &[]))
     };
@@ -119,7 +135,7 @@ impl Refresher {
             access_token: current.access_token,
             waiters: vec![waiter],
         });
-        Ask::Start(id, exchange_request(base, &current.refresh_token))
+        Ask::Start(id, exchange_request(base, &current.refresh_token, self.client_version()))
     }
 
     pub fn fresh(&mut self, store: &Store, sessions: &Sessions, base: &str, now: f64, renew: bool, waiter: Waiter) -> Ask {
