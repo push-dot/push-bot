@@ -144,6 +144,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatResend",
     "chatReconnectTick",
     "chatAnswer",
+    "chatHandover",
     "chatEvidenceAnswer",
     "chatCardEdit",
     "chatFlush",

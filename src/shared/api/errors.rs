@@ -100,7 +100,9 @@ pub fn failure_from(status: u16, body: Option<&Value>, fallback_message: &str) -
         kind,
         status,
         code,
-        message: field("message").and_then(Value::as_str).unwrap_or(fallback_message).to_string(),
+        message: user_message_of(body)
+            .or_else(|| field("message").and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_else(|| fallback_message.to_string()),
         details: field("details").and_then(Value::as_object).cloned(),
     }
 }

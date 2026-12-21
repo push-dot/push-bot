@@ -2,7 +2,7 @@ use serde_json::{json, Value as Json};
 
 use crate::features::chat::types::date_ms;
 use crate::features::chat::{
-    empty_chat, event_of, reduce, Attachment, Awaiting, ChatAction, ChatItem, ChatState, Link, Run, RunNotice, RunStatus, ToolItem, ToolState,
+    empty_chat, event_of, reduce, Attachment, Awaiting, ChatAction, ChatItem, ChatState, HandoverStatus, Link, Run, RunNotice, RunStatus, ToolItem, ToolState,
 };
 use crate::shared::utils::time::iso_string;
 
@@ -446,6 +446,85 @@ fn error_ends_the_run_and_shows_the_server_error() {
     assert_eq!(s.run, Run::Idle { interrupted: false });
     assert_eq!(s.link, Link::Closed);
     assert!(matches!(s.items.last(), Some(ChatItem::Error { error, .. }) if error.code == "CREDITS_SHORT"));
+}
+
+fn handover_operation(code: &str) -> Json {
+    json!({
+        "id": "op-1",
+        "type": "BROWSER_HANDOVER",
+        "status": "NEEDS_INPUT",
+        "inputRequest": { "code": code, "message": "브라우저에서 마치면 눌러 주세요", "fields": [{ "name": "done", "label": "done", "type": "BOOLEAN" }] }
+    })
+}
+
+#[test]
+fn a_done_operation_waiting_for_handover_adds_one_card_and_tracks_its_answer() {
+    let waiting = run(
+        &[send(), ev(1.0, json!({ "type": "done", "operation": handover_operation("HANDOVER") }))],
+        empty_chat(),
+    );
+    assert_eq!(types(&waiting), ["user", "worked", "handover"]);
+    let sending = reduce(&waiting, &ChatAction::HandoverSend { operation_id: "op-1".into() });
+    assert!(matches!(
+        sending.items.last(),
+        Some(ChatItem::Handover {
+            status: HandoverStatus::Sending,
+            ..
+        })
+    ));
+    assert_eq!(reduce(&sending, &ChatAction::HandoverSend { operation_id: "op-1".into() }), sending);
+    let done = reduce(&sending, &ChatAction::HandoverDone { operation_id: "op-1".into() });
+    assert!(matches!(
+        done.items.last(),
+        Some(ChatItem::Handover {
+            status: HandoverStatus::Done,
+            ..
+        })
+    ));
+    assert_eq!(reduce(&done, &ChatAction::HandoverDone { operation_id: "op-1".into() }), done);
+}
+
+#[test]
+fn only_the_handover_input_code_adds_a_card_and_expiry_keeps_its_message() {
+    let other = run(
+        &[
+            send(),
+            ev(1.0, json!({ "type": "done", "operation": handover_operation("IMPORT_DETAILS_REQUIRED") })),
+        ],
+        empty_chat(),
+    );
+    assert!(!other.items.iter().any(|item| matches!(item, ChatItem::Handover { .. })));
+    let expired = run(
+        &[
+            send(),
+            ev(1.0, json!({ "type": "done", "operation": handover_operation("HANDOVER") })),
+            ChatAction::HandoverFailed {
+                operation_id: "op-1".into(),
+                message: "브라우저 단계 시간이 지났어요.".into(),
+                expired: true,
+            },
+        ],
+        empty_chat(),
+    );
+    assert!(matches!(
+        expired.items.last(),
+        Some(ChatItem::Handover { status: HandoverStatus::Expired, error, .. }) if error == "브라우저 단계 시간이 지났어요."
+    ));
+    let retried = reduce(
+        &expired,
+        &ChatAction::HandoverFailed {
+            operation_id: "op-1".into(),
+            message: "다시 시도해 주세요.".into(),
+            expired: false,
+        },
+    );
+    assert!(matches!(
+        retried.items.last(),
+        Some(ChatItem::Handover {
+            status: HandoverStatus::Expired,
+            ..
+        })
+    ));
 }
 
 #[test]

@@ -6,7 +6,7 @@ use super::view::{chat_view, Extra};
 use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow, ChatState, CloseReason,
-    Edits, Frame, RowKind, Run, ServerError, StreamEvent, ThreadView,
+    Edits, Frame, HandoverStatus, RowKind, Run, ServerError, StreamEvent, ThreadView,
 };
 use crate::features::files::Picked;
 use crate::features::materials::Staged;
@@ -278,6 +278,13 @@ impl Session {
 
     pub fn has_code_cards(&self) -> bool {
         self.state.items.iter().any(|i| matches!(i, ChatItem::CodeSession { .. }))
+    }
+
+    pub fn handover_waiting(&self, operation_id: &str) -> bool {
+        self.state
+            .items
+            .iter()
+            .any(|item| matches!(item, ChatItem::Handover { operation_id: id, status: HandoverStatus::Waiting, .. } if id == operation_id))
     }
 
     pub fn apply_code_statuses(&mut self, list: &Json) {

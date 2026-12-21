@@ -56,5 +56,8 @@
   "code.plugins.reapprove.title": "새로 추가된 권한이에요",
   "code.plugins.reapprove.description": "승인하기 전에는 이 플러그인을 쓸 수 없어요.",
   "code.plugins.reapprove.approve": "승인",
-  "code.plugins.reapprove.later": "나중에"
+  "code.plugins.reapprove.later": "나중에",
+  "chat.handover.prompt": "브라우저에서 마치면 눌러 주세요",
+  "chat.handover.done": "다 했어요",
+  "chat.handover.completed": "브라우저 단계를 마쳤어요"
 }

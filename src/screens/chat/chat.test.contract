@@ -1637,3 +1637,37 @@ test "a failed tool activity row keeps the failure mark beside its summary"
   clock data
   expect text "tool-status-tool-j1:1" == "실패"
   expect text "tool-line-tool-j1:1" == "저장한 공고를 보지 못했어요 · 1.2초"
+
+test "a browser handover card sends done once and completes"
+  locale "ko"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "done", "operation": {"id": "op-1", "type": "BROWSER_HANDOVER", "status": "NEEDS_INPUT", "inputRequest": {"code": "HANDOVER", "message": "브라우저에서 마치면 눌러 주세요", "fields": [{"name": "done", "label": "done", "type": "BOOLEAN"}]}}, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+  type "composer" "브라우저에서 지원해 줘"
+  tap "composer-send"
+  clock data
+  expect tree has "handover-op-1"
+  expect text "handover-prompt-op-1" == "브라우저에서 마치면 눌러 주세요"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/operations/op-1/input" method POST with 200 {"data": {"id": "op-1", "type": "BROWSER_HANDOVER", "status": "SUCCEEDED"}}
+  tap "handover-done-op-1"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/operations/op-1/input" method POST times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/operations/op-1/input" method POST body.fields.done == true
+  expect text "handover-state-op-1" == "브라우저 단계를 마쳤어요"
+  expect tree missing "handover-done-op-1"
+
+test "an expired browser handover shows the server message and hides the button"
+  locale "ko"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "done", "operation": {"id": "op-1", "type": "BROWSER_HANDOVER", "status": "NEEDS_INPUT", "inputRequest": {"code": "HANDOVER", "message": "브라우저에서 마치면 눌러 주세요", "fields": [{"name": "done", "label": "done", "type": "BOOLEAN"}]}}, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+  type "composer" "브라우저에서 지원해 줘"
+  tap "composer-send"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/operations/op-1/input" method POST with 409 {"error": {"code": "HANDOVER_EXPIRED", "message": "handover expired", "userMessage": "브라우저 단계 시간이 지났어요. 다시 시도해 주세요.", "requestId": "r1", "details": null}}
+  tap "handover-done-op-1"
+  clock data
+  expect text "handover-error-op-1" == "브라우저 단계 시간이 지났어요. 다시 시도해 주세요."
+  expect tree missing "handover-done-op-1"

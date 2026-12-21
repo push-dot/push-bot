@@ -28,7 +28,7 @@ use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 52] = [
+pub const SOURCES: [&str; 53] = [
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -44,6 +44,7 @@ pub const SOURCES: [&str; 52] = [
     "chatResend",
     "chatReconnectTick",
     "chatAnswer",
+    "chatHandover",
     "chatEvidenceAnswer",
     "chatCardEdit",
     "chatFlush",

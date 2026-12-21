@@ -55,5 +55,8 @@
   "code.plugins.reapprove.title": "New permissions",
   "code.plugins.reapprove.description": "You can use this plugin after you approve the new permissions.",
   "code.plugins.reapprove.approve": "Approve",
-  "code.plugins.reapprove.later": "Later"
+  "code.plugins.reapprove.later": "Later",
+  "chat.handover.prompt": "When you finish in the browser, tap the button.",
+  "chat.handover.done": "Done",
+  "chat.handover.completed": "Browser step complete"
 }

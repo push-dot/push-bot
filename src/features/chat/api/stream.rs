@@ -90,6 +90,14 @@ pub fn post_approval(path: String, body: Json) -> Next {
     need(Method::Post, path, Some(body))
 }
 
+pub fn post_operation_input(operation_id: &str) -> Next {
+    need(
+        Method::Post,
+        format!("operations/{}/input", encode_uri_component(operation_id)),
+        Some(json!({ "fields": { "done": true } })),
+    )
+}
+
 pub fn post_cancel(bot: &str) -> Next {
     need(Method::Post, bot_path(bot, "stream/cancel"), None)
 }

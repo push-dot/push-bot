@@ -59,6 +59,12 @@ shape ToolActionView
   answered: string
   answerable: bool
 
+shape HandoverView
+  id: string
+  operationId: string
+  status: string
+  error: string
+
 shape EvidenceDraftView
   id: string
   title: string
@@ -90,6 +96,7 @@ shape ChatRow
   live: bool
   card: A2uiView[]
   toolAction: option<ToolActionView>
+  handover: option<HandoverView>
   tool: option<ToolRow>
   evidence: option<EvidenceDraftView>
   undo: string
