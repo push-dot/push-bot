@@ -21,10 +21,11 @@ pub enum Ask {
     Wait,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Landed {
     pub renewed: bool,
     pub waiters: Vec<Waiter>,
+    pub failure: Option<ApiFailure>,
 }
 
 #[derive(Debug, Default)]
@@ -181,6 +182,7 @@ impl Refresher {
             return Landed {
                 renewed: false,
                 waiters: vec![],
+                failure: None,
             };
         };
         let flight = self.flights.remove(index);
@@ -192,15 +194,19 @@ impl Refresher {
         let same_sign_in = own.sign_in == flight.sign_in;
         let stored = Sessions::read(store).map(|s| s.is_some_and(|s| s.refresh_token == flight.refresh_token));
         let still_current = same_sign_in && stored == Ok(true);
+        let mut failure = None;
         let renewed = match exchange_reply(outcome) {
             Ok(grant) if same_sign_in && stored != Ok(false) => {
                 own.rotated.insert(flight.access_token);
                 sessions.save(store, &session_from_grant(&grant, now)).is_ok()
             }
             Ok(_) => false,
-            Err(failure) => {
-                if is_session_refusal(&failure) && still_current {
+            Err(refused) => {
+                if is_session_refusal(&refused) && still_current {
                     let _ = sessions.clear(store);
+                    if refused.kind == ErrorKind::Unauthorized {
+                        failure = Some(refused);
+                    }
                 }
                 false
             }
@@ -208,6 +214,7 @@ impl Refresher {
         Landed {
             renewed,
             waiters: flight.waiters,
+            failure,
         }
     }
 }

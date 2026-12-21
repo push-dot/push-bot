@@ -143,7 +143,8 @@ fn requests_of_one_sign_in_join_the_exchange_in_flight_and_hear_its_answer() {
         landed,
         Landed {
             renewed: true,
-            waiters: vec![0, 7]
+            waiters: vec![0, 7],
+            failure: None
         }
     );
 }
@@ -240,7 +241,8 @@ impl Client {
             let outcome = self.send(&mut route, request);
             let landed = self.refresh.landed(&mut self.store, &mut self.sessions, id, outcome, NOW);
             for w in landed.waiters {
-                steps[w as usize] = Some(exchanges[w as usize].refreshed(BASE, landed.renewed, access_token(&self.store).as_deref()));
+                steps[w as usize] =
+                    Some(exchanges[w as usize].refreshed_with(BASE, landed.renewed, access_token(&self.store).as_deref(), landed.failure.clone()));
             }
         }
         results.into_iter().map(Option::unwrap).collect()
@@ -312,6 +314,19 @@ fn a_refused_refresh_signs_the_person_out_and_the_request_fails_as_unauthorized(
     assert_eq!(results[0].as_ref().unwrap_err().kind, ErrorKind::Unauthorized);
     assert_eq!(client.store.get("session"), None);
     assert_eq!(client.calls.len(), 2);
+}
+
+#[test]
+fn a_refused_refresh_gives_the_waiting_request_its_code() {
+    let mut client = Client::new("old", NOW + 600_000.0);
+    let results = client.run(&["bots"], |r| {
+        if r.url.ends_with("/auth/refresh") {
+            reply(401, json!({ "error": { "code": "SESSION_REPLACED", "message": "replaced" } }))
+        } else {
+            expired()
+        }
+    });
+    assert_eq!(results[0].as_ref().unwrap_err().code, "SESSION_REPLACED");
 }
 
 #[test]

@@ -78,14 +78,22 @@ test "a session that ends unmounts the tabs and resets navigation"
   expect state nav.tab == "bots"
 
 test "a session that expired on refresh tells the person once on the welcome screen"
-  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionExpired": true}
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}
   clock +1
   expect open "session-expired"
   expect text "session-expired-body" == "다시 로그인해 주세요. 보안을 위해 로그인이 만료됐어요."
   tap "session-expired-close"
   expect closed "session-expired"
-  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionExpired": true}
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}
   clock +1
+  expect closed "session-expired"
+
+test "a session replaced by another device says so once"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "replaced"}
+  clock +1
+  expect open "session-expired"
+  expect text "session-expired-body" == "다른 기기에서 로그인해서 로그아웃됐어요. 다시 로그인해 주세요."
+  tap "session-expired-close"
   expect closed "session-expired"
 
 test "signing out on purpose shows no expiry notice"

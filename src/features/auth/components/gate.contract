@@ -53,7 +53,7 @@ component ProviderButton
 component SignedOutScreen
   props
     step: string
-    sessionExpired: bool
+    sessionEndReason: option<string>
     sessionChanged: action
   state page = "start"
   state failTitle = ""
@@ -85,6 +85,8 @@ component SignedOutScreen
   mutation signed as shape SignInReply then afterSignIn
   resource ids = getIdentityCapabilities() as shape IdentityCapabilities else empty()
   derive contact = step == "contact"
+  derive sessionExpired = match sessionEndReason { case some(reason) => reason == "expired" or reason == "replaced", case none => false }
+  derive sessionReplaced = match sessionEndReason { case some(reason) => reason == "replaced", case none => false }
   derive ready = phoneReady(digits)
   derive remaining = endsAt > now ? ceil((endsAt - now) / 1000) : 0
   derive codeFull = code.length == 6
@@ -340,7 +342,10 @@ component SignedOutScreen
           button commandfor="login-failed" command="close" testId="login-failed-close"
             text "닫기"
         dialog id="session-expired" role="alertdialog" aria-label="로그인이 만료됐어요" testId="session-expired"
-          text "다시 로그인해 주세요. 보안을 위해 로그인이 만료됐어요." testId="session-expired-body"
+          if sessionReplaced
+            text "다른 기기에서 로그인해서 로그아웃됐어요. 다시 로그인해 주세요." testId="session-expired-body"
+          else
+            text "다시 로그인해 주세요. 보안을 위해 로그인이 만료됐어요." testId="session-expired-body"
           button commandfor="session-expired" command="close" testId="session-expired-close"
             text "확인"
       else if page == "phone" or (contact and page == "start")

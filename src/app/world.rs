@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use super::flow::{Flow, Reply};
 use super::task::{Task, Want};
 use crate::app::App;
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::constants::EXPO_TOKEN_URL;
 use crate::shared::testing::{body_of, reply, store};
 
@@ -195,7 +196,7 @@ impl World {
     pub fn abandon(&mut self, id: u64) {
         if let Some(mut task) = self.tasks[id as usize].take() {
             for waiter in task.cancel(&mut self.app) {
-                self.release(waiter, false);
+                self.release(waiter, false, None);
             }
         }
         self.sent.retain(|(t, _, _)| *t != id);
@@ -209,9 +210,9 @@ impl World {
         self.sent.iter().any(|(t, w, _)| *t == id && matches!(w, Work::Stream(_)))
     }
 
-    fn release(&mut self, id: u64, renewed: bool) {
+    fn release(&mut self, id: u64, renewed: bool, failure: Option<ApiFailure>) {
         if let Some(task) = self.tasks[id as usize].as_mut() {
-            task.release(renewed);
+            task.release(renewed, failure);
         }
     }
 
@@ -293,7 +294,7 @@ impl World {
                         want
                     });
                     for other in others.waiters {
-                        self.release(other, others.renewed);
+                        self.release(other, others.renewed, others.failure.clone());
                     }
                     return true;
                 }

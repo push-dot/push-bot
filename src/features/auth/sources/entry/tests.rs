@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::app::world::{signed_in, Lane, World, BASE};
-use crate::features::auth::{session_lost, Step};
+use crate::features::auth::{session_lost, SessionEnd, Step};
 use crate::shared::testing::{header, reply};
 
 fn terms() -> Value {
@@ -223,23 +223,45 @@ fn a_network_or_rate_limited_redeem_keeps_the_invite_and_fails_the_read() {
 
 #[test]
 fn a_refused_refresh_clears_the_session_reads_signed_out_and_sends_no_unauthenticated_bot_access() {
+    for (code, want) in [
+        ("REFRESH_EXPIRED", Some(SessionEnd::Expired)),
+        ("REFRESH_REVOKED", Some(SessionEnd::Expired)),
+        ("SESSION_REPLACED", Some(SessionEnd::Replaced)),
+        ("INVALID_GRANT", None),
+    ] {
+        let mut world = World::new(
+            &signed_in(),
+            router(vec![
+                ("GET /me/consents", error(401, "UNAUTHORIZED")),
+                ("GET /me/bot-access", error(401, "UNAUTHORIZED")),
+                ("POST /auth/refresh", error_with(401, code, "invalid refresh token", Value::Null)),
+            ]),
+        );
+        let access = read_access(&mut world).unwrap();
+        assert_eq!((access.kind, access.step.as_str()), (AccessKind::SignedOut, ""), "{code}");
+        assert_eq!(access.session_end, want, "{code}");
+        assert_eq!(world.store.get("session"), None, "{code}");
+        assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access", "POST /auth/refresh"], "{code}");
+        assert!(!world
+            .calls
+            .iter()
+            .any(|c| { c.path.ends_with("/me/bot-access") && !c.headers.iter().any(|(name, _)| name == "Authorization") }));
+    }
+}
+
+#[test]
+fn a_refused_refresh_without_a_code_is_still_an_expiry_for_an_old_server() {
     let mut world = World::new(
         &signed_in(),
         router(vec![
             ("GET /me/consents", error(401, "UNAUTHORIZED")),
             ("GET /me/bot-access", error(401, "UNAUTHORIZED")),
-            ("POST /auth/refresh", error_with(401, "INVALID_GRANT", "invalid refresh token", Value::Null)),
+            ("POST /auth/refresh", reply(401, json!({ "error": { "message": "expired", "details": null } }))),
         ]),
     );
     let access = read_access(&mut world).unwrap();
-    assert_eq!((access.kind, access.step.as_str()), (AccessKind::SignedOut, ""));
-    assert!(access.session_expired);
+    assert_eq!(access.session_end, Some(SessionEnd::Expired));
     assert_eq!(world.store.get("session"), None);
-    assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access", "POST /auth/refresh"]);
-    assert!(!world
-        .calls
-        .iter()
-        .any(|c| { c.path.ends_with("/me/bot-access") && !c.headers.iter().any(|(name, _)| name == "Authorization") }));
 }
 
 #[test]
@@ -258,7 +280,7 @@ fn an_admitted_person_is_not_asked_again_until_the_session_ends() {
     assert_eq!(world.run(SignOut::default()), Reply::SignedOut);
     let signed_out = read_access(&mut world).unwrap();
     assert_eq!(signed_out.kind, AccessKind::SignedOut);
-    assert!(!signed_out.session_expired);
+    assert!(signed_out.session_end.is_none());
 }
 
 #[test]

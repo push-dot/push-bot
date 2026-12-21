@@ -93,7 +93,7 @@ fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
             kind: crate::shapes::AccessKind::Admitted,
             step: String::new(),
             invite_failed: false,
-            session_expired: Some(false)
+            session_end_reason: None
         })
     );
 }

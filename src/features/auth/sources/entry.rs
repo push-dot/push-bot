@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::features::auth::api::*;
 use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
 use crate::features::auth::needs_terms;
-use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, session_lost, Access, AccessKind};
+use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, session_end_of, session_ended, Access, AccessKind};
 use crate::features::auth::{link_destination, link_path, Destination};
 use crate::features::auth::{map_phone_auth_error, phone_failure_line, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
@@ -91,7 +91,7 @@ impl Default for AccessFlow {
 }
 
 fn signed_out_on_unauthorized(failure: &ApiFailure) -> Option<Next> {
-    (failure.kind == ErrorKind::Unauthorized).then(|| Next::Done(Reply::Access(Ok(session_lost()))))
+    (failure.kind == ErrorKind::Unauthorized).then(|| Next::Done(Reply::Access(Ok(session_ended(session_end_of(&failure.code))))))
 }
 
 fn finish(auth: &mut Auth, now: f64, access: Access) -> Next {

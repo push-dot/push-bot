@@ -225,10 +225,17 @@ impl Exchange {
     }
 
     pub fn refreshed(&mut self, base: &str, renewed: bool, token: Option<&str>) -> Step {
+        self.refreshed_with(base, renewed, token, None)
+    }
+
+    pub fn refreshed_with(&mut self, base: &str, renewed: bool, token: Option<&str>, refusal: Option<ApiFailure>) -> Step {
         self.retried = true;
         let bearer = token.filter(|t| !t.is_empty());
         match (renewed, self.refused.take()) {
-            (false, Some(refused)) => Step::Done(checked(refused)),
+            (false, Some(refused)) => Step::Done(match refusal {
+                Some(failure) => Err(failure),
+                None => checked(refused),
+            }),
             (false, None) if self.sent.is_some() && bearer.is_none() => Step::Done(Err(failure_from(HTTP_UNAUTHORIZED, None, REQUEST_FAILED))),
             _ => Step::Send(self.send(base, bearer)),
         }

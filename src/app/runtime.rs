@@ -3,6 +3,7 @@ use exact_runner::{Answer, DataError, Dispatch, FailureKind, HostWork, InFlight,
 use super::flow::{Flow, Reply};
 use super::task::{Task, Want};
 use crate::app::App;
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::http::body::{BodyCollector, Collected};
 use exact_runner::Work;
 
@@ -75,14 +76,14 @@ impl Runtime {
         self.running = kept;
         for mut running in cancelled {
             for waiter in running.task.cancel(&mut self.app) {
-                self.release(waiter, false);
+                self.release(waiter, false, None);
             }
         }
     }
 
-    fn release(&mut self, id: u64, renewed: bool) {
+    fn release(&mut self, id: u64, renewed: bool, failure: Option<ApiFailure>) {
         if let Some(running) = self.running.iter_mut().find(|r| r.task.id() == id) {
-            running.task.release(renewed);
+            running.task.release(renewed, failure);
         }
     }
 
@@ -210,7 +211,7 @@ impl Runtime {
             }
             let (want, landed) = running.task.landed_fetch(&mut self.app, store, now, fetch, outcome);
             for waiter in landed.waiters {
-                self.release(waiter, landed.renewed);
+                self.release(waiter, landed.renewed, landed.failure.clone());
             }
             want
         };

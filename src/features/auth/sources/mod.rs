@@ -14,7 +14,7 @@ use crate::app::flow::{PhoneReply, Reply};
 use crate::app::runtime::Start;
 use crate::app::App;
 use crate::features::auth::api::Refresher;
-use crate::features::auth::{session_lost, Access, Provider};
+use crate::features::auth::{session_end_of, session_ended, Access, Provider};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
@@ -108,7 +108,7 @@ fn access_shape(access: Access) -> Value {
         kind,
         step: access.step.as_str().into(),
         invite_failed: access.invite_failed,
-        session_expired: Some(access.session_expired),
+        session_end_reason: access.session_end.map(|end| end.as_str().into()),
     }
     .to_value()
 }
@@ -135,7 +135,7 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
     match reply {
         Reply::Access(access) => match access {
             Ok(value) => Ok(access_shape(value)),
-            Err(failure) if failure.kind == ErrorKind::Unauthorized => Ok(access_shape(session_lost())),
+            Err(failure) if failure.kind == ErrorKind::Unauthorized => Ok(access_shape(session_ended(session_end_of(&failure.code)))),
             Err(failure) => Err(failed(&failure.message)),
         },
         Reply::Phone(phone) => Ok(phone_shape(phone)),

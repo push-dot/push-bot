@@ -63,7 +63,7 @@ enum Wait {
     Call(Exchange),
     Flight(u64, Exchange),
     Join(Exchange),
-    Joined(Exchange, bool),
+    Joined(Exchange, bool, Option<ApiFailure>),
     Storage,
     Expo,
     Native,
@@ -361,10 +361,11 @@ impl Task {
             }
             Wait::Flight(flight, mut exchange) => {
                 let landed = app.auth.refresher.landed(store, &mut app.auth.sessions, flight, outcome, now);
-                let step = exchange.refreshed(&app.auth.base, landed.renewed, access_token(store).as_deref());
+                let step = exchange.refreshed_with(&app.auth.base, landed.renewed, access_token(store).as_deref(), landed.failure.clone());
                 let others = Landed {
                     renewed: landed.renewed,
                     waiters: landed.waiters.into_iter().filter(|w| *w != self.id).collect(),
+                    failure: landed.failure,
                 };
                 (self.exchanged(app, store, now, exchange, step), others)
             }
@@ -380,6 +381,7 @@ impl Task {
                 let others = Landed {
                     renewed: landed.renewed,
                     waiters: landed.waiters.into_iter().filter(|w| *w != self.id).collect(),
+                    failure: landed.failure,
                 };
                 (self.resume(app, store, now, Got::Access(access_token(store))), others)
             }
@@ -390,9 +392,9 @@ impl Task {
         }
     }
 
-    pub fn release(&mut self, renewed: bool) {
+    pub fn release(&mut self, renewed: bool, failure: Option<ApiFailure>) {
         self.wait = match std::mem::replace(&mut self.wait, Wait::Idle) {
-            Wait::Join(exchange) => Wait::Joined(exchange, renewed),
+            Wait::Join(exchange) => Wait::Joined(exchange, renewed, failure),
             Wait::TokenJoin => Wait::TokenJoined,
             Wait::Hold(Need::Freeze, _) => Wait::Hold(Need::Freeze, f64::NEG_INFINITY),
             wait => wait,
@@ -416,8 +418,8 @@ impl Task {
             return Want::Hold;
         }
         match std::mem::replace(&mut self.wait, Wait::Idle) {
-            Wait::Joined(mut exchange, renewed) => {
-                let step = exchange.refreshed(&app.auth.base, renewed, access_token(store).as_deref());
+            Wait::Joined(mut exchange, renewed, failure) => {
+                let step = exchange.refreshed_with(&app.auth.base, renewed, access_token(store).as_deref(), failure);
                 self.exchanged(app, store, now, exchange, step)
             }
             Wait::TokenJoined => self.resume(app, store, now, Got::Access(access_token(store))),
