@@ -8,37 +8,18 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" w
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/requests?status=pending" method GET with 200 {"data": {"items": []}}
 
-test "a secure input card shows the label and site, and the sheet saves a login without leaving the value on screen"
+test "a site login request is hidden while site actions are off"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "request_secure_input", "requestId": "r1", "kind": "login", "label": "사람인 로그인", "site": {"domain": "saramin.co.kr", "name": "사람인"}, "mode": "persistent", "identity": false, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets" method POST with 201 {"data": {"secretRef": "sec-1", "status": "saved"}}
   type "composer" "사람인에 로그인해 줘"
   tap "composer-send"
   clock data
   clock settle
-  expect text "vault-title-r1" == "사⁠람⁠인 로⁠그⁠인"
-  expect text "vault-site-r1" == "사람인 · saramin.co.kr"
-  expect text "vault-note-r1" == "안전하게 저장해 둬요"
-  expect tree has "vault-open-r1"
-  tap "vault-open-r1"
-  clock settle
-  expect tree has "secure-sheet"
-  expect tree has "secure-username"
-  expect tree has "secure-password"
-  type "secure-username" "me@x.kr"
-  type "secure-password" "hunter2"
-  expect text "secure-password" == "•••"
-  tap "secure-save"
-  clock data
-  clock settle
-  expect tree missing "secure-sheet"
-  expect text "vault-state-r1" == "저장했어요"
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets" method POST missing header "Idempotency-Key"
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets" method POST body.requestId == "r1"
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets" method POST body.site == {"domain": "saramin.co.kr"}
+  expect tree missing "vault-card-r1"
+  expect tree missing "vault-open-r1"
 
 test "an otp request has one masked code field and a send button"
   at "/bots/b1"

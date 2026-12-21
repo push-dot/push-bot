@@ -27,3 +27,4 @@ pub const BOT_HOME_PATH: &str = "/";
 pub const LEGAL_PATH: &str = "/my/terms/termsOfService";
 pub const LINK_SCHEME: &str = "pushbot://";
 pub const INVITE_CODE_LENGTH: usize = 8;
+pub const SITE_ACTIONS_ENABLED: bool = false;

@@ -954,10 +954,7 @@ test "career: a saved row that had a start cannot be saved with the start cleare
   expect disabled "career-save"
   expect tree has "career-missing"
 
-test "the 마이 home links to the 로그인 정보 screen"
+test "the 마이 home hides the 로그인 정보 entry while site actions are off"
   tap "tab-my"
   clock data
-  expect text "my-vault" == "로그인 정보"
-  tap "my-vault"
-  clock data
-  expect text "title-my-vault" == "로그인 정보"
+  expect tree missing "my-vault"

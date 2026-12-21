@@ -1546,7 +1546,7 @@ fn tool_action_body(id: &str) -> Json {
         "kind": "TOOL_ACTION",
         "title": "사이트에서 제출해요",
         "summary": "사이트에서 제출해요",
-        "toolName": "site_submit",
+        "toolName": "update_application_stage",
         "args": {
             "i": 3,
             "label": "지원하기",

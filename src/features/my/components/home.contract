@@ -23,15 +23,17 @@ component MyHome
   props
     active: bool
     theme: string
+    siteActions: bool
   view
     if active
-      MyHomeLive(theme=theme)
+      MyHomeLive(theme=theme, siteActions=siteActions)
     else
       column flex=1 min-height=0
 
 component MyHomeLive
   props
     theme: string
+    siteActions: bool
   resource home = meHome() as shape MyHomeData else empty()
   resource settings = meSettings() as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
@@ -102,7 +104,8 @@ component MyHomeLive
             MyGroup()
               MyPick(label="말투", name="말투", shown=toneText, chevron=true, title="Bot이 어떤 말투로 쓸까요?", options=home.toneOptions, value=home.toneKey, menuId="menu-home-tone", first=true, testId="my-tone", pick=pickTone)
               MyPick(label="권한", name="권한", shown=accessShown, chevron=true, title="Bot이 어떻게 실행할까요?", options=home.accessOptions, value=home.accessKey, menuId="menu-home-access", first=false, testId="my-access", pick=pickAccess)
-              MyRow(label="로그인 정보", value="", href=path("vault"), first=false, bold=false, testId="my-vault")
+              if siteActions
+                MyRow(label="로그인 정보", value="", href=path("vault"), first=false, bold=false, testId="my-vault")
               MyRow(label="연결", value="", href=path("connections"), first=false, bold=false, testId="my-connections")
               MySwitch(label="메모리", sub="Push가 채팅에서 메모리를 만들도록 허용해요", learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory)
             if saveError != ""

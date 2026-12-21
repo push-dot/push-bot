@@ -16,9 +16,11 @@ use crate::app::{App, UPDATE_TOPIC};
 use crate::shared::infra::constants::EAS_PROJECT_ID;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
+use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 
 pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
+    "siteActions",
     "access",
     "sendCode",
     "verifyCode",
@@ -272,6 +274,7 @@ impl DataSource for PushBot {
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
         match source {
             "termsDocument" => Ok(features::terms::terms_document(args)),
+            "siteActions" => Ok(shapes::ContractValue::to_value(&shapes::SiteActions { enabled: SITE_ACTIONS_ENABLED })),
             _ => features::a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
         }
     }

@@ -6,7 +6,7 @@ use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressK
 use crate::features::chat::{
     code_session_status_label, elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, run_outcome, thread_of, tool_status_label,
     turn_failed, ChatAction, ChatItem, ChatState, Edits, EvidenceAnswer, EvidenceDraftCard, Mascot, RowKind, RunOutcome, ServerError, SourceLink,
-    ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, READ_OFF_TEXT,
+    ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, VaultCard, READ_OFF_TEXT,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
@@ -672,7 +672,7 @@ fn tool_card(rows: Option<Vec<ToolActionRow>>) -> ToolActionCard {
         id: "card-1".into(),
         title: "사이트에서 제출해요".into(),
         summary: "사이트에서 제출해요".into(),
-        tool: "site_submit".into(),
+        tool: "update_application_stage".into(),
         args: ToolActionArgs {
             i: 3,
             label: "지원하기".into(),
@@ -695,7 +695,7 @@ fn approval_event(id: &str) -> Json {
         "kind": "TOOL_ACTION",
         "title": "사이트에서 제출해요",
         "summary": "지원서를 보내기 전에 한 번 더 확인해 주세요.",
-        "toolName": "site_submit",
+        "toolName": "update_application_stage",
         "args": {
             "i": 3,
             "label": "지원하기",
@@ -786,6 +786,26 @@ fn a_tool_action_row_shows_the_host_and_marks_only_the_fields_between_button_and
     assert_eq!(t.rows.iter().map(|r| r.field_index).collect::<Vec<_>>(), [-1, -1, 0, 1, -1]);
     assert_eq!(t.field_count, 2);
     assert!(t.has_rows);
+}
+
+#[test]
+fn site_action_cards_are_hidden_while_site_actions_are_off() {
+    let mut tool = tool_card(None);
+    tool.tool = "site_submit".into();
+    let login = VaultCard {
+        id: "vault-login".into(),
+        request_id: "r1".into(),
+        flow: "secureInput".into(),
+        kind: "login".into(),
+        label: "사람인 로그인".into(),
+        status: "pending".into(),
+        ..VaultCard::default()
+    };
+    let s = ChatState {
+        items: vec![ChatItem::ToolAction { card: tool, answer: None }, ChatItem::Vault(login)],
+        ..empty_chat()
+    };
+    assert!(view(&s).rows.is_empty());
 }
 
 #[test]

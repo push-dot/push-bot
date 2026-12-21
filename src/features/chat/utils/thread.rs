@@ -12,7 +12,8 @@ use crate::features::chat::types::{
     ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
 };
 use crate::features::files::storage_quota_text;
-use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
+use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, KIND_LOGIN, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
+use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::text::{encode_uri_component, keep_hangul_words, split_paragraphs};
 
@@ -525,7 +526,18 @@ fn evidence_view(card: &EvidenceDraftCard, answer: Option<EvidenceAnswer>) -> Ev
     }
 }
 
+fn site_action_tool(tool: &str) -> bool {
+    matches!(tool, "site_submit" | "submit_form" | "site_login" | "site_fill_secret")
+}
+
 fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
+    if !SITE_ACTIONS_ENABLED {
+        match item {
+            ChatItem::Vault(card) if card.kind == KIND_LOGIN => return None,
+            ChatItem::ToolAction { card, .. } if site_action_tool(&card.tool) => return None,
+            _ => {}
+        }
+    }
     Some(match item {
         ChatItem::User { id, text, chips } => ChatRow {
             text: text.clone(),
