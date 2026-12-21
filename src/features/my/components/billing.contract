@@ -195,11 +195,7 @@ component MyCheckout
       children
     dialog id=`${testId}-alert-${scope}` role="alertdialog" aria-label=(alertTitle != "" ? alertTitle : alert)
       if alert != ""
-        if alertTitle != ""
-          text alertTitle testId=`${testId}-alert-text`
-          text alert testId=`${testId}-alert-body`
-        else
-          text alert testId=`${testId}-alert-text`
+        text alert testId=`${testId}-alert-text`
       button press=dismiss commandfor=`${testId}-alert-${scope}` command="close" testId=`${testId}-alert-close`
         text alertClose
 

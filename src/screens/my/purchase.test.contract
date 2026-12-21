@@ -322,8 +322,8 @@ test "without StoreKit products a buy tap reloads and says it is preparing witho
   tap "plan-upgrade"
   clock data
   clock +2500
-  expect text "plan-upgrade-alert-text" == "결제를 준비하고 있어요"
-  expect text "plan-upgrade-alert-body" == "곧 결제할 수 있어요. 준비되면 알려드릴게요."
+  expect text "plan-upgrade-alert-text" == "곧 결제할 수 있어요. 준비되면 알려드릴게요."
+  expect tree missing "plan-upgrade-alert-body"
   expect text "plan-upgrade-alert-close" == "확인"
   expect sent purchase times == 0
   expect sent meSettle times == 0
