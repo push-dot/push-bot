@@ -1,5 +1,6 @@
 use b1, b2, c1, h3, radiusPill from "../../../theme/tokens.contract"
 use GitHubStatus, GitHubReply, GitHubRepos, githubUserLine from "../../github/index.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 shape CodePlugin
   id: string
@@ -9,6 +10,10 @@ shape CodePlugin
   installed: bool
   enabled: bool
   ready: bool
+  version: string
+  permissions: string[]
+  addedPermissions: string[]
+  reapprovalRequired: bool
 
 shape CodePlugins
   loaded: bool
@@ -31,12 +36,16 @@ component CodePlugins
   state disconnectError = ""
   state unavailable = false
   state installStep = false
+  state reapproveId = ""
+  state reapprovePerms = []
+  state reapproveError = ""
   resource plugins = codePlugins() as shape CodePlugins else empty()
   resource github = githubIntegration() as shape GitHubStatus else empty()
   resource repos = githubRepos() when github.connected and github.userAuthorized as shape GitHubRepos else empty()
   derive showInstall = not github.connected or installStep or (github.userAuthorized and current(repos) and not repos.connected)
   derive userLine = githubUserLine(github.accountLogin, github.userAuthorized, github.userLogin)
   mutation changed as shape CodePluginReply refreshes plugins then afterChanged
+  mutation reapproved as shape CodePluginReply refreshes plugins then afterReapproved
   mutation linked as shape GitHubReply then afterLinked
   mutation authorized as shape GitHubReply then afterAuthorized
   mutation unlinked as shape GitHubReply then afterUnlinked
@@ -113,6 +122,27 @@ component CodePlugins
         writeError = r.ok ? "" : r.error
       case none
         writeError = writeError
+  action openReapprove(id: string, perms: string[])
+    reapproveId = id
+    reapprovePerms = perms
+    reapproveError = ""
+    showModal(`code-plugin-reapprove-${scope}`)
+  action approveReapproval
+    if not pending(reapproved) and reapproveId != ""
+      send reapproved = codePluginEnable(reapproveId)
+  action afterReapproved
+    match reapproved
+      case some(r)
+        if r.ok
+          reapproveError = ""
+          close(`code-plugin-reapprove-${scope}`)
+        else
+          reapproveError = r.error
+      case none
+        reapproveError = reapproveError
+  action closeReapproval
+    reapproveError = ""
+    close(`code-plugin-reapprove-${scope}`)
   action install(id: string)
     if not pending(changed)
       send changed = codePluginInstall(id)
@@ -207,6 +237,9 @@ component CodePlugins
                 if p.description != ""
                   text p.description class=c1 color="push.t2" white-space="pre-wrap" overflow-wrap="break-word"
                 row display="flex" flex-wrap="wrap" gap=8
+                  if p.reapprovalRequired
+                    button press=openReapprove(p.id, p.addedPermissions) disabled=pending(reapproved) appearance="none" min-height=36 padding="0 14px" border-radius=18 background-color="push.ac" testId=`plugin-${p.id}-reapprove`
+                      text t("code.plugins.reapproval") color="push.onFill" class=c1 font-weight=700
                   if not p.installed
                     button press=install(p.id) disabled=pending(changed) appearance="none" min-height=36 padding="0 14px" border-radius=18 background-color="push.ac" testId=`plugin-${p.id}-install`
                       text "설치" color="push.onFill" class=c1 font-weight=700
@@ -214,7 +247,7 @@ component CodePlugins
                     if p.enabled
                       button press=disable(p.id) disabled=pending(changed) appearance="none" min-height=36 padding="0 14px" border-radius=18 background-color="push.fill" testId=`plugin-${p.id}-disable`
                         text "끄기" color="push.t1" class=c1 font-weight=700
-                    else
+                    else if not p.reapprovalRequired
                       button press=enable(p.id) disabled=pending(changed) appearance="none" min-height=36 padding="0 14px" border-radius=18 background-color="push.ac" testId=`plugin-${p.id}-enable`
                         text "켜기" color="push.onFill" class=c1 font-weight=700
                     button press=uninstall(p.id) disabled=pending(changed) appearance="none" min-height=36 padding="0 14px" border-radius=18 background-color="push.fill" testId=`plugin-${p.id}-uninstall`
@@ -226,3 +259,10 @@ component CodePlugins
           text "연결 해제"
         button commandfor=`code-github-disconnect-${scope}` command="close" testId="code-github-disconnect-cancel"
           text "취소"
+      dialog id=`code-plugin-reapprove-${scope}` aria-label=t("code.plugins.reapprove.title") testId="code-plugin-reapprove-sheet"
+        SheetBody(title=t("code.plugins.reapprove.title"), description=t("code.plugins.reapprove.description"), titleId="code-plugin-reapprove-title", testId="code-plugin-reapprove-body", gap=12, page=false, closeId="", close=closeReapproval, actionLabel=t("code.plugins.reapprove.approve"), action=approveReapproval, actionId="code-plugin-reapprove-approve", actionDisabled=pending(reapproved), secondaryLabel=t("code.plugins.reapprove.later"), secondary=closeReapproval, secondaryId="code-plugin-reapprove-later", secondaryDisabled=pending(reapproved), slimAction=false, actionTone="brand")
+          column gap=8
+            for perm, i in reapprovePerms key=i
+              text perm class=b1 color="push.t1" testId=`code-plugin-reapprove-permission-${i}`
+            if reapproveError != ""
+              text reapproveError class=c1 color="push.red" role="alert" testId="code-plugin-reapprove-error"

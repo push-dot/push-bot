@@ -1,6 +1,6 @@
 use serde_json::Value as Json;
 
-use crate::shared::api::contract::read::{flag, number, opt_text, text};
+use crate::shared::api::contract::read::{flag, list, number, opt_text, text};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginWire {
@@ -11,6 +11,10 @@ pub struct PluginWire {
     pub installed: bool,
     pub enabled: bool,
     pub ready: bool,
+    pub version: String,
+    pub permissions: Vec<String>,
+    pub added_permissions: Vec<String>,
+    pub reapproval_required: bool,
 }
 
 pub fn plugin(v: &Json) -> Option<PluginWire> {
@@ -26,6 +30,10 @@ pub fn plugin(v: &Json) -> Option<PluginWire> {
         installed: flag(v, "installed"),
         enabled: flag(v, "enabled"),
         ready: flag(v, "ready"),
+        version: text(v, "version"),
+        permissions: list(v.get("permissions"), |p| p.as_str().map(str::to_string)),
+        added_permissions: list(v.get("addedPermissions"), |p| p.as_str().map(str::to_string)),
+        reapproval_required: flag(v, "reapprovalRequired"),
     })
 }
 

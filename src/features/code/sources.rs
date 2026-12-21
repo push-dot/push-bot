@@ -76,6 +76,10 @@ fn plugin_shape(plugin: crate::features::code::api::PluginWire) -> shapes::CodeP
         installed: plugin.installed,
         enabled: plugin.enabled,
         ready: plugin.ready,
+        version: plugin.version,
+        permissions: plugin.permissions,
+        added_permissions: plugin.added_permissions,
+        reapproval_required: plugin.reapproval_required,
     }
 }
 

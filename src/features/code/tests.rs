@@ -81,6 +81,29 @@ fn a_plugin_list_keeps_install_and_enable_flags() {
 }
 
 #[test]
+fn a_plugin_that_added_permissions_carries_its_reapproval_state() {
+    let body = json!([{
+        "id": "pstack",
+        "name": "pstack",
+        "description": "skill",
+        "kind": "skill",
+        "installed": true,
+        "enabled": false,
+        "ready": false,
+        "version": "2.0.0",
+        "permissions": ["skills", "hooks"],
+        "addedPermissions": ["hooks"],
+        "reapprovalRequired": true
+    }]);
+    let items = plugins(&body);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].version, "2.0.0");
+    assert_eq!(items[0].permissions, vec!["skills".to_string(), "hooks".to_string()]);
+    assert_eq!(items[0].added_permissions, vec!["hooks".to_string()]);
+    assert!(items[0].reapproval_required);
+}
+
+#[test]
 fn plugin_actions_post_under_the_code_plugins_path() {
     assert_eq!(plugin_action_path("push-app", "install"), "code/plugins/push-app/install");
     assert_eq!(plugin_action_path("pstack", "enable"), "code/plugins/pstack/enable");

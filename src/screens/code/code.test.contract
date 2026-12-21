@@ -75,7 +75,7 @@ test "a PRO person who taps add opens a safe draft session"
 
 test "연결 opens the plugin list and install, enable, and disable post to code-api"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false}]}
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": ["tools:push-app"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}]}
   answer source codePluginInstall with {"ok": true, "error": ""}
   answer source codePluginDisable with {"ok": true, "error": ""}
   answer source codePluginEnable with {"ok": true, "error": ""}
@@ -99,6 +99,50 @@ test "연결 opens the plugin list and install, enable, and disable post to code
   tap "plugin-superpowers-enable"
   clock data
   expect sent codePluginEnable times == 1
+
+test "a plugin that added permissions is approved from its re-approval sheet"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePluginEnable with {"ok": true, "error": ""}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "plugin-pstack-reapprove" == "다시 승인이 필요해요"
+  expect tree missing "plugin-pstack-enable"
+  tap "plugin-pstack-reapprove"
+  clock data
+  expect open "code-plugin-reapprove-sheet"
+  expect text "code-plugin-reapprove-permission-0" == "hooks"
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": true, "ready": true, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": [], "reapprovalRequired": false}]}
+  tap "code-plugin-reapprove-approve"
+  clock data
+  expect sent codePluginEnable times == 1
+  expect closed "code-plugin-reapprove-sheet"
+  expect tree missing "plugin-pstack-reapprove"
+  expect text "plugin-pstack-status" == "켜짐"
+
+test "a failed re-approval keeps the sheet and shows the server message"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePluginEnable with {"ok": false, "error": "권한을 승인하지 못했어요."}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "plugin-pstack-reapprove"
+  clock data
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  tap "code-plugin-reapprove-approve"
+  clock data
+  expect sent codePluginEnable times == 1
+  expect open "code-plugin-reapprove-sheet"
+  expect text "code-plugin-reapprove-error" == "권한을 승인하지 못했어요."
+  expect tree has "plugin-pstack-reapprove"
 
 test "a plugin list error names the failure and a retry"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

@@ -51,5 +51,10 @@
   "crash.title": "앱이 예기치 않게 멈췄어요",
   "crash.description": "오류 정보를 보내 주시면 고치는 데 도움이 돼요.",
   "crash.send": "보내기",
-  "crash.dismiss": "보내지 않기"
+  "crash.dismiss": "보내지 않기",
+  "code.plugins.reapproval": "다시 승인이 필요해요",
+  "code.plugins.reapprove.title": "새로 추가된 권한이에요",
+  "code.plugins.reapprove.description": "승인하기 전에는 이 플러그인을 쓸 수 없어요.",
+  "code.plugins.reapprove.approve": "승인",
+  "code.plugins.reapprove.later": "나중에"
 }

@@ -50,5 +50,10 @@
   "crash.title": "The App Quit Unexpectedly",
   "crash.description": "Sending the error details helps us fix it.",
   "crash.send": "Send",
-  "crash.dismiss": "Don't Send"
+  "crash.dismiss": "Don't Send",
+  "code.plugins.reapproval": "Needs approval again",
+  "code.plugins.reapprove.title": "New permissions",
+  "code.plugins.reapprove.description": "You can use this plugin after you approve the new permissions.",
+  "code.plugins.reapprove.approve": "Approve",
+  "code.plugins.reapprove.later": "Later"
 }

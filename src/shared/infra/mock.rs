@@ -609,7 +609,10 @@ fn plugin_view(id: &str, name: &str, description: &str, kind: &str, installed: b
         "enabled": enabled,
         "installedVersion": if installed { Value::String("1".into()) } else { Value::Null },
         "config": {},
-        "ready": installed && enabled
+        "ready": installed && enabled,
+        "permissions": if id == "push-app" { json!(["tools:push-app"]) } else { json!(["skills"]) },
+        "addedPermissions": [],
+        "reapprovalRequired": false
     })
 }
 
