@@ -38,6 +38,9 @@ shape CodeUpload
 shape CodeConsent
   off: bool
 
+shape CodeDraft
+  text: string
+
 shape CodeSessionView
   loaded: bool
   id: string
@@ -101,6 +104,9 @@ component CodeSession
     pickedSeq: number
     clearPicked: action
   state draft = ""
+  state draftRestored = false
+  state draftSession = ""
+  state draftTouched = false
   state attached: Staged[] = []
   state queue: Picked[] = []
   state sentDraft = ""
@@ -116,9 +122,16 @@ component CodeSession
   state consentDismissed = false
   state consentGranted = false
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
+  resource savedDraft = codeDraft(sessionId) as shape CodeDraft else empty()
   resource aiConsent = codeConsents() when sessionId == "new" as shape CodeConsent else empty()
   derive consentNeeded = sessionId == "new" and not consentGranted and current(aiConsent) and aiConsent.off
   mutation granted as shape Done then afterGrant
+  mutation storedDraft as shape Done
+  mutation clearedDraft as shape Done
+  task restoreDraft when current(savedDraft) key=`${sessionId}|${savedDraft.text}`
+    after(1, restoreDraftNow)
+  task saveDraft when draftRestored and draftSession == sessionId key=draft
+    after(1000, saveDraftNow)
   task askConsent when consentNeeded and not consentDismissed and not consentOpen
     after(1, openConsent)
   action openConsent
@@ -131,9 +144,10 @@ component CodeSession
   mutation actionApproved as shape CodeSessionView
   mutation actionDiscarded as shape CodeSessionView
   derive view = newer(newer(newer(newer(newer(newer(thread, sent), stopped), approved), discarded), actionApproved), actionDiscarded)
-  derive canSend = draft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
+  derive currentDraft = draftSession == sessionId ? draft : ""
+  derive canSend = currentDraft.trim() != "" and view.loaded and not view.running and not pending(sent) and not pending(uploaded) and queue.length == 0
   derive model = currentModel(plan, pickedModel, sessionModel)
-  resource mentionAt = chatMentionAt(draft) as shape MentionAt else empty()
+  resource mentionAt = chatMentionAt(currentDraft) as shape MentionAt else empty()
   resource files = codeFiles(sessionId, mentionAt.query) when mentionAt.open as shape MentionView else empty()
   task modelRejected when view.modelRejected key=view.modelRejected
     after(1, useDefaultModel)
@@ -171,15 +185,31 @@ component CodeSession
       step = step + 1
   action goCreated
     swap(path("session", view.id))
+  action restoreDraftNow
+    if draftSession != sessionId
+      draftSession = sessionId
+      draft = savedDraft.text
+      draftTouched = false
+    else if not draftTouched
+      draft = savedDraft.text
+    draftRestored = true
+  action saveDraftNow
+    send storedDraft = codeSaveDraft(sessionId, currentDraft)
   action edit(value: string)
     draft = value
+    draftSession = sessionId
+    draftTouched = true
   action startMention
-    draft = (draft == "" or draft.endsWith(" ") or draft.endsWith("\n")) ? `${draft}@` : `${draft} @`
+    draft = (currentDraft == "" or currentDraft.endsWith(" ") or currentDraft.endsWith("\n")) ? `${currentDraft}@` : `${currentDraft} @`
+    draftSession = sessionId
+    draftTouched = true
     focus("composer")
   action focusComposer
     focus("composer")
   action pickFile(path: string)
-    draft = `${draft.slice(0, draft.length - mentionAt.query.length)}${path} `
+    draft = `${currentDraft.slice(0, currentDraft.length - mentionAt.query.length)}${path} `
+    draftSession = sessionId
+    draftTouched = true
     focus("composer")
   action attach
     openAttach()
@@ -221,8 +251,11 @@ component CodeSession
     attached = attached.filter(f => f.path != path)
     queue = queue.filter(f => f.path != path)
   action clearSent
-    if draft == sentDraft
+    if currentDraft == sentDraft
       draft = ""
+      send clearedDraft = codeClearDraft(sessionId)
+    else
+      send storedDraft = codeSaveDraft(sessionId, currentDraft)
     attached = attached.filter(a => not sentIds.includes(a.id))
     sentIds = []
     sentFiles = []
@@ -244,10 +277,10 @@ component CodeSession
     away = false
     let doneFiles = attached.filter(a => a.status == "done")
     let doneIds = doneFiles.map(a => a.id)
-    sentDraft = draft
+    sentDraft = currentDraft
     sentFiles = doneFiles
     sentIds = doneIds
-    send sent = codeSend(sessionId, draft.trim(), modelId(model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+    send sent = codeSend(sessionId, currentDraft.trim(), modelId(model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
   action agreeConsent(reference: bool)
     consentFailed = false
     send granted = agreeConsents(reference)
@@ -259,7 +292,7 @@ component CodeSession
           consentDismissed = true
           consentGranted = true
           refresh aiConsent
-          if draft.trim() != ""
+          if currentDraft.trim() != ""
             sendNow()
         else
           consentFailed = true
@@ -362,7 +395,7 @@ component CodeSession
               if view.error != ""
                 text view.error class=c1 color="push.red" role="alert" testId="code-session-error"
         column padding="8px 12px 12px" flex-shrink=0
-          CodeComposer(draft=draft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
+          CodeComposer(draft=currentDraft, running=view.running, canSend=canSend, model=model, mentionOpen=mentionAt.open, mentionEmpty=files.empty, mentionGroups=files.groups, attached=attached, errorAttachment=view.errorAttachment, errorText=view.error, edit=edit, send=send, stop=stop, startMention=startMention, openModel=openModel, pickFile=pickFile, attach=attach, unstage=unstage)
       dialog id=`publish-discard-${sessionId}` role="alertdialog" aria-label="변경을 버릴까요?"
         text "버리면 되돌릴 수 없어요." class=c1 color="push.t2"
         button press=discard destructive=true commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-confirm"

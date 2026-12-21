@@ -23,7 +23,7 @@ pub use session::Desk;
 use session::{list_view, ActionDecision, PublishAction, Send, Stop, Thread};
 pub use upload::Upload;
 
-pub const SOURCES: [&str; 17] = [
+pub const SOURCES: [&str; 20] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
@@ -41,6 +41,9 @@ pub const SOURCES: [&str; 17] = [
     "codeActionApprove",
     "codeActionDiscard",
     "codeUpload",
+    "codeDraft",
+    "codeSaveDraft",
+    "codeClearDraft",
 ];
 
 fn text(args: &[Value]) -> String {
@@ -306,6 +309,9 @@ fn attachment_files(ids: &[String], names: Vec<String>, kinds: Vec<String>, size
 }
 
 pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+    if let Some(flow) = crate::app::drafts::start(source, args) {
+        return Some(Ok(Start::Flow(flow)));
+    }
     let id = text(args);
     let text_at = |at| args.get(at).and_then(Value::as_str).unwrap_or_default().to_string();
     match source {

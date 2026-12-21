@@ -1,6 +1,7 @@
 pub mod cache;
 pub mod crash;
 pub mod diagnostics;
+pub mod drafts;
 pub mod flow;
 #[cfg(test)]
 pub mod kit;

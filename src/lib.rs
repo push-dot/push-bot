@@ -201,6 +201,9 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeActionApprove",
     "codeActionDiscard",
     "codeUpload",
+    "codeDraft",
+    "codeSaveDraft",
+    "codeClearDraft",
     "githubIntegration",
     "githubInstall",
     "githubAuthorize",
@@ -278,7 +281,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 

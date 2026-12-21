@@ -453,6 +453,7 @@ enum SignOutStep {
     ClearingCache,
     ClearingDiagnostics,
     ClearingCrash,
+    ClearingDrafts,
 }
 
 #[derive(Debug, Default)]
@@ -529,7 +530,11 @@ impl Flow for SignOut {
                 self.0 = SignOutStep::ClearingCrash;
                 Next::Need(crate::app::crash::clear())
             }
-            (SignOutStep::ClearingCrash, _) => Next::Done(Reply::SignedOut),
+            (SignOutStep::ClearingCrash, _) => {
+                self.0 = SignOutStep::ClearingDrafts;
+                Next::Need(crate::app::drafts::clear())
+            }
+            (SignOutStep::ClearingDrafts, _) => Next::Done(Reply::SignedOut),
         }
     }
 }
@@ -540,6 +545,7 @@ pub struct AccountDeleted {
     cache_cleared: bool,
     diagnostics_cleared: bool,
     crash_cleared: bool,
+    drafts_cleared: bool,
 }
 
 impl Flow for AccountDeleted {
@@ -562,6 +568,10 @@ impl Flow for AccountDeleted {
         if !self.crash_cleared {
             self.crash_cleared = true;
             return Next::Need(crate::app::crash::clear());
+        }
+        if !self.drafts_cleared {
+            self.drafts_cleared = true;
+            return Next::Need(crate::app::drafts::clear());
         }
         Next::Done(Reply::SignedOut)
     }
