@@ -1,6 +1,33 @@
 use crate::features::my::constants::*;
 use crate::features::terms::{Business, LegalOperator};
+use crate::shared::utils::text::encode_uri_component;
 use crate::shared::utils::time::Local;
+
+pub struct SupportContext<'a> {
+    pub version: &'a str,
+    pub build: &'a str,
+    pub screen: &'a str,
+    pub os: &'a str,
+    pub diagnostics: &'a str,
+}
+
+pub fn support_body(context: &SupportContext<'_>) -> String {
+    let mut lines = vec![
+        String::new(),
+        "(여기에 내용을 적어 주세요)".to_string(),
+        String::new(),
+        format!("앱 버전: {}", context.version),
+        format!("빌드: {}", context.build),
+        format!("화면: {}", context.screen),
+        format!("OS 버전: {}", context.os),
+    ];
+    let diagnostics = context.diagnostics.trim();
+    if !diagnostics.is_empty() {
+        lines.push("시작 진단:".into());
+        lines.push(diagnostics.into());
+    }
+    lines.join("\n")
+}
 
 pub fn tone_row_label(label: &str) -> String {
     format!("말투 {label}")
@@ -41,8 +68,8 @@ pub fn paid_lines() -> Vec<String> {
         .collect()
 }
 
-pub fn support_mail(op: &LegalOperator) -> String {
-    format!("{}{}", MAILTO, op.contact_email())
+pub fn support_mail(op: &LegalOperator, context: &SupportContext<'_>) -> String {
+    format!("{}{}?body={}", MAILTO, op.contact_email(), encode_uri_component(&support_body(context)))
 }
 
 pub fn business_lines(op: &LegalOperator) -> Vec<String> {
@@ -139,7 +166,44 @@ mod tests {
             contact_email: "a@b.c".into(),
         };
         assert_eq!(business_lines(&person), Vec::<String>::new());
-        assert_eq!(support_mail(&person), "mailto:a@b.c");
+        let context = SupportContext {
+            version: "1.2.3",
+            build: "45",
+            screen: "마이",
+            os: "ios 26.0",
+            diagnostics: "",
+        };
+        assert_eq!(
+            support_mail(&person, &context),
+            format!("mailto:a@b.c?body={}", encode_uri_component(&support_body(&context)))
+        );
+    }
+
+    #[test]
+    fn a_support_body_starts_with_room_to_write_and_carries_app_info_only() {
+        let context = SupportContext {
+            version: "1.2.3",
+            build: "45",
+            screen: "마이",
+            os: "ios 26.0",
+            diagnostics: "startedAt 1 app 1.2.3 (45)\naccess 12ms network",
+        };
+        let body = support_body(&context);
+        assert!(body.starts_with("\n(여기에 내용을 적어 주세요)\n"));
+        for expected in [
+            "앱 버전: 1.2.3",
+            "빌드: 45",
+            "화면: 마이",
+            "OS 버전: ios 26.0",
+            "시작 진단:\nstartedAt 1 app 1.2.3 (45)\naccess 12ms network",
+        ] {
+            assert!(body.contains(expected), "{expected} missing from {body}");
+        }
+        for secret in ["accountId", "userId", "010-1234-5678", "user@example.com", "accessToken", "refreshToken"] {
+            assert!(!body.contains(secret), "{secret} leaked into {body}");
+        }
+        let without = SupportContext { diagnostics: "", ..context };
+        assert!(!support_body(&without).contains("시작 진단"));
     }
 
     #[test]

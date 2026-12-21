@@ -26,6 +26,7 @@ shape MySettings
   toneLabel: string
   toneOptions: MyOption[]
   supportUrl: string
+  supportBody: string
   business: string[]
 
 shape Reply

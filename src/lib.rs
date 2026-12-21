@@ -89,6 +89,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "notionConnect",
     "notionDisconnect",
     "notionImport",
+    "feedbackScreenshot",
+    "feedbackScreenshotClear",
     "meBilling",
     "mePlans",
     "meFakeBuy",

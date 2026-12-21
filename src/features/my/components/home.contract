@@ -1,8 +1,10 @@
-use b1, c1 from "../../../theme/tokens.contract"
+use b1, c1, radiusCard from "../../../theme/tokens.contract"
 use MyGroup, MyTitle, MyRow, MyPick, MySwitch from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use Toast from "../../../shared/components/toast.contract"
 use MyOption, Reply, MySettings from "./shapes.contract"
+use SavedFile from "../../files/index.contract"
+use Done from "../../auth/index.contract"
 
 shape MyHomeData
   name: string
@@ -38,7 +40,10 @@ component MyHomeLive
   resource settings = meSettings() as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
+  mutation stagedShot as shape SavedFile then afterStagedShot
+  mutation clearedShot as shape Done
   state toast = ""
+  state shotError = ""
   derive saveError = match saved { case some(r) => r.error, case none => "" }
   derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
   derive toneShown = match toneRow { case some(o) => o.label, case none => "" }
@@ -65,6 +70,25 @@ component MyHomeLive
         toast = toast
   action hideToast
     toast = ""
+  action pickScreenshot
+    showPicker("my-support-screenshot-input")
+  action pickedScreenshot(files: Picked[])
+    match first(files)
+      case some(f)
+        send stagedShot = feedbackScreenshot(f.path, f.name)
+      case none
+        send clearedShot = feedbackScreenshotClear()
+  action afterStagedShot
+    match stagedShot
+      case some(f)
+        if f.ok
+          share(title="Push Bot 문의", text=settings.supportBody, files=[f.path])
+        else
+          shotError = f.errorBody
+      case none
+        shotError = shotError
+  action cancelScreenshot
+    send clearedShot = feedbackScreenshotClear()
   action openLanguage
     openURL("app-settings:")
   view
@@ -125,3 +149,10 @@ component MyHomeLive
               MyRow(label="유료 서비스 이용약관", value="", href="https://push.devcyjoon.tech/paid-terms", first=false, bold=false, testId="my-paid")
               MyRow(label="서비스 이용약관", value="", href=path("terms", "termsOfService"), first=false, bold=false, testId="my-terms")
               MyRow(label="오픈소스 라이선스", value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
+            column margin="12px 20px 0" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
+              button press=pickScreenshot testId="my-support-screenshot" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56
+                text "스크린샷도 보낼래요" flex=1 class=b1 color="push.t1" text-align="left"
+                image "symbol:photo" font-size=16 color="push.t3" aria-hidden=true
+              if shotError != ""
+                text shotError color="push.red" class=c1 padding="0 0 12px 0" testId="my-support-screenshot-error"
+              input type="file" id="my-support-screenshot-input" accept="image/png,image/jpeg,image/gif,image/webp" change=pickedScreenshot cancel=cancelScreenshot display="none" aria-label="스크린샷 첨부" testId="my-support-screenshot-input"

@@ -209,6 +209,16 @@ impl World {
                 self.stored.retain(|name, _| name != &path && !name.starts_with(&prefix));
                 Value::Null
             }
+            Some("fs.copyFile") => {
+                let destination = op["args"]["destination"].as_str().unwrap_or_default().to_string();
+                match self.stored.get(&path).cloned() {
+                    Some(bytes) => {
+                        self.stored.insert(destination, bytes);
+                        Value::Null
+                    }
+                    None => json!({ "error": "ENOENT" }),
+                }
+            }
             _ => {
                 self.files.remove(&path);
                 Value::Null

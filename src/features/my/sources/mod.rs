@@ -1,6 +1,7 @@
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
+mod feedback;
 mod google;
 mod notion;
 mod overlay;
@@ -34,7 +35,7 @@ use crate::features::my::{
     REPLY_LATER, TONES,
 };
 use crate::features::my::{
-    business_lines, failed_text, marketing_opt_in_notice, marketing_result, paid_lines, phone_text, support_mail, tone_row_label,
+    business_lines, failed_text, marketing_opt_in_notice, marketing_result, paid_lines, phone_text, support_body, support_mail, tone_row_label, SupportContext,
     FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING, FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
 use crate::features::terms::operator;
@@ -45,7 +46,7 @@ use crate::shared::api::session::session_of;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 30] = [
+pub const SOURCES: [&str; 32] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -76,6 +77,8 @@ pub const SOURCES: [&str; 30] = [
     "notionConnect",
     "notionDisconnect",
     "notionImport",
+    "feedbackScreenshot",
+    "feedbackScreenshotClear",
 ];
 
 pub const GOOGLE_STATUS_FAILED: &str = "Google 연결 상태를 불러오지 못했어요.";
@@ -551,7 +554,7 @@ impl Flow for ProfileList {
     }
 }
 
-fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
+fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result<Value, ApiFailure> {
     let mut got = got.into_iter();
     let s = got.next().unwrap_or(Ok(None))?.unwrap_or_default();
     let consent = got.next().and_then(|c| c.ok().flatten());
@@ -585,10 +588,80 @@ fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
         tone_key: tone.0.into(),
         tone_label: tone_row_label(tone.1),
         tone_options: options(&TONES),
-        support_url: support_mail(operator()),
+        support_url: {
+            let os = crate::shared::utils::platform::os_label();
+            let context = SupportContext {
+                version: &app.version,
+                build: &app.build,
+                screen: "마이",
+                os: &os,
+                diagnostics,
+            };
+            support_mail(operator(), &context)
+        },
+        support_body: {
+            let os = crate::shared::utils::platform::os_label();
+            let context = SupportContext {
+                version: &app.version,
+                build: &app.build,
+                screen: "마이",
+                os: &os,
+                diagnostics,
+            };
+            support_body(&context)
+        },
         business: business_lines(operator()),
     }
     .to_value())
+}
+
+enum SettingsStep {
+    Read,
+    Run(Steps),
+}
+
+pub struct Settings {
+    step: SettingsStep,
+}
+
+impl Settings {
+    fn new() -> Settings {
+        Settings { step: SettingsStep::Read }
+    }
+}
+
+fn stored_json(value: &Json) -> Option<Json> {
+    let bytes = exact_runner::agent::unbase64(value.get("base64")?.as_str()?)?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+impl Flow for Settings {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        match &mut self.step {
+            SettingsStep::Read => {
+                let diagnostics = match got {
+                    Got::Start => return Next::Need(Need::Storage("fs.readFile", json!({ "path": crate::app::diagnostics::FILE }))),
+                    Got::Storage(Ok(value)) => stored_json(&value)
+                        .map(|value| crate::app::diagnostics::startup_diagnostics(&value))
+                        .unwrap_or_default(),
+                    _ => String::new(),
+                };
+                let steps = Steps::new(vec![get_settings().or_stop(), get_consents()], move |app, _, _, got| {
+                    settings_value(app, got, &diagnostics)
+                })
+                .parallel();
+                self.step = SettingsStep::Run(steps);
+                self.step(app, store, now, Got::Start)
+            }
+            SettingsStep::Run(steps) => steps.step(app, store, now, got),
+        }
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        if let SettingsStep::Run(steps) = &mut self.step {
+            steps.cancel(app);
+        }
+    }
 }
 
 fn draft_of(value: &Value) -> Option<CareerDraft> {
@@ -764,6 +837,9 @@ fn google_integration_value(got: Fetched, now: f64, zone: Zone) -> Value {
 }
 
 pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+    if let Some(flow) = feedback::start(source, args) {
+        return Some(Ok(Start::Flow(flow)));
+    }
     match source {
         "meHome" => flow(
             Steps::new(vec![get_profile(), get_billing(), get_settings(), get_memories()], |app, store, _, got| {
@@ -897,7 +973,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             }
             .to_value())
         })),
-        "meSettings" => flow(Steps::new(vec![get_settings().or_stop(), get_consents()], |_, _, _, got| settings_value(got)).parallel()),
+        "meSettings" => flow(Settings::new()),
         "meSetReference" => flow(write(put_consents(json!({ "referenceData": flag(args, 0) })), Some(FAILED_REFERENCE))),
         "meSetConversationMemory" => flow(write(put_consents(json!({ "conversationMemory": flag(args, 0) })), Some(FAILED_REFERENCE))),
         "meSetMarketing" => {

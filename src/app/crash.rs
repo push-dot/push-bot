@@ -739,7 +739,7 @@ fn platform() -> &'static str {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn os_version() -> String {
+pub(crate) fn os_version() -> String {
     let uname = rustix::system::uname();
     let release = uname.release().to_string_lossy();
     let text = if release.is_empty() {

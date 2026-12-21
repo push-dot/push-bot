@@ -1577,7 +1577,8 @@
             "label": "친근한"
           }
         ],
-        "supportUrl": "mailto:support@push.devcyjoon.tech",
+        "supportUrl": "mailto:support@push.devcyjoon.tech?body=%0A(%EC%97%AC%EA%B8%B0%EC%97%90%20%EB%82%B4%EC%9A%A9%EC%9D%84%20%EC%A0%81%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94)%0A%0A%EC%95%B1%20%EB%B2%84%EC%A0%84%3A%201.0.0%0A%EB%B9%8C%EB%93%9C%3A%20%0A%ED%99%94%EB%A9%B4%3A%20%EB%A7%88%EC%9D%B4%0AOS%20%EB%B2%84%EC%A0%84%3A%20desktop",
+        "supportBody": "\n(여기에 내용을 적어 주세요)\n\n앱 버전: 1.0.0\n빌드: \n화면: 마이\nOS 버전: desktop",
         "business": [
           "상호 데브씨와이준",
           "대표자 채영준",
@@ -1861,7 +1862,8 @@
             "label": "친근한"
           }
         ],
-        "supportUrl": "mailto:support@push.devcyjoon.tech",
+        "supportUrl": "mailto:support@push.devcyjoon.tech?body=%0A(%EC%97%AC%EA%B8%B0%EC%97%90%20%EB%82%B4%EC%9A%A9%EC%9D%84%20%EC%A0%81%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94)%0A%0A%EC%95%B1%20%EB%B2%84%EC%A0%84%3A%201.0.0%0A%EB%B9%8C%EB%93%9C%3A%20%0A%ED%99%94%EB%A9%B4%3A%20%EB%A7%88%EC%9D%B4%0AOS%20%EB%B2%84%EC%A0%84%3A%20desktop",
+        "supportBody": "\n(여기에 내용을 적어 주세요)\n\n앱 버전: 1.0.0\n빌드: \n화면: 마이\nOS 버전: desktop",
         "business": [
           "상호 데브씨와이준",
           "대표자 채영준",
