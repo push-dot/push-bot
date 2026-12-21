@@ -11,16 +11,17 @@ pub use overlay::overlay;
 
 use super::api::{
     careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, delete_notion, get_bot_access, get_consents, get_contact,
-    get_google_integration, get_invites, get_memories, get_notion_integration, get_phone, get_profile, get_settings, google_integration, has_avatar, on,
-    patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications, profile_documents,
-    profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure, user_id,
+    get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_phone, get_profile, get_settings, google_integration, has_avatar,
+    on, patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
+    profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure, user_id,
 };
-use crate::app::flow::{data_of, Flow, Got, Next, Reply};
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
+use crate::features::auth::{apple_authorization_code, apple_request, AppleCode};
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
@@ -623,6 +624,8 @@ impl Flow for Phone {
 enum Delete {
     Contact,
     Verify,
+    Provider,
+    Apple,
     Remove,
     Forget,
 }
@@ -631,6 +634,16 @@ struct DeleteAccount {
     code: String,
     step: Delete,
     forget: AccountDeleted,
+}
+
+impl DeleteAccount {
+    fn error(message: &str) -> Next {
+        Next::Done(Reply::Answer(Ok(shapes::ReplyShapes {
+            ok: false,
+            error: message.into(),
+        }
+        .to_value())))
+    }
 }
 
 impl Flow for DeleteAccount {
@@ -652,10 +665,39 @@ impl Flow for DeleteAccount {
             Delete::Verify => match data_of(got).and_then(|v| session_of(&v.unwrap_or_default(), now)) {
                 Ok(session) => {
                     let _ = app.auth.sessions.save(store, &session);
-                    self.step = Delete::Remove;
-                    delete_me()
+                    self.step = Delete::Provider;
+                    get_me()
                 }
                 Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_CODE_WRONG)),
+            },
+            Delete::Provider => match data_of(got) {
+                Ok(me) => {
+                    let provider = me.as_ref().map(|v| json_text(v, "provider")).unwrap_or_default();
+                    if provider != "apple" {
+                        self.step = Delete::Remove;
+                        return delete_me(None);
+                    }
+                    let nonce = app.auth.key(store);
+                    match apple_request(&nonce) {
+                        Some(request) => {
+                            self.step = Delete::Apple;
+                            Next::Need(Need::Native(request))
+                        }
+                        None => Self::error("Apple 확인을 마치지 못했어요. 다시 시도해 주세요."),
+                    }
+                }
+                Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_LATER)),
+            },
+            Delete::Apple => match got {
+                Got::Native(outcome) => match apple_authorization_code(&outcome) {
+                    AppleCode::Code(code) => {
+                        self.step = Delete::Remove;
+                        delete_me(Some(&code))
+                    }
+                    AppleCode::Cancelled => Self::error("Apple 확인을 마쳐야 탈퇴할 수 있어요"),
+                    AppleCode::Failed => Self::error("Apple 확인을 마치지 못했어요. 다시 시도해 주세요."),
+                },
+                _ => Self::error("Apple 확인을 마치지 못했어요. 다시 시도해 주세요."),
             },
             Delete::Remove => match data_of(got) {
                 Ok(_) => {
@@ -1140,3 +1182,6 @@ mod memory_edit_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod delete_tests;

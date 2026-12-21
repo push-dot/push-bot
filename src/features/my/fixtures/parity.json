@@ -1925,6 +1925,16 @@
         }
       },
       {
+        "method": "GET",
+        "path": "/auth/me",
+        "status": 200,
+        "body": {
+          "data": {
+            "provider": "phone"
+          }
+        }
+      },
+      {
         "method": "DELETE",
         "path": "/me",
         "status": 204,
@@ -1970,6 +1980,12 @@
           "phone": "+821012345678",
           "code": "123456"
         }
+      },
+      {
+        "method": "GET",
+        "path": "/auth/me",
+        "authorization": "Bearer A2",
+        "body": null
       },
       {
         "method": "DELETE",

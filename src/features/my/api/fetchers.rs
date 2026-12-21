@@ -119,8 +119,15 @@ pub fn post_phone_verify(phone: &str, code: &str) -> Next {
     api(Method::Post, "auth/phone/verify", Some(json!({ "phone": phone, "code": code })))
 }
 
-pub fn delete_me() -> Next {
-    api(Method::Delete, "me", None)
+pub fn get_me() -> Next {
+    api(Method::Get, "auth/me", None)
+}
+
+pub fn delete_me(apple_authorization_code: Option<&str>) -> Next {
+    let body = apple_authorization_code
+        .filter(|code| !code.is_empty())
+        .map(|code| json!({ "appleAuthorizationCode": code }));
+    api(Method::Delete, "me", body)
 }
 
 pub fn get_bot_access() -> Next {

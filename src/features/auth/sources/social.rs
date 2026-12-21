@@ -93,7 +93,7 @@ impl Flow for OAuthSignIn {
     }
 }
 
-fn apple_request(nonce: &str) -> Option<exact_runner::Request> {
+pub(crate) fn apple_request(nonce: &str) -> Option<exact_runner::Request> {
     let options = IdentityOptions {
         identity: IdentityCredentialRequestOptions {
             mode: Some("active".into()),
@@ -122,6 +122,27 @@ pub fn apple_token(credential: &Value) -> Value {
 pub fn apple_full_name(token: &Value) -> Value {
     let name = &token["user"]["name"];
     json!({ "givenName": name["firstName"], "familyName": name["lastName"] })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum AppleCode {
+    Code(String),
+    Cancelled,
+    Failed,
+}
+
+pub(crate) fn apple_authorization_code(outcome: &Outcome) -> AppleCode {
+    match exact_data::modules::reply("sign-in.identity", outcome) {
+        Ok(credential) => {
+            let token = apple_token(&credential);
+            match token["authorization"]["code"].as_str().filter(|code| !code.is_empty()) {
+                Some(code) => AppleCode::Code(code.to_string()),
+                None => AppleCode::Failed,
+            }
+        }
+        Err(error) if APPLE_CANCELLED.contains(&error.code.as_str()) => AppleCode::Cancelled,
+        Err(_) => AppleCode::Failed,
+    }
 }
 
 #[derive(Debug)]
