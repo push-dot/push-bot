@@ -38,6 +38,7 @@ pub struct SessionWire {
     pub id: String,
     pub title: String,
     pub status: String,
+    pub outcome: Option<String>,
     pub model: Option<String>,
     pub conversation_id: Option<String>,
     pub approval_id: Option<String>,
@@ -72,6 +73,7 @@ pub struct EventWire {
     pub seq: f64,
     pub kind: String,
     pub text: String,
+    pub phase: String,
 }
 
 pub fn session(v: &Json) -> Option<SessionWire> {
@@ -83,6 +85,7 @@ pub fn session(v: &Json) -> Option<SessionWire> {
         id,
         title: text(v, "title"),
         status: text(v, "status"),
+        outcome: opt_text(v, "outcome").filter(|outcome| !outcome.is_empty()),
         model: v.get("model").and_then(Json::as_str).map(str::to_string),
         conversation_id: opt_text(v, "conversationId"),
         approval_id: opt_text(v, "approvalId"),
@@ -163,13 +166,10 @@ pub fn events(body: &Json) -> Vec<EventWire> {
                     if kind.is_empty() {
                         return None;
                     }
-                    let text = v
-                        .get("payload")
-                        .and_then(|p| p.get("text"))
-                        .and_then(Json::as_str)
-                        .unwrap_or_default()
-                        .to_string();
-                    Some(EventWire { seq, kind, text })
+                    let payload = v.get("payload");
+                    let text = payload.and_then(|p| p.get("text")).and_then(Json::as_str).unwrap_or_default().to_string();
+                    let phase = payload.and_then(|p| p.get("phase")).and_then(Json::as_str).unwrap_or_default().to_string();
+                    Some(EventWire { seq, kind, text, phase })
                 })
                 .collect()
         })

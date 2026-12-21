@@ -1,6 +1,7 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source botRoutines with {"loaded": true, "error": "", "items": []}
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
+answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
 test "the profile shows its rows, mutes optimistically and says why when refused"
@@ -142,3 +143,18 @@ test "the profile shows fo-mobile's skeleton until the Bot arrives"
   clock data
   expect tree missing "profile-loading"
   expect text "profile-name" == "토스"
+
+test "the profile lists routines and cancels one"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  answer source botProfile with {"loaded": true, "failed": false, "id": "b1", "name": "토스", "sub": "서버 개발자", "push": false, "hasPosting": false, "postingId": "", "appUrl": "", "webUrl": "", "muted": false, "revision": 1, "colorName": "violet", "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "groups": [], "sites": [], "swatches": [], "companies": []}
+  answer source botRoutines with {"loaded": true, "error": "", "items": [{"id": "r1", "kind": "check", "intervalMinutes": 240, "enabled": true, "nextRunAt": "2026-12-22T00:00:00Z"}]}
+  answer source deleteRoutine with {"ok": true, "code": "", "title": "", "body": ""}
+  at "/bots/b1/profile"
+  clock data
+  clock settle
+  expect text "routine-label-r1" == "확인 · 4시간마다"
+  tap "routine-cancel-r1"
+  answer source botRoutines with {"loaded": true, "error": "", "items": []}
+  clock data
+  expect tree missing "routine-label-r1"

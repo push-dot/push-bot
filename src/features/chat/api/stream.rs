@@ -98,12 +98,12 @@ pub fn delete_transcript(bot: &str) -> Next {
     need(Method::Delete, bot_path(bot, "transcript"), None)
 }
 
-pub fn put_reference_consent() -> Next {
-    need(
-        Method::Put,
-        "me/consents".into(),
-        Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })),
-    )
+pub fn put_consents(ai_transfer: bool, reference_data: bool) -> Next {
+    let mut body = json!({ "referenceData": reference_data, "aiTransfer": ai_transfer });
+    if ai_transfer {
+        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+    }
+    need(Method::Put, "me/consents".into(), Some(body))
 }
 
 pub fn allow_read_files() -> Next {

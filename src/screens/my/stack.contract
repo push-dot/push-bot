@@ -6,7 +6,7 @@ use MyVaultScreen from "../../features/vault/index.contract"
 fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "connections", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms"].includes(route)
 fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
 fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
-fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent"].includes(section)
+fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
 
 component MyScreens
   props
@@ -20,10 +20,14 @@ component MyScreens
     active: bool
     askPush: action
     pushState: string
+    pushAskedOK: bool
+    pushAskedFailed: bool
+    pushAskedPending: bool
+    pushAskedMessage: string
+    pushError: string
     birthDate: string
     country: string
-    productUpdates: bool
-    setProductUpdates: action
+    siteActions: bool
   view
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "applications"
@@ -37,9 +41,9 @@ component MyScreens
       else if route == "account"
         MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country)
       else if route == "connections"
-        MyConnectionsScreen(back=back)
+        MyConnectionsScreen(back=back, scope=scope)
       else if route == "notifications"
-        MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState, productOn=productUpdates, setProduct=setProductUpdates)
+        MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError)
       else if route == "theme"
         MyThemeScreen(theme=theme, pickTheme=pickTheme)
       else if route == "profileSection" and section == "home"
@@ -59,4 +63,4 @@ component MyScreens
       else if route == "terms"
         TermsDocument(kind=section, canAgree=false, showBar=false, close=back, agree=back)
       else
-        MyHome(active=active, theme=theme)
+        MyHome(active=active, theme=theme, siteActions=siteActions)

@@ -2,23 +2,26 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 mod google;
+mod notion;
 mod overlay;
 
 pub use google::GoogleReconnect;
+pub use notion::NotionConnect;
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_google_integration,
-    get_invites, get_memories, get_phone, get_profile, get_settings, google_integration, has_avatar, on, patch_memory, patch_profile, patch_settings,
-    post_invite, post_phone_send, post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all,
-    skills, tenure,
+    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, delete_notion, get_bot_access, get_consents, get_contact,
+    get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_phone, get_profile, get_settings, google_integration, has_avatar,
+    on, patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
+    profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure, user_id,
 };
-use crate::app::flow::{data_of, Flow, Got, Next, Reply};
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
 use crate::app::steps::{Fetch, Fetched, Steps};
 use crate::app::App;
 use crate::features::auth::failed as data_failed;
+use crate::features::auth::{apple_authorization_code, apple_request, AppleCode};
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
@@ -30,8 +33,8 @@ use crate::features::my::{
     REPLY_LATER, TONES,
 };
 use crate::features::my::{
-    business_lines, failed_text, marketing_result, paid_lines, phone_text, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING,
-    FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
+    business_lines, failed_text, marketing_opt_in_notice, marketing_result, paid_lines, phone_text, support_mail, tone_row_label,
+    FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING, FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
@@ -41,7 +44,7 @@ use crate::shared::api::session::session_of;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 25] = [
+pub const SOURCES: [&str; 30] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -59,6 +62,7 @@ pub const SOURCES: [&str; 25] = [
     "meSetReference",
     "meSetConversationMemory",
     "meSetMarketing",
+    "meSetProductUpdates",
     "meSetNotify",
     "meLogout",
     "meSendCode",
@@ -67,6 +71,10 @@ pub const SOURCES: [&str; 25] = [
     "meDesk",
     "meGoogleIntegration",
     "meGoogleReconnect",
+    "notionIntegration",
+    "notionConnect",
+    "notionDisconnect",
+    "notionImport",
 ];
 
 pub const GOOGLE_STATUS_FAILED: &str = "Google 연결 상태를 불러오지 못했어요.";
@@ -85,6 +93,19 @@ fn text(args: &[Value], at: usize) -> String {
 
 fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
+}
+
+fn consent_marketing(consent: Option<&Json>) -> bool {
+    consent
+        .and_then(|c| c.get("marketing").and_then(Json::as_bool))
+        .or_else(|| consent.and_then(|c| c.get("terms")).and_then(|t| t.get("marketing")).and_then(Json::as_bool))
+        .unwrap_or_default()
+}
+
+fn consent_marketing_at(consent: Option<&Json>) -> Option<&str> {
+    consent
+        .and_then(|c| c.get("marketingAt").and_then(Json::as_str))
+        .or_else(|| consent.and_then(|c| c.get("terms")).and_then(|t| t.get("marketingAt")).and_then(Json::as_str))
 }
 
 fn memory_source(m: &Json) -> String {
@@ -216,8 +237,12 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
     .to_value())
 }
 
-fn profile_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
+fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
     let p = got?.unwrap_or_default();
+    let id = user_id(&p);
+    if !id.is_empty() {
+        app.user_id = id;
+    }
     let name = json_text(&p, "displayName");
     let careers = careers(&p);
     let skills = skills(&p);
@@ -548,7 +573,7 @@ fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
                 on: on(&s, key),
             })
             .collect(),
-        marketing: consent.as_ref().and_then(|c| c.get("terms")).is_some_and(|t| on(t, "marketing")),
+        marketing: consent_marketing(consent.as_ref()),
         reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
         conversation_memory: consent.as_ref().and_then(|c| c.get("conversationMemory")).is_some_and(|m| on(m, "enabled")),
         read_files: on(&s, READ_FILES_KEY),
@@ -613,6 +638,8 @@ impl Flow for Phone {
 enum Delete {
     Contact,
     Verify,
+    Provider,
+    Apple,
     Remove,
     Forget,
 }
@@ -621,6 +648,16 @@ struct DeleteAccount {
     code: String,
     step: Delete,
     forget: AccountDeleted,
+}
+
+impl DeleteAccount {
+    fn error(message: &str) -> Next {
+        Next::Done(Reply::Answer(Ok(shapes::ReplyShapes {
+            ok: false,
+            error: message.into(),
+        }
+        .to_value())))
+    }
 }
 
 impl Flow for DeleteAccount {
@@ -642,10 +679,39 @@ impl Flow for DeleteAccount {
             Delete::Verify => match data_of(got).and_then(|v| session_of(&v.unwrap_or_default(), now)) {
                 Ok(session) => {
                     let _ = app.auth.sessions.save(store, &session);
-                    self.step = Delete::Remove;
-                    delete_me()
+                    self.step = Delete::Provider;
+                    get_me()
                 }
                 Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_CODE_WRONG)),
+            },
+            Delete::Provider => match data_of(got) {
+                Ok(me) => {
+                    let provider = me.as_ref().map(|v| json_text(v, "provider")).unwrap_or_default();
+                    if provider != "apple" {
+                        self.step = Delete::Remove;
+                        return delete_me(None);
+                    }
+                    let nonce = app.auth.key(store);
+                    match apple_request(&nonce) {
+                        Some(request) => {
+                            self.step = Delete::Apple;
+                            Next::Need(Need::Native(request))
+                        }
+                        None => Self::error("Apple 확인을 마치지 못했어요. 다시 시도해 주세요."),
+                    }
+                }
+                Err(f) => answer(reply_value(Some(&f), REPLY_DELETE_FAILED, REPLY_LATER)),
+            },
+            Delete::Apple => match got {
+                Got::Native(outcome) => match apple_authorization_code(&outcome) {
+                    AppleCode::Code(code) => {
+                        self.step = Delete::Remove;
+                        delete_me(Some(&code))
+                    }
+                    AppleCode::Cancelled => Self::error("Apple 확인을 마쳐야 탈퇴할 수 있어요"),
+                    AppleCode::Failed => Self::error("Apple 확인을 마치지 못했어요. 다시 시도해 주세요."),
+                },
+                _ => Self::error("Apple 확인을 마치지 못했어요. 다시 시도해 주세요."),
             },
             Delete::Remove => match data_of(got) {
                 Ok(_) => {
@@ -853,6 +919,29 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                 .to_value())
             }))
         }
+        "meSetProductUpdates" => {
+            let on = flag(args, 0);
+            flow(Steps::new(vec![put_consents(json!({ "marketing": on }))], move |app, store, now, got| {
+                let zone = app.time_zone(store);
+                Ok(match &got[0] {
+                    Ok(consent) => shapes::MarketingReply {
+                        ok: true,
+                        error: String::new(),
+                        message: if on {
+                            marketing_opt_in_notice(consent_marketing_at(consent.as_ref()), &zone.at(now))
+                        } else {
+                            String::new()
+                        },
+                    },
+                    Err(_) => shapes::MarketingReply {
+                        ok: false,
+                        error: FAILED_MARKETING.into(),
+                        message: String::new(),
+                    },
+                }
+                .to_value())
+            }))
+        }
         "meSetNotify" => flow(write(patch_settings(json!({ text(args, 0): flag(args, 1) })), None)),
         "meLogout" => flow(Then::new(SignOut::default(), Steps::new(vec![], |_, _, _, _| Ok(ok())))),
         "meSendCode" => flow(Phone {
@@ -884,6 +973,16 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             Ok(google_integration_value(got.remove(0), now, zone))
         })),
         "meGoogleReconnect" => flow(GoogleReconnect::new()),
+        "notionIntegration" => flow(Steps::new(vec![get_notion_integration()], |_, _, _, mut got| {
+            Ok(notion::integration_value(got.remove(0)))
+        })),
+        "notionConnect" => flow(NotionConnect::new()),
+        "notionDisconnect" => flow(Steps::new(vec![delete_notion()], |_, _, _, mut got| {
+            Ok(notion::disconnect_value(got.remove(0)))
+        })),
+        "notionImport" => flow(Steps::new(vec![post_notion_import(&text(args, 0))], |_, _, _, mut got| {
+            Ok(notion::import_value(got.remove(0)))
+        })),
         _ => None,
     }
 }
@@ -1120,3 +1219,6 @@ mod memory_edit_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod delete_tests;

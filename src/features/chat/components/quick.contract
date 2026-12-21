@@ -86,7 +86,7 @@ component QuickStartSheet
   state pickingJob = false
   state failedStart = false
   state goSeq = 0
-  resource q = chatQuick(botId, qs) as shape QuickView else empty()
+  resource q = chatQuickCached(botId, qs) as shape QuickView else empty()
   resource clip = chatCopiedLink(botId) when q.layout == "link" as shape CopiedLink else empty()
   resource started = chatQuickStart(botId, qs, ids.join(","), link, chips.join(","), option, docSel, taskName, custom.trim(), goSeq) when goSeq > 0 as shape Done else empty()
   task seeded when ready key=q.key

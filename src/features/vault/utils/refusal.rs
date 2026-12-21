@@ -19,9 +19,34 @@ fn squeeze(label: &str) -> String {
     label.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
+fn is_identity_label(label: &str) -> bool {
+    let squeezed = squeeze(label);
+    [
+        "여권",
+        "운전면허",
+        "외국인등록",
+        "passport",
+        "driverlicense",
+        "driverslicense",
+        "alienregistration",
+    ]
+    .iter()
+    .any(|word| squeezed.contains(word))
+}
+
 pub fn is_refused_label(label: &str) -> bool {
     let squeezed = squeeze(label);
-    REFUSED.iter().any(|word| squeezed.contains(word))
+    REFUSED.iter().any(|word| squeezed.contains(word)) || is_identity_label(label)
+}
+
+pub fn refusal_text(label: &str) -> &'static str {
+    if is_identity_label(label) {
+        crate::features::vault::NOTE_IDENTITY_REFUSED_BODY
+    } else if is_refused_label(label) {
+        crate::features::vault::NOTE_REFUSED_BODY
+    } else {
+        ""
+    }
 }
 
 #[cfg(test)]
@@ -46,9 +71,25 @@ mod tests {
     }
 
     #[test]
+    fn refuses_identity_documents() {
+        for label in [
+            "여권번호",
+            "운전면허번호",
+            "외국인등록번호",
+            "Passport",
+            "Driver's License",
+            "Alien Registration",
+        ] {
+            assert!(is_refused_label(label), "{label}");
+            assert_eq!(refusal_text(label), crate::features::vault::NOTE_IDENTITY_REFUSED_BODY, "{label}");
+        }
+    }
+
+    #[test]
     fn allows_other_secrets() {
-        for label in ["사람인 비밀번호", "인증 코드", "여권번호", "운전면허번호", "외국인등록번호", "API 키"] {
+        for label in ["사람인 비밀번호", "인증 코드", "API 키"] {
             assert!(!is_refused_label(label), "{label}");
+            assert_eq!(refusal_text(label), "", "{label}");
         }
     }
 }

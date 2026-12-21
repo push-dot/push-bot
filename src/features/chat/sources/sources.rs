@@ -28,7 +28,7 @@ use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 50] = [
+pub const SOURCES: [&str; 52] = [
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -61,6 +61,8 @@ pub const SOURCES: [&str; 50] = [
     "chatUnstage",
     "chatChips",
     "chatQuick",
+    "chatQuickCached",
+    "chatQuickWarm",
     "chatCopiedLink",
     "chatMentions",
     "chatMention",
@@ -156,7 +158,7 @@ fn quick(app: &mut App, store: &Store, now: f64, bot: &str, key: &str, got: Vec<
     };
     let data = items_of(key, &s, &app.time_zone(store).at(now));
     app.chat().quick.insert(format!("{bot}/{key}"), data.clone());
-    Ok(shapes::QuickView {
+    let view = shapes::QuickView {
         loaded: true,
         failed: false,
         key: qs.key.into(),
@@ -172,8 +174,9 @@ fn quick(app: &mut App, store: &Store, now: f64, bot: &str, key: &str, got: Vec<
         empties: data.empties,
         items: data.items.iter().map(qs_item).collect(),
         docs: docs.into_iter().map(|(id, name)| shapes::QsDoc { id, name }).collect(),
-    }
-    .to_value())
+    };
+    app.chat().quick_views.insert(format!("{bot}/{key}"), view.clone());
+    Ok(view.to_value())
 }
 
 pub fn quick_fetches(key: &str, with_docs: bool) -> Vec<Fetch> {
@@ -377,9 +380,11 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "chatConsent" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
-            answer(shapes::ConsentState {
-                off: consents.get("referenceData") == Some(&Json::Bool(false)),
-            })
+            let off = match consents.get("aiTransfer") {
+                Some(transfer) => transfer.get("at").and_then(Json::as_str).is_none_or(|at| at.is_empty()),
+                None => consents.get("referenceData") == Some(&Json::Bool(false)),
+            };
+            answer(shapes::ConsentState { off })
         })),
         "chatMatches" => flow(Steps::new(vec![get_matches(&bot, &text(args, 1))], |_, _, _, mut got| {
             let m = got.remove(0)?.unwrap_or_default();
@@ -469,6 +474,40 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                     })
                     .parallel(),
                 ),
+            }
+        }
+        "chatQuickCached" => {
+            let key = text(args, 1);
+            match app.chat().quick_views.get(&format!("{bot}/{key}")).cloned() {
+                Some(view) => now_value(view),
+                None => match quick_start_of(&key).filter(|q| !q.instant) {
+                    None => now_value(shapes::QuickView {
+                        failed: true,
+                        ..Default::default()
+                    }),
+                    Some(qs) => flow(
+                        Steps::new(quick_fetches(&key, !qs.doc_label.is_empty()), move |app, store, now, got| {
+                            quick(app, store, now, &bot, &key, got)
+                        })
+                        .parallel(),
+                    ),
+                },
+            }
+        }
+        "chatQuickWarm" => {
+            let key = text(args, 1);
+            match quick_start_of(&key).filter(|q| !q.instant) {
+                None => now_value(shapes::DoneShapes { ok: false }),
+                Some(qs) => {
+                    let warm_key = key.clone();
+                    flow(
+                        Steps::new(quick_fetches(&key, !qs.doc_label.is_empty()), move |app, store, now, got| {
+                            let ok = quick(app, store, now, &bot, &warm_key, got).is_ok();
+                            Ok(shapes::DoneShapes { ok }.to_value())
+                        })
+                        .parallel(),
+                    )
+                }
             }
         }
         "chatReadClipboard" => flow(ReadClipboard {

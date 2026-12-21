@@ -1,6 +1,6 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
-answer source applications with {"epoch": 1, "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
+answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
 
 test "a file opens in the doc viewer from its detail sheet, showing the original PDF, share and the two actions"
@@ -433,6 +433,36 @@ test "a Push document without a posting shows its profile, with no menu and no b
   expect tree missing "doc-more"
   expect tree missing "doc-bar"
 
+test "a document share link shows its expiry and can be revoked"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  fail source bots
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 1, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [{"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z"}], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials/document/d1" with 200 {"data": {"kind": "document", "id": "d1", "title": "기본 이력서", "docKind": "RESUME", "origin": "UPLOAD", "createdBy": null, "updatedAt": "2026-07-15T06:00:00Z", "usedBy": []}}
+  answer source docView with {"found": true, "kind": "document", "id": "d1", "title": "기본 이력서", "fileName": "기본 이력서", "deleteBody": "x", "hasPosting": false, "makeFailed": false, "making": false, "name": "김서준", "avatar": "", "jobLine": "개발 · 3년차", "headline": "서버 개발자", "intro": "백엔드 개발자예요", "careers": [], "projects": [], "skills": ["Go"], "postingApp": "", "postingWeb": "", "isCopy": false}
+  answer source docShareLink with {"ok": true, "error": "", "path": "/api/v1/documents/shared/t", "token": "t", "expiresAt": "12월 28일 오후 3:00"}
+  answer source docShareRevoke with {"ok": true, "error": "", "revoked": true}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "open-document-d1"
+  clock data
+  clock settle
+  tap "material-open"
+  clock data
+  clock settle
+  expect tree has "doc-share-link"
+  tap "doc-share-link"
+  clock data
+  expect text "doc-share-expiry" == "공유 링크가 12월 28일 오후 3:00까지 열려요"
+  tap "doc-share-revoke"
+  clock settle
+  expect tree has "doc-share-revoke-confirm"
+  tap "doc-share-revoke-confirm"
+  clock data
+  expect tree missing "doc-share-expiry"
+  expect tree has "doc-share-link"
+
 test "a posting copy's viewer uses the document title and cannot be the base profile"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   fail source bots
@@ -558,6 +588,8 @@ test "a Push document of a posting offers edit, export, section edits and its po
   clock settle
   expect tree has "doc-edit-basic"
   expect tree has "doc-export"
+  expect tree has "doc-ai-generated"
+  expect tree has "doc-export-notice"
   expect tree missing "doc-set-base"
   expect tree has "doc-edit-소개"
   expect tree has "doc-edit-기술 스택"
@@ -797,6 +829,8 @@ test "a Push document whose application has no posting opens its original link, 
   clock settle
   expect tree has "doc-edit-basic"
   expect tree has "doc-export"
+  expect tree has "doc-ai-generated"
+  expect tree has "doc-export-notice"
   expect tree missing "doc-set-base"
   expect tree has "doc-edit-소개"
   expect tree has "doc-edit-기술 스택"

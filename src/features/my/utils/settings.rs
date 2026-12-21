@@ -16,6 +16,11 @@ pub fn marketing_result(on: bool, iso: Option<&str>, now: &Local) -> String {
     format!("{}년 {}월 {}일, Push 혜택·이벤트 알림을 {answer} 했어요", d.year, d.month, d.day)
 }
 
+pub fn marketing_opt_in_notice(iso: Option<&str>, now: &Local) -> String {
+    let d = iso.filter(|i| !i.is_empty()).and_then(|i| now.zone.parse(i)).unwrap_or(*now);
+    format!("{}년 {}월 {}일, 광고성 정보 수신에 동의했어요", d.year, d.month, d.day)
+}
+
 pub fn phone_text(raw: &str) -> String {
     let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
     let local = digits.strip_prefix("82").map(|rest| format!("0{rest}")).unwrap_or(digits);
@@ -50,6 +55,7 @@ pub fn business_lines(op: &LegalOperator) -> Vec<String> {
         address,
         phone,
         contact_email,
+        hosting_provider,
     } = b;
     vec![
         format!("상호 {trade_name}"),
@@ -59,6 +65,7 @@ pub fn business_lines(op: &LegalOperator) -> Vec<String> {
         format!("주소 {address}"),
         format!("대표전화 {phone}"),
         format!("이메일 {contact_email}"),
+        format!("호스팅서비스 제공자 {hosting_provider}"),
     ]
 }
 
@@ -100,6 +107,16 @@ mod tests {
     }
 
     #[test]
+    fn marketing_opt_in_notice_names_the_day() {
+        let now = KST.parse("2026-12-04T10:00").unwrap();
+        let at = KST.parse("2026-11-09T12:00").unwrap().ms;
+        let iso = format!("{}Z", utc_iso(at));
+        assert_eq!(marketing_opt_in_notice(Some(&iso), &now), "2026년 11월 9일, 광고성 정보 수신에 동의했어요");
+        let jan = KST.date(2026, 1, 2);
+        assert_eq!(marketing_opt_in_notice(None, &jan), "2026년 1월 2일, 광고성 정보 수신에 동의했어요");
+    }
+
+    #[test]
     fn row_labels() {
         assert_eq!(tone_row_label("그대로"), "말투 그대로");
         assert_eq!(failed_text(FAILED_MARKETING), "알림 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.");
@@ -109,9 +126,14 @@ mod tests {
     fn business_lines_list_a_business_operator_and_none_for_an_individual() {
         let business = LegalOperator::Business(Business {
             trade_name: "데브씨와이준".into(),
+            hosting_provider: "Cloudflare, Inc., HOSTINGER PTE LTD".into(),
             ..Business::default()
         });
         assert_eq!(business_lines(&business)[0], "상호 데브씨와이준");
+        assert_eq!(
+            business_lines(&business).last().map(String::as_str),
+            Some("호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD")
+        );
         let person = LegalOperator::Individual {
             display_name: "홍길동".into(),
             contact_email: "a@b.c".into(),
@@ -131,8 +153,8 @@ mod tests {
     #[test]
     fn paid_lines_are_the_subscription_terms_then_the_credit_terms() {
         let lines = paid_lines();
-        assert_eq!(lines.len(), 9);
+        assert_eq!(lines.len(), 10);
         assert_eq!(lines[0], "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.");
-        assert_eq!(lines[5], "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.");
+        assert_eq!(lines[6], "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.");
     }
 }

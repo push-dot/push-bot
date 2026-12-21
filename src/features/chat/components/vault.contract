@@ -10,9 +10,7 @@ shape VaultRequest
   kind: string
   label: string
   title: string
-  consentTitle: string
   site: string
-  identity: bool
   status: string
   refused: bool
 
@@ -22,6 +20,7 @@ shape VaultSubmit
   refused: bool
 
 fn vaultClosed(status: string): string = status == "done" ? "저장했어요" : status == "approved" ? "승인했어요" : status == "denied" ? "사용하지 않았어요" : status == "canceled" ? "입력하지 않았어요" : status == "expired" ? "시간이 지났어요. 다시 요청해 주세요" : ""
+fn refusalBody(label: string): string = (label.includes("여권") or label.includes("운전면허") or label.includes("외국인등록") or label.includes("Passport") or label.includes("passport") or label.includes("Driver") or label.includes("Alien")) ? "여권, 운전면허, 외국인등록번호는 받지 않아요. 여기에 입력하지 마세요." : "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요."
 
 component VaultPill
   props
@@ -48,7 +47,7 @@ component VaultCard
         if r.vault.flow == "secureInput" and r.vault.refused
           column display="flex" flex-direction="column" gap=4
             text "이 정보는 받지 않아요" class=b2 font-weight=700 color="push.t1" testId=`vault-refused-title-${r.vault.requestId}`
-            text "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요." class=c1 color="push.t2" testId=`vault-refused-body-${r.vault.requestId}`
+            text refusalBody(r.vault.title) class=c1 color="push.t2" testId=`vault-refused-body-${r.vault.requestId}`
         else
           column display="flex" flex-direction="column" gap=4 testId=(r.vault.flow == "secretUse" ? `vault-title-question-${r.vault.requestId}` : `vault-title-field-${r.vault.requestId}`)
             if r.vault.flow == "secretUse"
@@ -97,18 +96,14 @@ component SecureInputSheet
   resource initial = chatVaultRequest(botId, requestId) as shape VaultRequest else empty()
   derive req = initial.found ? initial : (fallback.found or fallback.missing ? fallback : initial)
   mutation sent as shape VaultSubmit then afterSend
-  state consented = false
   state username = ""
   state password = ""
   state code = ""
   state value = ""
   state error = ""
-  derive consenting = req.identity and not consented
   derive open = req.found and req.status == "pending" and not req.refused
   derive filled = req.kind == "login" ? (username.trim() != "" and password != "") : req.kind == "otp" ? code.trim() != "" : value != ""
-  derive canSend = open and filled and not consenting and not pending(sent)
-  action agree
-    consented = true
+  derive canSend = open and filled and not pending(sent)
   action editUsername(v: string)
     username = v
     error = ""
@@ -122,13 +117,10 @@ component SecureInputSheet
     value = v
     error = ""
   action primary
-    if consenting
-      consented = true
-    else
-      save()
+    save()
   action save
     if canSend
-      send sent = chatVaultSubmit(botId, requestId, username.trim(), password, code.trim(), value, consented)
+      send sent = chatVaultSubmit(botId, requestId, username.trim(), password, code.trim(), value)
   action afterSend
     match sent
       case some(r)
@@ -144,7 +136,7 @@ component SecureInputSheet
       case none
         error = error
   view
-    SheetBody(title="", description="", titleId="secure-title", testId="secure-sheet", gap=12, page=true, closeId="secure-close", close=back, actionLabel=(not open ? "" : consenting ? "동의하고 입력하기" : req.kind == "otp" ? "보내기" : "저장하기"), action=primary, actionId="secure-save", actionDisabled=(consenting ? false : not canSend), secondaryLabel=(open and consenting ? "동의하지 않아요" : ""), secondary=back, secondaryId="secure-decline", secondaryDisabled=false, slimAction=false, actionTone="mono")
+    SheetBody(title="", description="", titleId="secure-title", testId="secure-sheet", gap=12, page=true, closeId="secure-close", close=back, actionLabel=(not open ? "" : req.kind == "otp" ? "보내기" : "저장하기"), action=primary, actionId="secure-save", actionDisabled=(not canSend), secondaryLabel="", secondary=back, secondaryId="secure-decline", secondaryDisabled=false, slimAction=false, actionTone="mono")
       scroll flex=1 min-height=0
         column gap=12 padding-top=8
           if not req.found and not req.missing
@@ -155,12 +147,9 @@ component SecureInputSheet
               text "닫기" class=b1 font-weight=700 color="push.t1"
           else if req.refused
             text "이 정보는 받지 않아요" class=b2 font-weight=700 testId="secure-refused-title"
-            text "주민등록번호와 카드 번호는 받지 않아요. 여기에 입력하지 마세요." class=c1 color="push.t2" testId="secure-refused-body"
+            text refusalBody(req.label) class=c1 color="push.t2" testId="secure-refused-body"
           else if not open
             text (req.status == "expired" ? "시간이 지났어요. 다시 요청해 주세요" : "이미 처리한 요청이에요") class=b1 color="push.t2" testId="secure-closed"
-          else if consenting
-            text req.consentTitle role="heading" aria-level=2 class=b2 font-weight=700 testId="secure-consent-title"
-            text "고유식별정보라서 따로 동의를 받아요. 암호화해서 저장하고, 마이 › 로그인 정보에서 언제든 지울 수 있어요." class=c1 color="push.t2" testId="secure-consent-body"
           else
             if req.site != ""
               text req.site class=c1 color="push.t3" testId="secure-site"

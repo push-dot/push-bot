@@ -1,3 +1,4 @@
+pub mod cache;
 pub mod flow;
 #[cfg(test)]
 pub mod kit;
@@ -23,6 +24,7 @@ use crate::features::bots::Bots;
 use crate::features::chat::Chat;
 use crate::features::code::Desk;
 use crate::shared::infra::expo::Expo;
+use crate::shared::infra::gate::RequiredGate;
 use crate::shared::infra::update::UpdateGate;
 use crate::shared::utils::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::shared::utils::version::DEFAULT_APP_VERSION;
@@ -30,6 +32,7 @@ use library::Library;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
 pub const UPDATE_TOPIC: &str = "pushbot:update";
+pub const GATE_TOPIC: &str = "pushbot:gate";
 
 pub struct App {
     pub auth: Auth,
@@ -40,8 +43,11 @@ pub struct App {
     pub expo: Expo,
     pub zone: Zone,
     pub library: Library,
+    pub user_id: String,
     pub version: String,
     pub update: UpdateGate,
+    pub gate: RequiredGate,
+    pub logs: Vec<String>,
 }
 
 impl App {
@@ -55,9 +61,16 @@ impl App {
             expo,
             zone: KOREA,
             library: Library::default(),
+            user_id: String::new(),
             version: DEFAULT_APP_VERSION.into(),
             update: UpdateGate::default(),
+            gate: RequiredGate::default(),
+            logs: Vec::new(),
         }
+    }
+
+    pub fn log(&mut self, line: impl Into<String>) {
+        self.logs.push(line.into());
     }
 
     pub fn set_client_version(&mut self, version: &str) {

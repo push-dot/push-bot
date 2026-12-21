@@ -9,6 +9,7 @@ pub struct Business {
     pub address: String,
     pub phone: String,
     pub contact_email: String,
+    pub hosting_provider: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -33,12 +33,12 @@ pub fn put_terms(marketing: bool) -> Next {
     )
 }
 
-pub fn put_reference_consent() -> Next {
-    api(
-        Method::Put,
-        "me/consents",
-        Some(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION })),
-    )
+pub fn put_consents(ai_transfer: bool, reference_data: bool) -> Next {
+    let mut body = json!({ "referenceData": reference_data, "aiTransfer": ai_transfer });
+    if ai_transfer {
+        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+    }
+    api(Method::Put, "me/consents", Some(body))
 }
 
 pub fn allow_read_files() -> Next {

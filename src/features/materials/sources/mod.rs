@@ -26,7 +26,7 @@ fn number(args: &[Value], i: usize) -> f64 {
     args.get(i).and_then(Value::as_number).unwrap_or_default()
 }
 
-pub const SOURCES: [&str; 21] = [
+pub const SOURCES: [&str; 23] = [
     "materials",
     "moreMaterials",
     "materialDetail",
@@ -40,6 +40,8 @@ pub const SOURCES: [&str; 21] = [
     "docView",
     "docName",
     "docPreview",
+    "docShareLink",
+    "docShareRevoke",
     "setBaseDoc",
     "renameDoc",
     "duplicateDoc",
@@ -66,6 +68,8 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
         "docView" => Box::new(docs::View::new(&a, &b, &c)),
         "docName" => Box::new(docs::Name::new(&a, &b)),
         "docPreview" => Box::new(docs::paper(&a, &b)),
+        "docShareLink" => Box::new(docs::share_link(&a)),
+        "docShareRevoke" => Box::new(docs::revoke_share(&a)),
         "setBaseDoc" => Box::new(docs::set_base(&a)),
         "renameDoc" => Box::new(docs::Rename::new(&a, &b, &c)),
         "duplicateDoc" => Box::new(docs::Duplicate::new(&a)),

@@ -284,7 +284,19 @@ impl Session {
         let current: HashMap<&str, &str> = list
             .get("data")
             .and_then(Json::as_array)
-            .map(|a| a.iter().filter_map(|v| Some((v.get("id")?.as_str()?, v.get("status")?.as_str()?))).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| {
+                        let id = v.get("id")?.as_str()?;
+                        let status = v
+                            .get("outcome")
+                            .and_then(Json::as_str)
+                            .filter(|outcome| !outcome.is_empty())
+                            .or_else(|| v.get("status").and_then(Json::as_str))?;
+                        Some((id, status))
+                    })
+                    .collect()
+            })
             .unwrap_or_default();
         let mut changed = false;
         for item in self.state.items.iter_mut() {

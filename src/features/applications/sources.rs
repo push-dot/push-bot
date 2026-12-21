@@ -1,10 +1,14 @@
 use exact_runner::{Store, Value};
+use serde_json::Value as Json;
 
-use super::api::{fetch, page_from, Page};
+use super::api::{fetch, page, page_from, raw_page_from, Page};
+use crate::app::cache::{self, CacheRead};
 use crate::app::flow::{Flow, Got, Next, Reply};
 use crate::app::App;
 use crate::features::applications::{posting_id_of, row_of, Application};
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::errors::{is_aborted, ApiFailure, ErrorKind};
+use crate::shared::infra::secret::Sessions;
 use crate::shared::utils::links::{jobs_links, posting_links};
 
 #[derive(Debug, Default)]
@@ -43,6 +47,7 @@ impl Feed {
             has_more: self.cursor.is_some(),
             jobs_app_url: jobs.app,
             jobs_web_url: jobs.web,
+            updated_at: String::new(),
         }
     }
 }
@@ -82,6 +87,12 @@ pub struct Load {
     pages: Vec<Page>,
     next: Option<String>,
     count: usize,
+    cache: CacheRead,
+    cache_started: bool,
+    cache_ready: bool,
+    failure: Option<ApiFailure>,
+    pending: Option<shapes::ApplicationsView>,
+    raw_pages: Vec<Json>,
 }
 
 impl Load {
@@ -93,6 +104,12 @@ impl Load {
             pages: vec![],
             next: None,
             count: 0,
+            cache: CacheRead::default(),
+            cache_started: false,
+            cache_ready: false,
+            failure: None,
+            pending: None,
+            raw_pages: vec![],
         }
     }
 
@@ -103,20 +120,71 @@ impl Load {
         self.started = feed.generation;
         self.wanted = feed.items.len();
         self.pages.clear();
+        self.raw_pages.clear();
         fetch(None)
+    }
+
+    fn cached_or(&self, failure: ApiFailure, app: &App, store: &Store) -> Next {
+        if let Some(entry) = self.cache.entry_for(&app.user_id, cache::APPLICATIONS, "").cloned() {
+            let mut cached = Feed::default();
+            for body in entry.view.as_array().into_iter().flatten() {
+                if let Some(page) = page(body) {
+                    cached.append(page);
+                }
+            }
+            let mut view = cached.view(self.epoch);
+            view.updated_at = cache::updated_line(entry.saved_at, app.time_zone(store));
+            return answer(view);
+        }
+        Next::Done(Reply::Answer(Err(failure)))
     }
 }
 
 impl Flow for Load {
-    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        let feed = &mut app.library().applications;
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         if got == Got::Start {
+            let _ = app.library();
+            if app.user_id.is_empty() {
+                let feed = &mut app.library().applications;
+                return self.start(feed);
+            }
+            self.cache_started = true;
+            return Next::Need(self.cache.start(app));
+        }
+        if let Some(pending) = self.pending.take() {
+            if let Some(need) = self.cache.next_write() {
+                self.pending = Some(pending);
+                return Next::Need(need);
+            }
+            return answer(pending);
+        }
+        if self.cache_started && !self.cache_ready {
+            if let Some(need) = self.cache.advance(app, now, &got) {
+                return Next::Need(need);
+            }
+            self.cache_ready = true;
+            if let Some(failure) = self.failure.take() {
+                return self.cached_or(failure, app, store);
+            }
+            let feed = &mut app.library().applications;
             return self.start(feed);
         }
-        let page = match page_from(got) {
-            Ok(page) => page,
-            Err(failure) => return Next::Done(Reply::Answer(Err(failure))),
+        let (raw, page) = match raw_page_from(got) {
+            Ok(pair) => pair,
+            Err(failure) => {
+                if matches!(failure.kind, ErrorKind::Unauthorized | ErrorKind::Forbidden) || is_aborted(&failure) {
+                    return Next::Done(Reply::Answer(Err(failure)));
+                }
+                if app.user_id.is_empty() && Sessions::load(store).is_none() {
+                    return Next::Done(Reply::Answer(Err(failure)));
+                }
+                self.failure = Some(failure);
+                self.cache_started = true;
+                self.cache_ready = false;
+                return Next::Need(self.cache.start(app));
+            }
         };
+        let feed = &mut app.library().applications;
         let stuck = !self.pages.is_empty() && (page.items.is_empty() || page.next_cursor == self.next);
         self.next = if stuck { None } else { page.next_cursor.clone() };
         self.count = if self.pages.is_empty() {
@@ -125,6 +193,7 @@ impl Flow for Load {
             self.count + page.items.len()
         };
         self.pages.push(page);
+        self.raw_pages.push(raw);
         if let Some(next) = self.next.clone().filter(|_| self.count < self.wanted) {
             return fetch(Some(&next));
         }
@@ -137,7 +206,14 @@ impl Flow for Load {
         }
         feed.list += 1;
         feed.epoch = Some(self.epoch);
-        answer(feed.view(self.epoch))
+        let mut view = feed.view(self.epoch);
+        view.updated_at = String::new();
+        let raw = Json::Array(self.raw_pages.clone());
+        if let Some(need) = self.cache.save(cache::APPLICATIONS, "", raw, now, &app.version, &app.user_id) {
+            self.pending = Some(view);
+            return Next::Need(need);
+        }
+        answer(view)
     }
 }
 

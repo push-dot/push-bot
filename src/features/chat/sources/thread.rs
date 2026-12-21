@@ -8,8 +8,8 @@ use crate::app::App;
 use crate::features::a2ui::{answer_body, approval_path};
 use crate::features::chat::api::transcript;
 use crate::features::chat::api::{
-    allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, put_reference_consent, reply_error,
-    stream_request, transcript_need, with_status,
+    allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, put_consents, reply_error, stream_request,
+    transcript_need, with_status,
 };
 use crate::features::chat::constants::WANT_PAGES;
 use crate::features::chat::{
@@ -487,12 +487,17 @@ impl ChatFlow for Clear {
 
 pub struct Grant {
     bot: String,
+    reference: bool,
     saved: bool,
 }
 
 impl Grant {
-    pub fn new(bot: &str) -> Grant {
-        Grant { bot: bot.into(), saved: false }
+    pub fn new(bot: &str, reference: bool) -> Grant {
+        Grant {
+            bot: bot.into(),
+            reference,
+            saved: false,
+        }
     }
 }
 
@@ -508,7 +513,7 @@ impl ChatFlow for Grant {
     fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
         let ok = |ok: bool| Next::Done(answer(shapes::DoneShapes { ok }));
         if got == Got::Start {
-            return put_reference_consent();
+            return put_consents(true, self.reference);
         }
         if data_of(got).is_err() {
             return ok(false);
@@ -517,6 +522,7 @@ impl ChatFlow for Grant {
             self.saved = true;
             return allow_read_files();
         }
+        app.gate.clear_consent();
         let s = app.chat().sessions.of(&self.bot);
         match s.consent.take() {
             Some(held) => {

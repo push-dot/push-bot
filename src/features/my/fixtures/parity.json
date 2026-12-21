@@ -639,7 +639,7 @@
           }
         ],
         "credits": {
-          "priceText": "크레딧 1,500 · ₩14,000",
+          "priceText": "크레딧 1,500 · ₩14,000 (부가세 포함)",
           "priceUnavailable": false,
           "buyable": true,
           "terms": [
@@ -657,9 +657,9 @@
         "cards": [
           {
             "key": "ULTRA",
-            "priceText": "₩149,000 / 1개월",
+            "priceText": "₩149,000 / 1개월 (부가세 포함)",
             "priceUnavailable": false,
-            "features": ["PRO의 모든 혜택과 4배 사용량"],
+            "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"],
             "badge": "추천",
             "current": false,
             "buyable": true,
@@ -667,9 +667,9 @@
           },
           {
             "key": "PRO",
-            "priceText": "₩44,000 / 1개월",
+            "priceText": "₩44,000 / 1개월 (부가세 포함)",
             "priceUnavailable": false,
-            "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"],
+            "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"],
             "badge": "지금 쓰는 중",
             "current": true,
             "buyable": false,
@@ -695,10 +695,11 @@
           "해지는 iPhone 설정 › Apple ID › 구독에서 할 수 있어요. 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요.",
           "결제한 날부터 7일 안에 청약을 철회할 수 있어요. 다만 이미 쓴 사용량은 디지털 콘텐츠라서 철회할 수 없어요.",
           "환불은 App Store에 요청해 주세요.",
-          "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요."
+          "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요.",
+          "크레딧은 Bot이 일한 양에 따라 줄어요. 플랜마다 쓰는 AI 모델이 달라서 같은 크레딧으로 할 수 있는 대화 수는 달라질 수 있어요."
         ],
         "credits": {
-          "priceText": "크레딧 1,500 · ₩14,000",
+          "priceText": "크레딧 1,500 · ₩14,000 (부가세 포함)",
           "priceUnavailable": false,
           "buyable": true,
           "terms": [
@@ -1584,7 +1585,8 @@
           "통신판매업 신고번호 제2026-서울강서-3512호",
           "주소 서울특별시 강서구 초록마을로 9-8 401호",
           "대표전화 010-5913-6475",
-          "이메일 support@push.devcyjoon.tech"
+          "이메일 support@push.devcyjoon.tech",
+          "호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
         ]
       },
       {
@@ -1867,7 +1869,8 @@
           "통신판매업 신고번호 제2026-서울강서-3512호",
           "주소 서울특별시 강서구 초록마을로 9-8 401호",
           "대표전화 010-5913-6475",
-          "이메일 support@push.devcyjoon.tech"
+          "이메일 support@push.devcyjoon.tech",
+          "호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
         ]
       },
       {
@@ -1925,6 +1928,16 @@
         }
       },
       {
+        "method": "GET",
+        "path": "/auth/me",
+        "status": 200,
+        "body": {
+          "data": {
+            "provider": "phone"
+          }
+        }
+      },
+      {
         "method": "DELETE",
         "path": "/me",
         "status": 204,
@@ -1970,6 +1983,12 @@
           "phone": "+821012345678",
           "code": "123456"
         }
+      },
+      {
+        "method": "GET",
+        "path": "/auth/me",
+        "authorization": "Bearer A2",
+        "body": null
       },
       {
         "method": "DELETE",

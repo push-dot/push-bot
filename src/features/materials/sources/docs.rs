@@ -8,10 +8,11 @@ use crate::app::App;
 use crate::features::applications::application;
 use crate::features::applications::{posting_id_of, source_url_of};
 use crate::features::materials::api::{
-    archive_document, first_of, first_version, first_version_of, get_application, get_document, get_file_material, get_first_version, get_job, get_profile,
-    get_source, get_source_head, patch_document_title, patch_source_name, post_base_profile, post_document, post_profile, post_version,
+    archive_document, delete_document_share, first_of, first_version, first_version_of, get_application, get_document, get_file_material, get_first_version,
+    get_job, get_profile, get_source, get_source_head, patch_document_title, patch_source_name, post_base_profile, post_document, post_document_share,
+    post_profile, post_version,
 };
-use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT};
+use crate::features::materials::constants::{ARCHIVED, REVISION_CONFLICT, SHARE_LINK_FAILED, SHARE_REVOKE_FAILED};
 use crate::features::materials::{
     avatar_src, body_of, copy_body, copy_version_body, document_view, file_size, file_view, job_settled, job_stopped, job_tenure_line, missing_doc,
     renamed_file_name, CopyBlock, CopySource, CopyVersion, DocBody, DocView, DocWho, PostingLinks, DOC_COPY_FAILED, DOC_RENAME_FAILED, DOC_TO_PROFILE_FAILED,
@@ -21,6 +22,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::number::js_number;
+use crate::shared::utils::time::{clock_text, month_day, Zone};
 
 fn is_missing(f: &ApiFailure) -> bool {
     matches!(f.kind, ErrorKind::NotFound | ErrorKind::Forbidden | ErrorKind::Invalid)
@@ -345,6 +347,51 @@ pub fn set_base(id: &str) -> Steps {
             }
             Err(_) => value(false, SET_BASE_FAILED, "", ""),
         })
+    })
+}
+
+fn share_expiry(iso: &str, zone: Zone) -> String {
+    zone.parse(iso).map(|at| format!("{} {}", month_day(&at), clock_text(&at))).unwrap_or_default()
+}
+
+pub fn share_link(id: &str) -> Steps {
+    Steps::new(vec![post_document_share(id)], move |app, _, _, got| {
+        let zone = app.zone;
+        Ok(match one(got) {
+            Ok(Some(body)) => shapes::DocShareLink {
+                ok: true,
+                error: String::new(),
+                path: text(&body, "path"),
+                token: text(&body, "token"),
+                expires_at: share_expiry(&text(&body, "expiresAt"), zone),
+            },
+            _ => shapes::DocShareLink {
+                ok: false,
+                error: SHARE_LINK_FAILED.into(),
+                path: String::new(),
+                token: String::new(),
+                expires_at: String::new(),
+            },
+        }
+        .to_value())
+    })
+}
+
+pub fn revoke_share(id: &str) -> Steps {
+    Steps::new(vec![delete_document_share(id)], move |_, _, _, got| {
+        Ok(match one(got) {
+            Ok(body) => shapes::DocShareRevoke {
+                ok: true,
+                error: String::new(),
+                revoked: body.as_ref().and_then(|b| b.get("revoked")).and_then(Value::as_bool).unwrap_or(true),
+            },
+            Err(_) => shapes::DocShareRevoke {
+                ok: false,
+                error: SHARE_REVOKE_FAILED.into(),
+                revoked: false,
+            },
+        }
+        .to_value())
     })
 }
 

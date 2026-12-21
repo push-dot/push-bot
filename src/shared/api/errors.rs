@@ -6,6 +6,8 @@ use crate::shared::utils::constants::{HTTP_ERROR, INVALID_RESPONSE, MALFORMED_BO
 pub enum ErrorKind {
     Unauthorized,
     Forbidden,
+    ConsentRequired,
+    TermsRequired,
     NotFound,
     Conflict,
     Invalid,
@@ -20,6 +22,8 @@ impl ErrorKind {
         match self {
             ErrorKind::Unauthorized => "unauthorized",
             ErrorKind::Forbidden => "forbidden",
+            ErrorKind::ConsentRequired => "consentRequired",
+            ErrorKind::TermsRequired => "termsRequired",
             ErrorKind::NotFound => "notFound",
             ErrorKind::Conflict => "conflict",
             ErrorKind::Invalid => "invalid",
@@ -41,6 +45,8 @@ pub struct ApiFailure {
 }
 
 pub const ABORTED: &str = "ABORTED";
+pub const CONSENT_REQUIRED: &str = "CONSENT_REQUIRED";
+pub const TERMS_REQUIRED: &str = "TERMS_REQUIRED";
 
 pub fn aborted_failure() -> ApiFailure {
     ApiFailure {
@@ -70,16 +76,30 @@ pub fn kind_of_status(status: u16) -> ErrorKind {
     }
 }
 
+pub fn user_message_of(body: Option<&Value>) -> Option<String> {
+    body.and_then(|b| b.get("error"))
+        .and_then(|e| e.get("userMessage"))
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
 pub fn failure_from(status: u16, body: Option<&Value>, fallback_message: &str) -> ApiFailure {
     let error = body.and_then(|b| b.get("error")).filter(|e| e.is_object());
     let field = |name: &str| error.and_then(|e| e.get(name));
+    let code = field("code")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .unwrap_or_else(|| (if status == 0 { NETWORK_ERROR } else { HTTP_ERROR }).to_string());
+    let kind = match (status, code.as_str()) {
+        (403, CONSENT_REQUIRED) => ErrorKind::ConsentRequired,
+        (403, TERMS_REQUIRED) => ErrorKind::TermsRequired,
+        _ => kind_of_status(status),
+    };
     ApiFailure {
-        kind: kind_of_status(status),
+        kind,
         status,
-        code: field("code")
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .unwrap_or_else(|| (if status == 0 { NETWORK_ERROR } else { HTTP_ERROR }).to_string()),
+        code,
         message: field("message").and_then(Value::as_str).unwrap_or(fallback_message).to_string(),
         details: field("details").and_then(Value::as_object).cloned(),
     }
@@ -156,6 +176,14 @@ pub fn redact(text: &str) -> String {
 }
 
 impl ApiFailure {
+    pub fn is_consent_required(&self) -> bool {
+        self.kind == ErrorKind::ConsentRequired
+    }
+
+    pub fn is_terms_required(&self) -> bool {
+        self.kind == ErrorKind::TermsRequired
+    }
+
     pub fn log_reason(&self) -> String {
         let mut parts = Vec::new();
         if self.status != 0 {
@@ -222,6 +250,22 @@ mod tests {
                 message: "stale".into(),
                 details: json!({ "revision": 3 }).as_object().cloned(),
             }
+        );
+    }
+
+    #[test]
+    fn the_two_required_403_codes_are_classified_apart_from_other_forbidden_and_401() {
+        let consent = failure_from(403, Some(&json!({ "error": { "code": "CONSENT_REQUIRED" } })), "");
+        assert_eq!(consent.kind, ErrorKind::ConsentRequired);
+        assert!(consent.is_consent_required());
+        assert!(!consent.is_terms_required());
+        let terms = failure_from(403, Some(&json!({ "error": { "code": "TERMS_REQUIRED" } })), "");
+        assert_eq!(terms.kind, ErrorKind::TermsRequired);
+        assert!(terms.is_terms_required());
+        assert_eq!(failure_from(403, Some(&json!({ "error": { "code": "OTHER" } })), "").kind, ErrorKind::Forbidden);
+        assert_eq!(
+            failure_from(401, Some(&json!({ "error": { "code": "CONSENT_REQUIRED" } })), "").kind,
+            ErrorKind::Unauthorized
         );
     }
 

@@ -70,6 +70,18 @@ shape DocReply
   id: string
   jobId: string
 
+shape DocShareLink
+  ok: bool
+  error: string
+  path: string
+  token: string
+  expiresAt: string
+
+shape DocShareRevoke
+  ok: bool
+  error: string
+  revoked: bool
+
 shape Media
   prefersReducedMotion: bool
 
@@ -119,6 +131,11 @@ component DocViewer
   mutation restored as shape Reply then afterRestore
   mutation duplicated as shape DocReply then afterDuplicate
   mutation baseSet as shape DocReply then afterBase
+  mutation shareLink as shape DocShareLink then afterShareLink
+  mutation shareRevoked as shape DocShareRevoke then afterShareRevoke
+  state sharePath = ""
+  state shareExpiresAt = ""
+  state shareLinkError = ""
   derive file = kind == "file"
   derive menu = file or doc.hasPosting
   derive removeError = match removed { case some(r) => r.error, case none => "" }
@@ -160,6 +177,37 @@ component DocViewer
           toast = r.error
       case none
         based = based
+  action createShareLink
+    if not pending(shareLink)
+      send shareLink = docShareLink(id)
+  action afterShareLink
+    match shareLink
+      case some(r)
+        if r.ok
+          sharePath = r.path
+          shareExpiresAt = r.expiresAt
+          shareLinkError = ""
+        else
+          shareLinkError = r.error
+      case none
+        shareLinkError = shareLinkError
+  action askRevokeShareLink
+    showModal(`revoke-share-${id}`)
+  action revokeShareLink
+    if not pending(shareRevoked)
+      send shareRevoked = docShareRevoke(id)
+  action afterShareRevoke
+    match shareRevoked
+      case some(r)
+        if r.ok
+          sharePath = ""
+          shareExpiresAt = ""
+          shareLinkError = ""
+          toast = "공유 링크를 끊었어요"
+        else
+          toast = r.error
+      case none
+        toast = toast
   action openPosting
     webUrl = doc.postingWeb
     if doc.postingApp == ""
@@ -251,11 +299,28 @@ component DocViewer
                   if not doc.hasPosting
                     DocBadge(label="지원용 프로필", testId="doc-profile-badge")
                 if doc.hasPosting
-                  row gap=8 margin-top=10 display="flex"
-                    button press=open("/my/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
-                      text "기본 정보 편집" class=c1 font-weight=700
-                    button press=share padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
-                      text "내보내기" class=c1 font-weight=700
+                  text "AI가 만든 내용이에요" class=c1 color="push.t3" testId="doc-ai-generated"
+                column align-items="center" gap=8 margin-top=10 display="flex" flex-direction="column"
+                  if sharePath != ""
+                    if shareExpiresAt != ""
+                      text `공유 링크가 ${shareExpiresAt}까지 열려요` class=c1 color="push.t3" testId="doc-share-expiry"
+                    else
+                      text "공유 링크를 만들었어요" class=c1 color="push.t3" testId="doc-share-expiry"
+                    button press=askRevokeShareLink padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-share-revoke"
+                      text "링크 끊기" class=c1 font-weight=700 color="push.red"
+                  else
+                    button press=createShareLink disabled=pending(shareLink) padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-share-link"
+                      text "공유 링크 만들기" class=c1 font-weight=700
+                  if shareLinkError != ""
+                    text shareLinkError class=c1 color="push.red" role="alert" testId="doc-share-link-error"
+                if doc.hasPosting
+                  column gap=6 align-items="center" margin-top=10 display="flex" flex-direction="column"
+                    row gap=8 display="flex"
+                      button press=open("/my/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
+                        text "기본 정보 편집" class=c1 font-weight=700
+                      button press=share padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
+                        text "내보내기" class=c1 font-weight=700
+                    text "내보내기 전에 사실과 다른 내용이 없는지 확인해 주세요" class=c1 color="push.t3" testId="doc-export-notice"
                 else if not doc.isCopy and not based
                   button press=askBase disabled=pending(baseSet) padding="0 18px" min-height=40 margin-top=10 background-color="push.ac" class=radiusPill testId="doc-set-base"
                     text "기본 프로필로 설정" class=c1 font-weight=700 color="push.onFill"
@@ -352,6 +417,12 @@ component DocViewer
         button press=confirmRemove destructive=true commandfor=`remove-doc-${id}` command="close" testId="remove-confirm"
           text "삭제"
         button commandfor=`remove-doc-${id}` command="close" testId="remove-cancel"
+          text "취소"
+      dialog id=`revoke-share-${id}` role="alertdialog" aria-label="공유 링크를 끊을까요?"
+        text "링크를 끊으면 받은 사람도 더는 볼 수 없어요." testId="doc-share-revoke-body"
+        button press=revokeShareLink destructive=true commandfor=`revoke-share-${id}` command="close" testId="doc-share-revoke-confirm"
+          text "링크 끊기"
+        button commandfor=`revoke-share-${id}` command="close" testId="doc-share-revoke-cancel"
           text "취소"
       dialog id=`set-base-${id}` role="alertdialog" aria-label="기본 프로필로 설정"
         text "기본 프로필로 설정" role="heading" aria-level=2 class=h3

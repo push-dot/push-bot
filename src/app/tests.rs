@@ -25,6 +25,7 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
         [
             net.as_str(),
             "net.fetch https://exp.host",
+            "net.fetch https://itunes.apple.com",
             "auth.session https://accounts.google.com",
             "auth.session https://github.com",
             "auth.callback push://auth/callback",
@@ -38,6 +39,8 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "secret.keep invite",
             "secret.keep push-token",
             "secret.keep notice",
+            "fs.read app:/data/list-cache",
+            "fs.write app:/data/list-cache",
             "fs.read app:/tmp/picked",
             "fs.read app:/cache/share",
             "fs.write app:/cache/share",
@@ -46,6 +49,14 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "clipboard.read",
         ]
     );
+}
+
+#[test]
+fn face_id_purpose_names_the_saved_login_it_unlocks() {
+    let ko: serde_json::Value = serde_json::from_str(include_str!("../../strings/ko.json")).unwrap();
+    let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
+    assert_eq!(ko["purpose.vault"], "Bot이 저장한 로그인 정보를 쓰기 전에 Face ID로 본인인지 확인해요.");
+    assert_eq!(en["purpose.vault"], "Face ID confirms it is you before Bot uses a login you saved.");
 }
 
 #[test]
@@ -80,6 +91,41 @@ fn the_update_gate_uses_the_stored_minimum_until_the_server_answers() {
             min_version: "1.0.0".into(),
             known: false,
             required: false,
+        })
+    );
+}
+
+#[test]
+fn a_403_required_from_an_api_call_updates_the_legal_gate_source() {
+    use exact_runner::{Outcome, Response};
+    let mut bot = PushBot::default();
+    let mut store = crate::shared::testing::store(&[(
+        "session",
+        &serde_json::json!({"accessToken":"a","refreshToken":"r","accessExpiresAt": 9_000_000.0}).to_string(),
+    )]);
+    store.set_epoch_at_zero(1_000_000.0);
+    let request = match bot.answer_for(Target::Resource(0), &mut store, "meProfile", &[]) {
+        Ok(Answer::Later(request)) => request,
+        other => panic!("expected the bots request, got {other:?}"),
+    };
+    let response = Response {
+        status: 403,
+        headers: vec![],
+        body: serde_json::json!({"error":{"code":"CONSENT_REQUIRED","message":"consent"}})
+            .to_string()
+            .into_bytes(),
+    };
+    let _ = bot.parse_fetch_for(Target::Resource(0), request.fetch, &mut store, "bots", &[], Outcome::Response(response));
+    let gate = match bot.answer_for(Target::Resource(1), &mut store, "legalGate", &[]) {
+        Ok(Answer::Now(value)) => value,
+        other => panic!("expected the gate, got {other:?}"),
+    };
+    assert_eq!(
+        gate,
+        shapes::ContractValue::to_value(&shapes::LegalGate {
+            consent_required: true,
+            terms_required: false,
+            revision: 1.0,
         })
     );
 }

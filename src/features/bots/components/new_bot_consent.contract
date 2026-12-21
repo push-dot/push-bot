@@ -10,9 +10,9 @@ component NewBotConsent
     open: action
   state failed = false
   mutation created as shape CreateReply then afterCreate
-  action agree
+  action agree(reference: bool)
     failed = false
-    send created = createBotConsented(postingId, color)
+    send created = createBotConsented(postingId, color, reference)
   action afterCreate
     match created
       case some(r)

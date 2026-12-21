@@ -331,6 +331,7 @@
         "appUrl": "",
         "webUrl": "",
         "hasMore": true,
+        "updatedAt": "",
         "rows": [
           {
             "key": "doc",
@@ -387,6 +388,7 @@
         "appUrl": "",
         "webUrl": "",
         "hasMore": false,
+        "updatedAt": "",
         "rows": [
           {
             "key": "doc",
@@ -456,6 +458,7 @@
         "appUrl": "",
         "webUrl": "",
         "hasMore": false,
+        "updatedAt": "",
         "rows": [
           {
             "key": "doc",
@@ -564,6 +567,7 @@
         "appUrl": "push://postings",
         "webUrl": "https://push-fo-web.youngjoon568.workers.dev/postings",
         "hasMore": false,
+        "updatedAt": "",
         "rows": [],
         "state": "empty"
       },
@@ -577,6 +581,7 @@
         "appUrl": "",
         "webUrl": "",
         "hasMore": false,
+        "updatedAt": "",
         "rows": [],
         "state": "empty"
       },
@@ -733,6 +738,7 @@
         "appUrl": "",
         "webUrl": "",
         "hasMore": true,
+        "updatedAt": "",
         "rows": [
           {
             "key": "doc",
@@ -776,6 +782,7 @@
         "appUrl": "",
         "webUrl": "",
         "hasMore": true,
+        "updatedAt": "",
         "rows": [
           {
             "key": "doc",
@@ -816,6 +823,7 @@
         "appUrl": "",
         "webUrl": "",
         "hasMore": false,
+        "updatedAt": "",
         "rows": [],
         "state": "empty"
       },

@@ -8,9 +8,9 @@ component ConsentSheet
     open: action
   state failed = false
   mutation granted as shape Done then afterGrant
-  action agree
+  action agree(reference: bool)
     failed = false
-    send granted = chatGrant(botId)
+    send granted = chatGrant(botId, reference)
   action afterGrant
     match granted
       case some(v)

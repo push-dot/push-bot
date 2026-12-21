@@ -74,6 +74,10 @@ pub fn get_sessions() -> Fetch {
     Fetch::new(Method::Get, sessions_path())
 }
 
+pub fn get_consents() -> Fetch {
+    Fetch::new(Method::Get, "me/consents")
+}
+
 pub fn session_path(id: &str) -> String {
     format!("code/sessions/{}", encode_uri_component(id))
 }

@@ -1,4 +1,5 @@
 pub const DOCUMENTS_JSON: &str = include_str!("./documents.json");
+pub const LICENSES_JSON: &str = include_str!("./licenses.json");
 pub const DEFAULT_KIND: &str = "termsOfService";
 pub const OPERATOR_JSON: &str = include_str!("./operator.json");
 pub const ARTICLE_PREFIX: &str = "## ";

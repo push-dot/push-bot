@@ -994,7 +994,7 @@ fn a_send_refused_for_the_consent_is_held_and_posts_again_once_the_person_agrees
             (
                 "PUT".to_string(),
                 "/me/consents".to_string(),
-                json!({ "referenceData": true, "aiTransferVersion": "1.0" })
+                json!({ "referenceData": false, "aiTransfer": true, "aiTransferVersion": "1.0" })
             ),
             ("PATCH".to_string(), "/me/settings".to_string(), json!({ "allowAiReadMyFiles": true })),
         ]
@@ -1546,7 +1546,7 @@ fn tool_action_body(id: &str) -> Json {
         "kind": "TOOL_ACTION",
         "title": "사이트에서 제출해요",
         "summary": "사이트에서 제출해요",
-        "toolName": "site_submit",
+        "toolName": "update_application_stage",
         "args": {
             "i": 3,
             "label": "지원하기",

@@ -91,8 +91,8 @@ pub struct StoreItem {
 }
 
 const PLANS: [(PlanKey, &[&str]); 3] = [
-    (PlanKey::Ultra, &["PRO의 모든 혜택과 4배 사용량"]),
-    (PlanKey::Pro, &["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"]),
+    (PlanKey::Ultra, &["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]),
+    (PlanKey::Pro, &["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]),
     (PlanKey::Free, &["기본 사용량"]),
 ];
 
@@ -125,13 +125,13 @@ pub fn credits_view(prices: &[StorePrice]) -> CreditsView {
         price_text: price.map_or_else(
             || {
                 let fallback = fallback.expect("a fallback for the credit pack");
-                format!("{} · {}", fallback.title, fallback.display_price)
+                format!("{} · {}{VAT_INCLUDED}", fallback.title, fallback.display_price)
             },
             |p| {
                 if p.title.is_empty() {
-                    p.display_price.clone()
+                    format!("{}{VAT_INCLUDED}", p.display_price)
                 } else {
-                    format!("{} · {}", p.title, p.display_price)
+                    format!("{} · {}{VAT_INCLUDED}", p.title, p.display_price)
                 }
             },
         ),
@@ -325,9 +325,9 @@ mod tests {
     fn plan_prices_are_the_storekit_display_price_for_one_month() {
         let v = plan_view(&billing(None, None, None), &priced());
         let prices: Vec<&str> = v.cards.iter().map(|c| c.price_text.as_str()).collect();
-        assert_eq!(prices, ["₩149,000 / 1개월", "₩44,000 / 1개월", "무료"]);
+        assert_eq!(prices, ["₩149,000 / 1개월 (부가세 포함)", "₩44,000 / 1개월 (부가세 포함)", "무료"]);
         assert!(v.cards.iter().all(|c| !c.price_unavailable));
-        assert_eq!(v.credits.price_text, "크레딧 1,500 · ₩14,000");
+        assert_eq!(v.credits.price_text, "크레딧 1,500 · ₩14,000 (부가세 포함)");
         assert!(!v.credits.price_unavailable);
         assert!(v.credits.buyable);
         assert_eq!(v.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
@@ -343,12 +343,12 @@ mod tests {
         let ultra = &v.cards[0];
         assert_eq!(
             (ultra.price_text.as_str(), ultra.price_unavailable, ultra.buyable),
-            ("₩149,000 / 1개월", false, true)
+            ("₩149,000 / 1개월 (부가세 포함)", false, true)
         );
         assert!(v.cards[1].buyable);
         assert_eq!(
             (v.credits.price_text.as_str(), v.credits.price_unavailable, v.credits.buyable),
-            ("크레딧 1,500 · ₩14,000", false, true)
+            ("크레딧 1,500 · ₩14,000 (부가세 포함)", false, true)
         );
         let none = plan_view(&billing(None, None, None), &[]);
         let buyable: Vec<bool> = none.cards.iter().map(|c| c.buyable).collect();
@@ -367,7 +367,22 @@ mod tests {
 
     #[test]
     fn a_credit_price_without_a_title_is_the_price_alone() {
-        assert_eq!(credits_view(&[price(PRODUCT_TOPUP, "", "$9.99")]).price_text, "$9.99");
+        assert_eq!(credits_view(&[price(PRODUCT_TOPUP, "", "$9.99")]).price_text, "$9.99 (부가세 포함)");
+    }
+
+    #[test]
+    fn storekit_prices_replace_the_fallback_prices() {
+        let prices = [
+            price(PRODUCT_ULTRA, "ULTRA", "$100.00"),
+            price(PRODUCT_PRO, "PRO", "$30.00"),
+            price(PRODUCT_TOPUP, "Credits", "$9.99"),
+        ];
+        let v = plan_view(&billing(None, None, None), &prices);
+        let shown: Vec<&str> = v.cards.iter().map(|c| c.price_text.as_str()).collect();
+        assert_eq!(shown, ["$100.00 / 1개월 (부가세 포함)", "$30.00 / 1개월 (부가세 포함)", "무료"]);
+        assert!(!shown.iter().any(|p| p.contains("₩")));
+        assert_eq!(v.credits.price_text, "Credits · $9.99 (부가세 포함)");
+        assert!(!v.credits.price_text.contains("₩14,000"));
     }
 
     #[test]
@@ -432,8 +447,8 @@ mod tests {
         assert_eq!(v.footer, Footer::Upgrade);
         assert!(v.open);
         assert_eq!(v.header, PLAN_HEADER);
-        assert_eq!(v.cards[0].features, ["PRO의 모든 혜택과 4배 사용량"]);
-        assert_eq!(v.cards[1].features, ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"]);
+        assert_eq!(v.cards[0].features, ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]);
+        assert_eq!(v.cards[1].features, ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]);
         assert_eq!(v.cards[2].features, ["기본 사용량"]);
     }
 

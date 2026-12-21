@@ -1,7 +1,41 @@
 use serde_json::Value as Json;
 
+use crate::shared::api::contract::read::{flag, opt_text, text};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::number::js_number;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoutineWire {
+    pub id: String,
+    pub kind: String,
+    pub interval_minutes: f64,
+    pub enabled: bool,
+    pub next_run_at: Option<String>,
+}
+
+pub fn routines(body: &Json) -> Vec<RoutineWire> {
+    body.get("routines")
+        .and_then(Json::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|v| {
+                    let id = text(v, "id");
+                    if id.is_empty() {
+                        return None;
+                    }
+                    Some(RoutineWire {
+                        id,
+                        kind: text(v, "kind"),
+                        interval_minutes: as_number(v.get("intervalMinutes")),
+                        enabled: flag(v, "enabled"),
+                        next_run_at: opt_text(v, "nextRunAt"),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
 
 fn as_number(value: Option<&Json>) -> f64 {
     match value {

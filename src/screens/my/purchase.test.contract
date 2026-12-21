@@ -162,7 +162,7 @@ test "크레딧 구매 on the plan page tops up through verify"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing/iap/verify" method POST with 200 {"data": {"plan": "PRO", "periodEndsAt": null}}
   at "/my/plan"
   clock data
-  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000"
+  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
   tap "plan-credits"
   clock data
   clock settle
@@ -176,7 +176,10 @@ test "크레딧 구매 on the usage page buys credits too"
   clock data
   expect text "usage-percent" == "50%"
   expect text "usage-amount" == "750 / 1,500 크레딧"
-  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000"
+  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "usage-refund-notice" == "쓰기 시작한 크레딧과 사용량은 청약철회가 안 돼요. 환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요."
+  expect text "usage-refund-paid" == "유료 서비스 이용약관"
+  expect text "usage-refund-privacy" == "개인정보 처리방침"
   expect text "usage-credit-terms-1" == "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요."
   expect text "usage-legal-terms" == "이용약관"
   expect text "usage-legal-privacy" == "개인정보 처리방침"
@@ -256,22 +259,26 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  expect text "plan-price-ULTRA" == "₩149,000 / 1개월"
-  expect text "plan-price-PRO" == "₩44,000 / 1개월"
+  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
+  expect text "plan-price-PRO" == "₩44,000 / 1개월 (부가세 포함)"
   expect text "plan-price-FREE" == "무료"
-  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000"
+  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect text "plan-refund-notice" == "쓰기 시작한 크레딧과 사용량은 청약철회가 안 돼요. 환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요."
+  expect text "plan-refund-paid" == "유료 서비스 이용약관"
+  expect text "plan-refund-privacy" == "개인정보 처리방침"
   expect text "plan-subscription-terms-0" == "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요."
   expect text "plan-subscription-terms-1" == "해지는 iPhone 설정 › Apple ID › 구독에서 할 수 있어요. 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요."
   expect text "plan-subscription-terms-2" == "결제한 날부터 7일 안에 청약을 철회할 수 있어요. 다만 이미 쓴 사용량은 디지털 콘텐츠라서 철회할 수 없어요."
   expect text "plan-subscription-terms-4" == "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요."
+  expect text "plan-subscription-terms-5" == "크레딧은 Bot이 일한 양에 따라 줄어요. 플랜마다 쓰는 AI 모델이 달라서 같은 크레딧으로 할 수 있는 대화 수는 달라질 수 있어요."
   expect text "plan-credit-terms-2" == "환불되면 그 결제로 받은 크레딧만큼 잔액에서 회수해요."
   expect text "plan-legal-terms" == "이용약관"
   expect text "plan-legal-paid" == "유료 서비스 이용약관"
   expect text "plan-legal-privacy" == "개인정보 처리방침"
   expect text "plan-restore" == "구매 항목 복원"
   expect text "plan-header" == "Push 업그레이드하기"
-  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월PRO의 모든 혜택과 4배 사용량"
-  expect text "plan-card-PRO" == "PRO₩44,000 / 1개월무료 플랜의 모든 혜택무료 플랜의 15배 사용량Push Code 사용"
+  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧"
+  expect text "plan-card-PRO" == "PRO₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧Push Code 사용"
   expect text "plan-card-FREE" == "FREE지금 쓰는 중무료기본 사용량"
   tap "plan-restore"
   clock data
@@ -293,9 +300,9 @@ test "without StoreKit prices the fallback prices show and the buy buttons stay 
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  expect text "plan-price-ULTRA" == "₩149,000 / 1개월"
-  expect text "plan-price-PRO" == "₩44,000 / 1개월"
-  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000"
+  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
+  expect text "plan-price-PRO" == "₩44,000 / 1개월 (부가세 포함)"
+  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
   expect tree missing "plan-price-retry"
   expect enabled "plan-ULTRA"
   expect enabled "plan-PRO"
@@ -309,7 +316,7 @@ test "without a StoreKit price the usage page shows the fallback price and keeps
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/usage"
   clock data
-  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000"
+  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
   expect tree missing "usage-credits-retry"
   expect enabled "usage-credits"
 

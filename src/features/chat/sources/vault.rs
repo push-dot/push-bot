@@ -5,15 +5,17 @@ use super::owned::owned;
 use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::chat::{vault_card, ChatAction, ChatItem, VaultCard};
-use crate::features::vault::{consent_title, site_line};
+use crate::features::vault::site_line;
 use crate::features::vault::{
     get_pending_requests, is_refused_label, post_secret, post_secret_cancel, post_secret_use, ERROR_EXPIRED, FAILED_EXPIRED, FAILED_SUBMIT, FAILED_USE,
-    KIND_LOGIN, KIND_OTP, NOTE_REFUSED_BODY, STATUS_APPROVED, STATUS_CANCELED, STATUS_DENIED, STATUS_DONE, STATUS_EXPIRED, STATUS_PENDING,
+    KIND_LOGIN, KIND_OTP, NOTE_IDENTITY_REFUSED_BODY, NOTE_REFUSED_BODY, STATUS_APPROVED, STATUS_CANCELED, STATUS_DENIED, STATUS_DONE, STATUS_EXPIRED,
+    STATUS_PENDING,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 
 const REFUSED_CODE: &str = "SECRET_KIND_REFUSED";
+const IDENTITY_REFUSED_CODE: &str = "IDENTITY_NOT_ACCEPTED";
 
 type Started = Option<Result<super::owned::Started, exact_runner::DataError>>;
 
@@ -77,9 +79,7 @@ fn view(card: &VaultCard) -> shapes::VaultRequest {
         kind: card.kind.clone(),
         label: card.label.clone(),
         title: sheet_title(card),
-        consent_title: consent_title(&card.label),
         site: site_line(&card.site_name, &card.site_domain),
-        identity: card.identity,
         status: card.status.clone(),
         refused: is_refused_label(&card.label),
     }
@@ -146,8 +146,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                 );
             };
             let fields = fields_of(&card.kind, args);
-            let consent = card.identity && args.get(6).and_then(Value::as_bool).unwrap_or_default();
-            let fetch = post_secret(&request_id, &card.kind, &card.site_domain, &card.mode, fields, consent);
+            let fetch = post_secret(&request_id, &card.kind, &card.site_domain, &card.mode, fields);
             run(Steps::new(vec![fetch], move |app, _, _, got| {
                 let done = |ok: bool, error: &str, refused: bool| {
                     Ok(shapes::VaultSubmit {
@@ -163,6 +162,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                         done(true, "", false)
                     }
                     Err(f) if f.code == REFUSED_CODE => done(false, NOTE_REFUSED_BODY, true),
+                    Err(f) if f.code == IDENTITY_REFUSED_CODE => done(false, NOTE_IDENTITY_REFUSED_BODY, true),
                     Err(f) => {
                         if expired(f) {
                             set_status(app, &bot, &request_id, STATUS_EXPIRED);

@@ -35,7 +35,7 @@ fn ok(body: Json) -> Outcome {
 
 #[test]
 fn the_rust_list_names_the_terms_and_every_source() {
-    let mut expected = vec!["termsDocument"];
+    let mut expected = vec!["termsDocument", "siteActions"];
     expected.extend(super::SOURCES);
     expected.push("updateGate");
     expected.push("setTimeOffset");
@@ -81,7 +81,7 @@ fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
     let rest = bot.more_for(target);
     assert_eq!(rest.len(), 1);
     assert!(rest[0].url.ends_with("/me/bot-access"));
-    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, consents.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
     let value = now(bot
         .parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
@@ -92,7 +92,8 @@ fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
         crate::shapes::ContractValue::to_value(&crate::shapes::Access {
             kind: crate::shapes::AccessKind::Admitted,
             step: String::new(),
-            invite_failed: false
+            invite_failed: false,
+            session_end_reason: None
         })
     );
 }
@@ -197,7 +198,7 @@ fn a_target_asked_again_while_its_first_call_is_out_answers_each_reply_in_turn()
     let newer = bot.more_for(target);
     assert_eq!((older.len(), newer.len()), (1, 1));
     assert_ne!(older[0].fetch, newer[0].fetch);
-    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot
         .parse_fetch_for(target, first.fetch, &mut s, "access", &[], ok(terms.clone()))
         .unwrap()
@@ -242,7 +243,7 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
         },
     ];
     bot.forgotten(&s, &still);
-    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
     let done = bot
         .parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
@@ -250,6 +251,34 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
     assert!(matches!(done, Some(Answer::Now(_))));
     assert!(bot.parse_for(target, &mut s, "access", &[], ok(json!({}))).is_err());
     assert!(bot.parse_fetch_for(target, older[0].fetch, &mut s, "access", &[], ok(json!({}))).is_err());
+}
+
+#[test]
+fn the_social_buttons_follow_apple_and_google_brand_rules() {
+    let gate = include_str!("../components/gate.contract");
+    assert!(!gate.contains("ids.providers.apple.active"));
+    assert!(!gate.contains("getIdentityCapabilities"));
+    assert!(gate.contains("label=\"Google로 로그인\""));
+    assert!(gate.contains("bg=\"light-dark(#FFFFFF, #131314)\""));
+    assert!(gate.contains("fg=\"light-dark(#1F1F1F, #E3E3E3)\""));
+    assert!(gate.contains("borderColor=\"light-dark(#747775, #8E918F)\""));
+}
+
+#[test]
+fn the_phone_step_explains_identity_and_duplicate_signup_checks() {
+    let gate = include_str!("../components/gate.contract");
+    assert!(gate.contains("본인 확인과 중복 가입 방지에 쓰는 번호예요.\\n다른 사람에게는 보이지 않아요."));
+}
+
+#[test]
+fn only_a_successful_contact_link_re_reads_access_after_the_code() {
+    let gate = include_str!("../components/gate.contract");
+    let after = gate.split("action afterVerify").nth(1).expect("afterVerify");
+    let body = after.split("action toggleAll").next().unwrap();
+    assert_eq!(body.matches("sessionChanged()").count(), 1);
+    let (ok, failure) = body.split_once("else if r.kind").unwrap();
+    assert!(ok.contains("if contact\n            sessionChanged()"));
+    assert!(!failure.contains("sessionChanged()"));
 }
 
 #[test]
@@ -272,7 +301,7 @@ fn the_native_runner_calls_forgotten_once_per_let_go_and_the_newer_call_still_ta
     bot.forgotten(&s, std::slice::from_ref(&still));
     assert!(bot.parse_fetch_for(target, first.fetch, &mut s, "access", &[], ok(json!({}))).is_err());
     assert!(bot.parse_fetch_for(target, older[0].fetch, &mut s, "access", &[], ok(json!({}))).is_err());
-    let terms = json!({ "terms": { "version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
+    let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
     assert_ne!(newer[0].fetch, first.fetch);
     assert!(bot

@@ -1,4 +1,29 @@
 use super::bot_access::BotAccessStatus;
+use crate::shared::utils::constants::HTTP_ERROR;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionEnd {
+    Expired,
+    Replaced,
+}
+
+impl SessionEnd {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            SessionEnd::Expired => "expired",
+            SessionEnd::Replaced => "replaced",
+        }
+    }
+}
+
+pub fn session_end_of(code: &str) -> Option<SessionEnd> {
+    match code {
+        "REFRESH_EXPIRED" | "REFRESH_REVOKED" => Some(SessionEnd::Expired),
+        "SESSION_REPLACED" => Some(SessionEnd::Replaced),
+        "" | HTTP_ERROR => Some(SessionEnd::Expired),
+        _ => None,
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccessKind {
@@ -20,6 +45,7 @@ pub struct Access {
     pub kind: AccessKind,
     pub step: Step,
     pub invite_failed: bool,
+    pub session_end: Option<SessionEnd>,
 }
 
 impl AccessKind {
@@ -48,15 +74,21 @@ pub const fn needs_phone() -> Access {
         kind: AccessKind::SignedOut,
         step: Step::Phone,
         invite_failed: false,
+        session_end: None,
     }
 }
 
-pub const fn session_lost() -> Access {
+pub const fn session_ended(end: Option<SessionEnd>) -> Access {
     Access {
         kind: AccessKind::SignedOut,
         step: Step::None,
         invite_failed: false,
+        session_end: end,
     }
+}
+
+pub const fn session_lost() -> Access {
+    session_ended(None)
 }
 
 pub const fn needs_consent() -> Access {
@@ -64,6 +96,7 @@ pub const fn needs_consent() -> Access {
         kind: AccessKind::SignedOut,
         step: Step::Terms,
         invite_failed: false,
+        session_end: None,
     }
 }
 
@@ -72,6 +105,7 @@ pub const fn needs_contact() -> Access {
         kind: AccessKind::SignedOut,
         step: Step::Contact,
         invite_failed: false,
+        session_end: None,
     }
 }
 
@@ -84,6 +118,7 @@ pub fn access_of(status: BotAccessStatus, invite_failed: bool) -> Access {
         },
         step: Step::None,
         invite_failed,
+        session_end: None,
     }
 }
 
@@ -106,5 +141,17 @@ mod tests {
         );
         assert_eq!((needs_consent().kind.as_str(), needs_consent().step.as_str()), ("signedOut", "terms"));
         assert_eq!((needs_contact().kind.as_str(), needs_contact().step.as_str()), ("signedOut", "contact"));
+        assert!(needs_phone().session_end.is_none());
+        assert!(session_lost().session_end.is_none());
+    }
+
+    #[test]
+    fn a_refresh_code_names_why_the_session_ended_and_an_old_server_without_one_is_expired() {
+        assert_eq!(session_end_of("REFRESH_EXPIRED"), Some(SessionEnd::Expired));
+        assert_eq!(session_end_of("REFRESH_REVOKED"), Some(SessionEnd::Expired));
+        assert_eq!(session_end_of("SESSION_REPLACED"), Some(SessionEnd::Replaced));
+        assert_eq!(session_end_of(HTTP_ERROR), Some(SessionEnd::Expired));
+        assert_eq!(session_end_of(""), Some(SessionEnd::Expired));
+        assert_eq!(session_end_of("INVALID_GRANT"), None);
     }
 }

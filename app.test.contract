@@ -11,6 +11,7 @@ test "a person on the waiting list sees the waiting screen"
   expect tree missing "bots-list"
 
 test "an admitted person moves between the four tabs"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   expect state nav.tab == "bots"
@@ -18,10 +19,10 @@ test "an admitted person moves between the four tabs"
   expect tree has "tab-code-icon"
   expect tree has "tab-materials-icon"
   expect tree has "tab-my-icon"
-  expect text "tab-bots-label" == "채팅"
-  expect text "tab-code-label" == "Code"
-  expect text "tab-materials-label" == "보관함"
-  expect text "tab-my-label" == "마이"
+  expect tree missing "tab-bots-label"
+  expect tree missing "tab-code-label"
+  expect tree missing "tab-materials-label"
+  expect tree missing "tab-my-label"
   expect tree missing "tab-applications-icon"
   expect tree missing "tab-projects-icon"
   tap "tab-code"
@@ -76,6 +77,31 @@ test "a session that ends unmounts the tabs and resets navigation"
   expect tree has "title-signed-out"
   expect tree missing "title-my"
   expect state nav.tab == "bots"
+
+test "a session that expired on refresh tells the person once on the welcome screen"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}
+  clock +1
+  expect open "session-expired"
+  expect text "session-expired-body" == "다시 로그인해 주세요. 보안을 위해 로그인이 만료됐어요."
+  tap "session-expired-close"
+  expect closed "session-expired"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}
+  clock +1
+  expect closed "session-expired"
+
+test "a session replaced by another device says so once"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "replaced"}
+  clock +1
+  expect open "session-expired"
+  expect text "session-expired-body" == "다른 기기에서 로그인해서 로그아웃됐어요. 다시 로그인해 주세요."
+  tap "session-expired-close"
+  expect closed "session-expired"
+
+test "signing out on purpose shows no expiry notice"
+  answer source access with {"kind": "signedOut", "step": "phone", "inviteFailed": false}
+  clock +1
+  expect tree has "title-signed-out"
+  expect closed "session-expired"
 
 test "the session watch re-reads access while signed in"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -176,13 +202,14 @@ test "the home bots list is not refreshed before its first answer arrives"
   expect state nav.tab == "bots"
 
 test "at the largest text size every tab icon stays inside its tab"
+  locale "ko-KR"
   prefer root-font-size "53"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect tree has "tab-bots-icon"
-  expect text "tab-bots-label" == "채팅"
-  expect text "tab-code-label" == "Code"
-  expect text "tab-materials-label" == "보관함"
-  expect text "tab-my-label" == "마이"
+  expect tree missing "tab-bots-label"
+  expect tree missing "tab-code-label"
+  expect tree missing "tab-materials-label"
+  expect tree missing "tab-my-label"
   expect layout "tabs" left >= layout "root" left
   expect layout "tabs" right <= layout "root" right
   expect layout "tabs" bottom <= layout "root" bottom
@@ -219,3 +246,37 @@ test "a 426 stores the minimum and raises the gate"
   clock +1
   expect state minAppVersion == "2.0.0"
   expect tree missing "tabs"
+
+test "tabs use the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  tap "Chat"
+  expect state nav.tab == "bots"
+  tap "Library"
+  expect state nav.tab == "materials"
+  tap "My"
+  expect state nav.tab == "my"
+
+test "a key missing from the English table falls back to the Korean base"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  tap "Code"
+  expect state nav.tab == "code"
+
+test "tabs stay Korean on a Korean device"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  tap "채팅"
+  expect state nav.tab == "bots"
+  tap "보관함"
+  expect state nav.tab == "materials"
+  tap "마이"
+  expect state nav.tab == "my"
+  tap "Code"
+  expect state nav.tab == "code"

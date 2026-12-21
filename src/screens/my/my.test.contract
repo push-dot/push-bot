@@ -2,7 +2,7 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
 answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
-answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택과 4배 사용량"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
+answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
 answer source meEditMemory with {"ok": true, "error": "", "updatedAt": "2026-12-03T00:00:00Z", "conflict": false, "serverText": "", "serverUpdatedAt": ""}
 answer source meRemoveMemory with {"ok": true, "error": ""}
@@ -14,6 +14,7 @@ answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "
 answer source meSetReference with {"ok": true, "error": ""}
 answer source meSetConversationMemory with {"ok": true, "error": ""}
 answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
+answer source meSetProductUpdates with {"ok": true, "error": "", "message": "2026년 12월 21일, 광고성 정보 수신에 동의했어요"}
 answer source meSetNotify with {"ok": true, "error": ""}
 answer source meLogout with {"ok": true, "error": ""}
 answer source mePhone with {"phone": "010-1234-5678"}
@@ -34,7 +35,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect layout "title-my" x <= 60
   expect tree has "title-my-heading"
   expect text "my-account-name" == "김푸시"
-  expect text "my-account-login" == "전화번호로 로그인"
+  expect tree missing "my-account-login"
   expect text "my-initial" == "김"
   expect text "my-plan" == "구독관리"
   expect text "my-usage" == "사용량 42%"
@@ -56,6 +57,16 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect tree has "my-invite-button"
   expect tree missing "my-name"
   expect tree missing "my-settings"
+test "open source licenses are reachable from my and name the MPL and IJG crates"
+  tap "tab-my"
+  clock data
+  tap "my-licenses"
+  clock settle
+  clock data
+  expect text "title-my-legal" == "오픈소스 라이선스"
+  expect text "terms-title" == "오픈소스 라이선스"
+  expect text "terms-block-1" == "jpeg-encoder 0.7.1: This software is based in part on the work of the Independent JPEG Group."
+  expect text "terms-block-2" == "cssparser 0.38.0, dtoa-short 0.3.5 (MPL-2.0): https://github.com/servo/rust-cssparser https://github.com/servo/rust-cssparser/tree/main/dtoa-short"
 test "usage shows the percent, the bar and the per-Bot split"
   tap "tab-my"
   clock data
@@ -465,16 +476,17 @@ test "legal pages are one document each, with the business lines under the polic
   clock settle
   clock data
   expect text "title-my-legal" == "개인정보 처리방침"
-  expect text "terms-effective" == "시행일 공개한 날 · 버전 1.2"
+  expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
   expect tree missing "terms-agree"
   expect text "terms-block-0" == "Push 서⁠비⁠스⁠의 운⁠영⁠자⁠(⁠이⁠하 \"⁠운⁠영⁠자⁠\")⁠는 「⁠개⁠인⁠정⁠보 보⁠호⁠법⁠」 제⁠30⁠조⁠에 따⁠라⁠, 이⁠용⁠자⁠의 개⁠인⁠정⁠보⁠를 어⁠떻⁠게 처⁠리⁠하⁠고 보⁠호⁠하⁠는⁠지⁠와 이⁠용⁠자⁠가 권⁠리⁠를 어⁠떻⁠게 행⁠사⁠하⁠는⁠지 알⁠리⁠려⁠고 이 처⁠리⁠방⁠침⁠을 공⁠개⁠합⁠니⁠다⁠. 이 처⁠리⁠방⁠침⁠에⁠서 쓰⁠는 \"⁠이⁠용⁠자⁠\", \"⁠서⁠비⁠스⁠\", \"Bot\" 같⁠은 말⁠의 뜻⁠은 서⁠비⁠스 이⁠용⁠약⁠관⁠과 같⁠습⁠니⁠다⁠."
-  expect text "legal-business" == "사업자 정보상호 데브씨와이준대표자 채영준사업자등록번호 488-29-02010통신판매업 신고번호 제2026-서울강서-3512호주소 서울특별시 강서구 초록마을로 9-8 401호대표전화 010-5913-6475이메일 support@push.devcyjoon.tech"
+  expect text "legal-business" == "사업자 정보상호 데브씨와이준대표자 채영준사업자등록번호 488-29-02010통신판매업 신고번호 제2026-서울강서-3512호주소 서울특별시 강서구 초록마을로 9-8 401호대표전화 010-5913-6475이메일 support@push.devcyjoon.tech호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
   back
   clock settle
   tap "my-terms"
   clock settle
   clock data
   expect text "title-my-legal" == "서비스 이용약관"
+  expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
   expect text "terms-article-0" == "제1조 (목적)"
   expect tree has "legal-business"
 test "home: a failed read says so and retries"
@@ -506,7 +518,7 @@ test "plan: a failed read says so and retries"
   clock settle
   clock data
   expect tree has "plan-failed"
-  answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택과 4배 사용량"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
+  answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
   clock data
   expect tree has "plan-PRO"
 
@@ -545,6 +557,7 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
   clock settle
   clock data
   expect text "profile-export" == "내보내기"
+  expect tree has "profile-export-notice"
   tap "profile-export"
   clock data
   expect text "profile-export-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."
@@ -600,7 +613,7 @@ test "account: a refused reference switch says so in a toast"
   tap "my-account"
   clock settle
   clock data
-  expect text "account-reference-sub" == "채팅 및 코딩 세션을 Push AI 모델 학습과 개선에 활용해요."
+  expect text "account-reference-sub" == "내 서류의 문장을 가려서 다른 이용자 Bot의 참고 예시로 써요. AI 모델 학습에는 쓰지 않아요."
   type "account-reference" "false"
   clock data
   expect text "toast" == "동의를 바꾸지 못했어요"
@@ -646,7 +659,10 @@ test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided
   clock data
   expect sent subscribePush times == 2
   type "notify-product" "true"
-  expect state productUpdates == true
+  clock data
+  expect sent meSetProductUpdates.0 == true
+  expect text "notify-product" == "true"
+  expect text "toast" == "2026년 12월 21일, 광고성 정보 수신에 동의했어요"
   expect text "notify-product-sub" == "새로운 기능이 생기면 먼저 알림을 받아요"
 test "notifications: 알림 허용 is always there, and a denied Bot switch asks for nothing"
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
@@ -660,10 +676,49 @@ test "notifications: 알림 허용 is always there, and a denied Bot switch asks
   tap "notify-allow"
   clock data
   expect sent subscribePush times == 0
+  expect text "notify-denied" == "알림이 꺼져 있어요. 설정에서 켜 주세요."
+  expect tree has "notify-open-settings"
   type "notify-bot" "true"
   clock data
   expect sent subscribePush times == 0
-  expect sent meSetNotify.0 == "notifyAiDone"
+  expect sent meSetNotify times == 0
+  expect tree has "notify-open-settings"
+test "notifications: product updates reads the server marketing consent"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "notify-product" == "true"
+test "notifications: turning product updates off writes marketing false once"
+  pass source meSetProductUpdates
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"marketing": false, "marketingAt": null}}
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  type "notify-product" "false"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.marketing == false
+test "notifications: a refused product update puts the switch back and says why"
+  pass source meSetProductUpdates
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 500 {"error": {"code": "X", "message": "X"}}
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "notify-product" == "true"
+  type "notify-product" "false"
+  clock data
+  clock settle
+  expect text "notify-product" == "true"
+  expect text "notifications-error" == "알림 설정을 바꾸지 못했어요"
 test "the 마이 tab's tone row keeps its name and shows the chosen value, like 권한"
   tap "tab-my"
   clock data
@@ -727,22 +782,22 @@ test "the plan header is the upgrade line, centred"
   clock settle
   clock data
   expect text "plan-header" == "Push 업그레이드하기"
-  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월PRO의 모든 혜택과 4배 사용량"
-  expect text "plan-card-PRO" == "PRO지금 쓰는 중₩44,000 / 1개월무료 플랜의 모든 혜택무료 플랜의 15배 사용량Push Code 사용"
+  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧"
+  expect text "plan-card-PRO" == "PRO지금 쓰는 중₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧Push Code 사용"
   expect text "plan-card-FREE" == "FREE무료기본 사용량"
   expect text "plan-restore" == "구매 항목 복원"
 test "the account card names the person and opens the account detail"
   tap "tab-my"
   clock data
   expect text "my-account-name" == "김푸시"
-  expect text "my-account-login" == "전화번호로 로그인"
+  expect tree missing "my-account-login"
   tap "my-account"
   clock settle
   clock data
   expect text "title-my-account" == "계정"
   expect text "account-name" == "김푸시"
-  expect text "account-birth" == ""
-  expect text "account-country" == ""
+  expect tree missing "account-birth"
+  expect tree missing "account-country"
   expect state birthDate == ""
   expect state country == ""
   tap "account-reference-learn"
@@ -791,6 +846,33 @@ test "home: a refused 프로필 공개 keeps its message when the next write is 
   type "my-profile-public" "true"
   clock data
   expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+test "home: 프로필 공개 is optimistic and a refused write puts the switch back"
+  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  tap "tab-my"
+  clock data
+  tap "my-profile-home"
+  clock settle
+  expect text "my-profile-public" == "true"
+  type "my-profile-public" "false"
+  clock data
+  expect sent meSetNotify.0 == "profilePublic"
+  expect sent meSetNotify.1 == false
+  expect text "my-profile-public" == "true"
+  expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+test "notifications: 빠른 연속 탭은 마지막 값으로 맞춰진다"
+  answer source pushPermissionState with {"available": true, "state": "granted"}
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "notify-bot" == "true"
+  type "notify-bot" "false"
+  expect text "notify-bot" == "false"
+  type "notify-bot" "true"
+  expect text "notify-bot" == "true"
+  clock data
+  expect text "notify-bot" == "true"
 test "delete: a code that failed the delete can be asked for again, and the field starts empty"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
   tap "tab-my"
@@ -815,17 +897,18 @@ test "delete: a code that failed the delete can be asked for again, and the fiel
   expect sent meSendCode times == 2
   expect disabled "delete-submit"
   expect tree missing "delete-error"
-test "paid terms list the subscription terms, then the credit terms, then the business lines"
+test "the paid terms row is a link, and the direct route still lists the payment terms"
   tap "tab-my"
   clock data
-  tap "my-paid"
+  expect text "my-paid" == "유료 서비스 이용약관"
+  type "root" "/my/terms/paidService"
   clock settle
   clock data
   expect text "title-my-legal" == "유료 서비스 이용약관"
-  expect text "paid-terms-0" == "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요."
-  expect text "paid-terms-5" == "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요."
+  expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
+  expect text "terms-article-0" == "제1조 (목적과 적용)"
   expect tree has "legal-business"
-  expect tree missing "terms-article-0"
+  expect tree missing "paid-terms-0"
 test "profile: 연차 stops at fo-mobile's 20 (the name and headline inputs cap at 20 and 40 characters)"
   tap "tab-my"
   clock data
@@ -928,10 +1011,44 @@ test "career: a saved row that had a start cannot be saved with the start cleare
   expect disabled "career-save"
   expect tree has "career-missing"
 
-test "the 마이 home links to the 로그인 정보 screen"
+test "the 마이 home hides the 로그인 정보 entry while site actions are off"
   tap "tab-my"
   clock data
-  expect text "my-vault" == "로그인 정보"
-  tap "my-vault"
+  expect tree missing "my-vault"
+
+test "notifications: an unknown permission still asks subscribePush when Bot 알림 turns on"
+  answer source pushPermissionState with {"available": false, "state": "unknown"}
+  answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  tap "tab-my"
   clock data
-  expect text "title-my-vault" == "로그인 정보"
+  tap "my-notifications"
+  clock settle
+  clock data
+  type "notify-bot" "false"
+  clock data
+  type "notify-bot" "true"
+  clock data
+  expect sent subscribePush times == 1
+  expect text "notify-bot" == "true"
+
+test "notifications: a registration failure shows the diagnostic line outside the App Store"
+  prefer extension store-update.storeUpdateStatus={"available":false,"updateAvailability":"unknown"}
+  answer source pushSubscription with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  fail source pushRegister "boom"
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "notify-register-error" == "기기 등록 실패: boom"
+
+test "notifications: the diagnostic line is hidden in an App Store install"
+  prefer extension store-update.storeUpdateStatus={"available":true,"updateAvailability":"current"}
+  answer source pushSubscription with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  fail source pushRegister "boom"
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect tree missing "notify-register-error"

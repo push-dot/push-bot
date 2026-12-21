@@ -22,7 +22,7 @@ fn applied(mut shown: shapes::MySettings, write: &Write<'_>) -> shapes::MySettin
     match write.source {
         "meSetReference" => shown.reference = flag(write.args, 0),
         "meSetConversationMemory" => shown.conversation_memory = flag(write.args, 0),
-        "meSetMarketing" => shown.marketing = flag(write.args, 0),
+        "meSetMarketing" | "meSetProductUpdates" => shown.marketing = flag(write.args, 0),
         "meSetTalk" => {
             let (key, value) = (text(write.args, 0), text(write.args, 1));
             if let (true, Some(locale)) = (key == "locale", LANGS.iter().find(|l| l.0 == value)) {
@@ -78,10 +78,20 @@ mod tests {
         let answer = shapes::MySettings {
             loaded: true,
             profile_public: true,
+            notifications: vec![shapes::MyNotify {
+                key: "notifyAiDone".into(),
+                label: "Bot 작업 완료".into(),
+                sub: String::new(),
+                on: true,
+            }],
             ..Default::default()
         }
         .to_value();
         shapes::MySettings::from_value(&overlay("meSettings", &answer, writes).unwrap().value).unwrap()
+    }
+
+    fn notify_ai_done(writes: &[Write<'_>]) -> bool {
+        shown(writes).notifications.iter().find(|n| n.key == "notifyAiDone").unwrap().on
     }
 
     #[test]
@@ -92,5 +102,44 @@ mod tests {
         assert!(!shown(&[write("meSetNotify", &hidden, Some(&ok))]).profile_public);
         assert!(shown(&[write("meSetNotify", &hidden, Some(&no))]).profile_public);
         assert!(shown(&[]).profile_public);
+    }
+
+    #[test]
+    fn a_notification_switch_shows_at_once_and_a_refused_write_leaves_the_server_value() {
+        let off = [Value::str("notifyAiDone"), Value::Bool(false)];
+        let ok = Value::Record(vec![Value::Bool(true)].into());
+        let no = Value::Record(vec![Value::Bool(false)].into());
+        assert!(!notify_ai_done(&[write("meSetNotify", &off, Some(&ok))]));
+        assert!(notify_ai_done(&[write("meSetNotify", &off, Some(&no))]));
+        assert!(notify_ai_done(&[]));
+    }
+
+    #[test]
+    fn a_product_update_write_shows_at_once_and_a_refusal_restores_the_server_value() {
+        let answer = shapes::MySettings {
+            loaded: true,
+            marketing: true,
+            ..Default::default()
+        }
+        .to_value();
+        let shown = |writes: &[Write<'_>]| {
+            shapes::MySettings::from_value(&overlay("meSettings", &answer, writes).unwrap().value)
+                .unwrap()
+                .marketing
+        };
+        let off = [Value::Bool(false)];
+        let ok = Value::Record(vec![Value::Bool(true)].into());
+        let no = Value::Record(vec![Value::Bool(false)].into());
+        assert!(!shown(&[write("meSetProductUpdates", &off, Some(&ok))]));
+        assert!(shown(&[write("meSetProductUpdates", &off, Some(&no))]));
+        assert!(shown(&[]));
+    }
+
+    #[test]
+    fn quick_writes_show_the_last_value() {
+        let off = [Value::str("notifyAiDone"), Value::Bool(false)];
+        let on = [Value::str("notifyAiDone"), Value::Bool(true)];
+        assert!(!notify_ai_done(&[write("meSetNotify", &on, None), write("meSetNotify", &off, None)]));
+        assert!(notify_ai_done(&[write("meSetNotify", &off, None), write("meSetNotify", &on, None)]));
     }
 }

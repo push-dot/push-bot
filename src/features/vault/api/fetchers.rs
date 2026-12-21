@@ -4,17 +4,14 @@ use crate::app::steps::Fetch;
 use crate::shared::infra::http::Method;
 use crate::shared::utils::text::encode_uri_component;
 
-pub fn post_secret(request_id: &str, kind: &str, domain: &str, mode: &str, fields: Map<String, Json>, identity_consent: bool) -> Fetch {
-    let mut body = json!({
+pub fn post_secret(request_id: &str, kind: &str, domain: &str, mode: &str, fields: Map<String, Json>) -> Fetch {
+    let body = json!({
         "requestId": request_id,
         "kind": kind,
         "site": if domain.is_empty() { Json::Null } else { json!({ "domain": domain }) },
         "mode": mode,
         "fields": Json::Object(fields),
     });
-    if identity_consent {
-        body["identityConsent"] = Json::Bool(true);
-    }
     Fetch::new(Method::Post, "vault/secrets").body(body)
 }
 

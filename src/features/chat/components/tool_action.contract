@@ -41,6 +41,8 @@ component ToolActionCard
                   text (expanded ? "접기" : `${view.fieldCount - 4}개 더 보기`) class=c1 font-weight=600 color="push.t1"
           if view.foot != ""
             text view.foot class=c1 color="push.t3" testId=`tool-action-foot-${view.id}`
+      if view.tool == "site_submit"
+        text "사실과 다른 내용이 없는지 확인해 주세요" class=c1 color="push.t3" testId=`tool-action-ai-notice-${view.id}`
       if view.answered != ""
         text answeredText(view.answered) class=c1 color="push.t3" testId=`tool-action-state-${view.id}`
       else

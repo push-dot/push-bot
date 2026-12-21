@@ -2501,7 +2501,6 @@ fn pending_vault_requests() -> Vec<Value> {
             false,
             "pending",
         ),
-        secure_input("mock-passport", "secret", "여권번호", Value::Null, "persistent", true, "pending"),
         vault_request(
             "request_secret_use",
             "mock-use",

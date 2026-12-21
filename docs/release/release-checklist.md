@@ -15,7 +15,8 @@
 
 ## 2. 권한 문구
 
-- 알림 권한 창 문구는 iOS 고정 문구예요(`purpose.notifications` 는 앱이 둔 목적 문구). Info.plist에 넣을 `NS*UsageDescription` 은 없어요. 사진, 위치, 카메라, 마이크 권한은 요청하지 않아요.
+- 알림 권한 창 문구는 iOS 고정 문구예요(`purpose.notifications` 는 앱이 둔 목적 문구).
+- Face ID는 `device.local-auth purpose.vault` grant로 Exact가 `NSFaceIDUsageDescription` 을 만들어요. 문구는 `strings/ko.json`·`strings/en.json` 의 `purpose.vault` 예요("Bot이 저장한 로그인 정보를 쓰기 전에 Face ID로 본인인지 확인해요."). 사진, 위치, 카메라, 마이크 권한은 요청하지 않아서 그 외 `NS*UsageDescription` 은 없어요.
 - Push 앱 `apps/fo-mobile/app.json` 에도 `NS*UsageDescription` 문구가 없어요. Push 앱이 쓰는 expo-image-picker, expo-document-picker, expo-notifications는 플러그인 기본 문구를 써요. 그래서 복사할 원문이 없어요.
 - 권한이 필요한 기능 PR이 머지되면 그 PR에서 문구를 함께 넣어요.
   - 파일 첨부: 사진 보관함과 파일 선택.

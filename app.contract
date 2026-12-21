@@ -1,5 +1,6 @@
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
+use ConsentView from "./src/features/bots/index.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./src/screens/materials/stack.contract"
 use DocView from "./src/features/materials/index.contract"
@@ -42,6 +43,15 @@ shape Access
   kind: AccessKind
   step: string
   inviteFailed: bool
+  sessionEndReason: option<string>
+
+shape SiteActions
+  enabled: bool
+
+shape LegalGate
+  consentRequired: bool
+  termsRequired: bool
+  revision: number
 
 shape AppDelivery
   version: string
@@ -73,6 +83,7 @@ routes nav
     companies "/companies"
     chat "/bots/:botId"
     chatConsent "/bots/:botId/consent"
+    chatNotify "/bots/:botId/notify"
     quickStart "/bots/:botId/quick/:qs"
     quickAll "/bots/:botId/quick/:qs/all"
     chatReview "/bots/:botId/review"
@@ -118,8 +129,9 @@ component PushBot
   state theme = "system" persist
   state birthDate = "" persist
   state country = "" persist
-  state productUpdates = false persist
   state minAppVersion = "" persist
+  state pushPrompted = false persist
+  state pushError = ""
   state codePicks: CodeModelChoice[] = []
   state codeSessionModels: CodeModelChoice[] = []
   state codePicked: CodePick[] = []
@@ -138,8 +150,6 @@ component PushBot
     startViewTransition()
     theme = v
     setScheme(v)
-  action setProductUpdates(on: bool)
-    productUpdates = on
   task applyTheme when theme != "system" key=theme
     after(1, reapplyTheme)
   action reapplyTheme
@@ -147,6 +157,12 @@ component PushBot
   resource delivery = exactDelivery() as shape AppDelivery
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
   resource access = access(appVersion) as shape Access
+  resource siteActions = siteActions() as shape SiteActions
+  resource gate = legalGate() as shape LegalGate
+  task watchGate when access.kind == "admitted"
+    every(500, refreshGate)
+  action refreshGate
+    refresh gate
   resource update = updateGate(minAppVersion, appVersion) as shape UpdateGate
   derive updateRequired = update.required
   task rememberMinVersion when update.known and update.minVersion != minAppVersion
@@ -163,6 +179,36 @@ component PushBot
   resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
   resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
   state docShareError = ""
+  state gateDismissed = false
+  state gateFailed = false
+  mutation gateAgreed as shape Done then afterGateAgree
+  mutation gateDeclined as shape Done then afterGateDecline
+  derive showConsentGate = access.kind == "admitted" and gate.consentRequired and not gate.termsRequired and not gateDismissed and not (top(nav).name == "chat" or top(nav).name == "chatConsent" or top(nav).name == "newBot" or top(nav).name == "newBotConsent")
+  task resetGateDismiss when gate.revision > 0 key=gate.revision
+    after(1, resetGate)
+  action resetGate
+    gateDismissed = false
+  action agreeGate(reference: bool)
+    gateFailed = false
+    send gateAgreed = agreeConsents(reference)
+  action afterGateAgree
+    match gateAgreed
+      case some(r)
+        if r.ok
+          gateDismissed = false
+          sessionChanged()
+        else
+          gateFailed = true
+      case none
+        gateFailed = false
+  action declineGate
+    gateDismissed = true
+    send gateDeclined = dismissConsent()
+  action afterGateDecline
+    gateDismissed = true
+    refresh gate
+  action openGateTerms
+    nav = open(nav, path("terms", "privacyConsent"))
   mutation docSaved as shape SavedFile then afterDocSave
   action shareDoc
     if not pending(docSaved) and top(nav).name == "docView"
@@ -234,6 +280,7 @@ component PushBot
     after(1, resetNavigation)
   action sessionChanged
     refresh access
+    refresh gate
   resource deviceTime = exactTime() as shape DeviceTime
   mutation offsetSet as shape Done
   task syncOffset key=deviceTime.utcOffset
@@ -246,9 +293,20 @@ component PushBot
     after(1, readPushPermission)
   action readPushPermission
     refresh pushPermission
+  derive pushAskedSome = match pushAsked { case some(s) => true, case none => false }
+  derive pushAskedOK = pushAskedSome and not pending(pushAsked) and not failed(pushAsked)
+  derive pushAskedFailed = failed(pushAsked)
+  derive pushAskedPending = pending(pushAsked)
+  derive pushAskedMessage = match failure(pushAsked) { case some(f) => f.message, case none => "" }
   action askPush
-    if pushPermission.state == "prompt" and not pending(pushAsked)
+    if not pending(pushAsked) and pushPermission.state != "granted" and pushPermission.state != "denied"
       send pushAsked = subscribePush()
+  action markPushPrompted
+    pushPrompted = true
+  action notePushError(message: string)
+    pushError = message
+  action clearPushError
+    pushError = ""
   mutation opened as shape Opened then afterOpened
   task openLaunchInvite when top(nav).name == "invite"
     after(1, openLaunch)
@@ -302,7 +360,7 @@ component PushBot
         UpdateRequiredScreen()
       else
         if access.kind == "admitted"
-          PushDevice()
+          PushDevice(termsRequired=gate.termsRequired, onError=notePushError, onRegistered=clearPushError)
           PurchaseRecovery()
           column flex=1 min-height=0 position="relative"
             for t in nav.tabs key=t.name
@@ -387,6 +445,8 @@ component PushBot
                       TitleHeader(title="서비스 이용약관", testId="title-my-legal")
                     else if e.name == "terms" and e.params.section == "marketingConsent"
                       TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
+                    else if e.name == "terms" and e.params.section == "openSourceLicenses"
+                      TitleHeader(title="오픈소스 라이선스", testId="title-my-legal")
                     if e.name == "notfound"
                       column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="notfound-screen"
                         text "페이지를 찾을 수 없어요" role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"
@@ -394,7 +454,7 @@ component PushBot
                         button press=goHome min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 testId="notfound-home"
                           text "홈으로" class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
                     else if ownsChat(e.name)
-                      ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), botSent=askPush, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
+                      ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                     else if ownsBots(e.name)
                       BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                     else if ownsCode(e.name)
@@ -402,27 +462,29 @@ component PushBot
                     else if ownsMaterials(e.name)
                       MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                     else if ownsMy(e.name)
-                      MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, birthDate=birthDate, country=country, productUpdates=productUpdates, setProductUpdates=setProductUpdates)
+                      MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled)
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"
           WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
         else
-          SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
+          SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false)
         row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
-          button role="tab" aria-controls="panel-bots" aria-label="채팅" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
+          button role="tab" aria-controls="panel-bots" aria-label=t("tab.chat") aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
-            text "채팅" class=tab testId="tab-bots-label"
-          button role="tab" aria-controls="panel-code" aria-label="Code" aria-selected=(nav.tab == "code") press=pick("code") testId="tab-code" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "code" ? "push.acText" : "push.t1")
+          button role="tab" aria-controls="panel-code" aria-label=t("tab.code") aria-selected=(nav.tab == "code") press=pick("code") testId="tab-code" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "code" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/code.png" selected-image="assets/icons/tabs/code-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "code" ? "push.acText" : "push.t1") testId="tab-code-icon"
-            text "Code" class=tab testId="tab-code-label"
-          button role="tab" aria-controls="panel-materials" aria-label="보관함" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
+          button role="tab" aria-controls="panel-materials" aria-label=t("tab.materials") aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/materials.png" selected-image="assets/icons/tabs/materials-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
-            text "보관함" class=tab testId="tab-materials-label"
-          button role="tab" aria-controls="panel-my" aria-label="마이" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
+          button role="tab" aria-controls="panel-my" aria-label=t("tab.my") aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
-            text "마이" class=tab testId="tab-my-label"
-        A2uiTestHarness()
+      if access.kind == "admitted" and gate.termsRequired and not updateRequired
+        column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
+          SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true)
+      if showConsentGate and not updateRequired
+        column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg"
+          ConsentView(failed=gateFailed, busy=pending(gateAgreed), agree=agreeGate, decline=declineGate, readMore=openGateTerms)
+      A2uiTestHarness()
 
 component UpdateRequiredScreen
   action update

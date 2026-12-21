@@ -12,13 +12,15 @@ mod shapes {
 use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Overlaid, Store, Target, Value, Write};
 
 use crate::app::runtime::Runtime;
-use crate::app::{App, UPDATE_TOPIC};
+use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
 use crate::shared::infra::constants::EAS_PROJECT_ID;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
+use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 
 pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
+    "siteActions",
     "access",
     "sendCode",
     "verifyCode",
@@ -29,6 +31,9 @@ pub const RUST_SOURCES: &[&str] = &[
     "signOut",
     "openLink",
     "pushRegister",
+    "legalGate",
+    "agreeConsents",
+    "dismissConsent",
     "updateGate",
     "setTimeOffset",
     "bots",
@@ -47,6 +52,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "revokeSite",
     "currentNotice",
     "dismissNotice",
+    "botRoutines",
+    "deleteRoutine",
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -64,6 +71,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "meSetReference",
     "meSetConversationMemory",
     "meSetMarketing",
+    "meSetProductUpdates",
     "meSetNotify",
     "meLogout",
     "meSendCode",
@@ -72,6 +80,10 @@ pub const RUST_SOURCES: &[&str] = &[
     "meDesk",
     "meGoogleIntegration",
     "meGoogleReconnect",
+    "notionIntegration",
+    "notionConnect",
+    "notionDisconnect",
+    "notionImport",
     "meBilling",
     "mePlans",
     "meFakeBuy",
@@ -91,6 +103,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "docView",
     "docName",
     "docPreview",
+    "docShareLink",
+    "docShareRevoke",
     "setBaseDoc",
     "renameDoc",
     "duplicateDoc",
@@ -140,6 +154,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatUnstage",
     "chatChips",
     "chatQuick",
+    "chatQuickCached",
+    "chatQuickWarm",
     "chatCopiedLink",
     "chatMentions",
     "chatMention",
@@ -167,6 +183,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "codePluginDisable",
     "codePluginUninstall",
     "codeSessions",
+    "codeConsents",
     "codeThread",
     "codeSend",
     "codeStop",
@@ -253,7 +270,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
@@ -264,6 +281,7 @@ impl DataSource for PushBot {
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
         match source {
             "termsDocument" => Ok(features::terms::terms_document(args)),
+            "siteActions" => Ok(shapes::ContractValue::to_value(&shapes::SiteActions { enabled: SITE_ACTIONS_ENABLED })),
             _ => features::a2ui::answer(source, args).unwrap_or_else(|| Err(DataError::UnknownSource(source.into()))),
         }
     }
@@ -295,6 +313,15 @@ impl DataSource for PushBot {
                 required,
             })));
         }
+        if source == "dismissConsent" {
+            let app = &mut self.0.app;
+            let revision = app.gate.revision;
+            app.gate.clear_consent();
+            if app.gate.revision != revision {
+                self.1.changed(GATE_TOPIC);
+            }
+            return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok: true })));
+        }
         let app = &mut self.0.app;
         match features::auth::start(app, store, source, args)
             .or_else(|| features::github::start(app, store, source, args))
@@ -311,16 +338,21 @@ impl DataSource for PushBot {
         }
     }
 
+    fn take_logs(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.0.app.logs)
+    }
+
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
         let revision = self.0.app.update.revision;
-        let answer = self
-            .0
-            .parse(target, None, store, outcome, shape)?
-            .ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()));
+        let gate = self.0.app.gate.revision;
+        let answer = self.0.parse(target, None, store, outcome, shape);
         if self.0.app.update.revision != revision {
             self.1.changed(UPDATE_TOPIC);
         }
-        answer
+        if self.0.app.gate.revision != gate {
+            self.1.changed(GATE_TOPIC);
+        }
+        answer?.ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
     }
 
     fn parse_fetch_for(
@@ -333,9 +365,13 @@ impl DataSource for PushBot {
         outcome: Outcome,
     ) -> Result<Option<Answer>, DataError> {
         let revision = self.0.app.update.revision;
+        let gate = self.0.app.gate.revision;
         let answer = self.0.parse(target, fetch, store, outcome, shape);
         if self.0.app.update.revision != revision {
             self.1.changed(UPDATE_TOPIC);
+        }
+        if self.0.app.gate.revision != gate {
+            self.1.changed(GATE_TOPIC);
         }
         answer
     }

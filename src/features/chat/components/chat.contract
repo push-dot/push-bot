@@ -156,7 +156,10 @@ component ChatScreen
     openPlanScreen: action
     plan: string
     active: bool
-    botSent: action
+    askPush: action
+    pushState: string
+    pushPrompted: bool
+    markPushPrompted: action
     onFind: action
     finding: bool
     findQuery: string
@@ -213,6 +216,7 @@ component ChatScreen
   mutation reported as shape ReportReply then afterReport
   mutation unstaged as shape Done refreshes staged
   mutation quickSent as shape Done then afterQuick
+  mutation warmed as shape Done then afterWarmed
   mutation copied as shape Done
   mutation clipPaste as shape string then afterClipPaste
   mutation mentioned as shape Mentioned then afterMention
@@ -291,8 +295,19 @@ component ChatScreen
   state editCardId = ""
   state editEvidenceId = ""
   state shownFor = -1
+  state sawAnswer = false
   state sheetOpened = false
+  state warming = ""
   state menuOpen = false
+  task noteAnswer when view.sending key=view.sending
+    after(1, markAnswer)
+  action markAnswer
+    sawAnswer = true
+  task askAfterAnswer when active and sawAnswer and not view.sending and not pushPrompted and pushState != "granted" and pushState != "denied" key=`${sawAnswer}:${view.sending}:${pushPrompted}`
+    after(1, openNotifyPrompt)
+  action openNotifyPrompt
+    markPushPrompted()
+    open(path("chatNotify", botId))
   action menuToggled(e: ToggleEvent)
     menuOpen = e.newState == "open"
   derive askNow = not menuOpen and ((view.consent and view.version != shownFor) or (head.kind == "push" and consents.off and not asked))
@@ -503,7 +518,7 @@ component ChatScreen
       toEndNow()
     if view.sending
       step = step + 1
-      botSent()
+      sawAnswer = true
   action afterEvidenceAnswer
     if view.sending
       step = step + 1
@@ -589,13 +604,18 @@ component ChatScreen
       if not pending(quickSent)
         quickFailed = false
         send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "", 1)
-    else
-      sheetOpened = true
-      open(path("quickStart", botId, key))
+    else if warming == ""
+      warming = key
+      send warmed = chatQuickWarm(botId, key)
       if key == "link"
         send clipPaste = chatClipboardText()
       else
         send copied = chatReadClipboard(botId, key, "")
+  action afterWarmed
+    if warming != ""
+      sheetOpened = true
+      open(path("quickStart", botId, warming))
+      warming = ""
   action afterClipPaste
     match clipPaste
       case some(text)
@@ -620,7 +640,7 @@ component ChatScreen
       case some(v)
         if v.sending
           step = step + 1
-          botSent()
+          sawAnswer = true
         else
           quickFailed = true
       case none

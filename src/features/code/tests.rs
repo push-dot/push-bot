@@ -24,6 +24,14 @@ fn a_bot_plan_session_has_a_conversation_and_no_approval() {
 }
 
 #[test]
+fn a_session_reads_its_run_outcome_when_the_server_sends_one() {
+    let cancelled = super::api::session(&json!({"id": "s1", "title": "취소", "status": "idle", "outcome": "cancelled"})).unwrap();
+    assert_eq!(cancelled.outcome.as_deref(), Some("cancelled"));
+    let fresh = super::api::session(&json!({"id": "s2", "title": "새 작업", "status": "idle", "outcome": null})).unwrap();
+    assert!(fresh.outcome.is_none());
+}
+
+#[test]
 fn messages_keep_their_attachments_and_default_to_none() {
     let body = json!({"messages": [
         {"id": "m1", "role": "user", "body": "x", "attachments": [

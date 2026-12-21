@@ -91,6 +91,45 @@ test "GitHub 연결하기 starts the install flow and shows the connected accoun
   expect text "connection-github-status" == "연결됨 (octocat)"
   expect tree missing "connection-github-connect"
 
+test "Notion stays hidden until the server offers it"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": false, "connected": false, "pageIds": []}}
+  at "/my/connections"
+  clock data
+  expect tree missing "connection-notion-status"
+  expect tree missing "connection-notion-connect"
+
+test "Notion connects and shows the connected state"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "pageIds": []}}
+  answer source notionConnect with {"ok": true, "error": ""}
+  at "/my/connections"
+  clock data
+  expect text "connection-notion-status" == "연결 안 됨"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "pageIds": ["p1"]}}
+  tap "connection-notion-connect"
+  clock data
+  expect text "connection-notion-status" == "연결됨"
+  expect tree missing "connection-notion-connect"
+
+test "Notion disconnect asks first and clears the connection"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "pageIds": ["p1"]}}
+  answer source notionDisconnect with {"ok": true, "error": ""}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-disconnect"
+  clock settle
+  expect text "notion-disconnect-body" == "가져온 자료도 지워져요"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": false, "pageIds": []}}
+  tap "notion-disconnect-confirm"
+  clock data
+  expect text "connection-notion-status" == "연결 안 됨"
+  expect tree has "connection-notion-connect"
+
 test "the 연결 row opens the connections screen"
   at "/my"
   clock data

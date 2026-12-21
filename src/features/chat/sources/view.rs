@@ -82,6 +82,7 @@ fn tool_action(view: ToolActionView) -> shapes::ToolActionView {
         id: view.id,
         title: view.title,
         summary: view.summary,
+        tool: view.tool,
         rows: view
             .rows
             .into_iter()

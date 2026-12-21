@@ -12,7 +12,8 @@ use crate::features::chat::types::{
     ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
 };
 use crate::features::files::storage_quota_text;
-use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
+use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, KIND_LOGIN, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
+use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::text::{encode_uri_component, keep_hangul_words, split_paragraphs};
 
@@ -78,28 +79,52 @@ pub enum RowKind {
     Tool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunOutcome {
+    Succeeded,
+    Interrupted,
+    Cancelled,
+    Failed,
+}
+
+pub fn run_outcome(status: &str) -> Option<RunOutcome> {
+    Some(match status {
+        "succeeded" | "completed" | "done" => RunOutcome::Succeeded,
+        "interrupted" | "waiting_input" | "waiting" => RunOutcome::Interrupted,
+        "cancelled" | "canceled" => RunOutcome::Cancelled,
+        "failed" | "error" => RunOutcome::Failed,
+        _ => return None,
+    })
+}
+
 pub fn code_session_status_label(status: &str) -> &'static str {
-    match status {
-        "creating" => "준비 중",
-        "ready" => "열기",
-        "active" => "진행 중",
-        "failed" => "실패",
-        "archived" => "보관됨",
-        "running" => "진행 중",
-        "waiting_input" => "입력 대기",
-        "completed" => "완료",
-        "idle" => "대기",
-        _ => "",
+    match run_outcome(status) {
+        Some(RunOutcome::Succeeded) => "완료",
+        Some(RunOutcome::Interrupted) => "입력 대기",
+        Some(RunOutcome::Cancelled) => "취소됨",
+        Some(RunOutcome::Failed) => "실패",
+        None => match status {
+            "creating" => "준비 중",
+            "ready" => "열기",
+            "active" => "진행 중",
+            "archived" => "보관됨",
+            "running" => "진행 중",
+            "idle" => "대기",
+            _ => "",
+        },
     }
 }
 
 pub fn tool_status_label(status: &str) -> &'static str {
-    match status {
-        "running" => "진행 중",
-        "waiting" => "대기",
-        "done" => "완료",
-        "failed" => "실패",
-        _ => "",
+    match run_outcome(status) {
+        Some(RunOutcome::Succeeded) => "완료",
+        Some(RunOutcome::Interrupted) => "대기",
+        Some(RunOutcome::Cancelled) => "취소됨",
+        Some(RunOutcome::Failed) => "실패",
+        None => match status {
+            "running" => "진행 중",
+            _ => "",
+        },
     }
 }
 
@@ -479,6 +504,7 @@ fn tool_action_view(card: &ToolActionCard, answer: Option<ToolAnswer>, answerabl
         id: card.id.clone(),
         title: card.title.clone(),
         summary: card.summary.clone(),
+        tool: card.tool.clone(),
         rows,
         has_rows: card.rows.as_ref().is_some_and(|rows| !rows.is_empty()),
         field_count,
@@ -501,7 +527,18 @@ fn evidence_view(card: &EvidenceDraftCard, answer: Option<EvidenceAnswer>) -> Ev
     }
 }
 
+fn site_action_tool(tool: &str) -> bool {
+    matches!(tool, "site_submit" | "submit_form" | "site_login" | "site_fill_secret")
+}
+
 fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
+    if !SITE_ACTIONS_ENABLED {
+        match item {
+            ChatItem::Vault(card) if card.kind == KIND_LOGIN => return None,
+            ChatItem::ToolAction { card, .. } if site_action_tool(&card.tool) => return None,
+            _ => {}
+        }
+    }
     Some(match item {
         ChatItem::User { id, text, chips } => ChatRow {
             text: text.clone(),

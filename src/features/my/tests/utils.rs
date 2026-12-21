@@ -403,3 +403,17 @@ fn fits_push_be_50_skills_of_40_characters() {
 fn a_skills_list_push_be_refuses_says_the_limits() {
     assert!(reply(Some(&fail(422, "SKILLS_INVALID", ErrorKind::Invalid))).error.contains("50개"));
 }
+
+#[test]
+fn the_paid_terms_row_opens_the_public_paid_terms_page() {
+    assert_eq!(crate::features::billing::PAID_TERMS_URL, "https://push.devcyjoon.tech/paid-terms");
+    let home = include_str!("../components/home.contract");
+    assert!(home.contains("href=\"https://push.devcyjoon.tech/paid-terms\""));
+}
+
+#[test]
+fn the_account_row_does_not_claim_a_login_method_the_api_does_not_send() {
+    let home = include_str!("../components/home.contract");
+    assert!(!home.contains("전화번호로 로그인"));
+    assert!(!home.contains("my-account-login"));
+}

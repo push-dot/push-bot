@@ -1,0 +1,43 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": false, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+
+test "a 403 CONSENT_REQUIRED from any API opens the AI transfer sheet and agreeing closes it"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": false, "aiTransfer": {"version": "1.0", "at": "2026-12-21T00:00:00Z"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
+  at "/my"
+  clock data
+  clock +600
+  clock settle
+  expect tree has "consent-sheet"
+  expect tree has "consent-ai-transfer"
+  expect tree has "consent-reference-toggle"
+  clock settle
+  tap "consent-agree"
+  clock data
+  clock +100
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransfer == true
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.referenceData == false
+  expect tree missing "consent-sheet"
+
+test "a 403 TERMS_REQUIRED opens the terms screen and agreeing returns to the same screen"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" with 403 {"error": {"code": "TERMS_REQUIRED", "message": "terms"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/terms" method PUT with 200 {"data": {"referenceData": false, "terms": {"version": "1.2", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
+  at "/my"
+  clock data
+  clock +600
+  clock settle
+  expect tree has "title-terms"
+  clock settle
+  tap "term-age14"
+  tap "term-service"
+  tap "term-privacy"
+  tap "terms-start"
+  clock data
+  clock +100
+  clock settle
+  expect tree missing "title-terms"
+  expect tree has "my-home-scroll"

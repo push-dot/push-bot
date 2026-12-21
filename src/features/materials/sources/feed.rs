@@ -2,6 +2,7 @@ use exact_runner::Store;
 use serde_json::Value;
 
 use super::shape::{tab_of, view as shape_view};
+use crate::app::cache::{self, CacheRead};
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::App;
 use crate::features::materials::api::get_materials;
@@ -9,7 +10,8 @@ use crate::features::materials::api::page as page_of;
 use crate::features::materials::{materials_view, merge_pages, AddAction, ListState, MaterialTab};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::{MaterialCounts, MaterialsPage};
-use crate::shared::api::errors::malformed_failure;
+use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
+use crate::shared::infra::secret::Sessions;
 use crate::shared::utils::links::postings_links;
 
 #[derive(Debug, Default)]
@@ -45,7 +47,7 @@ fn list(tab: &str, q: &str, cursor: Option<&str>) -> Next {
     get_materials(query)
 }
 
-fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Option<&MaterialsPage>) -> shapes::MaterialsView {
+fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Option<&MaterialsPage>, updated_at: &str) -> shapes::MaterialsView {
     let empty = MaterialsPage {
         counts: MaterialCounts {
             doc: 0.0,
@@ -60,7 +62,9 @@ fn view(app: &App, store: &Store, now: f64, tab: MaterialTab, q: &str, page: Opt
         v.app_url = links.app;
         v.web_url = links.web;
     }
-    shape_view(&v)
+    let mut view = shape_view(&v);
+    view.updated_at = updated_at.into();
+    view
 }
 
 fn answer(v: impl ContractValue) -> Next {
@@ -72,6 +76,12 @@ pub struct Load {
     q: String,
     epoch: f64,
     started: Option<u64>,
+    cache: CacheRead,
+    cache_key: String,
+    cache_started: bool,
+    cache_ready: bool,
+    failure: Option<ApiFailure>,
+    pending: Option<shapes::MaterialsView>,
 }
 
 impl Load {
@@ -81,6 +91,12 @@ impl Load {
             q: q.into(),
             epoch,
             started: None,
+            cache: CacheRead::default(),
+            cache_key: format!("{tab}|{}", q.trim()),
+            cache_started: false,
+            cache_ready: false,
+            failure: None,
+            pending: None,
         }
     }
 
@@ -90,10 +106,20 @@ impl Load {
         feed.latest = wanted.clone();
         if feed.key.as_deref() == Some(wanted.as_str()) {
             let page = feed.page.clone();
-            return answer(view(app, store, now, tab, &self.q, page.as_ref()));
+            return answer(view(app, store, now, tab, &self.q, page.as_ref(), ""));
         }
         self.started = Some(feed.generation);
         list(&self.tab, &self.q, None)
+    }
+
+    fn cached_or(&self, failure: ApiFailure, app: &App, store: &Store, now: f64, tab: MaterialTab) -> Next {
+        if let Some(entry) = self.cache.entry_for(&app.user_id, cache::MATERIALS, &self.cache_key).cloned() {
+            if let Some(page) = page_of(&entry.view) {
+                let updated = cache::updated_line(entry.saved_at, app.time_zone(store));
+                return answer(view(app, store, now, tab, &self.q, Some(&page), &updated));
+            }
+        }
+        Next::Done(Reply::Answer(Err(failure)))
     }
 }
 
@@ -103,14 +129,50 @@ impl Flow for Load {
             return Next::Done(Reply::Answer(Err(malformed_failure(0))));
         };
         if got == Got::Start {
+            let _ = app.library();
+            if app.user_id.is_empty() {
+                return self.ask(app, store, now, tab);
+            }
+            self.cache_started = true;
+            return Next::Need(self.cache.start(app));
+        }
+        if let Some(pending) = self.pending.take() {
+            if let Some(need) = self.cache.next_write() {
+                self.pending = Some(pending);
+                return Next::Need(need);
+            }
+            return answer(pending);
+        }
+        if self.cache_started && !self.cache_ready {
+            if let Some(need) = self.cache.advance(app, now, &got) {
+                return Next::Need(need);
+            }
+            self.cache_ready = true;
+            if let Some(failure) = self.failure.take() {
+                return self.cached_or(failure, app, store, now, tab);
+            }
             return self.ask(app, store, now, tab);
         }
-        let first = match data_of(got) {
-            Ok(v) => match page_of(&v.unwrap_or(Value::Null)) {
-                Some(page) => page,
-                None => return Next::Done(Reply::Answer(Err(malformed_failure(200)))),
-            },
-            Err(failure) => return Next::Done(Reply::Answer(Err(failure))),
+        let (raw, first) = match data_of(got) {
+            Ok(v) => {
+                let raw = v.unwrap_or(Value::Null);
+                match page_of(&raw) {
+                    Some(page) => (raw, page),
+                    None => return Next::Done(Reply::Answer(Err(malformed_failure(200)))),
+                }
+            }
+            Err(failure) => {
+                if matches!(failure.kind, ErrorKind::Unauthorized | ErrorKind::Forbidden) || is_aborted(&failure) {
+                    return Next::Done(Reply::Answer(Err(failure)));
+                }
+                if app.user_id.is_empty() && Sessions::load(store).is_none() {
+                    return Next::Done(Reply::Answer(Err(failure)));
+                }
+                self.failure = Some(failure);
+                self.cache_started = true;
+                self.cache_ready = false;
+                return Next::Need(self.cache.start(app));
+            }
         };
         let wanted = key_of(&self.tab, &self.q, self.epoch);
         let feed = &mut app.library().materials;
@@ -118,13 +180,18 @@ impl Flow for Load {
             return self.ask(app, store, now, tab);
         }
         if feed.latest != wanted {
-            return answer(view(app, store, now, tab, &self.q, Some(&first)));
+            return answer(view(app, store, now, tab, &self.q, Some(&first), ""));
         }
         feed.page = Some(first);
         feed.key = Some(wanted);
         feed.shown += 1;
         let page = feed.page.clone();
-        answer(view(app, store, now, tab, &self.q, page.as_ref()))
+        let view = view(app, store, now, tab, &self.q, page.as_ref(), "");
+        if let Some(need) = self.cache.save(cache::MATERIALS, &self.cache_key, raw, now, &app.version, &app.user_id) {
+            self.pending = Some(view);
+            return Next::Need(need);
+        }
+        answer(view)
     }
 }
 

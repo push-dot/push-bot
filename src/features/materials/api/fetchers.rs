@@ -84,6 +84,14 @@ pub fn get_document(id: &str) -> Next {
     api(Method::Get, format!("documents/{}", enc(id)), None)
 }
 
+pub fn post_document_share(id: &str) -> Fetch {
+    request(Method::Post, format!("documents/{}/share", enc(id)), Some(json!({})))
+}
+
+pub fn delete_document_share(id: &str) -> Fetch {
+    request(Method::Delete, format!("documents/{}/share", enc(id)), None)
+}
+
 pub fn patch_document_title(id: &str, revision: f64, title: &str) -> Next {
     api(
         Method::Patch,
