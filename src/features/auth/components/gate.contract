@@ -2,6 +2,7 @@ use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../../theme/toke
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use TermsDocument from "../../terms/index.contract"
 use keepWords from "../../../shared/components/text.contract"
+use SheetBody from "../../../shared/components/sheet_body.contract"
 
 shape PhoneReply
   ok: bool
@@ -26,10 +27,21 @@ shape Window
   prefersReducedMotion: bool
 
 fn digitsOf(text: string): string = text.split("").filter(c => "0123456789".includes(c)).join("")
-fn nationalOf(text: string): string = digitsOf(text).slice(0, 11)
+fn nationalOf(text: string, max: number): string = digitsOf(text).slice(0, max)
 fn formatNational(d: string): string = d.length <= 3 ? d : d.length <= 7 ? `${d.slice(0, 3)}-${d.slice(3)}` : `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
+fn formatUs(d: string): string = d.length <= 3 ? d : d.length <= 6 ? `${d.slice(0, 3)}-${d.slice(3)}` : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`
+fn formatGb(d: string): string = d.length <= 4 ? d : `${d.slice(0, 4)}-${d.slice(4)}`
+fn formatVn(d: string): string = d.length <= 3 ? d : d.length <= 6 ? `${d.slice(0, 3)}-${d.slice(3)}` : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`
+fn countryCodes(): string[] = ["KR", "US", "JP", "CN", "GB", "VN"]
+fn dialOf(c: string): string = c == "KR" ? "+82" : c == "US" ? "+1" : c == "JP" ? "+81" : c == "CN" ? "+86" : c == "GB" ? "+44" : "+84"
+fn countryName(c: string): string = c == "KR" ? "한국" : c == "US" ? "미국" : c == "JP" ? "일본" : c == "CN" ? "중국" : c == "GB" ? "영국" : "베트남"
+fn maxDigitsOf(c: string): number = c == "US" or c == "GB" ? 10 : c == "VN" ? 9 : 11
+fn maxInputOf(c: string): number = c == "US" ? 12 : c == "GB" ? 11 : c == "VN" ? 11 : 13
+fn placeholderOf(c: string): string = c == "US" ? "201-555-0123" : c == "GB" ? "7911-123456" : c == "VN" ? "912-345-678" : c == "JP" ? "090-1234-5678" : c == "CN" ? "138-0013-8000" : "010-1234-5678"
+fn formatPhone(c: string, d: string): string = c == "US" ? formatUs(d) : c == "GB" ? formatGb(d) : c == "VN" ? formatVn(d) : formatNational(d)
 fn phoneReady(d: string): bool = (d.length == 10 or d.length == 11) and d.startsWith("01") and "016789".includes(d.slice(2, 3))
-fn e164Of(d: string): string = `+82${d.slice(1)}`
+fn phoneReadyFor(c: string, d: string): bool = c == "KR" ? phoneReady(d) : d.length == maxDigitsOf(c)
+fn e164Of(c: string, d: string): string = `${dialOf(c)}${c == "US" ? d : d.slice(1)}`
 fn pad2(n: number): string = n < 10 ? `0${n}` : `${n}`
 fn countdownOf(sec: number): string = `${floor(sec / 60)}:${pad2(sec % 60)}`
 
@@ -57,6 +69,7 @@ component SignedOutScreen
     sessionChanged: action
     gate: bool
   state page = "start"
+  state country = "KR"
   state failTitle = ""
   state viewing = ""
   state digits = ""
@@ -87,7 +100,7 @@ component SignedOutScreen
   derive contact = step == "contact"
   derive sessionExpired = match sessionEndReason { case some(reason) => reason == "expired" or reason == "replaced", case none => false }
   derive sessionReplaced = match sessionEndReason { case some(reason) => reason == "replaced", case none => false }
-  derive ready = phoneReady(digits)
+  derive ready = phoneReadyFor(country, digits)
   derive remaining = endsAt > now ? ceil((endsAt - now) / 1000) : 0
   derive codeFull = code.length == 6
   derive requiredOk = age14 and service and privacy
@@ -129,16 +142,22 @@ component SignedOutScreen
     phoneFocused = true
   action blurPhone
     phoneFocused = false
+  action openCountry
+    showModal("country-picker")
+  action pickCountry(code: string)
+    country = code
+    digits = ""
+    notice = ""
   action editPhone(v: string)
-    let incoming = nationalOf(v)
-    digits = incoming == digits and v.length < formatNational(digits).length ? digits.slice(0, digits.length - 1) : incoming
+    let incoming = nationalOf(v, maxDigitsOf(country))
+    digits = incoming == digits and v.length < formatPhone(country, digits).length ? digits.slice(0, digits.length - 1) : incoming
     notice = ""
   action sendCode
     if ready and not pending(sent)
       notice = ""
       page = "otp"
       ahead = true
-      send sent = sendCode(e164Of(digits))
+      send sent = sendCode(e164Of(country, digits))
   action afterSend
     match sent
       case some(r)
@@ -176,15 +195,15 @@ component SignedOutScreen
   action resend
     if not pending(sent)
       notice = ""
-      send sent = sendCode(e164Of(digits))
+      send sent = sendCode(e164Of(country, digits))
   action confirm
     if codeFull and not pending(verified)
       notice = ""
       otpError = ""
       if contact
-        send verified = linkPhone(e164Of(digits), code)
+        send verified = linkPhone(e164Of(country, digits), code)
       else
-        send verified = verifyCode(e164Of(digits), code)
+        send verified = verifyCode(e164Of(country, digits), code)
   action afterVerify
     match verified
       case some(r)
@@ -358,12 +377,12 @@ component SignedOutScreen
           text "휴대폰 번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2.0625rem" testId="title-phone"
           text keepWords("본인 확인과 중복 가입 방지에 쓰는 번호예요.\n다른 사람에게는 보이지 않아요.") class=b2 color="push.t2" white-space="pre-line" margin-top=8 testId="phone-purpose"
           row gap=8 margin-top=28
-            row height=56 padding="0 16px" border-radius=20 background-color="push.bg2" align-items="center" gap=4 aria-label="국가번호 +82"
-              text "+82" class=b1 font-weight=700
+            button press=openCountry appearance="none" height=56 padding="0 16px" border-radius=20 background-color="push.bg2" display="flex" flex-direction="row" align-items="center" gap=4 aria-label=`국가번호 ${dialOf(country)}` testId="country-trigger"
+              text dialOf(country) class=b1 font-weight=700 testId="country-code"
               svg viewBox="0 0 16 16" width=16 height=16 aria-hidden="true"
                 path d="M3 6l5 5 5-5" fill="none" stroke="push.t3" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
             row flex=1 min-width=0 height=56 box-sizing="border-box" padding="0 14px" border-radius=20 background-color="push.bg2" border=(phoneFocused ? "2px solid push.ac" : "2px solid transparent") align-items="center"
-              input value=formatNational(digits) input=editPhone focus=focusPhone blur=blurPhone submit=sendCode inputmode="tel" autocomplete="tel-national" autofocus=true keyboardDoneButton=false maxlength=13 placeholder="010-1234-5678" aria-label="휴대폰 번호" testId="phone-input" border="none" background-color="push.bg2" flex=1 min-width=0 font-size="1.1875rem" font-weight=700 letter-spacing=0.4 color="push.t1" outline="none"
+              input value=formatPhone(country, digits) input=editPhone focus=focusPhone blur=blurPhone submit=sendCode inputmode="tel" autocomplete="tel-national" autofocus=true keyboardDoneButton=false maxlength=maxInputOf(country) placeholder=placeholderOf(country) aria-label="휴대폰 번호" testId="phone-input" border="none" background-color="push.bg2" flex=1 min-width=0 font-size="1.1875rem" font-weight=700 letter-spacing=0.4 color="push.t1" outline="none"
           if notice != ""
             text notice class=c1 color="push.red" role="alert" margin-top=12 testId="phone-error"
         row role="toolbar" toolbarPlacement="keyboard" padding="14px 16px 6px" testId="phone-keyboard-toolbar"
@@ -372,6 +391,14 @@ component SignedOutScreen
               if pending(sent)
                 progress width=20 height=20 color="push.onFill" aria-label="인증번호를 보내는 중이에요" testId="send-code-progress"
               text (pending(sent) ? "보내는 중이에요" : "인증번호 받기") class=button color="push.onFill"
+        dialog id="country-picker" aria-label="국가 번호" testId="country-sheet"
+          SheetBody(title="국가 번호", description="", titleId="country-title", testId="country-sheet-body", gap=4, page=false, closeId="", close=openCountry, actionLabel="", action=openCountry, actionId="", actionDisabled=false, secondaryLabel="", secondary=openCountry, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="brand")
+            scroll max-height="60vh" min-height=0
+              column
+                for c in countryCodes() key=c
+                  button press=pickCountry(c) commandfor="country-picker" command="close" testId=`country-${c}` appearance="none" display="flex" flex-direction="row" align-items="center" gap=8 min-height=52 padding="0 4px" text-align="left"
+                    text countryName(c) class=b1 flex=1
+                    text dialOf(c) class=b1 font-weight=700 color="push.t2"
       else
         header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=changeNumber appearance="none" aria-label="뒤로" testId="otp-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"
@@ -390,7 +417,7 @@ component SignedOutScreen
           else
             text "인증번호를 입력해 주세요" role="heading" aria-level=1 class=h1 font-size="1.5rem" letter-spacing=-0.72 line-height="2rem" testId="title-otp"
             text class=b2 color="push.t2" margin-top=8
-              text `${formatNational(digits)}` font-weight=700 font-variant-numeric="tabular-nums" testId="otp-phone"
+              text `${formatPhone(country, digits)}` font-weight=700 font-variant-numeric="tabular-nums" testId="otp-phone"
               text "로 6자리 번호를 보냈어요."
             column position="relative" margin-top=28
               row gap=8 aria-hidden=true
