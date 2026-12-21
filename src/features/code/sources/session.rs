@@ -598,7 +598,7 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
             view.seq = view.seq.max(seq);
             fold_live(view);
             view.running = false;
-            view.status = "completed".into();
+            view.status = "succeeded".into();
             view.note.clear();
             view.link.clear();
             true
@@ -615,7 +615,7 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
             view.seq = view.seq.max(seq);
             fold_live(view);
             view.running = false;
-            view.status = "idle".into();
+            view.status = "cancelled".into();
             view.note.clear();
             view.link.clear();
             true
@@ -852,7 +852,7 @@ impl crate::app::flow::Flow for Thread {
                             if slot.view.title.is_empty() || slot.view.title == "새 세션" {
                                 slot.view.title = session.title.clone();
                             }
-                            slot.view.status = session.status.clone();
+                            slot.view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
                             slot.view.model = session.model.clone().unwrap_or_default();
                             slot.view.loaded = true;
                             accept(slot);
@@ -1010,7 +1010,7 @@ impl crate::app::flow::Flow for Thread {
             (Step::Cancelling, _) => {
                 let slot = app.code().slot(&route);
                 slot.view.running = false;
-                slot.view.status = "idle".into();
+                slot.view.status = "cancelled".into();
                 slot.view.link.clear();
                 self.done(app)
             }
@@ -1076,7 +1076,7 @@ fn ended_no_active_stream(outcome: &exact_runner::Outcome) -> bool {
 fn fill_session(view: &mut View, session: &SessionWire) {
     view.id = session.id.clone();
     view.title = session.title.clone();
-    view.status = session.status.clone();
+    view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
     view.model = session.model.clone().unwrap_or_default();
     view.from_bot_plan = session.is_bot_plan();
 }
@@ -1171,9 +1171,12 @@ impl crate::app::flow::Flow for Stop {
             }
             (_, Got::Api(result)) => {
                 let slot = app.code().slot(&route);
-                if let Err(failure) = data_of(Got::Api(result)) {
-                    if failure.status != 409 {
-                        slot.view.error = failure_text(&failure, SEND_FAILED);
+                match data_of(Got::Api(result)) {
+                    Ok(_) => slot.view.status = "cancelled".into(),
+                    Err(failure) => {
+                        if failure.status != 409 {
+                            slot.view.error = failure_text(&failure, SEND_FAILED);
+                        }
                     }
                 }
                 slot.view.running = false;
@@ -1475,7 +1478,7 @@ pub fn list_view(body: Result<Option<Json>, ApiFailure>) -> Result<Value, ApiFai
                 .map(|session| shapes::CodeSessionRow {
                     id: session.id,
                     title: session.title,
-                    status: session.status,
+                    status: session.outcome.unwrap_or(session.status),
                 })
                 .collect(),
             String::new(),
@@ -1568,6 +1571,18 @@ mod tests {
         assert_eq!(view.lines[0].body, NETWORK_BLOCKED_LINE);
         assert_eq!(view.lines[0].id, "network-blocked-3");
         assert!(view.note.is_empty());
+    }
+
+    #[test]
+    fn the_session_list_prefers_the_run_outcome_over_the_legacy_status() {
+        let body = json!([
+            { "id": "s1", "title": "취소한 작업", "status": "idle", "outcome": "cancelled" },
+            { "id": "s2", "title": "새 작업", "status": "idle", "outcome": null }
+        ]);
+        let value = list_view(Ok(Some(body))).unwrap();
+        let parsed = shapes::CodeSessions::from_value(&value).unwrap();
+        assert_eq!(parsed.items[0].status, "cancelled");
+        assert_eq!(parsed.items[1].status, "idle");
     }
 
     #[test]

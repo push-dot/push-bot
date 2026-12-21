@@ -267,6 +267,17 @@ test "an idle Code session says it is waiting"
   clock data
   expect text "code-session-row-s1-status" == "대기 중"
 
+test "Code session rows show the four run outcomes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "끝남", "status": "succeeded"}, {"id": "s2", "title": "기다림", "status": "interrupted"}, {"id": "s3", "title": "취소", "status": "cancelled"}, {"id": "s4", "title": "실패", "status": "failed"}, {"id": "s5", "title": "새 작업", "status": "idle"}]}
+  tap "tab-code"
+  clock data
+  expect text "code-session-row-s1-status" == "완료"
+  expect text "code-session-row-s2-status" == "입력 대기"
+  expect text "code-session-row-s3-status" == "취소됨"
+  expect text "code-session-row-s4-status" == "실패"
+  expect text "code-session-row-s5-status" == "대기 중"
+
 test "a Code session with no messages shows an empty state"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
@@ -408,6 +419,29 @@ test "cancel stops a running code stream"
   tap "composer-stop"
   clock data
   expect tree missing "composer-stop"
+  expect tree has "composer-send"
+
+test "tapping stop twice sends only one cancel"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "token", "text": "작업", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/cancel" method POST with 200 {"data": {"id": "s1", "status": "idle", "outcome": "cancelled", "endedAt": "2026-12-13T00:00:02Z"}} after 500
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "멈춰"
+  tap "composer-send"
+  clock data
+  expect tree has "composer-stop"
+  tap "composer-stop"
+  clock +10
+  tap "composer-stop"
+  clock +500
+  clock data
+  expect sent codeStop times == 1
   expect tree has "composer-send"
 
 test "the empty Code tab names the next step and starts a session"

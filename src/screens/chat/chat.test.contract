@@ -653,6 +653,24 @@ test "answering a card closes it at once, a 202 follows the resumed run, and the
   expect tree missing "chat-status"
   expect tree has "a2ui-root-on-ready"
 
+test "the loop guard card offers another way or stop, and answers through approvals"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "loop-guard", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "loop-guard", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "loop-guard", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "같은 작업이 반복돼서 멈췄어요.", "choices": [{"id": "retry_other", "label": "다른 방법으로 다시 해 줘"}, {"id": "stop", "label": "여기서 멈춰"}]}], "answer": "pick", "open": {"@path": "/open"}, "picked": {"@path": "/picked"}, "selected": {"@path": "/selected"}}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "loop-guard", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "loop-guard", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "choice", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "계속해 줘"
+  tap "composer-send"
+  clock data
+  expect tree has "a2ui-surface-loop-guard"
+  expect tree has "a2ui-root-retry_other"
+  expect tree has "a2ui-root-stop"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/loop-guard" method POST with 200 {"data": {"id": "loop-guard", "status": "APPROVED", "optionId": "retry_other"}}
+  tap "a2ui-root-retry_other"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/loop-guard" method POST body.optionId == "retry_other"
+
 test "the open_code plan card answers code after a done with no awaiting" on web
   at "/bots/b1"
   clock data

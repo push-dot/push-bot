@@ -15,7 +15,7 @@ shape CodeSessions
   items: CodeSessionRow[]
 
 fn newSessionPath(plan: string): string = plan == "FREE" ? path("plan") : path("session", "new")
-fn sessionStatus(status: string): string = status == "running" ? "진행 중" : status == "waiting_input" ? "입력 대기" : status == "failed" ? "실패" : status == "completed" ? "완료" : status == "idle" ? "대기 중" : "알 수 없음"
+fn sessionStatus(status: string): string = status == "succeeded" ? "완료" : status == "interrupted" ? "입력 대기" : status == "cancelled" ? "취소됨" : status == "running" ? "진행 중" : status == "waiting_input" ? "입력 대기" : status == "failed" ? "실패" : status == "completed" ? "완료" : status == "idle" ? "대기 중" : "알 수 없음"
 
 component CodeHome
   props

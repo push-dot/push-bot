@@ -4,9 +4,9 @@ use serde_json::{json, Value as Json};
 
 use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::features::chat::{
-    elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, thread_of, turn_failed, ChatAction, ChatItem, ChatState, Edits,
-    EvidenceAnswer, EvidenceDraftCard, Mascot, RowKind, ServerError, SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer,
-    ToolItem, ToolState, READ_OFF_TEXT,
+    code_session_status_label, elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, run_outcome, thread_of, tool_status_label,
+    turn_failed, ChatAction, ChatItem, ChatState, Edits, EvidenceAnswer, EvidenceDraftCard, Mascot, RowKind, RunOutcome, ServerError, SourceLink,
+    ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, READ_OFF_TEXT,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
@@ -866,4 +866,21 @@ fn a_tool_action_without_rows_falls_back_to_its_summary() {
     assert!(t.rows.is_empty());
     assert_eq!(t.summary, "사이트에서 제출해요");
     assert_eq!(t.answered, "rejected");
+}
+
+#[test]
+fn run_outcomes_unify_the_four_endings_and_their_legacy_statuses() {
+    assert_eq!(run_outcome("succeeded"), Some(RunOutcome::Succeeded));
+    assert_eq!(run_outcome("interrupted"), Some(RunOutcome::Interrupted));
+    assert_eq!(run_outcome("cancelled"), Some(RunOutcome::Cancelled));
+    assert_eq!(run_outcome("failed"), Some(RunOutcome::Failed));
+    assert_eq!(run_outcome("completed"), Some(RunOutcome::Succeeded));
+    assert_eq!(run_outcome("waiting_input"), Some(RunOutcome::Interrupted));
+    assert_eq!(run_outcome("idle"), None);
+    assert_eq!(code_session_status_label("cancelled"), "취소됨");
+    assert_eq!(code_session_status_label("idle"), "대기");
+    assert_eq!(code_session_status_label("succeeded"), "완료");
+    assert_eq!(tool_status_label("done"), "완료");
+    assert_eq!(tool_status_label("waiting"), "대기");
+    assert_eq!(tool_status_label("failed"), "실패");
 }

@@ -78,28 +78,52 @@ pub enum RowKind {
     Tool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunOutcome {
+    Succeeded,
+    Interrupted,
+    Cancelled,
+    Failed,
+}
+
+pub fn run_outcome(status: &str) -> Option<RunOutcome> {
+    Some(match status {
+        "succeeded" | "completed" | "done" => RunOutcome::Succeeded,
+        "interrupted" | "waiting_input" | "waiting" => RunOutcome::Interrupted,
+        "cancelled" | "canceled" => RunOutcome::Cancelled,
+        "failed" | "error" => RunOutcome::Failed,
+        _ => return None,
+    })
+}
+
 pub fn code_session_status_label(status: &str) -> &'static str {
-    match status {
-        "creating" => "준비 중",
-        "ready" => "열기",
-        "active" => "진행 중",
-        "failed" => "실패",
-        "archived" => "보관됨",
-        "running" => "진행 중",
-        "waiting_input" => "입력 대기",
-        "completed" => "완료",
-        "idle" => "대기",
-        _ => "",
+    match run_outcome(status) {
+        Some(RunOutcome::Succeeded) => "완료",
+        Some(RunOutcome::Interrupted) => "입력 대기",
+        Some(RunOutcome::Cancelled) => "취소됨",
+        Some(RunOutcome::Failed) => "실패",
+        None => match status {
+            "creating" => "준비 중",
+            "ready" => "열기",
+            "active" => "진행 중",
+            "archived" => "보관됨",
+            "running" => "진행 중",
+            "idle" => "대기",
+            _ => "",
+        },
     }
 }
 
 pub fn tool_status_label(status: &str) -> &'static str {
-    match status {
-        "running" => "진행 중",
-        "waiting" => "대기",
-        "done" => "완료",
-        "failed" => "실패",
-        _ => "",
+    match run_outcome(status) {
+        Some(RunOutcome::Succeeded) => "완료",
+        Some(RunOutcome::Interrupted) => "대기",
+        Some(RunOutcome::Cancelled) => "취소됨",
+        Some(RunOutcome::Failed) => "실패",
+        None => match status {
+            "running" => "진행 중",
+            _ => "",
+        },
     }
 }
 
