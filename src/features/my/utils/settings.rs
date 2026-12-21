@@ -50,6 +50,7 @@ pub fn business_lines(op: &LegalOperator) -> Vec<String> {
         address,
         phone,
         contact_email,
+        hosting_provider,
     } = b;
     vec![
         format!("상호 {trade_name}"),
@@ -59,6 +60,7 @@ pub fn business_lines(op: &LegalOperator) -> Vec<String> {
         format!("주소 {address}"),
         format!("대표전화 {phone}"),
         format!("이메일 {contact_email}"),
+        format!("호스팅서비스 제공자 {hosting_provider}"),
     ]
 }
 
@@ -109,9 +111,14 @@ mod tests {
     fn business_lines_list_a_business_operator_and_none_for_an_individual() {
         let business = LegalOperator::Business(Business {
             trade_name: "데브씨와이준".into(),
+            hosting_provider: "Cloudflare, Inc., HOSTINGER PTE LTD".into(),
             ..Business::default()
         });
         assert_eq!(business_lines(&business)[0], "상호 데브씨와이준");
+        assert_eq!(
+            business_lines(&business).last().map(String::as_str),
+            Some("호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD")
+        );
         let person = LegalOperator::Individual {
             display_name: "홍길동".into(),
             contact_email: "a@b.c".into(),

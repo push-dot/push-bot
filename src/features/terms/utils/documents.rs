@@ -65,6 +65,7 @@ pub fn operator() -> &'static LegalOperator {
                 address: text(op, "address"),
                 phone: text(op, "phone"),
                 contact_email: text(op, "contactEmail"),
+                hosting_provider: text(op, "hostingProvider"),
             }),
         }
     })
@@ -78,6 +79,8 @@ mod tests {
     fn the_shipped_operator_is_the_business_the_settings_list() {
         assert!(matches!(operator(), LegalOperator::Business(_)));
         assert_eq!(parse(OPERATOR_JSON, "operator.json")["operator"]["tradeName"], "데브씨와이준");
+        let LegalOperator::Business(business) = operator() else { unreachable!() };
+        assert_eq!(business.hosting_provider, "Cloudflare, Inc., HOSTINGER PTE LTD");
     }
 
     #[test]

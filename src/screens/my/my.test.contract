@@ -478,7 +478,7 @@ test "legal pages are one document each, with the business lines under the polic
   expect text "terms-effective" == "시행일 2027년 1월 20일 · 버전 1.3"
   expect tree missing "terms-agree"
   expect text "terms-block-0" == "Push 서⁠비⁠스⁠의 운⁠영⁠자⁠(⁠이⁠하 \"⁠운⁠영⁠자⁠\")⁠는 「⁠개⁠인⁠정⁠보 보⁠호⁠법⁠」 제⁠30⁠조⁠에 따⁠라⁠, 이⁠용⁠자⁠의 개⁠인⁠정⁠보⁠를 어⁠떻⁠게 처⁠리⁠하⁠고 보⁠호⁠하⁠는⁠지⁠와 이⁠용⁠자⁠가 권⁠리⁠를 어⁠떻⁠게 행⁠사⁠하⁠는⁠지 알⁠리⁠려⁠고 이 처⁠리⁠방⁠침⁠을 공⁠개⁠합⁠니⁠다⁠. 이 처⁠리⁠방⁠침⁠에⁠서 쓰⁠는 \"⁠이⁠용⁠자⁠\", \"⁠서⁠비⁠스⁠\", \"Bot\" 같⁠은 말⁠의 뜻⁠은 서⁠비⁠스 이⁠용⁠약⁠관⁠과 같⁠습⁠니⁠다⁠."
-  expect text "legal-business" == "사업자 정보상호 데브씨와이준대표자 채영준사업자등록번호 488-29-02010통신판매업 신고번호 제2026-서울강서-3512호주소 서울특별시 강서구 초록마을로 9-8 401호대표전화 010-5913-6475이메일 support@push.devcyjoon.tech"
+  expect text "legal-business" == "사업자 정보상호 데브씨와이준대표자 채영준사업자등록번호 488-29-02010통신판매업 신고번호 제2026-서울강서-3512호주소 서울특별시 강서구 초록마을로 9-8 401호대표전화 010-5913-6475이메일 support@push.devcyjoon.tech호스팅서비스 제공자 Cloudflare, Inc., HOSTINGER PTE LTD"
   back
   clock settle
   tap "my-terms"
