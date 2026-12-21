@@ -34,11 +34,17 @@ enum Slot {
     Out(Exchange),
     Done(Fetched),
     Retry(Exchange, String),
+    Wait(Exchange, f64),
+}
+
+enum Again {
+    Refresh(Exchange, String),
+    At(Exchange, f64),
 }
 
 struct Rest {
     results: Vec<Option<Fetched>>,
-    retries: VecDeque<(usize, Exchange, String)>,
+    retries: VecDeque<(usize, Again)>,
     current: usize,
 }
 
@@ -72,6 +78,8 @@ enum Wait {
     TokenJoin,
     TokenJoined,
     Hold(Need, f64),
+    Retry(Exchange, f64),
+    RetryAll(f64),
     All(Vec<Slot>),
 }
 
@@ -259,6 +267,10 @@ impl Task {
                 Want::Send(request)
             }
             Step::Done(result) => self.resume(app, store, now, Got::Api(result)),
+            Step::Wait(ms) => {
+                self.wait = Wait::Retry(exchange, now + ms as f64);
+                Want::Hold
+            }
             Step::Refresh(sent) => match app.auth.refresher.refresh(store, &app.auth.sessions, &app.auth.base, Some(&sent), self.id) {
                 Ask::Now(renewed) => {
                     let step = exchange.refreshed(&app.auth.base, renewed, access_token(store).as_deref());
@@ -303,6 +315,7 @@ impl Task {
                     let mut exchange = exchange;
                     slots[index] = match exchange.landed(outcome) {
                         Step::Refresh(sent) => Slot::Retry(exchange, sent),
+                        Step::Wait(ms) => Slot::Wait(exchange, now + ms as f64),
                         Step::Done(result) => Slot::Done(result),
                         Step::Send(_) => Slot::Out(exchange),
                     };
@@ -323,7 +336,11 @@ impl Task {
                         Slot::Done(result) => rest.results.push(Some(result)),
                         Slot::Retry(exchange, sent) => {
                             rest.results.push(None);
-                            rest.retries.push_back((at, exchange, sent));
+                            rest.retries.push_back((at, Again::Refresh(exchange, sent)));
+                        }
+                        Slot::Wait(exchange, until) => {
+                            rest.results.push(None);
+                            rest.retries.push_back((at, Again::At(exchange, until)));
                         }
                         Slot::Out(_) => rest.results.push(None),
                     }
@@ -338,9 +355,19 @@ impl Task {
     fn retry(&mut self, app: &mut App, store: &mut Store, now: f64) -> Want {
         let Some(rest) = self.rest.as_mut() else { return Want::Pending };
         match rest.retries.pop_front() {
-            Some((at, exchange, sent)) => {
+            Some((at, Again::Refresh(exchange, sent))) => {
                 rest.current = at;
                 self.exchanged(app, store, now, exchange, Step::Refresh(sent))
+            }
+            Some((at, Again::At(mut exchange, until))) => {
+                rest.current = at;
+                if now < until {
+                    rest.retries.push_front((at, Again::At(exchange, until)));
+                    self.wait = Wait::RetryAll(until);
+                    return Want::Hold;
+                }
+                let request = exchange.send(&app.auth.base, access_token(store).as_deref());
+                self.exchanged(app, store, now, exchange, Step::Send(request))
             }
             None => {
                 let results = self.rest.take().map(|r| r.results).unwrap_or_default();
@@ -409,6 +436,7 @@ impl Task {
             Wait::Hold(Need::Read(read), until) => app.chat.read_settled(*read) || now >= *until,
             Wait::Hold(Need::Drained(before), until) => app.auth.push.drained(*before) || now >= *until,
             Wait::Hold(_, until) => now >= *until,
+            Wait::Retry(_, until) | Wait::RetryAll(until) => now >= *until,
             _ => false,
         }
     }
@@ -423,6 +451,11 @@ impl Task {
                 self.exchanged(app, store, now, exchange, step)
             }
             Wait::TokenJoined => self.resume(app, store, now, Got::Access(access_token(store))),
+            Wait::Retry(mut exchange, _) => {
+                let request = exchange.send(&app.auth.base, access_token(store).as_deref());
+                self.exchanged(app, store, now, exchange, Step::Send(request))
+            }
+            Wait::RetryAll(_) => self.retry(app, store, now),
             _ => self.resume(app, store, now, Got::Settled),
         }
     }
@@ -434,7 +467,7 @@ impl Task {
     pub fn holding(&self) -> bool {
         matches!(
             self.wait,
-            Wait::Hold(..) | Wait::Join(_) | Wait::Joined(..) | Wait::TokenJoin | Wait::TokenJoined
+            Wait::Hold(..) | Wait::Retry(..) | Wait::RetryAll(_) | Wait::Join(_) | Wait::Joined(..) | Wait::TokenJoin | Wait::TokenJoined
         )
     }
 
@@ -454,6 +487,7 @@ impl Task {
         match &self.wait {
             Wait::Hold(Need::Turn(_) | Need::Await(_), _) => None,
             Wait::Hold(_, until) => Some(*until),
+            Wait::Retry(_, until) | Wait::RetryAll(until) => Some(*until),
             _ => None,
         }
     }

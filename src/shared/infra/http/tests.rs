@@ -19,14 +19,16 @@ fn keys() -> impl FnMut() -> String {
     }
 }
 
-fn drive(
+fn drive_full(
     mut exchange: Exchange,
     token: Option<&str>,
     mut server: impl FnMut(&Request) -> Outcome,
     renew: Option<&str>,
-) -> (Result<Response, ApiFailure>, Vec<Request>) {
+) -> (Result<Response, ApiFailure>, Vec<Request>, Vec<u64>) {
     let mut sent = vec![];
-    let mut step = Step::Send(exchange.send(BASE, token));
+    let mut waits = vec![];
+    let mut auth = token;
+    let mut step = Step::Send(exchange.send(BASE, auth));
     loop {
         step = match step {
             Step::Send(request) => {
@@ -34,14 +36,47 @@ fn drive(
                 sent.push(request);
                 exchange.landed(outcome)
             }
-            Step::Refresh(_) => exchange.refreshed(BASE, renew.is_some(), renew),
-            Step::Done(result) => return (result, sent),
+            Step::Refresh(_) => {
+                auth = renew;
+                exchange.refreshed(BASE, renew.is_some(), renew)
+            }
+            Step::Wait(ms) => {
+                waits.push(ms);
+                Step::Send(exchange.send(BASE, auth))
+            }
+            Step::Done(result) => return (result, sent, waits),
         }
     }
 }
 
+fn drive(
+    exchange: Exchange,
+    token: Option<&str>,
+    server: impl FnMut(&Request) -> Outcome,
+    renew: Option<&str>,
+) -> (Result<Response, ApiFailure>, Vec<Request>) {
+    let (result, sent, _) = drive_full(exchange, token, server, renew);
+    (result, sent)
+}
+
 fn get(path: &str, token: Option<&str>, server: impl FnMut(&Request) -> Outcome) -> Result<Response, ApiFailure> {
     drive(Exchange::new(Method::Get, path, Options::default(), keys()), token, server, None).0
+}
+
+fn reply_with_headers(status: u16, body: Value, headers: Vec<(&str, &str)>) -> Outcome {
+    Outcome::Response(Response {
+        status,
+        headers: headers.into_iter().map(|(n, v)| (n.to_string(), v.to_string())).collect(),
+        body: body.to_string().into_bytes(),
+    })
+}
+
+fn rate_limited(headers: Vec<(&str, &str)>) -> Outcome {
+    reply_with_headers(
+        429,
+        json!({ "error": { "code": "RATE_LIMITED", "message": "slow down", "userMessage": "잠시 후 다시 시도해 주세요." } }),
+        headers,
+    )
 }
 
 fn expired() -> Outcome {
@@ -345,4 +380,84 @@ fn a_request_key_is_a_uuid_v4_that_differs_per_draw_and_per_sign_in() {
     assert_eq!((first.len(), &first[14..15]), (36, "4"));
     assert_ne!(first, request_key(&s, 2));
     assert_ne!(first, request_key(&other, 1));
+}
+
+#[test]
+fn a_get_waits_out_retry_after_and_retries_twice_before_the_last_failure() {
+    let (result, sent, waits) = drive_full(
+        Exchange::new(Method::Get, "bots", Options::default(), keys()),
+        Some("t"),
+        |_| rate_limited(vec![("Retry-After", "2")]),
+        None,
+    );
+    assert_eq!(sent.len(), 3);
+    assert_eq!(waits, [2000, 2000]);
+    assert_eq!(result.unwrap_err().message, "잠시 후 다시 시도해 주세요.");
+}
+
+#[test]
+fn a_retry_after_over_ten_seconds_or_an_http_date_is_not_waited_out() {
+    for header in ["30", "Wed, 21 Oct 2015 07:28:00 GMT"] {
+        let (result, sent, waits) = drive_full(
+            Exchange::new(Method::Get, "bots", Options::default(), keys()),
+            Some("t"),
+            |_| rate_limited(vec![("Retry-After", header)]),
+            None,
+        );
+        assert_eq!(sent.len(), 1, "{header}");
+        assert!(waits.is_empty(), "{header}");
+        assert_eq!(result.unwrap_err().message, "잠시 후 다시 시도해 주세요.");
+    }
+}
+
+#[test]
+fn a_503_is_retried_only_with_retry_after_and_writes_are_never_retried() {
+    let (_, sent, waits) = drive_full(
+        Exchange::new(Method::Get, "bots", Options::default(), keys()),
+        Some("t"),
+        |_| reply_with_headers(503, json!({ "error": { "code": "UNAVAILABLE", "message": "down" } }), vec![]),
+        None,
+    );
+    assert_eq!((sent.len(), waits.len()), (1, 0));
+
+    let (_, sent, waits) = drive_full(
+        Exchange::new(Method::Get, "bots", Options::default(), keys()),
+        Some("t"),
+        |_| {
+            reply_with_headers(
+                503,
+                json!({ "error": { "code": "UNAVAILABLE", "message": "down" } }),
+                vec![("Retry-After", "1")],
+            )
+        },
+        None,
+    );
+    assert_eq!((sent.len(), waits), (3, vec![1000, 1000]));
+
+    let (_, sent, waits) = drive_full(
+        Exchange::new(Method::Post, "bots", Options::default(), keys()),
+        Some("t"),
+        |_| rate_limited(vec![("Retry-After", "1")]),
+        None,
+    );
+    assert_eq!((sent.len(), waits.len()), (1, 0));
+}
+
+#[test]
+fn a_final_429_without_a_user_message_uses_the_app_words_not_the_body() {
+    let (result, _, _) = drive_full(
+        Exchange::new(Method::Get, "bots", Options::default(), keys()),
+        Some("t"),
+        |_| {
+            reply_with_headers(
+                429,
+                json!({ "error": { "code": "RATE_LIMITED", "message": "developer only" } }),
+                vec![("Retry-After", "1")],
+            )
+        },
+        None,
+    );
+    let failure = result.unwrap_err();
+    assert_eq!(failure.message, "request failed");
+    assert!(!failure.message.contains("developer only"));
 }

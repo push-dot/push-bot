@@ -70,6 +70,14 @@ pub fn kind_of_status(status: u16) -> ErrorKind {
     }
 }
 
+pub fn user_message_of(body: Option<&Value>) -> Option<String> {
+    body.and_then(|b| b.get("error"))
+        .and_then(|e| e.get("userMessage"))
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
 pub fn failure_from(status: u16, body: Option<&Value>, fallback_message: &str) -> ApiFailure {
     let error = body.and_then(|b| b.get("error")).filter(|e| e.is_object());
     let field = |name: &str| error.and_then(|e| e.get(name));

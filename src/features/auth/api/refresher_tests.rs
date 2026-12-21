@@ -230,6 +230,7 @@ impl Client {
                         Ask::Start(id, request) => flights.push((id, request)),
                         Ask::Wait => {}
                     },
+                    Some(Step::Wait(_)) => {}
                     Some(Step::Done(result)) => results[i] = Some(result),
                     None => {}
                 }

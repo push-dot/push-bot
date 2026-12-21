@@ -7,13 +7,16 @@ use super::constants::{
     JSON_TYPE, NETWORK_ERROR_MESSAGE, SESSION_SECRET, STREAM_SUFFIX,
 };
 use super::envelope::unwrap;
-use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, ApiFailure};
+use crate::shared::api::errors::{aborted_failure, failure_from, malformed_failure, network_failure, user_message_of, ApiFailure};
 use crate::shared::utils::constants::{HTTP_NO_CONTENT, HTTP_UNAUTHORIZED, REQUEST_FAILED};
 use crate::shared::utils::version::DEFAULT_APP_VERSION;
 
 pub mod body;
 
 pub const API_ORIGIN: &str = env!("PUSH_BOT_API_ORIGIN");
+
+const MAX_READ_RETRIES: u8 = 2;
+const RETRY_AFTER_MAX_SEC: u64 = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
@@ -51,6 +54,7 @@ pub struct Options {
 pub enum Step {
     Send(Request),
     Refresh(String),
+    Wait(u64),
     Done(Result<Response, ApiFailure>),
 }
 
@@ -60,6 +64,7 @@ pub struct Exchange {
     path: String,
     options: Options,
     retried: bool,
+    retries: u8,
     sent: Option<String>,
     refused: Option<Response>,
     version: String,
@@ -148,6 +153,29 @@ pub(crate) fn checked(response: Response) -> Result<Response, ApiFailure> {
     }
 }
 
+fn has_retry_after(response: &Response) -> bool {
+    matches!(response.status, 429 | 503) && response.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("retry-after"))
+}
+
+fn retry_after_ms(response: &Response) -> Option<u64> {
+    if response.status != 429 && response.status != 503 {
+        return None;
+    }
+    let raw = response.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("retry-after"))?.1.trim();
+    if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let secs: u64 = raw.parse().ok()?;
+    (secs <= RETRY_AFTER_MAX_SEC).then_some(secs * 1000)
+}
+
+fn retry_failure(response: Response) -> ApiFailure {
+    let body = json_of(&response.body);
+    let mut failure = failure_from(response.status, body.as_ref(), REQUEST_FAILED);
+    failure.message = user_message_of(body.as_ref()).unwrap_or_else(|| REQUEST_FAILED.into());
+    failure
+}
+
 impl Exchange {
     pub fn new(method: Method, path: &str, mut options: Options, key: impl FnOnce() -> String) -> Exchange {
         if needs_idempotency_key(method, path) {
@@ -161,6 +189,7 @@ impl Exchange {
             path: path.into(),
             options,
             retried: false,
+            retries: 0,
             sent: None,
             refused: None,
             version: DEFAULT_APP_VERSION.into(),
@@ -208,14 +237,24 @@ impl Exchange {
 
     pub fn landed(&mut self, outcome: Outcome) -> Step {
         match outcome {
-            Outcome::Response(response) => match (&self.sent, response.status) {
-                (Some(token), HTTP_UNAUTHORIZED) if !self.retried => {
-                    let token = token.clone();
-                    self.refused = Some(response);
-                    Step::Refresh(token)
+            Outcome::Response(response) => {
+                if response.status == HTTP_UNAUTHORIZED && !self.retried {
+                    if let Some(token) = self.sent.clone() {
+                        self.refused = Some(response);
+                        return Step::Refresh(token);
+                    }
                 }
-                _ => Step::Done(checked(response)),
-            },
+                if self.method == Method::Get && self.retries < MAX_READ_RETRIES {
+                    if let Some(ms) = retry_after_ms(&response) {
+                        self.retries += 1;
+                        return Step::Wait(ms);
+                    }
+                }
+                if self.method == Method::Get && (self.retries > 0 || has_retry_after(&response)) {
+                    return Step::Done(Err(retry_failure(response)));
+                }
+                Step::Done(checked(response))
+            }
             Outcome::Failed {
                 kind: FailureKind::Aborted, ..
             } => Step::Done(Err(aborted_failure())),
