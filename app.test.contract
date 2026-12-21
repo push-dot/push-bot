@@ -77,6 +77,23 @@ test "a session that ends unmounts the tabs and resets navigation"
   expect tree missing "title-my"
   expect state nav.tab == "bots"
 
+test "a session that expired on refresh tells the person once on the welcome screen"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionExpired": true}
+  clock +1
+  expect open "session-expired"
+  expect text "session-expired-body" == "다시 로그인해 주세요. 보안을 위해 로그인이 만료됐어요."
+  tap "session-expired-close"
+  expect closed "session-expired"
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionExpired": true}
+  clock +1
+  expect closed "session-expired"
+
+test "signing out on purpose shows no expiry notice"
+  answer source access with {"kind": "signedOut", "step": "phone", "inviteFailed": false}
+  clock +1
+  expect tree has "title-signed-out"
+  expect closed "session-expired"
+
 test "the session watch re-reads access while signed in"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   clock +5000

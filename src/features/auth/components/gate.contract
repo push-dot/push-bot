@@ -53,6 +53,7 @@ component ProviderButton
 component SignedOutScreen
   props
     step: string
+    sessionExpired: bool
     sessionChanged: action
   state page = "start"
   state failTitle = ""
@@ -65,6 +66,7 @@ component SignedOutScreen
   state held = false
   state otpError = ""
   state notice = ""
+  state sessionNoticeShown = false
   state ahead = false
   state age14 = false
   state service = false
@@ -90,9 +92,14 @@ component SignedOutScreen
   derive allOk = age14 and service and privacy and marketing
   task tick when endsAt > now
     every(250, tickNow)
+  task announceSessionExpired when sessionExpired and not sessionNoticeShown key=sessionExpired
+    after(1, showSessionExpired)
 
   action tickNow
     now = performanceNow()
+  action showSessionExpired
+    sessionNoticeShown = true
+    showModal("session-expired")
   action startPhone
     page = "phone"
     phoneFocused = true
@@ -332,6 +339,10 @@ component SignedOutScreen
           text "잠시 후 다시 시도해 주세요." testId="login-failed-body"
           button commandfor="login-failed" command="close" testId="login-failed-close"
             text "닫기"
+        dialog id="session-expired" role="alertdialog" aria-label="로그인이 만료됐어요" testId="session-expired"
+          text "다시 로그인해 주세요. 보안을 위해 로그인이 만료됐어요." testId="session-expired-body"
+          button commandfor="session-expired" command="close" testId="session-expired-close"
+            text "확인"
       else if page == "phone" or (contact and page == "start")
         header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=phoneBack appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"

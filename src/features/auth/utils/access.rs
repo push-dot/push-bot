@@ -20,6 +20,7 @@ pub struct Access {
     pub kind: AccessKind,
     pub step: Step,
     pub invite_failed: bool,
+    pub session_expired: bool,
 }
 
 impl AccessKind {
@@ -48,6 +49,7 @@ pub const fn needs_phone() -> Access {
         kind: AccessKind::SignedOut,
         step: Step::Phone,
         invite_failed: false,
+        session_expired: false,
     }
 }
 
@@ -56,6 +58,7 @@ pub const fn session_lost() -> Access {
         kind: AccessKind::SignedOut,
         step: Step::None,
         invite_failed: false,
+        session_expired: true,
     }
 }
 
@@ -64,6 +67,7 @@ pub const fn needs_consent() -> Access {
         kind: AccessKind::SignedOut,
         step: Step::Terms,
         invite_failed: false,
+        session_expired: false,
     }
 }
 
@@ -72,6 +76,7 @@ pub const fn needs_contact() -> Access {
         kind: AccessKind::SignedOut,
         step: Step::Contact,
         invite_failed: false,
+        session_expired: false,
     }
 }
 
@@ -84,6 +89,7 @@ pub fn access_of(status: BotAccessStatus, invite_failed: bool) -> Access {
         },
         step: Step::None,
         invite_failed,
+        session_expired: false,
     }
 }
 
@@ -106,5 +112,7 @@ mod tests {
         );
         assert_eq!((needs_consent().kind.as_str(), needs_consent().step.as_str()), ("signedOut", "terms"));
         assert_eq!((needs_contact().kind.as_str(), needs_contact().step.as_str()), ("signedOut", "contact"));
+        assert!(!needs_phone().session_expired);
+        assert!(session_lost().session_expired);
     }
 }

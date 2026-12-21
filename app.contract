@@ -42,6 +42,7 @@ shape Access
   kind: AccessKind
   step: string
   inviteFailed: bool
+  sessionExpired: option<bool>
 
 shape AppDelivery
   version: string
@@ -408,7 +409,7 @@ component PushBot
         else if access.kind == "waiting"
           WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
         else
-          SignedOutScreen(step=access.step, sessionChanged=sessionChanged)
+          SignedOutScreen(step=access.step, sessionExpired=(access.sessionExpired == some(true)), sessionChanged=sessionChanged)
         row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
           button role="tab" aria-controls="panel-bots" aria-label="채팅" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"

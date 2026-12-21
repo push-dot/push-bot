@@ -108,6 +108,7 @@ fn access_shape(access: Access) -> Value {
         kind,
         step: access.step.as_str().into(),
         invite_failed: access.invite_failed,
+        session_expired: Some(access.session_expired),
     }
     .to_value()
 }

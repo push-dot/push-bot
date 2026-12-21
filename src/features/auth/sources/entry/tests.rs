@@ -233,6 +233,7 @@ fn a_refused_refresh_clears_the_session_reads_signed_out_and_sends_no_unauthenti
     );
     let access = read_access(&mut world).unwrap();
     assert_eq!((access.kind, access.step.as_str()), (AccessKind::SignedOut, ""));
+    assert!(access.session_expired);
     assert_eq!(world.store.get("session"), None);
     assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access", "POST /auth/refresh"]);
     assert!(!world
@@ -255,7 +256,9 @@ fn an_admitted_person_is_not_asked_again_until_the_session_ends() {
     read_access(&mut world).unwrap();
     assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access"]);
     assert_eq!(world.run(SignOut::default()), Reply::SignedOut);
-    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::SignedOut);
+    let signed_out = read_access(&mut world).unwrap();
+    assert_eq!(signed_out.kind, AccessKind::SignedOut);
+    assert!(!signed_out.session_expired);
 }
 
 #[test]
