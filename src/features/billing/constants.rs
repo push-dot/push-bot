@@ -49,17 +49,19 @@ pub const PLAN_UPGRADE: &str = "ULTRA로 업그레이드";
 pub const PLAN_BUY_CREDITS: &str = "크레딧 구매";
 pub const PLAN_RESTORE: &str = "구매 항목 복원";
 
-pub const PRICE_PER_MONTH: &str = " / 1개월";
+pub const PRICE_PER_MONTH: &str = " / 1개월 (부가세 포함)";
+pub const VAT_INCLUDED: &str = " (부가세 포함)";
 pub const PRICE_FREE: &str = "무료";
 pub const PAID_TERMS_URL: &str = "https://push.devcyjoon.tech/paid-terms";
 pub const REFUND_NOTICE: &str = "쓰기 시작한 크레딧과 사용량은 청약철회가 안 돼요. 환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요.";
 
-pub const SUBSCRIPTION_TERMS: [&str; 5] = [
+pub const SUBSCRIPTION_TERMS: [&str; 6] = [
     "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",
     "해지는 iPhone 설정 › Apple ID › 구독에서 할 수 있어요. 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요.",
     "결제한 날부터 7일 안에 청약을 철회할 수 있어요. 다만 이미 쓴 사용량은 디지털 콘텐츠라서 철회할 수 없어요.",
     "환불은 App Store에 요청해 주세요.",
     "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요.",
+    "크레딧은 Bot이 일한 양에 따라 줄어요. 플랜마다 쓰는 AI 모델이 달라서 같은 크레딧으로 할 수 있는 대화 수는 달라질 수 있어요.",
 ];
 
 pub const CREDIT_TERMS: [&str; 4] = [

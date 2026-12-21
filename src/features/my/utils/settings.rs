@@ -138,8 +138,8 @@ mod tests {
     #[test]
     fn paid_lines_are_the_subscription_terms_then_the_credit_terms() {
         let lines = paid_lines();
-        assert_eq!(lines.len(), 9);
+        assert_eq!(lines.len(), 10);
         assert_eq!(lines[0], "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.");
-        assert_eq!(lines[5], "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.");
+        assert_eq!(lines[6], "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.");
     }
 }
