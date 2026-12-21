@@ -96,7 +96,7 @@ component MyAccountScreen
                   text "연결 해제" class=c1 font-weight=700 color="push.t1"
               else
                 text "연결 안 됨" color="push.t2" class=b2 testId="account-github-status"
-          MySwitch(label="AI 모델 개선에 참여하기", sub="채팅 및 코딩 세션을 Push AI 모델 학습과 개선에 활용해요.", learn="자세히 알아보기", href=path("terms", "privacyPolicy"), on=settings.reference, first=false, testId="account-reference", toggle=toggleReference)
+          MySwitch(label="참고 데이터 제공(선택)", sub="내 서류의 문장을 가려서 다른 이용자 Bot의 참고 예시로 써요. AI 모델 학습에는 쓰지 않아요.", learn="자세히 알아보기", href=path("terms", "privacyPolicy"), on=settings.reference, first=false, testId="account-reference", toggle=toggleReference)
           MySwitch(label="혜택·이벤트 알림", sub="할인, 이벤트, 새 기능 소식을 보내드려요", learn="자세히 알아보기", href=path("terms", "marketingConsent"), on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing)
           column display="flex" flex-direction="column"
             column height=1 background-color="push.line"

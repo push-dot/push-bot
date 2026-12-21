@@ -24,6 +24,7 @@ use crate::features::bots::Bots;
 use crate::features::chat::Chat;
 use crate::features::code::Desk;
 use crate::shared::infra::expo::Expo;
+use crate::shared::infra::gate::RequiredGate;
 use crate::shared::infra::update::UpdateGate;
 use crate::shared::utils::time::{Zone, KOREA, MAX_OFFSET_MIN};
 use crate::shared::utils::version::DEFAULT_APP_VERSION;
@@ -31,6 +32,7 @@ use library::Library;
 
 pub const ZONE_TOPIC: &str = "pushbot:zone";
 pub const UPDATE_TOPIC: &str = "pushbot:update";
+pub const GATE_TOPIC: &str = "pushbot:gate";
 
 pub struct App {
     pub auth: Auth,
@@ -44,6 +46,7 @@ pub struct App {
     pub user_id: String,
     pub version: String,
     pub update: UpdateGate,
+    pub gate: RequiredGate,
 }
 
 impl App {
@@ -60,6 +63,7 @@ impl App {
             user_id: String::new(),
             version: DEFAULT_APP_VERSION.into(),
             update: UpdateGate::default(),
+            gate: RequiredGate::default(),
         }
     }
 

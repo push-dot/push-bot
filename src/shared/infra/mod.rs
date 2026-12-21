@@ -1,6 +1,7 @@
 pub mod constants;
 pub mod envelope;
 pub mod expo;
+pub mod gate;
 pub mod http;
 pub mod mock;
 pub mod native;

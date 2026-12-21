@@ -12,7 +12,7 @@ mod shapes {
 use exact_runner::{Answer, DataError, DataSource, Dispatch, InFlight, Native, Outcome, Overlaid, Store, Target, Value, Write};
 
 use crate::app::runtime::Runtime;
-use crate::app::{App, UPDATE_TOPIC};
+use crate::app::{App, GATE_TOPIC, UPDATE_TOPIC};
 use crate::shared::infra::constants::EAS_PROJECT_ID;
 use crate::shared::infra::expo::Expo;
 use crate::shared::infra::http::{base_url, API_ORIGIN};
@@ -31,6 +31,9 @@ pub const RUST_SOURCES: &[&str] = &[
     "signOut",
     "openLink",
     "pushRegister",
+    "legalGate",
+    "agreeConsents",
+    "dismissConsent",
     "updateGate",
     "setTimeOffset",
     "bots",
@@ -306,6 +309,15 @@ impl DataSource for PushBot {
                 required,
             })));
         }
+        if source == "dismissConsent" {
+            let app = &mut self.0.app;
+            let revision = app.gate.revision;
+            app.gate.clear_consent();
+            if app.gate.revision != revision {
+                self.1.changed(GATE_TOPIC);
+            }
+            return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok: true })));
+        }
         let app = &mut self.0.app;
         match features::auth::start(app, store, source, args)
             .or_else(|| features::github::start(app, store, source, args))
@@ -324,14 +336,15 @@ impl DataSource for PushBot {
 
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {
         let revision = self.0.app.update.revision;
-        let answer = self
-            .0
-            .parse(target, None, store, outcome, shape)?
-            .ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()));
+        let gate = self.0.app.gate.revision;
+        let answer = self.0.parse(target, None, store, outcome, shape);
         if self.0.app.update.revision != revision {
             self.1.changed(UPDATE_TOPIC);
         }
-        answer
+        if self.0.app.gate.revision != gate {
+            self.1.changed(GATE_TOPIC);
+        }
+        answer?.ok_or_else(|| DataError::Unavailable("a reply with nothing to answer".into()))
     }
 
     fn parse_fetch_for(
@@ -344,9 +357,13 @@ impl DataSource for PushBot {
         outcome: Outcome,
     ) -> Result<Option<Answer>, DataError> {
         let revision = self.0.app.update.revision;
+        let gate = self.0.app.gate.revision;
         let answer = self.0.parse(target, fetch, store, outcome, shape);
         if self.0.app.update.revision != revision {
             self.1.changed(UPDATE_TOPIC);
+        }
+        if self.0.app.gate.revision != gate {
+            self.1.changed(GATE_TOPIC);
         }
         answer
     }

@@ -62,8 +62,12 @@ pub fn get_notice() -> Fetch {
     Fetch::new(Method::Get, "me/notice")
 }
 
-pub fn put_reference_consent() -> Fetch {
-    Fetch::new(Method::Put, "me/consents").body(json!({ "referenceData": true, "aiTransferVersion": AI_TRANSFER_VERSION }))
+pub fn put_consents(ai_transfer: bool, reference_data: bool) -> Fetch {
+    let mut body = json!({ "referenceData": reference_data, "aiTransfer": ai_transfer });
+    if ai_transfer {
+        body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
+    }
+    Fetch::new(Method::Put, "me/consents").body(body)
 }
 
 pub fn allow_read_files() -> Fetch {

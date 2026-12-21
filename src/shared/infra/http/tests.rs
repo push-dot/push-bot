@@ -2,7 +2,7 @@ use exact_runner::{FailureKind, Outcome, Request, Response};
 use serde_json::{json, Value};
 
 use super::*;
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::testing::{body_of, header, offline, reply};
 
 const BASE: &str = "https://api.test/api/v1";
@@ -353,6 +353,32 @@ fn a_callers_own_headers_win_and_raw_bytes_or_an_app_file_go_as_they_are() {
     };
     let request = Exchange::new(Method::Put, "uploads/1", from, keys()).send(BASE, None);
     assert_eq!((request.body_from.as_deref(), request.body.is_empty()), (Some("app:/tmp/upload/a"), true));
+}
+
+#[test]
+fn a_required_403_is_classified_by_its_code_before_the_status() {
+    let consent = checked(Response {
+        status: 403,
+        headers: vec![],
+        body: json!({ "error": { "code": "CONSENT_REQUIRED" } }).to_string().into_bytes(),
+    })
+    .unwrap_err();
+    assert!(consent.is_consent_required());
+    assert!(!consent.is_terms_required());
+    let terms = checked(Response {
+        status: 403,
+        headers: vec![],
+        body: json!({ "error": { "code": "TERMS_REQUIRED" } }).to_string().into_bytes(),
+    })
+    .unwrap_err();
+    assert!(terms.is_terms_required());
+    let other = checked(Response {
+        status: 403,
+        headers: vec![],
+        body: json!({ "error": { "code": "OTHER" } }).to_string().into_bytes(),
+    })
+    .unwrap_err();
+    assert_eq!(other.kind, ErrorKind::Forbidden);
 }
 
 #[test]

@@ -207,6 +207,7 @@ impl Runtime {
             if running.task.awaits_api() {
                 if let Outcome::Response(response) = &outcome {
                     self.app.update.observe(response);
+                    self.app.gate.observe(response);
                 }
             }
             let (want, landed) = running.task.landed_fetch(&mut self.app, store, now, fetch, outcome);

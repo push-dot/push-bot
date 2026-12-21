@@ -12,14 +12,14 @@ use serde_json::{json, Value as Json};
 
 use crate::app::flow::{PhoneReply, Reply};
 use crate::app::runtime::Start;
-use crate::app::App;
+use crate::app::{App, GATE_TOPIC};
 use crate::features::auth::api::Refresher;
-use crate::features::auth::{session_end_of, session_ended, Access, Provider};
+use crate::features::auth::{needs_consent, session_end_of, session_ended, Access, Provider};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 10] = [
+pub const SOURCES: [&str; 13] = [
     "access",
     "sendCode",
     "verifyCode",
@@ -30,6 +30,9 @@ pub const SOURCES: [&str; 10] = [
     "signOut",
     "openLink",
     "pushRegister",
+    "legalGate",
+    "agreeConsents",
+    "dismissConsent",
 ];
 
 pub fn failed(message: &str) -> DataError {
@@ -85,6 +88,19 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             let register = Register::new(&mut app.auth, subscription(args.first()));
             flow(Box::new(register))
         }
+        "legalGate" => {
+            store.observe_topic(GATE_TOPIC);
+            let gate = &app.gate;
+            Some(Ok(Start::Now(
+                shapes::LegalGate {
+                    consent_required: gate.consent,
+                    terms_required: gate.terms,
+                    revision: gate.revision as f64,
+                }
+                .to_value(),
+            )))
+        }
+        "agreeConsents" => flow(Box::new(AgreeGate::new(args.first().and_then(Value::as_bool).unwrap_or_default()))),
         "recheck" => {
             recheck(&mut app.auth);
             Some(Ok(Start::Now(done())))
@@ -136,6 +152,7 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
         Reply::Access(access) => match access {
             Ok(value) => Ok(access_shape(value)),
             Err(failure) if failure.kind == ErrorKind::Unauthorized => Ok(access_shape(session_ended(session_end_of(&failure.code)))),
+            Err(failure) if failure.is_terms_required() => Ok(access_shape(needs_consent())),
             Err(failure) => Err(failed(&failure.message)),
         },
         Reply::Phone(phone) => Ok(phone_shape(phone)),

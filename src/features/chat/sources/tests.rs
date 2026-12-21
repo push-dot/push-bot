@@ -284,6 +284,22 @@ fn a_sign_out_forgets_the_drafts_reviews_and_read_lists() {
 }
 
 #[test]
+fn chat_consent_reads_the_ai_transfer_when_the_server_sends_it() {
+    let (mut confirmed, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "referenceData": false, "aiTransfer": { "version": "1.0", "at": "2026-12-21T00:00:00Z" } })),
+        _ => data(json!({})),
+    });
+    let consent: shapes::ConsentState = ask(&mut confirmed, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
+    assert!(!consent.off);
+    let (mut missing, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "referenceData": true, "aiTransfer": { "version": null, "at": null } })),
+        _ => data(json!({})),
+    });
+    let consent: shapes::ConsentState = ask(&mut missing, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
+    assert!(consent.off);
+}
+
+#[test]
 fn reads_address_push_be_as_the_typescript_client_does() {
     let (mut w, calls) = world(|_, path| match path {
         "/bots/b%201" => data(json!({ "id": "b 1", "kind": "push", "displayName": "Push", "color": null })),

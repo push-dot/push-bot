@@ -87,6 +87,41 @@ fn the_update_gate_uses_the_stored_minimum_until_the_server_answers() {
 }
 
 #[test]
+fn a_403_required_from_an_api_call_updates_the_legal_gate_source() {
+    use exact_runner::{Outcome, Response};
+    let mut bot = PushBot::default();
+    let mut store = crate::shared::testing::store(&[(
+        "session",
+        &serde_json::json!({"accessToken":"a","refreshToken":"r","accessExpiresAt": 9_000_000.0}).to_string(),
+    )]);
+    store.set_epoch_at_zero(1_000_000.0);
+    let request = match bot.answer_for(Target::Resource(0), &mut store, "meProfile", &[]) {
+        Ok(Answer::Later(request)) => request,
+        other => panic!("expected the bots request, got {other:?}"),
+    };
+    let response = Response {
+        status: 403,
+        headers: vec![],
+        body: serde_json::json!({"error":{"code":"CONSENT_REQUIRED","message":"consent"}})
+            .to_string()
+            .into_bytes(),
+    };
+    let _ = bot.parse_fetch_for(Target::Resource(0), request.fetch, &mut store, "bots", &[], Outcome::Response(response));
+    let gate = match bot.answer_for(Target::Resource(1), &mut store, "legalGate", &[]) {
+        Ok(Answer::Now(value)) => value,
+        other => panic!("expected the gate, got {other:?}"),
+    };
+    assert_eq!(
+        gate,
+        shapes::ContractValue::to_value(&shapes::LegalGate {
+            consent_required: true,
+            terms_required: false,
+            revision: 1.0,
+        })
+    );
+}
+
+#[test]
 fn the_legal_version_the_terms_are_signed_under_is_the_one_every_shipped_document_names() {
     let named: std::collections::BTreeSet<String> = crate::features::terms::documents()
         .iter()

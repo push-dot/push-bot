@@ -9,7 +9,7 @@ use serde_json::{json, Value as Json};
 
 use super::api::{
     allow_read_files, delete_bot, delete_routine, delete_site_grant, get_bot, get_bots, get_notice, get_routines, patch_bot, post_bot, post_bot_read,
-    post_link_preview, put_reference_consent, routines as read_routines, search_bots, search_postings, RoutineWire,
+    post_link_preview, put_consents, routines as read_routines, search_bots, search_postings, RoutineWire,
 };
 use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
@@ -655,7 +655,12 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         })),
         "createBotConsented" => {
             let opened = app.bots.form_opens;
-            let fetches = vec![put_reference_consent().or_stop(), allow_read_files().or_stop(), post_bot(&id, &text(args, 1))];
+            let reference = args.get(2).and_then(Value::as_bool).unwrap_or_default();
+            let fetches = vec![
+                put_consents(true, reference).or_stop(),
+                allow_read_files().or_stop(),
+                post_bot(&id, &text(args, 1)),
+            ];
             flow(Steps::new(fetches, move |app, store, _, got| {
                 let _ = app.time_zone(store);
                 if got.len() < 3 {
@@ -665,6 +670,9 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                         ..Default::default()
                     }
                     .to_value());
+                }
+                if got[0].is_ok() {
+                    app.gate.clear_consent();
                 }
                 let reply = create_reply(app, &got[2]);
                 if !reply.ok && reply.code != CONSENT_REQUIRED_CODE && opened == app.bots.form_opens {

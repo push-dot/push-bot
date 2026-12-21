@@ -611,7 +611,7 @@ test "account: a refused reference switch says so in a toast"
   tap "my-account"
   clock settle
   clock data
-  expect text "account-reference-sub" == "채팅 및 코딩 세션을 Push AI 모델 학습과 개선에 활용해요."
+  expect text "account-reference-sub" == "내 서류의 문장을 가려서 다른 이용자 Bot의 참고 예시로 써요. AI 모델 학습에는 쓰지 않아요."
   type "account-reference" "false"
   clock data
   expect text "toast" == "동의를 바꾸지 못했어요"

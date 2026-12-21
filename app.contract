@@ -1,5 +1,6 @@
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
+use ConsentView from "./src/features/bots/index.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./src/screens/materials/stack.contract"
 use DocView from "./src/features/materials/index.contract"
@@ -46,6 +47,11 @@ shape Access
 
 shape SiteActions
   enabled: bool
+
+shape LegalGate
+  consentRequired: bool
+  termsRequired: bool
+  revision: number
 
 shape AppDelivery
   version: string
@@ -152,6 +158,11 @@ component PushBot
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
   resource access = access(appVersion) as shape Access
   resource siteActions = siteActions() as shape SiteActions
+  resource gate = legalGate() as shape LegalGate
+  task watchGate when access.kind == "admitted"
+    every(500, refreshGate)
+  action refreshGate
+    refresh gate
   resource update = updateGate(minAppVersion, appVersion) as shape UpdateGate
   derive updateRequired = update.required
   task rememberMinVersion when update.known and update.minVersion != minAppVersion
@@ -168,6 +179,36 @@ component PushBot
   resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
   resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
   state docShareError = ""
+  state gateDismissed = false
+  state gateFailed = false
+  mutation gateAgreed as shape Done then afterGateAgree
+  mutation gateDeclined as shape Done then afterGateDecline
+  derive showConsentGate = access.kind == "admitted" and gate.consentRequired and not gate.termsRequired and not gateDismissed and not (top(nav).name == "chat" or top(nav).name == "chatConsent" or top(nav).name == "newBot" or top(nav).name == "newBotConsent")
+  task resetGateDismiss when gate.revision > 0 key=gate.revision
+    after(1, resetGate)
+  action resetGate
+    gateDismissed = false
+  action agreeGate(reference: bool)
+    gateFailed = false
+    send gateAgreed = agreeConsents(reference)
+  action afterGateAgree
+    match gateAgreed
+      case some(r)
+        if r.ok
+          gateDismissed = false
+          sessionChanged()
+        else
+          gateFailed = true
+      case none
+        gateFailed = false
+  action declineGate
+    gateDismissed = true
+    send gateDeclined = dismissConsent()
+  action afterGateDecline
+    gateDismissed = true
+    refresh gate
+  action openGateTerms
+    nav = open(nav, path("terms", "privacyConsent"))
   mutation docSaved as shape SavedFile then afterDocSave
   action shareDoc
     if not pending(docSaved) and top(nav).name == "docView"
@@ -239,6 +280,7 @@ component PushBot
     after(1, resetNavigation)
   action sessionChanged
     refresh access
+    refresh gate
   resource deviceTime = exactTime() as shape DeviceTime
   mutation offsetSet as shape Done
   task syncOffset key=deviceTime.utcOffset
@@ -415,7 +457,7 @@ component PushBot
         else if access.kind == "waiting"
           WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
         else
-          SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged)
+          SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false)
         row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
           button role="tab" aria-controls="panel-bots" aria-label="채팅" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
@@ -429,7 +471,13 @@ component PushBot
           button role="tab" aria-controls="panel-my" aria-label="마이" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
             text "마이" class=tab testId="tab-my-label"
-        A2uiTestHarness()
+      if access.kind == "admitted" and gate.termsRequired and not updateRequired
+        column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
+          SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true)
+      if showConsentGate and not updateRequired
+        column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg"
+          ConsentView(failed=gateFailed, busy=pending(gateAgreed), agree=agreeGate, decline=declineGate, readMore=openGateTerms)
+      A2uiTestHarness()
 
 component UpdateRequiredScreen
   action update

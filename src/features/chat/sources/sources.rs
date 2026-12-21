@@ -377,9 +377,11 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         }
         "chatConsent" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
-            answer(shapes::ConsentState {
-                off: consents.get("referenceData") == Some(&Json::Bool(false)),
-            })
+            let off = match consents.get("aiTransfer") {
+                Some(transfer) => transfer.get("at").and_then(Json::as_str).is_none_or(|at| at.is_empty()),
+                None => consents.get("referenceData") == Some(&Json::Bool(false)),
+            };
+            answer(shapes::ConsentState { off })
         })),
         "chatMatches" => flow(Steps::new(vec![get_matches(&bot, &text(args, 1))], |_, _, _, mut got| {
             let m = got.remove(0)?.unwrap_or_default();

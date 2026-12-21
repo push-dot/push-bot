@@ -1,0 +1,61 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": null, "sourceBundleId": null}}
+answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "₩149,000", "familyShareable": false, "apple": null, "android": null}]
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1" with 200 {"data": {"id": "b1", "kind": "push", "displayName": "Push Bot", "companyName": "", "color": null, "postingId": null, "notificationsMuted": false, "revision": 1, "createdAt": "2026-12-01T00:00:00Z", "lastActivityAt": "2026-12-03T00:00:00Z", "lastMessage": null, "unread": false, "activity": null, "outcome": null, "posting": null, "fit": null}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": false, "aiTransfer": {"version": "1.0", "at": "2026-12-21T00:00:00Z"}}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
+
+test "the AI transfer is separate and reference data stays off by default"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  expect tree has "consent-sheet"
+  expect tree has "consent-ai-transfer"
+  expect tree has "consent-country"
+  expect tree has "consent-recipients"
+  expect tree has "consent-data"
+  expect tree has "consent-timing"
+  expect tree has "consent-retention"
+  expect tree has "consent-refuse"
+  expect tree has "consent-contact"
+  clock settle
+  tap "consent-agree"
+  clock data
+  clock +1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransfer == true
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.referenceData == false
+  expect tree missing "consent-sheet"
+
+test "turning reference data on sends it separately from the AI transfer"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false}}
+  at "/bots/b1"
+  clock data
+  clock +1
+  expect tree has "consent-reference-toggle"
+  clock settle
+  tap "consent-reference-toggle"
+  tap "consent-agree"
+  clock data
+  clock +1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransfer == true
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.referenceData == true
+  expect tree missing "consent-sheet"
+
+test "reference data off does not block a Bot after the AI transfer is confirmed"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false, "aiTransfer": {"version": "1.0", "at": "2026-12-21T00:00:00Z"}}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "도와드릴게요", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+  at "/bots/b1"
+  clock data
+  clock +1
+  expect tree missing "consent-sheet"
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect text "bot-j1:1" == "도⁠와⁠드⁠릴⁠게⁠요"

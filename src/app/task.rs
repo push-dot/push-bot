@@ -165,7 +165,11 @@ impl Task {
         match need {
             Need::Api(method, path, options) => {
                 if mock::enabled() {
-                    return self.resume(app, store, now, Got::Api(mock_reply(method, &path, &options, now)));
+                    let result = mock_reply(method, &path, &options, now);
+                    if let Ok(response) = &result {
+                        app.gate.observe(response);
+                    }
+                    return self.resume(app, store, now, Got::Api(result));
                 }
                 let mut exchange = Exchange::new(method, &path, options, || app.auth.key(store));
                 let request = exchange.send_with_version(&app.auth.base, access_token(store).as_deref(), &app.version);
@@ -184,6 +188,11 @@ impl Task {
                     .into_iter()
                     .map(|(method, path, options)| mock_reply(method, &path, &options, now))
                     .collect();
+                for result in &results {
+                    if let Ok(response) = result {
+                        app.gate.observe(response);
+                    }
+                }
                 self.resume(app, store, now, Got::All(results))
             }
             Need::All(calls) => {
@@ -219,7 +228,11 @@ impl Task {
                     for message in mock::frames(&request, now) {
                         self.resume(app, store, now, Got::Message(message));
                     }
-                    return self.resume(app, store, now, Got::Ended(mock::stream_end()));
+                    let end = mock::stream_end();
+                    if let Outcome::Response(response) = &end {
+                        app.gate.observe(response);
+                    }
+                    return self.resume(app, store, now, Got::Ended(end));
                 }
                 self.wait = Wait::Stream;
                 Want::Stream(Request {
