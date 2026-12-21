@@ -11,6 +11,7 @@ use super::api::{
     allow_read_files, delete_bot, delete_routine, delete_site_grant, get_bot, get_bots, get_notice, get_routines, patch_bot, post_bot, post_bot_read,
     post_link_preview, put_consents, routines as read_routines, search_bots, search_postings, RoutineWire,
 };
+use crate::app::diagnostics::{note_dropped, DropLog};
 use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
 use crate::app::steps::{Fetch, Fetched, Steps};
@@ -24,7 +25,7 @@ use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, B
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
 use crate::features::bots::{palette_of, Palette};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::read::{self, list};
+use crate::shared::api::contract::read::{self, list, list_counted};
 use crate::shared::api::contract::{BotColor, BotKind};
 use crate::shared::api::errors::{is_aborted, malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::infra::constants::NOTICE_SECRET;
@@ -144,8 +145,12 @@ fn routine_shape(routine: RoutineWire) -> shapes::RoutineView {
 }
 
 fn bots_of(app: &App, data: Option<&Json>) -> Vec<Bot> {
-    let dtos = list(data, read::bot);
-    to_bots(&dtos, zone(app))
+    bots_of_counted(app, data).0
+}
+
+fn bots_of_counted(app: &App, data: Option<&Json>) -> (Vec<Bot>, usize) {
+    let (dtos, dropped) = list_counted(data, read::bot);
+    (to_bots(&dtos, zone(app)), dropped)
 }
 
 fn listed(data: Option<&Json>) -> bool {
@@ -167,7 +172,10 @@ fn bots_data(app: &mut App, now: &Local, got: Fetched, asked: u64) -> Result<Val
     if app.auth.sessions.sign_in() == asked {
         sync(app).listed = true;
     }
-    let all = bots_of(app, envelope.get("data"));
+    let (all, dropped) = bots_of_counted(app, envelope.get("data"));
+    if dropped > 0 {
+        note_dropped(app, "chat", dropped);
+    }
     let view = home_view(&all, now);
     let limit = envelope.get("limit").and_then(read::bot_limit).map(|l| limit_copy(&l));
     Ok(shapes::BotsData {
@@ -498,8 +506,8 @@ fn local(app: &App, store: &Store, now: f64) -> Local {
     app.time_zone(store).at(now)
 }
 
-fn flow(steps: Steps) -> Option<Result<Start, DataError>> {
-    Some(Ok(Start::Flow(Box::new(steps) as Box<dyn Flow>)))
+fn flow(flow: impl Flow + 'static) -> Option<Result<Start, DataError>> {
+    Some(Ok(Start::Flow(Box::new(flow))))
 }
 
 fn now_value(value: Value) -> Option<Result<Start, DataError>> {
@@ -523,10 +531,10 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "botSwatches" => now_value(Value::List(swatches().iter().map(ContractValue::to_value).collect())),
         "bots" => {
             let asked = app.auth.sessions.sign_in();
-            flow(Steps::new(vec![get_bots().whole()], move |app, store, now, mut got| {
+            flow(DropLog::new(Steps::new(vec![get_bots().whole()], move |app, store, now, mut got| {
                 let now = local(app, store, now);
                 bots_data(app, &now, got.remove(0), asked)
-            }))
+            })))
         }
         "botSearch" => {
             let query = js_trim(&id).to_string();

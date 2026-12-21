@@ -1499,3 +1499,24 @@ test "sending a Code message clears the saved draft"
   clock settle
   expect sent codeClearDraft.0 == "s1"
   expect text "composer" == ""
+
+test "a broken Code session list stays in the Code tab and retry reads it again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  pass source codeSessions
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": {"sessions": []}}
+  tap "tab-code"
+  clock data
+  expect tree has "code-sessions-error"
+  expect text "code-sessions-error-title" == "화면을 불러오지 못했어요"
+  expect tree has "tabs"
+  tap "tab-my"
+  clock data
+  expect tree has "my-account-name"
+  tap "tab-code"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": []}
+  tap "code-sessions-retry"
+  clock data
+  expect tree missing "code-sessions-error"
+  expect tree has "code-empty"

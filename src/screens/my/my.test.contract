@@ -1084,3 +1084,29 @@ test "support: the mail carries app info and a screenshot is shared only after i
   pick "my-support-screenshot-input" "../code/fixtures/photo.png"
   clock data
   expect sent feedbackScreenshot times == 1
+
+test "a broken My home shape stays in the My tab and retry reads it again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  pass source meHome
+  pass source meSettings
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/billing" method GET with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method GET with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memories" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {}}
+  tap "tab-my"
+  clock data
+  expect tree has "home-failed"
+  expect text "home-failed" == "화면을 불러오지 못했어요"
+  expect tree has "tabs"
+  tap "tab-code"
+  clock data
+  expect tree has "code-empty"
+  tap "tab-my"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"displayName": "김푸시"}}
+  tap "home-retry"
+  clock data
+  expect tree missing "home-failed"
+  expect text "my-account-name" == "김푸시"

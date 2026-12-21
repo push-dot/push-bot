@@ -12,8 +12,10 @@ pub const FILE: &str = "app:/data/diagnostics/startup.json";
 pub const MAX_RUNS: usize = 5;
 
 const STEP_NAMES: [&str; 3] = ["access", "me", "push"];
+const SCREEN_NAMES: [&str; 4] = ["chat", "code", "materials", "my"];
 const MAX_STEPS: usize = 8;
 const MAX_CODE: usize = 48;
+const MAX_DROPS: usize = MAX_RUNS;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
@@ -91,15 +93,61 @@ impl Run {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Dropped {
+    pub screen: String,
+    pub build: String,
+    pub count: u64,
+}
+
+impl Dropped {
+    fn to_json(&self) -> Json {
+        json!({ "screen": self.screen, "build": self.build, "count": self.count })
+    }
+
+    fn from_json(value: &Json) -> Option<Dropped> {
+        let object = value.as_object()?;
+        if object.keys().any(|key| !["screen", "build", "count"].contains(&key.as_str())) {
+            return None;
+        }
+        let screen = object.get("screen")?.as_str()?;
+        if !SCREEN_NAMES.contains(&screen) {
+            return None;
+        }
+        let build = safe_label(object.get("build")?.as_str()?)?;
+        let count = object.get("count")?.as_u64()?;
+        if count == 0 || count > 1_000_000 {
+            return None;
+        }
+        Some(Dropped {
+            screen: screen.into(),
+            build,
+            count,
+        })
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Startup {
     pub loaded: bool,
     pub cold_started: bool,
     pub runs: Vec<Run>,
+    pub drops: Vec<Dropped>,
     pub current: Option<Run>,
     pub access_kind: Option<AccessKind>,
     pub push_error: Option<String>,
+    dirty: bool,
     starts: BTreeMap<String, f64>,
+}
+
+impl Startup {
+    fn push_drop(&mut self, dropped: Dropped) {
+        self.drops.push(dropped);
+        while self.drops.len() > MAX_DROPS {
+            self.drops.remove(0);
+        }
+        self.dirty = true;
+    }
 }
 
 impl Startup {
@@ -179,9 +227,11 @@ impl Startup {
 
     pub fn clear_memory(&mut self) {
         self.runs.clear();
+        self.drops.clear();
         self.current = None;
         self.access_kind = None;
         self.push_error = None;
+        self.dirty = false;
         self.starts.clear();
     }
 
@@ -200,6 +250,10 @@ impl Startup {
             return;
         };
         self.runs = runs;
+        self.drops.extend(parse_drops(&value).unwrap_or_default());
+        while self.drops.len() > MAX_DROPS {
+            self.drops.remove(0);
+        }
     }
 
     fn to_json(&self) -> Json {
@@ -208,7 +262,8 @@ impl Startup {
             runs.push(current.to_json());
         }
         let start = runs.len().saturating_sub(MAX_RUNS);
-        json!({ "runs": runs[start..] })
+        let drops: Vec<Json> = self.drops.iter().map(Dropped::to_json).collect();
+        json!({ "runs": runs[start..], "drops": drops })
     }
 }
 
@@ -340,8 +395,9 @@ impl<F, P: Park> Tracked<F, P> {
 }
 
 impl<F: Flow, P: Park> Tracked<F, P> {
-    fn write_need(&mut self, app: &App) -> Next {
+    fn write_need(&mut self, app: &mut App) -> Next {
         let text = app.startup.to_json().to_string();
+        app.startup.dirty = false;
         Next::Need(Need::Storage("fs.atomicWriteFile", json!({ "path": FILE, "text": text })))
     }
 
@@ -437,17 +493,95 @@ impl<F: Flow, P: Park> Flow for Tracked<F, P> {
     }
 }
 
+pub struct DropLog<F> {
+    inner: F,
+    phase: DropPhase,
+    parked: Option<ValuePark>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DropPhase {
+    Run,
+    Load,
+    Write,
+}
+
+impl<F> DropLog<F> {
+    pub fn new(inner: F) -> DropLog<F> {
+        DropLog {
+            inner,
+            phase: DropPhase::Run,
+            parked: None,
+        }
+    }
+
+    fn flush(app: &mut App) -> Next {
+        let text = app.startup.to_json().to_string();
+        app.startup.dirty = false;
+        Next::Need(Need::Storage("fs.atomicWriteFile", json!({ "path": FILE, "text": text })))
+    }
+}
+
+impl<F: Flow> Flow for DropLog<F> {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        match self.phase {
+            DropPhase::Run => match self.inner.step(app, store, now, got) {
+                Next::Done(reply) => {
+                    if !app.startup.dirty || app.startup.drops.is_empty() {
+                        return Next::Done(reply);
+                    }
+                    let Some(parked) = ValuePark::park(&reply) else {
+                        return Next::Done(reply);
+                    };
+                    self.parked = Some(parked);
+                    if app.startup.loaded {
+                        self.phase = DropPhase::Write;
+                        Self::flush(app)
+                    } else {
+                        self.phase = DropPhase::Load;
+                        Next::Need(Need::Storage("fs.readFile", json!({ "path": FILE })))
+                    }
+                }
+                next => next,
+            },
+            DropPhase::Load => {
+                if let Got::Storage(stored) = got {
+                    app.startup.load_stored(stored);
+                }
+                self.phase = DropPhase::Write;
+                Self::flush(app)
+            }
+            DropPhase::Write => {
+                if let Got::Storage(Err(_)) = got {
+                    app.startup.dirty = true;
+                }
+                Next::Done(self.parked.take().expect("a reply waits for the drop log write").rebuild())
+            }
+        }
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        self.inner.cancel(app);
+    }
+}
+
 pub fn clear() -> Need {
     Need::Storage("fs.rm", json!({ "path": FILE }))
 }
 
 pub fn parse_runs(value: &Json) -> Option<Vec<Run>> {
     let object = value.as_object()?;
-    if object.keys().any(|key| key != "runs") {
+    if object.keys().any(|key| key != "runs" && key != "drops") {
         return None;
     }
     let runs = object.get("runs")?.as_array()?;
     Some(runs.iter().filter_map(Run::from_json).collect())
+}
+
+pub fn parse_drops(value: &Json) -> Option<Vec<Dropped>> {
+    let object = value.as_object()?;
+    let drops = object.get("drops")?.as_array()?;
+    Some(drops.iter().filter_map(Dropped::from_json).collect())
 }
 
 fn safe_label(value: &str) -> Option<String> {
@@ -499,6 +633,18 @@ pub fn failure_code(failure: &ApiFailure) -> String {
     format!("HTTP_{}", failure.status)
 }
 
+pub fn note_dropped(app: &mut App, screen: &str, count: usize) {
+    if count == 0 || !SCREEN_NAMES.contains(&screen) {
+        return;
+    }
+    let dropped = Dropped {
+        screen: screen.into(),
+        build: app.build.clone(),
+        count: count as u64,
+    };
+    app.startup.push_drop(dropped);
+}
+
 pub fn startup_diagnostics(value: &Json) -> String {
     let runs = parse_runs(value).unwrap_or_default();
     let start = runs.len().saturating_sub(MAX_RUNS);
@@ -508,6 +654,9 @@ pub fn startup_diagnostics(value: &Json) -> String {
         for step in &run.steps {
             lines.push(format!("{} {}ms {}", step.step, step.ms.round() as u64, step.code.as_deref().unwrap_or("ok")));
         }
+    }
+    for dropped in parse_drops(value).unwrap_or_default() {
+        lines.push(format!("drop {} {} {}", dropped.screen, dropped.build, dropped.count));
     }
     lines.join("\n")
 }
@@ -792,6 +941,58 @@ mod tests {
         let runs = parse_runs(&stored_json(&world)).unwrap();
         assert_eq!(runs[0].steps[0].step, "push");
         assert_eq!(runs[0].steps[0].code, None);
+    }
+
+    #[test]
+    fn a_dropped_row_is_logged_with_only_screen_build_and_count() {
+        let mut world = World::new(&signed_in(), |_request| {
+            Some(reply(
+                200,
+                json!({"data": [
+                    {"id": "s1", "title": "정상", "status": "idle"},
+                    {"title": "깨진 행", "status": "idle"}
+                ]}),
+            ))
+        });
+        world.app.build = "7".into();
+        let start = crate::features::code::start(&mut world.app, &mut world.store, "codeSessions", &[])
+            .expect("codeSessions is a code source")
+            .unwrap();
+        let Start::Flow(flow) = start else {
+            panic!("codeSessions starts a flow");
+        };
+        let id = world.spawn_boxed(flow);
+        world.settle();
+        let reply = world.done.remove(&id).expect("the flow finished");
+        let Reply::Answer(Ok(value)) = reply else {
+            panic!("codeSessions answered, got {reply:?}");
+        };
+        let sessions = crate::shapes::CodeSessions::from_value(&value).unwrap();
+        assert_eq!(sessions.items.len(), 1);
+        assert_eq!(sessions.items[0].id, "s1");
+        let text = startup_diagnostics(&world.app.startup.to_json());
+        assert!(text.contains("drop code 7 1"), "{text}");
+        assert!(!text.contains("깨진 행"), "{text}");
+        assert!(!text.contains("s1"), "{text}");
+        let stored = startup_diagnostics(&stored_json(&world));
+        assert!(stored.contains("drop code 7 1"), "{stored}");
+    }
+
+    #[test]
+    fn only_the_five_most_recent_drops_are_kept() {
+        let mut startup = Startup::default();
+        for count in 0..(MAX_DROPS as u64 + 3) {
+            startup.push_drop(Dropped {
+                screen: "code".into(),
+                build: "1".into(),
+                count,
+            });
+        }
+        let value = startup.to_json();
+        let drops = value["drops"].as_array().unwrap();
+        assert_eq!(drops.len(), MAX_DROPS);
+        assert_eq!(drops.first().unwrap()["count"], 3);
+        assert_eq!(drops.last().unwrap()["count"], MAX_DROPS as u64 + 2);
     }
 
     #[test]

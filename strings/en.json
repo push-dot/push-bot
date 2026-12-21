@@ -5,6 +5,7 @@
   "tab.materials": "Library",
   "tab.my": "My",
   "common.loadFailed": "Couldn't load",
+  "common.screenLoadFailed": "We couldn't load this screen",
   "common.retry": "Try again",
   "common.ok": "OK",
   "my.subscription": "Subscription",

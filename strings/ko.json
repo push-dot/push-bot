@@ -6,6 +6,7 @@
   "tab.materials": "보관함",
   "tab.my": "마이",
   "common.loadFailed": "불러오지 못했어요",
+  "common.screenLoadFailed": "화면을 불러오지 못했어요",
   "common.retry": "다시 시도",
   "common.ok": "확인",
   "my.subscription": "구독관리",

@@ -2,6 +2,7 @@ use b1, c1, radiusCard from "../../../theme/tokens.contract"
 use MyGroup, MyTitle, MyRow, MyPick, MySwitch from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use Toast from "../../../shared/components/toast.contract"
+use ScreenError from "../../../shared/components/screen_error.contract"
 use MyOption, Reply, MySettings from "./shapes.contract"
 use SavedFile from "../../files/index.contract"
 use Done from "../../auth/index.contract"
@@ -98,10 +99,7 @@ component MyHomeLive
       scroll flex=1 min-height=0 testId="my-home-scroll"
         column padding="0 0 150px 0" display="flex" flex-direction="column"
           if failed(home) or failed(settings)
-            column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-              text t("common.loadFailed") color="push.t2" class=b1 testId="home-failed"
-              button press=reload testId="home-retry"
-                text t("common.retry")
+            ScreenError(testId="home-error", titleTestId="home-failed", retryTestId="home-retry", retry=reload)
           else if not current(home) or not current(settings)
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="home-loading"
               progress aria-label="불러오는 중이에요"

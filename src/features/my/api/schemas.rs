@@ -1,7 +1,7 @@
 use serde_json::Value as Json;
 
 use crate::features::my::Career;
-use crate::shared::api::contract::read::{flag, list, opt_number, opt_text, text};
+use crate::shared::api::contract::read::{flag, list, list_counted, opt_number, opt_text, text};
 
 pub fn careers(v: &Json) -> Vec<Career> {
     list(v.get("careers"), |c| {
@@ -15,8 +15,8 @@ pub fn careers(v: &Json) -> Vec<Career> {
     })
 }
 
-pub fn skills(v: &Json) -> Vec<String> {
-    list(v.get("skills"), |s| s.as_str().map(str::to_string))
+pub fn skills_counted(v: &Json) -> (Vec<String>, usize) {
+    list_counted(v.get("skills"), |s| s.as_str().map(str::to_string))
 }
 
 pub fn tenure(v: &Json) -> Option<f64> {

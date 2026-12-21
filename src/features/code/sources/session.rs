@@ -9,8 +9,8 @@ use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split
 use crate::features::code::api::{
     action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, discard_need, events as read_events,
     get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action, post_cancel, post_create,
-    publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions as read_sessions, ActionErrorWire, ActionWire,
-    AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
+    publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions_counted as read_sessions_counted, ActionErrorWire,
+    ActionWire, AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
 };
 use crate::features::code::constants::{
     ACTION_BRANCH_PROTECTED, ACTION_CHECKS_FAILING, ACTION_DISCARD_FAILED, ACTION_FAILED, ACTION_GITHUB_CALL_FAILED, ACTION_GITHUB_NOT_CONNECTED,
@@ -21,7 +21,7 @@ use crate::features::code::constants::{
     SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
 };
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::errors::{malformed_failure, ApiFailure};
 use crate::shared::utils::text::split_paragraphs;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1470,23 +1470,27 @@ impl crate::app::flow::Flow for ActionDecision {
     }
 }
 
-pub fn list_view(body: Result<Option<Json>, ApiFailure>) -> Result<Value, ApiFailure> {
-    let (items, error) = match body {
-        Ok(Some(body)) => (
-            read_sessions(&body)
+pub fn list_view_counted(body: Result<Option<Json>, ApiFailure>) -> Result<(Value, usize), ApiFailure> {
+    let (items, error, dropped) = match body {
+        Ok(Some(body)) => {
+            if !body.is_array() {
+                return Err(malformed_failure(200));
+            }
+            let (sessions, dropped) = read_sessions_counted(&body);
+            let rows = sessions
                 .into_iter()
                 .map(|session| shapes::CodeSessionRow {
                     id: session.id,
                     title: session.title,
                     status: session.outcome.unwrap_or(session.status),
                 })
-                .collect(),
-            String::new(),
-        ),
-        Ok(None) => (Vec::new(), String::new()),
-        Err(failure) => (Vec::new(), failure_text(&failure, SESSIONS_FAILED)),
+                .collect();
+            (rows, String::new(), dropped)
+        }
+        Ok(None) => return Err(malformed_failure(200)),
+        Err(failure) => (Vec::new(), failure_text(&failure, SESSIONS_FAILED), 0),
     };
-    Ok(shapes::CodeSessions { loaded: true, items, error }.to_value())
+    Ok((shapes::CodeSessions { loaded: true, items, error }.to_value(), dropped))
 }
 
 #[cfg(test)]
@@ -1579,10 +1583,16 @@ mod tests {
             { "id": "s1", "title": "취소한 작업", "status": "idle", "outcome": "cancelled" },
             { "id": "s2", "title": "새 작업", "status": "idle", "outcome": null }
         ]);
-        let value = list_view(Ok(Some(body))).unwrap();
+        let value = list_view_counted(Ok(Some(body))).unwrap().0;
         let parsed = shapes::CodeSessions::from_value(&value).unwrap();
         assert_eq!(parsed.items[0].status, "cancelled");
         assert_eq!(parsed.items[1].status, "idle");
+    }
+
+    #[test]
+    fn a_session_list_body_that_is_not_an_array_is_malformed() {
+        assert_eq!(list_view_counted(Ok(Some(json!({ "items": [] })))).unwrap_err().code, "INVALID_RESPONSE");
+        assert_eq!(list_view_counted(Ok(None)).unwrap_err().code, "INVALID_RESPONSE");
     }
 
     #[test]

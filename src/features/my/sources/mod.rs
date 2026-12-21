@@ -14,9 +14,9 @@ use super::api::{
     careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, delete_notion, get_bot_access, get_consents, get_contact,
     get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_phone, get_profile, get_settings, google_integration, has_avatar,
     on, patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
-    profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure, user_id,
+    profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills_counted, tenure, user_id,
 };
-use crate::app::diagnostics::{StepKind, Tracked, ValuePark};
+use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
@@ -41,7 +41,7 @@ use crate::features::my::{
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{list, opt_text, text as json_text};
-use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::api::errors::{malformed_failure, ApiFailure, ErrorKind};
 use crate::shared::api::session::session_of;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
@@ -199,9 +199,24 @@ fn now_value(value: Value) -> Option<Result<Start, DataError>> {
     Some(Ok(Start::Now(value)))
 }
 
+fn object_at(got: &[Fetched], at: usize) -> Result<Option<Json>, ApiFailure> {
+    match got.get(at) {
+        Some(Ok(Some(value))) if value.is_object() => Ok(Some(value.clone())),
+        Some(Ok(Some(_))) | Some(Ok(None)) => Err(malformed_failure(200)),
+        _ => Ok(None),
+    }
+}
+
+fn array_at(got: &[Fetched], at: usize) -> Result<Option<Json>, ApiFailure> {
+    match got.get(at) {
+        Some(Ok(Some(value))) if value.is_array() => Ok(Some(value.clone())),
+        Some(Ok(Some(_))) | Some(Ok(None)) => Err(malformed_failure(200)),
+        _ => Ok(None),
+    }
+}
+
 fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure> {
-    let attempt = |at: usize| got[at].clone().ok().flatten();
-    let (profile, billing, settings, memories) = (attempt(0), attempt(1), attempt(2), attempt(3));
+    let (profile, billing, settings, memories) = (object_at(&got, 0)?, object_at(&got, 1)?, object_at(&got, 2)?, array_at(&got, 3)?);
     if profile.is_none() && billing.is_none() && settings.is_none() {
         return Err(ApiFailure {
             message: "account unavailable".into(),
@@ -249,7 +264,10 @@ fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
     }
     let name = json_text(&p, "displayName");
     let careers = careers(&p);
-    let skills = skills(&p);
+    let (skills, dropped) = skills_counted(&p);
+    if dropped > 0 {
+        note_dropped(app, "my", dropped);
+    }
     let tenure = tenure(&p);
     Ok(shapes::MyProfile {
         loaded: true,
@@ -556,8 +574,16 @@ impl Flow for ProfileList {
 
 fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result<Value, ApiFailure> {
     let mut got = got.into_iter();
-    let s = got.next().unwrap_or(Ok(None))?.unwrap_or_default();
-    let consent = got.next().and_then(|c| c.ok().flatten());
+    let s = match got.next().unwrap_or(Ok(None)) {
+        Ok(Some(value)) if value.is_object() => value,
+        Ok(_) => return Err(malformed_failure(200)),
+        Err(failure) => return Err(failure),
+    };
+    let consent = match got.next() {
+        Some(Ok(Some(value))) if value.is_object() => Some(value),
+        Some(Ok(_)) => return Err(malformed_failure(200)),
+        _ => None,
+    };
     let tone = TONES
         .iter()
         .find(|t| Some(t.0) == s.get("defaultTone").and_then(Json::as_str))
@@ -912,10 +938,10 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             delete_conversation_memories(),
             Some(Box::leak(failed_text(FAILED_CONVERSATION_MEMORY_REMOVE).into_boxed_str())),
         )),
-        "meProfile" => flow(Tracked::<_, ValuePark>::new(
+        "meProfile" => flow(DropLog::new(Tracked::<_, ValuePark>::new(
             Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0))),
             StepKind::Me,
-        )),
+        ))),
         "meProfiles" => flow(ProfileList::new()),
         "meSaveProfile" => {
             let section = text(args, 0);

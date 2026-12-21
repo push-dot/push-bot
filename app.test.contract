@@ -305,7 +305,7 @@ test "a failed my home read uses the English common error copy"
   fail source meHome
   tap "tab-my"
   clock data
-  expect text "home-failed" == "Couldn't load"
+  expect text "home-failed" == "We couldn't load this screen"
   expect text "home-retry" == "Try again"
 
 test "my home, notification settings and common errors stay Korean on a Korean device"
@@ -330,7 +330,7 @@ test "a failed my home read keeps the Korean common error copy"
   fail source meHome
   tap "tab-my"
   clock data
-  expect text "home-failed" == "불러오지 못했어요"
+  expect text "home-failed" == "화면을 불러오지 못했어요"
   expect text "home-retry" == "다시 시도"
 
 test "a pending crash report opens a preview and sends only when 보내기 is tapped"

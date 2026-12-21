@@ -10,6 +10,7 @@ use exact_runner::Value;
 pub use feed::Feed;
 pub use stage::{Stage, Staged};
 
+use crate::app::diagnostics::DropLog;
 use crate::app::flow::Flow;
 use crate::app::steps::Fetched;
 use crate::shapes::ContractValue;
@@ -55,7 +56,7 @@ pub const SOURCES: [&str; 23] = [
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     let (a, b, c) = (text(args, 0), text(args, 1), text(args, 2));
     Some(match source {
-        "materials" => Box::new(feed::Load::new(&a, &b, number(args, 2))),
+        "materials" => Box::new(DropLog::new(feed::Load::new(&a, &b, number(args, 2)))),
         "moreMaterials" => Box::new(feed::More::new(&a, &b, number(args, 2))),
         "materialDetail" => Box::new(materials::detail(&a, &b)),
         "removeMaterial" => Box::new(materials::remove(&a, &b, &c)),

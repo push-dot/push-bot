@@ -121,41 +121,65 @@ pub fn material(v: &Value) -> Option<Material> {
 }
 
 pub fn page(v: &Value) -> Option<MaterialsPage> {
+    page_counted(v).0
+}
+
+pub fn page_counted(v: &Value) -> (Option<MaterialsPage>, usize) {
     if v.is_null() {
-        return Some(MaterialsPage {
-            counts: MaterialCounts {
-                doc: 0.0,
-                bookmark: 0.0,
-                link: 0.0,
-            },
-            sections: vec![],
-        });
+        return (
+            Some(MaterialsPage {
+                counts: MaterialCounts {
+                    doc: 0.0,
+                    bookmark: 0.0,
+                    link: 0.0,
+                },
+                sections: vec![],
+            }),
+            0,
+        );
     }
-    let sections: Vec<&Value> = v.get("sections")?.as_array()?.iter().collect();
+    let Some(sections) = v.get("sections").and_then(Value::as_array) else {
+        return (None, 0);
+    };
     let counts = v.get("counts").filter(|c| c.is_object());
     if counts.is_none() && sections.iter().any(|s| s["items"].as_array().is_some_and(|i| !i.is_empty())) {
-        return None;
+        return (None, 0);
     }
     let counts = counts.unwrap_or(&Value::Null);
     let mut read = vec![];
+    let mut dropped = 0;
     for s in sections {
-        let items = s.get("items")?.as_array()?;
+        let Some(items) = s.get("items").and_then(Value::as_array) else {
+            return (None, 0);
+        };
         if let Some(section) = s.get("section").and_then(Value::as_str).and_then(section) {
+            let mut kept = Vec::new();
+            for item in items {
+                match material(item) {
+                    Some(value) => kept.push(value),
+                    None => dropped += 1,
+                }
+            }
             read.push(MaterialsSectionPage {
                 section,
-                items: items.iter().filter_map(material).collect(),
+                items: kept,
                 next_cursor: opt_text(s, "nextCursor"),
             });
+        } else {
+            dropped += items.len();
         }
     }
-    Some(MaterialsPage {
-        counts: MaterialCounts {
-            doc: number(counts, "doc"),
-            bookmark: number(counts, "bookmark"),
-            link: number(counts, "link"),
-        },
-        sections: read,
-    })
+    (
+        Some(MaterialsPage {
+            counts: MaterialCounts {
+                doc: number(counts, "doc"),
+                bookmark: number(counts, "bookmark"),
+                link: number(counts, "link"),
+            },
+            sections: read,
+        }),
+        dropped,
+    )
 }
 
 pub fn detail(v: &Value) -> Option<MaterialDetail> {
