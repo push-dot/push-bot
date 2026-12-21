@@ -149,7 +149,15 @@ pub(crate) fn checked(response: Response) -> Result<Response, ApiFailure> {
     if (200..300).contains(&response.status) {
         Ok(response)
     } else {
-        Err(failure_from(response.status, json_of(&response.body).as_ref(), REQUEST_FAILED))
+        let retry_after = retry_after_secs(&response);
+        let mut failure = failure_from(response.status, json_of(&response.body).as_ref(), REQUEST_FAILED);
+        if let Some(secs) = retry_after {
+            failure
+                .details
+                .get_or_insert_with(serde_json::Map::new)
+                .insert("retryAfterSec".into(), Value::from(secs));
+        }
+        Err(failure)
     }
 }
 
@@ -157,7 +165,7 @@ fn has_retry_after(response: &Response) -> bool {
     matches!(response.status, 429 | 503) && response.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("retry-after"))
 }
 
-fn retry_after_ms(response: &Response) -> Option<u64> {
+fn retry_after_secs(response: &Response) -> Option<u64> {
     if response.status != 429 && response.status != 503 {
         return None;
     }
@@ -165,7 +173,11 @@ fn retry_after_ms(response: &Response) -> Option<u64> {
     if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let secs: u64 = raw.parse().ok()?;
+    raw.parse().ok()
+}
+
+fn retry_after_ms(response: &Response) -> Option<u64> {
+    let secs = retry_after_secs(response)?;
     (secs <= RETRY_AFTER_MAX_SEC).then_some(secs * 1000)
 }
 

@@ -15,6 +15,8 @@ use ChatHeader, Matches from "./src/features/chat/index.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use DocViewHeader from "./src/screens/materials/doc_header.contract"
 use SavedFile from "./src/features/files/index.contract"
+use CrashReportSheet from "./src/features/crash/index.contract"
+use Toast from "./src/shared/components/toast.contract"
 use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
 use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
@@ -62,6 +64,20 @@ shape UpdateGate
   known: bool
   required: bool
 
+shape CrashReport
+  pending: bool
+  canPrompt: bool
+  canSend: bool
+  appVersion: string
+  build: string
+  platform: string
+  osVersion: string
+  message: string
+  stackPreview: string
+  diagnostics: string
+  phase: string
+  notice: string
+
 shape CodeModelChoice
   sessionId: string
   model: string
@@ -73,6 +89,7 @@ shape CodePick
 
 fn chosenModel(choices: CodeModelChoice[], sessionId: string): string = match first(choices.filter(c => c.sessionId == sessionId).map(c => c.model)) { case some(m) => m, case none => "" }
 fn chosenPick(picks: CodePick[], sessionId: string): CodePick = match first(picks.filter(c => c.sessionId == sessionId)) { case some(p) => p, case none => CodePick(sessionId="", seq=0, files=[]) }
+fn isCrashReport(route: string): bool = ["crashReportBots", "crashReportCode", "crashReportMaterials", "crashReportMy"].includes(route)
 
 routes nav
   tab bots "/"
@@ -92,12 +109,14 @@ routes nav
     chatPick "/bots/:botId/pick"
     chatChange "/bots/:botId/change/:qs"
     secureInput "/bots/:botId/secure/:requestId"
+    crashReportBots "/crash-report/bots"
   tab code "/code"
     codePlugins "/code/plugins"
     session "/code/:sessionId"
     codeModel "/code/:sessionId/model"
     codePublish "/code/:sessionId/publish"
     codeAttach "/code/:sessionId/attach"
+    crashReportCode "/crash-report/code"
   tab materials "/materials"
     evidenceEdit "/materials/evidence/:id"
     material "/materials/:kind/:id"
@@ -108,6 +127,7 @@ routes nav
     docView "/materials/view/:kind/:id"
     docRename "/materials/rename/:kind/:id"
     docToProfile "/docs/:id/to-profile"
+    crashReportMaterials "/crash-report/materials"
   tab my "/my"
     applications "/my/applications"
     profileSection "/my/profile/:section"
@@ -122,6 +142,7 @@ routes nav
     connections "/my/connections"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
+    crashReportMy "/crash-report/my"
   invite "/invite/:code"
   notificationOpen "/notification/:kind/:id"
   notfound
@@ -166,6 +187,52 @@ component PushBot
     refresh gate
   resource update = updateGate(minAppVersion, appVersion) as shape UpdateGate
   derive updateRequired = update.required
+  resource crash = crashReport() as shape CrashReport else empty()
+  state crashPrompted = false
+  state crashToast = ""
+  state crashToastSeq = 0
+  task showCrashReport when crash.pending and crash.canPrompt and not crashPrompted and access.kind == "admitted" and not updateRequired
+    after(1, openCrashReport)
+  action openCrashReport
+    crashPrompted = true
+    if nav.tab == "code"
+      nav = open(nav, path("crashReportCode"))
+    else if nav.tab == "materials"
+      nav = open(nav, path("crashReportMaterials"))
+    else if nav.tab == "my"
+      nav = open(nav, path("crashReportMy"))
+    else
+      nav = open(nav, path("crashReportBots"))
+  mutation crashSent as shape CrashReport refreshes crash then afterCrashSend
+  mutation crashDismissed as shape CrashReport refreshes crash then afterCrashDismiss
+  action sendCrash
+    if not pending(crashSent)
+      send crashSent = sendCrashReport()
+  action dismissCrash
+    if not pending(crashDismissed)
+      send crashDismissed = dismissCrashReport()
+  action afterCrashSend
+    match crashSent
+      case some(r)
+        if r.phase == "sent"
+          crashToast = "보내 주셔서 고마워요"
+          crashToastSeq = crashToastSeq + 1
+          closeCrashReport()
+        else if r.phase == "retry"
+          crashToast = "잠시 뒤에 다시 보낼게요"
+          crashToastSeq = crashToastSeq + 1
+          closeCrashReport()
+        else if r.phase == "invalid"
+          closeCrashReport()
+      case none
+        crashToast = crashToast
+  action afterCrashDismiss
+    closeCrashReport()
+  action closeCrashReport
+    if isCrashReport(top(nav).name)
+      nav = back(nav)
+  action clearCrashToast
+    crashToast = ""
   task rememberMinVersion when update.known and update.minVersion != minAppVersion
     after(1, saveMinVersion)
   action saveMinVersion
@@ -374,7 +441,7 @@ component PushBot
             for t in nav.tabs key=t.name
               column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
                 for e in t.stack key=e.id
-                  column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : e.name == "notfound" ? "none" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                  column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : e.name == "notfound" ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                     if e.name == "materials" and not searching
                       MaterialsHeader()
                     else if e.name == "bots" and not searching
@@ -455,7 +522,9 @@ component PushBot
                       TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
                     else if e.name == "terms" and e.params.section == "openSourceLicenses"
                       TitleHeader(title="오픈소스 라이선스", testId="title-my-legal")
-                    if e.name == "notfound"
+                    if isCrashReport(e.name)
+                      CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, diagnostics=crash.diagnostics, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash, close=back)
+                    else if e.name == "notfound"
                       column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="notfound-screen"
                         text "페이지를 찾을 수 없어요" role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"
                         text "주소가 바뀌었거나 없는 페이지예요." class=b2 color="push.t3" text-align="center" testId="notfound-body"
@@ -493,6 +562,8 @@ component PushBot
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg"
           ConsentView(failed=gateFailed, busy=pending(gateAgreed), agree=agreeGate, decline=declineGate, readMore=openGateTerms)
       A2uiTestHarness()
+      if crashToast != ""
+        Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)
 
 component UpdateRequiredScreen
   action update

@@ -280,3 +280,49 @@ test "tabs stay Korean on a Korean device"
   expect state nav.tab == "my"
   tap "Code"
   expect state nav.tab == "code"
+
+test "a pending crash report opens a preview and sends only when 보내기 is tapped"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "at crash.rs:1", "diagnostics": "access 12ms network", "phase": "idle", "notice": ""}
+  clock data
+  clock +1
+  clock settle
+  expect tree has "crash-sheet"
+  expect text "crash-title" == "앱이 예기치 않게 멈췄어요"
+  expect text "crash-app-version" == "1.2.3 (45)"
+  expect text "crash-os-version" == "ios 25.0"
+  expect text "crash-message" == "forced panic"
+  expect text "crash-stack" == "at crash.rs:1"
+  expect text "crash-diagnostics" == "access 12ms network"
+  expect tree has "crash-send"
+  answer source sendCrashReport with {"pending": false, "canPrompt": false, "canSend": false, "appVersion": "", "build": "", "platform": "", "osVersion": "", "message": "", "stackPreview": "", "diagnostics": "", "phase": "sent", "notice": ""}
+  tap "crash-send"
+  clock data
+  clock settle
+  expect tree missing "crash-sheet"
+  expect text "toast" == "보내 주셔서 고마워요"
+
+test "a crash report the server cannot take hides the send button"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "unavailable", "notice": "지금은 보낼 수 없어요."}
+  clock data
+  clock +1
+  clock settle
+  expect tree has "crash-sheet"
+  expect tree missing "crash-send"
+  expect text "crash-notice" == "지금은 보낼 수 없어요."
+  expect tree has "crash-dismiss"
+
+test "a rate-limited crash report says it will send later"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "idle", "notice": ""}
+  clock data
+  clock +1
+  clock settle
+  expect tree has "crash-sheet"
+  answer source sendCrashReport with {"pending": true, "canPrompt": false, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "retry", "notice": "잠시 뒤에 다시 보낼게요"}
+  tap "crash-send"
+  clock data
+  clock settle
+  expect tree missing "crash-sheet"
+  expect text "toast" == "잠시 뒤에 다시 보낼게요"

@@ -166,8 +166,12 @@ fn redact_tokens(text: &str) -> String {
     out
 }
 
+pub fn redact_secrets(text: &str) -> String {
+    redact_tokens(text)
+}
+
 pub fn redact(text: &str) -> String {
-    let redacted = redact_tokens(text);
+    let redacted = redact_secrets(text);
     if redacted.chars().count() > REASON_MAX_CHARS {
         redacted.chars().take(REASON_MAX_CHARS).collect()
     } else {

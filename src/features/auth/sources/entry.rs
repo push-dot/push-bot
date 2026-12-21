@@ -434,6 +434,7 @@ impl ClearShared {
 fn forget(app: &mut App, store: &mut Store) {
     app.user_id.clear();
     app.startup.clear_memory();
+    app.crash.clear();
     let auth = &mut app.auth;
     auth.push.forget(store);
     auth.profile_default_pending = false;
@@ -451,6 +452,7 @@ enum SignOutStep {
     Clearing(ClearShared),
     ClearingCache,
     ClearingDiagnostics,
+    ClearingCrash,
 }
 
 #[derive(Debug, Default)]
@@ -523,7 +525,11 @@ impl Flow for SignOut {
                 self.0 = SignOutStep::ClearingDiagnostics;
                 Next::Need(diagnostics::clear())
             }
-            (SignOutStep::ClearingDiagnostics, _) => Next::Done(Reply::SignedOut),
+            (SignOutStep::ClearingDiagnostics, _) => {
+                self.0 = SignOutStep::ClearingCrash;
+                Next::Need(crate::app::crash::clear())
+            }
+            (SignOutStep::ClearingCrash, _) => Next::Done(Reply::SignedOut),
         }
     }
 }
@@ -533,6 +539,7 @@ pub struct AccountDeleted {
     clearing: Option<ClearShared>,
     cache_cleared: bool,
     diagnostics_cleared: bool,
+    crash_cleared: bool,
 }
 
 impl Flow for AccountDeleted {
@@ -551,6 +558,10 @@ impl Flow for AccountDeleted {
         if !self.diagnostics_cleared {
             self.diagnostics_cleared = true;
             return Next::Need(diagnostics::clear());
+        }
+        if !self.crash_cleared {
+            self.crash_cleared = true;
+            return Next::Need(crate::app::crash::clear());
         }
         Next::Done(Reply::SignedOut)
     }
