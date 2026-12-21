@@ -1,86 +1,48 @@
-# App Store 심사 메모 (초안)
+# App Review Notes
 
-App Store Connect의 "App 심사 정보" 칸에 옮겨 적을 초안이에요. 실제 전화번호와 인증번호는 이 파일에 적지 않아요. 제출할 때 App Store Connect 심사 메모 칸에만 직접 적어요.
+Paste this into App Store Connect > App Review Information > Notes. Keep the demo phone number and code only in App Store Connect.
 
-## 앱 소개
+## Sign-in
 
-Push Bot은 Push 앱의 Bot 기능을 따로 쓰는 iPhone 앱이에요. Bot에게 채용 공고 분석, 서류 작성과 수정, 일정 관리를 요청하고 대화해요. iPhone 전용이에요.
+- The app offers Sign in with Apple, Google, GitHub, and phone-number verification.
+- Every account also completes one Korean phone-number verification (one person, one account; abuse prevention). After a social sign-in, enter the demo number and code on the phone verification screen.
+- Demo phone number: <App Store Connect 심사 정보에 기재>
+- Demo verification code: <App Store Connect 심사 정보에 기재>
+- The production server has `BOT_REVIEW_PHONE` and `BOT_REVIEW_CODE` set for this demo account. The SMS is not sent; enter the fixed code.
+- The demo account already has access. New accounts may see the invitation wait list; that is expected.
 
-## 로그인
+## Tabs
 
-- 전화번호 한 개로 로그인해요. 인증번호를 SMS로 받아요.
-- Apple, Google 같은 소셜 로그인은 없어요. 그래서 Sign in with Apple 대상이 아니에요.
+- Chat (채팅): ask the AI Bot to analyze job postings and draft or edit documents. The first request shows the third-party AI data-transfer consent sheet.
+- Code (Code): PRO/ULTRA feature. AI edits the user's GitHub repository in an isolated server container and opens a pull request after approval. No code is downloaded or executed on the device.
+- Vault (보관함): saved links, documents, and bookmarks.
+- My (마이): account, plan, usage, profile, notifications, and legal documents.
+- Report an AI answer: long-press a Bot message and choose "신고".
 
-## 초대제 입장 (심사관 안내)
+## Purchases
 
-- 계정을 만든 사람이라도 앱에 들어가려면 입장 권한이 있어야 해요.
-- 처음 200명은 전화번호 인증 후 바로 들어가요.
-- 그 뒤에는 대기 명단에 들어가요. 입장 대기 화면이 보이면 정상 동작이에요.
-- 초대 링크로 들어온 사람은 대기 없이 들어가요.
-- 심사용 계정은 사전에 입장 권한이 주어져 있어요. 대기 화면이 나오지 않아요.
+- My > Plan: PRO and ULTRA monthly subscriptions and a consumable credit pack. My > Usage also sells the credit pack.
+- Restore purchases: My > Plan > "구매 항목 복원" at the bottom of the screen.
+- Subscriptions bought in the Push app are honored here (multiplatform service).
 
-## Push 앱과 다른 점 (4.3 유사 앱 질문)
+## Account deletion
 
-Push Bot은 같은 계정 서버를 쓰지만 Push 앱의 복제본이 아니에요. 별도 앱 ID(`app.push.bot`)로 따로 출시해요.
+- My > Account (마이 > 계정) > "회원 탈퇴" > request a verification code > enter the code > "탈퇴하기" > confirm.
+- Deletion takes effect after 30 days; signing in again before then restores the account.
 
-- Push 앱은 채용 공고 탐색, 소셜, 오퍼, 캘린더를 모두 담은 앱이에요. Push Bot에는 그 화면이 없어요.
-- Push Bot은 Bot 대화 하나에 집중해요. 하단 탭은 Bot, 자료함, 지원함, 나 네 개예요.
-- 로그인은 전화번호 인증 하나예요. Push 앱의 이메일·소셜 로그인은 없어요.
-- 계정과 플랜은 같은 서버라서 Push 앱에서 산 구독이 이 앱에도 적용돼요(3.1.3(b)). 앱 안 화면과 구매 흐름은 이 앱 것이에요.
-- 알림은 Bot이 일을 끝냈을 때만 와요. Push 앱의 소셜·오퍼 알림은 없어요.
+## External site actions
 
-## 심사용 로그인 방법
+- Automated actions on third-party sites (login, form filling, submission) are turned off in this release. Public job-posting pages can still be read without logging in.
 
-심사용 전화번호와 인증번호는 이 저장소에 적지 않아요. App Store Connect "App 심사 정보"의 메모 칸에만 적어요(번호가 알려지면 인증 시도 제한으로 로그인이 막힐 수 있어서예요).
+## Privacy and permissions
 
-1. 앱을 열고 전화번호 입력란에 App Store Connect 메모의 심사용 전화번호를 입력해요.
-2. "인증번호 받기"를 눌러요.
-3. 인증번호 입력란에 메모의 고정 인증번호를 입력해요. SMS는 오지 않아요.
-4. 약관 동의 화면이 나오면 동의해요. 이후 탭 4개(Bot, 자료함, 지원함, 나)가 나와요.
+- No tracking, no ATT prompt, no advertising SDK.
+- Notifications are optional and used when a Bot finishes. File and photo attachments use the system pickers. The app does not request camera, microphone, location, or contacts access.
+- Encryption: HTTPS and OS-provided encryption only (`ITSAppUsesNonExemptEncryption=false`).
 
-상태: 심사용 번호 처리(허용 목록 번호 한 개와 고정 인증번호, production에서만 켜짐)는 push-dot/push-be#490 에 구현돼 있고 머지 대기 중이에요. 이 PR이 머지되고 production에 배포되기 전에는 이 방법으로 로그인할 수 없어요.
+## Contact
 
-## 계정 삭제 경로
-
-1. 하단 탭 "나"를 눌러요.
-2. "설정"을 눌러요.
-3. "회원 탈퇴"를 눌러요.
-4. 본인 확인을 위해 인증번호를 다시 받아 입력해요. 로그인한 지 10분 안에만 탈퇴할 수 있어요. 지나면 인증번호를 다시 받으라고 안내해요.
-5. "탈퇴하기"를 누르고 확인 창에서 한 번 더 확인해요.
-
-탈퇴하면 Push 앱 계정도 함께 삭제돼요. 화면에 이 내용을 적어 둬요. 삭제는 30일 뒤에 확정되고, 그 전에 로그인하면 복구돼요.
-
-## 구독 해지 안내
-
-- 플랜 구독은 App Store 구독이에요. 앱 안의 탈퇴로는 구독이 해지되지 않아요.
-- 탈퇴 화면에 "구독은 삭제로 해지되지 않아요. iPhone 설정 앱의 구독에서 직접 해지해 주세요."라고 안내해요. "구독 관리 열기" 버튼도 있어요.
-- 구독 해지 경로: iPhone 설정 > 본인 이름 > 구독.
-
-## 결제
-
-- 플랜과 충전은 앱 안의 구매로만 해요. 외부 결제 링크는 없어요.
-- 나 > 플랜에서 PRO, ULTRA 구독과 크레딧 구매를, 나 > 사용량에서 크레딧 구매를 해요. 구매 복원은 나 > 설정 > 기타에 있어요.
-- 다른 앱(Push 앱)에서 산 App Store 구독으로 플랜을 쓰고 있으면 구매 버튼 대신 "Push 앱에서 구독 중이에요"와 "구독 관리 열기"를 보여 줘요. 플랜은 계정 단위라서 다른 앱에서 산 플랜도 이 앱에 적용돼요(3.1.3(b) 멀티플랫폼 서비스).
-- 서버가 결제를 닫아 둔 동안(`paymentsEnabled: false`)에는 구매 버튼을 눌러도 결제 시트가 뜨지 않고 "지금은 결제할 수 없어요."를 보여 줘요.
-
-## 권한
-
-- 알림: 첫 Bot 메시지를 보낼 때, 또는 나 > 설정에서 알림을 켤 때 시스템 권한 창을 띄워요. 권한 창 문구는 iOS가 정해요. 앱이 `strings/ko.json` 에 둔 목적 문구는 "앱을 닫아도 끝나면 알려 드려요"예요. 거절해도 앱은 그대로 써요. 알림을 허용하면 기기의 푸시 토큰(Expo 푸시 서비스 `exp.host`에서 교환)을 서버에 등록하고, 로그아웃하면 지워요.
-- 파일 첨부: iOS 시스템 파일 선택창으로 사용자가 고른 파일만 읽어요. 사진 보관함, 카메라, 마이크, 위치, 연락처 권한은 요청하지 않아요.
-- 클립보드: 사용자가 Bot 채팅의 빠른 시작 카드를 눌러 시트를 열 때 클립보드 내용을 읽어 입력칸에 채워요(`chatReadClipboard`). 앱을 열 때 자동으로 읽지 않아요.
-- 추적: 없어요. ATT 권한 창과 광고 식별자 사용이 없어요.
-- 수출 규정(암호화): HTTPS와 iOS 기본 암호화만 써요. 면제 대상으로 답하고 빌드에 `EXACT_NON_EXEMPT_ENCRYPTION=false` 를 넣어 `ITSAppUsesNonExemptEncryption=false` 로 만들어요.
-
-## 테스트 체크
-
-- 심사용 계정으로 로그인 → Bot 목록 → 채팅 메시지 전송 → 답 받기.
-- 나 > 설정 > 회원 탈퇴 경로를 끝까지 확인.
-
-## 연락처
-
-- 심사 문의 연락처: support@push.devcyjoon.tech (연락처 전화번호는 App Store Connect 칸에만 적어요)
-- 지원 URL: 아직 없어요. 운영 웹 `https://push.devcyjoon.tech/support` 가 404예요. fo-web에 지원 페이지(문의 메일 `support@push.devcyjoon.tech` 안내)가 올라가면 이 주소를 써요.
-- 개인정보 처리방침 URL: https://push.devcyjoon.tech/privacy
-- 이용약관 URL: https://push.devcyjoon.tech/terms
-
-처리방침과 이용약관은 운영 웹에 이미 있어요(2026-12-06 확인). 두 페이지가 Push Bot 앱(전화번호 로그인, 푸시 토큰)을 다루는지는 owner가 제출 전에 확인해요.
+- Email: support@push.devcyjoon.tech
+- Privacy policy: https://push.devcyjoon.tech/privacy
+- Terms: https://push.devcyjoon.tech/terms
+- Paid terms: https://push.devcyjoon.tech/paid-terms
