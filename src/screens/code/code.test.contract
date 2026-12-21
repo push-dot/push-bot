@@ -5,6 +5,7 @@ answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "�
 answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source getDetails with []
 answer source codeSessions with {"loaded": true, "error": "", "items": []}
+answer source codeConsents with {"off": false}
 answer source githubIntegration with {"loaded": true, "enabled": true, "connected": false, "accountLogin": "", "userAuthorized": false, "userLogin": "", "error": ""}
 answer source mePlans with {"header": "플랜마다\n쓸 수 있는 양이 달라요", "plan": "FREE", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 4배 사용량", "역량 보완 프로젝트 무제한"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월", "priceUnavailable": false, "badge": "", "current": false, "buyable": true, "itemId": "push.bot.pro.monthly", "features": ["FREE의 15배 사용량"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 
@@ -290,6 +291,49 @@ test "a Code session with no messages shows an empty state"
   clock data
   expect tree has "code-session-empty"
   expect text "code-session-empty-title" == "아직 메시지가 없어요"
+
+test "a new Code session waits for the AI transfer notice and creates once after agreeing"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeConsents with {"off": true}
+  answer source agreeConsents with {"ok": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  expect tree has "consent-sheet"
+  expect tree has "consent-code"
+  expect tree has "consent-gmail"
+  expect text "consent-code-data" == "보내는 항목: 요청, 고른 저장소의 코드, 첨부한 파일과 이미지"
+  expect text "consent-gmail-data" == "보내는 항목: 메일 메타데이터(보낸 사람, 제목, 본문 일부, 받은 시각)"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 0
+  tap "consent-agree"
+  clock data
+  clock settle
+  expect tree missing "consent-sheet"
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST times == 1
+
+test "a Code create refused for consent opens the AI transfer sheet"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeConsents with {"off": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent"}}
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock +600
+  clock settle
+  expect tree has "consent-sheet"
+  expect tree has "consent-ai-transfer"
 
 test "a new session streams tokens into the live reply"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}

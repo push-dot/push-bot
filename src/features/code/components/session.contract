@@ -1,5 +1,7 @@
 use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 use Block, BotBlockView from "../../chat/index.contract"
+use ConsentView from "../../bots/index.contract"
+use Done from "../../auth/index.contract"
 use CodeComposer, Staged from "./composer.contract"
 use currentModel, modelId from "./model_picker.contract"
 use MentionAt, MentionView from "../../chat/index.contract"
@@ -32,6 +34,9 @@ shape CodeUpload
   size: number
   errorTitle: string
   errorBody: string
+
+shape CodeConsent
+  off: bool
 
 shape CodeSessionView
   loaded: bool
@@ -82,6 +87,7 @@ component CodeSession
     sessionId: string
     askPush: action
     swap: action
+    open: action
     openPlan: action
     openModel: action
     openAttach: action
@@ -105,7 +111,18 @@ component CodeSession
   state waitStart = 0
   state firedFor = -1
   state away = false
+  state consentOpen = false
+  state consentFailed = false
+  state consentDismissed = false
+  state consentGranted = false
   resource thread = codeThread(sessionId, step) as shape CodeSessionView else empty()
+  resource aiConsent = codeConsents() when sessionId == "new" as shape CodeConsent else empty()
+  derive consentNeeded = sessionId == "new" and not consentGranted and current(aiConsent) and aiConsent.off
+  mutation granted as shape Done then afterGrant
+  task askConsent when consentNeeded and not consentDismissed and not consentOpen
+    after(1, openConsent)
+  action openConsent
+    consentOpen = true
   mutation sent as shape CodeSessionView then afterSend
   mutation stopped as shape CodeSessionView then afterStop
   mutation uploaded as shape CodeUpload then afterUpload
@@ -219,13 +236,40 @@ component CodeSession
     scrollIntoView("code-transcript-end", block="end", behavior="instant")
   action send
     if canSend
-      away = false
-      let doneFiles = attached.filter(a => a.status == "done")
-      let doneIds = doneFiles.map(a => a.id)
-      sentDraft = draft
-      sentFiles = doneFiles
-      sentIds = doneIds
-      send sent = codeSend(sessionId, draft.trim(), modelId(model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+      if consentNeeded
+        consentOpen = true
+      else
+        sendNow()
+  action sendNow
+    away = false
+    let doneFiles = attached.filter(a => a.status == "done")
+    let doneIds = doneFiles.map(a => a.id)
+    sentDraft = draft
+    sentFiles = doneFiles
+    sentIds = doneIds
+    send sent = codeSend(sessionId, draft.trim(), modelId(model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
+  action agreeConsent(reference: bool)
+    consentFailed = false
+    send granted = agreeConsents(reference)
+  action afterGrant
+    match granted
+      case some(v)
+        if v.ok
+          consentOpen = false
+          consentDismissed = true
+          consentGranted = true
+          refresh aiConsent
+          if draft.trim() != ""
+            sendNow()
+        else
+          consentFailed = true
+      case none
+        consentFailed = false
+  action declineConsent
+    consentOpen = false
+    consentDismissed = true
+  action readConsent
+    open(path("terms", "privacyConsent"))
   action afterSend
     match sent
       case some(v)
@@ -261,7 +305,7 @@ component CodeSession
     if not pending(actionDiscarded)
       send actionDiscarded = codeActionDiscard(sessionId, actionId)
   view
-    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
+    column flex=1 min-height=0 display="flex" flex-direction="column" position="relative" background-color="push.bg" color="push.t1" testId=`code-session-${sessionId}`
       if sessionId != "new" and not view.loaded
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-session-loading"
           progress aria-label="세션을 불러오는 중이에요"
@@ -325,3 +369,6 @@ component CodeSession
           text "버리기"
         button commandfor=`publish-discard-${sessionId}` command="close" testId="publish-discard-cancel"
           text "닫기"
+      if consentOpen
+        column position="absolute" inset=0 z-index=20 display="flex" flex-direction="column" background-color="push.sheet"
+          ConsentView(failed=consentFailed, busy=pending(granted), agree=agreeConsent, decline=declineConsent, readMore=readConsent)

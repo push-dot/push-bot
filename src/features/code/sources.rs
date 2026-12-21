@@ -2,6 +2,7 @@ mod session;
 mod upload;
 
 use exact_runner::{DataError, Store, Value};
+use serde_json::Value as Json;
 
 use crate::app::flow::Reply;
 use crate::app::runtime::Start;
@@ -10,7 +11,7 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::chat::{inline_lines, line_shape};
 use crate::features::code::api::{
-    files as read_files, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
+    files as read_files, get_consents, get_files, get_plugins, get_publish, get_sessions, plugin as read_plugin, plugins as read_plugins, post_plugin_action,
     publish as read_publish, ActionWire, AttachmentWire, PublishWire,
 };
 use crate::features::code::constants::{
@@ -22,13 +23,14 @@ pub use session::Desk;
 use session::{list_view, ActionDecision, PublishAction, Send, Stop, Thread};
 pub use upload::Upload;
 
-pub const SOURCES: [&str; 16] = [
+pub const SOURCES: [&str; 17] = [
     "codePlugins",
     "codePluginInstall",
     "codePluginEnable",
     "codePluginDisable",
     "codePluginUninstall",
     "codeSessions",
+    "codeConsents",
     "codeThread",
     "codeSend",
     "codeStop",
@@ -313,6 +315,14 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codePluginDisable" => flow(action(&id, "disable")),
         "codePluginUninstall" => flow(action(&id, "uninstall")),
         "codeSessions" => flow(sessions()),
+        "codeConsents" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
+            let consents = got.remove(0)?.unwrap_or_default();
+            let off = match consents.get("aiTransfer") {
+                Some(transfer) => transfer.get("at").and_then(Json::as_str).is_none_or(|at| at.is_empty()),
+                None => consents.get("referenceData") == Some(&Json::Bool(false)),
+            };
+            Ok(shapes::CodeConsent { off }.to_value())
+        })),
         "codeThread" => owned(Thread::new(&id)),
         "codeSend" => {
             let ids = text_list(args, 3);
