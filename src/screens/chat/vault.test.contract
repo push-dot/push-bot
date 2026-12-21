@@ -73,9 +73,10 @@ test "a request for a 주민등록번호 renders the refusal and no input"
   expect tree missing "vault-open-r3"
   expect sent chatVaultCancel times == 1
 
-test "a 고유식별정보 request asks for consent first and only then shows the field"
+test "a 고유식별정보 request is refused and never shows the consent card"
   at "/bots/b1"
   clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets/cancel" method POST with 200 {"data": {}}
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "request_secure_input", "requestId": "r4", "kind": "secret", "label": "여권번호", "site": null, "mode": "persistent", "identity": true, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
@@ -83,18 +84,12 @@ test "a 고유식별정보 request asks for consent first and only then shows th
   tap "composer-send"
   clock data
   clock settle
-  tap "vault-open-r4"
-  clock settle
-  expect text "secure-consent-title" == "여권번호를 저장해도 될까요?"
-  expect text "secure-consent-body" == "고유식별정보라서 따로 동의를 받아요. 암호화해서 저장하고, 마이 › 로그인 정보에서 언제든 지울 수 있어요."
-  expect tree missing "secure-value"
-  expect text "secure-save" == "동의하고 입력하기"
-  expect text "secure-decline" == "동의하지 않아요"
-  tap "secure-save"
-  clock settle
-  expect tree has "secure-value"
+  expect text "vault-refused-title-r4" == "이 정보는 받지 않아요"
+  expect text "vault-refused-body-r4" == "여권, 운전면허, 외국인등록번호는 받지 않아요. 여기에 입력하지 마세요."
+  expect tree missing "vault-open-r4"
   expect tree missing "secure-consent-title"
-  expect text "secure-save" == "저장하기"
+  clock +1
+  expect sent chatVaultCancel times == 1
 
 test "the server refusing a value keeps the sheet open and clears the field"
   at "/bots/b1"
@@ -133,7 +128,7 @@ test "a field-name vault title is a bold title and a use-confirm question stays 
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
-    event {"type": "request_secure_input", "requestId": "r8", "kind": "secret", "label": "여권번호", "site": null, "mode": "persistent", "identity": false, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
+    event {"type": "request_secure_input", "requestId": "r8", "kind": "secret", "label": "메모", "site": null, "mode": "persistent", "identity": false, "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 1, "at": "2026-12-16T00:00:01Z", "turn": "j1"}
     event {"type": "request_secret_use", "requestId": "u5", "secretRef": "sec-1", "site": {"domain": "saramin.co.kr", "name": "사람인"}, "label": "사람인 로그인", "status": "pending", "expiresAt": "2026-12-16T00:10:00Z", "seq": 2, "at": "2026-12-16T00:00:02Z", "turn": "j1"}
     event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-16T00:00:03Z", "turn": "j1"}
   type "composer" "지원서를 내 줘"
@@ -142,7 +137,7 @@ test "a field-name vault title is a bold title and a use-confirm question stays 
   clock settle
   expect tree has "vault-title-field-r8"
   expect tree has "vault-title-question-u5"
-  expect text "vault-title-r8" == "여⁠권⁠번⁠호"
+  expect text "vault-title-r8" == "메⁠모"
   expect text "vault-title-u5" == "사⁠람⁠인⁠에⁠서 저⁠장⁠한 정⁠보⁠를 써⁠도 될⁠까⁠요⁠?"
 
 test "a secret use card asks for the device check before it approves" on ios
