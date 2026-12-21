@@ -71,6 +71,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "meSetReference",
     "meSetConversationMemory",
     "meSetMarketing",
+    "meSetProductUpdates",
     "meSetNotify",
     "meLogout",
     "meSendCode",

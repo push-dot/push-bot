@@ -16,6 +16,11 @@ pub fn marketing_result(on: bool, iso: Option<&str>, now: &Local) -> String {
     format!("{}년 {}월 {}일, Push 혜택·이벤트 알림을 {answer} 했어요", d.year, d.month, d.day)
 }
 
+pub fn marketing_opt_in_notice(iso: Option<&str>, now: &Local) -> String {
+    let d = iso.filter(|i| !i.is_empty()).and_then(|i| now.zone.parse(i)).unwrap_or(*now);
+    format!("{}년 {}월 {}일, 광고성 정보 수신에 동의했어요", d.year, d.month, d.day)
+}
+
 pub fn phone_text(raw: &str) -> String {
     let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
     let local = digits.strip_prefix("82").map(|rest| format!("0{rest}")).unwrap_or(digits);
@@ -99,6 +104,16 @@ mod tests {
     fn utc_iso(ms: f64) -> String {
         let d = Zone::new(0).at(ms);
         format!("{}-{:02}-{:02}T{:02}:{:02}:00.000", d.year, d.month, d.day, d.hour, d.minute)
+    }
+
+    #[test]
+    fn marketing_opt_in_notice_names_the_day() {
+        let now = KST.parse("2026-12-04T10:00").unwrap();
+        let at = KST.parse("2026-11-09T12:00").unwrap().ms;
+        let iso = format!("{}Z", utc_iso(at));
+        assert_eq!(marketing_opt_in_notice(Some(&iso), &now), "2026년 11월 9일, 광고성 정보 수신에 동의했어요");
+        let jan = KST.date(2026, 1, 2);
+        assert_eq!(marketing_opt_in_notice(None, &jan), "2026년 1월 2일, 광고성 정보 수신에 동의했어요");
     }
 
     #[test]

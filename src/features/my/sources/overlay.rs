@@ -22,7 +22,7 @@ fn applied(mut shown: shapes::MySettings, write: &Write<'_>) -> shapes::MySettin
     match write.source {
         "meSetReference" => shown.reference = flag(write.args, 0),
         "meSetConversationMemory" => shown.conversation_memory = flag(write.args, 0),
-        "meSetMarketing" => shown.marketing = flag(write.args, 0),
+        "meSetMarketing" | "meSetProductUpdates" => shown.marketing = flag(write.args, 0),
         "meSetTalk" => {
             let (key, value) = (text(write.args, 0), text(write.args, 1));
             if let (true, Some(locale)) = (key == "locale", LANGS.iter().find(|l| l.0 == value)) {
@@ -112,6 +112,27 @@ mod tests {
         assert!(!notify_ai_done(&[write("meSetNotify", &off, Some(&ok))]));
         assert!(notify_ai_done(&[write("meSetNotify", &off, Some(&no))]));
         assert!(notify_ai_done(&[]));
+    }
+
+    #[test]
+    fn a_product_update_write_shows_at_once_and_a_refusal_restores_the_server_value() {
+        let answer = shapes::MySettings {
+            loaded: true,
+            marketing: true,
+            ..Default::default()
+        }
+        .to_value();
+        let shown = |writes: &[Write<'_>]| {
+            shapes::MySettings::from_value(&overlay("meSettings", &answer, writes).unwrap().value)
+                .unwrap()
+                .marketing
+        };
+        let off = [Value::Bool(false)];
+        let ok = Value::Record(vec![Value::Bool(true)].into());
+        let no = Value::Record(vec![Value::Bool(false)].into());
+        assert!(!shown(&[write("meSetProductUpdates", &off, Some(&ok))]));
+        assert!(shown(&[write("meSetProductUpdates", &off, Some(&no))]));
+        assert!(shown(&[]));
     }
 
     #[test]

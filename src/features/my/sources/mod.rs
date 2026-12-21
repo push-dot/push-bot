@@ -33,8 +33,8 @@ use crate::features::my::{
     REPLY_LATER, TONES,
 };
 use crate::features::my::{
-    business_lines, failed_text, marketing_result, paid_lines, phone_text, support_mail, tone_row_label, FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING,
-    FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
+    business_lines, failed_text, marketing_opt_in_notice, marketing_result, paid_lines, phone_text, support_mail, tone_row_label,
+    FAILED_CONVERSATION_MEMORY_REMOVE, FAILED_MARKETING, FAILED_MEMORY_REMOVE, FAILED_MEMORY_UPDATE, FAILED_REFERENCE, LANGS, READ_FILES_KEY, THEMES,
 };
 use crate::features::terms::operator;
 use crate::shapes::{self, ContractValue};
@@ -44,7 +44,7 @@ use crate::shared::api::session::session_of;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 29] = [
+pub const SOURCES: [&str; 30] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -62,6 +62,7 @@ pub const SOURCES: [&str; 29] = [
     "meSetReference",
     "meSetConversationMemory",
     "meSetMarketing",
+    "meSetProductUpdates",
     "meSetNotify",
     "meLogout",
     "meSendCode",
@@ -92,6 +93,19 @@ fn text(args: &[Value], at: usize) -> String {
 
 fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
+}
+
+fn consent_marketing(consent: Option<&Json>) -> bool {
+    consent
+        .and_then(|c| c.get("marketing").and_then(Json::as_bool))
+        .or_else(|| consent.and_then(|c| c.get("terms")).and_then(|t| t.get("marketing")).and_then(Json::as_bool))
+        .unwrap_or_default()
+}
+
+fn consent_marketing_at(consent: Option<&Json>) -> Option<&str> {
+    consent
+        .and_then(|c| c.get("marketingAt").and_then(Json::as_str))
+        .or_else(|| consent.and_then(|c| c.get("terms")).and_then(|t| t.get("marketingAt")).and_then(Json::as_str))
 }
 
 fn memory_source(m: &Json) -> String {
@@ -559,7 +573,7 @@ fn settings_value(got: Vec<Fetched>) -> Result<Value, ApiFailure> {
                 on: on(&s, key),
             })
             .collect(),
-        marketing: consent.as_ref().and_then(|c| c.get("terms")).is_some_and(|t| on(t, "marketing")),
+        marketing: consent_marketing(consent.as_ref()),
         reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
         conversation_memory: consent.as_ref().and_then(|c| c.get("conversationMemory")).is_some_and(|m| on(m, "enabled")),
         read_files: on(&s, READ_FILES_KEY),
@@ -896,6 +910,29 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
                             message: marketing_result(marketing, terms.get("marketingAt").and_then(Json::as_str), &zone.at(now)),
                         }
                     }
+                    Err(_) => shapes::MarketingReply {
+                        ok: false,
+                        error: FAILED_MARKETING.into(),
+                        message: String::new(),
+                    },
+                }
+                .to_value())
+            }))
+        }
+        "meSetProductUpdates" => {
+            let on = flag(args, 0);
+            flow(Steps::new(vec![put_consents(json!({ "marketing": on }))], move |app, store, now, got| {
+                let zone = app.time_zone(store);
+                Ok(match &got[0] {
+                    Ok(consent) => shapes::MarketingReply {
+                        ok: true,
+                        error: String::new(),
+                        message: if on {
+                            marketing_opt_in_notice(consent_marketing_at(consent.as_ref()), &zone.at(now))
+                        } else {
+                            String::new()
+                        },
+                    },
                     Err(_) => shapes::MarketingReply {
                         ok: false,
                         error: FAILED_MARKETING.into(),
