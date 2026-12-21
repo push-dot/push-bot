@@ -107,7 +107,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 테마 | `/my/theme` | 완료 | 시스템·라이트·다크 선택 |
 | 초대 링크 | `/my/invite/link` | 완료 | 마이 헤더 초대 버튼, 전용 링크 복사·공유 |
 | 탈퇴 | `/my/delete` | 완료 | 계정 화면에서 들어가요. 실제 기기 확인 대기 |
-| 약관 | `/my/terms/:section` | 완료 | 개인정보 처리방침, 유료 서비스 이용약관, 서비스 이용약관. 각 화면 아래에 사업자 정보. 이용약관 제11조에 개인 크레딧 가격(1회 1,500크레딧 US$9.99)을 적어요 |
+| 약관 | `/my/terms/:section` | 완료 | 개인정보 처리방침, 유료 서비스 이용약관, 서비스 이용약관, 혜택·이벤트 알림 수신 동의. 처리방침·이용약관·유료 약관은 버전 1.3, 시행일 2027년 1월 20일로 push-fe `packages/shared/src/legal/md/app`에서 `bun run xtask sync legal --write`로 가져와요. 유료 약관은 메뉴에서 웹 `https://push.devcyjoon.tech/paid-terms`를 열고, 직접 경로 `/my/terms/paidService`는 1.3 전문을 보여 줘요. 각 화면 아래에 사업자 정보 |
 | 오픈소스 라이선스 | `/my/terms/openSourceLicenses` | 완료 | 마이 › 오픈소스 라이선스에서 열어요. iOS 바이너리에 링크되는 Rust 크레이트(cargo about, `aarch64-apple-ios`)와 `package.json` 런타임 의존성, Exact 프레임워크와 Noto Sans KR 글꼴의 저작권·라이선스 전문을 담아요. MPL-2.0 cssparser·dtoa-short 소스 위치와 jpeg-encoder의 IJG 고지를 포함해요. `scripts/generate-licenses.sh`로 `src/features/terms/licenses.json`을 다시 만들어요 |
 
 ### 딥링크

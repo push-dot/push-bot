@@ -20,12 +20,7 @@ component MyLegalScreen
           progress aria-label="약관을 불러오는 중이에요"
       else
         column display="flex" flex-direction="column" testId="my-legal"
-          if isPaid(section)
-            column gap=12 padding="16px 24px 0 24px" display="flex" flex-direction="column" testId="paid-terms"
-              for line, i in desk.paid key=line
-                text line color="push.t1" class=b1 testId=`paid-terms-${i}`
-          else
-            TermsBody(kind=section, bottom=8)
+          TermsBody(kind=(isPaid(section) ? "paidTerms" : section), bottom=8)
           if desk.business.length > 0
             column gap=2 padding="24px 24px 0 24px" display="flex" flex-direction="column" aria-label="사업자 정보" testId="legal-business"
               text "사업자 정보" color="push.t3" font-weight=700 class=c1

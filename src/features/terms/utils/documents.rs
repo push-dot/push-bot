@@ -83,7 +83,7 @@ mod tests {
     #[test]
     fn documents_are_parsed_once() {
         assert!(std::ptr::eq(documents(), documents()));
-        assert_eq!(documents().len(), 5);
+        assert_eq!(documents().len(), 6);
         assert!(documents().iter().any(|d| d.kind == "openSourceLicenses"));
     }
 
