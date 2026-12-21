@@ -80,8 +80,10 @@ component MyAccountScreen
         MyGroup()
           MyFact(label="이름", value=profile.name, first=true, testId="account-name")
           MyFact(label="전화번호", value=contact.phone, first=false, testId="account-phone")
-          MyFact(label="생년월일", value=birthDate, first=false, testId="account-birth")
-          MyFact(label="사용 국가 설정", value=country, first=false, testId="account-country")
+          if birthDate != ""
+            MyFact(label="생년월일", value=birthDate, first=false, testId="account-birth")
+          if country != ""
+            MyFact(label="사용 국가 설정", value=country, first=false, testId="account-country")
           column display="flex" flex-direction="column"
             column height=1 background-color="push.line"
             row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
