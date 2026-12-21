@@ -192,6 +192,10 @@ PUSH_BOT_MOCK=1 bun exact.mjs ios --run
 
 목 데이터는 `src/shared/infra/mock.rs`에 있어요. 데이터 모듈이 앱 안에서 실행돼서 실행 시점 환경 변수를 읽지 못해요. 그래서 `PUSH_BOT_MOCK`은 빌드할 때 붙여야 하고 `SIMCTL_CHILD_PUSH_BOT_MOCK`로는 켜지지 않아요. `EXACT_UPDATE_TRUST=production` 빌드에 `PUSH_BOT_MOCK=1`이 붙으면 `build.rs`가 빌드를 멈춰요.
 
+## TestFlight 내부 배포
+
+`.github/workflows/testflight.yml`은 `workflow_dispatch`로 사람이 직접 실행할 때만 돌아요. EAS 클라우드가 production 빌드를 만들고 `internal` submit 프로필로 TestFlight에 올려요. 외부 베타와 App Store 심사 제출은 하지 않아요. 처음 실행하기 전에 오너가 저장소 시크릿 `EXPO_TOKEN`을 넣어야 해요. 오너가 Push Manager로 허락한 뒤에만 실행하고, 봇이나 자동화는 이 워크플로를 실행하면 안 돼요.
+
 ## 갱신 방법
 
 1. develop의 마지막 커밋 SHA와 날짜를 위 기준 줄에 적어요.
