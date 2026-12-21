@@ -51,6 +51,14 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
 }
 
 #[test]
+fn face_id_purpose_names_the_saved_login_it_unlocks() {
+    let ko: serde_json::Value = serde_json::from_str(include_str!("../../strings/ko.json")).unwrap();
+    let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
+    assert_eq!(ko["purpose.vault"], "Bot이 저장한 로그인 정보를 쓰기 전에 Face ID로 본인인지 확인해요.");
+    assert_eq!(en["purpose.vault"], "Face ID confirms it is you before Bot uses a login you saved.");
+}
+
+#[test]
 fn every_api_request_carries_the_client_version() {
     let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
     app.set_client_version("1.10.0");

@@ -45,7 +45,7 @@ App Store Connect "앱 개인정보 보호" 칸에 옮겨 적을 초안이에요
 - 저장소 루트의 `PrivacyInfo.xcprivacy` 가 위 표와 같은 항목을 선언해요: 전화번호, 이메일 주소, 이름, 사용자 ID, 기기 ID, 기타 사용자 콘텐츠, 사진·비디오, 이메일·문자 메시지, 기타 데이터, 고객 지원, 검색 기록, 구매 기록, 제품 상호작용, 충돌 데이터, 기타 진단 데이터. 이 중 충돌 데이터와 기타 진단 데이터만 사용자와 연결하지 않고, 나머지는 모두 연결·추적 아님·앱 기능이에요.
 - 필수 사유 API는 Exact가 빌드 때 바이너리에서 찾아 채워요. 루트 파일에도 파일 시간(C617.1, 3B52.1), 부팅 시간(35F9.1), UserDefaults(CA92.1)를 같은 이유로 적어 뒀어요. Exact의 병합 함수가 중복을 합쳐요.
 - 이 파일은 Exact의 병합 함수(`mergePrivacyManifests`)로 읽어서 통과하는 것까지 확인했어요. 실제 아카이브 안의 결과는 iOS 빌드가 필요해서 아직 못 봤어요.
-- `Info.plist` 의 `ITSAppUsesNonExemptEncryption` 은 Exact가 기본으로 쓰지 않아요. 출시 빌드 환경에 `EXACT_NON_EXEMPT_ENCRYPTION=false` 를 넣어야 써요(HTTPS와 OS 암호화만 쓰는 앱의 답). 알림 권한 창 문구는 iOS 고정 문구예요(Exact `docs/reference.md`: "iOS shows its own fixed prompt text"). 사진·카메라 등 `NS*UsageDescription` 은 grant가 없어서 만들어지지 않아요. 알림 문구는 아카이브 Info.plist에서 확인할 대상이 아니에요.
+- `Info.plist` 의 `ITSAppUsesNonExemptEncryption` 은 Exact가 기본으로 쓰지 않아요. 출시 빌드 환경에 `EXACT_NON_EXEMPT_ENCRYPTION=false` 를 넣어야 써요(HTTPS와 OS 암호화만 쓰는 앱의 답). 알림 권한 창 문구는 iOS 고정 문구예요(Exact `docs/reference.md`: "iOS shows its own fixed prompt text"). Face ID만 `device.local-auth purpose.vault` grant로 `NSFaceIDUsageDescription` 이 만들어져요(`strings` 의 `purpose.vault`: 저장한 로그인 정보를 쓰기 전 본인 확인). 사진·카메라 등 다른 `NS*UsageDescription` 은 grant가 없어서 만들어지지 않아요. 알림 문구는 아카이브 Info.plist에서 확인할 대상이 아니에요.
 
 ## 계정 삭제
 
