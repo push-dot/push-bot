@@ -589,7 +589,7 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
         tone_label: tone_row_label(tone.1),
         tone_options: options(&TONES),
         support_url: {
-            let os = crate::shared::utils::platform::os_label();
+            let os = crate::shared::infra::platform::os_label();
             let context = SupportContext {
                 version: &app.version,
                 build: &app.build,
@@ -600,7 +600,7 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
             support_mail(operator(), &context)
         },
         support_body: {
-            let os = crate::shared::utils::platform::os_label();
+            let os = crate::shared::infra::platform::os_label();
             let context = SupportContext {
                 version: &app.version,
                 build: &app.build,
