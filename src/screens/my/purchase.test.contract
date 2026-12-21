@@ -288,27 +288,46 @@ test "the plan page's 개인정보 처리방침 opens the privacy policy"
   clock data
   expect text "title-my-legal" == "개인정보 처리방침"
 
-test "without StoreKit prices every price says so and no buy button works, restore still does"
+test "without StoreKit prices the fallback prices show and the buy buttons stay on, restore still does"
   answer source getDetails with []
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/plan"
   clock data
-  expect text "plan-price-ULTRA" == "가격 정보 없음"
-  expect text "plan-price-PRO" == "가격 정보 없음"
-  expect text "plan-credits-price" == "가격 정보 없음"
-  expect tree has "plan-price-retry"
-  expect disabled "plan-ULTRA"
-  expect disabled "plan-PRO"
-  expect disabled "plan-upgrade"
-  expect disabled "plan-credits"
+  expect text "plan-price-ULTRA" == "₩149,000 / 1개월"
+  expect text "plan-price-PRO" == "₩44,000 / 1개월"
+  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000"
+  expect tree missing "plan-price-retry"
+  expect enabled "plan-ULTRA"
+  expect enabled "plan-PRO"
+  expect enabled "plan-upgrade"
+  expect enabled "plan-credits"
   expect enabled "plan-restore"
   expect tree has "plan-subscription-terms-0"
 
-test "without a StoreKit price the usage page's 크레딧 구매 does not work"
+test "without a StoreKit price the usage page shows the fallback price and keeps 크레딧 구매 on"
   answer source getDetails with []
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
   at "/my/usage"
   clock data
-  expect text "usage-credits-price" == "가격 정보 없음"
-  expect tree has "usage-credits-retry"
-  expect disabled "usage-credits"
+  expect text "usage-credits-price" == "크레딧 1,500 · ₩14,000"
+  expect tree missing "usage-credits-retry"
+  expect enabled "usage-credits"
+
+test "without StoreKit products a buy tap reloads and says it is preparing without buying"
+  answer source getDetails with []
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  tap "plan-upgrade"
+  clock data
+  clock +2500
+  expect text "plan-upgrade-alert-text" == "곧 결제할 수 있어요. 준비되면 알려드릴게요."
+  expect tree missing "plan-upgrade-alert-body"
+  expect text "plan-upgrade-alert-close" == "확인"
+  expect sent purchase times == 0
+  expect sent meSettle times == 0
+  expect sent meFakeBuy times == 0
+  tap "plan-upgrade-alert-close"
+  clock settle
+  expect tree missing "plan-upgrade-alert-text"

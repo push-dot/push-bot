@@ -639,9 +639,9 @@
           }
         ],
         "credits": {
-          "priceText": "가격 정보 없음",
-          "priceUnavailable": true,
-          "buyable": false,
+          "priceText": "크레딧 1,500 · ₩14,000",
+          "priceUnavailable": false,
+          "buyable": true,
           "terms": [
             "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.",
             "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요.",
@@ -657,18 +657,18 @@
         "cards": [
           {
             "key": "ULTRA",
-            "priceText": "가격 정보 없음",
-            "priceUnavailable": true,
+            "priceText": "₩149,000 / 1개월",
+            "priceUnavailable": false,
             "features": ["PRO의 모든 혜택과 4배 사용량"],
             "badge": "추천",
             "current": false,
-            "buyable": false,
+            "buyable": true,
             "itemId": "push.bot.ultra.monthly"
           },
           {
             "key": "PRO",
-            "priceText": "가격 정보 없음",
-            "priceUnavailable": true,
+            "priceText": "₩44,000 / 1개월",
+            "priceUnavailable": false,
             "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 사용량", "Push Code 사용"],
             "badge": "지금 쓰는 중",
             "current": true,
@@ -698,9 +698,9 @@
           "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요."
         ],
         "credits": {
-          "priceText": "가격 정보 없음",
-          "priceUnavailable": true,
-          "buyable": false,
+          "priceText": "크레딧 1,500 · ₩14,000",
+          "priceUnavailable": false,
+          "buyable": true,
           "terms": [
             "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.",
             "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요.",
