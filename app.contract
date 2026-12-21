@@ -392,6 +392,8 @@ component PushBot
                       TitleHeader(title="서비스 이용약관", testId="title-my-legal")
                     else if e.name == "terms" and e.params.section == "marketingConsent"
                       TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
+                    else if e.name == "terms" and e.params.section == "openSourceLicenses"
+                      TitleHeader(title="오픈소스 라이선스", testId="title-my-legal")
                     if e.name == "notfound"
                       column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="notfound-screen"
                         text "페이지를 찾을 수 없어요" role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"

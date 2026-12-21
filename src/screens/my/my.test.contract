@@ -56,6 +56,16 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect tree has "my-invite-button"
   expect tree missing "my-name"
   expect tree missing "my-settings"
+test "open source licenses are reachable from my and name the MPL and IJG crates"
+  tap "tab-my"
+  clock data
+  tap "my-licenses"
+  clock settle
+  clock data
+  expect text "title-my-legal" == "오픈소스 라이선스"
+  expect text "terms-title" == "오픈소스 라이선스"
+  expect text "terms-block-1" == "jpeg-encoder 0.7.1: This software is based in part on the work of the Independent JPEG Group."
+  expect text "terms-block-2" == "cssparser 0.38.0, dtoa-short 0.3.5 (MPL-2.0): https://github.com/servo/rust-cssparser https://github.com/servo/rust-cssparser/tree/main/dtoa-short"
 test "usage shows the percent, the bar and the per-Bot split"
   tap "tab-my"
   clock data

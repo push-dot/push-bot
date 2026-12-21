@@ -125,3 +125,4 @@ component MyHomeLive
               MyRow(label="개인정보 처리방침", value="", href=path("terms", "privacyPolicy"), first=false, bold=false, testId="my-privacy")
               MyRow(label="유료 서비스 이용약관", value="", href="https://push.devcyjoon.tech/paid-terms", first=false, bold=false, testId="my-paid")
               MyRow(label="서비스 이용약관", value="", href=path("terms", "termsOfService"), first=false, bold=false, testId="my-terms")
+              MyRow(label="오픈소스 라이선스", value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")

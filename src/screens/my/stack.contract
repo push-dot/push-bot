@@ -6,7 +6,7 @@ use MyVaultScreen from "../../features/vault/index.contract"
 fn ownsMy(route: string): bool = ["my", "applications", "profileSection", "plan", "usage", "memory", "account", "connections", "notifications", "theme", "inviteLink", "vault", "deleteAccount", "terms"].includes(route)
 fn isMySheet(route: string): bool = ["inviteLink"].includes(route)
 fn myDetent(route: string): string = isMySheet(route) ? "fit-content" : ""
-fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent"].includes(section)
+fn isLegal(section: string): bool = ["termsOfService", "privacyPolicy", "paidService", "marketingConsent", "openSourceLicenses"].includes(section)
 
 component MyScreens
   props
