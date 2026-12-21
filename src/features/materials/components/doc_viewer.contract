@@ -402,6 +402,9 @@ component DocViewer
           button role="menuitem" press=duplicate popovertarget="doc-menu" popovertargetaction="hide" testId="doc-duplicate"
             image "symbol:copy"
             text "복제하기"
+          button role="menuitem" press=open(path("docVersions", id)) popovertarget="doc-menu" popovertargetaction="hide" testId="doc-versions"
+            image "symbol:sf/clock"
+            text t("materials.versions.menu")
           button role="menuitem" press=askRemove popovertarget="doc-menu" popovertargetaction="hide" testId="doc-remove"
             image "symbol:delete"
             text "삭제하기"

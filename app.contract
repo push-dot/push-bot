@@ -128,6 +128,9 @@ routes nav
     docView "/materials/view/:kind/:id"
     docRename "/materials/rename/:kind/:id"
     docToProfile "/docs/:id/to-profile"
+    docVersions "/docs/:id/versions"
+    docVersionDiff "/docs/:id/versions/:versionId"
+    docRestore "/docs/:id/versions/:versionId/restore"
     crashReportMaterials "/crash-report/materials"
   tab my "/my"
     applications "/my/applications"
@@ -457,6 +460,10 @@ component PushBot
                       text "" display="none"
                     else if e.name == "docView"
                       DocViewHeader(title=(not docHead.found ? "서류 보기" : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : "지원용 프로필"), found=docHead.found, menu=(e.params.kind == "file" or docHead.hasPosting), shareDisabled=pending(docSaved), back=back, share=shareDoc)
+                    else if e.name == "docVersions"
+                      TitleHeader(title=t("materials.versions.title"), testId="versions-title")
+                    else if e.name == "docVersionDiff"
+                      TitleHeader(title=t("materials.versions.diffTitle"), testId="version-diff-title")
                     else if e.name == "companies"
                       CompaniesHeader()
                     else if e.name == "newBot"
@@ -540,7 +547,7 @@ component PushBot
                     else if ownsCode(e.name)
                       CodeScreens(route=e.name, scope=`${e.id}`, sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back)
                     else if ownsMaterials(e.name)
-                      MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
+                      MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                     else if ownsMy(e.name)
                       MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled)
         else if failed(access) and access.kind != "admitted"

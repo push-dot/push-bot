@@ -4,13 +4,12 @@ use serde_json::Value;
 use super::one;
 use super::shape::view as shape_view;
 use crate::app::flow::{Flow, Got, Next};
-use crate::app::steps::{Fetch, Steps};
+use crate::app::steps::Steps;
 use crate::app::App;
-use crate::features::materials::api::page as page_of;
+use crate::features::materials::api::{get_chat_materials, page as page_of};
 use crate::features::materials::{materials_view, MaterialTab};
 use crate::shapes::ContractValue;
 use crate::shared::api::errors::malformed_failure;
-use crate::shared::infra::http::Method;
 
 pub struct ChatMaterials {
     steps: Steps,
@@ -18,8 +17,7 @@ pub struct ChatMaterials {
 
 impl ChatMaterials {
     pub fn new(bot: &str) -> ChatMaterials {
-        let fetch = Fetch::new(Method::Get, "materials").query("bot", bot);
-        let steps = Steps::new(vec![fetch], |app, store, now, got| {
+        let steps = Steps::new(vec![get_chat_materials(bot)], |app, store, now, got| {
             let raw = match one(got) {
                 Ok(v) => v.unwrap_or(Value::Null),
                 Err(failure) => return Err(failure),

@@ -264,3 +264,63 @@ pub fn first_version_of(got: Got) -> Fetched {
         _ => Ok(None),
     }
 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VersionRow {
+    pub id: String,
+    pub number: f64,
+    pub note: String,
+    pub created_at: String,
+    pub latest: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VersionList {
+    pub state: String,
+    pub rows: Vec<VersionRow>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VersionDiff {
+    pub from_number: f64,
+    pub to_number: f64,
+    pub added: f64,
+    pub removed: f64,
+    pub lines: Vec<crate::features::materials::VersionDiffLine>,
+}
+
+pub fn version_list(v: &Value, zone: crate::shared::utils::time::Zone) -> VersionList {
+    let mut rows: Vec<VersionRow> = v
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|item| VersionRow {
+            id: text(item, "id"),
+            number: number(item, "number"),
+            note: text(item, "changeNote"),
+            created_at: zone
+                .parse(&text(item, "createdAt"))
+                .map(|at| format!("{} {}", crate::shared::utils::time::month_day(&at), crate::shared::utils::time::clock_text(&at)))
+                .unwrap_or_default(),
+            latest: false,
+        })
+        .collect();
+    rows.sort_by(|a, b| b.number.partial_cmp(&a.number).unwrap_or(std::cmp::Ordering::Equal));
+    if let Some(first) = rows.first_mut() {
+        first.latest = true;
+    }
+    VersionList {
+        state: if rows.is_empty() { "empty" } else { "list" }.into(),
+        rows,
+    }
+}
+
+pub fn version_diff(v: &Value) -> Option<VersionDiff> {
+    Some(VersionDiff {
+        from_number: number(v, "fromNumber"),
+        to_number: number(v, "toNumber"),
+        added: number(v, "added"),
+        removed: number(v, "removed"),
+        lines: crate::features::materials::parse_unified(v.get("unified")?.as_str()?),
+    })
+}

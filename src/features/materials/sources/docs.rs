@@ -408,7 +408,7 @@ pub fn convert(id: &str) -> Steps {
     })
 }
 
-fn current_revision(f: &ApiFailure) -> f64 {
+pub(super) fn current_revision(f: &ApiFailure) -> f64 {
     if f.code != REVISION_CONFLICT {
         return f64::NAN;
     }

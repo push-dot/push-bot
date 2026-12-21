@@ -48,6 +48,33 @@ pub fn get_materials(query: Vec<(String, String)>) -> Next {
     Next::Need(Need::Api(Method::Get, "materials".into(), Options { query, ..Options::default() }))
 }
 
+pub fn get_chat_materials(bot: &str) -> Fetch {
+    Fetch::new(Method::Get, "materials").query("bot", bot)
+}
+
+pub fn get_versions(id: &str) -> Next {
+    api(Method::Get, format!("documents/{}/versions", enc(id)), None)
+}
+
+pub fn get_version_diff(id: &str, version_id: &str, against: &str) -> Next {
+    Next::Need(Need::Api(
+        Method::Get,
+        format!("documents/{}/versions/{}/diff", enc(id), enc(version_id)),
+        Options {
+            query: vec![("against".into(), against.into())],
+            ..Options::default()
+        },
+    ))
+}
+
+pub fn post_version_restore(id: &str, version_id: &str, revision: f64) -> Next {
+    api(
+        Method::Post,
+        format!("documents/{}/versions/{}/restore", enc(id), enc(version_id)),
+        Some(json!({ "expectedRevision": json_number(revision) })),
+    )
+}
+
 pub fn get_material(kind: MaterialKind, id: &str) -> Fetch {
     request(Method::Get, material_path(kind, id), None)
 }
