@@ -10,17 +10,34 @@ shape GoogleConnection
   synced: string
   error: string
 
+shape NotionConnection
+  enabled: bool
+  connected: bool
+  pageIds: string[]
+
+shape NotionImport
+  ok: bool
+  error: string
+  sourceId: string
+  title: string
+  text: string
+
 component MyConnectionsScreen
   props
     back: action
+    scope: string
   resource google = meGoogleIntegration() as shape GoogleConnection else empty()
   resource github = githubIntegration() as shape GitHubStatus else empty()
+  resource notion = notionIntegration() as shape NotionConnection else empty()
   mutation googleLinked as shape Reply then afterGoogleLinked
   mutation githubLinked as shape GitHubReply then afterGithubLinked
+  mutation notionLinked as shape Reply then afterNotionLinked
+  mutation notionDisconnected as shape Reply then afterNotionDisconnected
   state toast = ""
   action reload
     refresh google
     refresh github
+    refresh notion
   action connectGoogle
     if not pending(googleLinked)
       send googleLinked = meGoogleReconnect()
@@ -41,6 +58,33 @@ component MyConnectionsScreen
       case some(r)
         if r.ok
           refresh github
+        else if r.error != ""
+          toast = r.error
+      case none
+        toast = toast
+  action connectNotion
+    if not pending(notionLinked)
+      send notionLinked = notionConnect()
+  action afterNotionLinked
+    match notionLinked
+      case some(r)
+        if r.ok
+          refresh notion
+        else if r.error != ""
+          toast = r.error
+      case none
+        toast = toast
+  action askNotionDisconnect
+    showModal(`notion-disconnect-${scope}`)
+  action disconnectNotion
+    if not pending(notionDisconnected)
+      send notionDisconnected = notionDisconnect()
+  action afterNotionDisconnected
+    match notionDisconnected
+      case some(r)
+        if r.ok
+          refresh notion
+          toast = "Notion 연결을 끊었어요"
         else if r.error != ""
           toast = r.error
       case none
@@ -90,3 +134,22 @@ component MyConnectionsScreen
                 text "연결 안 됨" color="push.t2" class=b2 text-align="right" testId="connection-github-status"
                 button press=connectGithub disabled=pending(githubLinked) testId="connection-github-connect" padding="8px 12px" background-color="push.fill" border-radius=16
                   text "연결하기" class=c1 font-weight=700 color="push.t1"
+            if notion.enabled
+              column height=1 background-color="push.line"
+              column display="flex" flex-direction="column"
+                row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+                  text "Notion" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+                  if notion.connected
+                    text "연결됨" color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
+                    button press=askNotionDisconnect testId="connection-notion-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16
+                      text "연결 끊기" class=c1 font-weight=700 color="push.t1"
+                  else
+                    text "연결 안 됨" color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
+                    button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-connect" padding="8px 12px" background-color="push.fill" border-radius=16
+                      text "연결하기" class=c1 font-weight=700 color="push.t1"
+      dialog id=`notion-disconnect-${scope}` role="alertdialog" aria-label="Notion 연결을 끊을까요?"
+        text "가져온 자료도 지워져요" testId="notion-disconnect-body"
+        button press=disconnectNotion destructive=true commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-confirm"
+          text "끊기"
+        button commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-cancel"
+          text "취소"

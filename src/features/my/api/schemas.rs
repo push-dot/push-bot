@@ -55,3 +55,18 @@ pub fn google_integration(v: &Json) -> GoogleIntegrationWire {
         last_synced_at: opt_text(v, "lastSyncedAt"),
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotionIntegrationWire {
+    pub enabled: bool,
+    pub connected: bool,
+    pub page_ids: Vec<String>,
+}
+
+pub fn notion_integration(v: &Json) -> NotionIntegrationWire {
+    NotionIntegrationWire {
+        enabled: flag(v, "enabled"),
+        connected: flag(v, "connected"),
+        page_ids: list(v.get("pageIds"), |id| id.as_str().map(str::to_string)),
+    }
+}

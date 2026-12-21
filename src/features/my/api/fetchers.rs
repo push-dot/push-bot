@@ -17,6 +17,22 @@ pub fn get_google_integration() -> Fetch {
     Fetch::new(Method::Get, "integrations/google")
 }
 
+pub fn get_notion_integration() -> Fetch {
+    Fetch::new(Method::Get, "integrations/notion")
+}
+
+pub fn get_notion_connect() -> Next {
+    api(Method::Get, "integrations/notion/connect", None)
+}
+
+pub fn delete_notion() -> Fetch {
+    Fetch::new(Method::Delete, "integrations/notion")
+}
+
+pub fn post_notion_import(page_id: &str) -> Fetch {
+    Fetch::new(Method::Post, "integrations/notion/import").body(json!({ "pageId": page_id }))
+}
+
 pub const GOOGLE_REDIRECT_URI: &str = "push://integrations/google/callback";
 
 pub fn post_google_connect(code_challenge: &str) -> Next {

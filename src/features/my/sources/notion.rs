@@ -1,0 +1,277 @@
+use exact_data::auth::{open_auth_session, reply as auth_reply};
+use exact_runner::{Store, Value};
+use serde_json::Value as Json;
+
+use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::app::steps::Fetched;
+use crate::app::App;
+use crate::features::my::api::{get_notion_connect, notion_integration};
+use crate::shapes::{self, ContractValue};
+
+pub const CALLBACK: &str = "push://integrations/notion/callback";
+pub const CONNECT_FAILED: &str = "Notion을 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.";
+pub const DISCONNECT_FAILED: &str = "Notion 연결을 해제하지 못했어요.";
+pub const IMPORT_FAILED: &str = "Notion 페이지를 가져오지 못했어요.";
+
+fn text(v: &Json, key: &str) -> String {
+    v.get(key).and_then(Json::as_str).unwrap_or_default().to_string()
+}
+
+fn reply(ok: bool, error: &str) -> Value {
+    shapes::ReplyShapes { ok, error: error.into() }.to_value()
+}
+
+fn done(ok: bool, error: &str) -> Next {
+    Next::Done(Reply::Answer(Ok(reply(ok, error))))
+}
+
+fn query_param(callback: &str, name: &str) -> Option<String> {
+    url::Url::parse(callback)
+        .ok()?
+        .query_pairs()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.into_owned())
+        .filter(|value| !value.is_empty())
+}
+
+pub fn integration_value(got: Fetched) -> Value {
+    let mut value = shapes::NotionConnection {
+        enabled: false,
+        connected: false,
+        page_ids: Vec::new(),
+    };
+    if let Ok(Some(body)) = got {
+        let wire = notion_integration(&body);
+        value.enabled = wire.enabled;
+        value.connected = wire.connected;
+        value.page_ids = wire.page_ids;
+    }
+    value.to_value()
+}
+
+pub fn import_value(got: Fetched) -> Value {
+    let value = match got {
+        Ok(Some(body)) => shapes::NotionImport {
+            ok: true,
+            error: String::new(),
+            source_id: text(&body, "sourceId"),
+            title: text(&body, "title"),
+            text: text(&body, "text"),
+        },
+        Ok(None) => shapes::NotionImport {
+            ok: true,
+            error: String::new(),
+            source_id: String::new(),
+            title: String::new(),
+            text: String::new(),
+        },
+        Err(_) => shapes::NotionImport {
+            ok: false,
+            error: IMPORT_FAILED.into(),
+            source_id: String::new(),
+            title: String::new(),
+            text: String::new(),
+        },
+    };
+    value.to_value()
+}
+
+pub fn disconnect_value(got: Fetched) -> Value {
+    match got {
+        Ok(_) => reply(true, ""),
+        Err(_) => reply(false, DISCONNECT_FAILED),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Start,
+    Authorizing,
+    Done,
+}
+
+#[derive(Debug)]
+pub struct NotionConnect {
+    step: Step,
+    state: String,
+}
+
+impl NotionConnect {
+    pub fn new() -> NotionConnect {
+        NotionConnect {
+            step: Step::Start,
+            state: String::new(),
+        }
+    }
+}
+
+impl Flow for NotionConnect {
+    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        match std::mem::replace(&mut self.step, Step::Done) {
+            Step::Start => {
+                self.step = Step::Authorizing;
+                get_notion_connect()
+            }
+            Step::Authorizing => match got {
+                Got::Api(result) => match data_of(Got::Api(result)) {
+                    Ok(Some(body)) => {
+                        let url = text(&body, "authorizationUrl");
+                        let state = text(&body, "state");
+                        if url.is_empty() || state.is_empty() {
+                            return done(false, CONNECT_FAILED);
+                        }
+                        self.state = state.clone();
+                        self.step = Step::Authorizing;
+                        Next::Need(Need::Native(open_auth_session(&url, CALLBACK, &state, false)))
+                    }
+                    _ => done(false, CONNECT_FAILED),
+                },
+                Got::Native(outcome) => match auth_reply(&outcome) {
+                    Ok(callback) => {
+                        let status = query_param(&callback, "status");
+                        let state = query_param(&callback, "state");
+                        if status.as_deref() == Some("connected") && state.as_deref() == Some(self.state.as_str()) {
+                            done(true, "")
+                        } else {
+                            done(false, CONNECT_FAILED)
+                        }
+                    }
+                    Err((499, _)) => done(false, ""),
+                    Err(_) => done(false, CONNECT_FAILED),
+                },
+                _ => done(false, CONNECT_FAILED),
+            },
+            Step::Done => done(false, CONNECT_FAILED),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use exact_runner::{Outcome, Response};
+    use serde_json::json;
+
+    use super::*;
+    use crate::app::runtime::Start;
+    use crate::app::world::{World, BASE};
+    use crate::shared::api::errors::failure_from;
+    use crate::shared::testing::reply;
+
+    fn callback(status: u16, body: &str) -> Outcome {
+        Outcome::Response(Response {
+            status,
+            headers: vec![],
+            body: body.as_bytes().to_vec(),
+        })
+    }
+
+    fn reply_parts(reply: Reply) -> (bool, String) {
+        match reply {
+            Reply::Answer(Ok(value)) => {
+                let parsed = shapes::ReplyShapes::from_value(&value).unwrap();
+                (parsed.ok, parsed.error)
+            }
+            other => panic!("expected an answer, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_missing_or_unplanned_status_route_hides_notion() {
+        let missing = shapes::NotionConnection::from_value(&integration_value(Ok(None))).unwrap();
+        assert!(!missing.enabled);
+        let failure = failure_from(404, Some(&json!({ "error": { "code": "NOT_FOUND" } })), "");
+        let hidden = shapes::NotionConnection::from_value(&integration_value(Err(failure))).unwrap();
+        assert!(!hidden.enabled);
+        assert!(!hidden.connected);
+    }
+
+    #[test]
+    fn connect_opens_the_notion_callback_and_reads_connected() {
+        let url = "https://api.notion.com/v1/oauth/authorize?client_id=n&state=s1";
+        let mut world = World::new(&crate::app::world::signed_in(), move |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path == "/integrations/notion/connect" {
+                Some(reply(200, json!({ "data": { "authorizationUrl": url, "state": "s1", "expiresAt": "x" } })))
+            } else if r.is_auth() {
+                Some(callback(200, "push://integrations/notion/callback?status=connected&state=s1"))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } })))
+            }
+        });
+        let (ok, error) = reply_parts(world.run(NotionConnect::new()));
+        assert!(ok, "{error}");
+        assert_eq!(world.paths(), ["GET /integrations/notion/connect", "POST exact-auth:"]);
+        let auth: Json = world.calls[1].body.clone();
+        assert_eq!(auth["url"], url);
+        assert_eq!(auth["callback"], CALLBACK);
+        assert_eq!(auth["state"], "s1");
+    }
+
+    #[test]
+    fn a_cancelled_or_mismatched_callback_does_not_connect() {
+        let mut cancelled = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            if r.is_auth() {
+                Some(callback(499, "cancelled"))
+            } else {
+                Some(reply(
+                    200,
+                    json!({ "data": { "authorizationUrl": "https://api.notion.com/v1/oauth/authorize", "state": "s1", "expiresAt": "x" } }),
+                ))
+            }
+        });
+        let (ok, _) = reply_parts(cancelled.run(NotionConnect::new()));
+        assert!(!ok);
+
+        let mut mismatched = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            if r.is_auth() {
+                Some(callback(200, "push://integrations/notion/callback?status=connected&state=other"))
+            } else {
+                Some(reply(
+                    200,
+                    json!({ "data": { "authorizationUrl": "https://api.notion.com/v1/oauth/authorize", "state": "s1", "expiresAt": "x" } }),
+                ))
+            }
+        });
+        let (ok, _) = reply_parts(mismatched.run(NotionConnect::new()));
+        assert!(!ok);
+    }
+
+    #[test]
+    fn import_and_disconnect_use_the_contract_routes() {
+        let mut world = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path == "/integrations/notion/import" {
+                Some(reply(200, json!({ "data": { "sourceId": "src1", "title": "페이지", "text": "본문" } })))
+            } else if path == "/integrations/notion" && r.method == "DELETE" {
+                Some(reply(204, json!(null)))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } })))
+            }
+        });
+        let flow = match crate::features::my::sources::start(&mut world.app, &mut world.store, "notionImport", &[Value::str("page1")])
+            .unwrap()
+            .unwrap()
+        {
+            Start::Flow(flow) => flow,
+            _ => panic!("import is a flow"),
+        };
+        let imported = match world.run(crate::app::kit::Boxed(flow)) {
+            Reply::Answer(Ok(value)) => shapes::NotionImport::from_value(&value).unwrap(),
+            other => panic!("expected an answer, got {other:?}"),
+        };
+        assert!(imported.ok);
+        assert_eq!(imported.source_id, "src1");
+        assert_eq!(imported.title, "페이지");
+
+        let flow = match crate::features::my::sources::start(&mut world.app, &mut world.store, "notionDisconnect", &[])
+            .unwrap()
+            .unwrap()
+        {
+            Start::Flow(flow) => flow,
+            _ => panic!("disconnect is a flow"),
+        };
+        let (ok, error) = reply_parts(world.run(crate::app::kit::Boxed(flow)));
+        assert!(ok, "{error}");
+        assert_eq!(world.paths(), ["POST /integrations/notion/import", "DELETE /integrations/notion"]);
+    }
+}

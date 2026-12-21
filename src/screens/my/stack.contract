@@ -37,7 +37,7 @@ component MyScreens
       else if route == "account"
         MyAccountScreen(scope=scope, sessionChanged=sessionChanged, active=active, birthDate=birthDate, country=country)
       else if route == "connections"
-        MyConnectionsScreen(back=back)
+        MyConnectionsScreen(back=back, scope=scope)
       else if route == "notifications"
         MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState, productOn=productUpdates, setProduct=setProductUpdates)
       else if route == "theme"

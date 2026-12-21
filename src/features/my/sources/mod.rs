@@ -2,16 +2,18 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 mod google;
+mod notion;
 mod overlay;
 
 pub use google::GoogleReconnect;
+pub use notion::NotionConnect;
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, get_bot_access, get_consents, get_contact, get_google_integration,
-    get_invites, get_memories, get_phone, get_profile, get_settings, google_integration, has_avatar, on, patch_memory, patch_profile, patch_settings,
-    post_invite, post_phone_send, post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all,
-    skills, tenure,
+    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, delete_notion, get_bot_access, get_consents, get_contact,
+    get_google_integration, get_invites, get_memories, get_notion_integration, get_phone, get_profile, get_settings, google_integration, has_avatar, on,
+    patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications, profile_documents,
+    profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure,
 };
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
@@ -41,7 +43,7 @@ use crate::shared::api::session::session_of;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 25] = [
+pub const SOURCES: [&str; 29] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -67,6 +69,10 @@ pub const SOURCES: [&str; 25] = [
     "meDesk",
     "meGoogleIntegration",
     "meGoogleReconnect",
+    "notionIntegration",
+    "notionConnect",
+    "notionDisconnect",
+    "notionImport",
 ];
 
 pub const GOOGLE_STATUS_FAILED: &str = "Google 연결 상태를 불러오지 못했어요.";
@@ -884,6 +890,16 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             Ok(google_integration_value(got.remove(0), now, zone))
         })),
         "meGoogleReconnect" => flow(GoogleReconnect::new()),
+        "notionIntegration" => flow(Steps::new(vec![get_notion_integration()], |_, _, _, mut got| {
+            Ok(notion::integration_value(got.remove(0)))
+        })),
+        "notionConnect" => flow(NotionConnect::new()),
+        "notionDisconnect" => flow(Steps::new(vec![delete_notion()], |_, _, _, mut got| {
+            Ok(notion::disconnect_value(got.remove(0)))
+        })),
+        "notionImport" => flow(Steps::new(vec![post_notion_import(&text(args, 0))], |_, _, _, mut got| {
+            Ok(notion::import_value(got.remove(0)))
+        })),
         _ => None,
     }
 }
