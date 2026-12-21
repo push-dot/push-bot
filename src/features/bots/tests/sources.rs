@@ -333,3 +333,42 @@ fn no_notice_or_a_failed_read_shows_no_banner() {
     });
     assert_eq!(notice_answer(&mut failed), shapes::NoticeData::default());
 }
+
+#[test]
+fn routines_read_the_contract_list_and_cancel_deletes() {
+    let mut world = World::new(&signed_in(), |r: &exact_runner::Request| {
+        let path = r.url.replace(crate::app::world::BASE, "");
+        match (r.method.as_str(), path.as_str()) {
+            ("GET", "/bots/b1/routines") => Some(reply(
+                200,
+                json!({"data": {"routines": [{
+                    "id": "r1",
+                    "botId": "b1",
+                    "kind": "check",
+                    "intervalMinutes": 240,
+                    "enabled": true,
+                    "consecutiveFailures": 0,
+                    "disabledReason": null,
+                    "lastRunAt": null,
+                    "nextRunAt": "2026-12-22T00:00:00Z"
+                }]}}),
+            )),
+            ("DELETE", "/routines/r1") => Some(reply(200, json!({"data": {"deleted": true}}))),
+            _ => Some(reply(404, json!({"error": {"code": "NOT_FOUND", "message": ""}}))),
+        }
+    });
+    let id = run(&mut world, "botRoutines", &[Value::str("b1")]).unwrap();
+    world.settle();
+    let value = shape(world.done.remove(&id).unwrap()).unwrap();
+    let parsed = shapes::BotRoutines::from_value(&value).unwrap();
+    assert_eq!(parsed.items.len(), 1);
+    assert_eq!(parsed.items[0].id, "r1");
+    assert_eq!(parsed.items[0].interval_minutes, 240.0);
+    assert!(parsed.items[0].enabled);
+
+    let id = run(&mut world, "deleteRoutine", &[Value::str("r1")]).unwrap();
+    world.settle();
+    let reply = shapes::Reply::from_value(&shape(world.done.remove(&id).unwrap()).unwrap()).unwrap();
+    assert!(reply.ok);
+    assert_eq!(world.paths(), ["GET /bots/b1/routines", "DELETE /routines/r1"]);
+}

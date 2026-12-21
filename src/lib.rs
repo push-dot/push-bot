@@ -47,6 +47,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "revokeSite",
     "currentNotice",
     "dismissNotice",
+    "botRoutines",
+    "deleteRoutine",
     "meHome",
     "meSetTalk",
     "meMemories",

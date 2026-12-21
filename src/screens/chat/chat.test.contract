@@ -671,6 +671,40 @@ test "the loop guard card offers another way or stop, and answers through approv
   clock data
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/loop-guard" method POST body.optionId == "retry_other"
 
+test "the routine proposal card approves through the approvals route"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "approval", "surfaceId": "routine-proposal", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "routine-proposal", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "routine-proposal", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "내일 오전에 공고 마감을 확인해요", "choices": [{"id": "approve", "label": "승인"}, {"id": "reject", "label": "거절"}]}], "answer": "pick", "open": {"@path": "/open"}, "picked": {"@path": "/picked"}, "selected": {"@path": "/selected"}}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "routine-proposal", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "routine-proposal", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "내일 확인해 줘"
+  tap "composer-send"
+  clock data
+  expect tree has "a2ui-surface-routine-proposal"
+  expect tree has "a2ui-root-approve"
+  expect tree has "a2ui-root-reject"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/routine-proposal" method POST with 200 {"data": {"id": "routine-proposal", "status": "APPROVED", "optionId": "approve"}}
+  tap "a2ui-root-approve"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/routine-proposal" method POST body.optionId == "approve"
+
+test "the routine proposal card rejects through the approvals route"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "approval", "surfaceId": "routine-proposal-reject", "messages": [{"version": "1.0", "createSurface": {"surfaceId": "routine-proposal-reject", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "1.0", "updateComponents": {"surfaceId": "routine-proposal-reject", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "내일 오전에 공고 마감을 확인해요", "choices": [{"id": "approve", "label": "승인"}, {"id": "reject", "label": "거절"}]}], "answer": "pick", "open": {"@path": "/open"}, "picked": {"@path": "/picked"}, "selected": {"@path": "/selected"}}]}}, {"version": "1.0", "updateDataModel": {"surfaceId": "routine-proposal-reject", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "status", "text": "답을 기다리고 있어요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "routine-proposal-reject", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "approval", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "내일 확인해 줘"
+  tap "composer-send"
+  clock data
+  expect tree has "a2ui-surface-routine-proposal-reject"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/routine-proposal-reject" method POST with 200 {"data": {"id": "routine-proposal-reject", "status": "REJECTED", "optionId": "reject"}}
+  tap "a2ui-root-reject"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/routine-proposal-reject" method POST body.optionId == "reject"
+
 test "the open_code plan card answers code after a done with no awaiting" on web
   at "/bots/b1"
   clock data

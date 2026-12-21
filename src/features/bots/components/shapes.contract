@@ -100,6 +100,18 @@ shape ProfileData
   swatches: SwatchView[]
   companies: string[]
 
+shape RoutineView
+  id: string
+  kind: string
+  intervalMinutes: number
+  enabled: bool
+  nextRunAt: string
+
+shape BotRoutines
+  loaded: bool
+  error: string
+  items: RoutineView[]
+
 shape PostingRowView
   postingId: string
   company: string

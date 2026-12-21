@@ -8,8 +8,8 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::api::{
-    allow_read_files, delete_bot, delete_site_grant, get_bot, get_bots, get_notice, patch_bot, post_bot, post_bot_read, post_link_preview,
-    put_reference_consent, search_bots, search_postings,
+    allow_read_files, delete_bot, delete_routine, delete_site_grant, get_bot, get_bots, get_notice, get_routines, patch_bot, post_bot, post_bot_read,
+    post_link_preview, put_reference_consent, routines as read_routines, search_bots, search_postings, RoutineWire,
 };
 use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
@@ -34,7 +34,7 @@ use crate::shared::utils::number::with_commas;
 use crate::shared::utils::text::{js_trim, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
-pub const SOURCES: [&str; 16] = [
+pub const SOURCES: [&str; 18] = [
     "bots",
     "botSwatches",
     "botSearch",
@@ -51,6 +51,8 @@ pub const SOURCES: [&str; 16] = [
     "revokeSite",
     "currentNotice",
     "dismissNotice",
+    "botRoutines",
+    "deleteRoutine",
 ];
 
 #[derive(Debug, Default)]
@@ -129,6 +131,16 @@ fn swatches() -> Vec<shapes::SwatchView> {
             }
         })
         .collect()
+}
+
+fn routine_shape(routine: RoutineWire) -> shapes::RoutineView {
+    shapes::RoutineView {
+        id: routine.id,
+        kind: routine.kind,
+        interval_minutes: routine.interval_minutes,
+        enabled: routine.enabled,
+        next_run_at: routine.next_run_at.unwrap_or_default(),
+    }
 }
 
 fn bots_of(app: &App, data: Option<&Json>) -> Vec<Bot> {
@@ -615,6 +627,19 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             }))
         }
         "deleteBot" => flow(write(delete_bot(&id))),
+        "botRoutines" => flow(Steps::new(vec![get_routines(&id)], |_, _, _, mut got| {
+            let items = match got.remove(0) {
+                Ok(Some(body)) => read_routines(&body).into_iter().map(routine_shape).collect(),
+                _ => Vec::new(),
+            };
+            Ok(shapes::BotRoutines {
+                loaded: true,
+                error: String::new(),
+                items,
+            }
+            .to_value())
+        })),
+        "deleteRoutine" => flow(write(delete_routine(&id))),
         "markBotRead" => flow(write(post_bot_read(&id))),
         "revokeSite" => flow(write(delete_site_grant(&id, &text(args, 1)))),
         "currentNotice" => flow(Steps::new(vec![get_notice().whole()], |_, store, _, mut got| notice_data(store, got.remove(0)))),

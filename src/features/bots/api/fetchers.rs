@@ -22,6 +22,14 @@ pub fn get_bot(id: &str) -> Fetch {
     Fetch::new(Method::Get, bot_path(id))
 }
 
+pub fn get_routines(id: &str) -> Fetch {
+    Fetch::new(Method::Get, format!("{}/routines", bot_path(id)))
+}
+
+pub fn delete_routine(id: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("routines/{}", encode_uri_component(id)))
+}
+
 pub fn post_bot(posting_id: &str, color: &str) -> Fetch {
     Fetch::new(Method::Post, "bots").body(json!({ "postingId": posting_id, "color": color }))
 }
