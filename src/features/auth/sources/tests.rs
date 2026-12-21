@@ -254,6 +254,12 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
 }
 
 #[test]
+fn the_phone_step_explains_identity_and_duplicate_signup_checks() {
+    let gate = include_str!("../components/gate.contract");
+    assert!(gate.contains("본인 확인과 중복 가입 방지에 쓰는 번호예요.\\n다른 사람에게는 보이지 않아요."));
+}
+
+#[test]
 fn only_a_successful_contact_link_re_reads_access_after_the_code() {
     let gate = include_str!("../components/gate.contract");
     let after = gate.split("action afterVerify").nth(1).expect("afterVerify");

@@ -557,6 +557,10 @@ test "a review demo number and code pass the phone step after Apple sign-in and 
   expect tree has "bots-list"
   expect tree missing "title-otp"
 
+test "the phone step explains identity and duplicate-signup checks" on web, ios
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  expect tree has "phone-purpose"
+
 test "a wrong code after social sign-in stays on the otp screen with its error" on web, ios
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
