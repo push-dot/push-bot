@@ -215,11 +215,14 @@ pub const QUICK_STARTS: [QuickStart; 13] = [
 
 const COMPANY_KEYS: [&str; 4] = ["fit", "gap", "boost", "exp"];
 
+pub const HIDDEN_UNTIL_RECRUITING_APP: [&str; 10] = ["match", "gap", "fit", "boost", "deadline", "status", "calendar", "hub", "reply", "coffee"];
+
 pub fn quick_starts_for(bot_kind: &str) -> Vec<QuickStart> {
+    let visible = |q: &QuickStart| !HIDDEN_UNTIL_RECRUITING_APP.contains(&q.key);
     if bot_kind == "company" {
-        COMPANY_KEYS.iter().filter_map(|key| quick_start_of(key)).collect()
+        COMPANY_KEYS.iter().filter_map(|key| quick_start_of(key)).filter(visible).collect()
     } else {
-        QUICK_STARTS.to_vec()
+        QUICK_STARTS.iter().copied().filter(visible).collect()
     }
 }
 

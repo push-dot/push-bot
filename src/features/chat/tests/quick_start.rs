@@ -21,11 +21,12 @@ fn posting(id: &str, company: &str) -> QsPosting {
 }
 
 #[test]
-fn a_push_bot_offers_every_quick_start_and_a_company_bot_four_in_fo_mobile_order() {
-    assert_eq!(quick_starts_for("push").len(), 13);
+fn recruiting_app_chips_stay_hidden_until_the_server_flag_exists() {
+    assert_eq!(quick_starts_for("push").iter().map(|q| q.key).collect::<Vec<_>>(), ["link", "exp", "post"]);
+    assert_eq!(quick_starts_for("company").iter().map(|q| q.key).collect::<Vec<_>>(), ["exp"]);
     assert_eq!(
-        quick_starts_for("company").iter().map(|q| q.key).collect::<Vec<_>>(),
-        ["fit", "gap", "boost", "exp"]
+        HIDDEN_UNTIL_RECRUITING_APP,
+        ["match", "gap", "fit", "boost", "deadline", "status", "calendar", "hub", "reply", "coffee"]
     );
 }
 

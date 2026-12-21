@@ -262,69 +262,9 @@
             "instant": false
           },
           {
-            "key": "match",
-            "label": "나에게 맞는 공고 찾기",
-            "icon": "qs-match",
-            "instant": false
-          },
-          {
-            "key": "gap",
-            "label": "부족한 점 찾기",
-            "icon": "qs-gap",
-            "instant": false
-          },
-          {
-            "key": "fit",
-            "label": "적합도 보기",
-            "icon": "qs-fit",
-            "instant": false
-          },
-          {
-            "key": "boost",
-            "label": "점수 올리기",
-            "icon": "qs-boost",
-            "instant": false
-          },
-          {
-            "key": "deadline",
-            "label": "마감 임박 공고 정리",
-            "icon": "qs-deadline",
-            "instant": true
-          },
-          {
-            "key": "status",
-            "label": "지원 현황 정리",
-            "icon": "qs-status",
-            "instant": false
-          },
-          {
-            "key": "calendar",
-            "label": "캘린더 관리",
-            "icon": "qs-calendar",
-            "instant": false
-          },
-          {
-            "key": "hub",
-            "label": "기본 프로필 다듬기",
-            "icon": "qs-hub",
-            "instant": false
-          },
-          {
             "key": "exp",
             "label": "경험 만들기",
             "icon": "qs-experience",
-            "instant": false
-          },
-          {
-            "key": "reply",
-            "label": "제안 답장 쓰기",
-            "icon": "qs-reply",
-            "instant": false
-          },
-          {
-            "key": "coffee",
-            "label": "커피챗 제안 쓰기",
-            "icon": "qs-coffee",
             "instant": false
           },
           {
@@ -337,24 +277,6 @@
       },
       {
         "items": [
-          {
-            "key": "fit",
-            "label": "적합도 보기",
-            "icon": "qs-fit",
-            "instant": false
-          },
-          {
-            "key": "gap",
-            "label": "부족한 점 찾기",
-            "icon": "qs-gap",
-            "instant": false
-          },
-          {
-            "key": "boost",
-            "label": "점수 올리기",
-            "icon": "qs-boost",
-            "instant": false
-          },
           {
             "key": "exp",
             "label": "경험 만들기",

@@ -26,84 +26,28 @@ test "composer send still paints the user bubble on the real web build"
   clock data
   expect text "user-local-1" == "hello"
 
-test "every quick chip opens its body on the first tap"
+test "quick chips that work without the recruiting app open their body on the first tap"
   at "/bots/b1"
   clock data
+  expect tree has "chip-link"
+  expect tree has "chip-exp"
+  expect tree has "chip-post"
+  expect tree missing "chip-match"
+  expect tree missing "chip-gap"
+  expect tree missing "chip-fit"
+  expect tree missing "chip-boost"
+  expect tree missing "chip-deadline"
+  expect tree missing "chip-status"
+  expect tree missing "chip-calendar"
+  expect tree missing "chip-hub"
+  expect tree missing "chip-reply"
+  expect tree missing "chip-coffee"
   tap "chip-link"
   clock data
   clock settle
   expect tree has "quick-sheet"
   expect tree has "qs-body"
   expect tree has "qs-url"
-  expect tree has "qs-go"
-  back
-  clock settle
-  clock data
-  tap "chip-match"
-  clock data
-  clock settle
-  expect tree has "quick-sheet"
-  expect tree has "qs-body"
-  expect tree has "qs-add-chip"
-  expect tree has "qs-option"
-  expect tree has "qs-go"
-  back
-  clock settle
-  clock data
-  tap "chip-gap"
-  clock data
-  clock settle
-  expect tree has "quick-sheet"
-  expect tree has "qs-body"
-  expect tree has "qs-go"
-  back
-  clock settle
-  clock data
-  tap "chip-fit"
-  clock data
-  clock settle
-  expect tree has "quick-sheet"
-  expect tree has "qs-body"
-  expect tree has "qs-go"
-  back
-  clock settle
-  clock data
-  tap "chip-boost"
-  clock data
-  clock settle
-  expect tree has "quick-sheet"
-  expect tree has "qs-body"
-  expect tree has "qs-doc"
-  expect tree has "qs-go"
-  back
-  clock settle
-  clock data
-  tap "chip-status"
-  clock data
-  clock settle
-  expect tree has "quick-sheet"
-  expect tree has "qs-body"
-  expect tree has "qs-go"
-  back
-  clock settle
-  clock data
-  tap "chip-calendar"
-  clock data
-  clock settle
-  expect tree has "quick-sheet"
-  expect tree has "qs-body"
-  expect tree has "qs-week"
-  expect tree has "qs-task-0"
-  expect tree has "qs-go"
-  back
-  clock settle
-  clock data
-  tap "chip-hub"
-  clock data
-  clock settle
-  expect tree has "quick-sheet"
-  expect tree has "qs-body"
-  expect tree has "qs-card-headline"
   expect tree has "qs-go"
   back
   clock settle
@@ -118,23 +62,6 @@ test "every quick chip opens its body on the first tap"
   back
   clock settle
   clock data
-  tap "chip-reply"
-  clock data
-  clock settle
-  expect tree has "quick-sheet"
-  expect tree has "qs-body"
-  back
-  clock settle
-  clock data
-  tap "chip-coffee"
-  clock data
-  clock settle
-  expect tree has "quick-sheet"
-  expect tree has "qs-body"
-  expect tree has "qs-go"
-  back
-  clock settle
-  clock data
   tap "chip-post"
   clock data
   clock settle
@@ -142,10 +69,6 @@ test "every quick chip opens its body on the first tap"
   expect tree has "qs-body"
   expect tree has "qs-custom"
   expect tree has "qs-go"
-  tap "chip-deadline"
-  clock data
-  clock settle
-  expect tree missing "quick-sheet"
 
 test "qs-go on the link sheet posts messages stream on the real web build"
   answer source chatCopiedLink with {"url": "", "label": ""}
