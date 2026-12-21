@@ -72,6 +72,7 @@ pub struct Chat {
     drafts: HashMap<String, Vec<String>>,
     copied: HashMap<String, Copied>,
     quick: HashMap<String, QsData>,
+    quick_views: HashMap<String, crate::shapes::QuickView>,
     quick_ready: HashMap<String, Outgoing>,
     mentions: Option<Mentionable>,
     reads: u64,

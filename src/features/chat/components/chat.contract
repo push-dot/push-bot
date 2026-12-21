@@ -216,6 +216,7 @@ component ChatScreen
   mutation reported as shape ReportReply then afterReport
   mutation unstaged as shape Done refreshes staged
   mutation quickSent as shape Done then afterQuick
+  mutation warmed as shape Done then afterWarmed
   mutation copied as shape Done
   mutation clipPaste as shape string then afterClipPaste
   mutation mentioned as shape Mentioned then afterMention
@@ -296,6 +297,7 @@ component ChatScreen
   state shownFor = -1
   state sawAnswer = false
   state sheetOpened = false
+  state warming = ""
   state menuOpen = false
   task noteAnswer when view.sending key=view.sending
     after(1, markAnswer)
@@ -602,13 +604,18 @@ component ChatScreen
       if not pending(quickSent)
         quickFailed = false
         send quickSent = chatQuickStart(botId, key, "", "", "", false, "", "", "", 1)
-    else
-      sheetOpened = true
-      open(path("quickStart", botId, key))
+    else if warming == ""
+      warming = key
+      send warmed = chatQuickWarm(botId, key)
       if key == "link"
         send clipPaste = chatClipboardText()
       else
         send copied = chatReadClipboard(botId, key, "")
+  action afterWarmed
+    if warming != ""
+      sheetOpened = true
+      open(path("quickStart", botId, warming))
+      warming = ""
   action afterClipPaste
     match clipPaste
       case some(text)

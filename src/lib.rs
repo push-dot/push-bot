@@ -154,6 +154,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatUnstage",
     "chatChips",
     "chatQuick",
+    "chatQuickCached",
+    "chatQuickWarm",
     "chatCopiedLink",
     "chatMentions",
     "chatMention",
