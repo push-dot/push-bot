@@ -260,6 +260,7 @@ pub struct ToolActionView {
     pub id: String,
     pub title: String,
     pub summary: String,
+    pub tool: String,
     pub rows: Vec<ToolActionRowView>,
     pub has_rows: bool,
     pub field_count: i64,

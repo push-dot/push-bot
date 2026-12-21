@@ -588,6 +588,8 @@ test "a Push document of a posting offers edit, export, section edits and its po
   clock settle
   expect tree has "doc-edit-basic"
   expect tree has "doc-export"
+  expect tree has "doc-ai-generated"
+  expect tree has "doc-export-notice"
   expect tree missing "doc-set-base"
   expect tree has "doc-edit-소개"
   expect tree has "doc-edit-기술 스택"
@@ -827,6 +829,8 @@ test "a Push document whose application has no posting opens its original link, 
   clock settle
   expect tree has "doc-edit-basic"
   expect tree has "doc-export"
+  expect tree has "doc-ai-generated"
+  expect tree has "doc-export-notice"
   expect tree missing "doc-set-base"
   expect tree has "doc-edit-소개"
   expect tree has "doc-edit-기술 스택"

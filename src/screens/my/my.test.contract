@@ -556,6 +556,7 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
   clock settle
   clock data
   expect text "profile-export" == "내보내기"
+  expect tree has "profile-export-notice"
   tap "profile-export"
   clock data
   expect text "profile-export-error" == "파일을 공유하지 못했어요. 잠시 뒤에 다시 해 주세요."

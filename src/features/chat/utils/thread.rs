@@ -504,6 +504,7 @@ fn tool_action_view(card: &ToolActionCard, answer: Option<ToolAnswer>, answerabl
         id: card.id.clone(),
         title: card.title.clone(),
         summary: card.summary.clone(),
+        tool: card.tool.clone(),
         rows,
         has_rows: card.rows.as_ref().is_some_and(|rows| !rows.is_empty()),
         field_count,

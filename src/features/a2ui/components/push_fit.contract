@@ -17,6 +17,7 @@ component A2uiPushFit
         text fit.sentence class=b2 color="push.t2" flex=1 min-width=0 testId=`a2ui-${id}-sentence`
       if fit.summary != ""
         text fit.summary class=b2 color="push.t2" testId=`a2ui-${id}-summary`
+      A2uiCaption(text="AI가 만든 내용이에요", testId=`a2ui-${id}-ai-generated`)
       if fit.locked
         column opacity=0.45 testId=`a2ui-${id}-examples`
           A2uiFitBars(id=id, bars=fit.bars)

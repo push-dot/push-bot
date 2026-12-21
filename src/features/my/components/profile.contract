@@ -74,6 +74,7 @@ component MyProfileScreen
           if profile.loaded
             button press=exportPdf disabled=pending(exported) aria-busy=pending(exported) min-height=40 padding="0 16px" margin-top=8 background-color="push.fill" class=radiusButtonSmIos testId="profile-export"
               text "내보내기" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
+            text "내보내기 전에 사실과 다른 내용이 없는지 확인해 주세요" class=c1 color="push.t3" testId="profile-export-notice"
           match exported
             case some(f)
               if not f.ok

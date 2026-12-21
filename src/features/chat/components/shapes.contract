@@ -50,6 +50,7 @@ shape ToolActionView
   id: string
   title: string
   summary: string
+  tool: string
   rows: ToolActionRow[]
   hasRows: bool
   fieldCount: number

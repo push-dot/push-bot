@@ -298,6 +298,8 @@ component DocViewer
                     DocBadge(label=doc.jobLine, testId="doc-badge-job")
                   if not doc.hasPosting
                     DocBadge(label="지원용 프로필", testId="doc-profile-badge")
+                if doc.hasPosting
+                  text "AI가 만든 내용이에요" class=c1 color="push.t3" testId="doc-ai-generated"
                 column align-items="center" gap=8 margin-top=10 display="flex" flex-direction="column"
                   if sharePath != ""
                     if shareExpiresAt != ""
@@ -312,11 +314,13 @@ component DocViewer
                   if shareLinkError != ""
                     text shareLinkError class=c1 color="push.red" role="alert" testId="doc-share-link-error"
                 if doc.hasPosting
-                  row gap=8 margin-top=10 display="flex"
-                    button press=open("/my/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
-                      text "기본 정보 편집" class=c1 font-weight=700
-                    button press=share padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
-                      text "내보내기" class=c1 font-weight=700
+                  column gap=6 align-items="center" margin-top=10 display="flex" flex-direction="column"
+                    row gap=8 display="flex"
+                      button press=open("/my/profile/basic") padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-edit-basic"
+                        text "기본 정보 편집" class=c1 font-weight=700
+                      button press=share padding="0 18px" min-height=40 background-color="push.fill" class=radiusPill testId="doc-export"
+                        text "내보내기" class=c1 font-weight=700
+                    text "내보내기 전에 사실과 다른 내용이 없는지 확인해 주세요" class=c1 color="push.t3" testId="doc-export-notice"
                 else if not doc.isCopy and not based
                   button press=askBase disabled=pending(baseSet) padding="0 18px" min-height=40 margin-top=10 background-color="push.ac" class=radiusPill testId="doc-set-base"
                     text "기본 프로필로 설정" class=c1 font-weight=700 color="push.onFill"
