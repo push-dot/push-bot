@@ -50,6 +50,14 @@ fn cursors(w: &World) -> Vec<Option<String>> {
 }
 
 #[test]
+fn chat_materials_asks_only_for_that_bots_chat() {
+    let mut w = world(|_, _, _| data(docs(&["a"], None)));
+    let v: shapes::MaterialsView = ask(&mut w, "chatMaterials", &[s("b1")]);
+    assert_eq!(ids(&v), ["a"]);
+    assert_eq!(w.paths(), ["GET /materials?bot=b1"]);
+}
+
+#[test]
 fn career_evidence_maps_pending_to_the_review_label() {
     let mut w = world(|_, _, _| {
         data(json!([

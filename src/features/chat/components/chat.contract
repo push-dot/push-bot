@@ -828,6 +828,8 @@ component ChatScreen
           text "프로필 보기" class=b1
         button press=openFind popovertarget="chat-menu" popovertargetaction="hide" testId="menu-find" padding="12px 16px"
           text "채팅에서 찾기" class=b1
+        button press=open(path("chatMaterials", botId)) popovertarget="chat-menu" popovertargetaction="hide" testId="menu-materials" padding="12px 16px"
+          text t("chat.materials.menu") class=b1
         if head.kind == "push"
           button press=askClear popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-clear" padding="12px 16px"
             text "대화 지우기" class=b1 color="push.red"

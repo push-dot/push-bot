@@ -48,6 +48,7 @@ component MaterialsList
     act: action
     retry: action
     more: action
+    chat: bool
   resource media = exactViewport() as shape Media else empty()
   derive xl = media.accessibilityTextSize
   action keepFocus
@@ -72,7 +73,7 @@ component MaterialsList
                 text "" width=(w - 30) height=12 background-color="push.fill2" class=radiusXs animation=(media.prefersReducedMotion ? "none" : "breathe 1.6s ease-in-out infinite") opacity=(media.prefersReducedMotion ? 0.6 : 1)
               text "" width=96 height=34 background-color="push.fill2" class=radiusPill animation=(media.prefersReducedMotion ? "none" : "breathe 1.6s ease-in-out infinite") opacity=(media.prefersReducedMotion ? 0.6 : 1)
       else if view.state == "empty"
-        EmptyState(areaId="materials-empty-area", testId="materials-empty", title=view.title, body=view.body, actionLabel=view.actionLabel, actionTestId="materials-empty-action", act=act)
+        EmptyState(areaId="materials-empty-area", testId="materials-empty", title=(chat ? t("chat.materials.emptyTitle") : view.title), body=(chat ? t("chat.materials.emptyBody") : view.body), actionLabel=(chat ? "" : view.actionLabel), actionTestId="materials-empty-action", act=act)
       else
         list id="materials-list" appearance="auto" listStyle="plain" flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft"
           if notice

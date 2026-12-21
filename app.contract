@@ -100,6 +100,7 @@ routes nav
     botProfile "/bots/:botId/profile"
     companies "/companies"
     chat "/bots/:botId"
+    chatMaterials "/bots/:botId/materials"
     chatConsent "/bots/:botId/consent"
     chatNotify "/bots/:botId/notify"
     quickStart "/bots/:botId/quick/:qs"
@@ -450,6 +451,8 @@ component PushBot
                       ChatFindHeader(back=back)
                     else if e.name == "chat"
                       ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
+                    else if e.name == "chatMaterials"
+                      TitleHeader(title=t("chat.materials.title"), testId="chat-materials-title")
                     else if e.name == "materials" or e.name == "bots"
                       text "" display="none"
                     else if e.name == "docView"

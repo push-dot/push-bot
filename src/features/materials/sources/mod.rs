@@ -1,4 +1,5 @@
 mod career;
+mod chat;
 pub(super) mod docs;
 mod feed;
 mod materials;
@@ -27,9 +28,10 @@ fn number(args: &[Value], i: usize) -> f64 {
     args.get(i).and_then(Value::as_number).unwrap_or_default()
 }
 
-pub const SOURCES: [&str; 23] = [
+pub const SOURCES: [&str; 24] = [
     "materials",
     "moreMaterials",
+    "chatMaterials",
     "materialDetail",
     "removeMaterial",
     "restoreMaterial",
@@ -58,6 +60,7 @@ pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     Some(match source {
         "materials" => Box::new(DropLog::new(feed::Load::new(&a, &b, number(args, 2)))),
         "moreMaterials" => Box::new(feed::More::new(&a, &b, number(args, 2))),
+        "chatMaterials" => Box::new(chat::ChatMaterials::new(&a)),
         "materialDetail" => Box::new(materials::detail(&a, &b)),
         "removeMaterial" => Box::new(materials::remove(&a, &b, &c)),
         "restoreMaterial" => Box::new(materials::restore(&a, &b)),
