@@ -1,1 +1,7 @@
-{ "purpose.notifications": "Tells you when a Bot finishes, even with the app closed.", "purpose.vault": "Face ID confirms it is you before Bot uses a login you saved." }
+{
+  "purpose.notifications": "Tells you when a Bot finishes, even with the app closed.",
+  "purpose.vault": "Face ID confirms it is you before Bot uses a login you saved.",
+  "tab.chat": "Chat",
+  "tab.materials": "Library",
+  "tab.my": "My"
+}

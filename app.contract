@@ -470,18 +470,18 @@ component PushBot
         else
           SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false)
         row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")
-          button role="tab" aria-controls="panel-bots" aria-label="채팅" aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
+          button role="tab" aria-controls="panel-bots" aria-label=t("tab.chat") aria-selected=(nav.tab == "bots") press=pick("bots") testId="tab-bots" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "bots" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/chat.png" selected-image="assets/icons/tabs/chat-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "bots" ? "push.acText" : "push.t1") testId="tab-bots-icon"
-            text "채팅" class=tab testId="tab-bots-label"
-          button role="tab" aria-controls="panel-code" aria-label="Code" aria-selected=(nav.tab == "code") press=pick("code") testId="tab-code" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "code" ? "push.acText" : "push.t1")
+            text t("tab.chat") class=tab testId="tab-bots-label"
+          button role="tab" aria-controls="panel-code" aria-label=t("tab.code") aria-selected=(nav.tab == "code") press=pick("code") testId="tab-code" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "code" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/code.png" selected-image="assets/icons/tabs/code-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "code" ? "push.acText" : "push.t1") testId="tab-code-icon"
-            text "Code" class=tab testId="tab-code-label"
-          button role="tab" aria-controls="panel-materials" aria-label="보관함" aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
+            text t("tab.code") class=tab testId="tab-code-label"
+          button role="tab" aria-controls="panel-materials" aria-label=t("tab.materials") aria-selected=(nav.tab == "materials") press=pick("materials") testId="tab-materials" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "materials" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/materials.png" selected-image="assets/icons/tabs/materials-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
-            text "보관함" class=tab testId="tab-materials-label"
-          button role="tab" aria-controls="panel-my" aria-label="마이" aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
+            text t("tab.materials") class=tab testId="tab-materials-label"
+          button role="tab" aria-controls="panel-my" aria-label=t("tab.my") aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
-            text "마이" class=tab testId="tab-my-label"
+            text t("tab.my") class=tab testId="tab-my-label"
       if access.kind == "admitted" and gate.termsRequired and not updateRequired
         column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
           SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true)

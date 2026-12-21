@@ -1,1 +1,8 @@
-{ "purpose.notifications": "Bot이 답변을 마치면 앱을 닫아도 알려드려요.", "purpose.vault": "Bot이 저장한 로그인 정보를 쓰기 전에 Face ID로 본인인지 확인해요." }
+{
+  "purpose.notifications": "Bot이 답변을 마치면 앱을 닫아도 알려드려요.",
+  "purpose.vault": "Bot이 저장한 로그인 정보를 쓰기 전에 Face ID로 본인인지 확인해요.",
+  "tab.chat": "채팅",
+  "tab.code": "Code",
+  "tab.materials": "보관함",
+  "tab.my": "마이"
+}

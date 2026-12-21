@@ -11,6 +11,7 @@ test "a person on the waiting list sees the waiting screen"
   expect tree missing "bots-list"
 
 test "an admitted person moves between the four tabs"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   expect state nav.tab == "bots"
@@ -201,6 +202,7 @@ test "the home bots list is not refreshed before its first answer arrives"
   expect state nav.tab == "bots"
 
 test "at the largest text size every tab icon stays inside its tab"
+  locale "ko-KR"
   prefer root-font-size "53"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect tree has "tab-bots-icon"
@@ -244,3 +246,29 @@ test "a 426 stores the minimum and raises the gate"
   clock +1
   expect state minAppVersion == "2.0.0"
   expect tree missing "tabs"
+
+test "tabs use the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  expect text "tab-bots-label" == "Chat"
+  expect text "tab-materials-label" == "Library"
+  expect text "tab-my-label" == "My"
+
+test "a key missing from the English table falls back to the Korean base"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  expect text "tab-code-label" == "Code"
+
+test "tabs stay Korean on a Korean device"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  clock data
+  expect text "tab-bots-label" == "채팅"
+  expect text "tab-materials-label" == "보관함"
+  expect text "tab-my-label" == "마이"
+  expect text "tab-code-label" == "Code"
