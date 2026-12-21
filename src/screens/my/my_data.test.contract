@@ -9,6 +9,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memorie
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
 
 test "the 나 tab says it is loading until the profile arrives"
+  locale "ko-KR"
   tap "tab-my"
   expect tree has "home-loading"
   expect tree missing "my-plan"
@@ -19,6 +20,7 @@ test "the 나 tab says it is loading until the profile arrives"
   expect text "my-usage" == "사용량 0%"
 
 test "a failed billing read leaves the plan row out instead of showing FREE to a paying person"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" method GET with 503 {"error": {"code": "UNAVAILABLE", "message": "down"}}
   tap "tab-my"
   clock settle

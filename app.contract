@@ -503,7 +503,7 @@ component PushBot
                     else if e.name == "account"
                       TitleHeader(title="계정", testId="title-my-account")
                     else if e.name == "notifications"
-                      TitleHeader(title="알림 설정", testId="title-my-notifications")
+                      TitleHeader(title=t("settings.notifications.title"), testId="title-my-notifications")
                     else if e.name == "theme"
                       TitleHeader(title="테마", testId="title-my-theme")
                     else if e.name == "vault"

@@ -66,6 +66,21 @@ fn face_id_purpose_names_the_saved_login_it_unlocks() {
 }
 
 #[test]
+fn the_english_table_has_every_korean_key_except_the_fallback_proof() {
+    let ko: serde_json::Value = serde_json::from_str(include_str!("../../strings/ko.json")).unwrap();
+    let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
+    let fallback_proof_keys = ["tab.code"];
+    let missing: Vec<&str> = ko
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .filter(|key| !fallback_proof_keys.contains(key) && en.get(*key).is_none())
+        .collect();
+    assert!(missing.is_empty(), "English is missing: {missing:?}");
+}
+
+#[test]
 fn every_api_request_carries_the_client_version() {
     let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
     app.set_client_version("1.10.0");

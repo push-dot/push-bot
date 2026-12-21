@@ -16,7 +16,7 @@ component CrashReportSheet
     dismiss: action
     close: action
   view
-    SheetBody(title="앱이 예기치 않게 멈췄어요", description="오류 정보를 보내 주시면 고치는 데 도움이 돼요.", titleId="crash-title", testId="crash-sheet", gap=12, page=false, closeId="crash-close", close=close, actionLabel=(canSend ? "보내기" : ""), action=send, actionId="crash-send", actionDisabled=busy, secondaryLabel="보내지 않기", secondary=dismiss, secondaryId="crash-dismiss", secondaryDisabled=busy, slimAction=false, actionTone="brand")
+    SheetBody(title=t("crash.title"), description=t("crash.description"), titleId="crash-title", testId="crash-sheet", gap=12, page=false, closeId="crash-close", close=close, actionLabel=(canSend ? t("crash.send") : ""), action=send, actionId="crash-send", actionDisabled=busy, secondaryLabel=t("crash.dismiss"), secondary=dismiss, secondaryId="crash-dismiss", secondaryDisabled=busy, slimAction=false, actionTone="brand")
       column display="flex" flex-direction="column" gap=12 testId="crash-preview"
         column display="flex" flex-direction="column" gap=4
           text "앱 버전" class=c1 color="push.t3"

@@ -128,7 +128,7 @@ component MyMemoriesScreen
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text "기억을 불러오지 못했어요." color="push.t2" class=b1 testId="memories-failed"
           button press=reload testId="memories-retry"
-            text "다시 시도"
+            text t("common.retry")
       else if not current(memories)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="memories-loading"
           progress aria-label="기억을 불러오는 중이에요"

@@ -29,6 +29,7 @@ answer source meSetTalk with {"ok": true, "error": ""}
 answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
 
 test "the 마이 tab shows the account card, usage and subscription"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "title-my" == "마이"
@@ -367,6 +368,7 @@ test "delete: a refused delete keeps the page and says why"
   expect tree has "delete-error"
   expect tree missing "title-signed-out"
 test "home: the usage line is read again after the tab comes back"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-usage" == "사용량 42%"
@@ -568,6 +570,7 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
   expect tree missing "profile-export-error"
 
 test "home: tone and theme rows, and the theme page checks the chosen one"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-tone" == "말투친근한 말투"
@@ -618,6 +621,7 @@ test "account: a refused reference switch says so in a toast"
   clock data
   expect text "toast" == "동의를 바꾸지 못했어요"
 test "home: the memory switch is off by default and turns on"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
@@ -640,6 +644,7 @@ test "language opens the system settings and does not write a locale"
   expect sent meSetTalk times == 0
   expect tree has "title-my"
 test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided"
+  locale "ko-KR"
   answer source pushPermissionState with {"available": true, "state": "prompt"}
   answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
   tap "tab-my"
@@ -665,6 +670,7 @@ test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided
   expect text "toast" == "2026년 12월 21일, 광고성 정보 수신에 동의했어요"
   expect text "notify-product-sub" == "새로운 기능이 생기면 먼저 알림을 받아요"
 test "notifications: 알림 허용 is always there, and a denied Bot switch asks for nothing"
+  locale "ko-KR"
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer source pushPermissionState with {"available": true, "state": "denied"}
   tap "tab-my"
@@ -720,6 +726,7 @@ test "notifications: a refused product update puts the switch back and says why"
   expect text "notify-product" == "true"
   expect text "notifications-error" == "알림 설정을 바꾸지 못했어요"
 test "the 마이 tab's tone row keeps its name and shows the chosen value, like 권한"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-tone" == "말투친근한 말투"
@@ -732,6 +739,7 @@ test "the 마이 tab's tone row keeps its name and shows the chosen value, like 
   expect text "my-tone" == "말투그대로"
   expect tree missing "my-usage"
 test "home: the tone row shows 말투 and the chosen value"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-tone" == "말투친근한 말투"
@@ -805,6 +813,7 @@ test "the account card names the person and opens the account detail"
   clock data
   expect text "title-my-legal" == "개인정보 처리방침"
 test "home: without a name the account card is left out"
+  locale "ko-KR"
   answer source meHome with {"name": "", "initial": "", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
   tap "tab-my"
   clock data
@@ -898,6 +907,7 @@ test "delete: a code that failed the delete can be asked for again, and the fiel
   expect disabled "delete-submit"
   expect tree missing "delete-error"
 test "the paid terms row is a link, and the direct route still lists the payment terms"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-paid" == "유료 서비스 이용약관"
@@ -1032,6 +1042,7 @@ test "notifications: an unknown permission still asks subscribePush when Bot 알
   expect text "notify-bot" == "true"
 
 test "notifications: a registration failure shows the diagnostic line outside the App Store"
+  locale "ko-KR"
   prefer extension store-update.storeUpdateStatus={"available":false,"updateAvailability":"unknown"}
   answer source pushSubscription with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
   fail source pushRegister "boom"

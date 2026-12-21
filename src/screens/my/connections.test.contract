@@ -131,6 +131,7 @@ test "Notion disconnect asks first and clears the connection"
   expect tree has "connection-notion-connect"
 
 test "the 연결 row opens the connections screen"
+  locale "ko-KR"
   at "/my"
   clock data
   expect text "my-connections" == "연결"
