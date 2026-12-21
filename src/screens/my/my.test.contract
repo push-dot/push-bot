@@ -791,6 +791,32 @@ test "home: a refused 프로필 공개 keeps its message when the next write is 
   type "my-profile-public" "true"
   clock data
   expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+test "home: 프로필 공개 is optimistic and a refused write puts the switch back"
+  answer source meSetNotify with {"ok": false, "error": "잠시 뒤에 다시 시도해 주세요."}
+  tap "tab-my"
+  clock data
+  tap "my-profile-home"
+  clock settle
+  expect text "my-profile-public" == "true"
+  type "my-profile-public" "false"
+  clock data
+  expect sent meSetNotify.0 == "profilePublic"
+  expect sent meSetNotify.1 == false
+  expect text "my-profile-public" == "true"
+  expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
+test "notifications: 빠른 연속 탭은 마지막 값으로 맞춰진다"
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "notify-bot" == "true"
+  type "notify-bot" "false"
+  expect text "notify-bot" == "false"
+  type "notify-bot" "true"
+  expect text "notify-bot" == "true"
+  clock data
+  expect text "notify-bot" == "true"
 test "delete: a code that failed the delete can be asked for again, and the field starts empty"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
   tap "tab-my"
