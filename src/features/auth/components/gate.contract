@@ -2,7 +2,6 @@ use h1, h3, b1, b2, c1, c2, button, radiusSm, radiusLg from "../../../theme/toke
 use BlinkingMascot from "../../../shared/components/mascot.contract"
 use TermsDocument from "../../terms/index.contract"
 use keepWords from "../../../shared/components/text.contract"
-use getIdentityCapabilities, IdentityCapabilities from "@exact/sign-in"
 
 shape PhoneReply
   ok: bool
@@ -39,12 +38,13 @@ component ProviderButton
     label: string
     bg: string
     fg: string
+    borderColor: string
     disabled: bool
     press: action
     testId: string
   slot
   view
-    button press=press disabled=disabled appearance="none" testId=testId display="flex" flex-direction="row" align-items="center" justify-content="flex-start" min-height=56 box-sizing="border-box" padding-left=96 gap=10 border-radius=28 background-color=bg opacity=(disabled ? 0.45 : 1)
+    button press=press disabled=disabled appearance="none" testId=testId display="flex" flex-direction="row" align-items="center" justify-content="flex-start" min-height=56 box-sizing="border-box" padding-left=96 gap=10 border-radius=28 background-color=bg border-width=1 border-style="solid" border-color=borderColor opacity=(disabled ? 0.45 : 1)
       :active
         -exact-press-scale = 0.97
       children
@@ -84,7 +84,6 @@ component SignedOutScreen
   mutation agreed as shape AgreeReply then afterAgree
   mutation left as shape Done then afterLeave
   mutation signed as shape SignInReply then afterSignIn
-  resource ids = getIdentityCapabilities() as shape IdentityCapabilities else empty()
   derive contact = step == "contact"
   derive sessionExpired = match sessionEndReason { case some(reason) => reason == "expired" or reason == "replaced", case none => false }
   derive sessionReplaced = match sessionEndReason { case some(reason) => reason == "replaced", case none => false }
@@ -326,17 +325,16 @@ component SignedOutScreen
                 BlinkingMascot(size=(compact ? 104 : 148), state="idle", body="push.t1", foldDark="push.fill2", foldLight="push.t2", unread=false, move=(not window.prefersReducedMotion), delay=0)
               text "쌓아온 커리어,\nAI 에이전트 Bot이 대신 Push해요" role="heading" aria-level=1 class=h1 font-size=(narrow ? "min(1.125rem, 24px)" : (medium ? "min(1.25rem, 28px)" : "min(1.5rem, 34px)")) letter-spacing=-0.72 line-height=(narrow ? "min(1.5rem, 30px)" : (medium ? "min(1.75rem, 36px)" : "min(2.0625rem, 44px)")) text-align="center" white-space="pre-line" testId="title-signed-out"
         column padding="14px 20px calc(var(--exact-safe-area-inset-bottom) + 88px)" gap=12 testId="sign-in-actions"
-          ProviderButton(label="Google로 시작하기", bg="push.fill", fg="push.t1", disabled=pending(signed), press=signIn("google"), testId="start-google")
+          ProviderButton(label="Google로 로그인", bg="light-dark(#FFFFFF, #131314)", fg="light-dark(#1F1F1F, #E3E3E3)", borderColor="light-dark(#747775, #8E918F)", disabled=pending(signed), press=signIn("google"), testId="start-google")
             svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"
               path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3Z" fill="#4285F4"
               path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z" fill="#34A853"
               path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2Z" fill="#FBBC05"
               path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.3 3-4.1 5.6-4.1Z" fill="#EA4335"
-          if ids.providers.apple.active
-            ProviderButton(label="Apple로 계속하기", bg="push.t1", fg="push.bg", disabled=pending(signed), press=signIn("apple"), testId="start-apple")
-              svg viewBox="0 0 170 170" width=20 height=20 aria-hidden="true"
-                path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.2-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.27 2.13-9.51 3.24-12.75 3.35-4.93.21-9.84-1.96-14.75-6.52-3.13-2.73-7.04-7.41-11.73-14.04-5.03-7.08-9.17-15.29-12.41-24.65-3.47-10.11-5.21-19.9-5.21-29.38 0-10.86 2.35-20.22 7.04-28.07 3.69-6.3 8.6-11.27 14.75-14.92s12.79-5.51 19.95-5.63c3.91 0 9.05 1.21 15.43 3.59 6.36 2.39 10.45 3.6 12.24 3.6 1.34 0 5.88-1.42 13.57-4.24 7.28-2.62 13.42-3.7 18.45-3.28 13.63 1.1 23.87 6.47 30.68 16.15-12.19 7.39-18.22 17.73-18.1 31 .11 10.34 3.86 18.94 11.23 25.77 3.34 3.17 7.07 5.62 11.22 7.36-.9 2.61-1.85 5.11-2.86 7.51zM119.11 7.24c0 8.1-2.96 15.67-8.86 22.67-7.12 8.32-15.73 13.13-25.07 12.37a25.2 25.2 0 0 1-.19-3.07c0-7.78 3.39-16.1 9.4-22.91 3-3.45 6.82-6.31 11.45-8.6 4.62-2.25 8.99-3.5 13.1-3.71.12 1.08.17 2.17.17 3.24z" fill="push.bg"
-          ProviderButton(label="GitHub로 시작하기", bg="push.t1", fg="push.bg", disabled=pending(signed), press=signIn("github"), testId="start-github")
+          ProviderButton(label="Apple로 계속하기", bg="push.t1", fg="push.bg", borderColor="push.t1", disabled=pending(signed), press=signIn("apple"), testId="start-apple")
+            svg viewBox="0 0 170 170" width=20 height=20 aria-hidden="true"
+              path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.2-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.27 2.13-9.51 3.24-12.75 3.35-4.93.21-9.84-1.96-14.75-6.52-3.13-2.73-7.04-7.41-11.73-14.04-5.03-7.08-9.17-15.29-12.41-24.65-3.47-10.11-5.21-19.9-5.21-29.38 0-10.86 2.35-20.22 7.04-28.07 3.69-6.3 8.6-11.27 14.75-14.92s12.79-5.51 19.95-5.63c3.91 0 9.05 1.21 15.43 3.59 6.36 2.39 10.45 3.6 12.24 3.6 1.34 0 5.88-1.42 13.57-4.24 7.28-2.62 13.42-3.7 18.45-3.28 13.63 1.1 23.87 6.47 30.68 16.15-12.19 7.39-18.22 17.73-18.1 31 .11 10.34 3.86 18.94 11.23 25.77 3.34 3.17 7.07 5.62 11.22 7.36-.9 2.61-1.85 5.11-2.86 7.51zM119.11 7.24c0 8.1-2.96 15.67-8.86 22.67-7.12 8.32-15.73 13.13-25.07 12.37a25.2 25.2 0 0 1-.19-3.07c0-7.78 3.39-16.1 9.4-22.91 3-3.45 6.82-6.31 11.45-8.6 4.62-2.25 8.99-3.5 13.1-3.71.12 1.08.17 2.17.17 3.24z" fill="push.bg"
+          ProviderButton(label="GitHub로 시작하기", bg="push.t1", fg="push.bg", borderColor="push.t1", disabled=pending(signed), press=signIn("github"), testId="start-github")
             svg viewBox="0 0 24 24" width=20 height=20 aria-hidden="true"
               path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z" fill="push.bg"
           button press=startPhone disabled=pending(signed) appearance="none" align-self="center" min-height=44 padding="0 16px" display="flex" align-items="center" justify-content="center" testId="start-phone"

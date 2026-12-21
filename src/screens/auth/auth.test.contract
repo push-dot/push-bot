@@ -479,7 +479,7 @@ test "the start screen offers Google, Apple and GitHub above the phone link, as 
   expect tree has "start-apple"
   expect tree has "start-github"
   expect tree has "start-phone"
-  expect text "start-google" == "Google로 시작하기"
+  expect text "start-google" == "Google로 로그인"
   expect text "start-apple" == "Apple로 계속하기"
   expect text "start-github" == "GitHub로 시작하기"
   expect text "start-phone" == "휴대폰 번호로 시작하기"
@@ -507,9 +507,9 @@ test "the Apple button asks Apple's sign-in where the host offers it" on web, io
   clock data
   expect sent signInWith.0 == "apple"
 
-test "a host with no Apple sign-in shows no Apple button, as fo-mobile hides it off iOS" on linux
+test "the Apple button stays visible even where the host reports no Apple sign-in" on linux
   expect tree has "start-google"
-  expect tree missing "start-apple"
+  expect tree has "start-apple"
 
 test "a failed sign-in says which provider failed in an alert that closes back to the start screen"
   answer source signInWith with {"ok": false, "message": "GitHub 로그인에 실패했어요"}
