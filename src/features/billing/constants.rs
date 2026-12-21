@@ -2,6 +2,35 @@ pub const BOT_BUNDLE_ID: &str = "app.push.bot";
 pub const PRODUCT_PRO: &str = "push.bot.pro.monthly";
 pub const PRODUCT_ULTRA: &str = "push.bot.ultra.monthly";
 pub const PRODUCT_TOPUP: &str = "push.bot.credits.topup";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FallbackProduct {
+    pub item_id: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    pub display_price: &'static str,
+}
+
+pub const FALLBACK_PRODUCTS: [FallbackProduct; 3] = [
+    FallbackProduct {
+        item_id: PRODUCT_ULTRA,
+        title: "ULTRA",
+        description: "",
+        display_price: "₩149,000",
+    },
+    FallbackProduct {
+        item_id: PRODUCT_PRO,
+        title: "PRO",
+        description: "",
+        display_price: "₩44,000",
+    },
+    FallbackProduct {
+        item_id: PRODUCT_TOPUP,
+        title: "크레딧 1,500",
+        description: "1,500 크레딧을 충전해요",
+        display_price: "₩14,000",
+    },
+];
 pub const MANAGE_SUBSCRIPTIONS_URL: &str = "https://apps.apple.com/account/subscriptions";
 pub const APP_STORE: &str = "APP_STORE";
 pub const INVALID_PURCHASE: &str = "purchase is not valid";
@@ -22,7 +51,6 @@ pub const PLAN_RESTORE: &str = "구매 항목 복원";
 
 pub const PRICE_PER_MONTH: &str = " / 1개월";
 pub const PRICE_FREE: &str = "무료";
-pub const PRICE_UNAVAILABLE: &str = "가격 정보 없음";
 
 pub const SUBSCRIPTION_TERMS: [&str; 5] = [
     "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",

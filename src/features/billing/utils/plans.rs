@@ -100,25 +100,43 @@ fn store_price<'a>(prices: &'a [StorePrice], item_id: &str) -> Option<&'a StoreP
     prices.iter().find(|p| p.item_id == item_id && !p.display_price.is_empty())
 }
 
+fn fallback(item_id: &str) -> Option<&'static FallbackProduct> {
+    FALLBACK_PRODUCTS.iter().find(|p| p.item_id == item_id)
+}
+
 fn plan_price(key: PlanKey, prices: &[StorePrice]) -> (String, bool) {
     match key {
         PlanKey::Free => (PRICE_FREE.into(), false),
-        _ => store_price(prices, product_of(key)).map_or((PRICE_UNAVAILABLE.into(), true), |p| (format!("{}{PRICE_PER_MONTH}", p.display_price), false)),
+        _ => {
+            let item_id = product_of(key);
+            let price = store_price(prices, item_id)
+                .map(|p| p.display_price.as_str())
+                .or_else(|| fallback(item_id).map(|p| p.display_price))
+                .unwrap_or_default();
+            (format!("{price}{PRICE_PER_MONTH}"), false)
+        }
     }
 }
 
 pub fn credits_view(prices: &[StorePrice]) -> CreditsView {
     let price = store_price(prices, PRODUCT_TOPUP);
+    let fallback = fallback(PRODUCT_TOPUP);
     CreditsView {
-        price_text: price.map_or(PRICE_UNAVAILABLE.into(), |p| {
-            if p.title.is_empty() {
-                p.display_price.clone()
-            } else {
-                format!("{} · {}", p.title, p.display_price)
-            }
-        }),
-        price_unavailable: price.is_none(),
-        buyable: price.is_some(),
+        price_text: price.map_or_else(
+            || {
+                let fallback = fallback.expect("a fallback for the credit pack");
+                format!("{} · {}", fallback.title, fallback.display_price)
+            },
+            |p| {
+                if p.title.is_empty() {
+                    p.display_price.clone()
+                } else {
+                    format!("{} · {}", p.title, p.display_price)
+                }
+            },
+        ),
+        price_unavailable: false,
+        buyable: true,
         terms: CREDIT_TERMS.iter().map(|t| t.to_string()).collect(),
     }
 }
@@ -194,7 +212,7 @@ pub fn plan_view(b: &BillingSource, prices: &[StorePrice]) -> PlanView {
                 features: features.iter().map(|f| f.to_string()).collect(),
                 badge: plan_badge(*key, plan).into(),
                 current: *key == plan,
-                buyable: notice.is_none() && *key != PlanKey::Free && *key != plan && store_price(prices, product_of(*key)).is_some(),
+                buyable: notice.is_none() && *key != PlanKey::Free && *key != plan,
                 item_id: product_of(*key).into(),
             }
         })
@@ -317,7 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn without_a_storekit_price_the_item_says_so_and_cannot_be_bought() {
+    fn without_a_storekit_price_the_fallback_price_shows_and_the_item_can_be_bought() {
         let v = plan_view(
             &billing(None, None, None),
             &[price(PRODUCT_PRO, "PRO", "₩44,000"), price(PRODUCT_ULTRA, "ULTRA", "")],
@@ -325,16 +343,26 @@ mod tests {
         let ultra = &v.cards[0];
         assert_eq!(
             (ultra.price_text.as_str(), ultra.price_unavailable, ultra.buyable),
-            (PRICE_UNAVAILABLE, true, false)
+            ("₩149,000 / 1개월", false, true)
         );
         assert!(v.cards[1].buyable);
         assert_eq!(
             (v.credits.price_text.as_str(), v.credits.price_unavailable, v.credits.buyable),
-            (PRICE_UNAVAILABLE, true, false)
+            ("크레딧 1,500 · ₩14,000", false, true)
         );
         let none = plan_view(&billing(None, None, None), &[]);
-        assert!(none.cards.iter().all(|c| !c.buyable));
+        let buyable: Vec<bool> = none.cards.iter().map(|c| c.buyable).collect();
+        assert_eq!(buyable, [true, true, false]);
         assert_eq!(none.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
+    }
+
+    #[test]
+    fn the_fallback_catalog_carries_the_credit_pack() {
+        let credit = fallback(PRODUCT_TOPUP).expect("credit fallback");
+        assert_eq!(
+            (credit.title, credit.description, credit.display_price),
+            ("크레딧 1,500", "1,500 크레딧을 충전해요", "₩14,000")
+        );
     }
 
     #[test]
