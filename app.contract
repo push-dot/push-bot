@@ -55,6 +55,7 @@ shape LegalGate
 
 shape AppDelivery
   version: string
+  buildNumber: string
 
 shape UpdateGate
   minVersion: string
@@ -156,7 +157,7 @@ component PushBot
     setScheme(theme)
   resource delivery = exactDelivery() as shape AppDelivery
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
-  resource access = access(appVersion) as shape Access
+  resource access = access(appVersion, delivery.buildNumber) as shape Access
   resource siteActions = siteActions() as shape SiteActions
   resource gate = legalGate() as shape LegalGate
   task watchGate when access.kind == "admitted"
@@ -288,6 +289,13 @@ component PushBot
   action sendOffset
     send offsetSet = setTimeOffset(deviceTime.utcOffset)
   resource pushPermission = pushPermissionState() as shape PushPermissionStatus
+  state startupPushAsked = false
+  mutation startupPushRead as shape PushPermissionStatus
+  task startupDiagnosticsPush when not startupPushAsked and not pending(access) and (access.kind == "admitted" or access.kind == "signedOut")
+    after(1, readStartupPush)
+  action readStartupPush
+    startupPushAsked = true
+    send startupPushRead = startupPush()
   mutation pushAsked as shape PushSubscription refreshes pushPermission
   task recheckPush when failed(pushAsked)
     after(1, readPushPermission)

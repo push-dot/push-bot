@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 
 use super::push_devices::Release;
 use super::Auth;
+use crate::app::diagnostics;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, PhoneReply, Reply};
 use crate::app::App;
 use crate::features::auth::api::*;
@@ -432,6 +433,7 @@ impl ClearShared {
 
 fn forget(app: &mut App, store: &mut Store) {
     app.user_id.clear();
+    app.startup.clear_memory();
     let auth = &mut app.auth;
     auth.push.forget(store);
     auth.profile_default_pending = false;
@@ -448,6 +450,7 @@ enum SignOutStep {
     LoggingOut,
     Clearing(ClearShared),
     ClearingCache,
+    ClearingDiagnostics,
 }
 
 #[derive(Debug, Default)]
@@ -516,7 +519,11 @@ impl Flow for SignOut {
                     Next::Need(crate::app::cache::clear())
                 }
             },
-            (SignOutStep::ClearingCache, _) => Next::Done(Reply::SignedOut),
+            (SignOutStep::ClearingCache, _) => {
+                self.0 = SignOutStep::ClearingDiagnostics;
+                Next::Need(diagnostics::clear())
+            }
+            (SignOutStep::ClearingDiagnostics, _) => Next::Done(Reply::SignedOut),
         }
     }
 }
@@ -525,6 +532,7 @@ impl Flow for SignOut {
 pub struct AccountDeleted {
     clearing: Option<ClearShared>,
     cache_cleared: bool,
+    diagnostics_cleared: bool,
 }
 
 impl Flow for AccountDeleted {
@@ -539,6 +547,10 @@ impl Flow for AccountDeleted {
         if !self.cache_cleared {
             self.cache_cleared = true;
             return Next::Need(crate::app::cache::clear());
+        }
+        if !self.diagnostics_cleared {
+            self.diagnostics_cleared = true;
+            return Next::Need(diagnostics::clear());
         }
         Next::Done(Reply::SignedOut)
     }

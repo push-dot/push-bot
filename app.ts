@@ -10,7 +10,7 @@ void (pushBotApiOrigin || pushBotEasProjectId || apnsSandbox);
 export const appId = 'app.push.bot';
 
 /** Web JS reads clipboard here; Rust keeps chat state via chatReadClipboard's pasted arg. */
-export const grants = 'clipboard.read\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache';
+export const grants = 'clipboard.read\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics';
 
 async function chatClipboardText(): Promise<string> {
   try {

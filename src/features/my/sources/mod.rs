@@ -15,6 +15,7 @@ use super::api::{
     on, patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
     profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure, user_id,
 };
+use crate::app::diagnostics::{StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
@@ -835,7 +836,10 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             delete_conversation_memories(),
             Some(Box::leak(failed_text(FAILED_CONVERSATION_MEMORY_REMOVE).into_boxed_str())),
         )),
-        "meProfile" => flow(Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0)))),
+        "meProfile" => flow(Tracked::<_, ValuePark>::new(
+            Steps::new(vec![get_profile()], |app, _, _, mut got| profile_value(app, got.remove(0))),
+            StepKind::Me,
+        )),
         "meProfiles" => flow(ProfileList::new()),
         "meSaveProfile" => {
             let section = text(args, 0);

@@ -1,15 +1,18 @@
 mod entry;
 mod push_devices;
 mod social;
+mod startup;
 
 pub use entry::*;
 pub use push_devices::*;
 pub use social::*;
+pub use startup::*;
 
 use exact_runner::failure::FailureCode;
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
+use crate::app::diagnostics::{AccessPark, StepKind, Tracked};
 use crate::app::flow::{PhoneReply, Reply};
 use crate::app::runtime::Start;
 use crate::app::{App, GATE_TOPIC};
@@ -19,7 +22,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 13] = [
+pub const SOURCES: [&str; 14] = [
     "access",
     "sendCode",
     "verifyCode",
@@ -30,6 +33,7 @@ pub const SOURCES: [&str; 13] = [
     "signOut",
     "openLink",
     "pushRegister",
+    "startupPush",
     "legalGate",
     "agreeConsents",
     "dismissConsent",
@@ -66,8 +70,10 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
     match source {
         "access" => {
             app.set_client_version(&text(args, 0));
-            flow(Box::new(AccessFlow::default()))
+            app.set_build(&text(args, 1));
+            flow(Box::new(Tracked::<_, AccessPark>::new(AccessFlow::default(), StepKind::Access)))
         }
+        "startupPush" => flow(Box::new(startup_push())),
         "sendCode" => flow(Box::new(SendCode(text(args, 0)))),
         "verifyCode" => flow(Box::new(VerifyCode {
             phone: text(args, 0),

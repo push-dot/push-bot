@@ -41,6 +41,8 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "secret.keep notice",
             "fs.read app:/data/list-cache",
             "fs.write app:/data/list-cache",
+            "fs.read app:/data/diagnostics",
+            "fs.write app:/data/diagnostics",
             "fs.read app:/tmp/picked",
             "fs.read app:/cache/share",
             "fs.write app:/cache/share",
