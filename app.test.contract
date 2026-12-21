@@ -19,10 +19,10 @@ test "an admitted person moves between the four tabs"
   expect tree has "tab-code-icon"
   expect tree has "tab-materials-icon"
   expect tree has "tab-my-icon"
-  expect text "tab-bots-label" == "채팅"
-  expect text "tab-code-label" == "Code"
-  expect text "tab-materials-label" == "보관함"
-  expect text "tab-my-label" == "마이"
+  expect tree missing "tab-bots-label"
+  expect tree missing "tab-code-label"
+  expect tree missing "tab-materials-label"
+  expect tree missing "tab-my-label"
   expect tree missing "tab-applications-icon"
   expect tree missing "tab-projects-icon"
   tap "tab-code"
@@ -206,10 +206,10 @@ test "at the largest text size every tab icon stays inside its tab"
   prefer root-font-size "53"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   expect tree has "tab-bots-icon"
-  expect text "tab-bots-label" == "채팅"
-  expect text "tab-code-label" == "Code"
-  expect text "tab-materials-label" == "보관함"
-  expect text "tab-my-label" == "마이"
+  expect tree missing "tab-bots-label"
+  expect tree missing "tab-code-label"
+  expect tree missing "tab-materials-label"
+  expect tree missing "tab-my-label"
   expect layout "tabs" left >= layout "root" left
   expect layout "tabs" right <= layout "root" right
   expect layout "tabs" bottom <= layout "root" bottom
@@ -252,23 +252,31 @@ test "tabs use the English catalog on an English device"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   clock data
-  expect text "tab-bots-label" == "Chat"
-  expect text "tab-materials-label" == "Library"
-  expect text "tab-my-label" == "My"
+  tap "Chat"
+  expect state nav.tab == "bots"
+  tap "Library"
+  expect state nav.tab == "materials"
+  tap "My"
+  expect state nav.tab == "my"
 
 test "a key missing from the English table falls back to the Korean base"
   locale "en-US"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   clock data
-  expect text "tab-code-label" == "Code"
+  tap "Code"
+  expect state nav.tab == "code"
 
 test "tabs stay Korean on a Korean device"
   locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   clock data
-  expect text "tab-bots-label" == "채팅"
-  expect text "tab-materials-label" == "보관함"
-  expect text "tab-my-label" == "마이"
-  expect text "tab-code-label" == "Code"
+  tap "채팅"
+  expect state nav.tab == "bots"
+  tap "보관함"
+  expect state nav.tab == "materials"
+  tap "마이"
+  expect state nav.tab == "my"
+  tap "Code"
+  expect state nav.tab == "code"

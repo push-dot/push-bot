@@ -297,3 +297,26 @@ test "at the largest text size the Push Bot name scales with the type ramp"
   clock data
   expect tree has "bot-hero-name"
   expect layout "bot-hero-name" height >= 40
+
+test "the tab bar shows icons only and keeps each tab's accessible name"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "b1", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 1, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect tree has "tabs"
+  expect tree has "tab-bots-icon"
+  expect tree has "tab-code-icon"
+  expect tree has "tab-materials-icon"
+  expect tree has "tab-my-icon"
+  expect tree missing "tab-bots-label"
+  expect tree missing "tab-code-label"
+  expect tree missing "tab-materials-label"
+  expect tree missing "tab-my-label"
+  tap "Code"
+  expect state nav.tab == "code"
+  tap "보관함"
+  expect state nav.tab == "materials"
+  tap "마이"
+  expect state nav.tab == "my"
+  tap "채팅"
+  expect state nav.tab == "bots"
