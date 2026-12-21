@@ -91,6 +91,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "docView",
     "docName",
     "docPreview",
+    "docShareLink",
+    "docShareRevoke",
     "setBaseDoc",
     "renameDoc",
     "duplicateDoc",

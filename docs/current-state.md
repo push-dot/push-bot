@@ -83,7 +83,7 @@ Push 앱(fo-mobile)의 Bot 기능을 iPhone 앱으로 분리했어요. Exact로 
 | 서류 가져오기 | `/materials/import` | 완료 | 공용 `SheetBody` 모달: 왼쪽 제목, 파일에서 고르기 / Bot 채팅에서 새로 만들기 |
 | Bot에 보내기 | `/materials/send/:kind/:id` | 완료 | `fit` 바텀시트, Bot 목록은 60vh까지 스크롤 |
 | Bot 만들기 | `/materials/create-bot` | 완료 | |
-| 문서 보기 | `/materials/view/:kind/:id` | 완료 | 올린 파일은 원본으로 보여 줘요. PDF는 화면 안에서, Word는 카드의 "원본 보기"로 Quick Look을 열어요. 글자를 읽지 못한 파일은 안내와 함께 프로필 전환만 막아요 |
+| 문서 보기 | `/materials/view/:kind/:id` | 완료 | 올린 파일은 원본으로 보여 줘요. PDF는 화면 안에서, Word는 카드의 "원본 보기"로 Quick Look을 열어요. 글자를 읽지 못한 파일은 안내와 함께 프로필 전환만 막아요. 문서에서 `공유 링크 만들기`를 누르면 `POST /api/v1/documents/:id/share`로 링크를 만들고 만료 시각을 보여 줘요. `링크 끊기`는 확인 알림 뒤 `DELETE /api/v1/documents/:id/share`로 끊어요. 현재 링크 상태 조회는 서버가 아직 제공하지 않아 이번에 만든 링크만 보여 줘요. 기존 파일 내보내기는 그대로예요 |
 | 이름 변경 | `/materials/rename/:kind/:id` | 완료 | 페이지형 공용 `SheetBody`와 네이티브 `<header>`: 이름 필드와 글자 수는 헤더 아래에 붙고, 적용 버튼은 키보드 위에 12pt 여백을 둬요 |
 | 프로필로 보내기 | `/docs/:id/to-profile` | 완료 | 채팅 카드의 `convert`도 이 라우트를 써요 |
 | 경력 | `/materials` 경력 탭 | 진행 | `GET /api/v1/career-evidence`로 경력 근거를 보여 줘요. `verificationStatus`가 `PENDING`인 초안에는 `확인 필요` 라벨을 붙여요. 요약은 문장·`저장소`·`PR #번호`·`바뀐 파일` 수를 줄바꿈해 보여 줘요. 항목을 누르면 `/materials/evidence/:id` 페이지 시트에서 제목·내용을 고쳐요. 저장하기 버튼은 이름 변경 시트처럼 키보드 위 12pt에 붙고, 제목만 고쳐도 저장하는 내용은 원문 그대로예요. 저장은 `POST /api/v1/career-evidence`로 `supersedesId`를 남긴 새 경력을 만들고 이전 초안을 archive해요 |

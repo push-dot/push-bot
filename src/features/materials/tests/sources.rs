@@ -382,6 +382,29 @@ fn an_unknown_kind_or_tab_is_refused_without_a_request() {
 }
 
 #[test]
+fn a_document_share_link_reads_its_expiry_and_can_be_revoked() {
+    let mut w = world(|_, path, _| {
+        assert!(path.starts_with("/documents/d1/share"), "{path}");
+        data(json!({
+            "token": "t",
+            "path": "/api/v1/documents/shared/t",
+            "versionId": "v1",
+            "createdAt": "2026-12-21T06:00:00Z",
+            "expiresAt": "2026-12-28T06:00:00Z"
+        }))
+    });
+    let link: shapes::DocShareLink = ask(&mut w, "docShareLink", &[s("d1")]);
+    assert!(link.ok);
+    assert_eq!(link.path, "/api/v1/documents/shared/t");
+    assert_eq!(link.expires_at, "12월 28일 오후 3:00");
+
+    let mut w = world(|_, _, _| data(json!({ "revoked": true })));
+    let revoked: shapes::DocShareRevoke = ask(&mut w, "docShareRevoke", &[s("d1")]);
+    assert!(revoked.ok);
+    assert!(revoked.revoked);
+}
+
+#[test]
 fn dated_rows_and_facts_read_the_device_zone_and_korea_when_it_is_unknown() {
     let at = "2026-11-09T03:00:00Z";
     let mut item = file("f1");
