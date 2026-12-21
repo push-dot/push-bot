@@ -79,6 +79,7 @@ enum AccessStep {
     Entry,
     Redeem(Value),
     Apply(bool),
+    ClearCache(Access),
 }
 
 #[derive(Debug)]
@@ -90,8 +91,8 @@ impl Default for AccessFlow {
     }
 }
 
-fn signed_out_on_unauthorized(failure: &ApiFailure) -> Option<Next> {
-    (failure.kind == ErrorKind::Unauthorized).then(|| Next::Done(Reply::Access(Ok(session_ended(session_end_of(&failure.code))))))
+fn signed_out_on_unauthorized(failure: &ApiFailure) -> Option<Access> {
+    (failure.kind == ErrorKind::Unauthorized).then(|| session_ended(session_end_of(&failure.code)))
 }
 
 fn finish(auth: &mut Auth, now: f64, access: Access) -> Next {
@@ -138,6 +139,8 @@ impl Flow for AccessFlow {
     fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
         let auth = &mut app.auth;
         if self.0 == AccessStep::Start {
+            let sign_in = auth.sessions.sign_in();
+            app.library.sync(sign_in);
             if crate::shared::infra::mock::enabled() {
                 crate::shared::infra::mock::seed(&mut auth.sessions, store);
             }
@@ -147,6 +150,10 @@ impl Flow for AccessFlow {
             let signed_in = session.is_some();
             let entry = auth.entry.sync(&auth.sessions);
             if !signed_in {
+                if app.library.take_cache_clear() {
+                    self.0 = AccessStep::ClearCache(needs_phone());
+                    return Next::Need(crate::app::cache::clear());
+                }
                 return Next::Done(Reply::Access(Ok(needs_phone())));
             }
             if auth.profile_default_pending {
@@ -164,6 +171,9 @@ impl Flow for AccessFlow {
             return get_entry();
         }
         let step = self.0.clone();
+        if let AccessStep::ClearCache(access) = step {
+            return Next::Done(Reply::Access(Ok(access)));
+        }
         if step == AccessStep::Private {
             self.0 = AccessStep::Entry;
             return get_entry();
@@ -174,7 +184,9 @@ impl Flow for AccessFlow {
                 Some(Ok(value)) => value.unwrap_or_default(),
                 Some(Err(failure)) => {
                     if let Some(next) = signed_out_on_unauthorized(&failure) {
-                        return next;
+                        app.user_id.clear();
+                        self.0 = AccessStep::ClearCache(next);
+                        return Next::Need(crate::app::cache::clear());
                     }
                     return Next::Done(Reply::Access(Err(failure)));
                 }
@@ -187,7 +199,9 @@ impl Flow for AccessFlow {
                 Some(Ok(value)) => value.unwrap_or_default(),
                 Some(Err(failure)) => {
                     if let Some(next) = signed_out_on_unauthorized(&failure) {
-                        return next;
+                        app.user_id.clear();
+                        self.0 = AccessStep::ClearCache(next);
+                        return Next::Need(crate::app::cache::clear());
                     }
                     return Next::Done(Reply::Access(Err(failure)));
                 }
@@ -210,7 +224,7 @@ impl Flow for AccessFlow {
             AccessStep::Redeem(_) if status_of(&value) == BotAccessStatus::Admitted => admitted(auth, store, now),
             AccessStep::Redeem(_) => self.line_up(auth, now, &value, false),
             AccessStep::Apply(failed) => finish(auth, now, access_of(status_of(&value), failed)),
-            AccessStep::Start | AccessStep::Private | AccessStep::Entry => unreachable!(),
+            AccessStep::Start | AccessStep::Private | AccessStep::Entry | AccessStep::ClearCache(_) => unreachable!(),
         }
     }
 }
@@ -243,6 +257,9 @@ impl Flow for VerifyCode {
         let value = data_of(got).map(|v| v.unwrap_or_default());
         if let Ok(v) = &value {
             auth.profile_default_pending = v.get("created").and_then(Value::as_bool).unwrap_or(false);
+            if let Some(id) = v.get("user").and_then(|u| u.get("id")).and_then(Value::as_str) {
+                app.user_id = id.into();
+            }
         }
         let saved = value.and_then(|v| session_of(&v, now)).map(|session| auth.sessions.save(store, &session));
         Next::Done(Reply::Phone(match saved {
@@ -365,7 +382,9 @@ impl ClearShared {
     }
 }
 
-fn forget(auth: &mut Auth, store: &mut Store) {
+fn forget(app: &mut App, store: &mut Store) {
+    app.user_id.clear();
+    let auth = &mut app.auth;
     auth.push.forget(store);
     auth.profile_default_pending = false;
     let _ = store.forget(INVITE_SECRET);
@@ -380,21 +399,22 @@ enum SignOutStep {
     Releasing(Release),
     LoggingOut,
     Clearing(ClearShared),
+    ClearingCache,
 }
 
 #[derive(Debug, Default)]
 pub struct SignOut(SignOutStep);
 
 impl SignOut {
-    fn clear(&mut self, auth: &mut Auth, store: &mut Store) -> Next {
-        forget(auth, store);
+    fn clear(&mut self, app: &mut App, store: &mut Store) -> Next {
+        forget(app, store);
         let mut clearing = ClearShared::default();
         let need = clearing.step(Got::Start);
         self.0 = SignOutStep::Clearing(clearing);
         need.map_or(Next::Done(Reply::SignedOut), Next::Need)
     }
 
-    fn log_out(&mut self, auth: &mut Auth, store: &mut Store, push_token: Option<String>) -> Next {
+    fn log_out(&mut self, app: &mut App, store: &mut Store, push_token: Option<String>) -> Next {
         match Sessions::load(store) {
             Some(session) => {
                 self.0 = SignOutStep::LoggingOut;
@@ -404,7 +424,7 @@ impl SignOut {
                 }
                 post_logout(body)
             }
-            None => self.clear(auth, store),
+            None => self.clear(app, store),
         }
     }
 }
@@ -430,36 +450,49 @@ impl Flow for SignOut {
                 next
             }
             (SignOutStep::Releasing(mut release), got) => match release.step(app, store, now, got) {
-                Next::Done(Reply::Released(token)) => self.log_out(&mut app.auth, store, token),
-                Next::Done(_) => self.log_out(&mut app.auth, store, None),
+                Next::Done(Reply::Released(token)) => self.log_out(app, store, token),
+                Next::Done(_) => self.log_out(app, store, None),
                 need => {
                     self.0 = SignOutStep::Releasing(release);
                     need
                 }
             },
-            (SignOutStep::LoggingOut, _) => self.clear(&mut app.auth, store),
+            (SignOutStep::LoggingOut, _) => self.clear(app, store),
             (SignOutStep::Clearing(mut clearing), got) => match clearing.step(got) {
                 Some(need) => {
                     self.0 = SignOutStep::Clearing(clearing);
                     Next::Need(need)
                 }
-                None => Next::Done(Reply::SignedOut),
+                None => {
+                    self.0 = SignOutStep::ClearingCache;
+                    Next::Need(crate::app::cache::clear())
+                }
             },
+            (SignOutStep::ClearingCache, _) => Next::Done(Reply::SignedOut),
         }
     }
 }
 
 #[derive(Debug, Default)]
-pub struct AccountDeleted(Option<ClearShared>);
+pub struct AccountDeleted {
+    clearing: Option<ClearShared>,
+    cache_cleared: bool,
+}
 
 impl Flow for AccountDeleted {
     fn step(&mut self, app: &mut App, store: &mut Store, _now: f64, got: Got) -> Next {
-        let auth = &mut app.auth;
-        if self.0.is_none() {
-            forget(auth, store);
+        if self.clearing.is_none() {
+            forget(app, store);
         }
-        let clearing = self.0.get_or_insert_with(ClearShared::default);
-        clearing.step(got).map_or(Next::Done(Reply::SignedOut), Next::Need)
+        let clearing = self.clearing.get_or_insert_with(ClearShared::default);
+        if let Some(need) = clearing.step(got) {
+            return Next::Need(need);
+        }
+        if !self.cache_cleared {
+            self.cache_cleared = true;
+            return Next::Need(crate::app::cache::clear());
+        }
+        Next::Done(Reply::SignedOut)
     }
 }
 

@@ -25,6 +25,7 @@ shape MaterialsView
   appUrl: string
   webUrl: string
   hasMore: bool
+  updatedAt: string
   rows: MaterialRow[]
 
 shape Media
@@ -80,6 +81,10 @@ component MaterialsList
                 text "자료를 새로 읽지 못했어요" class=c1 color="push.t3" flex=1
                 button press=retry pointerdown=keepFocus testId="materials-notice-retry"
                   text "다시 시도" class=c1 font-weight=700 color="push.acText"
+          if view.updatedAt != ""
+            section
+              row padding="18px 20px 6px"
+                text view.updatedAt class=c1 color="push.t3" testId="materials-updated"
           section
             for r in view.rows key=r.key
               if r.type == "section"

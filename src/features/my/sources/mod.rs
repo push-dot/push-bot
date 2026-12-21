@@ -13,7 +13,7 @@ use super::api::{
     careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, delete_notion, get_bot_access, get_consents, get_contact,
     get_google_integration, get_invites, get_memories, get_notion_integration, get_phone, get_profile, get_settings, google_integration, has_avatar, on,
     patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications, profile_documents,
-    profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure,
+    profile_list_gather, put_consents, put_terms_consent, read_all, skills, tenure, user_id,
 };
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::runtime::Start;
@@ -222,8 +222,12 @@ fn home(app: &App, store: &Store, got: Vec<Fetched>) -> Result<Value, ApiFailure
     .to_value())
 }
 
-fn profile_value(app: &App, got: Fetched) -> Result<Value, ApiFailure> {
+fn profile_value(app: &mut App, got: Fetched) -> Result<Value, ApiFailure> {
     let p = got?.unwrap_or_default();
+    let id = user_id(&p);
+    if !id.is_empty() {
+        app.user_id = id;
+    }
     let name = json_text(&p, "displayName");
     let careers = careers(&p);
     let skills = skills(&p);

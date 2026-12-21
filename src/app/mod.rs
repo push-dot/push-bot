@@ -1,3 +1,4 @@
+pub mod cache;
 pub mod flow;
 #[cfg(test)]
 pub mod kit;
@@ -40,6 +41,7 @@ pub struct App {
     pub expo: Expo,
     pub zone: Zone,
     pub library: Library,
+    pub user_id: String,
     pub version: String,
     pub update: UpdateGate,
 }
@@ -55,6 +57,7 @@ impl App {
             expo,
             zone: KOREA,
             library: Library::default(),
+            user_id: String::new(),
             version: DEFAULT_APP_VERSION.into(),
             update: UpdateGate::default(),
         }

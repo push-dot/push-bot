@@ -23,6 +23,9 @@ fn finish(app: &mut App, store: &mut Store, now: f64, got: Got, provider: Provid
     let value = data_of(got).map(|v| v.unwrap_or_default());
     if let Ok(v) = &value {
         app.auth.profile_default_pending = v.get("created").and_then(Value::as_bool).unwrap_or(false);
+        if let Some(id) = v.get("user").and_then(|u| u.get("id")).and_then(Value::as_str) {
+            app.user_id = id.into();
+        }
     }
     let saved = value.and_then(|v| session_of(&v, now)).map(|session| app.auth.sessions.save(store, &session));
     match saved {

@@ -157,6 +157,7 @@
         ],
         "total": 3,
         "hasMore": true,
+        "updatedAt": "",
         "jobsAppUrl": "push://jobs",
         "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
       },
@@ -208,6 +209,7 @@
         ],
         "total": 3,
         "hasMore": false,
+        "updatedAt": "",
         "jobsAppUrl": "push://jobs",
         "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
       },
@@ -259,6 +261,7 @@
         ],
         "total": 3,
         "hasMore": false,
+        "updatedAt": "",
         "jobsAppUrl": "push://jobs",
         "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs"
       }

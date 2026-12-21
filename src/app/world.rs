@@ -43,6 +43,7 @@ pub struct World {
     pub app: App,
     pub store: Store,
     pub files: BTreeMap<String, ()>,
+    pub stored: BTreeMap<String, Vec<u8>>,
     pub calls: Vec<Call>,
     pub now: f64,
     pub route: Route,
@@ -99,6 +100,7 @@ impl World {
             ),
             store: store(&kept),
             files: BTreeMap::new(),
+            stored: BTreeMap::new(),
             calls: vec![],
             now: NOW,
             route: Box::new(route),
@@ -180,10 +182,32 @@ impl World {
                 let mut names: Vec<String> = self
                     .files
                     .keys()
+                    .chain(self.stored.keys())
                     .filter_map(|f| f.strip_prefix(&format!("{path}/")).and_then(|rest| rest.split('/').next()).map(str::to_string))
                     .collect();
+                names.sort();
                 names.dedup();
                 json!(names)
+            }
+            Some("fs.readFile") => match self.stored.get(&path) {
+                Some(bytes) => json!({ "base64": exact_runner::agent::base64(bytes) }),
+                None => json!({ "error": "ENOENT" }),
+            },
+            Some("fs.atomicWriteFile") | Some("fs.writeFile") | Some("fs.appendFile") => {
+                let text = op["args"]["text"].as_str().unwrap_or_default();
+                let entry = self.stored.entry(path.clone()).or_default();
+                if op["op"].as_str() == Some("fs.appendFile") {
+                    entry.extend_from_slice(text.as_bytes());
+                } else {
+                    *entry = text.as_bytes().to_vec();
+                }
+                Value::Null
+            }
+            Some("fs.rm") => {
+                let prefix = format!("{path}/");
+                self.files.retain(|name, _| name != &path && !name.starts_with(&prefix));
+                self.stored.retain(|name, _| name != &path && !name.starts_with(&prefix));
+                Value::Null
             }
             _ => {
                 self.files.remove(&path);

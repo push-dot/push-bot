@@ -72,6 +72,7 @@ pub fn view(v: &MaterialsView) -> shapes::MaterialsView {
         app_url: v.app_url.clone(),
         web_url: v.web_url.clone(),
         has_more: v.has_more,
+        updated_at: String::new(),
         rows: v.rows.iter().map(row).collect(),
     }
 }
