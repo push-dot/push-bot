@@ -48,6 +48,7 @@ pub struct FailedSend {
     pub id: String,
     pub body: Outgoing,
     pub key: String,
+    pub retryable: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -150,6 +151,7 @@ impl Session {
             for row in &mut rows {
                 if row.id == failed.id && row.kind == RowKind::User {
                     row.kind = RowKind::Failed;
+                    row.retryable = failed.retryable;
                 }
             }
         }
@@ -423,12 +425,14 @@ pub fn error_of(f: &ApiFailure) -> ServerError {
         ServerError {
             code: crate::features::chat::STREAM_LOST.into(),
             message: f.message.clone(),
+            user_message: String::new(),
             details: None,
         }
     } else {
         ServerError {
             code: f.code.clone(),
             message: f.message.clone(),
+            user_message: f.user_message.clone().unwrap_or_default(),
             details: None,
         }
     }

@@ -58,5 +58,6 @@
   "code.plugins.reapprove.later": "Later",
   "chat.handover.prompt": "When you finish in the browser, tap the button.",
   "chat.handover.done": "Done",
-  "chat.handover.completed": "Browser step complete"
+  "chat.handover.completed": "Browser step complete",
+  "error.needsPerson": "We can't start this right now. We're fixing it."
 }

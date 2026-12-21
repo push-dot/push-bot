@@ -11,9 +11,10 @@ use crate::features::chat::api::{
     allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, post_operation_input, put_consents, reply_error,
     stream_request, transcript_need, with_status,
 };
-use crate::features::chat::constants::WANT_PAGES;
+use crate::features::chat::constants::{NEEDS_PERSON, WANT_PAGES};
 use crate::features::chat::{
-    mark_row, parse_data, rows_of, CardContext, ChatAction, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
+    mark_row, parse_data, rows_of, CardContext, ChatAction, ChatItem, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED,
+    UPLOAD_TOO_LARGE,
 };
 use crate::features::files::{upload_failure_kind, UploadFailure};
 use crate::shapes::{self, ContractValue};
@@ -38,6 +39,7 @@ pub fn close_of(outcome: &Outcome) -> CloseReason {
         Outcome::Response(r) => CloseReason::Rejected(reply_error(r).unwrap_or(ServerError {
             code: format!("HTTP_{}", r.status),
             message: String::new(),
+            user_message: String::new(),
             details: None,
         })),
         Outcome::Failed {
@@ -46,6 +48,7 @@ pub fn close_of(outcome: &Outcome) -> CloseReason {
         } => CloseReason::Rejected(ServerError {
             code: "REFUSED".into(),
             message: message.clone(),
+            user_message: String::new(),
             details: None,
         }),
         _ => CloseReason::Ended,
@@ -341,10 +344,12 @@ impl ChatFlow for Thread {
                             s.on_action(ChatAction::Closed(close_of(&outcome)));
                             if sent && matches!(s.state.link, Link::Closed) && s.consent.is_none() {
                                 if let Some(body) = s.inflight.clone() {
+                                    let retryable = !matches!(s.state.items.last(), Some(ChatItem::Error { error, .. }) if error.code == NEEDS_PERSON);
                                     s.failed_send = Some(FailedSend {
                                         id: format!("local-{}", s.sent),
                                         body,
                                         key: s.inflight_key.clone(),
+                                        retryable,
                                     });
                                 }
                             }
@@ -403,6 +408,7 @@ impl ChatFlow for Thread {
                     let error = ServerError {
                         code: upload_code(&f).into(),
                         message: f.message.clone(),
+                        user_message: f.message.clone(),
                         details: f.details.as_ref().map(|d| Json::Object(d.clone())),
                     };
                     app.chat().sessions.of(&bot).fail_with(error);
@@ -484,7 +490,7 @@ impl ChatFlow for Handover {
             }),
             Err(f) => s.dispatch(&ChatAction::HandoverFailed {
                 operation_id: self.operation_id.clone(),
-                message: f.message,
+                message: f.user_message.clone().unwrap_or(f.message),
                 expired: f.code == "HANDOVER_EXPIRED",
             }),
         }

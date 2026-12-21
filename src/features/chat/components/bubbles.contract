@@ -188,8 +188,9 @@ component FailedUserBubble
       UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk)
       row align-items="center" gap=8 margin-top=6
         text "메시지를 보내지 못했어요" class=c1 color="push.t2" testId=`user-failed-${row.id}`
-        button press=retry min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
-          text "다시 보내기" class=c1 font-weight=600 color="push.t1"
+        if row.retryable
+          button press=retry min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
+            text "다시 보내기" class=c1 font-weight=600 color="push.t1"
 
 component BotBubble
   props
@@ -229,7 +230,10 @@ component NoticeBubble
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
-        RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+        if row.errorCode == "NEEDS_PERSON" and row.text == ""
+          text t("error.needsPerson") class=b1 color=ink testId=`notice-text-${row.id}`
+        else
+          RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
 
 component ToolActivityBubble
   props

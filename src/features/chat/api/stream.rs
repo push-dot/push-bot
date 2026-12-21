@@ -78,6 +78,7 @@ pub fn reply_error(response: &exact_runner::Response) -> Option<ServerError> {
     Some(ServerError {
         code,
         message: error.get("message").and_then(Json::as_str).unwrap_or_default().into(),
+        user_message: error.get("userMessage").and_then(Json::as_str).unwrap_or_default().into(),
         details: Some(details),
     })
 }

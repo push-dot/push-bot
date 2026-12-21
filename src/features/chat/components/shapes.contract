@@ -87,6 +87,8 @@ shape ChatRow
   messageId: string
   kind: string
   text: string
+  errorCode: string
+  retryable: bool
   blocks: Block[]
   paragraphs: Block[][]
   sources: SourceLink[]

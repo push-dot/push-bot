@@ -68,6 +68,7 @@ pub fn token_of(outcome: Outcome) -> Result<String, ApiFailure> {
                 status: r.status,
                 code: INVALID_RESPONSE.into(),
                 message: "Expo push token exchange returned no expoPushToken".into(),
+                user_message: None,
                 details: None,
             }),
         Outcome::Response(r) => Err(ApiFailure {
@@ -77,6 +78,7 @@ pub fn token_of(outcome: Outcome) -> Result<String, ApiFailure> {
             message: error_field(&r.body, "message")
                 .map(|detail| redact(&detail))
                 .unwrap_or_else(|| format!("Expo push token exchange failed ({})", r.status)),
+            user_message: None,
             details: None,
         }),
         Outcome::Failed { message, .. } => Err(network_failure(&redact(&message))),

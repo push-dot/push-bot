@@ -1671,3 +1671,27 @@ test "an expired browser handover shows the server message and hides the button"
   clock data
   expect text "handover-error-op-1" == "브라우저 단계 시간이 지났어요. 다시 시도해 주세요."
   expect tree missing "handover-done-op-1"
+
+test "a NEEDS_PERSON refusal shows the server message and no resend"
+  locale "ko"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 503 {"error": {"code": "NEEDS_PERSON", "message": "needs a person", "userMessage": "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요.", "requestId": "r1", "details": null}}
+  type "composer" "해 줘"
+  tap "composer-send"
+  clock data
+  expect text "notice-err-1" == "지⁠금⁠은 작⁠업⁠을 시⁠작⁠할 수 없⁠어⁠요⁠. 저⁠희⁠가 고⁠치⁠고 있⁠어⁠요⁠."
+  expect tree has "user-failed-local-1"
+  expect tree missing "user-retry-local-1"
+
+test "a NEEDS_PERSON run error without a user message uses the catalog line"
+  locale "ko"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "error", "error": {"code": "NEEDS_PERSON", "message": "needs a person"}, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+  type "composer" "해 줘"
+  tap "composer-send"
+  clock data
+  expect text "notice-text-err-j1:1" == "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."
+  expect tree missing "user-retry-local-1"

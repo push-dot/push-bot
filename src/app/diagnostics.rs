@@ -860,6 +860,7 @@ mod tests {
             status: 500,
             code: "010-1234-5678".into(),
             message: "user@example.com".into(),
+            user_message: None,
             details: None,
         };
         assert_eq!(failure_code(&failure), "HTTP_500");
@@ -878,6 +879,7 @@ mod tests {
             status: 0,
             code: "NETWORK_ERROR".into(),
             message: String::new(),
+            user_message: None,
             details: None,
         };
         assert_eq!(failure_code(&network), "network");

@@ -41,6 +41,7 @@ pub struct ApiFailure {
     pub status: u16,
     pub code: String,
     pub message: String,
+    pub user_message: Option<String>,
     pub details: Option<Map<String, Value>>,
 }
 
@@ -54,6 +55,7 @@ pub fn aborted_failure() -> ApiFailure {
         status: 0,
         code: ABORTED.into(),
         message: String::new(),
+        user_message: None,
         details: None,
     }
 }
@@ -100,9 +102,8 @@ pub fn failure_from(status: u16, body: Option<&Value>, fallback_message: &str) -
         kind,
         status,
         code,
-        message: user_message_of(body)
-            .or_else(|| field("message").and_then(Value::as_str).map(str::to_string))
-            .unwrap_or_else(|| fallback_message.to_string()),
+        message: field("message").and_then(Value::as_str).unwrap_or(fallback_message).to_string(),
+        user_message: user_message_of(body),
         details: field("details").and_then(Value::as_object).cloned(),
     }
 }
@@ -211,6 +212,7 @@ pub fn malformed_failure(status: u16) -> ApiFailure {
         status,
         code: INVALID_RESPONSE.into(),
         message: MALFORMED_BODY.into(),
+        user_message: None,
         details: None,
     }
 }
@@ -254,6 +256,7 @@ mod tests {
                 status: 409,
                 code: "REVISION_CONFLICT".into(),
                 message: "stale".into(),
+                user_message: None,
                 details: json!({ "revision": 3 }).as_object().cloned(),
             }
         );
@@ -290,6 +293,7 @@ mod tests {
             status: 422,
             code: "BAD_DEVICE".into(),
             message: format!("echo ExponentPushToken[secret] and {apns}"),
+            user_message: None,
             details: None,
         };
         let reason = failure.log_reason();
@@ -307,6 +311,7 @@ mod tests {
             status: 0,
             code: NETWORK_ERROR.into(),
             message: "x".repeat(500),
+            user_message: None,
             details: None,
         };
         assert_eq!(failure.log_reason().chars().count(), 200);
@@ -321,6 +326,7 @@ mod tests {
                 status: 502,
                 code: "HTTP_ERROR".into(),
                 message: "Bad Gateway".into(),
+                user_message: None,
                 details: None,
             }
         );

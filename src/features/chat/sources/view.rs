@@ -144,6 +144,8 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         message_id: r.message_id,
         kind: row_kind(r.kind).into(),
         text: r.text,
+        error_code: r.error_code,
+        retryable: r.retryable,
         blocks: std::sync::Arc::unwrap_or_clone(r.blocks).into_iter().map(block).collect(),
         paragraphs: std::sync::Arc::unwrap_or_clone(r.paragraphs)
             .into_iter()

@@ -7,6 +7,7 @@ fn lost() -> ServerError {
     ServerError {
         code: STREAM_LOST.into(),
         message: "stream closed and could not be resumed".into(),
+        user_message: String::new(),
         details: None,
     }
 }
@@ -15,6 +16,7 @@ fn unauthorized() -> ServerError {
     ServerError {
         code: STREAM_UNAUTHORIZED.into(),
         message: "stream closed before the session was renewed".into(),
+        user_message: String::new(),
         details: None,
     }
 }

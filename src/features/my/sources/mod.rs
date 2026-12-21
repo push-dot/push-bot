@@ -142,6 +142,7 @@ fn invalid(code: &str) -> ApiFailure {
         status: 422,
         code: code.into(),
         message: code.into(),
+        user_message: None,
         details: None,
     }
 }
@@ -433,6 +434,7 @@ fn unavailable() -> ApiFailure {
         status: 503,
         code: "UNAVAILABLE".into(),
         message: "down".into(),
+        user_message: None,
         details: None,
     }
 }
@@ -1307,6 +1309,7 @@ mod memory_edit_tests {
             status: 409,
             code: "CONFLICT".into(),
             message: "x".into(),
+            user_message: None,
             details: details.as_object().cloned(),
         };
         assert_eq!(

@@ -134,6 +134,7 @@ impl Register {
                 status: 0,
                 code: TURN_TIMEOUT_CODE.into(),
                 message: "no registration turn in 30s".into(),
+                user_message: None,
                 details: None,
             },
         )

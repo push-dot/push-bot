@@ -401,6 +401,7 @@ mod tests {
             status,
             code: code.into(),
             message: code.into(),
+            user_message: None,
             details: None,
         }
     }

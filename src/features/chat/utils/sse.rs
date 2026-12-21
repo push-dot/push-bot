@@ -143,6 +143,7 @@ fn parse_error() -> StreamEvent {
             error: ServerError {
                 code: STREAM_PARSE.into(),
                 message: "malformed stream frame".into(),
+                user_message: String::new(),
                 details: None,
             },
         },
@@ -180,6 +181,7 @@ pub fn server_error_of(value: &Json) -> ServerError {
     ServerError {
         code: text(v, "code"),
         message: text(v, "message"),
+        user_message: text(v, "userMessage"),
         details: v.get("details").cloned(),
     }
 }
@@ -788,6 +790,7 @@ mod tests {
                     error: ServerError {
                         code: "FEATURE_DISABLED".into(),
                         message: String::new(),
+                        user_message: String::new(),
                         details: None
                     }
                 },

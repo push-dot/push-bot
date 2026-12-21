@@ -211,6 +211,7 @@ mod tests {
             status,
             code: "ERR".into(),
             message: String::new(),
+            user_message: None,
             details: reason.map(|r| json!({ "reason": r }).as_object().cloned().unwrap()),
         };
         let upload = Upload::new("app:/tmp/picked/1.txt", "a.txt", "text/plain", 2.0, "B".into());

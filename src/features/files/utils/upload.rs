@@ -187,6 +187,7 @@ mod tests {
             status,
             code: code.into(),
             message: String::new(),
+            user_message: None,
             details: details.and_then(|d| d.as_object().cloned()),
         }
     }

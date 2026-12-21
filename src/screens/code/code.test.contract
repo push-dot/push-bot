@@ -1564,3 +1564,19 @@ test "a broken Code session list stays in the Code tab and retry reads it again"
   clock data
   expect tree missing "code-sessions-error"
   expect tree has "code-empty"
+
+test "a NEEDS_PERSON run error shows the server message and no retry"
+  locale "ko"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "anthropic/claude-haiku-5-5", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "error", "error": {"code": "NEEDS_PERSON", "message": "needs a person", "userMessage": "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."}, "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  at "/code/s1"
+  clock data
+  clock settle
+  type "composer" "해 줘"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."
+  expect tree missing "code-session-retry"

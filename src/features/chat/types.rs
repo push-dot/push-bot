@@ -73,6 +73,7 @@ pub use crate::shared::api::contract::Attachment;
 pub struct ServerError {
     pub code: String,
     pub message: String,
+    pub user_message: String,
     pub details: Option<Json>,
 }
 

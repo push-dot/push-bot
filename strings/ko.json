@@ -59,5 +59,6 @@
   "code.plugins.reapprove.later": "나중에",
   "chat.handover.prompt": "브라우저에서 마치면 눌러 주세요",
   "chat.handover.done": "다 했어요",
-  "chat.handover.completed": "브라우저 단계를 마쳤어요"
+  "chat.handover.completed": "브라우저 단계를 마쳤어요",
+  "error.needsPerson": "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."
 }
