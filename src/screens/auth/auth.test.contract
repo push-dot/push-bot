@@ -533,3 +533,39 @@ test "a signed-in social account with no verified phone is asked for one and lin
   clock data
   expect sent linkPhone.0 == "+821012345678"
   expect sent linkPhone.1 == "123456"
+
+test "a review demo number and code pass the phone step after Apple sign-in and enter the app" on web, ios
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  answer source signInWith with {"ok": true, "message": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 200 {"data": {"phone": "+821055550000"}}
+  tap "start-apple"
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  clock data
+  expect tree has "title-phone"
+  type "phone-input" "01055550000"
+  tap "send-code"
+  clock data
+  expect sent sendCode.0 == "+821055550000"
+  type "otp-input" "246810"
+  tap "otp-confirm"
+  clock data
+  expect sent linkPhone.0 == "+821055550000"
+  expect sent linkPhone.1 == "246810"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "bots-list"
+  expect tree missing "title-otp"
+
+test "a wrong code after social sign-in stays on the otp screen with its error" on web, ios
+  answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 400 {"error": {"code": "PHONE_CODE_INVALID", "message": "bad"}}
+  type "phone-input" "01055550000"
+  tap "send-code"
+  clock data
+  type "otp-input" "000000"
+  tap "otp-confirm"
+  clock data
+  expect tree has "title-otp"
+  expect text "otp-error" == "인증번호가 맞지 않아요. 다시 확인해 주세요."

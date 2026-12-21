@@ -11,6 +11,8 @@ Paste this into App Store Connect > App Review Information > Notes. Keep the dem
 - The production server has `BOT_REVIEW_PHONE` and `BOT_REVIEW_CODE` set for this demo account. The SMS is not sent; enter the fixed code.
 - The demo account already has access. New accounts may see the invitation wait list; that is expected.
 
+After Sign in with Apple, Google, or GitHub, the app shows the phone verification step. Enter the demo phone number and verification code from App Review Information; the server accepts them and the account goes straight into the app.
+
 ## Tabs
 
 - Chat (채팅): ask the AI Bot to analyze job postings and draft or edit documents. The first request shows the third-party AI data-transfer consent sheet.

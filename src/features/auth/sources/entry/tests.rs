@@ -142,6 +142,39 @@ fn linking_a_phone_posts_it_with_the_code_and_a_taken_number_says_so() {
 }
 
 #[test]
+fn the_review_demo_number_and_code_pass_the_contact_step_and_enter() {
+    let unverified = reply(
+        200,
+        json!({ "data": { "status": "NONE", "source": null, "invitesLeft": 0, "phoneVerified": false, "joinedAt": null, "admittedAt": null } }),
+    );
+    let verified = Rc::new(Cell::new(false));
+    let flag = verified.clone();
+    let mut world = World::new(&signed_in(), move |r| {
+        let key = format!("{} {}", r.method, r.url.replace(BASE, ""));
+        match key.as_str() {
+            "GET /me/consents" => Some(consent(terms())),
+            "GET /me/bot-access" => Some(if flag.get() { access("ADMITTED") } else { unverified.clone() }),
+            "POST /auth/phone/send" => Some(reply(200, json!({ "data": { "cooldownSeconds": 60, "expiresAt": "x" } }))),
+            "POST /me/contact/phone" => {
+                flag.set(true);
+                Some(reply(200, json!({ "data": { "phone": "+821055550000" } })))
+            }
+            _ => Some(error(404, "NOT_FOUND")),
+        }
+    });
+    assert_eq!(read_access(&mut world), Ok(needs_contact()));
+    let sent = phone_of(world.run(SendCode("+821055550000".into())));
+    assert!(sent.ok);
+    let linked = phone_of(world.run(LinkPhone {
+        phone: "+821055550000".into(),
+        code: "246810".into(),
+    }));
+    assert!(linked.ok);
+    assert_eq!(world.calls.last().unwrap().body, json!({ "phone": "+821055550000", "code": "246810" }));
+    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Admitted);
+}
+
+#[test]
 fn a_new_account_asks_for_a_seat_and_is_admitted_when_one_is_open() {
     let mut world = World::new(
         &signed_in(),
