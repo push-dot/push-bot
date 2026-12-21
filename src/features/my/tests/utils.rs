@@ -410,3 +410,10 @@ fn the_paid_terms_row_opens_the_public_paid_terms_page() {
     let home = include_str!("../components/home.contract");
     assert!(home.contains("href=\"https://push.devcyjoon.tech/paid-terms\""));
 }
+
+#[test]
+fn the_account_row_does_not_claim_a_login_method_the_api_does_not_send() {
+    let home = include_str!("../components/home.contract");
+    assert!(!home.contains("전화번호로 로그인"));
+    assert!(!home.contains("my-account-login"));
+}

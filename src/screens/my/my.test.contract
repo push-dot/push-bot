@@ -34,7 +34,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect layout "title-my" x <= 60
   expect tree has "title-my-heading"
   expect text "my-account-name" == "김푸시"
-  expect text "my-account-login" == "전화번호로 로그인"
+  expect tree missing "my-account-login"
   expect text "my-initial" == "김"
   expect text "my-plan" == "구독관리"
   expect text "my-usage" == "사용량 42%"
@@ -747,7 +747,7 @@ test "the account card names the person and opens the account detail"
   tap "tab-my"
   clock data
   expect text "my-account-name" == "김푸시"
-  expect text "my-account-login" == "전화번호로 로그인"
+  expect tree missing "my-account-login"
   tap "my-account"
   clock settle
   clock data
