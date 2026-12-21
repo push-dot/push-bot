@@ -72,6 +72,7 @@ pub struct EventWire {
     pub seq: f64,
     pub kind: String,
     pub text: String,
+    pub phase: String,
 }
 
 pub fn session(v: &Json) -> Option<SessionWire> {
@@ -163,13 +164,10 @@ pub fn events(body: &Json) -> Vec<EventWire> {
                     if kind.is_empty() {
                         return None;
                     }
-                    let text = v
-                        .get("payload")
-                        .and_then(|p| p.get("text"))
-                        .and_then(Json::as_str)
-                        .unwrap_or_default()
-                        .to_string();
-                    Some(EventWire { seq, kind, text })
+                    let payload = v.get("payload");
+                    let text = payload.and_then(|p| p.get("text")).and_then(Json::as_str).unwrap_or_default().to_string();
+                    let phase = payload.and_then(|p| p.get("phase")).and_then(Json::as_str).unwrap_or_default().to_string();
+                    Some(EventWire { seq, kind, text, phase })
                 })
                 .collect()
         })

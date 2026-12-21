@@ -305,6 +305,41 @@ test "a new session streams tokens into the live reply"
   expect text "code-line-live-3" == "하⁠나 둘"
   expect tree has "composer-send"
 
+test "a blocked network request stays in the Code log while the status note changes"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "status", "phase": "network_blocked", "host": "example.com", "message": "example.com에 접속하지 못했어요. 허용된 주소가 아니에요.", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "status", "text": "계획을 세우는 중", "phase": "planning", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
+    event {"type": "done", "seq": 3, "at": "2026-12-13T00:00:03Z"} after 200
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect tree has "code-line-network-blocked-1"
+  clock +100
+  expect text "code-status" == "계획을 세우는 중"
+  expect tree has "code-line-network-blocked-1"
+  clock +100
+  expect tree has "code-line-network-blocked-1"
+  expect tree missing "code-status"
+
+test "a saved network_blocked event is drawn as a Code log line"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "completed"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "completed", "messages": [], "events": [{"seq": 1, "kind": "status", "payload": {"type": "status", "phase": "network_blocked", "host": "example.com", "message": "example.com에 접속하지 못했어요. 허용된 주소가 아니에요.", "seq": 1, "at": "2026-12-13T00:00:01Z"}}]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  tap "tab-code"
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  expect tree has "code-line-network-blocked-1"
+  expect tree missing "code-status"
+
 test "a dropped code stream resumes from the last event"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "이어서", "status": "running"}}

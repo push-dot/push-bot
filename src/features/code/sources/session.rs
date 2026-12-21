@@ -16,9 +16,9 @@ use crate::features::code::constants::{
     ACTION_BRANCH_PROTECTED, ACTION_CHECKS_FAILING, ACTION_DISCARD_FAILED, ACTION_FAILED, ACTION_GITHUB_CALL_FAILED, ACTION_GITHUB_NOT_CONNECTED,
     ACTION_GITHUB_PERMISSION_REQUIRED, ACTION_GITHUB_REPO_NOT_ALLOWED, ACTION_NETWORK, ACTION_NOT_PENDING, ACTION_PR_NOT_FROM_SESSION, ACTION_PR_NOT_MERGEABLE,
     ATTACHMENTS_REJECTED, ATTACHMENTS_TOO_BIG, ATTACHMENT_IN_USE_MESSAGE, BRANCH_PROTECTED, CHECKS_FAILING, GITHUB_CALL_FAILED, GITHUB_NOT_CONNECTED,
-    GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NO_PUBLISH, PR_NOT_FROM_SESSION, PR_NOT_MERGEABLE,
-    PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS, SEND_FAILED,
-    SESSIONS_FAILED, STREAM_LOST,
+    GITHUB_PERMISSION_REQUIRED, GITHUB_PUSH_FAILED, GITHUB_REPO_NOT_ALLOWED, MODEL_NOT_ALLOWED_MESSAGE, NETWORK_BLOCKED_LINE, NO_PUBLISH, PR_NOT_FROM_SESSION,
+    PR_NOT_MERGEABLE, PUBLISH_DISCARD_FAILED, PUBLISH_GITHUB_NOT_CONNECTED, PUBLISH_NETWORK, PUBLISH_NOT_PENDING, PUBLISH_PUSH_FAILED, RESUME_DELAYS_MS,
+    SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -372,6 +372,9 @@ enum Frame {
         seq: f64,
         note: String,
     },
+    NetworkBlocked {
+        seq: f64,
+    },
     Tool {
         seq: f64,
         note: String,
@@ -411,6 +414,7 @@ fn frame_of(data: &str) -> Option<Frame> {
     let phase = v.get("phase").and_then(Json::as_str).unwrap_or_default();
     Some(match kind {
         "token" => Frame::Token { seq, text: text.to_string() },
+        "status" if phase == "network_blocked" => Frame::NetworkBlocked { seq },
         "status" => Frame::Status {
             seq,
             note: note_of("status", text, phase),
@@ -454,6 +458,24 @@ fn frame_of(data: &str) -> Option<Frame> {
     })
 }
 
+fn push_network_blocked(lines: &mut Vec<Line>, seq: f64) {
+    let id = format!("network-blocked-{}", seq_text(seq));
+    if lines.iter().any(|line| line.id == id) {
+        return;
+    }
+    let body = NETWORK_BLOCKED_LINE.to_string();
+    lines.push(Line {
+        id,
+        role: "assistant".into(),
+        body: body.clone(),
+        blocks: md_blocks(&body),
+        paragraphs: Vec::new(),
+        attachments: Vec::new(),
+        plan: false,
+        plan_title: String::new(),
+    });
+}
+
 fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
     let from_bot_plan = view.from_bot_plan;
     let mut first_user = true;
@@ -491,7 +513,9 @@ fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWir
     view.seq = 0.0;
     for event in events {
         view.seq = view.seq.max(event.seq);
-        if event.kind == "token" {
+        if event.kind == "status" && event.phase == "network_blocked" {
+            push_network_blocked(&mut view.lines, event.seq);
+        } else if event.kind == "token" {
             view.live.push_str(&event.text);
         } else if (event.kind == "status" || event.kind == "tool") && !event.text.is_empty() {
             view.note = event.text;
@@ -535,6 +559,12 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
             if !note.is_empty() {
                 view.note = note;
             }
+            view.running = true;
+            false
+        }
+        Frame::NetworkBlocked { seq } => {
+            view.seq = view.seq.max(seq);
+            push_network_blocked(&mut view.lines, seq);
             view.running = true;
             false
         }
@@ -1498,6 +1528,46 @@ mod tests {
         let message = with_model(json!({ "text": "x" }), "anthropic/claude-sonnet-5-5");
         assert_eq!(message["model"], json!("anthropic/claude-sonnet-5-5"));
         assert!(with_model(json!({ "text": "x" }), "").get("model").is_none());
+    }
+
+    #[test]
+    fn a_network_blocked_status_adds_a_log_line_and_does_not_replace_the_status_note() {
+        let mut view = View::fresh("s1");
+        assert!(!apply_frame(&mut view, Frame::NetworkBlocked { seq: 1.0 }));
+        assert_eq!(view.lines.len(), 1);
+        assert_eq!(view.lines[0].body, NETWORK_BLOCKED_LINE);
+        assert_eq!(view.lines[0].id, "network-blocked-1");
+        assert!(view.note.is_empty());
+
+        assert!(!apply_frame(
+            &mut view,
+            Frame::Status {
+                seq: 2.0,
+                note: "계획을 세우는 중".into()
+            }
+        ));
+        assert_eq!(view.note, "계획을 세우는 중");
+        assert_eq!(view.lines.len(), 1);
+        assert_eq!(view.lines[0].body, NETWORK_BLOCKED_LINE);
+
+        apply_frame(&mut view, Frame::NetworkBlocked { seq: 1.0 });
+        assert_eq!(view.lines.len(), 1);
+    }
+
+    #[test]
+    fn a_saved_network_blocked_event_adds_the_same_log_line() {
+        let mut view = View::fresh("s1");
+        let events = vec![EventWire {
+            seq: 3.0,
+            kind: "status".into(),
+            text: String::new(),
+            phase: "network_blocked".into(),
+        }];
+        apply_saved(&mut view, Vec::new(), events);
+        assert_eq!(view.lines.len(), 1);
+        assert_eq!(view.lines[0].body, NETWORK_BLOCKED_LINE);
+        assert_eq!(view.lines[0].id, "network-blocked-3");
+        assert!(view.note.is_empty());
     }
 
     #[test]

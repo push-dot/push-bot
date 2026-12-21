@@ -4,6 +4,7 @@ pub const PLUGIN_MISSING: &str = "플러그인을 찾지 못했어요.";
 pub const SESSIONS_FAILED: &str = "세션을 불러오지 못했어요.";
 pub const SEND_FAILED: &str = "메시지를 보내지 못했어요.";
 pub const STREAM_LOST: &str = "연결이 끊겼어요.";
+pub const NETWORK_BLOCKED_LINE: &str = "허용되지 않은 주소라 막았어요";
 pub const MODEL_NOT_ALLOWED_MESSAGE: &str = "지금 플랜에서는 쓸 수 없는 모델이에요.";
 pub const FILES_GITHUB_EMPTY: &str = "GitHub를 연결하면 파일을 고를 수 있어요.";
 pub const FILES_EMPTY: &str = "이 세션에 연결된 파일이 없어요.";
