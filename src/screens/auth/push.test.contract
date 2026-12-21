@@ -98,3 +98,13 @@ test "a direct chat tap that starts a waiting app opens the chat after admission
   expect state nav.tabs.0.stack.length == 2
   expect state nav.tabs.0.stack.1.name == "chat"
   expect tree has "chat"
+
+test "terms required holds device registration until the gate clears"
+  answer source legalGate with {"consentRequired": false, "termsRequired": true, "revision": 1}
+  answer source pushSubscription with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  clock settle
+  expect sent pushRegister times == 0
+  answer source legalGate with {"consentRequired": false, "termsRequired": false, "revision": 2}
+  clock +500
+  clock settle
+  expect sent pushRegister times == 1

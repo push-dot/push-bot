@@ -2,14 +2,25 @@ use b1, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MySwitch from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use Reply, MarketingReply, MySettings from "./shapes.contract"
+use storeUpdateStatus, StoreUpdateStatus from "@exact/store-update"
 
 component MyNotificationsScreen
   props
     active: bool
     askPush: action
     pushState: string
+    pushAskedOK: bool
+    pushAskedFailed: bool
+    pushAskedPending: bool
+    pushAskedMessage: string
+    pushError: string
+  resource storeStatus = storeUpdateStatus() as shape StoreUpdateStatus else empty()
+  derive storeInstall = current(storeStatus) and storeStatus.available
   state writeError = ""
   state toast = ""
+  state botAsk = false
+  state deniedNotice = false
+  state askError = ""
   resource settings = meSettings() as shape MySettings else empty()
   mutation changed as shape Reply queue refreshes settings then afterChanged
   mutation productChanged as shape MarketingReply queue refreshes settings then afterProductChanged
@@ -43,17 +54,51 @@ component MyNotificationsScreen
   action hideToast
     toast = ""
   action toggleBot(on: bool)
-    send changed = meSetNotify("notifyAiDone", on)
+    deniedNotice = false
+    askError = ""
     if on
-      askPush()
+      if pushState == "denied"
+        deniedNotice = true
+        askPush()
+      else
+        botAsk = true
+        send changed = meSetNotify("notifyAiDone", true)
+        askPush()
+    else
+      botAsk = false
+      send changed = meSetNotify("notifyAiDone", false)
+  task settleAsk when botAsk key=`${botAsk}:${pushAskedPending}:${pushAskedOK}:${pushAskedFailed}:${pushState}`
+    after(1, settleBotAsk)
+  action settleBotAsk
+    if not botAsk
+      botAsk = false
+    else if pushAskedOK or pushState == "granted"
+      botAsk = false
+    else if not pushAskedPending
+      botAsk = false
+      send changed = meSetNotify("notifyAiDone", false)
+      if pushState == "denied" or pushAskedMessage.includes("NotAllowedError")
+        deniedNotice = true
+      else
+        askError = "알림을 켜지 못했어요. 다시 시도해 주세요."
+  task clearDenied when pushState == "granted" key=pushState
+    after(1, clearDeniedNotice)
+  action clearDeniedNotice
+    deniedNotice = false
+    askError = ""
   action toggleProduct(on: bool)
     send productChanged = meSetProductUpdates(on)
   action allowNotifications
-    if pushState == "prompt"
+    if pushState == "denied"
+      deniedNotice = true
       askPush()
-    else
+    else if pushState == "granted"
       openSettings()
+    else
+      deniedNotice = false
+      askPush()
   action openSettings
+    deniedNotice = false
     openURL("app-settings:")
   view
     MyPage(toast=toast, dismiss=hideToast)
@@ -72,5 +117,14 @@ component MyNotificationsScreen
             Chevron(size=16, color="push.t3")
           MySwitch(label="Bot 알림", sub="", learn="", href="", on=botOn, first=false, testId="notify-bot", toggle=toggleBot)
           MySwitch(label="제품 업데이트", sub="새로운 기능이 생기면 먼저 알림을 받아요", learn="", href="", on=productOn, first=false, testId="notify-product", toggle=toggleProduct)
+        if deniedNotice
+          column padding="12px 24px 0 24px" gap=8 display="flex" flex-direction="column" align-items="flex-start"
+            text "알림이 꺼져 있어요. 설정에서 켜 주세요." color="push.t2" class=c1 testId="notify-denied"
+            button press=openSettings testId="notify-open-settings"
+              text "설정 열기" color="push.acText" class=c1
+        if askError != ""
+          text askError color="push.red" class=c1 padding="8px 24px 0 24px" testId="notify-ask-error"
+        if pushError != "" and not storeInstall
+          text `기기 등록 실패: ${pushError}` color="push.t3" class=c1 padding="8px 24px 0 24px" testId="notify-register-error"
         if writeError != ""
           text writeError color="push.red" class=c1 padding="8px 24px 0 24px" testId="notifications-error"

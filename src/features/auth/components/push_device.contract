@@ -3,15 +3,35 @@ use pushSubscription, PushSubscription from "@exact/push"
 shape PushRegistered
   token: string
 
+shape PushPage
+  visibilityState: string
+
 fn tokenOf(s: option<PushSubscription>): string = match s { case some(v) => (match v.apple { case some(a) => a.deviceToken, case none => (match v.android { case some(a) => a.token, case none => "" }) }), case none => "" }
 
 component PushDevice
+  props
+    termsRequired: bool
+    onError: action
+    onRegistered: action
   resource subscription = pushSubscription() as shape option<PushSubscription>
+  resource page = exactPage() as shape PushPage else empty()
   mutation registered as shape PushRegistered
   derive token = tokenOf(subscription)
-  task registerDevice when token != "" key=token
+  derive registrationKey = `${token}@${page.visibilityState}@${termsRequired}`
+  task registerDevice when token != "" and page.visibilityState == "visible" and not termsRequired key=registrationKey
     after(1, register)
+  task settledRegister when not pending(registered) and (registered != none or failed(registered)) key=`${pending(registered)}:${failed(registered)}`
+    after(1, afterRegistered)
   action register
     send registered = pushRegister(subscription)
+  action afterRegistered
+    if failed(registered)
+      match failure(registered)
+        case some(f)
+          onError(f.reason != "" ? f.reason : f.message)
+        case none
+          onError("")
+    else
+      onRegistered()
   view
     column display="none" testId="push-device"

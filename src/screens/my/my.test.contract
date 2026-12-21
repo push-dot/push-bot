@@ -676,10 +676,13 @@ test "notifications: 알림 허용 is always there, and a denied Bot switch asks
   tap "notify-allow"
   clock data
   expect sent subscribePush times == 0
+  expect text "notify-denied" == "알림이 꺼져 있어요. 설정에서 켜 주세요."
+  expect tree has "notify-open-settings"
   type "notify-bot" "true"
   clock data
   expect sent subscribePush times == 0
-  expect sent meSetNotify.0 == "notifyAiDone"
+  expect sent meSetNotify times == 0
+  expect tree has "notify-open-settings"
 test "notifications: product updates reads the server marketing consent"
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
   tap "tab-my"
@@ -857,6 +860,7 @@ test "home: 프로필 공개 is optimistic and a refused write puts the switch b
   expect text "my-profile-public" == "true"
   expect text "my-write-error" == "잠시 뒤에 다시 시도해 주세요."
 test "notifications: 빠른 연속 탭은 마지막 값으로 맞춰진다"
+  answer source pushPermissionState with {"available": true, "state": "granted"}
   tap "tab-my"
   clock data
   tap "my-notifications"
@@ -1011,3 +1015,40 @@ test "the 마이 home hides the 로그인 정보 entry while site actions are of
   tap "tab-my"
   clock data
   expect tree missing "my-vault"
+
+test "notifications: an unknown permission still asks subscribePush when Bot 알림 turns on"
+  answer source pushPermissionState with {"available": false, "state": "unknown"}
+  answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  type "notify-bot" "false"
+  clock data
+  type "notify-bot" "true"
+  clock data
+  expect sent subscribePush times == 1
+  expect text "notify-bot" == "true"
+
+test "notifications: a registration failure shows the diagnostic line outside the App Store"
+  prefer extension store-update.storeUpdateStatus={"available":false,"updateAvailability":"unknown"}
+  answer source pushSubscription with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  fail source pushRegister "boom"
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "notify-register-error" == "기기 등록 실패: boom"
+
+test "notifications: the diagnostic line is hidden in an App Store install"
+  prefer extension store-update.storeUpdateStatus={"available":true,"updateAvailability":"current"}
+  answer source pushSubscription with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
+  fail source pushRegister "boom"
+  tap "tab-my"
+  clock data
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect tree missing "notify-register-error"

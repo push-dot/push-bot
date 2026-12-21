@@ -268,7 +268,7 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
@@ -334,6 +334,10 @@ impl DataSource for PushBot {
             Some(start) => self.0.start(target, store, source, start?, shape),
             None => self.query(source, args).map(Answer::Now),
         }
+    }
+
+    fn take_logs(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.0.app.logs)
     }
 
     fn parse_for(&mut self, target: Target, store: &mut Store, _source: &str, _args: &[Value], outcome: Outcome) -> Result<Answer, DataError> {

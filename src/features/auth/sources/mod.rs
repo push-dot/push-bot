@@ -144,7 +144,9 @@ fn or_failed<T>(result: Result<T, ApiFailure>) -> Result<T, DataError> {
 }
 
 fn push_failed(failure: &ApiFailure) -> DataError {
-    DataError::Failed(FailureCode::Error, failure.log_reason(), "DomainError".into())
+    let stage = failure.details.as_ref().and_then(|d| d.get("stage")).and_then(Json::as_str);
+    let reason = stage.map(|stage| format!("{stage} {}", failure.code)).unwrap_or_else(|| "DomainError".into());
+    DataError::Failed(FailureCode::Error, failure.log_reason(), reason)
 }
 
 pub fn shape(reply: Reply) -> Result<Value, DataError> {

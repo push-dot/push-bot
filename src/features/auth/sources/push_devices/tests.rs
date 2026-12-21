@@ -122,30 +122,51 @@ fn a_failed_registration_names_the_server_reason_in_the_failure_message() {
     });
     let id = register(&mut w, apple("aa"));
     w.settle();
+    w.advance(2_000.0);
+    w.advance(10_000.0);
+    w.advance(30_000.0);
     let done = w.done.remove(&id).expect("the registration finished");
     let error = crate::features::auth::sources::shape(done).unwrap_err();
     match error {
         exact_runner::DataError::Failed(exact_runner::failure::FailureCode::Error, message, reason) => {
             assert_eq!(message, "HTTP 422: BAD_DEVICE: device token rejected");
-            assert_eq!(reason, "DomainError");
+            assert_eq!(reason, "post BAD_DEVICE");
         }
         other => panic!("expected a failed registration, got {other:?}"),
     }
+    assert!(
+        w.app
+            .logs
+            .iter()
+            .any(|line| line.contains("post") && line.contains("HTTP 422") && line.contains("BAD_DEVICE")),
+        "{:?}",
+        w.app.logs
+    );
 }
 
 #[test]
-fn a_failed_registration_is_not_retried_until_a_new_registration_starts() {
+fn a_failed_registration_retries_three_times_then_waits_for_a_new_registration() {
     let mut w = world(None, answering(422));
     let id = register(&mut w, apple("aa"));
     w.settle();
+    assert_eq!(w.paths(), ["POST /me/devices"]);
+    w.advance(2_000.0);
+    assert_eq!(w.paths(), ["POST /me/devices", "POST /me/devices"]);
+    w.advance(10_000.0);
+    assert_eq!(w.paths(), ["POST /me/devices", "POST /me/devices", "POST /me/devices"]);
+    w.advance(30_000.0);
+    assert_eq!(w.paths(), ["POST /me/devices", "POST /me/devices", "POST /me/devices", "POST /me/devices"]);
     assert!(registered(&mut w, id).is_err());
-    assert_eq!(w.paths(), ["POST /me/devices"]);
     w.advance(60_000.0);
-    assert_eq!(w.paths(), ["POST /me/devices"]);
+    assert_eq!(w.paths().len(), 4);
     let next = register(&mut w, apple("aa"));
     w.settle();
+    assert_eq!(w.paths().len(), 5);
+    w.advance(2_000.0);
+    w.advance(10_000.0);
+    w.advance(30_000.0);
     assert!(registered(&mut w, next).is_err());
-    assert_eq!(w.paths(), ["POST /me/devices", "POST /me/devices"]);
+    assert_eq!(w.paths().len(), 8);
 }
 
 #[test]
@@ -155,6 +176,9 @@ fn a_registration_failure_body_with_tokens_does_not_leak_them_into_the_failure_m
     let mut w = world(None, move |_| Some(reply(422, body.clone())));
     let id = register(&mut w, apple("aa"));
     w.settle();
+    w.advance(2_000.0);
+    w.advance(10_000.0);
+    w.advance(30_000.0);
     let done = w.done.remove(&id).expect("the registration finished");
     let error = crate::features::auth::sources::shape(done).unwrap_err();
     let message = match error {
@@ -173,6 +197,9 @@ fn a_refused_registration_keeps_no_token_so_logout_sends_none() {
     let mut w = world(None, answering(422));
     let id = register(&mut w, apple("aa"));
     w.settle();
+    w.advance(2_000.0);
+    w.advance(10_000.0);
+    w.advance(30_000.0);
     assert!(registered(&mut w, id).is_err());
     assert_eq!(w.store.get("push-token"), None);
     assert_eq!(release(&mut w), None);
@@ -226,8 +253,10 @@ fn a_failed_registration_does_not_hold_up_the_logout_after_it() {
     let reg = register(&mut w, apple("aa"));
     let rel = w.spawn(Release::default());
     w.settle();
-    assert!(registered(&mut w, reg).is_err());
+    w.advance(5_000.0);
     assert_eq!(released(&mut w, rel), Some("tok".into()));
+    w.advance(10_000.0);
+    assert_eq!(registered(&mut w, reg), Ok(String::new()));
 }
 
 #[test]
@@ -383,4 +412,52 @@ fn an_empty_saved_token_is_no_device_to_remove() {
     register(&mut w, apple("aa"));
     w.settle();
     assert_eq!(w.paths(), ["POST /me/devices"]);
+}
+
+#[test]
+fn an_exchange_failure_retries_three_times_and_logs_the_stage_and_status() {
+    let mut w = world(None, answering(201));
+    w.expo = Box::new(|_| Some(Err("down".into())));
+    let id = register(&mut w, apple("aa"));
+    w.settle();
+    assert!(w.paths().is_empty());
+    assert!(
+        w.app.logs.iter().any(|line| line.contains("exchange") && line.contains("HTTP 500")),
+        "{:?}",
+        w.app.logs
+    );
+    w.advance(2_000.0);
+    w.advance(10_000.0);
+    w.advance(30_000.0);
+    assert!(registered(&mut w, id).is_err());
+    assert_eq!(w.app.logs.iter().filter(|line| line.contains("exchange")).count(), 4);
+    assert!(w.paths().is_empty());
+}
+
+#[test]
+fn a_turn_wait_times_out_after_thirty_seconds_and_retries() {
+    let (open, gate) = gate();
+    let answer = answer(201);
+    let mut w = world(None, move |r| (r.method != "POST" || gate.get()).then(|| answer(r)));
+    let first = register(&mut w, apple("aa"));
+    w.settle();
+    let second = register(&mut w, apple("bb"));
+    w.settle();
+    w.advance(30_000.0);
+    assert!(
+        w.app.logs.iter().any(|line| line.contains("turn") && line.contains("TURN_TIMEOUT")),
+        "{:?}",
+        w.app.logs
+    );
+    w.advance(2_000.0);
+    w.advance(30_000.0);
+    w.advance(10_000.0);
+    w.advance(30_000.0);
+    w.advance(30_000.0);
+    w.advance(30_000.0);
+    assert!(registered(&mut w, second).is_err());
+    assert!(w.done.get(&first).is_none());
+    open.set(true);
+    w.settle();
+    assert!(registered(&mut w, first).is_ok());
 }

@@ -47,6 +47,7 @@ pub struct App {
     pub version: String,
     pub update: UpdateGate,
     pub gate: RequiredGate,
+    pub logs: Vec<String>,
 }
 
 impl App {
@@ -64,7 +65,12 @@ impl App {
             version: DEFAULT_APP_VERSION.into(),
             update: UpdateGate::default(),
             gate: RequiredGate::default(),
+            logs: Vec::new(),
         }
+    }
+
+    pub fn log(&mut self, line: impl Into<String>) {
+        self.logs.push(line.into());
     }
 
     pub fn set_client_version(&mut self, version: &str) {

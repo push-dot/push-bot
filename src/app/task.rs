@@ -6,8 +6,8 @@ use exact_runner::{Outcome, Request, Response, Store};
 use super::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::auth::{access_token, Ask, Landed};
-use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS};
-use crate::shared::api::errors::ApiFailure;
+use crate::features::auth::{SETTLE_TIMEOUT_MS, STORE_RETRY_MS, TURN_TIMEOUT_MS};
+use crate::shared::api::errors::{network_failure, ApiFailure};
 use crate::shared::infra::expo;
 use crate::shared::infra::http::{checked, Exchange, Method, Options, Step};
 use crate::shared::infra::mock;
@@ -258,11 +258,16 @@ impl Task {
                     self.wait = Wait::Expo;
                     Want::Send(request)
                 }
-                Err(message) => self.resume(app, store, now, Got::Token(Err(message))),
+                Err(message) => self.resume(app, store, now, Got::Token(Err(network_failure(&message)))),
             },
             Need::Freeze if app.auth.refresher.freeze(&app.auth.sessions, self.id) => self.resume(app, store, now, Got::Settled),
             hold => {
-                let wait = if hold == Need::Retry { STORE_RETRY_MS } else { SETTLE_TIMEOUT_MS };
+                let wait = match &hold {
+                    Need::Retry => STORE_RETRY_MS,
+                    Need::Turn(_) => TURN_TIMEOUT_MS,
+                    Need::After(ms) => *ms,
+                    _ => SETTLE_TIMEOUT_MS,
+                };
                 self.wait = Wait::Hold(hold, now + wait);
                 if self.ready(app, now) {
                     self.resume(app, store, now, Got::Settled)
@@ -444,7 +449,7 @@ impl Task {
     pub fn ready(&self, app: &App, now: f64) -> bool {
         match &self.wait {
             Wait::Joined(..) | Wait::TokenJoined => true,
-            Wait::Hold(Need::Turn(id), _) => app.auth.push.turn(*id),
+            Wait::Hold(Need::Turn(id), until) => app.auth.push.turn(*id) || now >= *until,
             Wait::Hold(Need::Await(run), _) => app.billing.purchases.finished(*run),
             Wait::Hold(Need::Read(read), until) => app.chat.read_settled(*read) || now >= *until,
             Wait::Hold(Need::Drained(before), until) => app.auth.push.drained(*before) || now >= *until,
@@ -498,7 +503,8 @@ impl Task {
 
     pub fn deadline(&self) -> Option<f64> {
         match &self.wait {
-            Wait::Hold(Need::Turn(_) | Need::Await(_), _) => None,
+            Wait::Hold(Need::Turn(_), until) => Some(*until),
+            Wait::Hold(Need::Await(_), _) => None,
             Wait::Hold(_, until) => Some(*until),
             Wait::Retry(_, until) | Wait::RetryAll(until) => Some(*until),
             _ => None,

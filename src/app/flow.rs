@@ -12,7 +12,7 @@ pub enum Got {
     Api(Result<Response, ApiFailure>),
     All(Vec<Result<Response, ApiFailure>>),
     Storage(Result<Value, String>),
-    Token(Result<String, String>),
+    Token(Result<String, ApiFailure>),
     Native(exact_runner::Outcome),
     Access(Option<String>),
     Message(exact_runner::Message),
@@ -35,6 +35,7 @@ pub enum Need {
     Retry,
     Turn(u64),
     Drained(u64),
+    After(f64),
 }
 
 #[derive(Debug, Clone, PartialEq)]

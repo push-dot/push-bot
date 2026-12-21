@@ -20,6 +20,11 @@ component MyScreens
     active: bool
     askPush: action
     pushState: string
+    pushAskedOK: bool
+    pushAskedFailed: bool
+    pushAskedPending: bool
+    pushAskedMessage: string
+    pushError: string
     birthDate: string
     country: string
     siteActions: bool
@@ -38,7 +43,7 @@ component MyScreens
       else if route == "connections"
         MyConnectionsScreen(back=back, scope=scope)
       else if route == "notifications"
-        MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState)
+        MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError)
       else if route == "theme"
         MyThemeScreen(theme=theme, pickTheme=pickTheme)
       else if route == "profileSection" and section == "home"

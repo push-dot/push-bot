@@ -27,6 +27,7 @@
     "@exact/push": "file:.exact/checkout/packages/push",
     "@exact/passkeys": "file:.exact/checkout/packages/passkeys",
     "@exact/local-auth": "file:.exact/checkout/packages/local-auth",
-    "@exact/sign-in": "file:.exact/checkout/packages/sign-in"
+    "@exact/sign-in": "file:.exact/checkout/packages/sign-in",
+    "@exact/store-update": "file:.exact/checkout/packages/store-update"
   }
 }
