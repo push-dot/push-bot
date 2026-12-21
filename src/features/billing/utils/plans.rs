@@ -371,6 +371,21 @@ mod tests {
     }
 
     #[test]
+    fn storekit_prices_replace_the_fallback_prices() {
+        let prices = [
+            price(PRODUCT_ULTRA, "ULTRA", "$100.00"),
+            price(PRODUCT_PRO, "PRO", "$30.00"),
+            price(PRODUCT_TOPUP, "Credits", "$9.99"),
+        ];
+        let v = plan_view(&billing(None, None, None), &prices);
+        let shown: Vec<&str> = v.cards.iter().map(|c| c.price_text.as_str()).collect();
+        assert_eq!(shown, ["$100.00 / 1개월", "$30.00 / 1개월", "무료"]);
+        assert!(!shown.iter().any(|p| p.contains("₩")));
+        assert_eq!(v.credits.price_text, "Credits · $9.99");
+        assert!(!v.credits.price_text.contains("₩14,000"));
+    }
+
+    #[test]
     fn subscribed_elsewhere_drops_the_subscription_terms_but_keeps_the_credit_terms() {
         let v = plan_view(&billing(PRO, Some("APP_STORE"), Some("app.push.mobile")), &priced());
         assert!(v.subscription_terms.is_empty());

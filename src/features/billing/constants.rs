@@ -51,6 +51,8 @@ pub const PLAN_RESTORE: &str = "구매 항목 복원";
 
 pub const PRICE_PER_MONTH: &str = " / 1개월";
 pub const PRICE_FREE: &str = "무료";
+pub const PAID_TERMS_URL: &str = "https://push.devcyjoon.tech/paid-terms";
+pub const REFUND_NOTICE: &str = "쓰기 시작한 크레딧과 사용량은 청약철회가 안 돼요. 환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요.";
 
 pub const SUBSCRIPTION_TERMS: [&str; 5] = [
     "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",

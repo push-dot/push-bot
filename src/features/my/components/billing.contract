@@ -215,10 +215,22 @@ component MyLegalLinks
     row gap=16 padding="12px 24px 0 24px" display="flex" align-items="center"
       link href=path("terms", "termsOfService") testId=`${testId}-terms`
         text "이용약관" color="push.t2" class=c1 text-decoration="underline"
-      link href=path("terms", "paidService") testId=`${testId}-paid`
+      link href="https://push.devcyjoon.tech/paid-terms" testId=`${testId}-paid`
         text "유료 서비스 이용약관" color="push.t2" class=c1 text-decoration="underline"
       link href=path("terms", "privacyPolicy") testId=`${testId}-privacy`
         text "개인정보 처리방침" color="push.t2" class=c1 text-decoration="underline"
+
+component MyRefundNotice
+  props
+    testId: string
+  view
+    column gap=8 padding="12px 24px 0 24px" display="flex" flex-direction="column"
+      text "쓰기 시작한 크레딧과 사용량은 청약철회가 안 돼요. 환불은 App Store나 support@push.devcyjoon.tech로 요청해 주세요." color="push.t3" class=c1 testId=`${testId}-notice`
+      row gap=16 display="flex" align-items="center"
+        link href="https://push.devcyjoon.tech/paid-terms" testId=`${testId}-paid`
+          text "유료 서비스 이용약관" color="push.t2" class=c1 text-decoration="underline"
+        link href=path("terms", "privacyPolicy") testId=`${testId}-privacy`
+          text "개인정보 처리방침" color="push.t2" class=c1 text-decoration="underline"
 
 fn itemOf(items: ItemDetails[], id: string): option<ItemDetails> = first(items.filter(i => i.itemId == id))
 
@@ -280,6 +292,7 @@ component MyUsage
           MyNote(text=billing.refill, testId="usage-refill")
         if billing.topupText != ""
           MyNote(text=billing.topupText, testId="usage-topup")
+        MyRefundNotice(testId="usage-refund")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), ready=hasItem(items, "push.bot.credits.topup"), label="크레딧 구매", testId="usage-credits", done=reload, notify=notify, retryProducts=retryPrices)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
@@ -337,6 +350,7 @@ component MyPlan
               progress aria-label="플랜을 불러오는 중이에요"
           else if plans.plan != ""
             text plans.header class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
+            MyRefundNotice(testId="plan-refund")
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), ready=hasItem(items, cardAt(plans, 0).itemId), label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify, retryProducts=retryPrices)
                 MyPlanCardView(p=cardAt(plans, 0))

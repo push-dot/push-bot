@@ -844,7 +844,7 @@ test "delete: a code that failed the delete can be asked for again, and the fiel
 test "paid terms list the subscription terms, then the credit terms, then the business lines"
   tap "tab-my"
   clock data
-  tap "my-paid"
+  type "root" "/my/terms/paidService"
   clock settle
   clock data
   expect text "title-my-legal" == "유료 서비스 이용약관"

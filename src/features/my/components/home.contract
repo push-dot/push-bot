@@ -123,5 +123,5 @@ component MyHomeLive
             MyGroup()
               MyRow(label="고객센터", value="", href=settings.supportUrl, first=true, bold=false, testId="my-support")
               MyRow(label="개인정보 처리방침", value="", href=path("terms", "privacyPolicy"), first=false, bold=false, testId="my-privacy")
-              MyRow(label="유료 서비스 이용약관", value="", href=path("terms", "paidService"), first=false, bold=false, testId="my-paid")
+              MyRow(label="유료 서비스 이용약관", value="", href="https://push.devcyjoon.tech/paid-terms", first=false, bold=false, testId="my-paid")
               MyRow(label="서비스 이용약관", value="", href=path("terms", "termsOfService"), first=false, bold=false, testId="my-terms")

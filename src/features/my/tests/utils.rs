@@ -403,3 +403,10 @@ fn fits_push_be_50_skills_of_40_characters() {
 fn a_skills_list_push_be_refuses_says_the_limits() {
     assert!(reply(Some(&fail(422, "SKILLS_INVALID", ErrorKind::Invalid))).error.contains("50개"));
 }
+
+#[test]
+fn the_paid_terms_row_opens_the_public_paid_terms_page() {
+    assert_eq!(crate::features::billing::PAID_TERMS_URL, "https://push.devcyjoon.tech/paid-terms");
+    let home = include_str!("../components/home.contract");
+    assert!(home.contains("href=\"https://push.devcyjoon.tech/paid-terms\""));
+}
