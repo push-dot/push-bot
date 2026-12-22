@@ -131,7 +131,7 @@ test "mock-site-7 opens answerable and cancel shows the closed state"
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-7" == "제출하지 않았어요"
+  expect text "tool-action-state-mock-site-7" == "닫았어요"
 
 test "mock-site-0 opens with an answerable card"
   locale "ko-KR"
@@ -145,7 +145,7 @@ test "mock-site-0 opens with an answerable card"
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-0" == "제출하지 않았어요"
+  expect text "tool-action-state-mock-site-0" == "닫았어요"
 
 test "mock-site-no-rows opens with an answerable card"
   locale "ko-KR"
@@ -160,7 +160,7 @@ test "mock-site-no-rows opens with an answerable card"
   clock data
   clock settle
   expect sent chatAnswer times == 1
-  expect text "tool-action-state-mock-site-no-rows" == "제출하지 않았어요"
+  expect text "tool-action-state-mock-site-no-rows" == "닫았어요"
 
 test "reject answers without a device check" on web
   locale "ko-KR"
@@ -179,7 +179,7 @@ test "reject answers without a device check" on web
   clock settle
   expect sent chatAnswer times == 1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/approvals/card-r" method POST body.optionId == "reject"
-  expect text "tool-action-state-card-r" == "제출하지 않았어요"
+  expect text "tool-action-state-card-r" == "닫았어요"
 
 test "approve sends nothing when the device check cannot complete" on web
   at "/bots/b1"

@@ -2,7 +2,7 @@ use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
 use ToolActionView, ToolActionRow, HandoverView from "./shapes.contract"
 use A2uiPushButton, A2uiTitle from "../../a2ui/index.contract"
 
-fn answeredText(answered: string): string = answered == "approved" ? t("chat.tool.approved") : answered == "rejected" ? t("chat.tool.rejected") : answered == "resolved" ? t("chat.tool.resolved") : ""
+fn answeredText(answered: string, tool: string): string = answered == "approved" ? t("chat.tool.approved") : answered == "rejected" ? (tool == "site_submit" ? t("chat.tool.rejected") : t("a2ui.choice.closed")) : answered == "resolved" ? t("chat.tool.resolved") : ""
 
 component ToolActionRowLine
   props
@@ -62,7 +62,7 @@ component ToolActionCard
       if view.tool == "site_submit"
         text t("chat.tool.factCheck") class=c1 color="push.t3" testId=`tool-action-ai-notice-${view.id}`
       if view.answered != ""
-        text answeredText(view.answered) class=c1 color="push.t3" testId=`tool-action-state-${view.id}`
+        text answeredText(view.answered, view.tool) class=c1 color="push.t3" testId=`tool-action-state-${view.id}`
       else
         row gap=8 width="100%" opacity=(view.answerable ? 1 : 0.45)
           for o in view.options key=o.id
