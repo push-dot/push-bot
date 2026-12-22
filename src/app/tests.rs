@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use exact_runner::{Answer, DataSource, Target, Value};
 
 use crate::app::App;
@@ -222,4 +224,135 @@ fn a_426_from_an_api_call_updates_the_gate_source() {
             required: true,
         })
     );
+}
+
+const KOREAN_EXEMPTIONS: &[(&str, &str)] = &[
+    ("src/features/a2ui/constants.rs:에 바로 지원하기", "server A2UI label suffix parsing"),
+    ("src/features/billing/constants.rs", "subscription and credit legal terms"),
+    ("src/features/chat/components/bubbles.contract:완료", "server tool status comparison"),
+    ("src/features/chat/components/bubbles.contract:실패", "server tool status comparison"),
+    ("src/features/chat/components/vault.contract:여권", "server secret kind detection"),
+    ("src/features/chat/utils/header.rs:봇", "bot name suffix comparison"),
+    ("src/features/chat/utils/quick_start_items.rs:이력서", "app-assigned default document name"),
+    ("src/features/chat/utils/quick_start_start.rs:을", "Korean object particle"),
+    ("src/features/chat/utils/review.rs:UNITS", "number unit parsing"),
+    ("src/features/chat/utils/review.rs:현재", "current date parsing"),
+    ("src/features/chat/utils/thread.rs:생각", "stored thinking status comparison"),
+    ("src/features/chat/utils/thread.rs:누를 버튼", "server tool card row comparison"),
+    ("src/features/chat/utils/thread.rs:되돌릴 수 없어요", "server tool card row comparison"),
+    ("src/features/chat/utils/thread.rs:사이트", "server tool card row comparison"),
+    ("src/features/code/components/session.contract:이미지", "server attachment kind comparison"),
+    ("src/features/materials/constants.rs:소개", "document section alias parsing"),
+    ("src/features/materials/constants.rs:경력", "document section alias parsing"),
+    ("src/features/materials/constants.rs:프로젝트", "document section alias parsing"),
+    ("src/features/materials/constants.rs:기술", "document section alias parsing"),
+    ("src/features/materials/constants.rs:한 줄", "document section alias parsing"),
+    ("src/features/my/components/legal.contract:사업자 정보", "legal business heading"),
+    ("src/features/my/utils/settings.rs:상호", "legal business line"),
+    ("src/features/my/utils/settings.rs:대표자", "legal business line"),
+    ("src/features/my/utils/settings.rs:사업자등록번호", "legal business line"),
+    ("src/features/my/utils/settings.rs:통신판매업", "legal business line"),
+    ("src/features/my/utils/settings.rs:주소", "legal business line"),
+    ("src/features/my/utils/settings.rs:대표전화", "legal business line"),
+    ("src/features/my/utils/settings.rs:이메일", "legal business line"),
+    ("src/features/my/utils/settings.rs:호스팅서비스", "legal business line"),
+    ("src/features/terms/documents.json", "legal body"),
+    ("src/features/terms/licenses.json", "license body"),
+    ("src/features/terms/operator.json", "legal operator body"),
+    ("src/features/terms/utils/blocks.rs", "legal document parsing"),
+    ("src/features/terms/utils/documents.rs", "legal document parsing"),
+    ("src/features/terms/utils/subtitle.rs:운영자", "legal operator line"),
+    ("src/features/terms/utils/table.rs", "legal document parsing"),
+    ("src/features/vault/utils/copy.rs:을/를", "Korean object particle"),
+    ("src/features/vault/utils/refusal.rs", "sensitive-info keyword parsing"),
+    ("src/shared/components/text.contract:isHangul", "Hangul range check"),
+    ("src/shared/infra/mock.rs", "mock data"),
+    ("src/shared/utils/evidence.rs", "server evidence parsing"),
+    ("src/shared/utils/hangul/constants.rs", "Hangul range constants"),
+    ("src/shared/utils/hangul/particle.rs", "Korean particle handling"),
+    ("src/shared/utils/names.rs", "name parsing"),
+    ("src/shared/utils/text.rs", "text parsing"),
+];
+
+fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if path.is_dir() {
+            if name != "tests" && name != "fixtures" {
+                source_files(&path, out);
+            }
+        } else if (name.ends_with(".rs") || name.ends_with(".contract")) && !name.contains("test") {
+            out.push(path);
+        }
+    }
+}
+
+fn string_literals(line: &str) -> Vec<String> {
+    let bytes = line.as_bytes();
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'"' {
+            i += 1;
+            continue;
+        }
+        let start = i + 1;
+        let mut end = start;
+        while end < bytes.len() {
+            if bytes[end] == b'\\' {
+                end += 2;
+                continue;
+            }
+            if bytes[end] == b'"' {
+                break;
+            }
+            end += 1;
+        }
+        if end <= bytes.len() {
+            let literal = &line[start..end.min(line.len())];
+            if literal.chars().any(|c| ('가'..='힣').contains(&c)) {
+                found.push(literal.to_string());
+            }
+        }
+        i = end + 1;
+    }
+    found
+}
+
+fn korean_is_exempt(path: &str, line: &str) -> bool {
+    KOREAN_EXEMPTIONS.iter().any(|(target, _)| {
+        let (file, pattern) = target.split_once(':').unwrap_or((target, ""));
+        path == file && (pattern.is_empty() || line.contains(pattern))
+    })
+}
+
+#[test]
+fn korean_strings_live_in_the_catalog_or_an_exempt_parser() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    source_files(manifest, &mut files);
+    let mut violations = Vec::new();
+    for path in files {
+        let relative = path.strip_prefix(manifest).unwrap();
+        let name = format!("src/{}", relative.display());
+        let text = std::fs::read_to_string(&path).unwrap();
+        let text = if path.extension().is_some_and(|ext| ext == "rs") {
+            text.split("#[cfg(test)]").next().unwrap_or(&text)
+        } else {
+            &text
+        };
+        for (index, line) in text.lines().enumerate() {
+            for literal in string_literals(line) {
+                if !korean_is_exempt(&name, line) {
+                    violations.push(format!("{}:{}: \"{}\"", name, index + 1, literal));
+                }
+            }
+        }
+    }
+    assert!(violations.is_empty(), "Korean outside the catalog:\n{}", violations.join("\n"));
 }
