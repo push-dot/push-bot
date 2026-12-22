@@ -128,3 +128,35 @@ test "the + menu offers 서류 올리기 on a list that has materials; a type pu
   pick "material-input" "../chat/fixtures/resume.pdf"
   clock data
   expect text "upload-alert-body" == "PDF, Word 파일만 올릴 수 있어요."
+
+test "the import sheet shows the upload notice before the picker"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "add-material"
+  clock settle
+  tap "add-upload"
+  clock settle
+  expect text "import-notice" == "주민등록번호는 가리고 올려 주세요."
+  scroll "import-notice"
+  expect layout "import-notice" left >= layout "import-sheet" left
+  expect layout "import-notice" right <= layout "import-sheet" right
+  expect layout "import-notice" bottom <= layout "import-sheet" bottom
+  expect tree has "import-file"
+  expect tree has "import-bot"
+
+test "the import sheet shows the upload notice in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials" with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+  tap "tab-materials"
+  clock +10
+  clock data
+  clock settle
+  tap "materials-empty-action"
+  clock settle
+  expect text "import-notice" == "Hide your resident registration number before you upload."

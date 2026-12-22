@@ -258,3 +258,29 @@ test "bubbles stop at fo-mobile's outer widths on a 393-point screen: 82% of the
   clock data
   expect layout "user-m1" width == 319.5 within 0.5
   expect layout "bot-t1:1" width == 310.6 within 0.5
+
+test "the upload notice sits under 파일에서 고르기 before the picker opens"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect text "attach-file-notice" == "주민등록번호는 가리고 올려 주세요."
+  scroll "attach-file-notice"
+  expect layout "attach-file-notice" left >= layout "pick-sheet" left
+  expect layout "attach-file-notice" right <= layout "pick-sheet" right
+  expect layout "attach-file-notice" bottom <= layout "pick-sheet" bottom
+  expect tree has "attach-file"
+  expect tree has "pick-paste"
+
+test "the upload notice under 파일에서 고르기 is English on an English device"
+  locale "en-US"
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect text "attach-file-notice" == "Hide your resident registration number before you upload."

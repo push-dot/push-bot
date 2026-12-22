@@ -1665,3 +1665,28 @@ test "the last Code session scrolls fully above the new session button"
   clock settle
   expect layout "code-session-row-s20" bottom <= layout "new-code-session" top
   expect layout "code-session-row-s20" bottom <= layout "code-sessions" bottom
+
+test "the attach sheet shows the upload notice before the picker"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new/attach"
+  clock data
+  clock settle
+  expect text "code-attach-notice" == "주민등록번호는 가리고 올려 주세요."
+  scroll "code-attach-notice"
+  clock settle
+  expect layout "code-attach-notice" left >= layout "attach-sheet" left
+  expect layout "code-attach-notice" right <= layout "attach-sheet" right
+  expect tree has "code-attach-photo"
+  expect tree has "code-attach-file"
+
+test "the attach sheet shows the upload notice in English"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/code/new"
+  clock data
+  tap "composer-attach"
+  clock settle
+  expect text "code-attach-notice" == "Hide your resident registration number before you upload."

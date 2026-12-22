@@ -1,4 +1,4 @@
-use b1, c1, headerEdge, radiusCard from "../../../theme/tokens.contract"
+use b1, c1, c2, headerEdge, radiusCard from "../../../theme/tokens.contract"
 use MyGroup, MyTitle, MyRow, MyPick, MySwitch from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use Toast from "../../../shared/components/toast.contract"
@@ -151,6 +151,8 @@ component MyHomeLive
               button press=pickScreenshot testId="my-support-screenshot" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56
                 text t("my.screenshot") flex=1 class=b1 color="push.t1" text-align="left"
                 image "symbol:photo" font-size=16 color="push.t3" aria-hidden=true
+              text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 0 12px 0" testId="my-support-screenshot-notice"
               if shotError != ""
+
                 text shotError color="push.red" class=c1 padding="0 0 12px 0" testId="my-support-screenshot-error"
               input type="file" id="my-support-screenshot-input" accept="image/png,image/jpeg,image/gif,image/webp" change=pickedScreenshot cancel=cancelScreenshot display="none" aria-label=t("my.screenshot.aria") testId="my-support-screenshot-input"

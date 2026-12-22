@@ -1742,3 +1742,47 @@ test "chat errors and the chat menu use the English catalog on an English device
   clock settle
   expect text "menu-clear" == "Clear conversation"
   expect text "menu-find" == "Find in chat"
+
+test "the change sheet shows the upload notice next to the file row before the picker"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "a.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "00000000-0000-4000-8000-00000000c0de", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이대로 분석을 시작할까요?", "choices": [{"id": "ready", "label": "시작하기", "recommended": true}, {"id": "doc", "label": "포트폴리오.pdf", "change": true}], "detail": "공고와 이력서를 비교해요."}], "answer": "pick", "open": {"path": "/open"}, "picked": {"path": "/picked"}, "selected": {"path": "/selected"}}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "status", "text": "답을 기다려요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "00000000-0000-4000-8000-00000000c0de", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "choice", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "분석해 줘"
+  tap "composer-send"
+  clock data
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  expect text "change-file-notice" == "주민등록번호는 가리고 올려 주세요."
+  scroll "change-file-notice"
+  expect layout "change-file-notice" left >= layout "change-sheet" left
+  expect layout "change-file-notice" right <= layout "change-sheet" right
+  expect layout "change-file-notice" bottom <= layout "change-sheet" bottom
+  expect tree has "change-file"
+  expect tree has "change-link"
+
+test "the change sheet shows the upload notice in English"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/sources?kind=UPLOAD&limit=100" with 200 {"data": [{"id": "s1", "fileName": "a.pdf", "size": 1000, "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/bookmarks?limit=50" with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "a2ui", "kind": "choice", "surfaceId": "00000000-0000-4000-8000-00000000c0de", "messages": [{"version": "v0.9.1", "createSurface": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "catalogId": "https://push.app/a2ui/catalogs/push/v1/catalog.json"}}, {"version": "v0.9.1", "updateComponents": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "components": [{"id": "root", "component": "PushChoice", "questions": [{"id": "q", "title": "이대로 분석을 시작할까요?", "choices": [{"id": "ready", "label": "시작하기", "recommended": true}, {"id": "doc", "label": "포트폴리오.pdf", "change": true}], "detail": "공고와 이력서를 비교해요."}], "answer": "pick", "open": {"path": "/open"}, "picked": {"path": "/picked"}, "selected": {"path": "/selected"}}]}}, {"version": "v0.9.1", "updateDataModel": {"surfaceId": "00000000-0000-4000-8000-00000000c0de", "path": "/", "value": {"open": true, "picked": [], "selected": {"q": []}}}}], "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "status", "text": "답을 기다려요", "phase": "waiting", "since": "2026-12-03T00:00:00Z", "for": "answer", "cardId": "00000000-0000-4000-8000-00000000c0de", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "awaiting": "choice", "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"}
+  type "composer" "분석해 줘"
+  tap "composer-send"
+  clock data
+  tap "a2ui-root-change-doc"
+  clock data
+  clock settle
+  expect text "change-file-notice" == "Hide your resident registration number before you upload."

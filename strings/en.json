@@ -964,6 +964,7 @@
   "chat.error.uploadRejected": "This file type isn't supported. Upload a PDF, Word, or text file.",
   "chat.error.uploadTooLarge": "Files up to 20MB can be uploaded. Reduce the size and try again.",
   "chat.error.usageBody": "You've used all your credits this month.",
+  "upload.residentNumberNotice": "Hide your resident registration number before you upload.",
   "chat.header.pushGreeting": "Hi, I'm Push Bot. I'll help you find postings, prepare documents, and apply. What would you like to start with?",
   "chat.header.postingContext": "I'll use the {title} posting to prepare your documents. ",
   "chat.header.greeting": "Hi, I'm {name}. {posting}What would you like to start with?",

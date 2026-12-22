@@ -1,4 +1,4 @@
-use h3, b1, c1 from "../../../theme/tokens.contract"
+use h3, b1, c1, c2 from "../../../theme/tokens.contract"
 use PickRow, PickView, Mentioned from "./shapes.contract"
 use Uploaded from "../../files/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
@@ -105,6 +105,7 @@ component MaterialPickSheet
                   PickToggleRow(r=r, picked=picks.includes(r.id), toggle=toggle(r.id))
             PickGroupTitle(label=t("chat.pick.elsewhere"), count="")
             PickNavRow(label=t("chat.pick.fromFile"), go=pickFile, disabled=pending(attached), id="attach-file")
+            text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 20px" testId="attach-file-notice"
             PickNavRow(label=t("chat.pick.pasteLink"), go=paste, disabled=false, id="pick-paste")
       input type="file" id="attach-input" change=picked display="none" aria-label=t("chat.pick.fileAria") testId="attach-input"
       dialog id=`pick-alert-${botId}` role="alertdialog" aria-label=alertTitle

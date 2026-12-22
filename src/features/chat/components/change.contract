@@ -1,4 +1,4 @@
-use h3, b2, c1, b1 from "../../../theme/tokens.contract"
+use h3, b2, c1, c2, b1 from "../../../theme/tokens.contract"
 use ChangeSheetView, Mentioned from "./shapes.contract"
 use Uploaded from "../../files/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
@@ -70,6 +70,8 @@ component ChangeSheet
                   text r.sub class=c1 color="push.t3" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
               if r.chevron
                 text "›" class=b2 color="push.t3" aria-hidden=true
+            if step == "menu" and r.id == "file"
+              text t("upload.residentNumberNotice") class=c2 color="push.t3" padding="0 4px" testId="change-file-notice"
           if c.more
             button press=seeAll aria-label=t("chat.seeAll") testId="change-all" display="flex" flex-direction="row" align-items="center" gap=12 min-height=50 padding="0 4px" text-align="left"
               text t("chat.seeAll") class=h3 font-weight=400 flex=1

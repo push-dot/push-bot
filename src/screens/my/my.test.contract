@@ -1227,3 +1227,22 @@ test "the plan page uses the English catalog on an English device"
   expect text "title-my-plan" == "Plan"
   expect text "plan-upgrade" == "Upgrade to ULTRA"
   expect text "plan-restore" == "Restore purchases"
+
+test "the support screenshot notice is visible before the picker"
+  size 320x568
+  locale "ko-KR"
+  prefer root-font-size "53"
+  at "/my"
+  clock data
+  expect text "my-support-screenshot-notice" == "주민등록번호는 가리고 올려 주세요."
+  scroll "my-support-screenshot-notice"
+  expect layout "my-support-screenshot-notice" left >= layout "root" left
+  expect layout "my-support-screenshot-notice" right <= layout "root" right
+  expect layout "my-support-screenshot-notice" bottom <= layout "root" bottom
+  expect tree has "my-support-screenshot"
+
+test "the support screenshot notice is English on an English device"
+  locale "en-US"
+  at "/my"
+  clock data
+  expect text "my-support-screenshot-notice" == "Hide your resident registration number before you upload."
