@@ -295,13 +295,10 @@ impl Session {
         self.newest.iter().chain(self.older.iter()).map(|turn| turn.id.clone()).collect()
     }
 
-    pub(super) fn snapshot_sending_turns(&mut self) {
-        if self.sending_started {
-            return;
-        }
+    pub(super) fn mark_posted_turns(&mut self) {
         let known = self.known_turn_ids();
         if let Some(body) = self.sending.as_mut() {
-            if !self.sending_retry || body.known_turns.is_none() {
+            if body.known_turns.is_none() {
                 body.known_turns = Some(known);
             }
         }
@@ -518,7 +515,6 @@ impl Session {
         let previous = self.state.liveness.clone();
         let previous_reread = self.state.liveness.reread_ms;
         let old_items = std::mem::take(&mut self.state.items);
-        self.snapshot_sending_turns();
         let mut used = self.claimed_turns.clone();
         let mut candidates: Vec<(String, Outgoing)> = self.failed_sends.iter().map(|failed| (failed.id.clone(), failed.body.clone())).collect();
         if let Some(body) = &self.sending {
@@ -814,7 +810,10 @@ pub(crate) fn turn_has_message(turn: &Turn, body: &Outgoing) -> bool {
     let Some(user) = turn.user.as_ref() else {
         return false;
     };
-    if body.known_turns.as_ref().is_some_and(|known| known.contains(&turn.id)) {
+    let Some(known) = body.known_turns.as_ref() else {
+        return false;
+    };
+    if known.contains(&turn.id) {
         return false;
     }
     if !same_message_text(&user.text, &body.text) {

@@ -362,7 +362,7 @@ impl Thread {
                     s.pending_local = local;
                     return self.drain(app, now);
                 }
-                s.snapshot_sending_turns();
+                s.mark_posted_turns();
                 if let Some(sending) = &s.sending {
                     body.known_turns = sending.known_turns.clone();
                 }

@@ -2289,3 +2289,52 @@ fn a_transcript_turn_with_masked_text_accepts_the_failed_send_and_leaves_one_bub
     assert_eq!(texts(&v), ["user:900101-1******", "bot:확인했어요"]);
     assert!(!v.rows.iter().any(|r| r.kind == "failed"));
 }
+
+#[test]
+fn a_message_sent_before_the_history_is_read_is_posted_even_when_an_old_turn_has_the_same_text() {
+    let mut w = world(|r| {
+        if r.url.contains("/transcript") {
+            return page(vec![turn("t1", "네", "이전 답", 1.0)], None, Json::Null);
+        }
+        empty()
+    });
+    send(&mut w, "b1", "네");
+    let _ = thread(&mut w, "b1", 0.0);
+    thread(&mut w, "b1", 1.0);
+    assert!(
+        streams(&w).iter().any(|call| call.path.ends_with("/messages/stream")),
+        "the message is posted: {:?}",
+        w.paths()
+    );
+}
+
+#[test]
+fn a_message_that_failed_before_posting_stays_failed_with_an_old_turn_of_the_same_text_and_try_again_posts() {
+    let transcript = Rc::new(RefCell::new(vec![turn("t1", "네", "이전 답", 1.0)]));
+    let seen = transcript.clone();
+    let open = Rc::new(RefCell::new(false));
+    let mut w = gated(open.clone(), Rc::new(RefCell::new(false)), move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    w.now = NOW + 600_000.0;
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    w.abandon(id);
+    w.now += 15_000.0;
+    let failed: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    *open.borrow_mut() = true;
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 2.0);
+    assert!(
+        streams(&w).iter().any(|call| call.path.ends_with("/messages/stream")),
+        "Try again posts the message: {:?}",
+        w.paths()
+    );
+}
