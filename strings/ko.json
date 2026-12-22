@@ -755,6 +755,7 @@
   "notion.importResult": "{success}개 가져왔어요. {failed}개는 가져오지 못했어요",
   "my.delete.notice": "Push 계정도 함께 삭제돼요.",
   "my.delete.restore": "30일 안에 다시 로그인하면 복구돼요.",
+  "my.delete.connections": "연결한 서비스는 바로 연결이 끊겨요. 계정을 되돌려도 다시 연결해야 해요.",
   "my.delete.subscription": "구독은 삭제로 해지되지 않아요. iPhone 설정 앱의 구독에서 직접 해지해 주세요.",
   "my.delete.codePrompt": "문자로 받은 인증번호 6자리를 입력해 주세요.",
   "my.delete.submit": "탈퇴하기",

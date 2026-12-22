@@ -380,12 +380,13 @@ fn an_admitted_person_is_not_asked_again_until_the_session_ends() {
 #[test]
 fn signing_out_removes_this_apps_push_device_and_sends_its_token_with_the_logout() {
     for routes in [
-        vec![("DELETE /me/devices/tok-1", empty()), ("POST /auth/logout", empty())],
+        vec![("POST /me/devices/unregister", empty()), ("POST /auth/logout", empty())],
         vec![("POST /auth/logout", empty())],
     ] {
         let mut world = World::new(&with(&[("push-token", "tok-1")]), router(routes));
         world.run(SignOut::default());
-        assert_eq!(world.paths(), ["DELETE /me/devices/tok-1", "POST /auth/logout"]);
+        assert_eq!(world.paths(), ["POST /me/devices/unregister", "POST /auth/logout"]);
+        assert_eq!(world.calls[0].body, json!({ "token": "tok-1" }));
         assert_eq!(world.calls[1].body, json!({ "refreshToken": "r", "app": "push-bot", "pushToken": "tok-1" }));
         assert_eq!(world.store.get("push-token"), None);
     }

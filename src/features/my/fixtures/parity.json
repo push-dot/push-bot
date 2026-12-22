@@ -2087,10 +2087,12 @@
     },
     "routes": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/tok",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "status": 204,
-        "body": null
+        "body": {
+          "token": "tok"
+        }
       },
       {
         "method": "POST",
@@ -2107,10 +2109,12 @@
     ],
     "requests": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/tok",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "authorization": "Bearer t",
-        "body": null
+        "body": {
+          "token": "tok"
+        }
       },
       {
         "method": "POST",

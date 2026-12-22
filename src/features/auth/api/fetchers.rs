@@ -115,10 +115,6 @@ pub fn encode_component(text: &str) -> String {
         .collect()
 }
 
-fn device_of(token: &str) -> String {
-    format!("me/devices/{}", encode_component(token))
-}
-
 pub fn post_device(token: &str, platform: &str) -> Next {
     api(
         Method::Post,
@@ -128,5 +124,5 @@ pub fn post_device(token: &str, platform: &str) -> Next {
 }
 
 pub fn delete_device(token: &str) -> Next {
-    api(Method::Delete, device_of(token), None)
+    api(Method::Post, "me/devices/unregister", Some(json!({ "token": token })))
 }

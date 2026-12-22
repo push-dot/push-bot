@@ -754,6 +754,7 @@
   "notion.importResult": "Pages imported: {success}. Failed: {failed}",
   "my.delete.notice": "Your Push account will also be deleted.",
   "my.delete.restore": "Log back in within 30 days to restore it.",
+  "my.delete.connections": "Your connected services are disconnected right away. If you restore your account, you'll need to connect them again.",
   "my.delete.subscription": "Deleting your account doesn't cancel your subscription. Cancel it in the iPhone Settings app under Subscriptions.",
   "my.delete.codePrompt": "Enter the 6-digit code sent to your phone.",
   "my.delete.submit": "Delete account",

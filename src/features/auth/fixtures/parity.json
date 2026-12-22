@@ -756,10 +756,12 @@
     },
     "routes": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/tok-1",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "status": 204,
-        "body": null
+        "body": {
+          "token": "tok-1"
+        }
       },
       {
         "method": "POST",
@@ -776,10 +778,12 @@
     ],
     "requests": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/tok-1",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "authorization": "Bearer a",
-        "body": null
+        "body": {
+          "token": "tok-1"
+        }
       },
       {
         "method": "POST",
@@ -848,10 +852,12 @@
     },
     "routes": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/ExponentPushToken%5Bold%5D",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "status": 204,
-        "body": null
+        "body": {
+          "token": "ExponentPushToken[old]"
+        }
       },
       {
         "method": "POST",
@@ -883,10 +889,12 @@
     ],
     "requests": [
       {
-        "method": "DELETE",
-        "path": "/me/devices/ExponentPushToken%5Bold%5D",
+        "method": "POST",
+        "path": "/me/devices/unregister",
         "authorization": "Bearer a",
-        "body": null
+        "body": {
+          "token": "ExponentPushToken[old]"
+        }
       },
       {
         "method": "POST",

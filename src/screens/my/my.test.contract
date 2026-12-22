@@ -430,6 +430,38 @@ test "delete: sends a code, then deletes only after the code and a confirm"
   clock data
   expect tree has "title-signed-out"
 
+test "delete: the connection notice is shown above the delete button in Korean"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-delete"
+  clock settle
+  tap "delete-send"
+  clock data
+  type "delete-code" "123456"
+  expect text "delete-connections" == "연결한 서비스는 바로 연결이 끊겨요. 계정을 되돌려도 다시 연결해야 해요."
+  expect tree has "delete-submit"
+  expect layout "delete-connections" bottom <= layout "delete-submit" top
+
+test "delete: the connection notice is shown above the delete button in English"
+  locale "en-US"
+  tap "tab-my"
+  clock data
+  tap "my-account"
+  clock settle
+  clock data
+  tap "account-delete"
+  clock settle
+  tap "delete-send"
+  clock data
+  type "delete-code" "123456"
+  expect text "delete-connections" == "Your connected services are disconnected right away. If you restore your account, you'll need to connect them again."
+  expect tree has "delete-submit"
+  expect layout "delete-connections" bottom <= layout "delete-submit" top
+
 test "delete: a refused delete keeps the page and says why"
   answer source meDeleteAccount with {"ok": false, "error": "탈퇴는 로그인한 지 10분 안에만 할 수 있어요. 인증번호를 다시 받아 주세요."}
   tap "tab-my"
