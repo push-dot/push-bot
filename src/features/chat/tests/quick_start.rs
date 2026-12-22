@@ -450,15 +450,73 @@ fn a_career_post_sends_no_document_even_when_one_was_picked_before() {
     assert_eq!((sent.intent.as_str(), sent.document_id.as_str()), ("career_post", ""));
 }
 
+fn has_hangul(text: &str) -> bool {
+    text.chars().any(|c| ('가'..='힣').contains(&c))
+}
+
 #[test]
-fn english_quick_start_prompts_keep_the_korean_line_count() {
+fn english_quick_start_prompts_use_the_english_default_document_name() {
+    let docs = doc_choices(
+        "en",
+        &[QsDoc {
+            id: "d1".into(),
+            file_name: "이력서.pdf".into(),
+        }],
+    );
+    assert_eq!(docs[1].1, "resume");
+    let base = doc_choices(
+        "en",
+        &[QsDoc {
+            id: "d2".into(),
+            file_name: "기본 이력서".into(),
+        }],
+    );
+    assert_eq!(base[1].1, "base resume");
     let input = QsInput {
         url: "https://example.com/job".into(),
-        doc: "이력서".into(),
+        doc: docs[1].1.clone(),
         ..QsInput::default()
     };
-    let ko = start_of("ko", "link", &input).unwrap();
     let en = start_of("en", "link", &input).unwrap();
+    assert_eq!(en.message, "Update resume to match the job posting at https://example.com/job");
+    assert!(!has_hangul(&en.title));
+    assert!(!has_hangul(&en.message));
+    let ko = start_of(
+        "ko",
+        "link",
+        &QsInput {
+            doc: "이력서".into(), ..input
+        },
+    )
+    .unwrap();
+    assert_eq!(ko.message, "https://example.com/job 공고에 맞춰 이력서를 고쳐 주세요");
     assert_eq!(ko.message.lines().count(), en.message.lines().count());
-    assert_eq!(en.message, "Update 이력서 to match the job posting at https://example.com/job");
+}
+
+#[test]
+fn english_quick_start_prompts_and_titles_carry_no_korean() {
+    let item = QsItem {
+        id: "p1".into(),
+        over: "Toss".into(),
+        title: "Backend".into(),
+        body: "Coffee chat".into(),
+        ..QsItem::default()
+    };
+    let input = QsInput {
+        picked: vec![item],
+        url: "https://example.com/job".into(),
+        chips: vec!["Backend".into()],
+        option: true,
+        doc: "my resume".into(),
+        document_id: "d1".into(),
+        task: "weekly review".into(),
+        custom: "career change".into(),
+    };
+    for key in [
+        "link", "match", "gap", "fit", "boost", "deadline", "status", "calendar", "hub", "exp", "reply", "coffee", "post",
+    ] {
+        let sent = start_of("en", key, &input).unwrap_or_else(|| panic!("{key} produced no prompt"));
+        assert!(!has_hangul(&sent.title), "{key} title: {}", sent.title);
+        assert!(!has_hangul(&sent.message), "{key} message: {}", sent.message);
+    }
 }

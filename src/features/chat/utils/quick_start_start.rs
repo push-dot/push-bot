@@ -1,4 +1,4 @@
-use super::quick_start_items::QsItem;
+use super::quick_start_items::{localized_doc_name, QsItem};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::has_batchim;
 use crate::shared::utils::text::{is_js_space, js_trim};
@@ -93,7 +93,7 @@ pub fn start_of(language: &str, key: &str, i: &QsInput) -> Option<Sent> {
         "link" if url_like(js_trim(&i.url)) => {
             let host = host(&i.url);
             let url = js_trim(&i.url);
-            let doc = eul_reul_for(language, &i.doc);
+            let doc = eul_reul_for(language, &localized_doc_name(language, &i.doc));
             sent(
                 catalog_text(language, "chat.quickStart.prompt.link.title", &[("host", host)]),
                 catalog_text(language, "chat.quickStart.prompt.link.message", &[("url", url), ("doc", &doc)]),
@@ -137,7 +137,7 @@ pub fn start_of(language: &str, key: &str, i: &QsInput) -> Option<Sent> {
                 catalog_text(
                     language,
                     "chat.quickStart.prompt.boost.message",
-                    &[("company", &j.over), ("title", &j.title), ("doc", &i.doc)],
+                    &[("company", &j.over), ("title", &j.title), ("doc", &localized_doc_name(language, &i.doc))],
                 ),
                 "boost",
                 doc_id,

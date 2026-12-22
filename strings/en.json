@@ -959,6 +959,8 @@
   "chat.quickStart.post.custom": "Choose my own topic",
   "chat.quickStart.list.postings": "Postings",
   "chat.quickStart.hubDoc": "Base profile",
+  "chat.quickStart.defaultDoc.resume": "resume",
+  "chat.quickStart.defaultDoc.baseResume": "base resume",
   "chat.quickStart.offer.new": "New offer",
   "chat.quickStart.segment.bookmarks": "Bookmarks {n}",
   "chat.quickStart.segment.recent": "Recently viewed",

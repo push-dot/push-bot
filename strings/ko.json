@@ -960,6 +960,8 @@
   "chat.quickStart.post.custom": "직접 주제 정하기",
   "chat.quickStart.list.postings": "공고",
   "chat.quickStart.hubDoc": "기본 프로필",
+  "chat.quickStart.defaultDoc.resume": "이력서",
+  "chat.quickStart.defaultDoc.baseResume": "기본 이력서",
   "chat.quickStart.offer.new": "새 제안",
   "chat.quickStart.segment.bookmarks": "북마크 {n}",
   "chat.quickStart.segment.recent": "최근 본 공고",

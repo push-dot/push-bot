@@ -292,8 +292,18 @@ pub fn picked_of(items: &[QsItem], ids: &[String]) -> Vec<QsItem> {
     ids.iter().filter_map(|id| items.iter().find(|i| i.id == *id).cloned()).collect()
 }
 
+pub fn localized_doc_name(language: &str, file_name: &str) -> String {
+    let name = display_name(file_name);
+    let key = match name {
+        "이력서" => "chat.quickStart.defaultDoc.resume",
+        "기본 이력서" => "chat.quickStart.defaultDoc.baseResume",
+        _ => return name.to_string(),
+    };
+    catalog_text(language, key, &[])
+}
+
 pub fn doc_choices(language: &str, docs: &[QsDoc]) -> Vec<(String, String)> {
     std::iter::once((HUB_DOC_ID.to_string(), catalog_text(language, "chat.quickStart.hubDoc", &[])))
-        .chain(docs.iter().map(|d| (d.id.clone(), display_name(&d.file_name).to_string())))
+        .chain(docs.iter().map(|d| (d.id.clone(), localized_doc_name(language, &d.file_name))))
         .collect()
 }
