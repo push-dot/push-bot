@@ -80,6 +80,63 @@ test "an application check opens the applications list"
   clock settle
   expect tree has "title-applications"
 
+test "task actions follow the task status"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 4, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "열린 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 2, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}, {"id": "t2", "targetId": "t2", "source": "task", "title": "진행 중 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "waiting", "revision": 1, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}, {"id": "t3", "targetId": "t3", "source": "task", "title": "끝난 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "done", "revision": 3, "canOpen": true, "canFinish": false, "canStop": false, "canReopen": true, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}, {"id": "t4", "targetId": "t4", "source": "task", "title": "멈춘 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "canceled", "revision": 1, "canOpen": true, "canFinish": false, "canStop": false, "canReopen": true, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  tap "agenda-row"
+  clock settle
+  expect tree has "agenda-finish-t1"
+  expect tree has "agenda-stop-t1"
+  expect tree missing "agenda-reopen-t1"
+  expect tree has "agenda-finish-t2"
+  expect tree has "agenda-stop-t2"
+  expect tree has "agenda-reopen-t3"
+  expect tree missing "agenda-finish-t3"
+  expect tree missing "agenda-stop-t3"
+  expect tree has "agenda-reopen-t4"
+  expect tree missing "agenda-finish-t4"
+  expect tree missing "agenda-stop-t4"
+
+test "a status button ignores a second tap while the first is pending"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "서류 내기", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 2, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/tasks/t1/status" method POST with 200 {"data": {"task": {"id": "t1", "title": "서류 내기", "status": "done", "revision": 3, "botId": "b1", "conversationId": "c1", "applicationId": null, "dueAt": null, "waitingSince": null, "createdAt": "2026-12-22T00:00:00Z", "updatedAt": "2026-12-22T00:00:00Z"}, "unchanged": false}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/tasks/t1/status" method POST
+  clock data
+  tap "agenda-row"
+  clock settle
+  tap "agenda-finish-t1"
+  clock data
+  expect disabled "agenda-finish-t1"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/tasks/t1/status" method POST
+  clock data
+  clock settle
+  expect tree has "agenda-reopen-t1"
+
+test "a successful status change reloads the agenda and shows the server item"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "원래 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 2, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  tap "agenda-row"
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/tasks/t1/status" method POST with 200 {"data": {"task": {"id": "t1", "title": "원래 할 일", "status": "done", "revision": 3, "botId": "b1", "conversationId": "c1", "applicationId": null, "dueAt": null, "waitingSince": null, "createdAt": "2026-12-22T00:00:00Z", "updatedAt": "2026-12-22T00:00:00Z"}, "unchanged": false}}
+  tap "agenda-finish-t1"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "서버가 바꾼 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 3, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  clock settle
+  expect text "agenda-title-t1" == "서버가 바꾼 할 일"
+  expect tree has "agenda-finish-t1"
+  expect tree missing "agenda-reopen-t1"
+
+test "a conflict shows the server user message"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "서류 내기", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 2, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  tap "agenda-row"
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/tasks/t1/status" method POST with 409 {"error": {"code": "REVISION_CONFLICT", "message": "conflict", "userMessage": "다른 곳에서 먼저 바뀌었어요. 새로 고친 뒤 다시 해 주세요."}}
+  tap "agenda-finish-t1"
+  clock data
+  clock settle
+  expect text "agenda-action-error" == "다른 곳에서 먼저 바뀌었어요. 새로 고친 뒤 다시 해 주세요."
+
 test "a failed agenda read shows an in-screen error and retry"
   answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
   clock data
