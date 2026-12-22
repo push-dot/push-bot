@@ -367,8 +367,6 @@ fn base_card(language: &str, profile: &Json) -> Option<shapes::MyProfileCard> {
     })
 }
 
-const NO_TARGET: &str = "지원한 곳이 없어요";
-
 fn document_items(materials: &Json) -> Vec<&Json> {
     materials
         .get("sections")
