@@ -1,4 +1,4 @@
-use h1, h2, h3, b1, b2, c1, radiusCard, button from "../../../theme/tokens.contract"
+use h1, h2, h3, b1, b2, c1, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyTitle, MyNote from "./parts.contract"
 use Reply from "./shapes.contract"
 use Chevron from "../../../shared/components/chevron.contract"
@@ -425,7 +425,7 @@ component MyPlan
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1"
       if toast != ""
         Toast(message=toast, dismiss=hideToast, seq=0)
-      scroll flex=1 min-height=0
+      scroll flex=1 min-height=0 class=headerEdge
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           if failed(plans)
             column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"

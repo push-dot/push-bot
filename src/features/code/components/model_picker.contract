@@ -1,4 +1,4 @@
-use b1, c1 from "../../../theme/tokens.contract"
+use b1, c1, headerEdge from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
 fn deepSeekId(): string = "deepseek/deepseek-v4.1-flash-1017"
@@ -33,7 +33,7 @@ component CodeModelPicker
       back()
   view
     SheetBody(title="", description="", titleId="", testId="model-sheet", gap=8, page=false, closeId="code-model-close", close=back, actionLabel="", action=back, actionId="", actionDisabled=false, secondaryLabel="", secondary=back, secondaryId="", secondaryDisabled=false, slimAction=false, actionTone="mono")
-      scroll max-height="60vh" min-height=0 testId="model-options"
+      scroll max-height="60vh" min-height=0 class=headerEdge testId="model-options"
         column gap=4
           for name in modelsFor(plan) key=name
             button press=choose(name) appearance="none" testId=`model-option-${name}` display="flex" flex-direction="row" align-items="center" justify-content="flex-start" gap=12 min-height=52 padding="0 12px" border-radius=16 background-color=(name == current ? "push.fill" : "transparent")

@@ -1,4 +1,4 @@
-use b1, c1, c2, mono, radiusLg from "../../../theme/tokens.contract"
+use b1, c1, c2, mono, headerEdge, radiusLg from "../../../theme/tokens.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 use CappedBody from "../../../shared/components/capped_body.contract"
 use DiffLineRow from "../../../shared/components/diff_line.contract"
@@ -131,7 +131,7 @@ component CodePublishDiff
         column display="flex" flex-direction="column" gap=8 flex=1 min-height=0
           if sheet.publish.diffTruncated
             text t("code.publish.truncated") class=c1 color="push.t3" testId="publish-diff-truncated"
-          scroll flex=1 min-height=0 testId="publish-diff-scroll"
+          scroll flex=1 min-height=0 class=headerEdge testId="publish-diff-scroll"
             column testId="publish-diff-text"
               // exact-accept lower-key-position
               for line, i in sheet.publish.diff.split("\n") key=i
