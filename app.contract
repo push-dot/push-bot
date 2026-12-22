@@ -595,7 +595,7 @@ component PushBot
                     else if ownsMaterials(e.name)
                       MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                     else if ownsMy(e.name)
-                      MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled)
+                      MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, open=follow, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), connectionsBelow=(depth(nav) > 1 ? (match stack(nav).at(depth(nav) - 2) { case some(x) => x.name == "connections", case none => false }) : false), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled)
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"

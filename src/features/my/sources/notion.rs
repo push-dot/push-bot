@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::features::my::ago_text_in;
 use crate::features::my::api::{get_notion_connect, get_notion_pages_next, notion_integration, put_notion_pages_next};
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::errors::{malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::Zone;
@@ -335,13 +335,17 @@ impl Flow for NotionSavePages {
                     Ok(Some(body)) => body
                         .get("pageIds")
                         .and_then(Json::as_array)
-                        .map(|ids| ids.iter().filter_map(|id| id.as_str().map(str::to_string)).collect())
-                        .unwrap_or_default(),
-                    Ok(None) => Vec::new(),
+                        .filter(|ids| ids.iter().all(Json::is_string))
+                        .map(|ids| ids.iter().filter_map(|id| id.as_str().map(str::to_string)).collect::<Vec<String>>()),
+                    Ok(None) => None,
                     Err(failure) => {
                         self.step = SaveStep::Done;
                         return self.failed(app, &failure);
                     }
+                };
+                let Some(existing) = existing else {
+                    self.step = SaveStep::Done;
+                    return self.failed(app, &malformed_failure(200));
                 };
                 let removed: Vec<String> = self.removed.iter().map(|id| normalize_id(id)).collect();
                 let mut union: Vec<String> = existing.into_iter().filter(|id| !removed.contains(&normalize_id(id))).collect();
@@ -728,6 +732,49 @@ mod tests {
         assert!(saved.to_connections);
         assert_eq!(saved.error, "Notion이 꺼져 있어요");
         assert!(!world.paths().iter().any(|path| path.starts_with("PUT")));
+    }
+
+    #[test]
+    fn a_selection_read_without_a_page_id_list_fails_without_replacing_it() {
+        for data in [
+            json!({}),
+            json!({ "pageIds": null }),
+            json!({ "pageIds": "p1" }),
+            json!({ "pageIds": ["p1", 2] }),
+        ] {
+            let body = data.clone();
+            let mut world = World::new(&crate::app::world::signed_in(), move |r: &exact_runner::Request| {
+                let path = r.url.replace(BASE, "");
+                if path == "/integrations/notion/pages" && r.method == "GET" {
+                    Some(reply(200, json!({ "data": body.clone() })))
+                } else {
+                    Some(reply(200, json!({ "data": { "pageIds": [] } })))
+                }
+            });
+            let saved = run_save(&mut world, &["p1"], &[]);
+            assert!(!saved.ok, "{data}");
+            assert_eq!(saved.error, "Notion 페이지를 가져오지 못했어요.", "{data}");
+            assert!(!world.paths().iter().any(|path| path.starts_with("PUT")), "{data}");
+        }
+
+        let mut empty = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path == "/integrations/notion/pages" && r.method == "GET" {
+                Some(reply(204, json!(null)))
+            } else {
+                Some(reply(200, json!({ "data": { "pageIds": [] } })))
+            }
+        });
+        let saved = run_save(&mut empty, &["p1"], &[]);
+        assert!(!saved.ok);
+        assert_eq!(saved.error, "Notion 페이지를 가져오지 못했어요.");
+        assert!(!empty.paths().iter().any(|path| path.starts_with("PUT")));
+
+        let mut valid = World::new(&crate::app::world::signed_in(), import_route(json!([]), |_| reply(200, json!({ "data": {} }))));
+        let saved = run_save(&mut valid, &["p1"], &[]);
+        assert!(saved.ok);
+        assert_eq!(saved.page_ids, ["p1"]);
+        assert!(valid.paths().iter().any(|path| path.starts_with("PUT")));
     }
 
     #[test]

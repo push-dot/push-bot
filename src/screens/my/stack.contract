@@ -15,6 +15,7 @@ component MyScreens
     sessionChanged: action
     back: action
     open: action
+    connectionsBelow: bool
     section: string
     theme: string
     pickTheme: action
@@ -44,7 +45,7 @@ component MyScreens
       else if route == "connections"
         MyConnectionsScreen(back=back, scope=scope, active=active, open=open)
       else if route == "notionPages"
-        NotionPagesScreen(scope=scope, back=back, active=active, open=open)
+        NotionPagesScreen(scope=scope, back=back, active=active, open=open, connectionsBelow=connectionsBelow)
       else if route == "notifications"
         MyNotificationsScreen(active=active, askPush=askPush, pushState=pushState, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError)
       else if route == "theme"

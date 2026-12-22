@@ -1315,7 +1315,26 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 );
             }
             if key.is_empty() {
-                key = random_uuid(store).unwrap_or_default();
+                match random_uuid(store) {
+                    Ok(uuid) => key = uuid,
+                    Err(_) => {
+                        return now_value(
+                            shapes::NotionImportRow {
+                                page_id: page_id.clone(),
+                                ok: false,
+                                error: app_text(app, notion::IMPORT_FAILED, &[]),
+                                reconnect: false,
+                                to_connections: false,
+                                skipped: false,
+                                source_id: String::new(),
+                                title: String::new(),
+                                text: String::new(),
+                                key: String::new(),
+                            }
+                            .to_value(),
+                        );
+                    }
+                }
             }
             app.notion_importing.push((page_id.clone(), now));
             let fetch = post_notion_import(&page_id).header("Idempotency-Key", &key);
