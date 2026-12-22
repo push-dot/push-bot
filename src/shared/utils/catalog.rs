@@ -171,8 +171,6 @@ mod tests {
         let Some(first) = chars.next() else {
             return false;
         };
-        first.is_ascii_lowercase()
-            && literal.contains('.')
-            && literal.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
+        first.is_ascii_lowercase() && literal.contains('.') && literal.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
     }
 }
