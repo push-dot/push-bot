@@ -6,5 +6,6 @@ pub mod http;
 pub mod mock;
 pub mod native;
 pub mod origin;
+pub mod platform;
 pub mod secret;
 pub mod update;

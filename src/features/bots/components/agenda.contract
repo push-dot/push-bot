@@ -1,0 +1,196 @@
+use b1, b2, c1, h3 from "../../../theme/tokens.contract"
+use AgendaSection, AgendaItem, AgendaData, TaskStatusReply, SuggestionReply from "./shapes.contract"
+
+fn sectionTitle(key: string): string = key == "needs_me" ? t("agenda.section.needsMe") : key == "in_progress" ? t("agenda.section.inProgress") : t("agenda.section.doneToday")
+
+fn emptySection(key: string): AgendaSection = AgendaSection(section=key, items=[], nextCursor="", ok=true, error="")
+
+fn sectionOf(sections: AgendaSection[], key: string): AgendaSection = match first(sections.filter(s => s.section == key)) { case some(s) => s, case none => emptySection(key) }
+
+fn mergedCursor(base: AgendaSection, extra: AgendaSection[]): string = match extra.filter(e => e.section == base.section).at(-1) { case some(e) => e.nextCursor, case none => base.nextCursor }
+
+fn mergeSection(base: AgendaSection, extra: AgendaSection[]): AgendaSection = AgendaSection(section=base.section, items=base.items.concat(extra.filter(e => e.section == base.section).map(e => e.items).flat()), nextCursor=mergedCursor(base, extra), ok=true, error="")
+
+fn patchItem(base: AgendaItem, patches: AgendaItem[]): AgendaItem = match first(patches.filter(p => p.id == base.id)) { case some(p) => AgendaItem(base, title=p.title, status=p.status, revision=p.revision, botId=p.botId, conversationId=p.conversationId, applicationId=p.applicationId, canOpen=p.canOpen, canFinish=p.canFinish, canStop=p.canStop, canReopen=p.canReopen), case none => base }
+
+fn visibleItems(items: AgendaItem[], patches: AgendaItem[], removed: string[]): AgendaItem[] = items.filter(i => not removed.includes(i.id)).map(i => patchItem(i, patches))
+
+fn itemKey(item: AgendaItem): string = `${item.id}:${item.status}:${item.revision}`
+
+fn sectionKey(section: AgendaSection): string = `${section.section}:${section.nextCursor}:${section.items.map(i => itemKey(i)).join(",")}`
+
+component AgendaScreen
+  props
+    active: bool
+    back: action
+    open: action
+    openApplications: action
+    recordOutcome: action
+    noteStarted: action
+  state extra: AgendaSection[] = []
+  state patched: AgendaItem[] = []
+  state patchKey = ""
+  state removed: string[] = []
+  state busyId = ""
+  state pendingItemId = ""
+  state pendingSuggestion = ""
+  state pendingItemKey = ""
+  state pendingOutcome = ""
+  state actionError = ""
+  resource data = agenda("all", "") as shape AgendaData else empty()
+  mutation more as shape AgendaSection then afterMore
+  mutation statusChanged as shape TaskStatusReply then afterStatus
+  mutation suggestionActed as shape SuggestionReply then afterSuggestion
+  derive sections = data.sections.map(s => mergeSection(s, extra))
+  derive dataKey = data.sections.map(s => sectionKey(s)).join(";")
+  derive activePatches = dataKey == patchKey ? patched : []
+  derive needsMe = visibleItems(sectionOf(sections, "needs_me").items, activePatches, removed)
+  derive inProgress = visibleItems(sectionOf(sections, "in_progress").items, activePatches, removed)
+  derive doneToday = visibleItems(sectionOf(sections, "done_today").items, activePatches, removed)
+  derive morePending = pending(more)
+  action retry
+    extra = []
+    patched = []
+    patchKey = ""
+    refresh data
+  action loadMore(section: string, cursor: string)
+    if not pending(more)
+      send more = moreAgenda(section, cursor)
+  action afterMore
+    match more
+      case some(s)
+        if s.ok
+          extra = extra.concat([s])
+          actionError = ""
+        else
+          actionError = s.error != "" ? s.error : t("agenda.moreFailed")
+      case none
+        actionError = actionError
+  action changeStatus(item: AgendaItem, status: string)
+    if busyId == "" and not pending(statusChanged)
+      busyId = item.id
+      actionError = ""
+      send statusChanged = setTaskStatus(item.targetId, status, item.revision)
+  action afterStatus
+    busyId = ""
+    match statusChanged
+      case some(r)
+        if r.ok
+          patched = patched.filter(p => p.id != r.item.id).concat([r.item])
+          patchKey = dataKey
+          extra = []
+          actionError = ""
+          refresh data
+        else
+          actionError = r.error != "" ? r.error : t("agenda.actionFailed")
+          if r.conflict
+            extra = []
+            refresh data
+      case none
+        actionError = actionError
+  action runSuggestion(item: AgendaItem, actionId: string)
+    if busyId == "" and not pending(suggestionActed)
+      busyId = item.id
+      pendingItemId = item.id
+      pendingSuggestion = item.suggestionId
+      pendingItemKey = item.itemKey
+      pendingOutcome = actionId == "done" ? "accepted" : "dismissed"
+      actionError = ""
+      send suggestionActed = suggestionAction(item.suggestionId, actionId)
+  action afterSuggestion
+    busyId = ""
+    match suggestionActed
+      case some(r)
+        if r.ok
+          removed = removed.concat([pendingItemId])
+          extra = []
+          actionError = ""
+          recordOutcome(pendingSuggestion, pendingItemKey, pendingOutcome)
+          refresh data
+        else
+          actionError = r.error != "" ? r.error : t("agenda.actionFailed")
+      case none
+        actionError = actionError
+  action openItem(item: AgendaItem)
+    if item.source == "application_check"
+      openApplications()
+    else if item.source == "vault_request"
+      if item.botId != "" and item.requestId != ""
+        open(path("secureInput", item.botId, item.requestId))
+    else if item.source == "suggestion"
+      if item.botId != "" and item.suggestionId != ""
+        noteStarted(item.suggestionId, item.itemKey)
+        open(path("chat", item.botId))
+    else if item.botId != ""
+      open(path("chat", item.botId))
+  view
+    column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" testId="agenda-screen"
+      if (failed(data) or data.failed) and not data.loaded
+        column flex=1 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="agenda-error"
+          text t("agenda.loadFailed") class=b1 color="push.t2" text-align="center"
+          button press=retry buttonStyle="bordered" testId="agenda-retry"
+            text t("common.retry")
+      else if not data.loaded
+        column flex=1 align-items="center" justify-content="center" gap=12 role="progressbar" aria-label=t("agenda.loading") testId="agenda-loading"
+          text t("agenda.loading") class=b2 color="push.t3" text-align="center"
+      else
+        scroll flex=1 min-height=0 -exact-scroll-edge-effect-style="top right bottom left soft" testId="agenda-scroll"
+          column display="flex" flex-direction="column" padding="8px 0 24px"
+            if actionError != ""
+              text actionError class=c1 color="push.red" role="alert" padding="8px 20px" testId="agenda-action-error"
+            AgendaSectionBlock(section=sectionOf(sections, "needs_me"), items=needsMe, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore)
+            AgendaSectionBlock(section=sectionOf(sections, "in_progress"), items=inProgress, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore)
+            AgendaSectionBlock(section=sectionOf(sections, "done_today"), items=doneToday, busyId=busyId, morePending=morePending, openItem=openItem, changeStatus=changeStatus, suggestionAct=runSuggestion, loadMore=loadMore)
+
+component AgendaSectionBlock
+  props
+    section: AgendaSection
+    items: AgendaItem[]
+    busyId: string
+    morePending: bool
+    openItem: action
+    changeStatus: action
+    suggestionAct: action
+    loadMore: action
+  view
+    column display="flex" flex-direction="column" padding-bottom=12
+      text sectionTitle(section.section) class=h3 padding="12px 20px 4px" testId=`agenda-section-${section.section}`
+      if items.length == 0
+        text t("agenda.empty") class=b2 color="push.t3" padding="8px 20px" testId=`agenda-empty-${section.section}`
+      for item in items key=item.id
+        AgendaRow(item=item, busy=(busyId != ""), openItem=openItem, changeStatus=changeStatus, suggestionAct=suggestionAct)
+      if section.nextCursor != ""
+        button press=loadMore(section.section, section.nextCursor) disabled=morePending min-height=44 padding="8px 20px" appearance="none" color="push.t1" display="flex" align-items="center" -exact-press-scale=0.97 testId=`agenda-more-${section.section}`
+          text t("agenda.more") class=c1 font-weight=700
+
+component AgendaRow
+  props
+    item: AgendaItem
+    busy: bool
+    openItem: action
+    changeStatus: action
+    suggestionAct: action
+  view
+    column display="flex" flex-direction="column" padding="4px 20px" testId=`agenda-row-${item.id}`
+      button press=openItem(item) disabled=(not item.canOpen) appearance="none" color="push.t1" width="100%" display="flex" flex-direction="column" align-items="flex-start" gap=2 padding="8px 0" text-align="left" -exact-press-scale=0.97 testId=`agenda-item-${item.id}`
+        text item.title class=b1 font-weight=700 testId=`agenda-title-${item.id}`
+        if item.company != ""
+          text item.company class=c1 color="push.t3"
+        if item.source == "suggestion" and item.body != ""
+          text item.body class=c1 color="push.t3" line-clamp=2
+      if item.source == "task" and (item.canFinish or item.canStop or item.canReopen)
+        row gap=8 padding-top=4
+          if item.canFinish
+            button press=changeStatus(item, "done") disabled=busy buttonStyle="bordered" testId=`agenda-finish-${item.id}`
+              text t("agenda.action.finish")
+          if item.canStop
+            button press=changeStatus(item, "canceled") disabled=busy buttonStyle="bordered" testId=`agenda-stop-${item.id}`
+              text t("agenda.action.stop")
+          if item.canReopen
+            button press=changeStatus(item, "open") disabled=busy buttonStyle="bordered" testId=`agenda-reopen-${item.id}`
+              text t("agenda.action.reopen")
+      if item.source == "suggestion" and item.actions.length > 0
+        row gap=8 padding-top=4
+          for a in item.actions key=a.id
+            button press=suggestionAct(item, a.id) disabled=busy buttonStyle="bordered" testId=`agenda-suggestion-${a.id}-${item.id}`
+              text a.label

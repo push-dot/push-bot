@@ -3,10 +3,11 @@ use serde_json::Value;
 
 use super::shape::{tab_of, view as shape_view};
 use crate::app::cache::{self, CacheRead};
+use crate::app::diagnostics::note_dropped;
 use crate::app::flow::{data_of, Flow, Got, Next, Reply};
 use crate::app::App;
 use crate::features::materials::api::get_materials;
-use crate::features::materials::api::page as page_of;
+use crate::features::materials::api::{page as page_of, page_counted};
 use crate::features::materials::{materials_view, merge_pages, AddAction, ListState, MaterialTab};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::{MaterialCounts, MaterialsPage};
@@ -156,9 +157,14 @@ impl Flow for Load {
         let (raw, first) = match data_of(got) {
             Ok(v) => {
                 let raw = v.unwrap_or(Value::Null);
-                match page_of(&raw) {
-                    Some(page) => (raw, page),
-                    None => return Next::Done(Reply::Answer(Err(malformed_failure(200)))),
+                match page_counted(&raw) {
+                    (Some(page), dropped) => {
+                        if dropped > 0 {
+                            note_dropped(app, "materials", dropped);
+                        }
+                        (raw, page)
+                    }
+                    (None, _) => return Next::Done(Reply::Answer(Err(malformed_failure(200)))),
                 }
             }
             Err(failure) => {
@@ -219,8 +225,8 @@ fn done(ok: bool) -> Next {
 
 impl Flow for More {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
-        let feed = &mut app.library().materials;
         if got == Got::Start {
+            let feed = &mut app.library().materials;
             let cursor = if self.tab == "all" {
                 None
             } else {
@@ -233,12 +239,21 @@ impl Flow for More {
             return list(&self.tab, &self.q, Some(&cursor));
         }
         let next = match data_of(got) {
-            Ok(v) => match page_of(&v.unwrap_or(Value::Null)) {
-                Some(page) => page,
-                None => return done(false),
-            },
+            Ok(v) => {
+                let raw = v.unwrap_or(Value::Null);
+                match page_counted(&raw) {
+                    (Some(page), dropped) => {
+                        if dropped > 0 {
+                            note_dropped(app, "materials", dropped);
+                        }
+                        page
+                    }
+                    (None, _) => return done(false),
+                }
+            }
             Err(_) => return done(false),
         };
+        let feed = &mut app.library().materials;
         if self.started == (feed.generation, feed.shown) {
             if let Some(page) = feed.page.take() {
                 feed.page = merge_pages(&[page, next]);

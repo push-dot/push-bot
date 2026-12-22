@@ -1,4 +1,7 @@
 pub mod cache;
+pub mod crash;
+pub mod diagnostics;
+pub mod drafts;
 pub mod flow;
 #[cfg(test)]
 pub mod kit;
@@ -18,6 +21,8 @@ pub mod world;
 
 use exact_runner::{Native, Store};
 
+use crate::app::crash::Crash;
+use crate::app::diagnostics::Startup;
 use crate::features::auth::Auth;
 use crate::features::billing::Billing;
 use crate::features::bots::Bots;
@@ -45,6 +50,9 @@ pub struct App {
     pub library: Library,
     pub user_id: String,
     pub version: String,
+    pub build: String,
+    pub startup: Startup,
+    pub crash: Crash,
     pub update: UpdateGate,
     pub gate: RequiredGate,
     pub logs: Vec<String>,
@@ -63,6 +71,9 @@ impl App {
             library: Library::default(),
             user_id: String::new(),
             version: DEFAULT_APP_VERSION.into(),
+            build: String::new(),
+            startup: Startup::default(),
+            crash: Crash::default(),
             update: UpdateGate::default(),
             gate: RequiredGate::default(),
             logs: Vec::new(),
@@ -79,6 +90,14 @@ impl App {
         }
         self.version = version.into();
         self.auth.refresher.set_client_version(version);
+        crash::set_version(&self.version, &self.build);
+    }
+
+    pub fn set_build(&mut self, build: &str) {
+        if !build.is_empty() {
+            self.build = build.into();
+            crash::set_version(&self.version, &self.build);
+        }
     }
 
     pub fn chat(&mut self) -> &mut Chat {

@@ -121,41 +121,65 @@ pub fn material(v: &Value) -> Option<Material> {
 }
 
 pub fn page(v: &Value) -> Option<MaterialsPage> {
+    page_counted(v).0
+}
+
+pub fn page_counted(v: &Value) -> (Option<MaterialsPage>, usize) {
     if v.is_null() {
-        return Some(MaterialsPage {
-            counts: MaterialCounts {
-                doc: 0.0,
-                bookmark: 0.0,
-                link: 0.0,
-            },
-            sections: vec![],
-        });
+        return (
+            Some(MaterialsPage {
+                counts: MaterialCounts {
+                    doc: 0.0,
+                    bookmark: 0.0,
+                    link: 0.0,
+                },
+                sections: vec![],
+            }),
+            0,
+        );
     }
-    let sections: Vec<&Value> = v.get("sections")?.as_array()?.iter().collect();
+    let Some(sections) = v.get("sections").and_then(Value::as_array) else {
+        return (None, 0);
+    };
     let counts = v.get("counts").filter(|c| c.is_object());
     if counts.is_none() && sections.iter().any(|s| s["items"].as_array().is_some_and(|i| !i.is_empty())) {
-        return None;
+        return (None, 0);
     }
     let counts = counts.unwrap_or(&Value::Null);
     let mut read = vec![];
+    let mut dropped = 0;
     for s in sections {
-        let items = s.get("items")?.as_array()?;
+        let Some(items) = s.get("items").and_then(Value::as_array) else {
+            return (None, 0);
+        };
         if let Some(section) = s.get("section").and_then(Value::as_str).and_then(section) {
+            let mut kept = Vec::new();
+            for item in items {
+                match material(item) {
+                    Some(value) => kept.push(value),
+                    None => dropped += 1,
+                }
+            }
             read.push(MaterialsSectionPage {
                 section,
-                items: items.iter().filter_map(material).collect(),
+                items: kept,
                 next_cursor: opt_text(s, "nextCursor"),
             });
+        } else {
+            dropped += items.len();
         }
     }
-    Some(MaterialsPage {
-        counts: MaterialCounts {
-            doc: number(counts, "doc"),
-            bookmark: number(counts, "bookmark"),
-            link: number(counts, "link"),
-        },
-        sections: read,
-    })
+    (
+        Some(MaterialsPage {
+            counts: MaterialCounts {
+                doc: number(counts, "doc"),
+                bookmark: number(counts, "bookmark"),
+                link: number(counts, "link"),
+            },
+            sections: read,
+        }),
+        dropped,
+    )
 }
 
 pub fn detail(v: &Value) -> Option<MaterialDetail> {
@@ -239,4 +263,64 @@ pub fn first_version_of(got: Got) -> Fetched {
         Got::Api(result) => first_of(result.and_then(|r| envelope(&r)).map(Some)),
         _ => Ok(None),
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VersionRow {
+    pub id: String,
+    pub number: f64,
+    pub note: String,
+    pub created_at: String,
+    pub latest: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VersionList {
+    pub state: String,
+    pub rows: Vec<VersionRow>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VersionDiff {
+    pub from_number: f64,
+    pub to_number: f64,
+    pub added: f64,
+    pub removed: f64,
+    pub lines: Vec<crate::features::materials::VersionDiffLine>,
+}
+
+pub fn version_list(v: &Value, zone: crate::shared::utils::time::Zone) -> VersionList {
+    let mut rows: Vec<VersionRow> = v
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|item| VersionRow {
+            id: text(item, "id"),
+            number: number(item, "number"),
+            note: text(item, "changeNote"),
+            created_at: zone
+                .parse(&text(item, "createdAt"))
+                .map(|at| format!("{} {}", crate::shared::utils::time::month_day(&at), crate::shared::utils::time::clock_text(&at)))
+                .unwrap_or_default(),
+            latest: false,
+        })
+        .collect();
+    rows.sort_by(|a, b| b.number.partial_cmp(&a.number).unwrap_or(std::cmp::Ordering::Equal));
+    if let Some(first) = rows.first_mut() {
+        first.latest = true;
+    }
+    VersionList {
+        state: if rows.is_empty() { "empty" } else { "list" }.into(),
+        rows,
+    }
+}
+
+pub fn version_diff(v: &Value) -> Option<VersionDiff> {
+    Some(VersionDiff {
+        from_number: number(v, "fromNumber"),
+        to_number: number(v, "toNumber"),
+        added: number(v, "added"),
+        removed: number(v, "removed"),
+        lines: crate::features::materials::parse_unified(v.get("unified")?.as_str()?),
+    })
 }

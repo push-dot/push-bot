@@ -1,5 +1,5 @@
 use b1, b2, c1, radiusLg from "../../../theme/tokens.contract"
-use ToolActionView, ToolActionRow from "./shapes.contract"
+use ToolActionView, ToolActionRow, HandoverView from "./shapes.contract"
 use A2uiPushButton, A2uiTitle from "../../a2ui/index.contract"
 
 fn answeredText(answered: string): string = answered == "approved" ? "승인했어요" : answered == "rejected" ? "제출하지 않았어요" : answered == "resolved" ? "이미 답한 요청이에요." : ""
@@ -13,6 +13,24 @@ component ToolActionRowLine
     column gap=4 testId=`tool-action-row-${cardId}-${index}`
       text row.label class=c1 color="push.t3"
       text row.value class=b2 color="push.t1" testId=`tool-action-row-value-${cardId}-${index}`
+
+component HandoverCard
+  props
+    view: HandoverView
+    busy: bool
+    finish: action
+  view
+    column width="100%" box-sizing="border-box" gap=12 padding=12 background-color="push.bg2" class=radiusLg testId=`handover-${view.id}`
+      text t("chat.handover.prompt") class=b2 color="push.t1" testId=`handover-prompt-${view.id}`
+      if view.status == "done"
+        text t("chat.handover.completed") class=c1 color="push.t3" testId=`handover-state-${view.id}`
+      else if view.status == "expired"
+        text view.error class=c1 color="push.red" role="alert" testId=`handover-error-${view.id}`
+      else
+        if view.error != ""
+          text view.error class=c1 color="push.red" role="alert" testId=`handover-error-${view.id}`
+        button press=finish(view.operationId) disabled=(busy or view.status == "sending") min-height=44 padding="0 16px" border-radius=20 background-color="push.t1" opacity=((busy or view.status == "sending") ? 0.4 : 1) testId=`handover-done-${view.id}`
+          text t("chat.handover.done") class=c1 font-weight=700 color="push.bg"
 
 component ToolActionCard
   props

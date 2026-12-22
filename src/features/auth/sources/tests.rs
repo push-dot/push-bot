@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use exact_runner::{Answer, DataSource, Dispatch, Outcome, Request, Store, Target};
 use serde_json::{json, Value as Json};
 
@@ -33,9 +35,57 @@ fn ok(body: Json) -> Outcome {
     reply(200, json!({ "data": body }))
 }
 
+#[derive(Default)]
+struct Files(BTreeMap<String, Vec<u8>>);
+
+impl Files {
+    fn answer(&mut self, request: &Request) -> Outcome {
+        let op: Json = serde_json::from_slice(request.storage.as_deref().unwrap_or_default()).unwrap_or_default();
+        let path = op["args"]["path"].as_str().unwrap_or_default().to_string();
+        let reply = match op["op"].as_str() {
+            Some("fs.readFile") => match self.0.get(&path) {
+                Some(bytes) => json!({ "base64": exact_runner::agent::base64(bytes) }),
+                None => json!({ "error": "ENOENT" }),
+            },
+            Some("fs.atomicWriteFile") | Some("fs.writeFile") | Some("fs.appendFile") => {
+                let text = op["args"]["text"].as_str().unwrap_or_default();
+                self.0.insert(path, text.as_bytes().to_vec());
+                Json::Null
+            }
+            Some("fs.rm") => {
+                self.0.remove(&path);
+                Json::Null
+            }
+            _ => Json::Null,
+        };
+        Outcome::Storage(reply.to_string().into_bytes())
+    }
+}
+
+fn finish(
+    bot: &mut PushBot,
+    store: &mut Store,
+    target: Target,
+    source: &str,
+    answer: Result<Option<Answer>, exact_runner::DataError>,
+    files: &mut Files,
+) -> Result<Option<Answer>, exact_runner::DataError> {
+    let mut answer = answer;
+    loop {
+        match answer {
+            Ok(Some(Answer::Later(request))) if request.storage.is_some() => {
+                let outcome = files.answer(&request);
+                answer = bot.parse_fetch_for(target, request.fetch, store, source, &[], outcome);
+            }
+            other => return other,
+        }
+    }
+}
+
 #[test]
 fn the_rust_list_names_the_terms_and_every_source() {
     let mut expected = vec!["termsDocument", "siteActions"];
+    expected.extend(crate::app::crash::SOURCES);
     expected.extend(super::SOURCES);
     expected.push("updateGate");
     expected.push("setTimeOffset");
@@ -83,10 +133,8 @@ fn access_asks_consents_and_bot_access_at_once_and_answers_the_access_shape() {
     assert!(rest[0].url.ends_with("/me/bot-access"));
     let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, consents.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
-    let value = now(bot
-        .parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
-        .unwrap()
-        .unwrap());
+    let answer = bot.parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })));
+    let value = now(finish(&mut bot, &mut s, target, "access", answer, &mut Files::default()).unwrap().unwrap());
     assert_eq!(
         value,
         crate::shapes::ContractValue::to_value(&crate::shapes::Access {
@@ -129,7 +177,8 @@ fn a_failed_read_fails_the_resource_as_a_typescript_throw_would() {
     let rest = bot.more_for(target);
     let reply = reply(500, json!({ "error": { "code": "X", "message": "down" } }));
     assert!(bot.parse_fetch_for(target, consents.fetch, &mut s, "access", &[], reply).unwrap().is_none());
-    let error = bot.parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({}))).unwrap_err();
+    let answer = bot.parse_fetch_for(target, rest[0].fetch, &mut s, "access", &[], ok(json!({})));
+    let error = finish(&mut bot, &mut s, target, "access", answer, &mut Files::default()).unwrap_err();
     assert!(
         matches!(error, exact_runner::DataError::Failed(exact_runner::failure::FailureCode::Error, _, ref m) if m == "down"),
         "{error:?}"
@@ -245,9 +294,8 @@ fn a_native_runner_that_lets_the_first_call_go_answers_the_second_with_the_reply
     bot.forgotten(&s, &still);
     let terms = json!({ "terms": { "version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x" } });
     assert!(bot.parse_fetch_for(target, second.fetch, &mut s, "access", &[], ok(terms)).unwrap().is_none());
-    let done = bot
-        .parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })))
-        .unwrap();
+    let answer = bot.parse_fetch_for(target, newer[0].fetch, &mut s, "access", &[], ok(json!({ "status": "ADMITTED" })));
+    let done = finish(&mut bot, &mut s, target, "access", answer, &mut Files::default()).unwrap();
     assert!(matches!(done, Some(Answer::Now(_))));
     assert!(bot.parse_for(target, &mut s, "access", &[], ok(json!({}))).is_err());
     assert!(bot.parse_fetch_for(target, older[0].fetch, &mut s, "access", &[], ok(json!({}))).is_err());

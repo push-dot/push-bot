@@ -73,7 +73,42 @@ pub use crate::shared::api::contract::Attachment;
 pub struct ServerError {
     pub code: String,
     pub message: String,
+    pub user_message: String,
     pub details: Option<Json>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandoverStatus {
+    Waiting,
+    Sending,
+    Done,
+    Expired,
+}
+
+impl HandoverStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            HandoverStatus::Waiting => "waiting",
+            HandoverStatus::Sending => "sending",
+            HandoverStatus::Done => "done",
+            HandoverStatus::Expired => "expired",
+        }
+    }
+}
+
+pub fn handover_operation(operation: &Json) -> Option<String> {
+    let operation = operation.as_object()?;
+    if operation.get("status")?.as_str()? != "NEEDS_INPUT" {
+        return None;
+    }
+    if operation.get("type")?.as_str()? != "BROWSER_HANDOVER" {
+        return None;
+    }
+    let request = operation.get("inputRequest")?.as_object()?;
+    if request.get("code")?.as_str()? != "HANDOVER" {
+        return None;
+    }
+    Some(operation.get("id")?.as_str()?.to_string())
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -271,6 +306,14 @@ pub struct ToolActionView {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct HandoverView {
+    pub id: String,
+    pub operation_id: String,
+    pub status: String,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct ToolRowView {
     pub label: String,
     pub status: String,
@@ -398,6 +441,12 @@ pub enum ChatItem {
         card: ToolActionCard,
         answer: Option<ToolAnswer>,
     },
+    Handover {
+        id: String,
+        operation_id: String,
+        status: HandoverStatus,
+        error: String,
+    },
     EvidenceDraft {
         card: EvidenceDraftCard,
         answer: Option<EvidenceAnswer>,
@@ -485,6 +534,7 @@ impl ChatItem {
             ChatItem::Tool(tool) => &tool.id,
             ChatItem::Vault(card) => &card.id,
             ChatItem::ToolAction { card, .. } => &card.id,
+            ChatItem::Handover { id, .. } => id,
             ChatItem::EvidenceDraft { card, .. } => &card.id,
         }
     }
@@ -495,6 +545,7 @@ impl ChatItem {
             ChatItem::AgentText { .. } => "agentText",
             ChatItem::Tool(_) => "tool",
             ChatItem::ToolAction { .. } => "toolAction",
+            ChatItem::Handover { .. } => "handover",
             ChatItem::EvidenceDraft { .. } => "evidenceDraft",
             ChatItem::Surface { .. } => "surface",
             ChatItem::Think { .. } => "think",
@@ -626,6 +677,17 @@ pub enum ChatAction {
     AnswerStatus {
         id: String,
         status: String,
+    },
+    HandoverSend {
+        operation_id: String,
+    },
+    HandoverDone {
+        operation_id: String,
+    },
+    HandoverFailed {
+        operation_id: String,
+        message: String,
+        expired: bool,
     },
     EvidenceAnswered {
         id: String,

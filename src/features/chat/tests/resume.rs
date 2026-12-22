@@ -235,6 +235,7 @@ fn shows_the_server_error_when_a_reconnect_is_refused() {
     let refused = ChatAction::Closed(CloseReason::Rejected(ServerError {
         code: "FORBIDDEN".into(),
         message: "other member".into(),
+        user_message: String::new(),
         details: None,
     }));
     let s = run(&[send(), token(1.0, "안"), ENDED, refused], empty_chat());

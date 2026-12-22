@@ -26,7 +26,19 @@ pub fn flag(v: &Json, name: &str) -> bool {
 }
 
 pub fn list<T>(v: Option<&Json>, read: impl Fn(&Json) -> Option<T>) -> Vec<T> {
-    v.and_then(Json::as_array).into_iter().flatten().filter_map(read).collect()
+    list_counted(v, read).0
+}
+
+pub fn list_counted<T>(v: Option<&Json>, read: impl Fn(&Json) -> Option<T>) -> (Vec<T>, usize) {
+    let mut kept = Vec::new();
+    let mut dropped = 0;
+    for item in v.and_then(Json::as_array).into_iter().flatten() {
+        match read(item) {
+            Some(value) => kept.push(value),
+            None => dropped += 1,
+        }
+    }
+    (kept, dropped)
 }
 
 fn kind(v: &Json) -> BotKind {

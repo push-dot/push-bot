@@ -3,10 +3,10 @@ use crate::features::my::constants::{
     REPLY_NETWORK, REPLY_NO_PHONE, REPLY_REAUTH, REPLY_SKILLS, REPLY_TENURE, SKILLS_MAX, SKILL_LENGTH_MAX,
 };
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
-use crate::shared::utils::constants::MINUTE_MS;
+use crate::shared::utils::constants::{DAY_MS, MINUTE_MS};
 use crate::shared::utils::number::{js_round, js_text, with_commas};
 use crate::shared::utils::text::is_js_space;
-use crate::shared::utils::time::{month_day, Zone};
+use crate::shared::utils::time::{month_day, Local, Zone};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanKey {
@@ -52,6 +52,55 @@ pub struct BotUsage {
     pub name: String,
     pub used: String,
     pub percent: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UsagePeriod {
+    Day,
+    Week,
+    Month,
+}
+
+impl UsagePeriod {
+    pub fn of(value: &str) -> Option<UsagePeriod> {
+        match value {
+            "day" => Some(UsagePeriod::Day),
+            "week" => Some(UsagePeriod::Week),
+            "month" => Some(UsagePeriod::Month),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UsagePeriod::Day => "day",
+            UsagePeriod::Week => "week",
+            UsagePeriod::Month => "month",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct UsageModel {
+    pub model: String,
+    pub input_tokens: f64,
+    pub output_tokens: f64,
+    pub settled_micro_credits: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct UsageBucket {
+    pub start: String,
+    pub models: Vec<UsageModel>,
+    pub settled_micro_credits: f64,
+    pub write_off_micro_credits: f64,
+    pub total_micro_credits: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct UsageSummary {
+    pub buckets: Vec<UsageBucket>,
+    pub dropped: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,6 +166,63 @@ pub fn usage_by_bot(b: &BillingLike) -> Vec<BotUsage> {
             percent: js_round(to_credits(u.used_micro_credits) / total * PERCENT_MAX).min(PERCENT_MAX),
         })
         .collect()
+}
+
+pub fn usage_range(period: &str, now: f64, zone: Zone) -> (String, String) {
+    let today = zone.at(now);
+    let from = match UsagePeriod::of(period) {
+        Some(UsagePeriod::Day) => zone.at(now - 6.0 * DAY_MS),
+        Some(UsagePeriod::Week) => zone.at(now - 27.0 * DAY_MS),
+        _ => month_start(zone, &today, 5),
+    };
+    (date_text(&from), date_text(&today))
+}
+
+fn month_start(zone: Zone, today: &Local, months_back: i64) -> Local {
+    let index = today.year * 12 + i64::from(today.month - 1) - months_back;
+    zone.date(index.div_euclid(12), index.rem_euclid(12) as u32 + 1, 1)
+}
+
+fn date_text(at: &Local) -> String {
+    format!("{:04}-{:02}-{:02}", at.year, at.month, at.day)
+}
+
+pub fn usage_bucket_label(start: &str, period: &str, zone: Zone) -> String {
+    if UsagePeriod::of(period) == Some(UsagePeriod::Month) {
+        let Some(at) = Zone::new(0).parse(start) else { return String::new() };
+        return format!("{:04}.{:02}", at.year, at.month);
+    }
+    let Some(at) = zone.parse(start) else { return String::new() };
+    match UsagePeriod::of(period) {
+        Some(UsagePeriod::Week) => {
+            let end = zone.at(at.ms + 6.0 * DAY_MS);
+            format!("{:04}.{:02}.{:02} – {:02}.{:02}", at.year, at.month, at.day, end.month, end.day)
+        }
+        _ => format!("{:04}.{:02}.{:02}", at.year, at.month, at.day),
+    }
+}
+
+pub fn usage_tokens_text(n: f64) -> String {
+    with_commas(js_round(n.max(0.0)) as i64)
+}
+
+pub fn has_usage(buckets: &[UsageBucket]) -> bool {
+    buckets.iter().any(|b| b.total_micro_credits > 0.0 || !b.models.is_empty())
+}
+
+pub fn aggregate_models(buckets: &[UsageBucket]) -> Vec<UsageModel> {
+    let mut models: Vec<UsageModel> = vec![];
+    for model in buckets.iter().flat_map(|b| b.models.iter()) {
+        match models.iter_mut().find(|m| m.model == model.model) {
+            Some(existing) => {
+                existing.input_tokens += model.input_tokens;
+                existing.output_tokens += model.output_tokens;
+                existing.settled_micro_credits += model.settled_micro_credits;
+            }
+            None => models.push(model.clone()),
+        }
+    }
+    models
 }
 
 pub fn percent_text(n: f64) -> String {
@@ -232,11 +338,63 @@ pub fn reply_for(failure: Option<&ApiFailure>, other: &str, invalid: &str) -> Re
 
 #[cfg(test)]
 mod tests {
-    use super::usage_line_text;
+    use super::{aggregate_models, usage_bucket_label, usage_line_text, usage_range, UsageBucket, UsageModel};
+    use crate::shared::utils::time::{Zone, KOREA};
 
     #[test]
     fn the_home_row_names_the_percent_as_usage() {
         assert_eq!(usage_line_text(42.0), "사용량 42%");
         assert_eq!(usage_line_text(0.0), "사용량 0%");
+    }
+
+    #[test]
+    fn a_day_range_is_the_last_seven_days_in_the_device_zone() {
+        let now = KOREA.date(2026, 12, 22).ms + 12.0 * 3_600_000.0;
+        assert_eq!(usage_range("day", now, KOREA), ("2026-12-16".into(), "2026-12-22".into()));
+    }
+
+    #[test]
+    fn a_week_range_is_four_weeks_and_a_month_range_starts_five_months_back() {
+        let now = KOREA.date(2026, 12, 22).ms;
+        assert_eq!(usage_range("week", now, KOREA), ("2026-11-25".into(), "2026-12-22".into()));
+        assert_eq!(usage_range("month", now, KOREA), ("2026-07-01".into(), "2026-12-22".into()));
+    }
+
+    #[test]
+    fn a_month_range_crosses_the_year() {
+        let now = KOREA.date(2026, 1, 15).ms;
+        assert_eq!(usage_range("month", now, KOREA), ("2025-08-01".into(), "2026-01-15".into()));
+    }
+
+    #[test]
+    fn a_month_label_reads_the_utc_billing_period() {
+        assert_eq!(usage_bucket_label("2026-12-01T00:00:00Z", "month", Zone::new(-300)), "2026.12");
+    }
+
+    #[test]
+    fn the_same_model_is_summed_across_buckets_in_first_seen_order() {
+        let bucket = |model: &str, input: f64, output: f64, settled: f64| UsageBucket {
+            start: "2026-12-01T00:00:00Z".into(),
+            models: vec![UsageModel {
+                model: model.into(),
+                input_tokens: input,
+                output_tokens: output,
+                settled_micro_credits: settled,
+            }],
+            settled_micro_credits: settled,
+            write_off_micro_credits: 0.0,
+            total_micro_credits: settled,
+        };
+        let models = aggregate_models(&[
+            bucket("gpt-5", 10.0, 20.0, 100.0),
+            bucket("claude-opus-5-5", 1.0, 2.0, 50.0),
+            bucket("gpt-5", 5.0, 7.0, 25.0),
+        ]);
+        assert_eq!(models.len(), 2);
+        assert_eq!(models[0].model, "gpt-5");
+        assert_eq!(models[0].input_tokens, 15.0);
+        assert_eq!(models[0].output_tokens, 27.0);
+        assert_eq!(models[0].settled_micro_credits, 125.0);
+        assert_eq!(models[1].model, "claude-opus-5-5");
     }
 }

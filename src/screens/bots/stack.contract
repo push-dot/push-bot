@@ -1,6 +1,6 @@
-use ChatHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, NewBot, NewBotConsent from "../../features/bots/index.contract"
+use AgendaScreen, ChatHome, BotProfile, BotCompanies, BotColorSheet, BotAllowedSheet, NewBot, NewBotConsent from "../../features/bots/index.contract"
 
-fn ownsBots(route: string): bool = ["bots", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "companies"].includes(route)
+fn ownsBots(route: string): bool = ["bots", "agenda", "newBot", "newBotConsent", "botProfile", "botColor", "botAllowed", "companies"].includes(route)
 fn isBotsSheet(route: string): bool = ["newBot", "newBotConsent", "botColor", "botAllowed"].includes(route)
 fn fitsSheet(route: string): bool = ["newBotConsent", "botColor", "botAllowed"].includes(route)
 fn botsDetent(route: string): string = fitsSheet(route) ? "fit-content" : ""
@@ -16,6 +16,9 @@ component BotsScreens
     active: bool
     back: action
     open: action
+    openApplications: action
+    recordOutcome: action
+    noteStarted: action
     openBot: action
     openBotClosingSheet: action
     toPlan: action
@@ -28,6 +31,8 @@ component BotsScreens
     column flex=1 min-height=0 display="flex" flex-direction="column"
       if route == "bots"
         ChatHome(active=active, scope=scope, open=open, onSearch=onSearch)
+      else if route == "agenda"
+        AgendaScreen(active=active, back=back, open=open, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted)
       else if route == "botProfile"
         BotProfile(id=botId, active=active, back=back, open=open)
       else if route == "botColor"

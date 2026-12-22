@@ -4,8 +4,8 @@ use super::resume::{close_link, IDLE};
 use crate::features::a2ui::{is_open_card, surface_of, with_model, CardInput};
 use crate::features::chat::constants::{MS_PER_SECOND, PROFILE_SAVED, PROFILE_UPDATE_TOOL, RECONNECT_BANNER_MS, RESUME_DELAYS_MS, STREAM_PARSE};
 use crate::features::chat::types::{
-    date_ms, Awaiting, ChatAction, ChatItem, ChatState, EvidenceAnswer, Frame, Link, Run, RunNotice, RunStatus, StatusPhase, StreamEvent, ToolAnswer,
-    ToolFrame, ToolItem, ToolState, VaultCard,
+    date_ms, handover_operation, Awaiting, ChatAction, ChatItem, ChatState, EvidenceAnswer, Frame, HandoverStatus, Link, Run, RunNotice, RunStatus,
+    StatusPhase, StreamEvent, ToolAnswer, ToolFrame, ToolItem, ToolState, VaultCard,
 };
 use crate::features::vault::{NOTICE_SECRET_IN_CHAT, STATUS_EXPIRED, STATUS_PENDING};
 use crate::shared::utils::number::js_round;
@@ -309,7 +309,13 @@ fn with_sources(items: &[ChatItem], sources: &Option<Vec<crate::features::chat::
     out
 }
 
-fn done(s: &ChatState, ev: &StreamEvent, awaiting: Option<Awaiting>, sources: &Option<Vec<crate::features::chat::types::Attachment>>) -> ChatState {
+fn done(
+    s: &ChatState,
+    ev: &StreamEvent,
+    awaiting: Option<Awaiting>,
+    sources: &Option<Vec<crate::features::chat::types::Attachment>>,
+    operation: &Json,
+) -> ChatState {
     let (seconds, waiting_on, after) = match &s.run {
         Run::Running {
             started_at, waiting_on, after, ..
@@ -326,6 +332,17 @@ fn done(s: &ChatState, ev: &StreamEvent, awaiting: Option<Awaiting>, sources: &O
         id: format!("worked-{}", ev.turn.as_deref().unwrap_or("undefined")),
         seconds,
     });
+    if let Some(operation_id) = handover_operation(operation) {
+        let id = format!("handover-{operation_id}");
+        if !items.iter().any(|item| item.id() == id) {
+            items.push(ChatItem::Handover {
+                id,
+                operation_id,
+                status: HandoverStatus::Waiting,
+                error: String::new(),
+            });
+        }
+    }
     let run = match awaiting {
         Some(awaiting) => Run::Awaiting {
             awaiting: Some(awaiting),
@@ -438,7 +455,7 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
             ChatState { items, ..s.clone() }
         }
         Frame::Cancelled { resumable } => stop(s, *resumable, ev.turn.as_deref()),
-        Frame::Done { awaiting, sources, .. } => done(s, ev, *awaiting, sources),
+        Frame::Done { awaiting, sources, operation } => done(s, ev, *awaiting, sources, operation),
         Frame::Error { error } => {
             let id = format!(
                 "err-{}:{}",
@@ -532,6 +549,30 @@ fn set_tool_answer(items: &[ChatItem], id: &str, answer: Option<ToolAnswer>) -> 
         .iter()
         .map(|item| match item {
             ChatItem::ToolAction { card, .. } if card.id == id => ChatItem::ToolAction { card: card.clone(), answer },
+            other => other.clone(),
+        })
+        .collect()
+}
+
+fn set_handover(items: &[ChatItem], operation_id: &str, status: HandoverStatus, error: String) -> Vec<ChatItem> {
+    items
+        .iter()
+        .map(|item| match item {
+            ChatItem::Handover {
+                operation_id: id,
+                status: current,
+                ..
+            } if id == operation_id
+                && matches!(current, HandoverStatus::Waiting | HandoverStatus::Sending)
+                && !(status == HandoverStatus::Sending && *current == HandoverStatus::Sending) =>
+            {
+                ChatItem::Handover {
+                    id: format!("handover-{operation_id}"),
+                    operation_id: operation_id.into(),
+                    status,
+                    error: error.clone(),
+                }
+            }
             other => other.clone(),
         })
         .collect()
@@ -745,6 +786,27 @@ pub fn reduce(s: &ChatState, action: &ChatAction) -> ChatState {
         },
         ChatAction::AnswerStatus { id, status } => ChatState {
             items: status_answer(&s.items, id, status),
+            ..s.clone()
+        },
+        ChatAction::HandoverSend { operation_id } => ChatState {
+            items: set_handover(&s.items, operation_id, HandoverStatus::Sending, String::new()),
+            ..s.clone()
+        },
+        ChatAction::HandoverDone { operation_id } => ChatState {
+            items: set_handover(&s.items, operation_id, HandoverStatus::Done, String::new()),
+            ..s.clone()
+        },
+        ChatAction::HandoverFailed {
+            operation_id,
+            message,
+            expired,
+        } => ChatState {
+            items: set_handover(
+                &s.items,
+                operation_id,
+                if *expired { HandoverStatus::Expired } else { HandoverStatus::Waiting },
+                message.clone(),
+            ),
             ..s.clone()
         },
         ChatAction::EvidenceAnswered { id, option } => ChatState {

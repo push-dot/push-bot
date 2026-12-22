@@ -577,6 +577,7 @@ fn a_turn_failure_counts_only_after_the_last_message() {
         error: ServerError {
             code: "X".into(),
             message: String::new(),
+            user_message: String::new(),
             details: None,
         },
     };
@@ -618,6 +619,7 @@ fn upload_refusals_read_as_the_files_words() {
             status,
             code: "X".into(),
             message: String::new(),
+            user_message: None,
             details: details.clone().and_then(|d| d.as_object().cloned()),
         };
         let notice = upload_failure_of(&f, UploadPurpose::Chat);
@@ -629,6 +631,7 @@ fn upload_refusals_read_as_the_files_words() {
         status: 413,
         code: "STORAGE_QUOTA_EXCEEDED".into(),
         message: String::new(),
+        user_message: None,
         details: details.as_object().cloned(),
     };
     assert_eq!(upload_failure_of(&f, UploadPurpose::Chat).title, "저장 공간이 가득 찼어요");

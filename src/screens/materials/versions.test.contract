@@ -1,0 +1,73 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source applications with {"epoch": 1, "updatedAt": "", "total": 0, "hasMore": false, "jobsAppUrl": "push://jobs", "jobsWebUrl": "https://push-fo-web.youngjoon568.workers.dev/jobs", "rows": []}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessKey": "AUTO", "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/materials?tab=all" method GET with 200 {"data": {"counts": {"doc": 0, "bookmark": 0, "link": 0}, "sections": [{"section": "doc", "items": [], "nextCursor": null}, {"section": "bookmark", "items": [], "nextCursor": null}, {"section": "link", "items": [], "nextCursor": null}]}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1" method GET with 200 {"data": {"id": "d1", "revision": 4, "status": "ACTIVE", "title": "기본 이력서", "kind": "RESUME", "applicationId": "a1", "latestVersionId": "v3"}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions?limit=1" method GET with 200 {"data": [{"content": {"type": "doc", "content": []}, "blocks": []}]}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"displayName": "김푸시"}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/applications/a1" method GET with 200 {"data": {"id": "a1", "jobId": "j1", "postingId": "p1", "company": "모아페이", "title": "백엔드", "stage": "APPLIED", "createdAt": "2026-12-01T00:00:00Z"}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions" method GET with 200 {"data": [{"id": "v3", "number": 3, "changeNote": "세 번째", "createdAt": "2026-12-03T00:00:00Z"}, {"id": "v2", "number": 2, "changeNote": "", "createdAt": "2026-12-02T00:00:00Z"}, {"id": "v1", "number": 1, "changeNote": "첫 버전", "createdAt": "2026-12-01T00:00:00Z"}], "page": {"nextCursor": null, "hasMore": false}}
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v3/diff?against=v1" method GET with 200 {"data": {"from": "v1", "to": "v3", "fromNumber": 1, "toNumber": 3, "unified": "@@ -1,2 +1,2 @@\n-옛날 줄\n+새 줄\n 같은 줄", "added": 1, "removed": 1}}
+
+test "a document's previous versions list, compare with the latest, and restore"
+  locale "ko"
+  at "/materials/view/document/d1"
+  clock data
+  clock settle
+  expect text "doc-title" == "기본 이력서"
+  tap "doc-more"
+  clock settle
+  tap "doc-versions"
+  clock data
+  clock settle
+  expect text "versions-title" == "이전 버전"
+  expect tree has "version-3"
+  expect tree has "version-1"
+  tap "version-1"
+  clock data
+  clock settle
+  expect text "version-diff-title" == "버전 비교"
+  expect text "diff-range" == "버전 1 → 버전 3"
+  expect text "diff-counts" == "추가 1 · 삭제 1"
+  expect text "diff-line-0-sign" == "−"
+  expect text "diff-line-1-sign" == "+"
+  expect text "diff-line-2-text" == "같은 줄"
+  tap "version-restore"
+  clock settle
+  expect text "restore-title" == "이 버전으로 되돌릴까요?"
+  expect text "restore-body" == "지금 내용도 버전으로 남아서 다시 되돌릴 수 있어요."
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v1/restore" method POST with 201 {"data": {"document": {}, "version": {}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"displayName": "새 이름"}}
+  tap "restore-confirm"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v1/restore" method POST times == 1
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v1/restore" method POST body.expectedRevision == 4
+  expect tree has "doc-viewer"
+  expect text "doc-profile-name" == "새 이름"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions?limit=1" method GET times >= 3
+
+test "a failed restore shows the server's user message and keeps the sheet open"
+  locale "ko"
+  at "/materials/view/document/d1"
+  clock data
+  clock settle
+  tap "doc-more"
+  clock settle
+  tap "doc-versions"
+  clock data
+  clock settle
+  tap "version-1"
+  clock data
+  clock settle
+  tap "version-restore"
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v1/restore" method POST with 409 {"error": {"code": "REVISION_CONFLICT", "message": "conflict", "userMessage": "지금은 되돌릴 수 없어요", "details": {"currentRevision": 4}}}
+  tap "restore-confirm"
+  clock data
+  clock settle
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/documents/d1/versions/v1/restore" method POST times == 1
+  expect tree has "restore-sheet"
+  expect text "restore-error" == "지금은 되돌릴 수 없어요"

@@ -78,6 +78,7 @@ pub fn reply_error(response: &exact_runner::Response) -> Option<ServerError> {
     Some(ServerError {
         code,
         message: error.get("message").and_then(Json::as_str).unwrap_or_default().into(),
+        user_message: error.get("userMessage").and_then(Json::as_str).unwrap_or_default().into(),
         details: Some(details),
     })
 }
@@ -88,6 +89,14 @@ fn need(method: Method, path: String, body: Option<Json>) -> Next {
 
 pub fn post_approval(path: String, body: Json) -> Next {
     need(Method::Post, path, Some(body))
+}
+
+pub fn post_operation_input(operation_id: &str) -> Next {
+    need(
+        Method::Post,
+        format!("operations/{}/input", encode_uri_component(operation_id)),
+        Some(json!({ "fields": { "done": true } })),
+    )
 }
 
 pub fn post_cancel(bot: &str) -> Next {

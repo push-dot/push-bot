@@ -5,12 +5,12 @@ use serde_json::{json, Value as Json};
 
 use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block};
+use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, NEEDS_PERSON};
 use crate::features::code::api::{
     action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, discard_need, events as read_events,
     get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action, post_cancel, post_create,
-    publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions as read_sessions, ActionErrorWire, ActionWire,
-    AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
+    publish as read_publish, publish_files, publish_totals, seq_text, session as read_session, sessions_counted as read_sessions_counted, ActionErrorWire,
+    ActionWire, AttachmentWire, EventWire, MessageWire, PublishErrorWire, PublishFileWire, PublishTotalsWire, PublishWire, SessionWire,
 };
 use crate::features::code::constants::{
     ACTION_BRANCH_PROTECTED, ACTION_CHECKS_FAILING, ACTION_DISCARD_FAILED, ACTION_FAILED, ACTION_GITHUB_CALL_FAILED, ACTION_GITHUB_NOT_CONNECTED,
@@ -21,7 +21,7 @@ use crate::features::code::constants::{
     SEND_FAILED, SESSIONS_FAILED, STREAM_LOST,
 };
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::errors::ApiFailure;
+use crate::shared::api::errors::{malformed_failure, ApiFailure};
 use crate::shared::utils::text::split_paragraphs;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -70,6 +70,7 @@ struct View {
     title: String,
     status: String,
     error: String,
+    error_code: String,
     error_attachment: String,
     running: bool,
     note: String,
@@ -98,6 +99,7 @@ impl View {
             title: if route == "new" { "새 세션".into() } else { String::new() },
             status: "idle".into(),
             error: String::new(),
+            error_code: String::new(),
             error_attachment: String::new(),
             running: false,
             note: String::new(),
@@ -130,6 +132,7 @@ impl View {
             title: self.title.clone(),
             status: self.status.clone(),
             error: self.error.clone(),
+            error_code: self.error_code.clone(),
             error_attachment: self.error_attachment.clone(),
             running: self.running,
             note: self.note.clone(),
@@ -398,7 +401,9 @@ enum Frame {
     },
     Error {
         seq: f64,
+        code: String,
         message: String,
+        user_message: String,
     },
     Cancelled {
         seq: f64,
@@ -446,11 +451,23 @@ fn frame_of(data: &str) -> Option<Frame> {
         "done" => Frame::Done { seq },
         "error" => Frame::Error {
             seq,
+            code: v
+                .get("code")
+                .and_then(Json::as_str)
+                .or_else(|| v.get("error").and_then(|e| e.get("code")).and_then(Json::as_str))
+                .unwrap_or_default()
+                .to_string(),
             message: v
                 .get("message")
                 .and_then(Json::as_str)
                 .or_else(|| v.get("error").and_then(|e| e.get("message")).and_then(Json::as_str))
                 .unwrap_or(SEND_FAILED)
+                .to_string(),
+            user_message: v
+                .get("userMessage")
+                .and_then(Json::as_str)
+                .or_else(|| v.get("error").and_then(|e| e.get("userMessage")).and_then(Json::as_str))
+                .unwrap_or_default()
                 .to_string(),
         },
         "cancelled" => Frame::Cancelled { seq },
@@ -603,11 +620,17 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
             view.link.clear();
             true
         }
-        Frame::Error { seq, message } => {
+        Frame::Error {
+            seq,
+            code,
+            message,
+            user_message,
+        } => {
             view.seq = view.seq.max(seq);
             view.running = false;
             view.status = "failed".into();
-            view.error = message;
+            view.error_code = code;
+            view.error = if view.error_code == NEEDS_PERSON { user_message } else { message };
             view.link.clear();
             true
         }
@@ -742,6 +765,7 @@ impl Thread {
         slot.cancel = false;
         slot.retries = 0;
         slot.view.error.clear();
+        slot.view.error_code.clear();
         slot.view.model_rejected = false;
         slot.view.publish_error.clear();
         slot.publish_dirty = false;
@@ -791,9 +815,10 @@ impl Thread {
         answer(&slot.view.clone())
     }
 
-    fn fail_send(&mut self, app: &mut App, message: String) -> Next {
+    fn fail_send(&mut self, app: &mut App, code: &str, message: String, user_message: Option<String>) -> Next {
         let slot = app.code().slot(&self.route);
-        slot.view.error = message;
+        slot.view.error_code = code.into();
+        slot.view.error = if code == NEEDS_PERSON { user_message.unwrap_or_default() } else { message };
         slot.view.running = false;
         slot.view.loaded = true;
         slot.view.link.clear();
@@ -865,21 +890,21 @@ impl crate::app::flow::Flow for Thread {
                         }
                         self.token(Then::Follow)
                     }
-                    None => self.fail_send(app, SEND_FAILED.into()),
+                    None => self.fail_send(app, "", SEND_FAILED.into(), None),
                 },
-                Ok(None) => self.fail_send(app, SEND_FAILED.into()),
+                Ok(None) => self.fail_send(app, "", SEND_FAILED.into(), None),
                 Err(failure) => {
                     if is_attachment_failure(&failure) || failure.status == 413 {
                         let (message, id) = send_failure(&failure);
                         let slot = app.code().slot(&route);
                         slot.view.error_attachment = id;
-                        self.fail_send(app, message)
+                        self.fail_send(app, "", message, None)
                     } else if model_rejection(&failure.code) {
                         let slot = app.code().slot(&route);
                         slot.view.model_rejected = true;
-                        self.fail_send(app, MODEL_NOT_ALLOWED_MESSAGE.into())
+                        self.fail_send(app, "", MODEL_NOT_ALLOWED_MESSAGE.into(), None)
                     } else {
-                        self.fail_send(app, failure_text(&failure, SEND_FAILED))
+                        self.fail_send(app, &failure.code, failure_text(&failure, SEND_FAILED), failure.user_message.clone())
                     }
                 }
             },
@@ -896,6 +921,7 @@ impl crate::app::flow::Flow for Thread {
                         apply_saved(&mut slot.view, messages, events);
                         slot.view.loaded = true;
                         slot.view.error.clear();
+                        slot.view.error_code.clear();
                         slot.view.status == "running"
                     };
                     self.adopt_session_route(app);
@@ -1036,7 +1062,7 @@ impl crate::app::flow::Flow for Thread {
                     if is_attachment_failure(&failure) || failure.status == 413 {
                         let (message, id) = send_failure(&failure);
                         slot.view.error_attachment = id;
-                        return self.fail_send(app, message);
+                        return self.fail_send(app, "", message, None);
                     }
                 }
                 if matches!(&outcome, exact_runner::Outcome::Response(response) if (200..300).contains(&response.status)) {
@@ -1122,6 +1148,7 @@ impl crate::app::flow::Flow for Send {
         slot.pending_attachments = self.attachments.clone();
         slot.accepted = false;
         slot.view.error.clear();
+        slot.view.error_code.clear();
         slot.view.error_attachment.clear();
         slot.view.running = true;
         slot.view.loaded = true;
@@ -1175,7 +1202,12 @@ impl crate::app::flow::Flow for Stop {
                     Ok(_) => slot.view.status = "cancelled".into(),
                     Err(failure) => {
                         if failure.status != 409 {
-                            slot.view.error = failure_text(&failure, SEND_FAILED);
+                            slot.view.error_code = failure.code.clone();
+                            slot.view.error = if failure.code == NEEDS_PERSON {
+                                failure.user_message.clone().unwrap_or_default()
+                            } else {
+                                failure_text(&failure, SEND_FAILED)
+                            };
                         }
                     }
                 }
@@ -1470,23 +1502,27 @@ impl crate::app::flow::Flow for ActionDecision {
     }
 }
 
-pub fn list_view(body: Result<Option<Json>, ApiFailure>) -> Result<Value, ApiFailure> {
-    let (items, error) = match body {
-        Ok(Some(body)) => (
-            read_sessions(&body)
+pub fn list_view_counted(body: Result<Option<Json>, ApiFailure>) -> Result<(Value, usize), ApiFailure> {
+    let (items, error, dropped) = match body {
+        Ok(Some(body)) => {
+            if !body.is_array() {
+                return Err(malformed_failure(200));
+            }
+            let (sessions, dropped) = read_sessions_counted(&body);
+            let rows = sessions
                 .into_iter()
                 .map(|session| shapes::CodeSessionRow {
                     id: session.id,
                     title: session.title,
                     status: session.outcome.unwrap_or(session.status),
                 })
-                .collect(),
-            String::new(),
-        ),
-        Ok(None) => (Vec::new(), String::new()),
-        Err(failure) => (Vec::new(), failure_text(&failure, SESSIONS_FAILED)),
+                .collect();
+            (rows, String::new(), dropped)
+        }
+        Ok(None) => return Err(malformed_failure(200)),
+        Err(failure) => (Vec::new(), failure_text(&failure, SESSIONS_FAILED), 0),
     };
-    Ok(shapes::CodeSessions { loaded: true, items, error }.to_value())
+    Ok((shapes::CodeSessions { loaded: true, items, error }.to_value(), dropped))
 }
 
 #[cfg(test)]
@@ -1579,10 +1615,16 @@ mod tests {
             { "id": "s1", "title": "취소한 작업", "status": "idle", "outcome": "cancelled" },
             { "id": "s2", "title": "새 작업", "status": "idle", "outcome": null }
         ]);
-        let value = list_view(Ok(Some(body))).unwrap();
+        let value = list_view_counted(Ok(Some(body))).unwrap().0;
         let parsed = shapes::CodeSessions::from_value(&value).unwrap();
         assert_eq!(parsed.items[0].status, "cancelled");
         assert_eq!(parsed.items[1].status, "idle");
+    }
+
+    #[test]
+    fn a_session_list_body_that_is_not_an_array_is_malformed() {
+        assert_eq!(list_view_counted(Ok(Some(json!({ "items": [] })))).unwrap_err().code, "INVALID_RESPONSE");
+        assert_eq!(list_view_counted(Ok(None)).unwrap_err().code, "INVALID_RESPONSE");
     }
 
     #[test]
@@ -1774,6 +1816,7 @@ mod tests {
             status: 413,
             code: "PAYLOAD_TOO_LARGE".into(),
             message: String::new(),
+            user_message: None,
             details: None,
         };
         assert_eq!(send_failure(&failure).0, ATTACHMENTS_TOO_BIG);

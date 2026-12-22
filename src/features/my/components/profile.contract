@@ -55,9 +55,9 @@ component MyProfileScreen
     MyPage(toast="", dismiss=back)
       if failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-failed"
+          text t("common.loadFailed") color="push.t2" class=b1 testId="profile-failed"
           button press=reload testId="profile-retry"
-            text "다시 시도"
+            text t("common.retry")
       else if not current(profile)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-loading"
           progress aria-label="프로필을 불러오는 중이에요"
@@ -244,9 +244,9 @@ component MyProfileEdit
     MyPage(toast="", dismiss=back)
       if failed(profile)
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-          text "불러오지 못했어요" color="push.t2" class=b1 testId="profile-edit-failed"
+          text t("common.loadFailed") color="push.t2" class=b1 testId="profile-edit-failed"
           button press=reload testId="profile-edit-retry"
-            text "다시 시도"
+            text t("common.retry")
       else if not current(profile)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="profile-edit-loading"
           progress aria-label="프로필을 불러오는 중이에요"

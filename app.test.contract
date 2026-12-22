@@ -79,6 +79,7 @@ test "a session that ends unmounts the tabs and resets navigation"
   expect state nav.tab == "bots"
 
 test "a session that expired on refresh tells the person once on the welcome screen"
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "expired"}
   clock +1
   expect open "session-expired"
@@ -90,6 +91,7 @@ test "a session that expired on refresh tells the person once on the welcome scr
   expect closed "session-expired"
 
 test "a session replaced by another device says so once"
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false, "sessionEndReason": "replaced"}
   clock +1
   expect open "session-expired"
@@ -280,3 +282,100 @@ test "tabs stay Korean on a Korean device"
   expect state nav.tab == "my"
   tap "Code"
   expect state nav.tab == "code"
+
+test "my home, notification settings and common errors use the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "0개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  tap "tab-my"
+  clock data
+  expect text "my-plan" == "Subscription"
+  expect text "my-language" == "Language"
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "title-my-notifications" == "Notifications"
+  expect text "notify-allow" == "Allow Notifications"
+
+test "a failed my home read uses the English common error copy"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  fail source meHome
+  tap "tab-my"
+  clock data
+  expect text "home-failed" == "We couldn't load this screen"
+  expect text "home-retry" == "Try again"
+
+test "my home, notification settings and common errors stay Korean on a Korean device"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "0개"}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  tap "tab-my"
+  clock data
+  expect text "my-plan" == "구독관리"
+  expect text "my-language" == "언어"
+  tap "my-notifications"
+  clock settle
+  clock data
+  expect text "title-my-notifications" == "알림 설정"
+  expect text "notify-allow" == "알림 허용"
+
+test "a failed my home read keeps the Korean common error copy"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  fail source meHome
+  tap "tab-my"
+  clock data
+  expect text "home-failed" == "화면을 불러오지 못했어요"
+  expect text "home-retry" == "다시 시도"
+
+test "a pending crash report opens a preview and sends only when 보내기 is tapped"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "at crash.rs:1", "diagnostics": "access 12ms network", "phase": "idle", "notice": ""}
+  clock data
+  clock +1
+  clock settle
+  expect tree has "crash-sheet"
+  expect text "crash-title" == "앱이 예기치 않게 멈췄어요"
+  expect text "crash-app-version" == "1.2.3 (45)"
+  expect text "crash-os-version" == "ios 25.0"
+  expect text "crash-message" == "forced panic"
+  expect text "crash-stack" == "at crash.rs:1"
+  expect text "crash-diagnostics" == "access 12ms network"
+  expect tree has "crash-send"
+  answer source sendCrashReport with {"pending": false, "canPrompt": false, "canSend": false, "appVersion": "", "build": "", "platform": "", "osVersion": "", "message": "", "stackPreview": "", "diagnostics": "", "phase": "sent", "notice": ""}
+  tap "crash-send"
+  clock data
+  clock settle
+  expect tree missing "crash-sheet"
+  expect text "toast" == "보내 주셔서 고마워요"
+
+test "a crash report the server cannot take hides the send button"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "unavailable", "notice": "지금은 보낼 수 없어요."}
+  clock data
+  clock +1
+  clock settle
+  expect tree has "crash-sheet"
+  expect tree missing "crash-send"
+  expect text "crash-notice" == "지금은 보낼 수 없어요."
+  expect tree has "crash-dismiss"
+
+test "a rate-limited crash report says it will send later"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "idle", "notice": ""}
+  clock data
+  clock +1
+  clock settle
+  expect tree has "crash-sheet"
+  answer source sendCrashReport with {"pending": true, "canPrompt": false, "canSend": false, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "retry", "notice": "잠시 뒤에 다시 보낼게요"}
+  tap "crash-send"
+  clock data
+  clock settle
+  expect tree missing "crash-sheet"
+  expect text "toast" == "잠시 뒤에 다시 보낼게요"

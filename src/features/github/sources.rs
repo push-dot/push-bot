@@ -416,6 +416,7 @@ mod tests {
             status: 0,
             code: "NETWORK".into(),
             message: String::new(),
+            user_message: None,
             details: None,
         };
         let value = status_view(Err(failure)).expect("status");
@@ -445,6 +446,7 @@ mod tests {
             status: 409,
             code: "GITHUB_NOT_CONNECTED".into(),
             message: "no installation".into(),
+            user_message: None,
             details: None,
         };
         let value = repos_view(Err(failure)).expect("repos");

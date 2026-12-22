@@ -59,6 +59,8 @@ G1이 "안 됨"이면 채팅 송신 방식을 바꿔요.
 - [ ] 릴리스 빌드를 만들고 TestFlight에 올려요. 절차는 출시 빌드 PR에서 정해요.
 - [ ] 외부 테스트 1회
 
+수동 실행: GitHub Actions에서 `testflight` 워크플로를 `Run workflow`로만 실행해요. EAS 클라우드가 production 빌드를 만들고 `internal` submit 프로필이 TestFlight 내부 테스터에게만 올려요. 외부 베타·App Store 심사 제출은 하지 않아요. 오너가 Push Manager로 허락하기 전에는 실행하지 않아요.
+
 ## 6. 상품 등록 (App Store Connect)
 
 가격은 Push 앱과 같게 맞춰요.

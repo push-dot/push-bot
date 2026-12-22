@@ -11,7 +11,7 @@ use Reply from "../../bots/index.contract"
 use A2uiEffect, A2uiEdit from "../../a2ui/index.contract"
 use VaultCard from "./vault.contract"
 use VaultReply from "../../vault/index.contract"
-use ToolActionCard from "./tool_action.contract"
+use ToolActionCard, HandoverCard from "./tool_action.contract"
 use EvidenceCard from "./evidence_card.contract"
 use authenticate, LocalAuthentication from "@exact/local-auth"
 
@@ -82,6 +82,8 @@ component ChatRowView
     xl: bool
     answered: action
     toolAnswer: action
+    handover: action
+    handoverBusy: bool
     evidenceAnswer: action
     edit: action
     local: action
@@ -119,6 +121,12 @@ component ChatRowView
       match r.toolAction
         case some(t)
           ToolActionCard(view=t, press=toolAnswer)
+        case none
+          column
+    else if r.kind == "handover"
+      match r.handover
+        case some(h)
+          HandoverCard(view=h, busy=handoverBusy, finish=handover)
         case none
           column
     else if r.kind == "tool"
@@ -206,6 +214,7 @@ component ChatScreen
   mutation retried as shape ChatView then afterSend
   mutation reconnectTicked as shape ChatView
   mutation answeredCard as shape ChatView then afterSend
+  mutation handoverSent as shape ChatView
   mutation answeredEvidence as shape ChatView then afterEvidenceAnswer
   mutation toolChecked as shape LocalAuthentication then afterToolCheck
   mutation editedCard as shape ChatView
@@ -246,7 +255,7 @@ component ChatScreen
   derive vaultAdopted = current(vaultOpen) and vaultOpen.ok and not pendingSeen
   task adoptPending when vaultAdopted
     after(1, adoptVault)
-  derive view = newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), answeredEvidence), editedCard), flushed), stopped), cleared), retried), reconnectTicked)
+  derive view = newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(newer(chat, sent), quickSheetSent), answeredCard), handoverSent), answeredEvidence), editedCard), flushed), stopped), cleared), retried), reconnectTicked)
   derive refusedIds = view.rows.filter(r => r.kind == "vault" and r.vault.refused and r.vault.status == "pending").map(r => r.vault.requestId)
   task dropRefused when refusedIds.length > 0 key=refusedIds.join(" ")
     after(1, cancelRefused)
@@ -411,6 +420,9 @@ component ChatScreen
               alert("본인 확인에 실패했어요", "다시 해 주세요.")
           case none
             toolCardId = toolCardId
+  action finishHandover(operationId: string)
+    if not pending(handoverSent)
+      send handoverSent = chatHandover(botId, operationId)
   action answerEvidence(cardId: string, optionId: string, evidenceId: string)
     editCardId = optionId == "edit" ? cardId : ""
     editEvidenceId = optionId == "edit" ? evidenceId : ""
@@ -735,7 +747,7 @@ component ChatScreen
           list id="transcript" appearance="none" virtualized=true scroll-start="end" scrollFollowEnd=true flex=1 min-height=0 keyboardDismissMode="interactive" press=dismissKeyboard reachstart=loadOlder scroll=moved padding-top=clearance padding-right=20 padding-bottom=transcriptPad scroll-padding-bottom=transcriptPad padding-left=20 testId="transcript"
             for r in rows key=r.id
               column margin-bottom=14 testId=`row-wrap-${r.id}`
-                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk)
+                ChatRowView(r=r, xl=xl, answered=answerCard, toolAnswer=answerTool, handover=finishHandover, handoverBusy=pending(handoverSent), evidenceAnswer=answerEvidence, edit=editCard, local=onCardEffect, save=shareArtifact, saving=pending(saved), changeState=changeStateOf(changes, r.undo), undoBusy=pending(undone), undo=undoChange, attach=attach, open=open, openCode=openCodeCard, openVault=openVault, vaultCancel=vaultCancel, vaultApprove=vaultApprove, vaultDeny=vaultDeny, vaultBusy=(pending(vaulted) or pending(vaultChecked)), retry=retrySend, aimReport=aimReport, live=(r.live and not played.includes(r.id) and not motion.prefersReducedMotion), userBubble=userBubble, userInk=userInk, botInk=botInk, chipInk=chipInk)
             column id="transcript-end" height=0
           if unseen > 0
             row position="absolute" left=0 right=0 bottom=12 justify-content="center" pointer-events="none" z-index=4 animation=(motion.prefersReducedMotion ? "none" : "pillIn 200ms cubic-bezier(0.23, 1, 0.32, 1) both") -exact-exit-animation=(motion.prefersReducedMotion ? "none" : "pillOut 140ms cubic-bezier(0.23, 1, 0.32, 1) both")
@@ -816,6 +828,8 @@ component ChatScreen
           text "프로필 보기" class=b1
         button press=openFind popovertarget="chat-menu" popovertargetaction="hide" testId="menu-find" padding="12px 16px"
           text "채팅에서 찾기" class=b1
+        button press=open(path("chatMaterials", botId)) popovertarget="chat-menu" popovertargetaction="hide" testId="menu-materials" padding="12px 16px"
+          text t("chat.materials.menu") class=b1
         if head.kind == "push"
           button press=askClear popovertarget="chat-menu" popovertargetaction="hide" destructive=true testId="menu-clear" padding="12px 16px"
             text "대화 지우기" class=b1 color="push.red"

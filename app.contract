@@ -1,6 +1,6 @@
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
-use ConsentView from "./src/features/bots/index.contract"
+use ConsentView, SuggestionReply from "./src/features/bots/index.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./src/screens/materials/stack.contract"
 use DocView from "./src/features/materials/index.contract"
@@ -15,6 +15,8 @@ use ChatHeader, Matches from "./src/features/chat/index.contract"
 use MaterialsHeader from "./src/screens/materials/header.contract"
 use DocViewHeader from "./src/screens/materials/doc_header.contract"
 use SavedFile from "./src/features/files/index.contract"
+use CrashReportSheet from "./src/features/crash/index.contract"
+use Toast from "./src/shared/components/toast.contract"
 use TitleHeader, ModalTitleHeader from "./src/screens/shared/header.contract"
 use MyHeader from "./src/screens/my/header.contract"
 use CodeHeader, CodeSessionHeader from "./src/screens/code/header.contract"
@@ -38,6 +40,7 @@ shape Opened
 
 shape DeviceTime
   utcOffset: number
+  timeZone: string
 
 shape Access
   kind: AccessKind
@@ -55,11 +58,26 @@ shape LegalGate
 
 shape AppDelivery
   version: string
+  buildNumber: string
 
 shape UpdateGate
   minVersion: string
   known: bool
   required: bool
+
+shape CrashReport
+  pending: bool
+  canPrompt: bool
+  canSend: bool
+  appVersion: string
+  build: string
+  platform: string
+  osVersion: string
+  message: string
+  stackPreview: string
+  diagnostics: string
+  phase: string
+  notice: string
 
 shape CodeModelChoice
   sessionId: string
@@ -72,9 +90,11 @@ shape CodePick
 
 fn chosenModel(choices: CodeModelChoice[], sessionId: string): string = match first(choices.filter(c => c.sessionId == sessionId).map(c => c.model)) { case some(m) => m, case none => "" }
 fn chosenPick(picks: CodePick[], sessionId: string): CodePick = match first(picks.filter(c => c.sessionId == sessionId)) { case some(p) => p, case none => CodePick(sessionId="", seq=0, files=[]) }
+fn isCrashReport(route: string): bool = ["crashReportBots", "crashReportCode", "crashReportMaterials", "crashReportMy"].includes(route)
 
 routes nav
   tab bots "/"
+    agenda "/agenda"
     newBot "/new-bot"
     newBotConsent "/new-bot/:postingId/:color/consent"
     botColor "/bots/:botId/color"
@@ -82,6 +102,7 @@ routes nav
     botProfile "/bots/:botId/profile"
     companies "/companies"
     chat "/bots/:botId"
+    chatMaterials "/bots/:botId/materials"
     chatConsent "/bots/:botId/consent"
     chatNotify "/bots/:botId/notify"
     quickStart "/bots/:botId/quick/:qs"
@@ -91,12 +112,14 @@ routes nav
     chatPick "/bots/:botId/pick"
     chatChange "/bots/:botId/change/:qs"
     secureInput "/bots/:botId/secure/:requestId"
+    crashReportBots "/crash-report/bots"
   tab code "/code"
     codePlugins "/code/plugins"
     session "/code/:sessionId"
     codeModel "/code/:sessionId/model"
     codePublish "/code/:sessionId/publish"
     codeAttach "/code/:sessionId/attach"
+    crashReportCode "/crash-report/code"
   tab materials "/materials"
     evidenceEdit "/materials/evidence/:id"
     material "/materials/:kind/:id"
@@ -107,6 +130,10 @@ routes nav
     docView "/materials/view/:kind/:id"
     docRename "/materials/rename/:kind/:id"
     docToProfile "/docs/:id/to-profile"
+    docVersions "/docs/:id/versions"
+    docVersionDiff "/docs/:id/versions/:versionId"
+    docRestore "/docs/:id/versions/:versionId/restore"
+    crashReportMaterials "/crash-report/materials"
   tab my "/my"
     applications "/my/applications"
     profileSection "/my/profile/:section"
@@ -121,6 +148,7 @@ routes nav
     connections "/my/connections"
     deleteAccount "/my/delete"
     terms "/my/terms/:section"
+    crashReportMy "/crash-report/my"
   invite "/invite/:code"
   notificationOpen "/notification/:kind/:id"
   notfound
@@ -156,7 +184,7 @@ component PushBot
     setScheme(theme)
   resource delivery = exactDelivery() as shape AppDelivery
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
-  resource access = access(appVersion) as shape Access
+  resource access = access(appVersion, delivery.buildNumber) as shape Access
   resource siteActions = siteActions() as shape SiteActions
   resource gate = legalGate() as shape LegalGate
   task watchGate when access.kind == "admitted"
@@ -165,6 +193,52 @@ component PushBot
     refresh gate
   resource update = updateGate(minAppVersion, appVersion) as shape UpdateGate
   derive updateRequired = update.required
+  resource crash = crashReport() as shape CrashReport else empty()
+  state crashPrompted = false
+  state crashToast = ""
+  state crashToastSeq = 0
+  task showCrashReport when crash.pending and crash.canPrompt and not crashPrompted and access.kind == "admitted" and not updateRequired
+    after(1, openCrashReport)
+  action openCrashReport
+    crashPrompted = true
+    if nav.tab == "code"
+      nav = open(nav, path("crashReportCode"))
+    else if nav.tab == "materials"
+      nav = open(nav, path("crashReportMaterials"))
+    else if nav.tab == "my"
+      nav = open(nav, path("crashReportMy"))
+    else
+      nav = open(nav, path("crashReportBots"))
+  mutation crashSent as shape CrashReport refreshes crash then afterCrashSend
+  mutation crashDismissed as shape CrashReport refreshes crash then afterCrashDismiss
+  action sendCrash
+    if not pending(crashSent)
+      send crashSent = sendCrashReport()
+  action dismissCrash
+    if not pending(crashDismissed)
+      send crashDismissed = dismissCrashReport()
+  action afterCrashSend
+    match crashSent
+      case some(r)
+        if r.phase == "sent"
+          crashToast = "보내 주셔서 고마워요"
+          crashToastSeq = crashToastSeq + 1
+          closeCrashReport()
+        else if r.phase == "retry"
+          crashToast = "잠시 뒤에 다시 보낼게요"
+          crashToastSeq = crashToastSeq + 1
+          closeCrashReport()
+        else if r.phase == "invalid"
+          closeCrashReport()
+      case none
+        crashToast = crashToast
+  action afterCrashDismiss
+    closeCrashReport()
+  action closeCrashReport
+    if isCrashReport(top(nav).name)
+      nav = back(nav)
+  action clearCrashToast
+    crashToast = ""
   task rememberMinVersion when update.known and update.minVersion != minAppVersion
     after(1, saveMinVersion)
   action saveMinVersion
@@ -288,6 +362,13 @@ component PushBot
   action sendOffset
     send offsetSet = setTimeOffset(deviceTime.utcOffset)
   resource pushPermission = pushPermissionState() as shape PushPermissionStatus
+  state startupPushAsked = false
+  mutation startupPushRead as shape PushPermissionStatus
+  task startupDiagnosticsPush when not startupPushAsked and not pending(access) and (access.kind == "admitted" or access.kind == "signedOut")
+    after(1, readStartupPush)
+  action readStartupPush
+    startupPushAsked = true
+    send startupPushRead = startupPush()
   mutation pushAsked as shape PushSubscription refreshes pushPermission
   task recheckPush when failed(pushAsked)
     after(1, readPushPermission)
@@ -308,6 +389,20 @@ component PushBot
   action clearPushError
     pushError = ""
   mutation opened as shape Opened then afterOpened
+  mutation outcomeSent as shape SuggestionReply
+  state startedSeq = 0
+  state startedId = ""
+  state startedKey = ""
+  action recordOutcome(suggestionId: string, itemKey: string, outcome: string)
+    send outcomeSent = suggestionOutcome(suggestionId, itemKey, outcome)
+  action noteStarted(suggestionId: string, itemKey: string)
+    startedId = suggestionId
+    startedKey = itemKey
+    startedSeq = startedSeq + 1
+  task sendStarted when startedSeq > 0 key=startedSeq
+    after(1, sendStartedOutcome)
+  action sendStartedOutcome
+    send outcomeSent = suggestionOutcome(startedId, startedKey, "started")
   task openLaunchInvite when top(nav).name == "invite"
     after(1, openLaunch)
   task openLaunchNotification when top(nav).name == "notificationOpen" and access.kind == "admitted"
@@ -340,6 +435,8 @@ component PushBot
     nav = back(nav)
   action swap(url: string)
     nav = replace(nav, url)
+  action openApplications
+    nav = open(select(nav, "my"), path("applications"))
   action openBot(id: string)
     nav = replace(nav, path("chat", id))
   action openBotClosingSheet(id: string)
@@ -366,7 +463,7 @@ component PushBot
             for t in nav.tabs key=t.name
               column role="tabpanel" id=`panel-${t.name}` position="absolute" inset=0
                 for e in t.stack key=e.id
-                  column navigationKey=`${e.id}` navigationPresentation=(isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : e.name == "notfound" ? "none" : "auto")) navigationDetent=(ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
+                  column navigationKey=`${e.id}` navigationPresentation=(isCrashReport(e.name) or isBotsSheet(e.name) or isChatSheet(e.name) or isMaterialsSheet(e.name) or isMySheet(e.name) or isCodeSheet(e.name) ? "modal" : "push") navigationSizing="page" navigationBar=(((e.name == "bots" or e.name == "materials") and searching) ? "none" : (e.name == "bots" or e.name == "chat" ? "transparent" : e.name == "notfound" ? "none" : "auto")) navigationDetent=(isCrashReport(e.name) ? "fit-content" : ownsMaterials(e.name) ? materialsDetent(e.name) : ownsChat(e.name) ? chatDetent(e.name, e.params.qs) : ownsMy(e.name) ? myDetent(e.name) : ownsCode(e.name) ? codeDetent(e.name) : botsDetent(e.name)) navigationGrabber="visible" position="absolute" inset=0 display="flex" flex-direction="column"
                     if e.name == "materials" and not searching
                       MaterialsHeader()
                     else if e.name == "bots" and not searching
@@ -375,10 +472,18 @@ component PushBot
                       ChatFindHeader(back=back)
                     else if e.name == "chat"
                       ChatNativeHeader(title=(chatHead.name != "" ? chatHead.name : "Push Bot"), body=(chatHead.body != "" ? chatHead.body : "push.botBody"), back=back)
+                    else if e.name == "chatMaterials"
+                      TitleHeader(title=t("chat.materials.title"), testId="chat-materials-title")
+                    else if e.name == "agenda"
+                      TitleHeader(title=t("agenda.title"), testId="title-agenda")
                     else if e.name == "materials" or e.name == "bots"
                       text "" display="none"
                     else if e.name == "docView"
                       DocViewHeader(title=(not docHead.found ? "서류 보기" : e.params.kind == "file" or docHead.hasPosting or docHead.isCopy ? docHead.title : "지원용 프로필"), found=docHead.found, menu=(e.params.kind == "file" or docHead.hasPosting), shareDisabled=pending(docSaved), back=back, share=shareDoc)
+                    else if e.name == "docVersions"
+                      TitleHeader(title=t("materials.versions.title"), testId="versions-title")
+                    else if e.name == "docVersionDiff"
+                      TitleHeader(title=t("materials.versions.diffTitle"), testId="version-diff-title")
                     else if e.name == "companies"
                       CompaniesHeader()
                     else if e.name == "newBot"
@@ -428,7 +533,7 @@ component PushBot
                     else if e.name == "account"
                       TitleHeader(title="계정", testId="title-my-account")
                     else if e.name == "notifications"
-                      TitleHeader(title="알림 설정", testId="title-my-notifications")
+                      TitleHeader(title=t("settings.notifications.title"), testId="title-my-notifications")
                     else if e.name == "theme"
                       TitleHeader(title="테마", testId="title-my-theme")
                     else if e.name == "vault"
@@ -447,7 +552,9 @@ component PushBot
                       TitleHeader(title="혜택·이벤트 알림 수신 동의", testId="title-my-legal")
                     else if e.name == "terms" and e.params.section == "openSourceLicenses"
                       TitleHeader(title="오픈소스 라이선스", testId="title-my-legal")
-                    if e.name == "notfound"
+                    if isCrashReport(e.name)
+                      CrashReportSheet(appVersion=crash.appVersion, build=crash.build, osVersion=crash.osVersion, message=crash.message, stackPreview=crash.stackPreview, diagnostics=crash.diagnostics, canSend=crash.canSend, busy=pending(crashSent), notice=crash.notice, send=sendCrash, dismiss=dismissCrash, close=back)
+                    else if e.name == "notfound"
                       column flex=1 min-height=0 align-items="center" justify-content="center" gap=12 padding="0 24px" testId="notfound-screen"
                         text "페이지를 찾을 수 없어요" role="heading" aria-level=1 class=h3 color="push.t1" text-align="center" testId="notfound-title"
                         text "주소가 바뀌었거나 없는 페이지예요." class=b2 color="push.t3" text-align="center" testId="notfound-body"
@@ -456,11 +563,11 @@ component PushBot
                     else if ownsChat(e.name)
                       ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                     else if ownsBots(e.name)
-                      BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
+                      BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                     else if ownsCode(e.name)
                       CodeScreens(route=e.name, scope=`${e.id}`, sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back)
                     else if ownsMaterials(e.name)
-                      MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
+                      MaterialsScreens(route=e.name, scope=`${e.id}`, kind=e.params.kind, id=e.params.id, versionId=e.params.versionId, jobId=searchParam(e, "jobId"), sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openInTab=openInTab, onSearch=setSearching, share=shareDoc, shareError=docShareError)
                     else if ownsMy(e.name)
                       MyScreens(route=e.name, scope=`${e.id}`, section=e.params.section, sessionChanged=sessionChanged, back=back, theme=theme, pickTheme=pickTheme, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushAskedOK=pushAskedOK, pushAskedFailed=pushAskedFailed, pushAskedPending=pushAskedPending, pushAskedMessage=pushAskedMessage, pushError=pushError, birthDate=birthDate, country=country, siteActions=siteActions.enabled)
         else if failed(access) and access.kind != "admitted"
@@ -485,6 +592,8 @@ component PushBot
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg"
           ConsentView(failed=gateFailed, busy=pending(gateAgreed), agree=agreeGate, decline=declineGate, readMore=openGateTerms)
       A2uiTestHarness()
+      if crashToast != ""
+        Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)
 
 component UpdateRequiredScreen
   action update

@@ -21,6 +21,10 @@ use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 pub const RUST_SOURCES: &[&str] = &[
     "termsDocument",
     "siteActions",
+    "crashReport",
+    "sendCrashReport",
+    "dismissCrashReport",
+    "debugCrash",
     "access",
     "sendCode",
     "verifyCode",
@@ -31,6 +35,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "signOut",
     "openLink",
     "pushRegister",
+    "startupPush",
     "legalGate",
     "agreeConsents",
     "dismissConsent",
@@ -54,6 +59,11 @@ pub const RUST_SOURCES: &[&str] = &[
     "dismissNotice",
     "botRoutines",
     "deleteRoutine",
+    "agenda",
+    "moreAgenda",
+    "setTaskStatus",
+    "suggestionAction",
+    "suggestionOutcome",
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -84,6 +94,10 @@ pub const RUST_SOURCES: &[&str] = &[
     "notionConnect",
     "notionDisconnect",
     "notionImport",
+    "feedbackScreenshot",
+    "feedbackScreenshotClear",
+    "meUsage",
+    "meUsageCsv",
     "meBilling",
     "mePlans",
     "meFakeBuy",
@@ -92,6 +106,10 @@ pub const RUST_SOURCES: &[&str] = &[
     "meSettle",
     "materials",
     "moreMaterials",
+    "chatMaterials",
+    "docVersions",
+    "docVersionDiff",
+    "restoreVersion",
     "materialDetail",
     "removeMaterial",
     "restoreMaterial",
@@ -137,6 +155,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatResend",
     "chatReconnectTick",
     "chatAnswer",
+    "chatHandover",
     "chatEvidenceAnswer",
     "chatCardEdit",
     "chatFlush",
@@ -194,6 +213,9 @@ pub const RUST_SOURCES: &[&str] = &[
     "codeActionApprove",
     "codeActionDiscard",
     "codeUpload",
+    "codeDraft",
+    "codeSaveDraft",
+    "codeClearDraft",
     "githubIntegration",
     "githubInstall",
     "githubAuthorize",
@@ -218,6 +240,7 @@ impl Default for PushBot {
             development: env!("APNS_SANDBOX") == "1",
         };
         let keys = shared::infra::http::request_keys();
+        app::crash::install();
         PushBot(Runtime::new(App::new(base_url(API_ORIGIN), keys, expo)), Native::default())
     }
 }
@@ -270,12 +293,17 @@ impl DataSource for PushBot {
         concat!(
             "net.fetch ",
             env!("PUSH_BOT_API_ORIGIN"),
-            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
+            "\nnet.fetch https://exp.host\nnet.fetch https://itunes.apple.com\nauth.session https://accounts.google.com\nauth.session https://github.com\nauth.callback push://auth/callback\nauth.callback push://integrations/github/callback\nauth.callback push://integrations/google/callback\nauth.apple app.push.bot\ndevice.notifications purpose.notifications\ndevice.push\ndevice.local-auth purpose.vault\nsecret.keep session\nsecret.keep invite\nsecret.keep push-token\nsecret.keep notice\nfs.read app:/data/list-cache\nfs.write app:/data/list-cache\nfs.read app:/data/diagnostics\nfs.write app:/data/diagnostics\nfs.read app:/data/crash\nfs.write app:/data/crash\nfs.read app:/data/drafts\nfs.write app:/data/drafts\nfs.read app:/tmp/picked\nfs.read app:/cache/share\nfs.write app:/cache/share\nfs.read app:/cache/preview\nfs.write app:/cache/preview\nclipboard.read"
         )
     }
 
     fn native(&self) -> Option<Native> {
         Some(self.1.clone())
+    }
+
+    fn configure_storage(&mut self, data: std::path::PathBuf, _cache: std::path::PathBuf, _temporary: std::path::PathBuf) -> Result<(), DataError> {
+        app::crash::configure(data);
+        Ok(())
     }
 
     fn query(&mut self, source: &str, args: &[Value]) -> Result<Value, DataError> {
@@ -323,7 +351,8 @@ impl DataSource for PushBot {
             return Ok(Answer::Now(shapes::ContractValue::to_value(&shapes::Done { ok: true })));
         }
         let app = &mut self.0.app;
-        match features::auth::start(app, store, source, args)
+        match app::crash::start(app, store, source, args)
+            .or_else(|| features::auth::start(app, store, source, args))
             .or_else(|| features::github::start(app, store, source, args))
             .or_else(|| features::bots::start(app, store, source, args))
             .or_else(|| features::my::start(app, store, source, args))

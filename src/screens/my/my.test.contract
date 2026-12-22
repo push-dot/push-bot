@@ -2,6 +2,8 @@ fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
 answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
 answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
+answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400"}]}
+answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
 answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
 answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
 answer source meEditMemory with {"ok": true, "error": "", "updatedAt": "2026-12-03T00:00:00Z", "conflict": false, "serverText": "", "serverUpdatedAt": ""}
@@ -10,7 +12,7 @@ answer source meClearMemories with {"ok": true, "error": ""}
 answer source meClearConversationMemories with {"ok": true, "error": ""}
 answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": []}
 answer source meCreateInvite with {"ok": true, "error": "", "url": "pushbot://invite/ABCD2345"}
-answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": ["상호 데브씨와이준", "대표자 채영준"]}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "앱을 닫아도 끝나면 알려드려요", "on": true}, {"key": "notifyOffer", "label": "제안 받음", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [{"key": "ko", "label": "한국어"}, {"key": "en", "label": "English"}], "themeOptions": [{"key": "light", "label": "라이트"}, {"key": "dark", "label": "다크"}, {"key": "system", "label": "시스템"}], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": ["상호 데브씨와이준", "대표자 채영준"]}
 answer source meSetReference with {"ok": true, "error": ""}
 answer source meSetConversationMemory with {"ok": true, "error": ""}
 answer source meSetMarketing with {"ok": true, "error": "", "message": "2026년 11월 9일, Push 혜택·이벤트 알림을 받기로 했어요"}
@@ -29,6 +31,7 @@ answer source meSetTalk with {"ok": true, "error": ""}
 answer source vaultList with {"loaded": true, "failed": false, "secrets": [], "sites": []}
 
 test "the 마이 tab shows the account card, usage and subscription"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "title-my" == "마이"
@@ -109,6 +112,75 @@ test "usage: zero spent still shows 0 and the full allowance"
   expect text "usage-percent" == "0%"
   expect text "usage-amount" == "0 / 1,500 크레딧"
   expect tree missing "usage-bot-0"
+
+test "usage: period buckets and per-model totals come from the summary"
+  locale "ko-KR"
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect text "usage-bucket-0" == "2026.071,000 크레딧"
+  expect text "usage-bucket-1" == "2026.08500 크레딧"
+  expect text "usage-model-0" == "gpt-5입력 1,000 · 출력 2,000900 크레딧"
+  expect text "usage-model-1" == "claude-opus-5-5입력 300 · 출력 400600 크레딧"
+
+test "usage: an empty period says so"
+  answer source meUsage with {"hasUsage": false, "buckets": [], "models": []}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect tree has "usage-period-empty"
+  expect tree missing "usage-bucket-0"
+
+test "usage: a failed summary says so and retries"
+  fail source meUsage
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect tree has "usage-period-failed"
+  tap "usage-period-retry"
+  clock data
+  expect tree has "usage-period-failed"
+  answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}]}
+  clock data
+  expect tree has "usage-model-0"
+  expect tree missing "usage-period-failed"
+
+test "usage: changing the period asks the summary again"
+  pass source meUsage
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" with 200 {"data": {"buckets": []}}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" times == 1
+  tap "usage-period-day"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" times == 2
+  tap "usage-period-week"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" times == 3
+
+test "usage: CSV export sends the chosen period and device zone"
+  answer source exactTime with {"utcOffset": 540, "timeZone": "Asia/Seoul"}
+  tap "tab-my"
+  clock data
+  tap "my-usage"
+  clock settle
+  clock data
+  tap "usage-period-week"
+  clock data
+  tap "usage-csv"
+  clock data
+  expect sent meUsageCsv times == 1
+  expect sent meUsageCsv.0 == "week"
+  expect sent meUsageCsv.1 == "Asia/Seoul"
 
 test "the plan page marks the current plan and offers ULTRA"
   tap "tab-my"
@@ -367,6 +439,7 @@ test "delete: a refused delete keeps the page and says why"
   expect tree has "delete-error"
   expect tree missing "title-signed-out"
 test "home: the usage line is read again after the tab comes back"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-usage" == "사용량 42%"
@@ -568,6 +641,7 @@ test "profile: 내보내기 downloads the profile PDF for the share sheet, and a
   expect tree missing "profile-export-error"
 
 test "home: tone and theme rows, and the theme page checks the chosen one"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-tone" == "말투친근한 말투"
@@ -618,6 +692,7 @@ test "account: a refused reference switch says so in a toast"
   clock data
   expect text "toast" == "동의를 바꾸지 못했어요"
 test "home: the memory switch is off by default and turns on"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-memory-sub" == "Push가 채팅에서 메모리를 만들도록 허용해요"
@@ -640,6 +715,7 @@ test "language opens the system settings and does not write a locale"
   expect sent meSetTalk times == 0
   expect tree has "title-my"
 test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided"
+  locale "ko-KR"
   answer source pushPermissionState with {"available": true, "state": "prompt"}
   answer source subscribePush with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
   tap "tab-my"
@@ -665,7 +741,8 @@ test "notifications: 알림 허용 and turning Bot 알림 on ask while undecided
   expect text "toast" == "2026년 12월 21일, 광고성 정보 수신에 동의했어요"
   expect text "notify-product-sub" == "새로운 기능이 생기면 먼저 알림을 받아요"
 test "notifications: 알림 허용 is always there, and a denied Bot switch asks for nothing"
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+  locale "ko-KR"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer source pushPermissionState with {"available": true, "state": "denied"}
   tap "tab-my"
   clock data
@@ -684,7 +761,7 @@ test "notifications: 알림 허용 is always there, and a denied Bot switch asks
   expect sent meSetNotify times == 0
   expect tree has "notify-open-settings"
 test "notifications: product updates reads the server marketing consent"
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   tap "tab-my"
   clock data
   tap "my-notifications"
@@ -693,7 +770,7 @@ test "notifications: product updates reads the server marketing consent"
   expect text "notify-product" == "true"
 test "notifications: turning product updates off writes marketing false once"
   pass source meSetProductUpdates
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"marketing": false, "marketingAt": null}}
   tap "tab-my"
   clock data
@@ -706,7 +783,7 @@ test "notifications: turning product updates off writes marketing false once"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.marketing == false
 test "notifications: a refused product update puts the switch back and says why"
   pass source meSetProductUpdates
-  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "business": []}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [{"key": "notifyAiDone", "label": "Bot 작업 완료", "sub": "", "on": false}], "marketing": true, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 500 {"error": {"code": "X", "message": "X"}}
   tap "tab-my"
   clock data
@@ -720,6 +797,7 @@ test "notifications: a refused product update puts the switch back and says why"
   expect text "notify-product" == "true"
   expect text "notifications-error" == "알림 설정을 바꾸지 못했어요"
 test "the 마이 tab's tone row keeps its name and shows the chosen value, like 권한"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-tone" == "말투친근한 말투"
@@ -732,6 +810,7 @@ test "the 마이 tab's tone row keeps its name and shows the chosen value, like 
   expect text "my-tone" == "말투그대로"
   expect tree missing "my-usage"
 test "home: the tone row shows 말투 and the chosen value"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-tone" == "말투친근한 말투"
@@ -805,6 +884,7 @@ test "the account card names the person and opens the account detail"
   clock data
   expect text "title-my-legal" == "개인정보 처리방침"
 test "home: without a name the account card is left out"
+  locale "ko-KR"
   answer source meHome with {"name": "", "initial": "", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
   tap "tab-my"
   clock data
@@ -898,6 +978,7 @@ test "delete: a code that failed the delete can be asked for again, and the fiel
   expect disabled "delete-submit"
   expect tree missing "delete-error"
 test "the paid terms row is a link, and the direct route still lists the payment terms"
+  locale "ko-KR"
   tap "tab-my"
   clock data
   expect text "my-paid" == "유료 서비스 이용약관"
@@ -1032,6 +1113,7 @@ test "notifications: an unknown permission still asks subscribePush when Bot 알
   expect text "notify-bot" == "true"
 
 test "notifications: a registration failure shows the diagnostic line outside the App Store"
+  locale "ko-KR"
   prefer extension store-update.storeUpdateStatus={"available":false,"updateAvailability":"unknown"}
   answer source pushSubscription with {"apple": {"deviceToken": "aa", "appId": "app.push.bot", "installationId": "i1"}, "android": null}
   fail source pushRegister "boom"
@@ -1052,3 +1134,50 @@ test "notifications: the diagnostic line is hidden in an App Store install"
   clock settle
   clock data
   expect tree missing "notify-register-error"
+
+test "support: the mail carries app info and a screenshot is shared only after it is picked"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech?body=hello", "supportBody": "앱 버전: 1.2.3\n빌드: 45\n화면: 마이\nOS 버전: ios 26.0", "business": []}
+  answer source feedbackScreenshotClear with {"ok": true}
+  answer source feedbackScreenshot with {"ok": true, "path": "app:/cache/share/feedback/photo.png", "name": "photo.png", "errorTitle": "", "errorBody": ""}
+  at "/my"
+  clock data
+  expect tree has "my-support"
+  expect tree has "my-support-screenshot"
+  expect tree has "my-support-screenshot-input"
+  expect sent feedbackScreenshot times == 0
+  tap "my-support-screenshot"
+  pick "my-support-screenshot-input" cancel
+  clock data
+  expect sent feedbackScreenshotClear times == 1
+  expect sent feedbackScreenshot times == 0
+  tap "my-support-screenshot"
+  pick "my-support-screenshot-input" "../code/fixtures/photo.png"
+  clock data
+  expect sent feedbackScreenshot times == 1
+
+test "a broken My home shape stays in the My tab and retry reads it again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": []}
+  pass source meHome
+  pass source meSettings
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/billing" method GET with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method GET with 200 {"data": {}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/memories" method GET with 200 {"data": []}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {}}
+  tap "tab-my"
+  clock data
+  expect tree has "home-failed"
+  expect text "home-failed" == "화면을 불러오지 못했어요"
+  expect tree has "tabs"
+  tap "tab-code"
+  clock data
+  expect tree has "code-empty"
+  tap "tab-my"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/profile" method GET with 200 {"data": {"displayName": "김푸시"}}
+  tap "home-retry"
+  clock data
+  expect tree missing "home-failed"
+  expect text "my-account-name" == "김푸시"

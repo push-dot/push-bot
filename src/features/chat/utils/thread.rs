@@ -6,10 +6,10 @@ use serde_json::Value as Json;
 
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
-use crate::features::chat::constants::{MS_PER_SECOND, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
+use crate::features::chat::constants::{MS_PER_SECOND, NEEDS_PERSON, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
 use crate::features::chat::types::{
-    Attachment, Awaiting, ChatItem, ChatState, EvidenceAnswer, EvidenceDraftCard, Link, Run, RunNotice, ToolActionCard, ToolActionRowView, ToolActionView,
-    ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
+    Attachment, Awaiting, ChatItem, ChatState, EvidenceAnswer, EvidenceDraftCard, HandoverView, Link, Run, RunNotice, ServerError, ToolActionCard,
+    ToolActionRowView, ToolActionView, ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
 };
 use crate::features::files::storage_quota_text;
 use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, KIND_LOGIN, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
@@ -71,6 +71,7 @@ pub enum RowKind {
     ReadOff,
     Surface,
     ToolAction,
+    Handover,
     EvidenceDraft,
     File,
     CodeSession,
@@ -233,6 +234,8 @@ pub struct ChatRow {
     pub message_id: String,
     pub kind: RowKind,
     pub text: String,
+    pub error_code: String,
+    pub retryable: bool,
     pub blocks: Arc<Vec<Block>>,
     pub paragraphs: Arc<Vec<Vec<Block>>>,
     pub sources: Vec<SourceLink>,
@@ -242,6 +245,7 @@ pub struct ChatRow {
     pub live: bool,
     pub card: Vec<Arc<SurfaceView>>,
     pub tool_action: Option<ToolActionView>,
+    pub handover: Option<HandoverView>,
     pub tool: Option<ToolRowView>,
     pub evidence: Option<EvidenceDraftView>,
     pub undo: String,
@@ -259,6 +263,8 @@ impl ChatRow {
             message_id: String::new(),
             kind,
             text: String::new(),
+            error_code: String::new(),
+            retryable: true,
             blocks: Arc::new(vec![]),
             paragraphs: Arc::new(vec![]),
             sources: vec![],
@@ -268,6 +274,7 @@ impl ChatRow {
             live: false,
             card: vec![],
             tool_action: None,
+            handover: None,
             tool: None,
             evidence: None,
             undo: String::new(),
@@ -431,6 +438,13 @@ pub fn error_text(code: &str, details: Option<&Json>) -> String {
     }
 }
 
+fn error_row_text(error: &ServerError) -> String {
+    if error.code == NEEDS_PERSON {
+        return error.user_message.clone();
+    }
+    error_text(&error.code, error.details.as_ref())
+}
+
 pub fn elapsed_text(seconds: f64) -> String {
     let min = (seconds / SECONDS_PER_MINUTE).floor();
     let sec = seconds % SECONDS_PER_MINUTE;
@@ -590,10 +604,27 @@ fn row_of(item: &ChatItem, ctx: &CardContext) -> Option<ChatRow> {
         }
         ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
         ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, READ_OFF_TEXT),
-        ChatItem::Error { id, error } => text_row(id, RowKind::Notice, &error_text(&error.code, error.details.as_ref())),
+        ChatItem::Error { id, error } => ChatRow {
+            error_code: if error.code == NEEDS_PERSON { error.code.clone() } else { String::new() },
+            ..text_row(id, RowKind::Notice, &error_row_text(error))
+        },
         ChatItem::ToolAction { card, answer } => ChatRow {
             tool_action: Some(tool_action_view(card, *answer, ctx.answerable == card.id)),
             ..ChatRow::new(&card.id, RowKind::ToolAction)
+        },
+        ChatItem::Handover {
+            id,
+            operation_id,
+            status,
+            error,
+        } => ChatRow {
+            handover: Some(HandoverView {
+                id: operation_id.clone(),
+                operation_id: operation_id.clone(),
+                status: status.as_str().into(),
+                error: error.clone(),
+            }),
+            ..ChatRow::new(id, RowKind::Handover)
         },
         ChatItem::EvidenceDraft { card, answer } => ChatRow {
             evidence: Some(evidence_view(card, *answer)),

@@ -15,6 +15,7 @@ fn fail(status: u16, code: &str, kind: ErrorKind) -> ApiFailure {
         status,
         code: code.into(),
         message: code.into(),
+        user_message: None,
         details: None,
     }
 }

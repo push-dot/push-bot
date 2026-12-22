@@ -6,7 +6,7 @@ use EmptyArea from "../../../shared/components/empty_area.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Highlight from "../../../shared/components/highlight.contract"
 use SearchDock from "../../../shared/components/search_dock.contract"
-use BotRowView, BotsData, NoticeData, Reply from "./shapes.contract"
+use AgendaData, BotRowView, BotsData, NoticeData, Reply from "./shapes.contract"
 
 shape SearchBotView
   row: BotRowView
@@ -139,6 +139,7 @@ component ChatHome
   state toast = ""
   state toastSeq = 0
   resource data = bots() as shape BotsData else empty()
+  resource agendaData = agenda("all", "") as shape AgendaData else empty()
   resource media = exactViewport() as shape Media else empty()
   resource found = botSearch(q) as shape SearchData else empty()
   resource notice = currentNotice() as shape NoticeData else empty()
@@ -160,6 +161,8 @@ component ChatHome
   derive rowPush = match aimedRow { case some(r) => r.push, case none => false }
   derive move = not media.prefersReducedMotion
   derive xl = media.accessibilityTextSize
+  derive agendaVisible = agendaData.counts.needsMe > 0 or agendaData.counts.inProgress + agendaData.counts.doneToday > 0
+  derive agendaNeeds = agendaData.counts.needsMe
   derive hint = text.trim() == ""
   derive querying = q != "" and not hint
   derive noResults = querying and found.loaded and found.empty
@@ -217,6 +220,8 @@ component ChatHome
     aimed = id
   action openChat(id: string)
     open(path("chat", id))
+  action openAgenda
+    open(path("agenda"))
   action openAccount
     open(path("my"))
   action openNew
@@ -274,6 +279,12 @@ component ChatHome
       else
         scroll flex=1 min-height=0 scroll=moved keyboardDismissMode="on-drag" -exact-scroll-edge-effect-style="top right bottom left soft" testId="bots-home-scroll"
           column display="flex" flex-direction="column" padding-top="calc(var(--exact-safe-area-inset-top) + 4px)" padding-bottom=150
+            if agendaVisible
+              button press=openAgenda appearance="none" color="push.t1" width="100%" display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=8 padding="12px 20px" min-height=52 box-sizing="border-box" text-align="left" -exact-press-scale=0.97 testId="agenda-row"
+                text t("agenda.title") font-size=16 line-height="22px" font-weight=700
+                row align-items="center" gap=8
+                  text `${agendaNeeds}` font-size=14 line-height="20px" font-weight=700 color="push.acText" testId="agenda-row-count"
+                  image "symbol:sf/chevron.right" font-size=13 color="push.t3" aria-hidden=true
             if notice.shown
               row align-items="center" gap=10 margin="8px 16px 0" padding="12px 14px" border-radius=16 background-color="push.bg2" testId="bot-notice"
                 image "symbol:alert" font-size=18 color="push.t2" aria-hidden=true

@@ -215,6 +215,7 @@ fn the_error_envelope_becomes_a_domain_error_and_the_network_becomes_kind_networ
             status: 409,
             code: "REVISION_CONFLICT".into(),
             message: "stale".into(),
+            user_message: None,
             details: json!({ "revision": 4 }).as_object().cloned(),
         }
     );

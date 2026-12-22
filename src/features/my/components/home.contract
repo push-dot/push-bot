@@ -1,8 +1,11 @@
-use b1, c1 from "../../../theme/tokens.contract"
+use b1, c1, radiusCard from "../../../theme/tokens.contract"
 use MyGroup, MyTitle, MyRow, MyPick, MySwitch from "./parts.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 use Toast from "../../../shared/components/toast.contract"
+use ScreenError from "../../../shared/components/screen_error.contract"
 use MyOption, Reply, MySettings from "./shapes.contract"
+use SavedFile from "../../files/index.contract"
+use Done from "../../auth/index.contract"
 
 shape MyHomeData
   name: string
@@ -17,7 +20,7 @@ shape MyHomeData
   accessOptions: MyOption[]
   memories: string
 
-fn themeName(key: string): string = (key == "light" ? "라이트" : key == "dark" ? "다크" : "시스템")
+fn themeName(key: string): string = (key == "light" ? t("my.theme.light") : key == "dark" ? t("my.theme.dark") : t("my.theme.system"))
 
 component MyHome
   props
@@ -38,7 +41,10 @@ component MyHomeLive
   resource settings = meSettings() as shape MySettings else empty()
   mutation saved as shape Reply refreshes home
   mutation remembered as shape Reply queue refreshes settings then afterRemembered
+  mutation stagedShot as shape SavedFile then afterStagedShot
+  mutation clearedShot as shape Done
   state toast = ""
+  state shotError = ""
   derive saveError = match saved { case some(r) => r.error, case none => "" }
   derive toneRow = first(home.toneOptions.filter(o => o.key == home.toneKey))
   derive toneShown = match toneRow { case some(o) => o.label, case none => "" }
@@ -65,6 +71,25 @@ component MyHomeLive
         toast = toast
   action hideToast
     toast = ""
+  action pickScreenshot
+    showPicker("my-support-screenshot-input")
+  action pickedScreenshot(files: Picked[])
+    match first(files)
+      case some(f)
+        send stagedShot = feedbackScreenshot(f.path, f.name)
+      case none
+        send clearedShot = feedbackScreenshotClear()
+  action afterStagedShot
+    match stagedShot
+      case some(f)
+        if f.ok
+          share(title=t("my.shareTitle"), text=settings.supportBody, files=[f.path])
+        else
+          shotError = f.errorBody
+      case none
+        shotError = shotError
+  action cancelScreenshot
+    send clearedShot = feedbackScreenshotClear()
   action openLanguage
     openURL("app-settings:")
   view
@@ -74,10 +99,7 @@ component MyHomeLive
       scroll flex=1 min-height=0 testId="my-home-scroll"
         column padding="0 0 150px 0" display="flex" flex-direction="column"
           if failed(home) or failed(settings)
-            column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
-              text "불러오지 못했어요" color="push.t2" class=b1 testId="home-failed"
-              button press=reload testId="home-retry"
-                text "다시 시도"
+            ScreenError(testId="home-error", titleTestId="home-failed", retryTestId="home-retry", retry=reload)
           else if not current(home) or not current(settings)
             column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="home-loading"
               progress aria-label="불러오는 중이에요"
@@ -95,33 +117,40 @@ component MyHomeLive
                   Chevron(size=18, color="push.t1")
               if home.usage != ""
                 MyRow(label=home.usage, value="", href=path("usage"), first=(home.name == ""), bold=false, testId="my-usage")
-              MyRow(label="구독관리", value="", href=path("plan"), first=(home.name == "" and home.usage == ""), bold=false, testId="my-plan")
+              MyRow(label=t("my.subscription"), value="", href=path("plan"), first=(home.name == "" and home.usage == ""), bold=false, testId="my-plan")
             column margin-top=12 display="flex" flex-direction="column"
               MyGroup()
-                MyRow(label="내 프로필", value="", href=path("profileSection", "home"), first=true, bold=false, testId="my-profile-home")
-            MyTitle(label="Bot")
+                MyRow(label=t("my.profile"), value="", href=path("profileSection", "home"), first=true, bold=false, testId="my-profile-home")
+            MyTitle(label=t("my.section.bot"))
             MyGroup()
-              MyPick(label="말투", name="말투", shown=toneText, chevron=true, title="Bot이 어떤 말투로 쓸까요?", options=home.toneOptions, value=home.toneKey, menuId="menu-home-tone", first=true, testId="my-tone", pick=pickTone)
-              MyPick(label="권한", name="권한", shown=accessShown, chevron=true, title="Bot이 어떻게 실행할까요?", options=home.accessOptions, value=home.accessKey, menuId="menu-home-access", first=false, testId="my-access", pick=pickAccess)
+              MyPick(label=t("settings.tone.label"), name=t("settings.tone.label"), shown=toneText, chevron=true, title=t("settings.tone.title"), options=home.toneOptions, value=home.toneKey, menuId="menu-home-tone", first=true, testId="my-tone", pick=pickTone)
+              MyPick(label=t("settings.access.label"), name=t("settings.access.label"), shown=accessShown, chevron=true, title=t("settings.access.title"), options=home.accessOptions, value=home.accessKey, menuId="menu-home-access", first=false, testId="my-access", pick=pickAccess)
               if siteActions
-                MyRow(label="로그인 정보", value="", href=path("vault"), first=false, bold=false, testId="my-vault")
-              MyRow(label="연결", value="", href=path("connections"), first=false, bold=false, testId="my-connections")
-              MySwitch(label="메모리", sub="Push가 채팅에서 메모리를 만들도록 허용해요", learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory)
+                MyRow(label=t("my.vault"), value="", href=path("vault"), first=false, bold=false, testId="my-vault")
+              MyRow(label=t("my.connections"), value="", href=path("connections"), first=false, bold=false, testId="my-connections")
+              MySwitch(label=t("my.memory"), sub=t("my.memory.sub"), learn="", href="", on=settings.conversationMemory, first=false, testId="my-memory", toggle=toggleMemory)
             if saveError != ""
               text saveError color="push.red" class=c1 padding="8px 24px 0 24px" testId="my-save-error"
-            MyTitle(label="앱 사용")
+            MyTitle(label=t("my.section.app"))
             MyGroup()
-              MyRow(label="알림 설정", value="", href=path("notifications"), first=true, bold=false, testId="my-notifications")
-              MyRow(label="테마", value=themeName(theme), href=path("theme"), first=false, bold=false, testId="my-theme")
+              MyRow(label=t("settings.notifications.title"), value="", href=path("notifications"), first=true, bold=false, testId="my-notifications")
+              MyRow(label=t("my.theme"), value=themeName(theme), href=path("theme"), first=false, bold=false, testId="my-theme")
               column display="flex" flex-direction="column"
                 column height=1 background-color="push.line"
-                button press=openLanguage display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 testId="my-language" aria-label="언어"
-                  text "언어" flex=1 class=b1 color="push.t1" text-align="left"
+                button press=openLanguage display="flex" flex-direction="row" align-items="center" gap=12 min-height=56 testId="my-language" aria-label=t("my.language")
+                  text t("my.language") flex=1 class=b1 color="push.t1" text-align="left"
                   Chevron(size=16, color="push.t3")
-            MyTitle(label="고객 지원")
+            MyTitle(label=t("my.section.support"))
             MyGroup()
-              MyRow(label="고객센터", value="", href=settings.supportUrl, first=true, bold=false, testId="my-support")
-              MyRow(label="개인정보 처리방침", value="", href=path("terms", "privacyPolicy"), first=false, bold=false, testId="my-privacy")
-              MyRow(label="유료 서비스 이용약관", value="", href="https://push.devcyjoon.tech/paid-terms", first=false, bold=false, testId="my-paid")
-              MyRow(label="서비스 이용약관", value="", href=path("terms", "termsOfService"), first=false, bold=false, testId="my-terms")
-              MyRow(label="오픈소스 라이선스", value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
+              MyRow(label=t("my.support"), value="", href=settings.supportUrl, first=true, bold=false, testId="my-support")
+              MyRow(label=t("my.privacy"), value="", href=path("terms", "privacyPolicy"), first=false, bold=false, testId="my-privacy")
+              MyRow(label=t("my.paidTerms"), value="", href="https://push.devcyjoon.tech/paid-terms", first=false, bold=false, testId="my-paid")
+              MyRow(label=t("my.terms"), value="", href=path("terms", "termsOfService"), first=false, bold=false, testId="my-terms")
+              MyRow(label=t("my.licenses"), value="", href=path("terms", "openSourceLicenses"), first=false, bold=false, testId="my-licenses")
+            column margin="12px 20px 0" padding="0 16px" background-color="push.bg2" class=radiusCard display="flex" flex-direction="column"
+              button press=pickScreenshot testId="my-support-screenshot" display="flex" flex-direction="row" align-items="center" gap=12 min-height=56
+                text t("my.screenshot") flex=1 class=b1 color="push.t1" text-align="left"
+                image "symbol:photo" font-size=16 color="push.t3" aria-hidden=true
+              if shotError != ""
+                text shotError color="push.red" class=c1 padding="0 0 12px 0" testId="my-support-screenshot-error"
+              input type="file" id="my-support-screenshot-input" accept="image/png,image/jpeg,image/gif,image/webp" change=pickedScreenshot cancel=cancelScreenshot display="none" aria-label=t("my.screenshot.aria") testId="my-support-screenshot-input"

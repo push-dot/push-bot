@@ -3738,6 +3738,7 @@ dependencies = [
  "exact-plan",
  "exact-runner",
  "indexmap",
+ "rustix 1.1.4",
  "serde_json",
  "unicode-normalization",
  "unicode-segmentation",

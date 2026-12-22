@@ -362,13 +362,13 @@ component SignedOutScreen
           text "잠시 후 다시 시도해 주세요." testId="login-failed-body"
           button commandfor="login-failed" command="close" testId="login-failed-close"
             text "닫기"
-        dialog id="session-expired" role="alertdialog" aria-label="로그인이 만료됐어요" testId="session-expired"
+        dialog id="session-expired" role="alertdialog" aria-label=t("auth.sessionExpired.title") testId="session-expired"
           if sessionReplaced
-            text "다른 기기에서 로그인해서 로그아웃됐어요. 다시 로그인해 주세요." testId="session-expired-body"
+            text t("auth.sessionExpired.replacedBody") testId="session-expired-body"
           else
-            text "다시 로그인해 주세요. 보안을 위해 로그인이 만료됐어요." testId="session-expired-body"
+            text t("auth.sessionExpired.body") testId="session-expired-body"
           button commandfor="session-expired" command="close" testId="session-expired-close"
-            text "확인"
+            text t("common.ok")
       else if page == "phone" or (contact and page == "start")
         header display="flex" align-items="center" padding="0 16px" min-height=44
           button press=phoneBack appearance="none" aria-label="뒤로" testId="phone-back" width=44 height=44 border-radius=22 display="flex" align-items="center" justify-content="center" backgroundMaterial="glass"

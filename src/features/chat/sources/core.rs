@@ -3,7 +3,7 @@ use exact_runner::{DataError, Store, Value};
 use super::card::edit_of;
 use super::owned::{owned, ChatFlow};
 use super::session::{refs_of, Outgoing, Pick};
-use super::thread::{Clear, Grant, PageBack, Paged, Stop, Thread};
+use super::thread::{Clear, Grant, Handover, PageBack, Paged, Stop, Thread};
 use crate::app::App;
 use crate::features::chat::ChatAction;
 use crate::features::materials::MAX_ATTACHMENTS;
@@ -111,6 +111,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
             };
             now_flow(bot, move |app, bot, at| app.chat().sessions.of(bot).answer(pick, at))
         }
+        "chatHandover" => flow(Handover::new(&bot, &text(args, 1))),
         "chatEvidenceAnswer" => {
             let pick = Pick {
                 surface_id: text(args, 1),

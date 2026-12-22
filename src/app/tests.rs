@@ -41,6 +41,12 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "secret.keep notice",
             "fs.read app:/data/list-cache",
             "fs.write app:/data/list-cache",
+            "fs.read app:/data/diagnostics",
+            "fs.write app:/data/diagnostics",
+            "fs.read app:/data/crash",
+            "fs.write app:/data/crash",
+            "fs.read app:/data/drafts",
+            "fs.write app:/data/drafts",
             "fs.read app:/tmp/picked",
             "fs.read app:/cache/share",
             "fs.write app:/cache/share",
@@ -57,6 +63,21 @@ fn face_id_purpose_names_the_saved_login_it_unlocks() {
     let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
     assert_eq!(ko["purpose.vault"], "Bot이 저장한 로그인 정보를 쓰기 전에 Face ID로 본인인지 확인해요.");
     assert_eq!(en["purpose.vault"], "Face ID confirms it is you before Bot uses a login you saved.");
+}
+
+#[test]
+fn the_english_table_has_every_korean_key_except_the_fallback_proof() {
+    let ko: serde_json::Value = serde_json::from_str(include_str!("../../strings/ko.json")).unwrap();
+    let en: serde_json::Value = serde_json::from_str(include_str!("../../strings/en.json")).unwrap();
+    let fallback_proof_keys = ["tab.code"];
+    let missing: Vec<&str> = ko
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .filter(|key| !fallback_proof_keys.contains(key) && en.get(*key).is_none())
+        .collect();
+    assert!(missing.is_empty(), "English is missing: {missing:?}");
 }
 
 #[test]

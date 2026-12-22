@@ -75,7 +75,7 @@ test "a PRO person who taps add opens a safe draft session"
 
 test "연결 opens the plugin list and install, enable, and disable post to code-api"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false}]}
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "push-app", "name": "Push App", "description": "Push 기능", "kind": "tools", "installed": true, "enabled": true, "ready": true, "version": "1", "permissions": ["tools:push-app"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": false, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}, {"id": "superpowers", "name": "superpowers", "description": "", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "0", "permissions": ["skills"], "addedPermissions": [], "reapprovalRequired": false}]}
   answer source codePluginInstall with {"ok": true, "error": ""}
   answer source codePluginDisable with {"ok": true, "error": ""}
   answer source codePluginEnable with {"ok": true, "error": ""}
@@ -99,6 +99,50 @@ test "연결 opens the plugin list and install, enable, and disable post to code
   tap "plugin-superpowers-enable"
   clock data
   expect sent codePluginEnable times == 1
+
+test "a plugin that added permissions is approved from its re-approval sheet"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePluginEnable with {"ok": true, "error": ""}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  expect text "plugin-pstack-reapprove" == "다시 승인이 필요해요"
+  expect tree missing "plugin-pstack-enable"
+  tap "plugin-pstack-reapprove"
+  clock data
+  expect open "code-plugin-reapprove-sheet"
+  expect text "code-plugin-reapprove-permission-0" == "hooks"
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": true, "ready": true, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": [], "reapprovalRequired": false}]}
+  tap "code-plugin-reapprove-approve"
+  clock data
+  expect sent codePluginEnable times == 1
+  expect closed "code-plugin-reapprove-sheet"
+  expect tree missing "plugin-pstack-reapprove"
+  expect text "plugin-pstack-status" == "켜짐"
+
+test "a failed re-approval keeps the sheet and shows the server message"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  answer source codePluginEnable with {"ok": false, "error": "권한을 승인하지 못했어요."}
+  tap "tab-code"
+  clock data
+  tap "connect-code"
+  clock settle
+  clock data
+  tap "plugin-pstack-reapprove"
+  clock data
+  answer source codePlugins with {"loaded": true, "error": "", "items": [{"id": "pstack", "name": "pstack", "description": "더 깊게", "kind": "skill", "installed": true, "enabled": false, "ready": false, "version": "2.0.0", "permissions": ["skills", "hooks"], "addedPermissions": ["hooks"], "reapprovalRequired": true}]}
+  tap "code-plugin-reapprove-approve"
+  clock data
+  expect sent codePluginEnable times == 1
+  expect open "code-plugin-reapprove-sheet"
+  expect text "code-plugin-reapprove-error" == "권한을 승인하지 못했어요."
+  expect tree has "plugin-pstack-reapprove"
 
 test "a plugin list error names the failure and a retry"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
@@ -1452,3 +1496,87 @@ test "an action GITHUB_REPO_NOT_ALLOWED error keeps the buttons"
   expect text "action-error-act-merge-1" == "이 저장소에는 접근 권한이 없어요. GitHub 앱 설정에서 저장소를 허용해 주세요."
   expect tree has "action-approve-act-merge-1"
   expect tree has "action-discard-act-merge-1"
+
+test "a Code draft is saved on this device and restored after a reload"
+  at "/code/s1"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "이력서 고치기", "status": "completed"}]}
+  answer source codeDraft with {"text": ""}
+  answer source codeSaveDraft with {"ok": true}
+  answer source codeClearDraft with {"ok": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "이력서 고치기", "status": "completed", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  clock data
+  type "composer" "긴 지시"
+  clock +1000
+  clock data
+  expect sent codeSaveDraft.0 == "s1"
+  expect sent codeSaveDraft.1 == "긴 지시"
+  answer source codeDraft with {"text": "긴 지시"}
+  reload
+  clock data
+  clock settle
+  expect text "composer" == "긴 지시"
+
+test "sending a Code message clears the saved draft"
+  at "/code"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer source codeDraft with {"text": ""}
+  answer source codeSaveDraft with {"ok": true}
+  answer source codeClearDraft with {"ok": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "messages": [], "events": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/publish" method GET with 404 {"error": {"code": "NO_PUBLISH", "message": "none"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/actions" method GET with 200 {"data": []}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "done", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+  clock data
+  tap "code-session-row-s1"
+  clock data
+  type "composer" "긴 지시"
+  clock +1000
+  clock data
+  expect sent codeSaveDraft.1 == "긴 지시"
+  tap "composer-send"
+  clock data
+  clock settle
+  expect sent codeClearDraft.0 == "s1"
+  expect text "composer" == ""
+
+test "a broken Code session list stays in the Code tab and retry reads it again"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  pass source codeSessions
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": {"sessions": []}}
+  tap "tab-code"
+  clock data
+  expect tree has "code-sessions-error"
+  expect text "code-sessions-error-title" == "화면을 불러오지 못했어요"
+  expect tree has "tabs"
+  tap "tab-my"
+  clock data
+  expect tree has "my-account-name"
+  tap "tab-code"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method GET with 200 {"data": []}
+  tap "code-sessions-retry"
+  clock data
+  expect tree missing "code-sessions-error"
+  expect tree has "code-empty"
+
+test "a NEEDS_PERSON run error shows the server message and no retry"
+  locale "ko"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source codeSessions with {"loaded": true, "error": "", "items": [{"id": "s1", "title": "작업", "status": "idle"}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1" method GET with 200 {"data": {"id": "s1", "title": "작업", "status": "idle", "model": "anthropic/claude-haiku-5-5", "messages": [], "events": []}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/messages/stream" method POST with 200
+    event {"type": "error", "error": {"code": "NEEDS_PERSON", "message": "needs a person", "userMessage": "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."}, "seq": 1, "at": "2026-12-13T00:00:00Z"}
+  at "/code/s1"
+  clock data
+  clock settle
+  type "composer" "해 줘"
+  tap "composer-send"
+  clock data
+  expect text "code-session-error" == "지금은 작업을 시작할 수 없어요. 저희가 고치고 있어요."
+  expect tree missing "code-session-retry"

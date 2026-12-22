@@ -1,15 +1,18 @@
 mod career;
+mod chat;
 pub(super) mod docs;
 mod feed;
 mod materials;
 mod shape;
 mod stage;
+mod versions;
 
 use exact_runner::Value;
 
 pub use feed::Feed;
 pub use stage::{Stage, Staged};
 
+use crate::app::diagnostics::DropLog;
 use crate::app::flow::Flow;
 use crate::app::steps::Fetched;
 use crate::shapes::ContractValue;
@@ -26,9 +29,13 @@ fn number(args: &[Value], i: usize) -> f64 {
     args.get(i).and_then(Value::as_number).unwrap_or_default()
 }
 
-pub const SOURCES: [&str; 23] = [
+pub const SOURCES: [&str; 27] = [
     "materials",
     "moreMaterials",
+    "chatMaterials",
+    "docVersions",
+    "docVersionDiff",
+    "restoreVersion",
     "materialDetail",
     "removeMaterial",
     "restoreMaterial",
@@ -55,8 +62,12 @@ pub const SOURCES: [&str; 23] = [
 pub fn flow(source: &str, args: &[Value]) -> Option<Box<dyn Flow>> {
     let (a, b, c) = (text(args, 0), text(args, 1), text(args, 2));
     Some(match source {
-        "materials" => Box::new(feed::Load::new(&a, &b, number(args, 2))),
+        "materials" => Box::new(DropLog::new(feed::Load::new(&a, &b, number(args, 2)))),
         "moreMaterials" => Box::new(feed::More::new(&a, &b, number(args, 2))),
+        "chatMaterials" => Box::new(chat::ChatMaterials::new(&a)),
+        "docVersions" => Box::new(versions::Versions::new(&a)),
+        "docVersionDiff" => Box::new(versions::Compare::new(&a, &b)),
+        "restoreVersion" => Box::new(versions::Restore::new(&a, &b)),
         "materialDetail" => Box::new(materials::detail(&a, &b)),
         "removeMaterial" => Box::new(materials::remove(&a, &b, &c)),
         "restoreMaterial" => Box::new(materials::restore(&a, &b)),

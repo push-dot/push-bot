@@ -6,7 +6,7 @@ use super::view::{chat_view, Extra};
 use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS, STOP_FAILED, STOP_FORBIDDEN};
 use crate::features::chat::{
     empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow, ChatState, CloseReason,
-    Edits, Frame, RowKind, Run, ServerError, StreamEvent, ThreadView,
+    Edits, Frame, HandoverStatus, RowKind, Run, ServerError, StreamEvent, ThreadView,
 };
 use crate::features::files::Picked;
 use crate::features::materials::Staged;
@@ -48,6 +48,7 @@ pub struct FailedSend {
     pub id: String,
     pub body: Outgoing,
     pub key: String,
+    pub retryable: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -150,6 +151,7 @@ impl Session {
             for row in &mut rows {
                 if row.id == failed.id && row.kind == RowKind::User {
                     row.kind = RowKind::Failed;
+                    row.retryable = failed.retryable;
                 }
             }
         }
@@ -278,6 +280,13 @@ impl Session {
 
     pub fn has_code_cards(&self) -> bool {
         self.state.items.iter().any(|i| matches!(i, ChatItem::CodeSession { .. }))
+    }
+
+    pub fn handover_waiting(&self, operation_id: &str) -> bool {
+        self.state
+            .items
+            .iter()
+            .any(|item| matches!(item, ChatItem::Handover { operation_id: id, status: HandoverStatus::Waiting, .. } if id == operation_id))
     }
 
     pub fn apply_code_statuses(&mut self, list: &Json) {
@@ -416,12 +425,14 @@ pub fn error_of(f: &ApiFailure) -> ServerError {
         ServerError {
             code: crate::features::chat::STREAM_LOST.into(),
             message: f.message.clone(),
+            user_message: String::new(),
             details: None,
         }
     } else {
         ServerError {
             code: f.code.clone(),
             message: f.message.clone(),
+            user_message: f.user_message.clone().unwrap_or_default(),
             details: None,
         }
     }

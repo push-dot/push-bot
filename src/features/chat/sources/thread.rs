@@ -8,12 +8,13 @@ use crate::app::App;
 use crate::features::a2ui::{answer_body, approval_path};
 use crate::features::chat::api::transcript;
 use crate::features::chat::api::{
-    allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, put_consents, reply_error, stream_request,
-    transcript_need, with_status,
+    allow_read_files, bot_path, code_sessions_need, delete_transcript, envelope, post_approval, post_cancel, post_operation_input, put_consents, reply_error,
+    stream_request, transcript_need, with_status,
 };
-use crate::features::chat::constants::WANT_PAGES;
+use crate::features::chat::constants::{NEEDS_PERSON, WANT_PAGES};
 use crate::features::chat::{
-    mark_row, parse_data, rows_of, CardContext, ChatAction, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE,
+    mark_row, parse_data, rows_of, CardContext, ChatAction, ChatItem, CloseReason, Link, ServerError, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED,
+    UPLOAD_TOO_LARGE,
 };
 use crate::features::files::{upload_failure_kind, UploadFailure};
 use crate::shapes::{self, ContractValue};
@@ -38,6 +39,7 @@ pub fn close_of(outcome: &Outcome) -> CloseReason {
         Outcome::Response(r) => CloseReason::Rejected(reply_error(r).unwrap_or(ServerError {
             code: format!("HTTP_{}", r.status),
             message: String::new(),
+            user_message: String::new(),
             details: None,
         })),
         Outcome::Failed {
@@ -46,6 +48,7 @@ pub fn close_of(outcome: &Outcome) -> CloseReason {
         } => CloseReason::Rejected(ServerError {
             code: "REFUSED".into(),
             message: message.clone(),
+            user_message: String::new(),
             details: None,
         }),
         _ => CloseReason::Ended,
@@ -341,10 +344,12 @@ impl ChatFlow for Thread {
                             s.on_action(ChatAction::Closed(close_of(&outcome)));
                             if sent && matches!(s.state.link, Link::Closed) && s.consent.is_none() {
                                 if let Some(body) = s.inflight.clone() {
+                                    let retryable = !matches!(s.state.items.last(), Some(ChatItem::Error { error, .. }) if error.code == NEEDS_PERSON);
                                     s.failed_send = Some(FailedSend {
                                         id: format!("local-{}", s.sent),
                                         body,
                                         key: s.inflight_key.clone(),
+                                        retryable,
                                     });
                                 }
                             }
@@ -403,6 +408,7 @@ impl ChatFlow for Thread {
                     let error = ServerError {
                         code: upload_code(&f).into(),
                         message: f.message.clone(),
+                        user_message: f.message.clone(),
                         details: f.details.as_ref().map(|d| Json::Object(d.clone())),
                     };
                     app.chat().sessions.of(&bot).fail_with(error);
@@ -411,6 +417,84 @@ impl ChatFlow for Thread {
             },
             (_, _) => self.done(app, now),
         }
+    }
+}
+
+pub struct Handover {
+    bot: String,
+    operation_id: String,
+    sent: bool,
+}
+
+impl Handover {
+    pub fn new(bot: &str, operation_id: &str) -> Handover {
+        Handover {
+            bot: bot.into(),
+            operation_id: operation_id.into(),
+            sent: false,
+        }
+    }
+
+    fn done(&self, app: &mut App, now: f64) -> Next {
+        Next::Done(view_of(app, &self.bot, now, ""))
+    }
+}
+
+impl ChatFlow for Handover {
+    fn bot(&self) -> Option<&str> {
+        Some(&self.bot)
+    }
+
+    fn stale(&mut self, app: &mut App, now: f64) -> Next {
+        self.done(app, now)
+    }
+
+    fn step(&mut self, app: &mut App, _store: &mut Store, now: f64, got: Got) -> Next {
+        if !self.sent {
+            self.sent = true;
+            let s = app.chat().sessions.of(&self.bot);
+            if !s.handover_waiting(&self.operation_id) {
+                return self.done(app, now);
+            }
+            s.dispatch(&ChatAction::HandoverSend {
+                operation_id: self.operation_id.clone(),
+            });
+            return post_operation_input(&self.operation_id);
+        }
+        let s = app.chat().sessions.of(&self.bot);
+        match data_of(got) {
+            Ok(Some(data)) => {
+                let status = data.get("status").and_then(Json::as_str).unwrap_or_default();
+                if status == "SUCCEEDED" {
+                    s.dispatch(&ChatAction::HandoverDone {
+                        operation_id: self.operation_id.clone(),
+                    });
+                } else {
+                    let error = data.get("error");
+                    let code = error.and_then(|e| e.get("code")).and_then(Json::as_str).unwrap_or_default();
+                    let message = error
+                        .and_then(|e| e.get("userMessage").or_else(|| e.get("message")))
+                        .and_then(Json::as_str)
+                        .unwrap_or_default();
+                    s.dispatch(&ChatAction::HandoverFailed {
+                        operation_id: self.operation_id.clone(),
+                        message: message.into(),
+                        expired: code == "HANDOVER_EXPIRED",
+                    });
+                }
+            }
+            Ok(None) => s.dispatch(&ChatAction::HandoverFailed {
+                operation_id: self.operation_id.clone(),
+                message: String::new(),
+                expired: false,
+            }),
+            Err(f) => s.dispatch(&ChatAction::HandoverFailed {
+                operation_id: self.operation_id.clone(),
+                message: f.user_message.clone().unwrap_or(f.message),
+                expired: f.code == "HANDOVER_EXPIRED",
+            }),
+        }
+        self.done(app, now)
     }
 }
 

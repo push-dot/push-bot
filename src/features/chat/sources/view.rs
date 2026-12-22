@@ -1,5 +1,5 @@
 use super::card;
-use crate::features::chat::{Block, BlockKind, ChatRow, EvidenceDraftView, Line, Mascot, RowKind, ThreadView, ToolActionView};
+use crate::features::chat::{Block, BlockKind, ChatRow, EvidenceDraftView, HandoverView, Line, Mascot, RowKind, ThreadView, ToolActionView};
 use crate::shapes;
 use crate::shared::utils::evidence::evidence_summary_lines;
 
@@ -12,6 +12,7 @@ fn row_kind(kind: RowKind) -> &'static str {
         RowKind::ReadOff => "readOff",
         RowKind::Surface => "surface",
         RowKind::ToolAction => "toolAction",
+        RowKind::Handover => "handover",
         RowKind::EvidenceDraft => "evidence",
         RowKind::File => "file",
         RowKind::CodeSession => "codeSession",
@@ -108,6 +109,15 @@ fn tool_action(view: ToolActionView) -> shapes::ToolActionView {
     }
 }
 
+fn handover(view: HandoverView) -> shapes::HandoverView {
+    shapes::HandoverView {
+        id: view.id,
+        operation_id: view.operation_id,
+        status: view.status,
+        error: view.error,
+    }
+}
+
 fn evidence(view: EvidenceDraftView) -> shapes::EvidenceDraftView {
     shapes::EvidenceDraftView {
         id: view.id,
@@ -134,6 +144,8 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         message_id: r.message_id,
         kind: row_kind(r.kind).into(),
         text: r.text,
+        error_code: r.error_code,
+        retryable: r.retryable,
         blocks: std::sync::Arc::unwrap_or_clone(r.blocks).into_iter().map(block).collect(),
         paragraphs: std::sync::Arc::unwrap_or_clone(r.paragraphs)
             .into_iter()
@@ -154,6 +166,7 @@ pub fn row(r: ChatRow) -> shapes::ChatRow {
         live: r.live,
         card: r.card.into_iter().map(|c| card::view(&c)).collect(),
         tool_action: r.tool_action.map(tool_action),
+        handover: r.handover.map(handover),
         tool: r.tool.map(|tool| shapes::ToolRow {
             label: tool.label,
             status: tool.status,
