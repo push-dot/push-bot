@@ -96,9 +96,9 @@ const NOTIFY_ROWS: [(&str, &str, &str); 5] = [
     ("notifyApplicationStage", "my.notify.applicationStage", ""),
 ];
 
-fn localized_options(app: &App, rows: &[(&str, &str)], key_for: impl Fn(&str) -> String) -> Vec<shapes::MyOption> {
+fn localized_options(app: &App, rows: &[&str], key_for: impl Fn(&str) -> String) -> Vec<shapes::MyOption> {
     rows.iter()
-        .map(|(key, _)| shapes::MyOption {
+        .map(|key| shapes::MyOption {
             key: (*key).into(),
             label: app_text(app, &key_for(key), &[]),
         })
@@ -630,10 +630,15 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
     };
     let tone = TONES
         .iter()
-        .find(|t| Some(t.0) == s.get("defaultTone").and_then(Json::as_str))
-        .unwrap_or(&TONES[0]);
-    let locale = LANGS.iter().find(|l| Some(l.0) == s.get("locale").and_then(Json::as_str)).unwrap_or(&LANGS[0]);
-    let tone_label = app_text(app, &tone_option_key(tone.0), &[]);
+        .copied()
+        .find(|t| Some(*t) == s.get("defaultTone").and_then(Json::as_str))
+        .unwrap_or(TONES[0]);
+    let locale = LANGS
+        .iter()
+        .copied()
+        .find(|l| Some(*l) == s.get("locale").and_then(Json::as_str))
+        .unwrap_or(LANGS[0]);
+    let tone_label = app_text(app, &tone_option_key(tone), &[]);
     let screen = app_text(app, "tab.my", &[]);
     Ok(shapes::MySettings {
         loaded: true,
@@ -653,11 +658,11 @@ fn settings_value(app: &mut App, got: Vec<Fetched>, diagnostics: &str) -> Result
         reference: consent.as_ref().is_some_and(|c| on(c, "referenceData")),
         conversation_memory: consent.as_ref().and_then(|c| c.get("conversationMemory")).is_some_and(|m| on(m, "enabled")),
         read_files: on(&s, READ_FILES_KEY),
-        locale_key: locale.0.into(),
-        locale_label: app_text(app, &language_option_key(locale.0), &[]),
+        locale_key: locale.into(),
+        locale_label: app_text(app, &language_option_key(locale), &[]),
         locale_options: localized_options(app, &LANGS, language_option_key),
         theme_options: localized_options(app, &THEMES, theme_option_key),
-        tone_key: tone.0.into(),
+        tone_key: tone.into(),
         tone_label: app_text(app, "my.support.tone", &[("label", &tone_label)]),
         tone_options: localized_options(app, &TONES, tone_option_key),
         support_url: {

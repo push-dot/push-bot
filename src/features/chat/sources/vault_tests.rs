@@ -7,6 +7,7 @@ use crate::app::world::{signed_in, World, BASE};
 use crate::features::chat::{ChatAction, ChatItem, VaultCard};
 use crate::shapes::{self, ContractValue};
 use crate::shared::testing::reply;
+use crate::shared::utils::catalog::catalog_text;
 
 const SECRET: &str = "hunter2-very-secret";
 
@@ -124,7 +125,7 @@ fn identity_documents_are_refused_and_send_nothing() {
         let view: shapes::VaultRequest = ask(&mut w, "chatVaultRequest", &[s("b1"), s(id)]);
         assert!(view.refused && view.found);
         assert_eq!(
-            crate::features::vault::refusal_text("여권번호"),
+            catalog_text("ko", "vault.note.identityRefusedBody", &[]),
             "여권, 운전면허, 외국인등록번호는 받지 않아요. 여기에 입력하지 마세요."
         );
     }

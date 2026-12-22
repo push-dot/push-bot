@@ -7,7 +7,7 @@ use crate::features::chat::types::{
     date_ms, handover_operation, Awaiting, ChatAction, ChatItem, ChatState, EvidenceAnswer, Frame, HandoverStatus, Link, Run, RunNotice, RunStatus,
     StatusPhase, StreamEvent, ToolAnswer, ToolFrame, ToolItem, ToolState, VaultCard,
 };
-use crate::features::vault::{NOTICE_SECRET_IN_CHAT, STATUS_EXPIRED, STATUS_PENDING};
+use crate::features::vault::{STATUS_EXPIRED, STATUS_PENDING};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::js_round;
 
@@ -459,7 +459,7 @@ fn apply_event(s: &ChatState, ev: &StreamEvent) -> ChatState {
             items.push(ChatItem::Notice {
                 id: format!("secret-in-chat-{message_id}"),
                 notice: RunNotice::Failed {
-                    text: NOTICE_SECRET_IN_CHAT.into(),
+                    text: catalog_text(&s.language, "vault.notice.secretInChat", &[]),
                 },
             });
             ChatState { items, ..s.clone() }

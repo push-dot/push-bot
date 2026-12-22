@@ -27,12 +27,12 @@ fn applied(language: &str, mut shown: shapes::MySettings, write: &Write<'_>) -> 
         "meSetMarketing" | "meSetProductUpdates" => shown.marketing = flag(write.args, 0),
         "meSetTalk" => {
             let (key, value) = (text(write.args, 0), text(write.args, 1));
-            if let (true, Some(locale)) = (key == "locale", LANGS.iter().find(|l| l.0 == value)) {
-                shown.locale_key = locale.0.into();
-                shown.locale_label = catalog_text(language, &language_option_key(locale.0), &[]);
-            } else if let (true, Some(tone)) = (key == "defaultTone", TONES.iter().find(|t| t.0 == value)) {
-                shown.tone_key = tone.0.into();
-                let label = catalog_text(language, &tone_option_key(tone.0), &[]);
+            if let (true, Some(locale)) = (key == "locale", LANGS.iter().copied().find(|l| *l == value)) {
+                shown.locale_key = locale.into();
+                shown.locale_label = catalog_text(language, &language_option_key(locale), &[]);
+            } else if let (true, Some(tone)) = (key == "defaultTone", TONES.iter().copied().find(|t| *t == value)) {
+                shown.tone_key = tone.into();
+                let label = catalog_text(language, &tone_option_key(tone), &[]);
                 shown.tone_label = catalog_text(language, "my.support.tone", &[("label", &label)]);
             }
         }

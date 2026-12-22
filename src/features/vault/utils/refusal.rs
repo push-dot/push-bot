@@ -39,16 +39,6 @@ pub fn is_refused_label(label: &str) -> bool {
     REFUSED.iter().any(|word| squeezed.contains(word)) || is_identity_label(label)
 }
 
-pub fn refusal_text(label: &str) -> &'static str {
-    if is_identity_label(label) {
-        crate::features::vault::NOTE_IDENTITY_REFUSED_BODY
-    } else if is_refused_label(label) {
-        crate::features::vault::NOTE_REFUSED_BODY
-    } else {
-        ""
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -81,7 +71,6 @@ mod tests {
             "Alien Registration",
         ] {
             assert!(is_refused_label(label), "{label}");
-            assert_eq!(refusal_text(label), crate::features::vault::NOTE_IDENTITY_REFUSED_BODY, "{label}");
         }
     }
 
@@ -89,7 +78,6 @@ mod tests {
     fn allows_other_secrets() {
         for label in ["사람인 비밀번호", "인증 코드", "API 키"] {
             assert!(!is_refused_label(label), "{label}");
-            assert_eq!(refusal_text(label), "", "{label}");
         }
     }
 }

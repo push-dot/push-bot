@@ -2,7 +2,6 @@ use crate::features::my::utils::failed_text_in;
 use crate::shared::utils::catalog::catalog_text;
 
 pub const MEMORY_DRAFT_MAX: usize = 300;
-pub const SAVED_TOAST: &str = "저장됐어요";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryRow {

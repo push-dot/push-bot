@@ -42,10 +42,6 @@ pub fn tone_row_label_in(language: &str, label: &str) -> String {
     catalog_text(language, "my.support.tone", &[("label", label)])
 }
 
-pub fn failed_text(title: &str) -> String {
-    failed_text_in("ko", title)
-}
-
 pub fn failed_text_in(language: &str, title_key: &str) -> String {
     format!("{}. {}", catalog_text(language, title_key, &[]), catalog_text(language, "my.retryBody", &[]))
 }
@@ -190,7 +186,10 @@ mod tests {
     #[test]
     fn row_labels() {
         assert_eq!(tone_row_label("그대로"), "말투 그대로");
-        assert_eq!(failed_text(FAILED_MARKETING), "알림 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.");
+        assert_eq!(
+            failed_text_in("ko", "my.failed.marketing"),
+            "알림 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요."
+        );
     }
 
     #[test]

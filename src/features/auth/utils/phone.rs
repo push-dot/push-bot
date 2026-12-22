@@ -2,9 +2,7 @@ use serde_json::Value;
 
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::catalog::catalog_text;
-use crate::shared::utils::constants::{
-    COOLDOWN_FALLBACK_SEC, OTP_EXPIRED, OTP_INVALID, PENDING_EXPIRED, PHONE_TAKEN, PHONE_UNAVAILABLE, TOO_MANY_ATTEMPTS, TRY_AGAIN,
-};
+use crate::shared::utils::constants::{COOLDOWN_FALLBACK_SEC, TOO_MANY_ATTEMPTS};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PhoneAuthFailure {
@@ -61,17 +59,6 @@ pub fn map_phone_auth_error(failure: &ApiFailure) -> PhoneAuthFailure {
     }
 }
 
-pub fn phone_failure_line(failure: PhoneAuthFailure) -> &'static str {
-    match failure {
-        PhoneAuthFailure::Invalid => OTP_INVALID,
-        PhoneAuthFailure::Expired => OTP_EXPIRED,
-        PhoneAuthFailure::Unavailable => PHONE_UNAVAILABLE,
-        PhoneAuthFailure::Taken => PHONE_TAKEN,
-        PhoneAuthFailure::PendingExpired => PENDING_EXPIRED,
-        _ => TRY_AGAIN,
-    }
-}
-
 pub fn phone_failure_line_in(language: &str, failure: PhoneAuthFailure) -> String {
     let key = match failure {
         PhoneAuthFailure::Invalid => "auth.otp.invalid",
@@ -90,6 +77,7 @@ mod tests {
 
     use super::*;
     use crate::shared::api::errors::failure_from;
+    use crate::shared::utils::catalog::catalog_text;
 
     fn of(status: u16, code: &str, message: &str, details: Value) -> PhoneAuthFailure {
         map_phone_auth_error(&failure_from(
@@ -122,8 +110,17 @@ mod tests {
 
     #[test]
     fn each_failure_has_its_line_and_the_rest_ask_to_try_again() {
-        assert_eq!(phone_failure_line(PhoneAuthFailure::Invalid), OTP_INVALID);
-        assert_eq!(phone_failure_line(PhoneAuthFailure::Cooldown(3.0)), TRY_AGAIN);
-        assert_eq!(phone_failure_line(PhoneAuthFailure::TooMany), TRY_AGAIN);
+        assert_eq!(
+            phone_failure_line_in("ko", PhoneAuthFailure::Invalid),
+            catalog_text("ko", "auth.otp.invalid", &[])
+        );
+        assert_eq!(
+            phone_failure_line_in("ko", PhoneAuthFailure::Cooldown(3.0)),
+            catalog_text("ko", "common.tryAgainLater", &[])
+        );
+        assert_eq!(
+            phone_failure_line_in("ko", PhoneAuthFailure::TooMany),
+            catalog_text("ko", "common.tryAgainLater", &[])
+        );
     }
 }

@@ -21,13 +21,6 @@ pub enum PlanOrigin {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OriginNotice {
-    pub title: &'static str,
-    pub body: &'static str,
-    pub manage: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Footer {
     Upgrade,
     UltraActive,
@@ -91,11 +84,7 @@ pub struct StoreItem {
     pub account: Option<String>,
 }
 
-const PLANS: [(PlanKey, &[&str]); 3] = [
-    (PlanKey::Ultra, &["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]),
-    (PlanKey::Pro, &["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]),
-    (PlanKey::Free, &["기본 사용량"]),
-];
+const PLANS: [PlanKey; 3] = [PlanKey::Ultra, PlanKey::Pro, PlanKey::Free];
 
 fn store_price<'a>(prices: &'a [StorePrice], item_id: &str) -> Option<&'a StorePrice> {
     prices.iter().find(|p| p.item_id == item_id && !p.display_price.is_empty())
@@ -180,34 +169,8 @@ pub fn plan_origin(b: &BillingSource) -> PlanOrigin {
     }
 }
 
-pub fn origin_notice(origin: PlanOrigin) -> Option<OriginNotice> {
-    match origin {
-        PlanOrigin::OtherAppStore => Some(OriginNotice {
-            title: "Push 앱에서 구독 중이에요",
-            body: "플랜은 구독 관리에서 바꿀 수 있어요.",
-            manage: true,
-        }),
-        PlanOrigin::Elsewhere => Some(OriginNotice {
-            title: "Push에서 구독 중이에요",
-            body: "플랜은 구독한 곳에서 바꿀 수 있어요.",
-            manage: false,
-        }),
-        PlanOrigin::None | PlanOrigin::Here => None,
-    }
-}
-
 pub fn payments_open(b: &BillingLike) -> bool {
     b.payments_enabled != Some(false)
-}
-
-pub fn plan_badge(key: PlanKey, current: PlanKey) -> &'static str {
-    if key == current {
-        PLAN_CURRENT
-    } else if key == PlanKey::Ultra {
-        PLAN_RECOMMENDED
-    } else {
-        ""
-    }
 }
 
 fn plan_badge_in(language: &str, key: PlanKey, current: PlanKey) -> String {
@@ -253,7 +216,7 @@ pub fn plan_view_in(language: &str, b: &BillingSource, prices: &[StorePrice]) ->
     let notice = origin_notice_in(language, plan_origin(b));
     let cards: Vec<PlanCardView> = PLANS
         .iter()
-        .map(|(key, _)| {
+        .map(|key| {
             let (price_text, price_unavailable) = plan_price_in(language, *key, prices);
             PlanCardView {
                 key: *key,
@@ -293,14 +256,6 @@ pub fn plan_view_in(language: &str, b: &BillingSource, prices: &[StorePrice]) ->
     }
 }
 
-pub fn verify_failure_text(failure: Option<&ApiFailure>) -> &'static str {
-    match failure.map(|f| f.code.as_str()) {
-        Some("PAYMENTS_DISABLED") => BILLING_CLOSED,
-        Some("CONFLICT") => BILLING_OTHER_ACCOUNT,
-        _ => BILLING_FAILED,
-    }
-}
-
 pub fn verify_failure_text_in(language: &str, failure: Option<&ApiFailure>) -> String {
     let key = match failure.map(|f| f.code.as_str()) {
         Some("PAYMENTS_DISABLED") => "billing.closed",
@@ -332,14 +287,6 @@ pub fn reflects(b: &BillingSource, item_id: &str) -> bool {
     b.source.as_deref() == Some(APP_STORE)
         && b.source_bundle_id.as_deref() == Some(BOT_BUNDLE_ID)
         && plan_of_product(item_id).is_some_and(|plan| b.billing.plan == Some(plan))
-}
-
-pub fn deferred_notice(item_id: &str, plan: &str) -> &'static str {
-    if item_id == PRODUCT_PRO && plan == "ULTRA" {
-        BILLING_DEFERRED_PRO
-    } else {
-        ""
-    }
 }
 
 pub fn deferred_notice_in(language: &str, item_id: &str, plan: &str) -> String {
@@ -426,10 +373,7 @@ mod tests {
     #[test]
     fn the_fallback_catalog_carries_the_credit_pack() {
         let credit = fallback(PRODUCT_TOPUP).expect("credit fallback");
-        assert_eq!(
-            (credit.title, credit.description, credit.display_price),
-            ("크레딧 1,500", "1,500 크레딧을 충전해요", "₩14,000")
-        );
+        assert_eq!(credit.display_price, "₩14,000");
     }
 
     #[test]
@@ -514,7 +458,7 @@ mod tests {
         );
         assert_eq!(v.footer, Footer::Upgrade);
         assert!(v.open);
-        assert_eq!(v.header, PLAN_HEADER);
+        assert_eq!(v.header, catalog_text("ko", "billing.planHeader", &[]));
         assert_eq!(v.cards[0].features, ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]);
         assert_eq!(v.cards[1].features, ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]);
         assert_eq!(v.cards[2].features, ["기본 사용량"]);
@@ -557,17 +501,26 @@ mod tests {
 
     #[test]
     fn names_fo_mobiles_refusals_and_says_the_rest_failed() {
-        assert_eq!(verify_failure_text(Some(&refusal(503, "PAYMENTS_DISABLED"))), BILLING_CLOSED);
-        assert_eq!(verify_failure_text(Some(&refusal(409, "CONFLICT"))), BILLING_OTHER_ACCOUNT);
-        assert_eq!(verify_failure_text(Some(&refusal(400, "VALIDATION_ERROR"))), BILLING_FAILED);
-        assert_eq!(verify_failure_text(None), BILLING_FAILED);
+        assert_eq!(
+            verify_failure_text_in("ko", Some(&refusal(503, "PAYMENTS_DISABLED"))),
+            catalog_text("ko", "billing.closed", &[])
+        );
+        assert_eq!(
+            verify_failure_text_in("ko", Some(&refusal(409, "CONFLICT"))),
+            catalog_text("ko", "billing.otherAccount", &[])
+        );
+        assert_eq!(
+            verify_failure_text_in("ko", Some(&refusal(400, "VALIDATION_ERROR"))),
+            catalog_text("ko", "billing.failed", &[])
+        );
+        assert_eq!(verify_failure_text_in("ko", None), catalog_text("ko", "billing.failed", &[]));
     }
 
     #[test]
     fn a_downgrade_to_pro_from_ultra_starts_at_the_next_renewal() {
-        assert_eq!(deferred_notice(PRODUCT_PRO, "ULTRA"), BILLING_DEFERRED_PRO);
-        assert_eq!(deferred_notice(PRODUCT_PRO, "FREE"), "");
-        assert_eq!(deferred_notice(PRODUCT_ULTRA, "PRO"), "");
+        assert_eq!(deferred_notice_in("ko", PRODUCT_PRO, "ULTRA"), catalog_text("ko", "billing.deferredPro", &[]));
+        assert_eq!(deferred_notice_in("ko", PRODUCT_PRO, "FREE"), "");
+        assert_eq!(deferred_notice_in("ko", PRODUCT_ULTRA, "PRO"), "");
     }
 
     fn held() -> BillingSource {

@@ -1,12 +1,13 @@
 use crate::features::my::*;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::Zone;
 
 const CREDIT: f64 = 6000.0;
 const KST: Zone = Zone::new(540);
 
 fn later() -> String {
-    REPLY_LATER.into()
+    catalog_text("ko", "my.reply.later", &[])
 }
 
 fn fail(status: u16, code: &str, kind: ErrorKind) -> ApiFailure {
@@ -21,7 +22,7 @@ fn fail(status: u16, code: &str, kind: ErrorKind) -> ApiFailure {
 }
 
 fn reply(failure: Option<&ApiFailure>) -> Reply {
-    reply_for(failure, REPLY_LATER, REPLY_LATER)
+    reply_for_in("ko", failure, "my.reply.later", "my.reply.later")
 }
 
 #[test]
@@ -388,8 +389,10 @@ fn tenure_is_whole_years_0_20_empty_clears_anything_else_is_refused() {
 fn invalid_means_the_code_is_wrong_only_where_the_caller_says_so() {
     let invalid = fail(400, "X", ErrorKind::Invalid);
     assert_eq!(reply(Some(&invalid)).error, later());
-    assert!(reply_for(Some(&invalid), REPLY_LATER, REPLY_CODE_WRONG).error.contains("인증번호"));
-    assert!(reply_for(None, REPLY_DELETE_FAILED, REPLY_LATER).error.contains("탈퇴"));
+    assert!(reply_for_in("ko", Some(&invalid), "my.reply.later", "auth.otp.invalid")
+        .error
+        .contains("인증번호"));
+    assert!(reply_for_in("ko", None, "my.reply.deleteFailed", "my.reply.later").error.contains("탈퇴"));
     assert!(reply(Some(&fail(422, "PHONE_MISSING", ErrorKind::Invalid))).error.contains("전화번호"));
 }
 

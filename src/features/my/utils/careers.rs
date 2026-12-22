@@ -1,4 +1,4 @@
-use crate::features::my::constants::{PRESENT, TENURE_MAX};
+use crate::features::my::constants::TENURE_MAX;
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::js_number;
 use crate::shared::utils::text::{is_js_space, js_trim};

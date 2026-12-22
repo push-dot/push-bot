@@ -7,9 +7,8 @@ use crate::app::App;
 use crate::features::chat::{vault_card, ChatAction, ChatItem, VaultCard};
 use crate::features::vault::site_line;
 use crate::features::vault::{
-    get_pending_requests, is_refused_label, post_secret, post_secret_cancel, post_secret_use, ERROR_EXPIRED, FAILED_EXPIRED, FAILED_SUBMIT, FAILED_USE,
-    KIND_LOGIN, KIND_OTP, NOTE_IDENTITY_REFUSED_BODY, NOTE_REFUSED_BODY, STATUS_APPROVED, STATUS_CANCELED, STATUS_DENIED, STATUS_DONE, STATUS_EXPIRED,
-    STATUS_PENDING,
+    get_pending_requests, is_refused_label, post_secret, post_secret_cancel, post_secret_use, ERROR_EXPIRED, KIND_LOGIN, KIND_OTP, STATUS_APPROVED,
+    STATUS_CANCELED, STATUS_DENIED, STATUS_DONE, STATUS_EXPIRED, STATUS_PENDING,
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
@@ -47,8 +46,12 @@ fn expired(f: &ApiFailure) -> bool {
     f.code == ERROR_EXPIRED || f.status == 410
 }
 
-fn failed_text(f: &ApiFailure, other: &str) -> String {
-    if expired(f) { FAILED_EXPIRED } else { other }.into()
+fn failed_text(language: &str, f: &ApiFailure, other_key: &str) -> String {
+    if expired(f) {
+        catalog_text(language, "vault.failed.expired", &[])
+    } else {
+        catalog_text(language, other_key, &[])
+    }
 }
 
 fn fields_of(kind: &str, args: &[Value]) -> Map<String, Json> {
@@ -146,7 +149,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                 return super::owned::now(
                     shapes::VaultSubmit {
                         ok: false,
-                        error: FAILED_SUBMIT.into(),
+                        error: catalog_text(app_language(app), "vault.failed.submit", &[]),
                         refused: false,
                     }
                     .to_value(),
@@ -155,6 +158,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
             let fields = fields_of(&card.kind, args);
             let fetch = post_secret(&request_id, &card.kind, &card.site_domain, &card.mode, fields);
             run(Steps::new(vec![fetch], move |app, _, _, got| {
+                let language = app_language(app).to_string();
                 let done = |ok: bool, error: &str, refused: bool| {
                     Ok(shapes::VaultSubmit {
                         ok,
@@ -168,18 +172,19 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                         set_status(app, &bot, &request_id, STATUS_DONE);
                         done(true, "", false)
                     }
-                    Err(f) if f.code == REFUSED_CODE => done(false, NOTE_REFUSED_BODY, true),
-                    Err(f) if f.code == IDENTITY_REFUSED_CODE => done(false, NOTE_IDENTITY_REFUSED_BODY, true),
+                    Err(f) if f.code == REFUSED_CODE => done(false, &catalog_text(&language, "vault.note.refusedBody", &[]), true),
+                    Err(f) if f.code == IDENTITY_REFUSED_CODE => done(false, &catalog_text(&language, "vault.note.identityRefusedBody", &[]), true),
                     Err(f) => {
                         if expired(f) {
                             set_status(app, &bot, &request_id, STATUS_EXPIRED);
                         }
-                        done(false, &failed_text(f, FAILED_SUBMIT), false)
+                        done(false, &failed_text(&language, f, "vault.failed.submit"), false)
                     }
                 }
             }))
         }
         "chatVaultCancel" => run(Steps::new(vec![post_secret_cancel(&request_id)], move |app, _, _, got| {
+            let language = app_language(app).to_string();
             Ok(match &got[0] {
                 Ok(_) => {
                     set_status(app, &bot, &request_id, STATUS_CANCELED);
@@ -189,7 +194,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                     if expired(f) {
                         set_status(app, &bot, &request_id, STATUS_EXPIRED);
                     }
-                    reply(false, &failed_text(f, FAILED_USE))
+                    reply(false, &failed_text(&language, f, "vault.failed.use"))
                 }
             }
             .to_value())
@@ -197,6 +202,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
         "chatVaultUse" => {
             let approved = args.get(2).and_then(Value::as_bool).unwrap_or_default();
             run(Steps::new(vec![post_secret_use(&request_id, approved)], move |app, _, _, got| {
+                let language = app_language(app).to_string();
                 Ok(match &got[0] {
                     Ok(_) => {
                         set_status(app, &bot, &request_id, if approved { STATUS_APPROVED } else { STATUS_DENIED });
@@ -206,7 +212,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                         if expired(f) {
                             set_status(app, &bot, &request_id, STATUS_EXPIRED);
                         }
-                        reply(false, &failed_text(f, FAILED_USE))
+                        reply(false, &failed_text(&language, f, "vault.failed.use"))
                     }
                 }
                 .to_value())

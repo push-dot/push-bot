@@ -1,7 +1,4 @@
-use crate::features::my::constants::{
-    MICRO_CREDITS_PER_CREDIT, MINUTES_PER_DAY, MINUTES_PER_HOUR, PERCENT_MAX, REPLY_CAREER, REPLY_INVITE_CLOSED, REPLY_INVITE_LIMIT, REPLY_LATER,
-    REPLY_NETWORK, REPLY_NO_PHONE, REPLY_REAUTH, REPLY_SKILLS, REPLY_TENURE, SKILLS_MAX, SKILL_LENGTH_MAX,
-};
+use crate::features::my::constants::{MICRO_CREDITS_PER_CREDIT, MINUTES_PER_DAY, MINUTES_PER_HOUR, PERCENT_MAX, SKILLS_MAX, SKILL_LENGTH_MAX};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::{DAY_MS, MINUTE_MS};
@@ -365,27 +362,6 @@ pub fn to_e164(phone: &str) -> String {
         format!("+82{}", &national[1..])
     } else {
         String::new()
-    }
-}
-
-pub fn reply_for(failure: Option<&ApiFailure>, other: &str, invalid: &str) -> Reply {
-    let error = |text: &str| Reply { ok: false, error: text.into() };
-    let code = failure.map_or("", |f| f.code.as_str());
-    match code {
-        "REAUTH_REQUIRED" => return error(REPLY_REAUTH),
-        "TENURE_INVALID" => return error(REPLY_TENURE),
-        "PHONE_MISSING" => return error(REPLY_NO_PHONE),
-        "SKILLS_INVALID" => return error(REPLY_SKILLS),
-        "CAREER_INVALID" => return error(REPLY_CAREER),
-        "INVITE_LIMIT" => return error(REPLY_INVITE_LIMIT),
-        "BOT_ACCESS_REQUIRED" => return error(REPLY_INVITE_CLOSED),
-        _ => {}
-    }
-    match failure.map(|f| f.kind) {
-        Some(ErrorKind::Network) => error(REPLY_NETWORK),
-        Some(ErrorKind::RateLimited) => error(REPLY_LATER),
-        Some(ErrorKind::Invalid) => error(invalid),
-        _ => error(other),
     }
 }
 

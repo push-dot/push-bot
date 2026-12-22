@@ -1,6 +1,6 @@
 use serde_json::Value as Json;
 
-use crate::features::applications::{brand_color, stage_badge, stage_solid, Application, ApplicationStage};
+use crate::features::applications::{brand_color, stage_badge_in, stage_solid, Application, ApplicationStage};
 use crate::features::bots::{career_line, time_label};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::ZERO_WIDTH_JOINER;
@@ -183,7 +183,7 @@ fn status_data(language: &str, s: &QsSources) -> QsData {
         .flatten()
         .map(|a| {
             let row = QsItem {
-                badge: stage_badge(a.stage).into(),
+                badge: stage_badge_in(language, a.stage),
                 solid: stage_solid(a.stage),
                 selected: is_preselected(a.stage),
                 ..job(&a.id, &a.company, &a.title)

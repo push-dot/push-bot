@@ -55,18 +55,6 @@ pub fn source_url_of(a: &Application) -> String {
     a.source_url.clone().filter(|url| !url.is_empty() && is_web_url(url)).unwrap_or_default()
 }
 
-pub fn stage_badge(stage: ApplicationStage) -> &'static str {
-    use ApplicationStage::*;
-    match stage {
-        Discovered | Preparing | Ready => "준비 중",
-        Applied => "지원함",
-        Screening => "서류",
-        Interview => "면접",
-        Offer | Accepted => "합격",
-        Rejected | Withdrawn => "불합격",
-    }
-}
-
 pub fn stage_badge_in(language: &str, stage: ApplicationStage) -> String {
     use ApplicationStage::*;
     let key = match stage {
@@ -169,7 +157,7 @@ mod tests {
     fn stage_badges_use_the_push_fe_labels() {
         let stages = [Applied, Screening, Interview, Offer, Accepted, Rejected, Withdrawn, Ready];
         assert_eq!(
-            stages.map(stage_badge),
+            stages.map(|stage| stage_badge_in("ko", stage)),
             ["지원함", "서류", "면접", "합격", "합격", "불합격", "불합격", "준비 중"]
         );
     }

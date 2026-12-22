@@ -17,12 +17,6 @@ use crate::shared::utils::catalog::catalog_text;
 
 pub const SOURCES: [&str; 5] = ["githubIntegration", "githubInstall", "githubAuthorize", "githubRepos", "githubDisconnect"];
 
-pub const CONNECT_FAILED: &str = "GitHub를 연결하지 못했어요. 잠시 뒤에 다시 연결해 주세요.";
-pub const DISCONNECT_FAILED: &str = "GitHub 연결을 해제하지 못했어요.";
-pub const NOT_CONFIGURED: &str = "지금은 GitHub 연결을 쓸 수 없어요.";
-pub const STATUS_FAILED: &str = "GitHub 상태를 불러오지 못했어요.";
-pub const REPOS_FAILED: &str = "저장소를 불러오지 못했어요.";
-
 fn reply_value(ok: bool, error: String, configured: bool, needs_install: bool) -> Value {
     shapes::GitHubReply {
         ok,
@@ -345,7 +339,10 @@ mod tests {
             "https://github.com/apps/push/installations/new?state=s1",
             callback("error", "s1"),
         );
-        assert_eq!(answer(world.run(GitHubAuth::install())), (false, CONNECT_FAILED.into(), true, false));
+        assert_eq!(
+            answer(world.run(GitHubAuth::install())),
+            (false, catalog_text("ko", "github.connectFailed", &[]), true, false)
+        );
     }
 
     #[test]
@@ -355,7 +352,10 @@ mod tests {
             "https://github.com/apps/push/installations/new?state=s1",
             callback("denied", "s1"),
         );
-        assert_eq!(answer(world.run(GitHubAuth::install())), (false, CONNECT_FAILED.into(), true, false));
+        assert_eq!(
+            answer(world.run(GitHubAuth::install())),
+            (false, catalog_text("ko", "github.connectFailed", &[]), true, false)
+        );
     }
 
     #[test]
@@ -369,7 +369,7 @@ mod tests {
         });
         let (ok, error, configured, _) = answer(world.run(GitHubAuth::install()));
         assert!(!ok);
-        assert_eq!(error, NOT_CONFIGURED);
+        assert_eq!(error, catalog_text("ko", "github.unavailable", &[]));
         assert!(!configured);
     }
 
@@ -390,7 +390,10 @@ mod tests {
                 reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } }))
             })
         });
-        assert_eq!(answer(world.run(GitHubAuth::install())), (false, CONNECT_FAILED.into(), true, false));
+        assert_eq!(
+            answer(world.run(GitHubAuth::install())),
+            (false, catalog_text("ko", "github.connectFailed", &[]), true, false)
+        );
     }
 
     #[test]
@@ -429,7 +432,7 @@ mod tests {
         let value = status_view("ko", Err(failure)).expect("status");
         let parsed = shape_json("GitHubStatus", &value);
         assert_eq!(parsed["connected"], false);
-        assert_eq!(parsed["error"], STATUS_FAILED);
+        assert_eq!(parsed["error"], catalog_text("ko", "github.statusFailed", &[]));
     }
 
     #[test]

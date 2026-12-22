@@ -12,7 +12,7 @@ use crate::features::chat::types::{
     ToolActionRowView, ToolActionView, ToolAnswer, ToolItem, ToolRowView, ToolState, VaultCard,
 };
 use crate::features::files::storage_quota_text;
-use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, KIND_LOGIN, MODE_EPHEMERAL, NOTE_EPHEMERAL, NOTE_PERSISTENT};
+use crate::features::vault::{is_refused_label, secret_use_title, site_line, FLOW_SECRET_USE, KIND_LOGIN, MODE_EPHEMERAL};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::SITE_ACTIONS_ENABLED;
 use crate::shared::utils::names::display_name;
@@ -187,7 +187,7 @@ pub struct EvidenceDraftView {
     pub answerable: bool,
 }
 
-fn vault_row(card: &VaultCard) -> VaultRow {
+fn vault_row(language: &str, card: &VaultCard) -> VaultRow {
     let site = site_line(&card.site_name, &card.site_domain);
     let base = VaultRow {
         flow: card.flow.clone(),
@@ -206,7 +206,15 @@ fn vault_row(card: &VaultCard) -> VaultRow {
         },
         _ => VaultRow {
             title: card.label.clone(),
-            note: if card.mode == MODE_EPHEMERAL { NOTE_EPHEMERAL } else { NOTE_PERSISTENT }.into(),
+            note: catalog_text(
+                language,
+                if card.mode == MODE_EPHEMERAL {
+                    "vault.note.ephemeral"
+                } else {
+                    "vault.note.persistent"
+                },
+                &[],
+            ),
             refused: is_refused_label(&card.label),
             ..base
         },
@@ -670,7 +678,7 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
             ..ChatRow::new(id, RowKind::CodeSession)
         },
         ChatItem::Vault(card) => ChatRow {
-            vault: vault_row(card),
+            vault: vault_row(language, card),
             ..ChatRow::new(&card.id, RowKind::Vault)
         },
         ChatItem::Think { .. } | ChatItem::Worked { .. } => return None,
