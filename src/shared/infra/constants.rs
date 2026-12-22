@@ -2,6 +2,7 @@ pub const API_PATH: &str = "/api/v1";
 pub const CLIENT_APP: &str = "push-bot";
 pub const CLIENT_APP_HEADER: &str = "X-Client-App";
 pub const CLIENT_VERSION_HEADER: &str = "X-Client-Version";
+pub const ACCEPT_LANGUAGE_HEADER: &str = "Accept-Language";
 pub const MIN_APP_VERSION_HEADER: &str = "X-Min-App-Version";
 pub const IDEMPOTENCY_KEY_HEADER: &str = "Idempotency-Key";
 pub const STREAM_SUFFIX: &str = "/stream";

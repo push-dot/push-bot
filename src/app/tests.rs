@@ -2,7 +2,7 @@ use exact_runner::{Answer, DataSource, Target, Value};
 
 use crate::app::App;
 use crate::shared::infra::constants::{ENV_FILES, ORIGIN_SETTING, TRUST_SETTING};
-use crate::shared::infra::http::API_ORIGIN;
+use crate::shared::infra::http::{Exchange, Method, Options, API_ORIGIN};
 use crate::shared::infra::origin::resolve_origin;
 use crate::shared::testing::header;
 use crate::{shapes, PushBot};
@@ -87,6 +87,28 @@ fn every_api_request_carries_the_client_version() {
     let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
     assert_eq!(header(&chat, "X-Client-Version"), Some("1.10.0"));
     assert_eq!(header(&chat, "X-Client-App"), Some("push-bot"));
+}
+
+#[test]
+fn api_requests_carry_the_app_language_after_it_is_set() {
+    let mut app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+    app.set_language("en");
+    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    assert_eq!(header(&chat, "Accept-Language"), Some("en"));
+    let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
+    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language);
+    assert_eq!(header(&request, "Accept-Language"), Some("en"));
+}
+
+#[test]
+fn api_requests_default_to_korean_before_a_language_is_set() {
+    let app = App::new("https://api.test/api/v1", |_| "key".into(), Default::default());
+    assert_eq!(app.language, "ko");
+    let chat = crate::features::chat::stream_request(&app, "bots/b1/messages/stream", vec![], None, Some("t"));
+    assert_eq!(header(&chat, "Accept-Language"), Some("ko"));
+    let mut get = Exchange::new(Method::Get, "me", Options::default(), || "key".into());
+    let request = get.send_with_context(&app.auth.base, Some("t"), &app.version, &app.language);
+    assert_eq!(header(&request, "Accept-Language"), Some("ko"));
 }
 
 #[test]

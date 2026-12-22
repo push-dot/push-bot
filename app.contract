@@ -41,6 +41,7 @@ shape Opened
 shape DeviceTime
   utcOffset: number
   timeZone: string
+  resolvedLocale: string
 
 shape Access
   kind: AccessKind
@@ -184,7 +185,8 @@ component PushBot
     setScheme(theme)
   resource delivery = exactDelivery() as shape AppDelivery
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
-  resource access = access(appVersion, delivery.buildNumber) as shape Access
+  resource deviceTime = exactTime() as shape DeviceTime
+  resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
   resource siteActions = siteActions() as shape SiteActions
   resource gate = legalGate() as shape LegalGate
   task watchGate when access.kind == "admitted"
@@ -355,7 +357,6 @@ component PushBot
   action sessionChanged
     refresh access
     refresh gate
-  resource deviceTime = exactTime() as shape DeviceTime
   mutation offsetSet as shape Done
   task syncOffset key=deviceTime.utcOffset
     after(1, sendOffset)

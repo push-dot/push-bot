@@ -765,7 +765,7 @@ fn a_read_that_owned_a_refresh_and_was_let_go_frees_it_so_later_reads_do_not_wai
 
 #[test]
 fn the_refresh_exchange_does_not_queue_behind_the_ordered_lane() {
-    let request = crate::features::auth::exchange_request(BASE, "r", "1.0.0");
+    let request = crate::features::auth::exchange_request(BASE, "r", "1.0.0", "ko");
     assert_ne!(request.http, exact_runner::HttpScheduling::Ordered);
 }
 

@@ -50,6 +50,7 @@ pub struct App {
     pub library: Library,
     pub user_id: String,
     pub version: String,
+    pub language: String,
     pub build: String,
     pub startup: Startup,
     pub crash: Crash,
@@ -71,6 +72,7 @@ impl App {
             library: Library::default(),
             user_id: String::new(),
             version: DEFAULT_APP_VERSION.into(),
+            language: "ko".into(),
             build: String::new(),
             startup: Startup::default(),
             crash: Crash::default(),
@@ -91,6 +93,20 @@ impl App {
         self.version = version.into();
         self.auth.refresher.set_client_version(version);
         crash::set_version(&self.version, &self.build);
+    }
+
+    pub fn set_language(&mut self, language: &str) {
+        let language = language.trim();
+        let normalized = if language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("en")) {
+            "en"
+        } else {
+            "ko"
+        };
+        if self.language == normalized {
+            return;
+        }
+        self.language = normalized.into();
+        self.auth.refresher.set_language(normalized);
     }
 
     pub fn set_build(&mut self, build: &str) {
