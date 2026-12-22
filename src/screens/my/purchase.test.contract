@@ -346,3 +346,191 @@ test "without StoreKit products a buy tap reloads and says it is preparing witho
   tap "plan-upgrade-alert-close"
   clock settle
   expect tree missing "plan-upgrade-alert-text"
+
+test "StoreKit has not answered: the plan shows placeholders, buy buttons are off, and a tap does nothing" on macos, ios, linux, android, windows
+  locale "ko-KR"
+  hold source getDetails
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer source meAccount with {"id": "6f1c2a4e-0000-4000-8000-00000000000b"}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect text "plan-price-ULTRA" == "가격 확인 중"
+  expect text "plan-price-PRO" == "가격 확인 중"
+  expect text "plan-price-FREE" == "무료"
+  expect text "plan-credits-price" == "가격 확인 중"
+  expect disabled "plan-ULTRA"
+  expect disabled "plan-PRO"
+  expect disabled "plan-credits"
+  expect disabled "plan-upgrade"
+  expect enabled "plan-restore"
+  tap "plan-price-ULTRA"
+  clock data
+  expect sent meAccount times == 0
+  expect sent purchase times == 0
+  expect tree missing "plan-upgrade-alert-text"
+  answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "100"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$100.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "30"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$30.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
+  clock data
+  expect text "plan-price-ULTRA" == "$100.00 / 1개월 (부가세 포함)"
+  expect text "plan-price-PRO" == "$30.00 / 1개월 (부가세 포함)"
+  expect text "plan-credits-price" == "Credits · $9.99 (부가세 포함)"
+  expect enabled "plan-ULTRA"
+  expect enabled "plan-PRO"
+  expect enabled "plan-credits"
+  expect enabled "plan-upgrade"
+
+test "a product that arrives without a tap replaces the built-in price without buying"
+  locale "ko-KR"
+  answer source getDetails with []
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
+  expect text "plan-price-PRO" == "₩44,000 / 1개월 (부가세 포함)"
+  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "100"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$100.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "30"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$30.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
+  clock data
+  expect text "plan-price-ULTRA" == "$100.00 / 1개월 (부가세 포함)"
+  expect text "plan-price-PRO" == "$30.00 / 1개월 (부가세 포함)"
+  expect text "plan-credits-price" == "Credits · $9.99 (부가세 포함)"
+  expect sent meAccount times == 0
+  expect sent purchase times == 0
+
+test "a tap while the product is missing never buys when it arrives; the second tap buys" on macos, ios, linux, android, windows
+  locale "ko-KR"
+  answer source getDetails with []
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer source meAccount with {"id": "6f1c2a4e-0000-4000-8000-00000000000b"}
+  answer source purchase with {"itemId": "push.bot.ultra.monthly", "purchaseToken": "t1", "purchaseState": "pending", "purchaseTime": 0, "acknowledged": false, "quantity": 1, "apple": null, "android": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  hold source getDetails
+  tap "plan-upgrade"
+  clock data
+  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
+  expect sent meAccount times == 0
+  expect sent purchase times == 0
+  answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "100"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$100.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "30"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$30.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
+  clock data
+  expect text "plan-price-ULTRA" == "$100.00 / 1개월 (부가세 포함)"
+  expect sent meAccount times == 0
+  expect sent purchase times == 0
+  clock settle
+  tap "plan-upgrade"
+  clock data
+  clock settle
+  expect sent meAccount times == 1
+  expect sent purchase.0.itemId == "push.bot.ultra.monthly"
+
+test "a product with an empty display price is case 3: the built-in price shows and a tap starts no purchase" on macos, ios, linux, android, windows
+  locale "ko-KR"
+  answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "KRW", "value": "149000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "KRW", "value": "44000"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "크레딧 1,500", "price": {"currency": "KRW", "value": "14000"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "", "familyShareable": false, "apple": null, "android": null}]
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
+  expect text "plan-price-PRO" == "₩44,000 / 1개월 (부가세 포함)"
+  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect enabled "plan-ULTRA"
+  tap "plan-ULTRA"
+  clock data
+  clock +2500
+  expect text "plan-ULTRA-alert-text" == "곧 결제할 수 있어요. 준비되면 알려드릴게요."
+  expect sent purchase times == 0
+  expect sent meSettle times == 0
+
+test "StoreKit failure shows one message and Try again on the plan, then the StoreKit price" on macos, ios, linux, android, windows
+  locale "ko-KR"
+  fail source getDetails
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer source meAccount with {"id": "6f1c2a4e-0000-4000-8000-00000000000b"}
+  answer source purchase with {"itemId": "push.bot.ultra.monthly", "purchaseToken": "t1", "purchaseState": "pending", "purchaseTime": 0, "acknowledged": false, "quantity": 1, "apple": null, "android": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect text "plan-price-ULTRA" == ""
+  expect text "plan-price-PRO" == ""
+  expect text "plan-price-FREE" == "무료"
+  expect text "plan-credits-price" == ""
+  expect text "plan-price-failed" == "가격을 불러오지 못했어요"
+  expect disabled "plan-ULTRA"
+  expect disabled "plan-PRO"
+  expect disabled "plan-credits"
+  expect disabled "plan-upgrade"
+  expect enabled "plan-restore"
+  hold source getDetails
+  tap "plan-price-retry"
+  clock data
+  expect text "plan-price-ULTRA" == "가격 확인 중"
+  expect text "plan-price-PRO" == "가격 확인 중"
+  expect text "plan-credits-price" == "가격 확인 중"
+  expect tree missing "plan-price-failed"
+  answer source getDetails with [{"itemId": "push.bot.ultra.monthly", "title": "ULTRA", "price": {"currency": "USD", "value": "100"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$100.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.pro.monthly", "title": "PRO", "price": {"currency": "USD", "value": "30"}, "type": "subscription", "description": "", "iconURLs": [], "subscriptionPeriod": "P1M", "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$30.00", "familyShareable": false, "apple": null, "android": null}, {"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
+  clock data
+  expect tree missing "plan-price-failed"
+  expect tree missing "plan-price-retry"
+  expect text "plan-price-ULTRA" == "$100.00 / 1개월 (부가세 포함)"
+  expect text "plan-credits-price" == "Credits · $9.99 (부가세 포함)"
+  expect enabled "plan-upgrade"
+  clock settle
+  tap "plan-upgrade"
+  clock data
+  clock settle
+  expect sent purchase.0.itemId == "push.bot.ultra.monthly"
+
+test "StoreKit has not answered on usage: the credit price is a placeholder and buy is off" on macos, ios, linux, android, windows
+  locale "ko-KR"
+  hold source getDetails
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000, "paymentsEnabled": true}}
+  at "/my/usage"
+  clock data
+  expect text "usage-credits-price" == "가격 확인 중"
+  expect disabled "usage-credits"
+  answer source getDetails with [{"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
+  clock data
+  expect text "usage-credits-price" == "Credits · $9.99 (부가세 포함)"
+  expect enabled "usage-credits"
+
+test "StoreKit failure on usage shows one message and Try again, then the StoreKit price" on macos, ios, linux, android, windows
+  locale "ko-KR"
+  fail source getDetails
+  answer source purchasesStatus with {"available": true, "store": "app-store", "canMakePayments": true, "storefront": "KOR", "apple": null, "android": null}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 4500000, "paymentsEnabled": true}}
+  at "/my/usage"
+  clock data
+  expect text "usage-credits-price" == ""
+  expect text "usage-credits-failed" == "가격을 불러오지 못했어요"
+  expect disabled "usage-credits"
+  hold source getDetails
+  tap "usage-credits-retry"
+  clock data
+  expect text "usage-credits-price" == "가격 확인 중"
+  expect tree missing "usage-credits-failed"
+  answer source getDetails with [{"itemId": "push.bot.credits.topup", "title": "Credits", "price": {"currency": "USD", "value": "9.99"}, "type": "product", "description": "", "iconURLs": [], "subscriptionPeriod": null, "freeTrialPeriod": null, "introductoryPricePeriod": null, "introductoryPrice": null, "introductoryPriceCycles": null, "displayPrice": "$9.99", "familyShareable": false, "apple": null, "android": null}]
+  clock data
+  expect tree missing "usage-credits-failed"
+  expect tree missing "usage-credits-retry"
+  expect text "usage-credits-price" == "Credits · $9.99 (부가세 포함)"
+  expect enabled "usage-credits"
+
+test "the web store keeps built-in prices and fake buys even when StoreKit fails" on web
+  locale "ko-KR"
+  fail source getDetails
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect text "plan-price-ULTRA" == "₩149,000 / 1개월 (부가세 포함)"
+  expect text "plan-price-PRO" == "₩44,000 / 1개월 (부가세 포함)"
+  expect text "plan-credits-price" == "크레딧 1,500 · ₩14,000 (부가세 포함)"
+  expect enabled "plan-ULTRA"
+  expect enabled "plan-PRO"
+  expect enabled "plan-credits"
+  expect enabled "plan-upgrade"
+  tap "plan-credits"
+  clock data
+  clock settle
+  expect sent meFakeBuy.0 == "push.bot.credits.topup"

@@ -644,6 +644,8 @@
   "billing.failed": "결제하지 못했어요. 잠시 후 다시 시도해 주세요.",
   "billing.preparing.title": "결제를 준비하고 있어요",
   "billing.preparing.body": "곧 결제할 수 있어요. 준비되면 알려드릴게요.",
+  "billing.pricePending": "가격 확인 중",
+  "billing.priceFailed": "가격을 불러오지 못했어요",
   "billing.closed": "지금은 결제할 수 없어요. 잠시 뒤에 다시 해 주세요.",
   "billing.terms": "이용약관",
   "billing.terms.subscription.1": "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",

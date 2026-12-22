@@ -255,8 +255,8 @@ component PushBot
   action refreshUpdate
     refresh update
   resource me = meProfile() when access.kind == "admitted" as shape MyProfile else empty()
-  resource codePlan = meBilling("", "", "", "") when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty()
-  resource chatPlan = meBilling("", "", "", "") when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty()
+  resource codePlan = meBilling() when access.kind == "admitted" and ownsCode(top(nav).name) as shape MyBilling else empty()
+  resource chatPlan = meBilling() when access.kind == "admitted" and top(nav).name == "chat" as shape MyBilling else empty()
   resource chatHead = chatBot(top(nav).params.botId) when top(nav).name == "chat" and access.kind == "admitted" as shape ChatHeader else empty()
   resource docHead = docView(top(nav).params.kind, top(nav).params.id, searchParam(top(nav), "jobId")) when top(nav).name == "docView" and access.kind == "admitted" as shape DocView else empty()
   state docShareError = ""

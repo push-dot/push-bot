@@ -5,8 +5,7 @@ use exact_runner::{DataError, Store, Value};
 pub use settle::{Purchases, Settle, Settled};
 
 use super::api::{billing, get_billing};
-use super::constants::{PRODUCT_PRO, PRODUCT_TOPUP, PRODUCT_ULTRA};
-use super::utils::{credits_view_in, deferred_notice_in, payments_open, plan_view_in, CreditsView, Footer, StorePrice};
+use super::utils::{credits_view_in, deferred_notice_in, payments_open, plan_view_in, CreditsView, Footer};
 use crate::app::flow::{Flow, Got, Need, Next, Reply};
 use crate::app::runtime::Start;
 use crate::app::seq::Then;
@@ -38,18 +37,6 @@ fn flag(args: &[Value], at: usize) -> bool {
     args.get(at).and_then(Value::as_bool).unwrap_or_default()
 }
 
-fn store_prices(args: &[Value]) -> Vec<StorePrice> {
-    [PRODUCT_ULTRA, PRODUCT_PRO, PRODUCT_TOPUP]
-        .iter()
-        .enumerate()
-        .map(|(at, item_id)| StorePrice {
-            item_id: item_id.to_string(),
-            display_price: text(args, at),
-            title: if *item_id == PRODUCT_TOPUP { text(args, 3) } else { String::new() },
-        })
-        .collect()
-}
-
 fn ok() -> Value {
     shapes::ReplyShapes {
         ok: true,
@@ -79,7 +66,7 @@ fn credits_shape(c: CreditsView) -> shapes::MyCredits {
     }
 }
 
-fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure> {
+fn billing_value(app: &App, store: &Store, got: Fetched) -> Result<Value, ApiFailure> {
     let b = billing(&got?.unwrap_or_default());
     let percent = usage_percent(b.billing.spent_micro_credits, b.billing.monthly_micro_credits);
     let plan = b.billing.plan.map_or("", |p| p.as_str());
@@ -104,13 +91,13 @@ fn billing_value(app: &App, store: &Store, got: Fetched, prices: &[StorePrice]) 
                 percent: percent_text(u.percent),
             })
             .collect(),
-        credits: credits_shape(credits_view_in(&app.language, prices)),
+        credits: credits_shape(credits_view_in(&app.language)),
     }
     .to_value())
 }
 
-fn plans_value(language: &str, got: Fetched, prices: &[StorePrice]) -> Result<Value, ApiFailure> {
-    let view = plan_view_in(language, &billing(&got?.unwrap_or_default()), prices);
+fn plans_value(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
+    let view = plan_view_in(language, &billing(&got?.unwrap_or_default()));
     Ok(shapes::MyPlans {
         header: view.header,
         plan: view.plan.as_str().into(),
@@ -192,7 +179,6 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     match source {
         "meBilling" | "mePlans" => {
             let plans = source == "mePlans";
-            let prices = store_prices(args);
             flow(Then::new(
                 SettleThen {
                     settle: Settle::new(false),
@@ -200,9 +186,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 },
                 Steps::new(vec![get_billing()], move |app, store, _, mut got| {
                     if plans {
-                        plans_value(&app.language, got.remove(0), &prices)
+                        plans_value(&app.language, got.remove(0))
                     } else {
-                        billing_value(app, store, got.remove(0), &prices)
+                        billing_value(app, store, got.remove(0))
                     }
                 }),
             ))

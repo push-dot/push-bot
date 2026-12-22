@@ -643,6 +643,8 @@
   "billing.failed": "Payment failed. Please try again later.",
   "billing.preparing.title": "Getting your purchase ready",
   "billing.preparing.body": "You'll be able to buy soon. We'll let you know when it's ready.",
+  "billing.pricePending": "Checking price",
+  "billing.priceFailed": "Couldn't load the price",
   "billing.closed": "Purchases aren't available right now. Please try again later.",
   "billing.terms": "Terms",
   "billing.terms.subscription.1": "PRO and ULTRA are 1-month subscriptions. Unless you cancel, the same amount is charged automatically every month.",
