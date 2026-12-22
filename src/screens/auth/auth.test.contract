@@ -253,6 +253,78 @@ test "a full house puts a new account on the waiting list"
   expect text "title-waiting" == "입장 대기 중이에요"
   expect tree missing "invite-failed"
 
+test "the waiting screen takes the web link, the old link and the code"
+  locale "ko-KR"
+  answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
+  expect text "waiting-invite-label" == "초대 링크나 코드 입력"
+  expect text "waiting-enter" == "입장하기"
+  expect tree has "waiting-keyboard-toolbar"
+  expect layout "waiting-enter" left == layout "waiting-keyboard-toolbar" left + 16 within 0.5
+  expect layout "waiting-enter" right == layout "waiting-keyboard-toolbar" right - 16 within 0.5
+  expect layout "waiting-enter" top == layout "waiting-keyboard-toolbar" top + 14 within 0.5
+  expect disabled "waiting-enter"
+  type "waiting-invite-input" "https://push.devcyjoon.tech/invite/abcd1234"
+  expect enabled "waiting-enter"
+  expect layout "waiting-enter" top == layout "waiting-keyboard-toolbar" top + 14 within 0.5
+  tap "waiting-enter"
+  clock data
+  expect text "waiting-invite-input" == ""
+  expect tree missing "waiting-invite-error"
+  type "waiting-invite-input" "pushbot://invite/ABCD1234"
+  tap "waiting-enter"
+  clock data
+  expect text "waiting-invite-input" == ""
+  expect tree missing "waiting-invite-error"
+  type "waiting-invite-input" " ABCD1234 "
+  tap "waiting-enter"
+  clock data
+  expect text "waiting-invite-input" == ""
+  expect tree missing "waiting-invite-error"
+
+test "a text that is none of the three shows an error and stays on the waiting screen"
+  locale "ko-KR"
+  answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
+  type "waiting-invite-input" "https://x.dev/invite/ABCD1234"
+  expect text "waiting-invite-input" == "https://x.dev/invite/ABCD1234"
+  expect enabled "waiting-enter"
+  tap "waiting-enter"
+  clock settle
+  expect text "waiting-invite-error" == "초대 링크나 코드를 확인해 주세요."
+  expect tree has "title-waiting"
+  type "waiting-invite-input" "ABCD1234"
+  expect tree missing "waiting-invite-error"
+
+test "the waiting invite field is in English"
+  locale "en-US"
+  answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
+  expect text "waiting-invite-label" == "Enter an invite link or code"
+  expect text "waiting-enter" == "Enter"
+  type "waiting-invite-input" "nope"
+  tap "waiting-enter"
+  clock settle
+  expect text "waiting-invite-error" == "Check your invite link or code."
+
+test "the waiting invite field and button stay inside a narrow screen at the largest text size"
+  size 320x568
+  prefer root-font-size "53"
+  locale "ko-KR"
+  answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
+  scroll "waiting-invite-input"
+  expect layout "waiting-invite-input" left >= layout "root" left
+  expect layout "waiting-invite-input" right <= layout "root" right
+  expect layout "waiting-invite-input" bottom <= layout "root" bottom
+  expect layout "waiting-enter" left >= layout "root" left
+  expect layout "waiting-enter" right <= layout "root" right
+  expect layout "waiting-enter" bottom <= layout "root" bottom
+  scroll "waiting-recheck"
+  expect layout "waiting-recheck" left >= layout "root" left
+  expect layout "waiting-recheck" right <= layout "root" right
+  expect layout "waiting-recheck" bottom <= layout "root" bottom
+  scroll "waiting-leave"
+  expect layout "waiting-leave" left >= layout "root" left
+  expect layout "waiting-leave" right <= layout "root" right
+  expect layout "waiting-leave" bottom <= layout "root" bottom
+
 test "a refused invite link is said so on the waiting screen"
   locale "ko-KR"
   answer source access with {"kind": "waiting", "step": "", "inviteFailed": true}

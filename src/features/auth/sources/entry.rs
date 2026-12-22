@@ -10,7 +10,7 @@ use crate::features::auth::api::*;
 use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_DIR, WAITING_REREAD_MS};
 use crate::features::auth::needs_terms;
 use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, session_end_of, session_ended, Access, AccessKind};
-use crate::features::auth::{link_destination, link_path, Destination};
+use crate::features::auth::{invite_code_of, link_destination, link_path, Destination};
 use crate::features::auth::{map_phone_auth_error, phone_failure_line_in, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::shapes::{self, ContractValue};
@@ -40,16 +40,23 @@ impl Entry {
     }
 }
 
+fn keep_invite(auth: &mut Auth, store: &mut Store, code: String) -> String {
+    let _ = store.set(INVITE_SECRET, &code);
+    auth.entry.sync(&auth.sessions).waiting_at = None;
+    "/".into()
+}
+
 pub fn open_link(auth: &mut Auth, store: &mut Store, link: &str) -> Option<String> {
     let dest = link_destination(link)?;
     Some(match &dest {
-        Destination::Invite { code } => {
-            let _ = store.set(INVITE_SECRET, code);
-            auth.entry.sync(&auth.sessions).waiting_at = None;
-            "/".into()
-        }
+        Destination::Invite { code } => keep_invite(auth, store, code.clone()),
         _ => link_path(&dest, link),
     })
+}
+
+pub fn enter_invite(auth: &mut Auth, store: &mut Store, text: &str) -> Option<String> {
+    let code = invite_code_of(text)?;
+    Some(keep_invite(auth, store, code))
 }
 
 pub fn recheck(auth: &mut Auth) {

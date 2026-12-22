@@ -1,4 +1,8 @@
+use url::Url;
+
 use crate::shared::utils::constants::{BOT_HOME_PATH, INVITE_CODE_LENGTH, LEGAL_PATH, LINK_SCHEME};
+
+const WEB_INVITE_HOST: &str = "push.devcyjoon.tech";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Destination {
@@ -76,6 +80,26 @@ fn invite(path: &str) -> Option<Option<Destination>> {
     })
 }
 
+fn web_destination(link: &str) -> Option<Destination> {
+    let url = Url::parse(link).ok()?;
+    let scheme = url.scheme();
+    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+        return None;
+    }
+    if !scheme.eq_ignore_ascii_case("https")
+        || url.host_str().is_none_or(|host| !host.eq_ignore_ascii_case(WEB_INVITE_HOST))
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Some(Destination::None);
+    }
+    Some(match invite(url.path()) {
+        Some(Some(dest)) => dest,
+        _ => Destination::Home,
+    })
+}
+
 fn chat(path: &str) -> Option<Option<Destination>> {
     let rest = path.strip_prefix("/bots/")?;
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
@@ -86,11 +110,31 @@ fn chat(path: &str) -> Option<Option<Destination>> {
 }
 
 pub fn link_destination(link: &str) -> Option<Destination> {
+    let link = link.trim();
+    if let Some(dest) = web_destination(link) {
+        return Some(dest);
+    }
     let path = path_of_link(link);
     notification(&path)
         .or_else(|| invite(&path))
         .or_else(|| chat(&path))
         .unwrap_or(Some(if path == BOT_HOME_PATH { Destination::Home } else { Destination::None }))
+}
+
+pub fn invite_code_of(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.len() == INVITE_CODE_LENGTH && text.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Some(text.to_ascii_uppercase());
+    }
+    let web = text.get(..8).is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"));
+    let old = text.get(..LINK_SCHEME.len()).is_some_and(|scheme| scheme.eq_ignore_ascii_case(LINK_SCHEME));
+    if !web && !old {
+        return None;
+    }
+    match link_destination(text) {
+        Some(Destination::Invite { code }) => Some(code),
+        _ => None,
+    }
 }
 
 pub fn path_of(dest: &Destination) -> String {
@@ -161,6 +205,71 @@ mod tests {
         assert_eq!(path_of(&link_destination("/invite/abcd1234").unwrap()), "/invite/ABCD1234");
         for link in ["abcd1234", "invite12", "pushbot://invite/short", "https://x.dev/invite/ABCD1234"] {
             assert_eq!(link_destination(link).unwrap(), Destination::None, "{link}");
+        }
+    }
+
+    #[test]
+    fn a_web_invite_is_only_the_https_host_and_its_invite_path() {
+        let invite = |code: &str| Destination::Invite { code: code.into() };
+        for link in [
+            "https://push.devcyjoon.tech/invite/ABCD1234",
+            "HTTPS://PUSH.DEVCYJOON.TECH/invite/abcd1234",
+            "https://push.devcyjoon.tech/invite/ABCD1234/",
+            "https://push.devcyjoon.tech/invite/ABCD1234?from=kakao#top",
+            "https://push.devcyjoon.tech:443/invite/ABCD1234",
+        ] {
+            assert_eq!(link_destination(link).unwrap(), invite("ABCD1234"), "{link}");
+        }
+        for link in [
+            "http://push.devcyjoon.tech/invite/ABCD1234",
+            "https://push.devcyjoon.tech:444/invite/ABCD1234",
+            "https://user@push.devcyjoon.tech/invite/ABCD1234",
+            "https://push.devcyjoon.tech.evil.example/invite/ABCD1234",
+            "https://x.dev/invite/ABCD1234",
+        ] {
+            assert_eq!(link_destination(link).unwrap(), Destination::None, "{link}");
+        }
+        for link in [
+            "https://push.devcyjoon.tech/",
+            "https://push.devcyjoon.tech/bots/b1",
+            "https://push.devcyjoon.tech/my/usage",
+            "https://push.devcyjoon.tech/invite/ABCD123",
+            "https://push.devcyjoon.tech/invite/ABCD12345",
+            "https://push.devcyjoon.tech/invite/ABCD-123",
+            "https://push.devcyjoon.tech/invite/ABCD1234/extra",
+        ] {
+            assert_eq!(link_destination(link).unwrap(), Destination::Home, "{link}");
+        }
+    }
+
+    #[test]
+    fn the_waiting_field_takes_the_web_link_the_old_link_or_the_code_only() {
+        for text in [
+            "ABCD1234",
+            " abcd1234 ",
+            "\nABCD1234\r\n",
+            "https://push.devcyjoon.tech/invite/ABCD1234",
+            "  https://push.devcyjoon.tech/invite/abcd1234/?a=1  ",
+            "pushbot://invite/abcd1234",
+            " pushbot://invite/ABCD1234 ",
+        ] {
+            assert_eq!(invite_code_of(text).as_deref(), Some("ABCD1234"), "{text:?}");
+        }
+        for text in [
+            "",
+            "   ",
+            "ABCD123",
+            "ABCD12345",
+            "ABCD-123",
+            "/invite/ABCD1234",
+            "https://x.dev/invite/ABCD1234",
+            "https://push.devcyjoon.tech/bots/b1",
+            "pushbot://bots/b1",
+            "http://push.devcyjoon.tech/invite/ABCD1234",
+            "https://push.devcyjoon.tech/invite/ABCD1234/extra",
+            "hello world",
+        ] {
+            assert_eq!(invite_code_of(text), None, "{text:?}");
         }
     }
 

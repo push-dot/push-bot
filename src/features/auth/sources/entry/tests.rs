@@ -796,6 +796,21 @@ fn an_invite_link_is_kept_as_its_code_upper_cased_and_opens_bot_home_and_other_l
 }
 
 #[test]
+fn a_web_invite_link_opens_home_and_keeps_the_code_like_the_old_one() {
+    let mut world = World::new(&[], router(vec![]));
+    assert_eq!(
+        open_link(&mut world.app.auth, &mut world.store, "https://push.devcyjoon.tech/invite/abcd1234").as_deref(),
+        Some("/")
+    );
+    assert_eq!(world.store.get("invite"), Some("ABCD1234"));
+    assert_eq!(
+        open_link(&mut world.app.auth, &mut world.store, "https://push.devcyjoon.tech/bots/b1").as_deref(),
+        Some("/")
+    );
+    assert_eq!(world.store.get("invite"), Some("ABCD1234"));
+}
+
+#[test]
 fn a_keychain_still_locked_at_boot_leaves_access_pending_and_keeps_the_sign_in() {
     let mut world = World::new(
         &[("exact.unavailable.session", String::new())],

@@ -506,13 +506,36 @@ component SignedOutScreen
 component WaitingScreen
   props
     inviteFailed: bool
+    busy: bool
     sessionChanged: action
+  state inviteText = ""
+  state inviteError = false
+  mutation entered as shape Done then afterEntered
   mutation left as shape Done then afterLeave
   mutation rechecked as shape Done then afterLeave
+  derive inviteEmpty = inviteText.trim() == ""
   action leave
     send left = signOut()
   action recheck
     send rechecked = recheck()
+  action editInvite(v: string)
+    inviteText = v
+    inviteError = false
+  action submitInvite
+    if not inviteEmpty and not busy and not pending(entered)
+      inviteError = false
+      send entered = enterInvite(inviteText)
+  action afterEntered
+    match entered
+      case some(r)
+        if r.ok
+          inviteText = ""
+          inviteError = false
+          sessionChanged()
+        else
+          inviteError = true
+      case none
+        inviteError = true
   action afterLeave
     sessionChanged()
   view
@@ -523,11 +546,18 @@ component WaitingScreen
           text keepWords(t("auth.waiting.body")) class=b2 color="push.t2" margin-top=8
           if inviteFailed
             text t("auth.waiting.inviteFailed") class=c1 color="push.red" role="alert" margin-top=16 testId="invite-failed"
-      column padding="14px 16px 6px" gap=8
-        button press=recheck appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" testId="waiting-recheck"
-          text t("auth.waiting.retry") class=button color="push.onFill"
-        button press=leave appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.fill" testId="waiting-leave"
-          text t("auth.waiting.otherAccount") class=button color="push.t1"
+          text t("auth.waiting.inviteLabel") class=b2 color="push.t2" margin-top=16 testId="waiting-invite-label"
+          input value=inviteText input=editInvite submit=submitInvite placeholder=t("auth.waiting.inviteLabel") aria-label=t("auth.waiting.inviteLabel") autocapitalize="none" autocorrect="off" testId="waiting-invite-input" min-height=52 padding="14px 16px" border-radius=16 border="none" background-color="push.bg2" class=b1 color="push.t1" outline="none" margin-top=8
+          if inviteError
+            text t("auth.waiting.inviteInvalid") class=c1 color="push.red" role="alert" margin-top=8 testId="waiting-invite-error"
+          column margin-top=24 gap=8
+            button press=recheck appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.fill" testId="waiting-recheck"
+              text t("auth.waiting.retry") class=button color="push.t1"
+            button press=leave appearance="none" display="flex" align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.fill" testId="waiting-leave"
+              text t("auth.waiting.otherAccount") class=button color="push.t1"
+      row role="toolbar" toolbarPlacement="keyboard" padding="14px 16px 6px" testId="waiting-keyboard-toolbar"
+        button press=submitInvite disabled=(inviteEmpty or busy or pending(entered)) appearance="none" display="flex" flex=1 align-items="center" justify-content="center" min-height=56 border-radius=28 background-color="push.ac" opacity=(inviteEmpty or busy or pending(entered) ? 0.45 : 1) testId="waiting-enter"
+          text t("auth.waiting.enter") class=button color="push.onFill"
 
 component AccessErrorScreen
   props

@@ -40,6 +40,9 @@
       ],
       "urlSchemes": [
         "pushbot"
+      ],
+      "associatedDomains": [
+        "applinks:push.devcyjoon.tech"
       ]
     },
     "linux": {}

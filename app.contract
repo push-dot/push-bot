@@ -655,7 +655,7 @@ component PushBot
         else if failed(access) and access.kind != "admitted"
           AccessErrorScreen(retry=sessionChanged)
         else if access.kind == "waiting"
-          WaitingScreen(inviteFailed=access.inviteFailed, sessionChanged=sessionChanged)
+          WaitingScreen(inviteFailed=access.inviteFailed, busy=pending(access), sessionChanged=sessionChanged)
         else
           SignedOutScreen(step=access.step, sessionEndReason=access.sessionEndReason, sessionChanged=sessionChanged, gate=false, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale)
         row role="tablist" testId="tabs" display=(access.kind == "admitted" and nav.tab == top(nav).name and not searching ? "flex" : "none")

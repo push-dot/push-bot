@@ -467,3 +467,11 @@ fn the_account_row_does_not_claim_a_login_method_the_api_does_not_send() {
     assert!(!home.contains("전화번호로 로그인"));
     assert!(!home.contains("my-account-login"));
 }
+
+#[test]
+fn the_invite_sheet_shows_and_shares_the_server_address_and_builds_none() {
+    let sheet = include_str!("../components/invite_sheet.contract");
+    assert!(sheet.contains("text linkUrl"));
+    assert!(sheet.contains("text=t(\"invite.shareText\", url=url)"));
+    assert!(!sheet.contains("https://"));
+}

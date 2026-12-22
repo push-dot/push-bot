@@ -341,6 +341,17 @@ test "invite: the header 초대 opens a sheet with the reusable link"
   tap "invite-sheet-copy"
   expect text "invite-sheet-copy-label" == "복사했어요"
 
+test "invite: the sheet shows the server's long web address in full"
+  locale "ko-KR"
+  answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "https://push.devcyjoon.tech/invite/ABCD2345", "used": false}]}
+  tap "tab-my"
+  clock data
+  tap "my-invite-button"
+  clock settle
+  clock data
+  expect text "invite-sheet-url" == "https://push.devcyjoon.tech/invite/ABCD2345"
+  expect tree has "invite-sheet-share"
+
 test "invite: the sheet stays inside the screen at the largest text size"
   prefer root-font-size "53"
   answer source meInvites with {"loaded": true, "admitted": true, "left": 2, "leftText": "남은 초대 2개", "links": [{"code": "ABCD2345", "url": "pushbot://invite/ABCD2345", "used": false}]}

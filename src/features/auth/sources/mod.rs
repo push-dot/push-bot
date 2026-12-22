@@ -24,7 +24,7 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 15] = [
+pub const SOURCES: [&str; 16] = [
     "access",
     "sendCode",
     "verifyCode",
@@ -35,6 +35,7 @@ pub const SOURCES: [&str; 15] = [
     "recheck",
     "signOut",
     "openLink",
+    "enterInvite",
     "pushRegister",
     "startupPush",
     "legalGate",
@@ -126,6 +127,10 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 .map(|path| Start::Now(shapes::Opened { path }.to_value()))
                 .ok_or_else(|| failed("URIError: URI malformed")),
         ),
+        "enterInvite" => {
+            let entered = enter_invite(&mut app.auth, store, &text(args, 0)).is_some();
+            Some(Ok(Start::Now(shapes::Done { ok: entered }.to_value())))
+        }
         _ => None,
     }
 }

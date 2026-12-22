@@ -35,6 +35,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "recheck",
     "signOut",
     "openLink",
+    "enterInvite",
     "pushRegister",
     "startupPush",
     "legalGate",
