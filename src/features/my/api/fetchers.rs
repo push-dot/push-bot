@@ -77,6 +77,14 @@ pub fn get_notion_integration() -> Fetch {
     Fetch::new(Method::Get, "integrations/notion")
 }
 
+pub fn delete_google() -> Fetch {
+    Fetch::new(Method::Delete, "integrations/google")
+}
+
+pub fn sync_google() -> Fetch {
+    Fetch::new(Method::Post, "integrations/google/sync").lenient()
+}
+
 pub fn get_notion_connect() -> Next {
     api(Method::Get, "integrations/notion/connect", None)
 }
@@ -109,6 +117,10 @@ pub fn post_google_complete(integration_code: &str, code_verifier: &str) -> Next
         "integrations/google/complete",
         Some(json!({ "integrationCode": integration_code, "codeVerifier": code_verifier })),
     )
+}
+
+pub fn post_google_sync() -> Next {
+    api(Method::Post, "integrations/google/sync", None)
 }
 
 pub fn patch_settings(body: Json) -> Fetch {

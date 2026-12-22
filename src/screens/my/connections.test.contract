@@ -71,6 +71,96 @@ test "Google with Gmail disabled shows the calendar-only line and stays connecte
   expect text "connection-google-status" == "연결됨"
   expect tree missing "connection-google-connect"
 
+test "Google with only Calendar granted shows calendar-only and both actions"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-status" == "캘린더만 연결됨"
+  expect tree has "connection-google-reconnect"
+  expect tree has "connection-google-disconnect"
+
+test "Google with only Gmail granted shows gmail-only and both actions"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-status" == "Gmail만 연결됨"
+  expect tree has "connection-google-reconnect"
+  expect tree has "connection-google-disconnect"
+
+test "a failed first sync shows the import failure and retry"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": true, "syncReauth": false}
+  answer source meGoogleSync with {"ok": true, "reauth": false}
+  at "/my/connections"
+  clock data
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-20T09:00:00+09:00"}}
+  tap "connection-google-reconnect"
+  clock data
+  expect text "connection-google-import-failed" == "일정을 가져오지 못했어요"
+  expect tree has "connection-google-sync-retry"
+  tap "connection-google-sync-retry"
+  clock data
+  expect tree missing "connection-google-import-failed"
+  expect tree has "connection-google-synced"
+
+test "Google disconnect cancel sends nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  tap "connection-google-disconnect"
+  clock settle
+  expect tree has "google-disconnect-body"
+  tap "google-disconnect-cancel"
+  clock data
+  expect sent meGoogleDisconnect times == 0
+
+test "Google disconnect clears the connection"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source meGoogleDisconnect with {"ok": true, "error": ""}
+  at "/my/connections"
+  clock data
+  tap "connection-google-disconnect"
+  clock settle
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  tap "google-disconnect-confirm"
+  clock data
+  expect text "toast" == "Google 연결을 끊었어요"
+  expect tree has "connection-google-connect"
+
+test "a failed Google disconnect shows the failure toast"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source meGoogleDisconnect with {"ok": false, "error": "Google 연결을 해제하지 못했어요."}
+  at "/my/connections"
+  clock data
+  tap "connection-google-disconnect"
+  clock settle
+  tap "google-disconnect-confirm"
+  clock data
+  expect text "toast" == "Google 연결을 해제하지 못했어요."
+  expect tree has "connection-google-disconnect"
+
+test "the Google disconnect dialog is English on an English device"
+  locale "en-US"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  tap "connection-google-disconnect"
+  clock settle
+  expect text "google-disconnect-body" == "Mail, events, and files imported to Push will also be deleted. The originals in Google stay as they are"
+
 test "a failed status read shows the retry"
   at "/my/connections"
   clock data
@@ -80,7 +170,7 @@ test "a failed status read shows the retry"
 test "a successful Google reconnect clears the reauth line"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
-  answer source meGoogleReconnect with {"ok": true, "error": ""}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
   at "/my/connections"
   clock data
   expect tree has "connection-google-reconnect"
@@ -95,7 +185,7 @@ test "a failed Google reconnect keeps the reauth line and shows the retry toast"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
-  answer source meGoogleReconnect with {"ok": false, "error": "연결하지 못했어요. 다시 시도해 주세요."}
+  answer source meGoogleReconnect with {"ok": false, "error": "연결하지 못했어요. 다시 시도해 주세요.", "syncFailed": false, "syncReauth": false}
   at "/my/connections"
   clock data
   tap "connection-google-reconnect"

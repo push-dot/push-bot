@@ -11,10 +11,10 @@ pub use notion::NotionConnect;
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_me, delete_memories, delete_memory, delete_notion, get_bot_access, get_consents, get_contact,
+    careers, delete_conversation_memories, delete_google, delete_me, delete_memories, delete_memory, delete_notion, get_bot_access, get_consents, get_contact,
     get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_phone, get_profile, get_settings, google_integration, has_avatar,
     on, patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
-    profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills_counted, tenure, usage_csv_next, usage_csv_written,
+    profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills_counted, sync_google, tenure, usage_csv_next, usage_csv_written,
     usage_summary, usage_summary_next, usage_summary_response, user_id,
 };
 use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
@@ -49,7 +49,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 34] = [
+pub const SOURCES: [&str; 36] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -76,6 +76,8 @@ pub const SOURCES: [&str; 34] = [
     "meDesk",
     "meGoogleIntegration",
     "meGoogleReconnect",
+    "meGoogleSync",
+    "meGoogleDisconnect",
     "notionIntegration",
     "notionConnect",
     "notionDisconnect",
@@ -1258,6 +1260,10 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             Ok(google_integration_value(app, got.remove(0), now, zone))
         })),
         "meGoogleReconnect" => flow(GoogleReconnect::new()),
+        "meGoogleSync" => flow(Steps::new(vec![sync_google()], |_, _, _, mut got| Ok(google::sync_value(got.remove(0))))),
+        "meGoogleDisconnect" => flow(Steps::new(vec![delete_google()], |app, _, _, mut got| {
+            Ok(google::disconnect_value(&app.language, got.remove(0)))
+        })),
         "notionIntegration" => flow(Steps::new(vec![get_notion_integration()], |_, _, _, mut got| {
             Ok(notion::integration_value(got.remove(0)))
         })),

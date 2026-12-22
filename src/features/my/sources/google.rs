@@ -4,24 +4,55 @@ use exact_runner::{Store, Value};
 use serde_json::Value as Json;
 
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
+use crate::app::steps::Fetched;
 use crate::app::App;
 use crate::features::auth::{callback_code, pkce_challenge};
-use crate::features::my::api::{post_google_complete, post_google_connect, GOOGLE_REDIRECT_URI};
+use crate::features::my::api::{post_google_complete, post_google_connect, post_google_sync, GOOGLE_REDIRECT_URI};
 use crate::shapes::{self, ContractValue};
 use crate::shared::infra::language::app_text;
+use crate::shared::utils::catalog::catalog_text;
 
 pub const RECONNECT_FAILED: &str = "my.google.reconnectFailed";
+pub const DISCONNECT_FAILED: &str = "my.google.disconnectFailed";
 
-fn reply_value(app: &App, ok: bool) -> Value {
-    shapes::ReplyShapes {
+fn reply_value(app: &App, ok: bool, sync_failed: bool, sync_reauth: bool) -> Value {
+    shapes::GoogleLinkReply {
         ok,
         error: if ok { String::new() } else { app_text(app, RECONNECT_FAILED, &[]) },
+        sync_failed,
+        sync_reauth,
     }
     .to_value()
 }
 
-fn done(app: &App, ok: bool) -> Next {
-    Next::Done(Reply::Answer(Ok(reply_value(app, ok))))
+fn done(app: &App, ok: bool, sync_failed: bool, sync_reauth: bool) -> Next {
+    Next::Done(Reply::Answer(Ok(reply_value(app, ok, sync_failed, sync_reauth))))
+}
+
+pub fn sync_value(got: Fetched) -> Value {
+    match got {
+        Ok(_) => shapes::GoogleSyncReply { ok: true, reauth: false }.to_value(),
+        Err(failure) => shapes::GoogleSyncReply {
+            ok: false,
+            reauth: failure.code == "NEEDS_REAUTH",
+        }
+        .to_value(),
+    }
+}
+
+pub fn disconnect_value(language: &str, got: Fetched) -> Value {
+    match got {
+        Ok(_) => shapes::ReplyShapes {
+            ok: true,
+            error: String::new(),
+        }
+        .to_value(),
+        Err(_) => shapes::ReplyShapes {
+            ok: false,
+            error: catalog_text(language, DISCONNECT_FAILED, &[]),
+        }
+        .to_value(),
+    }
 }
 
 fn query_param(callback: &str, name: &str) -> Option<String> {
@@ -39,6 +70,7 @@ enum Step {
     Connecting(String),
     Authorizing { verifier: String, state: String },
     Completing,
+    Syncing,
     Done,
 }
 
@@ -59,7 +91,7 @@ impl Flow for GoogleReconnect {
             Step::Start => {
                 let mut bytes = [0u8; 32];
                 if random_bytes(store, &mut bytes).is_err() {
-                    return done(_app, false);
+                    return done(_app, false, false, false);
                 }
                 let verifier = base64url(&bytes);
                 self.step = Step::Connecting(verifier.clone());
@@ -68,7 +100,7 @@ impl Flow for GoogleReconnect {
             Step::Connecting(verifier) => match data_of(got) {
                 Ok(Some(body)) => {
                     let (Some(url), Some(state)) = (body.get("authorizationUrl").and_then(Json::as_str), body.get("state").and_then(Json::as_str)) else {
-                        return done(_app, false);
+                        return done(_app, false, false, false);
                     };
                     self.step = Step::Authorizing {
                         verifier,
@@ -76,29 +108,40 @@ impl Flow for GoogleReconnect {
                     };
                     Next::Need(Need::Native(open_auth_session(url, GOOGLE_REDIRECT_URI, state, false)))
                 }
-                _ => done(_app, false),
+                _ => done(_app, false, false, false),
             },
             Step::Authorizing { verifier, state } => match got {
                 Got::Native(outcome) => match auth_reply(&outcome) {
                     Ok(callback) => {
                         let (Some(code), Some(returned)) = (callback_code(&callback), query_param(&callback, "state")) else {
-                            return done(_app, false);
+                            return done(_app, false, false, false);
                         };
                         if returned != state {
-                            return done(_app, false);
+                            return done(_app, false, false, false);
                         }
                         self.step = Step::Completing;
                         post_google_complete(&code, &verifier)
                     }
-                    Err(_) => done(_app, false),
+                    Err(_) => done(_app, false, false, false),
                 },
-                _ => done(_app, false),
+                _ => done(_app, false, false, false),
             },
             Step::Completing => match data_of(got) {
-                Ok(Some(_)) => done(_app, true),
-                _ => done(_app, false),
+                Ok(Some(_)) => {
+                    self.step = Step::Syncing;
+                    post_google_sync()
+                }
+                _ => done(_app, false, false, false),
             },
-            Step::Done => done(_app, false),
+            Step::Syncing => {
+                let (sync_failed, sync_reauth) = match got {
+                    Got::Api(Ok(response)) if (200..300).contains(&response.status) => (false, false),
+                    Got::Api(Err(failure)) => (true, failure.code == "NEEDS_REAUTH"),
+                    _ => (true, false),
+                };
+                done(_app, true, sync_failed, sync_reauth)
+            }
+            Step::Done => done(_app, false, false, false),
         }
     }
 }
@@ -123,6 +166,10 @@ mod tests {
     }
 
     fn world(auth: Outcome, complete: Outcome) -> World {
+        world_with_sync(auth, complete, reply(202, json!({})))
+    }
+
+    fn world_with_sync(auth: Outcome, complete: Outcome, sync: Outcome) -> World {
         World::new(&[], move |r: &Request| {
             let path = r.url.replace(BASE, "");
             Some(if path == "/integrations/google/connect" {
@@ -131,18 +178,20 @@ mod tests {
                 auth.clone()
             } else if path == "/integrations/google/complete" {
                 complete.clone()
+            } else if path == "/integrations/google/sync" {
+                sync.clone()
             } else {
                 reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } }))
             })
         })
     }
 
-    fn answer(reply: Reply) -> (bool, String) {
+    fn answer(reply: Reply) -> (bool, String, bool, bool) {
         let Reply::Answer(Ok(value)) = reply else {
             panic!("expected an answer, got {reply:?}")
         };
-        let parsed = crate::shapes::ReplyShapes::from_value(&value).expect("reply");
-        (parsed.ok, parsed.error)
+        let parsed = crate::shapes::GoogleLinkReply::from_value(&value).expect("reply");
+        (parsed.ok, parsed.error, parsed.sync_failed, parsed.sync_reauth)
     }
 
     fn connected() -> Outcome {
@@ -163,10 +212,15 @@ mod tests {
     #[test]
     fn a_reconnect_sends_pkce_opens_the_google_callback_and_completes_the_code() {
         let mut world = world(callback(200, "push://integrations/google/callback?code=c1&state=s1"), connected());
-        assert_eq!(answer(world.run(GoogleReconnect::new())), (true, String::new()));
+        assert_eq!(answer(world.run(GoogleReconnect::new())), (true, String::new(), false, false));
         assert_eq!(
             world.paths(),
-            ["POST /integrations/google/connect", "POST exact-auth:", "POST /integrations/google/complete"]
+            [
+                "POST /integrations/google/connect",
+                "POST exact-auth:",
+                "POST /integrations/google/complete",
+                "POST /integrations/google/sync"
+            ]
         );
         let connect = &world.calls[0].body;
         assert_eq!(connect["codeChallengeMethod"], "S256");
@@ -193,7 +247,7 @@ mod tests {
         );
         assert_eq!(
             answer(world.run(GoogleReconnect::new())),
-            (false, "연결하지 못했어요. 다시 시도해 주세요.".into())
+            (false, "연결하지 못했어요. 다시 시도해 주세요.".into(), false, false)
         );
         assert!(world.paths().iter().any(|path| path == "POST /integrations/google/complete"));
     }
@@ -203,14 +257,61 @@ mod tests {
         let mut cancelled = world(callback(499, "cancelled"), connected());
         assert_eq!(
             answer(cancelled.run(GoogleReconnect::new())),
-            (false, "연결하지 못했어요. 다시 시도해 주세요.".into())
+            (false, "연결하지 못했어요. 다시 시도해 주세요.".into(), false, false)
         );
         assert!(!cancelled.paths().iter().any(|path| path.ends_with("/complete")));
         let mut mismatched = world(callback(200, "push://integrations/google/callback?code=c1&state=other"), connected());
         assert_eq!(
             answer(mismatched.run(GoogleReconnect::new())),
-            (false, "연결하지 못했어요. 다시 시도해 주세요.".into())
+            (false, "연결하지 못했어요. 다시 시도해 주세요.".into(), false, false)
         );
         assert!(!mismatched.paths().iter().any(|path| path.ends_with("/complete")));
+    }
+
+    #[test]
+    fn a_sync_failure_still_connects_and_reports_the_import_failure() {
+        let mut world = world_with_sync(
+            callback(200, "push://integrations/google/callback?code=c1&state=s1"),
+            connected(),
+            reply(500, json!({ "error": { "code": "INTERNAL", "message": "no" } })),
+        );
+        assert_eq!(answer(world.run(GoogleReconnect::new())), (true, String::new(), true, false));
+        assert_eq!(
+            world.paths(),
+            [
+                "POST /integrations/google/connect",
+                "POST exact-auth:",
+                "POST /integrations/google/complete",
+                "POST /integrations/google/sync"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_sync_that_needs_reauth_is_reported_for_the_reconnect_state() {
+        let mut world = world_with_sync(
+            callback(200, "push://integrations/google/callback?code=c1&state=s1"),
+            connected(),
+            reply(409, json!({ "error": { "code": "NEEDS_REAUTH", "message": "again" } })),
+        );
+        assert_eq!(answer(world.run(GoogleReconnect::new())), (true, String::new(), true, true));
+    }
+
+    #[test]
+    fn sync_and_disconnect_replies_mark_reauth_and_failure() {
+        let synced = shapes::GoogleSyncReply::from_value(&sync_value(Ok(None))).unwrap();
+        assert!(synced.ok);
+        assert!(!synced.reauth);
+        let failure = crate::shared::api::errors::failure_from(409, Some(&json!({ "error": { "code": "NEEDS_REAUTH" } })), "");
+        let reauth = shapes::GoogleSyncReply::from_value(&sync_value(Err(failure))).unwrap();
+        assert!(!reauth.ok);
+        assert!(reauth.reauth);
+
+        let disconnected = shapes::ReplyShapes::from_value(&disconnect_value("ko", Ok(None))).unwrap();
+        assert!(disconnected.ok);
+        let failure = crate::shared::api::errors::failure_from(500, Some(&json!({ "error": { "code": "INTERNAL" } })), "");
+        let failed = shapes::ReplyShapes::from_value(&disconnect_value("ko", Err(failure))).unwrap();
+        assert!(!failed.ok);
+        assert_eq!(failed.error, "Google 연결을 해제하지 못했어요.");
     }
 }

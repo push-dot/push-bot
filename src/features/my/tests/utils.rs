@@ -121,6 +121,8 @@ fn google_status_maps_to_a_display_state_and_unknown_is_safe() {
     assert_eq!(google_link_state("NEEDS_REAUTH"), GoogleLinkState::Reauth);
     assert_eq!(google_link_state("SOMETHING_NEW"), GoogleLinkState::Unknown);
     assert_eq!(GoogleLinkState::Connected.text(), "연결됨");
+    assert_eq!(GoogleLinkState::CalendarOnly.text(), "캘린더만 연결됨");
+    assert_eq!(GoogleLinkState::GmailOnly.text(), "Gmail만 연결됨");
     assert_eq!(GoogleLinkState::Disconnected.text(), "연결 안 됨");
     assert_eq!(GoogleLinkState::Reauth.text(), "다시 연결 필요");
     assert_eq!(GoogleLinkState::Unknown.text(), "확인할 수 없어요");
@@ -146,7 +148,11 @@ fn google_connection_state_prefers_reauth_then_unknown() {
     );
     assert_eq!(
         google_connection_state(&wire("DISCONNECTED", "CONNECTED", false, true)),
-        GoogleLinkState::Disconnected
+        GoogleLinkState::CalendarOnly
+    );
+    assert_eq!(
+        google_connection_state(&wire("CONNECTED", "DISCONNECTED", false, true)),
+        GoogleLinkState::GmailOnly
     );
     assert_eq!(
         google_connection_state(&wire("CONNECTED", "NEEDS_REAUTH", false, true)),
@@ -177,7 +183,7 @@ fn a_disabled_gmail_status_leaves_the_calendar_state_to_decide() {
     assert_eq!(google_connection_state(&wire("DISABLED", "NEEDS_REAUTH", false, true)), GoogleLinkState::Reauth);
     assert_eq!(
         google_connection_state(&wire("CONNECTED", "DISCONNECTED", false, true)),
-        GoogleLinkState::Disconnected
+        GoogleLinkState::GmailOnly
     );
 }
 
