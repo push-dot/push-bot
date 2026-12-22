@@ -5,7 +5,7 @@ use crate::features::auth::constants::{AUTH_CALLBACK, PUSH_APP};
 use crate::features::auth::Provider;
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::http::{data, Method, Options};
-use crate::shared::utils::constants::{AI_TRANSFER_VERSION, LEGAL_VERSION};
+use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 
 pub fn get_consents() -> Next {
     api(Method::Get, "me/consents", None)
@@ -25,12 +25,16 @@ pub fn entry_answers(got: Got) -> Vec<Result<Option<Value>, ApiFailure>> {
     }
 }
 
-pub fn put_terms(marketing: bool) -> Next {
+pub fn put_terms(marketing: bool, version: &str) -> Next {
     api(
         Method::Put,
         "me/consents/terms",
-        Some(json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": marketing, "termsVersion": LEGAL_VERSION })),
+        Some(json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": marketing, "termsVersion": version })),
     )
+}
+
+pub fn get_legal() -> Next {
+    api(Method::Get, "legal", None)
 }
 
 pub fn put_consents(ai_transfer: bool, reference_data: bool) -> Next {

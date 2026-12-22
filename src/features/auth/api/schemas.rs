@@ -11,14 +11,14 @@ fn stamped(terms: &Value, name: &str) -> bool {
     }
 }
 
-pub fn needs_terms(consent: &Value, version: &str) -> bool {
+pub fn needs_terms(consent: &Value) -> bool {
     let Some(terms) = consent.get("terms").filter(|t| !t.is_null()) else {
         return true;
     };
-    !stamped(terms, "age14At")
-        || !stamped(terms, "serviceTermsAt")
-        || !stamped(terms, "privacyAt")
-        || terms.get("version").and_then(Value::as_str) != Some(version)
+    if let Some(valid) = terms.get("termsValid").and_then(Value::as_bool) {
+        return !valid;
+    }
+    !stamped(terms, "age14At") || !stamped(terms, "serviceTermsAt") || !stamped(terms, "privacyAt")
 }
 
 pub fn status_of(bot_access: &Value) -> BotAccessStatus {
@@ -41,16 +41,25 @@ mod tests {
     use crate::shared::utils::constants::LEGAL_VERSION;
 
     #[test]
-    fn terms_are_needed_when_any_required_stamp_is_missing_or_the_version_is_old() {
-        let terms = json!({ "version": "1.0", "age14At": "a", "serviceTermsAt": "b", "privacyAt": "c", "marketing": false, "marketingAt": null });
-        assert!(!needs_terms(&json!({ "terms": terms }), "1.0"));
-        assert!(needs_terms(&json!({}), "1.0"));
+    fn only_the_servers_terms_valid_answer_decides_when_it_is_present() {
+        for version in ["1.1", "1.3", "1.4"] {
+            let terms = json!({ "version": version, "termsValid": true });
+            assert!(!needs_terms(&json!({ "terms": terms })), "version {version}");
+        }
+        assert!(needs_terms(&json!({ "terms": { "version": "1.4", "termsValid": false } })));
+        assert!(needs_terms(&json!({})));
+    }
+
+    #[test]
+    fn an_older_server_without_terms_valid_counts_only_the_three_stamps() {
+        let terms = json!({ "version": "0.9", "age14At": "a", "serviceTermsAt": "b", "privacyAt": "c" });
+        assert!(!needs_terms(&json!({ "terms": terms })));
         let mut missing = terms.clone();
         missing["privacyAt"] = Value::Null;
-        assert!(needs_terms(&json!({ "terms": missing }), "1.0"));
-        let mut old = terms.clone();
-        old["version"] = json!("0.9");
-        assert!(needs_terms(&json!({ "terms": old }), LEGAL_VERSION));
+        assert!(needs_terms(&json!({ "terms": missing })));
+        assert!(needs_terms(
+            &json!({ "terms": { "version": LEGAL_VERSION, "termsValid": null, "age14At": "a" } })
+        ));
     }
 
     #[test]

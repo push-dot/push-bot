@@ -31,6 +31,7 @@ pub const RUST_SOURCES: &[&str] = &[
     "linkPhone",
     "signInWith",
     "agreeTerms",
+    "legalDocuments",
     "recheck",
     "signOut",
     "openLink",

@@ -1,9 +1,11 @@
 mod entry;
+mod legal;
 mod push_devices;
 mod social;
 mod startup;
 
 pub use entry::*;
+pub use legal::*;
 pub use push_devices::*;
 pub use social::*;
 pub use startup::*;
@@ -22,13 +24,14 @@ use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
 
-pub const SOURCES: [&str; 14] = [
+pub const SOURCES: [&str; 15] = [
     "access",
     "sendCode",
     "verifyCode",
     "linkPhone",
     "signInWith",
     "agreeTerms",
+    "legalDocuments",
     "recheck",
     "signOut",
     "openLink",
@@ -89,7 +92,12 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
             Some(provider) => flow(Box::new(OAuthSignIn::new(provider))),
             None => Some(Err(failed("unknown sign-in provider"))),
         },
-        "agreeTerms" => flow(Box::new(AgreeTerms(args.first().and_then(Value::as_bool).unwrap_or_default()))),
+        "agreeTerms" => flow(Box::new(AgreeTerms {
+            marketing: args.first().and_then(Value::as_bool).unwrap_or_default(),
+            version: text(args, 1),
+            retried: args.get(2).and_then(Value::as_bool).unwrap_or_default(),
+        })),
+        "legalDocuments" => flow(Box::new(Legal { language: text(args, 0) })),
         "signOut" => flow(Box::new(SignOut::default())),
         "pushRegister" => {
             let register = Register::new(&mut app.auth, subscription(args.first()));
@@ -132,6 +140,7 @@ fn access_shape(access: Access) -> Value {
         step: access.step.as_str().into(),
         invite_failed: access.invite_failed,
         session_end_reason: access.session_end.map(|end| end.as_str().into()),
+        terms_version: (!access.terms_version.is_empty()).then_some(access.terms_version),
     }
     .to_value()
 }
@@ -165,7 +174,7 @@ pub fn shape(reply: Reply) -> Result<Value, DataError> {
             Err(failure) => Err(failed(&failure.message)),
         },
         Reply::Phone(phone) => Ok(phone_shape(phone)),
-        Reply::Agreed { ok, message } => Ok(shapes::AgreeReply { ok, message }.to_value()),
+        Reply::Agreed { ok, message, retry } => Ok(shapes::AgreeReply { ok, message, retry }.to_value()),
         Reply::SignedOut => Ok(done()),
         Reply::Registered(token) => token
             .map(|token| shapes::PushRegistered { token }.to_value())

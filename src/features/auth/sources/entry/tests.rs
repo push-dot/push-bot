@@ -84,9 +84,64 @@ fn no_session_is_the_phone_step_and_asks_nothing() {
 fn a_session_without_current_terms_is_the_terms_step() {
     let mut old = terms();
     old["version"] = json!("0.9");
+    old["termsValid"] = json!(false);
     let mut world = World::new(&signed_in(), router(vec![("GET /me/consents", consent(old))]));
-    assert_eq!(read_access(&mut world), Ok(needs_consent()));
+    assert_eq!(
+        read_access(&mut world),
+        Ok(Access {
+            terms_version: "0.9".into(),
+            ..needs_consent()
+        })
+    );
     assert_eq!(world.paths(), ["GET /me/consents", "GET /me/bot-access"]);
+}
+
+#[test]
+fn a_server_terms_valid_true_never_asks_even_for_an_older_version() {
+    for version in ["1.1", "1.3", "1.4"] {
+        let mut current = terms();
+        current["version"] = json!(version);
+        current["termsValid"] = json!(true);
+        let mut world = World::new(
+            &signed_in(),
+            router(vec![("GET /me/consents", consent(current)), ("GET /me/bot-access", access("ADMITTED"))]),
+        );
+        assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Admitted, "version {version}");
+    }
+}
+
+#[test]
+fn an_older_server_without_terms_valid_ignores_the_stored_version() {
+    let mut old = terms();
+    old["version"] = json!("0.9");
+    let mut world = World::new(
+        &signed_in(),
+        router(vec![("GET /me/consents", consent(old)), ("GET /me/bot-access", access("ADMITTED"))]),
+    );
+    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Admitted);
+}
+
+#[test]
+fn a_failed_read_keeps_the_last_valid_answer_and_does_not_lock_the_account_out() {
+    let fail = Rc::new(Cell::new(false));
+    let failing = fail.clone();
+    let mut world = World::new(&signed_in(), move |request: &Request| {
+        let path = request.url.replace(BASE, "");
+        if path == "/me/consents" {
+            let mut current = terms();
+            current["termsValid"] = json!(true);
+            return Some(if failing.get() { error(503, "DOWN") } else { consent(current) });
+        }
+        if path == "/me/bot-access" {
+            return Some(access(if failing.get() { "ADMITTED" } else { "WAITLISTED" }));
+        }
+        Some(error(404, "NOT_FOUND"))
+    });
+    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Waiting);
+    recheck(&mut world.app.auth);
+    fail.set(true);
+    assert_eq!(read_access(&mut world).unwrap().kind, AccessKind::Admitted);
+    assert_eq!(world.paths().iter().filter(|path| *path == "GET /me/bot-access").count(), 2);
 }
 
 #[test]
@@ -234,7 +289,13 @@ fn a_used_invite_is_dropped_and_the_account_still_lines_up_for_a_seat_with_a_not
             ("POST /me/bot-access", access("WAITLISTED")),
         ]),
     );
-    assert_eq!(read_access(&mut world), Ok(access_of(BotAccessStatus::Waitlisted, true)));
+    assert_eq!(
+        read_access(&mut world),
+        Ok(Access {
+            terms_version: "1.3".into(),
+            ..access_of(BotAccessStatus::Waitlisted, true)
+        })
+    );
     assert_eq!(world.store.get("invite"), None);
 }
 
@@ -618,10 +679,15 @@ fn a_sign_in_starts_a_new_sign_in_so_the_old_accounts_admission_is_not_kept() {
 fn agreeing_sends_the_three_required_terms_with_the_marketing_choice_and_the_legal_version() {
     let mut world = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", consent(terms()))]));
     assert_eq!(
-        world.run(AgreeTerms(true)),
+        world.run(AgreeTerms {
+            marketing: true,
+            version: "1.3".into(),
+            retried: false
+        }),
         Reply::Agreed {
             ok: true,
-            message: String::new()
+            message: String::new(),
+            retry: false
         }
     );
     assert_eq!(
@@ -630,10 +696,73 @@ fn agreeing_sends_the_three_required_terms_with_the_marketing_choice_and_the_leg
     );
     let mut failing = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(500, "X"))]));
     assert_eq!(
-        failing.run(AgreeTerms(false)),
+        failing.run(AgreeTerms {
+            marketing: false,
+            version: "1.3".into(),
+            retried: false
+        }),
         Reply::Agreed {
             ok: false,
-            message: "잠시 후 다시 시도해 주세요.".into()
+            message: "잠시 후 다시 시도해 주세요.".into(),
+            retry: false
+        }
+    );
+}
+
+#[test]
+fn agreeing_sends_the_version_the_screen_showed() {
+    let mut world = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", consent(terms()))]));
+    world.run(AgreeTerms {
+        marketing: false,
+        version: "1.4".into(),
+        retried: false,
+    });
+    assert_eq!(
+        world.calls[0].body,
+        json!({ "age14": true, "serviceTerms": true, "privacy": true, "marketing": false, "termsVersion": "1.4" })
+    );
+}
+
+#[test]
+fn a_refused_terms_version_is_read_again_once_then_shows_the_normal_error() {
+    let refusal = error_with(400, "VALIDATION_ERROR", "old", json!({ "field": "termsVersion" }));
+    let mut first = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", refusal.clone())]));
+    assert_eq!(
+        first.run(AgreeTerms {
+            marketing: true,
+            version: "1.4".into(),
+            retried: false,
+        }),
+        Reply::Agreed {
+            ok: false,
+            message: String::new(),
+            retry: true,
+        }
+    );
+    let mut second = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", refusal)]));
+    assert_eq!(
+        second.run(AgreeTerms {
+            marketing: true,
+            version: "1.4".into(),
+            retried: true,
+        }),
+        Reply::Agreed {
+            ok: false,
+            message: "잠시 후 다시 시도해 주세요.".into(),
+            retry: false,
+        }
+    );
+    let mut other = World::new(&signed_in(), router(vec![("PUT /me/consents/terms", error(400, "VALIDATION_ERROR"))]));
+    assert_eq!(
+        other.run(AgreeTerms {
+            marketing: false,
+            version: "1.4".into(),
+            retried: false,
+        }),
+        Reply::Agreed {
+            ok: false,
+            message: "잠시 후 다시 시도해 주세요.".into(),
+            retry: false,
         }
     );
 }

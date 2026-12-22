@@ -108,6 +108,7 @@
           "data": {
             "terms": {
               "version": "0.9",
+              "termsValid": false,
               "age14At": "x",
               "serviceTermsAt": "x",
               "privacyAt": "x",
@@ -699,11 +700,11 @@
     "calls": [
       {
         "source": "agreeTerms",
-        "args": [true]
+        "args": [true, "1.3"]
       },
       {
         "source": "agreeTerms",
-        "args": [false]
+        "args": [false, "1.3"]
       }
     ],
     "requests": [

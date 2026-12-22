@@ -52,7 +52,7 @@ pub struct PhoneReply {
 pub enum Reply {
     Access(Result<Access, ApiFailure>),
     Phone(PhoneReply),
-    Agreed { ok: bool, message: String },
+    Agreed { ok: bool, message: String, retry: bool },
     SignedOut,
     Registered(Result<String, ApiFailure>),
     Released(Option<String>),
