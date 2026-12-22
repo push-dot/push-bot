@@ -39,6 +39,13 @@ test "a stored transcript draws bubbles, a table, links, sources and a card fall
   expect text "source-file-f1" == "이⁠력⁠서"
   expect tree missing "chat-status"
 
+test "a Bot reply with a fenced block shows the code without the fences"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "결과 보여 줘", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "```text\nNPM_INSTALL_EXIT=0 left-pad\nPIP_INSTALL_EXIT=0\n```", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "```text\nNPM_INSTALL_EXIT=0 left-pad\nPIP_INSTALL_EXIT=0\n```", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
+  at "/bots/b1"
+  clock data
+  expect tree has "md-code"
+  expect text "md-code" == "NPM_INSTALL_EXIT=0 left-pad\nPIP_INSTALL_EXIT=0"
+
 test "a document link line in a Bot reply uses the monotone link color"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "이력서 고쳐 줘", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "이력서를 고쳤어요.\n\n[이력서 초안 v1](/documents/d1) · 미리보기", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "이력서를 고쳤어요.\n\n[이력서 초안 v1](/documents/d1) · 미리보기", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"

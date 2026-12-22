@@ -1,4 +1,4 @@
-use h3, b1, b2, c1, radiusLg, radiusButtonSmIos from "../../../theme/tokens.contract"
+use h3, b1, b2, c1, mono, radiusLg, radiusButtonSmIos from "../../../theme/tokens.contract"
 use Line, Block, ChatRow, ToolRow from "./shapes.contract"
 use A2uiSurface from "../../a2ui/index.contract"
 use keepWords from "../../../shared/components/text.contract"
@@ -131,6 +131,16 @@ component BotBlockView
           // exact-accept lower-key-position
           for p, i in l.parts key=i
             text p.text href=(li == 0 ? block.route : "") color=(li == 0 ? linkColor : muted) text-decoration-line=(li == 0 ? "underline" : "none") testId=(li == 0 ? "bot-doc-link" : "bot-doc-link-tail")
+    else if block.kind == "code"
+      scroll overflow-x="auto" overflow-y="hidden" max-width="100%" margin="2px 0" testId="md-code"
+        text class=mono color=color white-space="pre"
+          // exact-accept lower-key-position
+          for l, i in block.lines key=i
+            if i > 0
+              text "\n"
+            // exact-accept lower-key-position
+            for p, j in l.parts key=j
+              text p.text
     else if block.kind == "paragraph"
       RichLines(lines=block.lines, size="b1", weight=400, color=color, linkColor=linkColor, xl=xl)
     else if block.kind == "list"

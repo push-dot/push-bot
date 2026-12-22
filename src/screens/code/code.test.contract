@@ -417,6 +417,26 @@ test "a new session streams tokens into the live reply"
   expect text "code-line-live-3" == "하⁠나 둘"
   expect tree has "composer-send"
 
+test "a Code reply with a fenced block shows the code without the fences"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "결과", "status": "running"}}
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/s1/stream/active?after=0" method GET with 200
+    event {"type": "token", "text": "```text\nNPM_INSTALL_EXIT=0 left-pad\nPIP_INSTALL_EXIT=0\n```", "seq": 1, "at": "2026-12-13T00:00:01Z"}
+    event {"type": "done", "seq": 2, "at": "2026-12-13T00:00:02Z"} after 100
+  tap "tab-code"
+  clock data
+  tap "new-code-session"
+  clock settle
+  type "composer" "결과 보여 줘"
+  tap "composer-send"
+  clock data
+  expect tree has "md-code"
+  expect text "md-code" == "NPM_INSTALL_EXIT=0 left-pad\nPIP_INSTALL_EXIT=0"
+  expect text "code-live" == "NPM_INSTALL_EXIT=0 left-pad\nPIP_INSTALL_EXIT=0"
+  clock +100
+  expect tree missing "code-live"
+  expect text "code-line-live-2" == "NPM_INSTALL_EXIT=0 left-pad\nPIP_INSTALL_EXIT=0"
+
 test "a blocked network request stays in the Code log while the status note changes"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions" method POST with 201 {"data": {"id": "s1", "title": "안녕", "status": "running"}}

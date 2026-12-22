@@ -5,7 +5,7 @@ use serde_json::{json, Value as Json};
 
 use crate::app::flow::{data_of, Got, Need, Next, Reply};
 use crate::app::App;
-use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, NEEDS_PERSON};
+use crate::features::chat::{block_shape, keep_block_words, split_bot_text, split_user_text, Block, BlockKind, NEEDS_PERSON};
 use crate::features::code::api::{
     action as read_action, action_approve_need, action_discard_need, actions as read_actions, active_stream, approve_need, discard_need, events as read_events,
     get_actions_need, get_one, get_publish_need, message_stream, messages as read_messages, outcome_failure, pending_action, post_cancel, post_create,
@@ -1573,6 +1573,71 @@ pub fn list_view_counted(language: &str, body: Result<Option<Json>, ApiFailure>)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const FENCED: &str = "```text\nNPM_INSTALL_EXIT=0 left-pad\nPIP_INSTALL_EXIT=0\nCURL_EXAMPLE_COM_EXIT=0\nBODY=Push Code blocked network access to example.com: this host is not on the allowlist.\nCURL_HTTP_EXIT=0 BODY=Push Code blocked network access to neverssl.com: this host is not on the allowlist.\nGIT_GITHUB_EXIT=0\nKEY_IS_DUMMY=yes\nALLOWLIST_ENV=/etc/ssl/certs/ca-certificates.crt\n```";
+
+    const FENCED_BODY: [&str; 8] = [
+        "NPM_INSTALL_EXIT=0 left-pad",
+        "PIP_INSTALL_EXIT=0",
+        "CURL_EXAMPLE_COM_EXIT=0",
+        "BODY=Push Code blocked network access to example.com: this host is not on the allowlist.",
+        "CURL_HTTP_EXIT=0 BODY=Push Code blocked network access to neverssl.com: this host is not on the allowlist.",
+        "GIT_GITHUB_EXIT=0",
+        "KEY_IS_DUMMY=yes",
+        "ALLOWLIST_ENV=/etc/ssl/certs/ca-certificates.crt",
+    ];
+
+    fn line_texts(blocks: &[Block]) -> Vec<String> {
+        blocks
+            .iter()
+            .flat_map(|b| b.lines.iter())
+            .map(|l| l.parts.iter().map(|p| p.text.as_str()).collect())
+            .collect()
+    }
+
+    #[test]
+    fn a_fenced_code_reply_is_one_code_block_on_the_finished_line_path() {
+        let message = MessageWire {
+            id: "m1".into(),
+            role: "assistant".into(),
+            body: FENCED.into(),
+            attachments: Vec::new(),
+        };
+        let mut view = View::fresh("s1");
+        apply_saved("ko", &mut view, vec![message], Vec::new());
+        assert_eq!(view.lines[0].blocks.len(), 1);
+        assert_eq!(view.lines[0].blocks[0].kind, BlockKind::Code);
+        assert_eq!(line_texts(&view.lines[0].blocks), FENCED_BODY);
+        assert!(view.lines[0].paragraphs.is_empty());
+    }
+
+    #[test]
+    fn a_fenced_code_reply_is_one_code_block_on_the_live_path() {
+        let mut view = View::fresh("s1");
+        for (seq, text) in ["```text\n", "NPM_INSTALL_EXIT=0 left-pad\n", "```"].into_iter().enumerate() {
+            apply_frame(
+                "ko",
+                &mut view,
+                Frame::Token {
+                    seq: seq as f64 + 1.0,
+                    text: text.into(),
+                },
+            );
+        }
+        let live = md_blocks(&view.live);
+        assert_eq!(live.len(), 1);
+        assert_eq!(live[0].kind, BlockKind::Code);
+        assert_eq!(line_texts(&live), ["NPM_INSTALL_EXIT=0 left-pad"]);
+    }
+
+    #[test]
+    fn a_fenced_code_reply_with_a_blank_line_stays_one_code_block_in_paragraphs() {
+        let parts = md_paragraphs("앞\n\n```text\nfirst\n\nsecond\n```");
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[1].len(), 1);
+        assert_eq!(parts[1][0].kind, BlockKind::Code);
+        assert_eq!(line_texts(&parts[1]), ["first", "", "second"]);
+    }
 
     #[test]
     fn a_plan_title_is_the_first_hash_heading() {

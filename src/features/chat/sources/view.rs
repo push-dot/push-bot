@@ -32,6 +32,7 @@ fn block_kind(kind: BlockKind) -> &'static str {
         BlockKind::Ordered => "ordered",
         BlockKind::List => "list",
         BlockKind::Table => "table",
+        BlockKind::Code => "code",
     }
 }
 

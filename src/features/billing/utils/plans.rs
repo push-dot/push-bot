@@ -355,12 +355,7 @@ mod tests {
     #[test]
     fn the_subscription_and_credit_terms_follow_the_app_language() {
         let en = plan_view_in("en", &billing(None, None, None), &priced());
-        let en_lines: Vec<&str> = en
-            .subscription_terms
-            .iter()
-            .chain(&en.credits.terms)
-            .map(String::as_str)
-            .collect();
+        let en_lines: Vec<&str> = en.subscription_terms.iter().chain(&en.credits.terms).map(String::as_str).collect();
         assert_eq!(en_lines.len(), 10);
         assert!(en_lines.iter().all(|line| !has_hangul(line)), "{en_lines:?}");
 
