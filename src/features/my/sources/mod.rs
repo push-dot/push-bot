@@ -1,3 +1,4 @@
+use exact_data::crypto::random_uuid;
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
@@ -11,11 +12,11 @@ pub use notion::{NotionConnect, CALLBACK as NOTION_CALLBACK};
 pub use overlay::overlay;
 
 use super::api::{
-    careers, delete_conversation_memories, delete_google, delete_me, delete_memories, delete_memory, delete_notion, get_bot_access, get_consents, get_contact,
-    get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_phone, get_profile, get_settings, google_integration, has_avatar,
-    on, patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send, post_phone_verify, profile_applications,
-    profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills_counted, sync_google, tenure, usage_csv_next, usage_csv_written,
-    usage_summary, usage_summary_next, usage_summary_response, user_id,
+    careers, delete_conversation_memories, delete_google, delete_me, delete_memories, delete_memory, delete_notion, delete_notion_page, get_bot_access,
+    get_consents, get_contact, get_google_integration, get_invites, get_me, get_memories, get_notion_integration, get_notion_search, get_phone, get_profile,
+    get_settings, google_integration, has_avatar, on, patch_memory, patch_profile, patch_settings, post_invite, post_notion_import, post_phone_send,
+    post_phone_verify, profile_applications, profile_documents, profile_list_gather, put_consents, put_terms_consent, read_all, skills_counted, sync_google,
+    tenure, usage_csv_next, usage_csv_written, usage_summary, usage_summary_next, usage_summary_response, user_id,
 };
 use crate::app::diagnostics::{note_dropped, DropLog, StepKind, Tracked, ValuePark};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
@@ -49,7 +50,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 36] = [
+pub const SOURCES: [&str; 39] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -81,7 +82,10 @@ pub const SOURCES: [&str; 36] = [
     "notionIntegration",
     "notionConnect",
     "notionDisconnect",
-    "notionImport",
+    "notionSearch",
+    "notionSavePages",
+    "notionImportPage",
+    "notionDeletePage",
     "feedbackScreenshot",
     "feedbackScreenshotClear",
     "meUsage",
@@ -1019,7 +1023,7 @@ impl Flow for UsageCsvFlow {
     }
 }
 
-pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
+pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> Option<Result<Start, DataError>> {
     if let Some(flow) = feedback::start(source, args) {
         return Some(Ok(Start::Flow(flow)));
     }
@@ -1271,8 +1275,57 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
         "notionDisconnect" => flow(Steps::new(vec![delete_notion()], |app, _, _, mut got| {
             Ok(notion::disconnect_value(&app.language, got.remove(0)))
         })),
-        "notionImport" => flow(Steps::new(vec![post_notion_import(&text(args, 0))], |app, _, _, mut got| {
-            Ok(notion::import_value(&app.language, got.remove(0)))
+        "notionSearch" => {
+            let query: String = text(args, 0).chars().take(200).collect();
+            let cursor = text(args, 1);
+            let append = flag(args, 2);
+            app.notion_search_seq = app.notion_search_seq.wrapping_add(1);
+            let seq = app.notion_search_seq;
+            flow(Steps::new(vec![get_notion_search(&query, &cursor)], move |app, store, now, mut got| {
+                let zone = app.time_zone(store);
+                let stale = seq < app.notion_search_seq;
+                Ok(notion::search_value(app, zone, now, seq, append, stale, got.remove(0)))
+            }))
+        }
+        "notionSavePages" => {
+            let pages = args.first().and_then(Vec::<String>::from_value).unwrap_or_default();
+            let removed = args.get(1).and_then(Vec::<String>::from_value).unwrap_or_default();
+            flow(notion::NotionSavePages::new(pages, removed))
+        }
+        "notionImportPage" => {
+            let page_id = text(args, 0);
+            let mut key = text(args, 1);
+            let now = store.clock_ms();
+            app.notion_importing.retain(|(_, at)| now - *at < notion::IMPORT_GUARD_MS);
+            if app.notion_importing.iter().any(|(id, _)| id == &page_id) {
+                return now_value(
+                    shapes::NotionImportRow {
+                        page_id,
+                        ok: false,
+                        error: String::new(),
+                        reconnect: false,
+                        to_connections: false,
+                        skipped: true,
+                        source_id: String::new(),
+                        title: String::new(),
+                        text: String::new(),
+                        key,
+                    }
+                    .to_value(),
+                );
+            }
+            if key.is_empty() {
+                key = random_uuid(store).unwrap_or_default();
+            }
+            app.notion_importing.push((page_id.clone(), now));
+            let fetch = post_notion_import(&page_id).header("Idempotency-Key", &key);
+            let steps = Steps::new(vec![fetch], move |app, _, _, mut got| {
+                Ok(notion::import_row(&app.language, &page_id, &key, got.remove(0)))
+            });
+            flow(notion::NotionImportPage::new(text(args, 0), steps))
+        }
+        "notionDeletePage" => flow(Steps::new(vec![delete_notion_page(&text(args, 0))], |app, _, _, mut got| {
+            Ok(notion::delete_page_value(&app.language, got.remove(0)))
         })),
         "meUsage" => {
             let period = text(args, 0);

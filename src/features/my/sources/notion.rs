@@ -1,21 +1,29 @@
 use exact_data::auth::{open_auth_session, reply as auth_reply};
 use exact_runner::{Store, Value};
-use serde_json::Value as Json;
+use serde_json::{json, Value as Json};
 
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
-use crate::app::steps::Fetched;
+use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
-use crate::features::my::api::{get_notion_connect, notion_integration};
+use crate::features::my::ago_text_in;
+use crate::features::my::api::{get_notion_connect, get_notion_pages_next, notion_integration, put_notion_pages_next};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
+use crate::shared::utils::time::Zone;
 
 pub const CALLBACK: &str = "push://integrations/notion/callback";
 pub const CONNECT_FAILED: &str = "my.notion.connectFailed";
 pub const CONNECT_CANCELLED: &str = "my.notion.connectCancelled";
 pub const DISCONNECT_FAILED: &str = "my.notion.disconnectFailed";
 pub const IMPORT_FAILED: &str = "my.notion.importFailed";
+pub const SEARCH_FAILED: &str = "my.notion.searchFailed";
+pub const DELETE_FAILED: &str = "my.notion.deleteFailed";
+pub const TOO_MANY: &str = "my.notion.tooMany";
+pub const RECONNECT_REQUIRED: &str = "NOTION_RECONNECT_REQUIRED";
+pub const MAX_PAGES: usize = 100;
+pub const IMPORT_GUARD_MS: f64 = 120_000.0;
 
 fn text(v: &Json, key: &str) -> String {
     v.get(key).and_then(Json::as_str).unwrap_or_default().to_string()
@@ -37,6 +45,17 @@ fn query_param(callback: &str, name: &str) -> Option<String> {
         .find(|(key, _)| key == name)
         .map(|(_, value)| value.into_owned())
         .filter(|value| !value.is_empty())
+}
+
+pub fn normalize_id(id: &str) -> String {
+    id.replace('-', "").to_lowercase()
+}
+
+fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> (String, bool, bool) {
+    let reconnect = failure.code == RECONNECT_REQUIRED;
+    let to_connections = failure.code == "FEATURE_DISABLED" || failure.code == "NOT_CONNECTED";
+    let message = failure.user_message.clone().unwrap_or_else(|| catalog_text(language, fallback_key, &[]));
+    (message, reconnect, to_connections)
 }
 
 pub fn integration_value(got: Fetched) -> Result<Value, ApiFailure> {
@@ -61,37 +80,135 @@ pub fn integration_value(got: Fetched) -> Result<Value, ApiFailure> {
     }
 }
 
-pub fn import_value(language: &str, got: Fetched) -> Value {
-    let value = match got {
-        Ok(Some(body)) => shapes::NotionImport {
-            ok: true,
-            error: String::new(),
-            source_id: text(&body, "sourceId"),
-            title: text(&body, "title"),
-            text: text(&body, "text"),
-        },
-        Ok(None) => shapes::NotionImport {
-            ok: true,
-            error: String::new(),
-            source_id: String::new(),
-            title: String::new(),
-            text: String::new(),
-        },
-        Err(_) => shapes::NotionImport {
-            ok: false,
-            error: catalog_text(language, IMPORT_FAILED, &[]),
-            source_id: String::new(),
-            title: String::new(),
-            text: String::new(),
-        },
+fn page_row(v: &Json, language: &str, now: f64, zone: Zone) -> Option<shapes::NotionPageRow> {
+    let id = v.get("id")?.as_str()?.to_string();
+    if id.is_empty() {
+        return None;
+    }
+    let last_edited_at = text(v, "lastEditedAt");
+    let edited = if last_edited_at.is_empty() {
+        String::new()
+    } else {
+        ago_text_in(language, &last_edited_at, now, zone)
     };
+    Some(shapes::NotionPageRow {
+        key: normalize_id(&id),
+        id,
+        title: text(v, "title"),
+        untitled: v.get("untitled").and_then(Json::as_bool).unwrap_or_default(),
+        edited,
+        last_edited_at,
+        picked: v.get("picked").and_then(Json::as_bool).unwrap_or_default(),
+        source_id: v.get("sourceId").and_then(Json::as_str).unwrap_or_default().to_string(),
+        url: v.get("url").and_then(Json::as_str).unwrap_or_default().to_string(),
+    })
+}
+
+pub fn search_value(app: &App, zone: Zone, now: f64, seq: u64, append: bool, stale: bool, got: Fetched) -> Value {
+    let mut value = shapes::NotionSearchReply {
+        ok: false,
+        error: String::new(),
+        reconnect: false,
+        to_connections: false,
+        seq: seq as f64,
+        stale,
+        append,
+        pages: Vec::new(),
+        has_more: false,
+        next_cursor: String::new(),
+    };
+    match got {
+        Ok(Some(body)) => match body.get("data").and_then(Json::as_array) {
+            Some(rows) => {
+                let page = body.get("page");
+                value.ok = true;
+                value.pages = rows.iter().filter_map(|row| page_row(row, &app.language, now, zone)).collect();
+                value.has_more = page.and_then(|p| p.get("hasMore")).and_then(Json::as_bool).unwrap_or_default();
+                value.next_cursor = page.and_then(|p| p.get("nextCursor")).and_then(Json::as_str).unwrap_or_default().to_string();
+            }
+            None => value.error = app_text(app, SEARCH_FAILED, &[]),
+        },
+        Ok(None) => value.ok = true,
+        Err(failure) => {
+            let (error, reconnect, to_connections) = failure_text(&app.language, &failure, SEARCH_FAILED);
+            value.error = error;
+            value.reconnect = reconnect;
+            value.to_connections = to_connections;
+        }
+    }
     value.to_value()
+}
+
+pub fn import_row(language: &str, page_id: &str, key: &str, got: Fetched) -> Value {
+    let mut value = shapes::NotionImportRow {
+        page_id: page_id.into(),
+        ok: false,
+        error: String::new(),
+        reconnect: false,
+        to_connections: false,
+        skipped: false,
+        source_id: String::new(),
+        title: String::new(),
+        text: String::new(),
+        key: key.into(),
+    };
+    match got {
+        Ok(Some(body)) => {
+            value.ok = true;
+            value.source_id = text(&body, "sourceId");
+            value.title = text(&body, "title");
+            value.text = text(&body, "text");
+        }
+        Ok(None) => value.ok = true,
+        Err(failure) => {
+            let (error, reconnect, to_connections) = failure_text(language, &failure, IMPORT_FAILED);
+            value.error = error;
+            value.reconnect = reconnect;
+            value.to_connections = to_connections;
+        }
+    }
+    value.to_value()
+}
+
+pub struct NotionImportPage {
+    page_id: String,
+    steps: Steps,
+}
+
+impl NotionImportPage {
+    pub fn new(page_id: String, steps: Steps) -> NotionImportPage {
+        NotionImportPage { page_id, steps }
+    }
+}
+
+impl Flow for NotionImportPage {
+    fn step(&mut self, app: &mut App, store: &mut Store, now: f64, got: Got) -> Next {
+        let next = self.steps.step(app, store, now, got);
+        if matches!(&next, Next::Done(_)) {
+            app.notion_importing.retain(|(id, _)| id != &self.page_id);
+        }
+        next
+    }
+
+    fn cancel(&mut self, app: &mut App) {
+        self.steps.cancel(app);
+    }
 }
 
 pub fn disconnect_value(language: &str, got: Fetched) -> Value {
     match got {
         Ok(_) => reply(true, ""),
         Err(_) => reply(false, &catalog_text(language, DISCONNECT_FAILED, &[])),
+    }
+}
+
+pub fn delete_page_value(language: &str, got: Fetched) -> Value {
+    match got {
+        Ok(_) => reply(true, ""),
+        Err(failure) => {
+            let (error, _, _) = failure_text(language, &failure, DELETE_FAILED);
+            reply(false, &error)
+        }
     }
 }
 
@@ -163,6 +280,102 @@ impl Flow for NotionConnect {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SaveStep {
+    Start,
+    Put,
+    Done,
+}
+
+#[derive(Debug)]
+pub struct NotionSavePages {
+    step: SaveStep,
+    pages: Vec<String>,
+    removed: Vec<String>,
+    union: Vec<String>,
+}
+
+impl NotionSavePages {
+    pub fn new(pages: Vec<String>, removed: Vec<String>) -> NotionSavePages {
+        NotionSavePages {
+            step: SaveStep::Start,
+            pages,
+            removed,
+            union: Vec::new(),
+        }
+    }
+
+    fn finish(&self, app: &App, ok: bool, error: String, reconnect: bool, to_connections: bool, too_many: bool) -> Next {
+        Next::Done(Reply::Answer(Ok(shapes::NotionSaveReply {
+            ok,
+            error,
+            reconnect,
+            to_connections,
+            too_many,
+            page_ids: self.union.clone(),
+        }
+        .to_value())))
+    }
+
+    fn failed(&self, app: &App, failure: &ApiFailure) -> Next {
+        let (error, reconnect, to_connections) = failure_text(&app.language, failure, IMPORT_FAILED);
+        self.finish(app, false, error, reconnect, to_connections, false)
+    }
+}
+
+impl Flow for NotionSavePages {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+        match self.step {
+            SaveStep::Start => {
+                self.step = SaveStep::Put;
+                get_notion_pages_next()
+            }
+            SaveStep::Put => {
+                let existing = match data_of(got) {
+                    Ok(Some(body)) => body
+                        .get("pageIds")
+                        .and_then(Json::as_array)
+                        .map(|ids| ids.iter().filter_map(|id| id.as_str().map(str::to_string)).collect())
+                        .unwrap_or_default(),
+                    Ok(None) => Vec::new(),
+                    Err(failure) => {
+                        self.step = SaveStep::Done;
+                        return self.failed(app, &failure);
+                    }
+                };
+                let removed: Vec<String> = self.removed.iter().map(|id| normalize_id(id)).collect();
+                let mut union: Vec<String> = existing.into_iter().filter(|id| !removed.contains(&normalize_id(id))).collect();
+                let mut seen: Vec<String> = union.iter().map(|id| normalize_id(id)).collect();
+                for id in &self.pages {
+                    let key = normalize_id(id);
+                    if !seen.contains(&key) {
+                        seen.push(key);
+                        union.push(id.clone());
+                    }
+                }
+                self.union = union;
+                if self.union.len() > MAX_PAGES {
+                    self.step = SaveStep::Done;
+                    let error = app_text(app, TOO_MANY, &[]);
+                    return self.finish(app, false, error, false, false, true);
+                }
+                self.step = SaveStep::Done;
+                put_notion_pages_next(&self.union)
+            }
+            SaveStep::Done => match data_of(got) {
+                Ok(Some(body)) => {
+                    if let Some(ids) = body.get("pageIds").and_then(Json::as_array) {
+                        self.union = ids.iter().filter_map(|id| id.as_str().map(str::to_string)).collect();
+                    }
+                    self.finish(app, true, String::new(), false, false, false)
+                }
+                Ok(None) => self.finish(app, true, String::new(), false, false, false),
+                Err(failure) => self.failed(app, &failure),
+            },
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use exact_runner::{Outcome, Response};
@@ -203,6 +416,22 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_status_read_is_not_hidden_as_disabled() {
+        let failure = failure_from(500, Some(&json!({ "error": { "code": "INTERNAL" } })), "");
+        assert!(integration_value(Err(failure)).is_err());
+    }
+
+    #[test]
+    fn the_status_carries_needs_reauth_and_the_picked_pages() {
+        let body = json!({ "enabled": true, "connected": false, "needsReauth": true, "pageIds": ["a", "b"] });
+        let status = shapes::NotionConnection::from_value(&integration_value(Ok(Some(body))).unwrap()).unwrap();
+        assert!(status.enabled);
+        assert!(!status.connected);
+        assert!(status.needs_reauth);
+        assert_eq!(status.page_ids, ["a", "b"]);
+    }
+
+    #[test]
     fn connect_opens_the_notion_callback_and_reads_connected() {
         let url = "https://api.notion.com/v1/oauth/authorize?client_id=n&state=s1";
         let mut world = World::new(&crate::app::world::signed_in(), move |r: &exact_runner::Request| {
@@ -222,90 +451,6 @@ mod tests {
         assert_eq!(auth["url"], url);
         assert_eq!(auth["callback"], CALLBACK);
         assert_eq!(auth["state"], "s1");
-    }
-
-    #[test]
-    fn a_cancelled_or_mismatched_callback_does_not_connect() {
-        let mut cancelled = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
-            if r.is_auth() {
-                Some(callback(499, "cancelled"))
-            } else {
-                Some(reply(
-                    200,
-                    json!({ "data": { "authorizationUrl": "https://api.notion.com/v1/oauth/authorize", "state": "s1", "expiresAt": "x" } }),
-                ))
-            }
-        });
-        let (ok, _) = reply_parts(cancelled.run(NotionConnect::new()));
-        assert!(!ok);
-
-        let mut mismatched = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
-            if r.is_auth() {
-                Some(callback(200, "push://integrations/notion/callback?status=connected&state=other"))
-            } else {
-                Some(reply(
-                    200,
-                    json!({ "data": { "authorizationUrl": "https://api.notion.com/v1/oauth/authorize", "state": "s1", "expiresAt": "x" } }),
-                ))
-            }
-        });
-        let (ok, _) = reply_parts(mismatched.run(NotionConnect::new()));
-        assert!(!ok);
-    }
-
-    #[test]
-    fn import_and_disconnect_use_the_contract_routes() {
-        let mut world = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
-            let path = r.url.replace(BASE, "");
-            if path == "/integrations/notion/import" {
-                Some(reply(200, json!({ "data": { "sourceId": "src1", "title": "페이지", "text": "본문" } })))
-            } else if path == "/integrations/notion" && r.method == "DELETE" {
-                Some(reply(204, json!(null)))
-            } else {
-                Some(reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } })))
-            }
-        });
-        let flow = match crate::features::my::sources::start(&mut world.app, &mut world.store, "notionImport", &[Value::str("page1")])
-            .unwrap()
-            .unwrap()
-        {
-            Start::Flow(flow) => flow,
-            _ => panic!("import is a flow"),
-        };
-        let imported = match world.run(crate::app::kit::Boxed(flow)) {
-            Reply::Answer(Ok(value)) => shapes::NotionImport::from_value(&value).unwrap(),
-            other => panic!("expected an answer, got {other:?}"),
-        };
-        assert!(imported.ok);
-        assert_eq!(imported.source_id, "src1");
-        assert_eq!(imported.title, "페이지");
-
-        let flow = match crate::features::my::sources::start(&mut world.app, &mut world.store, "notionDisconnect", &[])
-            .unwrap()
-            .unwrap()
-        {
-            Start::Flow(flow) => flow,
-            _ => panic!("disconnect is a flow"),
-        };
-        let (ok, error) = reply_parts(world.run(crate::app::kit::Boxed(flow)));
-        assert!(ok, "{error}");
-        assert_eq!(world.paths(), ["POST /integrations/notion/import", "DELETE /integrations/notion"]);
-    }
-
-    #[test]
-    fn a_failed_status_read_is_not_hidden_as_disabled() {
-        let failure = failure_from(500, Some(&json!({ "error": { "code": "INTERNAL" } })), "");
-        assert!(integration_value(Err(failure)).is_err());
-    }
-
-    #[test]
-    fn the_status_carries_needs_reauth_and_the_picked_pages() {
-        let body = json!({ "enabled": true, "connected": false, "needsReauth": true, "pageIds": ["a", "b"] });
-        let status = shapes::NotionConnection::from_value(&integration_value(Ok(Some(body))).unwrap()).unwrap();
-        assert!(status.enabled);
-        assert!(!status.connected);
-        assert!(status.needs_reauth);
-        assert_eq!(status.page_ids, ["a", "b"]);
     }
 
     fn connect_reply(url: &str) -> (bool, String) {
@@ -352,5 +497,317 @@ mod tests {
             connect_reply("push://integrations/notion/callback?status=error&reason=authorization_denied"),
             (false, "Notion을 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.".into())
         );
+    }
+
+    #[test]
+    fn a_cancelled_or_mismatched_callback_does_not_connect() {
+        let mut cancelled = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            if r.is_auth() {
+                Some(callback(499, "cancelled"))
+            } else {
+                Some(reply(
+                    200,
+                    json!({ "data": { "authorizationUrl": "https://api.notion.com/v1/oauth/authorize", "state": "s1", "expiresAt": "x" } }),
+                ))
+            }
+        });
+        let (ok, _) = reply_parts(cancelled.run(NotionConnect::new()));
+        assert!(!ok);
+
+        let mut mismatched = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            if r.is_auth() {
+                Some(callback(200, "push://integrations/notion/callback?status=connected&state=other"))
+            } else {
+                Some(reply(
+                    200,
+                    json!({ "data": { "authorizationUrl": "https://api.notion.com/v1/oauth/authorize", "state": "s1", "expiresAt": "x" } }),
+                ))
+            }
+        });
+        let (ok, _) = reply_parts(mismatched.run(NotionConnect::new()));
+        assert!(!ok);
+    }
+
+    #[test]
+    fn disconnect_uses_the_contract_route() {
+        let mut world = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path == "/integrations/notion" && r.method == "DELETE" {
+                Some(reply(204, json!(null)))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } })))
+            }
+        });
+        let flow = match crate::features::my::sources::start(&mut world.app, &mut world.store, "notionDisconnect", &[])
+            .unwrap()
+            .unwrap()
+        {
+            Start::Flow(flow) => flow,
+            _ => panic!("disconnect is a flow"),
+        };
+        let (ok, error) = reply_parts(world.run(crate::app::kit::Boxed(flow)));
+        assert!(ok, "{error}");
+        assert_eq!(world.paths(), ["DELETE /integrations/notion"]);
+    }
+
+    fn search_flow(world: &mut World, q: &str, cursor: &str, append: bool) -> Box<dyn Flow> {
+        match crate::features::my::sources::start(
+            &mut world.app,
+            &mut world.store,
+            "notionSearch",
+            &[Value::str(q), Value::str(cursor), Value::Bool(append)],
+        )
+        .unwrap()
+        .unwrap()
+        {
+            Start::Flow(flow) => flow,
+            _ => panic!("search is a flow"),
+        }
+    }
+
+    fn search_reply(reply: Reply) -> shapes::NotionSearchReply {
+        match reply {
+            Reply::Answer(Ok(value)) => shapes::NotionSearchReply::from_value(&value).unwrap(),
+            other => panic!("expected a search answer, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_late_search_answer_is_stale_and_ids_compare_without_hyphens() {
+        let body = json!({"data": [{
+            "id": "ABCD-1234",
+            "title": "제목 없음",
+            "untitled": true,
+            "url": null,
+            "lastEditedAt": "2026-12-20T00:00:00Z",
+            "picked": true,
+            "sourceId": null
+        }], "page": {"hasMore": true, "nextCursor": "next"}});
+        let mut world = World::new(&crate::app::world::signed_in(), move |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path.starts_with("/integrations/notion/search") {
+                Some(reply(200, body.clone()))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND" } })))
+            }
+        });
+        let first_flow = search_flow(&mut world, "a", "", false);
+        let first = world.spawn_boxed(first_flow);
+        let second_flow = search_flow(&mut world, "ab", "", false);
+        let second = world.spawn_boxed(second_flow);
+        world.settle();
+        let first = search_reply(world.done.remove(&first).unwrap());
+        let second = search_reply(world.done.remove(&second).unwrap());
+        assert!(first.stale);
+        assert!(!second.stale);
+        assert_eq!(second.pages[0].key, "abcd1234");
+        assert_eq!(second.pages[0].id, "ABCD-1234");
+        assert!(second.pages[0].untitled);
+        assert!(second.pages[0].picked);
+        assert!(second.has_more);
+        assert_eq!(second.next_cursor, "next");
+        assert_eq!(
+            world.paths(),
+            ["GET /integrations/notion/search?limit=50&q=a", "GET /integrations/notion/search?limit=50&q=ab"]
+        );
+    }
+
+    fn import_route(existing: Json, on_import: impl Fn(&str) -> Outcome + 'static) -> impl FnMut(&exact_runner::Request) -> Option<Outcome> {
+        move |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path == "/integrations/notion/pages" && r.method == "GET" {
+                Some(reply(200, json!({ "data": { "pageIds": existing } })))
+            } else if path == "/integrations/notion/pages" && r.method == "PUT" {
+                let body: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+                Some(reply(200, json!({ "data": { "pageIds": body["pageIds"] } })))
+            } else if path == "/integrations/notion/import" {
+                let body: Json = serde_json::from_slice(&r.body).unwrap_or_default();
+                Some(on_import(body["pageId"].as_str().unwrap_or_default()))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND" } })))
+            }
+        }
+    }
+
+    fn run_source(world: &mut World, source: &str, args: &[Value]) -> Value {
+        let flow = match crate::features::my::sources::start(&mut world.app, &mut world.store, source, args)
+            .unwrap()
+            .unwrap()
+        {
+            Start::Flow(flow) => flow,
+            _ => panic!("{source} is a flow"),
+        };
+        match world.run(crate::app::kit::Boxed(flow)) {
+            Reply::Answer(Ok(value)) => value,
+            other => panic!("expected an answer, got {other:?}"),
+        }
+    }
+
+    fn run_save(world: &mut World, pages: &[&str], removed: &[&str]) -> shapes::NotionSaveReply {
+        let args = [
+            Value::List(pages.iter().map(|id| Value::str(*id)).collect()),
+            Value::List(removed.iter().map(|id| Value::str(*id)).collect()),
+        ];
+        shapes::NotionSaveReply::from_value(&run_source(world, "notionSavePages", &args)).unwrap()
+    }
+
+    fn run_import_row(world: &mut World, page: &str, key: &str) -> shapes::NotionImportRow {
+        let value = run_source(world, "notionImportPage", &[Value::str(page), Value::str(key)]);
+        shapes::NotionImportRow::from_value(&value).unwrap()
+    }
+
+    fn header(call: &crate::app::world::Call, name: &str) -> Option<String> {
+        call.headers
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.clone())
+    }
+
+    #[test]
+    fn the_put_keeps_unseen_picks_and_compares_ids_without_hyphens() {
+        let existing = "11111111-1111-1111-1111-111111111111";
+        let mut world = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!([existing]), |_| {
+                reply(200, json!({ "data": { "sourceId": "s", "title": "t", "text": "x" } }))
+            }),
+        );
+        let saved = run_save(&mut world, &["11111111111111111111111111111111", "22222222-2222-2222-2222-222222222222"], &[]);
+        let expected = json!([existing, "22222222-2222-2222-2222-222222222222"]);
+        let put = world.calls.iter().find(|call| call.method == "PUT").expect("put");
+        assert_eq!(put.body["pageIds"], expected);
+        assert_eq!(json!(saved.page_ids), expected);
+    }
+
+    #[test]
+    fn the_put_drops_only_the_unpicked_pages_the_screen_names() {
+        let mut world = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!(["a", "b"]), |_| reply(200, json!({ "data": {} }))),
+        );
+        let saved = run_save(&mut world, &[], &["A"]);
+        assert_eq!(saved.page_ids, ["b"]);
+
+        let mut hyphenated = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!(["ABCD-1"]), |_| reply(200, json!({ "data": {} }))),
+        );
+        let saved = run_save(&mut hyphenated, &[], &["abcd1"]);
+        assert!(saved.page_ids.is_empty());
+    }
+
+    #[test]
+    fn more_than_one_hundred_pages_is_not_sent() {
+        let existing: Vec<String> = (0..100).map(|n| format!("id-{n}")).collect();
+        let mut world = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!(existing), |_| reply(200, json!({ "data": {} }))),
+        );
+        let saved = run_save(&mut world, &["new-page"], &[]);
+        assert!(saved.too_many);
+        assert!(!saved.ok);
+        assert_eq!(saved.error, "페이지는 100개까지 고를 수 있어요.");
+        assert!(!world.paths().iter().any(|path| path.starts_with("PUT") || path.starts_with("POST")));
+    }
+
+    #[test]
+    fn a_disabled_feature_stops_saving_and_points_back_to_connections() {
+        let mut world = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path == "/integrations/notion/pages" && r.method == "GET" {
+                Some(reply(
+                    403,
+                    json!({ "error": { "code": "FEATURE_DISABLED", "message": "x", "userMessage": "Notion이 꺼져 있어요" } }),
+                ))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND" } })))
+            }
+        });
+        let saved = run_save(&mut world, &["p1"], &[]);
+        assert!(!saved.ok);
+        assert!(saved.to_connections);
+        assert_eq!(saved.error, "Notion이 꺼져 있어요");
+        assert!(!world.paths().iter().any(|path| path.starts_with("PUT")));
+    }
+
+    #[test]
+    fn each_import_row_reports_its_own_result() {
+        let mut world = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!([]), |page| match page {
+                "p1" => reply(500, json!({ "error": { "code": "INTERNAL", "message": "x" } })),
+                _ => reply(200, json!({ "data": { "sourceId": format!("src-{page}"), "title": page, "text": "x" } })),
+            }),
+        );
+        let failed = run_import_row(&mut world, "p1", "");
+        assert!(!failed.ok);
+        assert!(!failed.reconnect);
+        assert!(!failed.to_connections);
+        assert_eq!(failed.error, "Notion 페이지를 가져오지 못했어요.");
+        let ok = run_import_row(&mut world, "p2", "");
+        assert!(ok.ok);
+        assert_eq!(ok.source_id, "src-p2");
+    }
+
+    #[test]
+    fn reconnect_and_provider_errors_are_classified_for_the_row() {
+        let mut reconnect = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!([]), |_| {
+                reply(
+                    409,
+                    json!({ "error": { "code": "NOTION_RECONNECT_REQUIRED", "message": "x", "userMessage": "Notion을 다시 연결해 주세요" } }),
+                )
+            }),
+        );
+        let row = run_import_row(&mut reconnect, "p1", "");
+        assert!(row.reconnect);
+        assert!(!row.to_connections);
+        assert_eq!(row.error, "Notion을 다시 연결해 주세요");
+
+        let mut not_connected = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!([]), |_| reply(403, json!({ "error": { "code": "NOT_CONNECTED", "message": "x" } }))),
+        );
+        let row = run_import_row(&mut not_connected, "p1", "");
+        assert!(row.to_connections);
+        assert!(!row.reconnect);
+
+        let mut provider = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!([]), |_| reply(502, json!({ "error": { "code": "PROVIDER_ERROR", "message": "x" } }))),
+        );
+        let row = run_import_row(&mut provider, "p1", "");
+        assert!(!row.ok);
+        assert!(!row.reconnect);
+        assert!(!row.to_connections);
+    }
+
+    #[test]
+    fn retrying_the_same_page_reuses_its_key_and_reimport_makes_a_new_one() {
+        let mut first_world = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!([]), |_| reply(200, json!({ "data": { "sourceId": "s", "title": "t", "text": "x" } }))),
+        );
+        let first = run_import_row(&mut first_world, "p1", "");
+        assert!(!first.key.is_empty());
+        let call = first_world.calls.iter().find(|call| call.method == "POST").unwrap();
+        assert_eq!(header(call, "Idempotency-Key").as_deref(), Some(first.key.as_str()));
+
+        let mut retry_world = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!([]), |_| reply(200, json!({ "data": { "sourceId": "s", "title": "t", "text": "x" } }))),
+        );
+        let retry = run_import_row(&mut retry_world, "p1", &first.key);
+        let call = retry_world.calls.iter().find(|call| call.method == "POST").unwrap();
+        assert_eq!(header(call, "Idempotency-Key").as_deref(), Some(first.key.as_str()));
+        assert_eq!(retry.key, first.key);
+
+        let mut reimport_world = World::new(
+            &crate::app::world::signed_in(),
+            import_route(json!([]), |_| reply(200, json!({ "data": { "sourceId": "s", "title": "t", "text": "x" } }))),
+        );
+        let reimport = run_import_row(&mut reimport_world, "p1", "");
+        assert_ne!(reimport.key, first.key);
     }
 }

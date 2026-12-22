@@ -56,6 +56,8 @@ pub struct App {
     pub crash: Crash,
     pub update: UpdateGate,
     pub gate: RequiredGate,
+    pub notion_search_seq: u64,
+    pub notion_importing: Vec<(String, f64)>,
     pub logs: Vec<String>,
 }
 
@@ -78,6 +80,8 @@ impl App {
             crash: Crash::default(),
             update: UpdateGate::default(),
             gate: RequiredGate::default(),
+            notion_search_seq: 0,
+            notion_importing: Vec::new(),
             logs: Vec::new(),
         }
     }

@@ -77,6 +77,44 @@ pub fn get_notion_integration() -> Fetch {
     Fetch::new(Method::Get, "integrations/notion")
 }
 
+pub fn get_notion_pages() -> Fetch {
+    Fetch::new(Method::Get, "integrations/notion/pages")
+}
+
+pub fn get_notion_pages_next() -> Next {
+    Next::Need(Need::Api(Method::Get, "integrations/notion/pages".into(), Options::default()))
+}
+
+pub fn put_notion_pages_next(page_ids: &[String]) -> Next {
+    Next::Need(Need::Api(
+        Method::Put,
+        "integrations/notion/pages".into(),
+        Options {
+            body: Some(json!({ "pageIds": page_ids })),
+            ..Options::default()
+        },
+    ))
+}
+
+pub fn put_notion_pages(page_ids: &[String]) -> Fetch {
+    Fetch::new(Method::Put, "integrations/notion/pages").body(json!({ "pageIds": page_ids }))
+}
+
+pub fn get_notion_search(query: &str, cursor: &str) -> Fetch {
+    let mut fetch = Fetch::new(Method::Get, "integrations/notion/search").query("limit", 50);
+    if !query.is_empty() {
+        fetch = fetch.query("q", query);
+    }
+    if !cursor.is_empty() {
+        fetch = fetch.query("cursor", cursor);
+    }
+    fetch.whole()
+}
+
+pub fn delete_notion_page(page_id: &str) -> Fetch {
+    Fetch::new(Method::Delete, format!("integrations/notion/pages/{}", encode_uri_component(page_id)))
+}
+
 pub fn delete_google() -> Fetch {
     Fetch::new(Method::Delete, "integrations/google")
 }

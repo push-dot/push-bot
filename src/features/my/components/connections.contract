@@ -17,13 +17,6 @@ shape NotionConnection
   needsReauth: bool
   pageIds: string[]
 
-shape NotionImport
-  ok: bool
-  error: string
-  sourceId: string
-  title: string
-  text: string
-
 component MyConnectionsScreen
   props
     back: action

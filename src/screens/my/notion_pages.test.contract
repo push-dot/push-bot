@@ -1,0 +1,293 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"]}
+
+test "pick a new page and import it"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "이미 가져온 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "src-1", "url": ""}, {"key": "p2", "id": "p2", "title": "새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer source notionSavePages with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "tooMany": false, "pageIds": ["p1", "p2"]}
+  answer source notionImportPage with {"pageId": "p2", "ok": true, "error": "", "reconnect": false, "toConnections": false, "skipped": false, "sourceId": "src-p2", "title": "p2", "text": "본문", "key": "key-p2"}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  expect text "title-notion-pages" == "Notion 페이지"
+  expect text "notion-title-p1" == "이미 가져온 페이지"
+  expect text "notion-status-p1" == "가져옴"
+  expect text "notion-import" == "0개 가져오기"
+  tap "notion-page-p2"
+  expect text "notion-import" == "1개 가져오기"
+  tap "notion-import"
+  clock data
+  expect text "toast" == "1개 가져왔어요"
+  expect text "notion-status-p2" == "가져옴"
+  expect text "notion-import" == "0개 가져오기"
+
+test "a page picked but not imported starts checked and is imported"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "지난번에 못 가져온 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer source notionSavePages with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "tooMany": false, "pageIds": ["p1"]}
+  answer source notionImportPage with {"pageId": "p1", "ok": true, "error": "", "reconnect": false, "toConnections": false, "skipped": false, "sourceId": "src-p1", "title": "p1", "text": "본문", "key": "key-p1"}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  expect text "notion-import" == "1개 가져오기"
+  tap "notion-import"
+  clock data
+  expect text "toast" == "1개 가져왔어요"
+  expect text "notion-status-p1" == "가져옴"
+
+test "unchecking an unimported pick removes only it from the PUT"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1", "p2"]}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "안 가져온 선택", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "", "url": ""}, {"key": "p2", "id": "p2", "title": "가져온 선택", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "src-2", "url": ""}, {"key": "p3", "id": "p3", "title": "새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method GET with 200 {"data": {"pageIds": ["p1", "p2"]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method PUT with 200 {"data": {"pageIds": ["p2", "p3"]}}
+  answer source notionImportPage with {"pageId": "p3", "ok": true, "error": "", "reconnect": false, "toConnections": false, "skipped": false, "sourceId": "src-p3", "title": "p3", "text": "본문", "key": "key-p3"}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  expect text "notion-import" == "1개 가져오기"
+  tap "notion-page-p1"
+  expect text "notion-import" == "0개 가져오기"
+  tap "notion-page-p2"
+  expect text "notion-import" == "0개 가져오기"
+  tap "notion-page-p3"
+  expect text "notion-import" == "1개 가져오기"
+  tap "notion-import"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method PUT body.pageIds.0 == "p2"
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method PUT body.pageIds.1 == "p3"
+
+test "each row shows importing then imported"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": []}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p2", "id": "p2", "title": "새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method GET with 200 {"data": {"pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method PUT with 200 {"data": {"pageIds": ["p2"]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST with 200 {"data": {"sourceId": "src-2", "title": "새 페이지", "text": "본문"}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  tap "notion-page-p2"
+  tap "notion-import"
+  clock data
+  expect text "notion-status-p2" == "가져오는 중"
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST
+  clock data
+  expect text "notion-status-p2" == "가져옴"
+
+test "a page the server refuses fails alone and the rest continues"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": []}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p2", "id": "p2", "title": "페이지 둘", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p3", "id": "p3", "title": "페이지 셋", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method GET with 200 {"data": {"pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method PUT with 200 {"data": {"pageIds": ["p2", "p3"]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST with 403 {"error": {"code": "PAGE_NOT_SELECTED", "message": "x", "userMessage": "고르지 않은 페이지예요"}}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  tap "notion-page-p2"
+  tap "notion-page-p3"
+  tap "notion-import"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST times == 2
+  expect text "notion-status-p2" == "실패"
+  expect text "notion-status-p3" == "실패"
+  expect text "toast" == "0개 가져왔어요. 2개는 가져오지 못했어요"
+
+test "a provider error also leaves the row failed and continues"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": []}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p2", "id": "p2", "title": "페이지 둘", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p3", "id": "p3", "title": "페이지 셋", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method GET with 200 {"data": {"pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method PUT with 200 {"data": {"pageIds": ["p2", "p3"]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST with 502 {"error": {"code": "PROVIDER_ERROR", "message": "x"}}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  tap "notion-page-p2"
+  tap "notion-page-p3"
+  tap "notion-import"
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST times == 2
+  expect text "notion-status-p2" == "실패"
+  expect text "notion-status-p3" == "실패"
+
+test "a reconnect error stops the queue and leaves unsent pages checked"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p2", "id": "p2", "title": "페이지 둘", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p3", "id": "p3", "title": "페이지 셋", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer source notionSavePages with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "tooMany": false, "pageIds": ["p2", "p3"]}
+  answer source notionImportPage with {"pageId": "p2", "ok": false, "error": "Notion을 다시 연결해 주세요", "reconnect": true, "toConnections": false, "skipped": false, "sourceId": "", "title": "p2", "text": "본문", "key": "key-p2"}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  tap "notion-page-p2"
+  tap "notion-page-p3"
+  tap "notion-import"
+  clock data
+  expect sent notionImportPage times == 1
+  expect text "toast" == "Notion을 다시 연결해 주세요"
+  expect tree has "notion-reconnect"
+  expect text "notion-status-p2" == "실패"
+  expect tree missing "notion-status-p3"
+  expect text "notion-import" == "2개 가져오기"
+
+test "a not-connected import stops and points back to connections"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p2", "id": "p2", "title": "페이지 둘", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p3", "id": "p3", "title": "페이지 셋", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer source notionSavePages with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "tooMany": false, "pageIds": ["p2", "p3"]}
+  answer source notionImportPage with {"pageId": "p2", "ok": false, "error": "Notion을 먼저 연결해 주세요", "reconnect": false, "toConnections": true, "skipped": false, "sourceId": "", "title": "p2", "text": "본문", "key": "key-p2"}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  tap "notion-page-p2"
+  tap "notion-page-p3"
+  tap "notion-import"
+  clock data
+  expect sent notionImportPage times == 1
+  expect text "notion-search-error" == "Notion을 먼저 연결해 주세요"
+  expect tree has "notion-back-connections"
+
+test "leaving during an import does not send the same page twice"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": []}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p2", "id": "p2", "title": "새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method GET with 200 {"data": {"pageIds": []}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/pages" method PUT with 200 {"data": {"pageIds": ["p2"]}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST with 200 {"data": {"sourceId": "src-2", "title": "새 페이지", "text": "본문"}}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST
+  at "/my/connections"
+  clock data
+  tap "connection-notion-pages"
+  clock data
+  clock +300
+  clock data
+  tap "notion-page-p2"
+  tap "notion-import"
+  clock data
+  back
+  clock settle
+  clock data
+  tap "connection-notion-pages"
+  clock data
+  clock +300
+  clock data
+  tap "notion-page-p2"
+  tap "notion-import"
+  clock data
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST
+  clock data
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/import" method POST times == 1
+
+test "a search with no results says so"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 2, "stale": false, "append": true, "pages": [], "hasMore": false, "nextCursor": ""}
+  tap "notion-search"
+  clock settle
+  type "notion-search" "abc"
+  clock +300
+  clock data
+  expect sent notionSearch.0 == "abc"
+  expect tree has "notion-empty-results"
+
+test "no shared pages explains how to allow them"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  expect tree has "notion-empty-pages"
+  expect tree has "notion-empty-reconnect"
+
+test "scrolling to the end reads the next page"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "페이지 1", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p2", "id": "p2", "title": "페이지 2", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p3", "id": "p3", "title": "페이지 3", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p4", "id": "p4", "title": "페이지 4", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p5", "id": "p5", "title": "페이지 5", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p6", "id": "p6", "title": "페이지 6", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p7", "id": "p7", "title": "페이지 7", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p8", "id": "p8", "title": "페이지 8", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p9", "id": "p9", "title": "페이지 9", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p10", "id": "p10", "title": "페이지 10", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p11", "id": "p11", "title": "페이지 11", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p12", "id": "p12", "title": "페이지 12", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p13", "id": "p13", "title": "페이지 13", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p14", "id": "p14", "title": "페이지 14", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p15", "id": "p15", "title": "페이지 15", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p16", "id": "p16", "title": "페이지 16", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p17", "id": "p17", "title": "페이지 17", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p18", "id": "p18", "title": "페이지 18", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p19", "id": "p19", "title": "페이지 19", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p20", "id": "p20", "title": "페이지 20", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p21", "id": "p21", "title": "페이지 21", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p22", "id": "p22", "title": "페이지 22", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p23", "id": "p23", "title": "페이지 23", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p24", "id": "p24", "title": "페이지 24", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p25", "id": "p25", "title": "페이지 25", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p26", "id": "p26", "title": "페이지 26", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p27", "id": "p27", "title": "페이지 27", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p28", "id": "p28", "title": "페이지 28", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p29", "id": "p29", "title": "페이지 29", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "p30", "id": "p30", "title": "페이지 30", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": true, "nextCursor": "c2"}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 2, "stale": false, "append": true, "pages": [{"key": "p31", "id": "p31", "title": "다음 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  tap "notion-pages" into "p30"
+  clock data
+  expect tree has "notion-page-p31"
+  expect sent notionSearch.1 == "c2"
+
+test "delete asks first and cancel sends nothing"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "가져온 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "src-1", "url": ""}], "hasMore": false, "nextCursor": ""}
+  answer source notionDeletePage with {"ok": true, "error": ""}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  tap "notion-menu-p1"
+  clock settle
+  tap "notion-delete-p1"
+  clock settle
+  expect text "notion-delete-body" == "지우면 Push에 가져온 내용도 사라져요"
+  tap "notion-delete-cancel"
+  clock data
+  expect sent notionDeletePage times == 0
+  tap "notion-menu-p1"
+  clock settle
+  tap "notion-delete-p1"
+  clock settle
+  tap "notion-delete-confirm"
+  clock data
+  expect sent notionDeletePage times == 1
+  expect sent notionDeletePage.0 == "p1"
+  expect tree missing "notion-status-p1"
+
+test "one hundred picks disables the rest"
+  locale "ko-KR"
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "p13", "p14", "p15", "p16", "p17", "p18", "p19", "p20", "p21", "p22", "p23", "p24", "p25", "p26", "p27", "p28", "p29", "p30", "p31", "p32", "p33", "p34", "p35", "p36", "p37", "p38", "p39", "p40", "p41", "p42", "p43", "p44", "p45", "p46", "p47", "p48", "p49", "p50", "p51", "p52", "p53", "p54", "p55", "p56", "p57", "p58", "p59", "p60", "p61", "p62", "p63", "p64", "p65", "p66", "p67", "p68", "p69", "p70", "p71", "p72", "p73", "p74", "p75", "p76", "p77", "p78", "p79", "p80", "p81", "p82", "p83", "p84", "p85", "p86", "p87", "p88", "p89", "p90", "p91", "p92", "p93", "p94", "p95", "p96", "p97", "p98"]}
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "new-1", "id": "new-1", "title": "새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}, {"key": "new-2", "id": "new-2", "title": "또 새 페이지", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  tap "notion-page-new-1"
+  expect text "notion-limit" == "페이지는 100개까지 고를 수 있어요"
+  expect disabled "notion-page-new-2"
+
+test "the picker is English on an English device"
+  locale "en-US"
+  answer source notionSearch with {"ok": true, "error": "", "reconnect": false, "toConnections": false, "seq": 1, "stale": false, "append": true, "pages": [{"key": "p1", "id": "p1", "title": "Imported page", "untitled": false, "edited": "", "lastEditedAt": "", "picked": true, "sourceId": "src-1", "url": ""}, {"key": "p2", "id": "p2", "title": "New page", "untitled": false, "edited": "", "lastEditedAt": "", "picked": false, "sourceId": "", "url": ""}], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  expect text "notion-import" == "Import 0"
+  expect text "notion-status-p1" == "Imported"
+  tap "notion-page-p2"
+  expect text "notion-import" == "Import 1"
+
+test "a disabled Notion feature points back to connections"
+  locale "ko-KR"
+  answer source notionSearch with {"ok": false, "error": "Notion을 먼저 연결해 주세요", "reconnect": false, "toConnections": true, "seq": 1, "stale": false, "append": true, "pages": [], "hasMore": false, "nextCursor": ""}
+  at "/my/connections/notion"
+  clock data
+  clock +300
+  clock data
+  expect text "notion-search-error" == "Notion을 먼저 연결해 주세요"
+  expect tree has "notion-back-connections"
+  tap "notion-back-connections"
+  clock data
+  expect text "title-my-connections" == "연결"
