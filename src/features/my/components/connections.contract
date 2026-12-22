@@ -14,6 +14,7 @@ shape GoogleConnection
 shape NotionConnection
   enabled: bool
   connected: bool
+  needsReauth: bool
   pageIds: string[]
 
 shape NotionImport
@@ -27,6 +28,8 @@ component MyConnectionsScreen
   props
     back: action
     scope: string
+    active: bool
+    open: action
   resource google = meGoogleIntegration() as shape GoogleConnection else empty()
   resource github = githubIntegration() as shape GitHubStatus else empty()
   resource notion = notionIntegration() as shape NotionConnection else empty()
@@ -39,6 +42,11 @@ component MyConnectionsScreen
   state toast = ""
   state syncFailed = false
   state syncReauth = false
+  state openPickerAfterConnect = false
+  task reloadNotion when active key=active
+    after(1, reloadNotion)
+  action reloadNotion
+    refresh notion
   derive googleState = syncReauth ? "reauth" : google.state
   action reload
     refresh google
@@ -102,12 +110,16 @@ component MyConnectionsScreen
         toast = toast
   action connectNotion
     if not pending(notionLinked)
+      openPickerAfterConnect = not notion.connected and not notion.needsReauth
       send notionLinked = notionConnect()
   action afterNotionLinked
     match notionLinked
       case some(r)
         if r.ok
           refresh notion
+          if openPickerAfterConnect
+            openPickerAfterConnect = false
+            open(path("notionPages"))
         else if r.error != ""
           toast = r.error
       case none
@@ -131,7 +143,7 @@ component MyConnectionsScreen
     toast = ""
   view
     MyPage(toast=toast, dismiss=hideToast)
-      if failed(google) or failed(github) or google.error != "" or github.error != ""
+      if failed(google) or failed(github) or failed(notion) or google.error != "" or github.error != ""
         column align-items="center" gap=12 padding="40px 24px" display="flex" flex-direction="column"
           text t("common.loadFailed") color="push.t2" class=b1 testId="connections-failed"
           button press=reload testId="connections-retry"
@@ -200,16 +212,28 @@ component MyConnectionsScreen
                 if google.enabled or github.enabled
                   column height=1 background-color="push.line"
                 column display="flex" flex-direction="column"
-                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
-                    text "Notion" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
-                    if notion.connected
-                      text t("common.connected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
-                      button press=askNotionDisconnect testId="connection-notion-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16
-                        text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap"
+                    column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+                      text "Notion" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+                      if notion.connected
+                        text t("connections.notionPicked", count=notion.pageIds.length) color="push.t3" class=c1 testId="connection-notion-picked"
+                    if notion.needsReauth and not notion.connected
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text t("connections.reauthNeeded") color="push.t2" class=b2 text-align="right" testId="connection-notion-reauth"
+                        button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+                    else if notion.connected
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text t("common.connected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
+                        button press=open(path("notionPages")) testId="connection-notion-pages" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.notionPickPages") class=c1 font-weight=700 color="push.t1"
+                        button press=askNotionDisconnect testId="connection-notion-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
                     else
-                      text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
-                      button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-connect" padding="8px 12px" background-color="push.fill" border-radius=16
-                        text t("common.connect") class=c1 font-weight=700 color="push.t1"
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
+                        button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-connect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("common.connect") class=c1 font-weight=700 color="push.t1"
       dialog id=`google-disconnect-${scope}` role="alertdialog" aria-label=t("connections.googleDisconnectTitle")
         text t("connections.googleDisconnectBody") testId="google-disconnect-body"
         button press=disconnectGoogle destructive=true commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-confirm"

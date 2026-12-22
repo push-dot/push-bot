@@ -1,0 +1,11 @@
+use b1 from "../../../theme/tokens.contract"
+
+component NotionPagesScreen
+  props
+    scope: string
+    back: action
+    active: bool
+    open: action
+  view
+    column flex=1 min-height=0 align-items="center" justify-content="center" padding="40px 24px"
+      text t("notion.title") class=b1 color="push.t2" testId="notion-pages-stub"

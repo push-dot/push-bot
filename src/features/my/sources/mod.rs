@@ -7,7 +7,7 @@ mod notion;
 mod overlay;
 
 pub use google::GoogleReconnect;
-pub use notion::NotionConnect;
+pub use notion::{NotionConnect, CALLBACK as NOTION_CALLBACK};
 pub use overlay::overlay;
 
 use super::api::{
@@ -1265,7 +1265,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
             Ok(google::disconnect_value(&app.language, got.remove(0)))
         })),
         "notionIntegration" => flow(Steps::new(vec![get_notion_integration()], |_, _, _, mut got| {
-            Ok(notion::integration_value(got.remove(0)))
+            notion::integration_value(got.remove(0))
         })),
         "notionConnect" => flow(NotionConnect::new()),
         "notionDisconnect" => flow(Steps::new(vec![delete_notion()], |app, _, _, mut got| {

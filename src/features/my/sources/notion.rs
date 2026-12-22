@@ -7,11 +7,13 @@ use crate::app::steps::Fetched;
 use crate::app::App;
 use crate::features::my::api::{get_notion_connect, notion_integration};
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::errors::ApiFailure;
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
 
 pub const CALLBACK: &str = "push://integrations/notion/callback";
 pub const CONNECT_FAILED: &str = "my.notion.connectFailed";
+pub const CONNECT_CANCELLED: &str = "my.notion.connectCancelled";
 pub const DISCONNECT_FAILED: &str = "my.notion.disconnectFailed";
 pub const IMPORT_FAILED: &str = "my.notion.importFailed";
 
@@ -37,19 +39,26 @@ fn query_param(callback: &str, name: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-pub fn integration_value(got: Fetched) -> Value {
+pub fn integration_value(got: Fetched) -> Result<Value, ApiFailure> {
     let mut value = shapes::NotionConnection {
         enabled: false,
         connected: false,
+        needs_reauth: false,
         page_ids: Vec::new(),
     };
-    if let Ok(Some(body)) = got {
-        let wire = notion_integration(&body);
-        value.enabled = wire.enabled;
-        value.connected = wire.connected;
-        value.page_ids = wire.page_ids;
+    match got {
+        Ok(Some(body)) => {
+            let wire = notion_integration(&body);
+            value.enabled = wire.enabled;
+            value.connected = wire.connected;
+            value.needs_reauth = wire.needs_reauth;
+            value.page_ids = wire.page_ids;
+            Ok(value.to_value())
+        }
+        Ok(None) => Ok(value.to_value()),
+        Err(failure) if failure.status == 404 => Ok(value.to_value()),
+        Err(failure) => Err(failure),
     }
-    value.to_value()
 }
 
 pub fn import_value(language: &str, got: Fetched) -> Value {
@@ -131,12 +140,17 @@ impl Flow for NotionConnect {
                 },
                 Got::Native(outcome) => match auth_reply(&outcome) {
                     Ok(callback) => {
-                        let status = query_param(&callback, "status");
                         let state = query_param(&callback, "state");
-                        if status.as_deref() == Some("connected") && state.as_deref() == Some(self.state.as_str()) {
-                            done(app, true, "")
-                        } else {
-                            done(app, false, CONNECT_FAILED)
+                        if state.as_deref() != Some(self.state.as_str()) {
+                            return done(app, false, CONNECT_FAILED);
+                        }
+                        match query_param(&callback, "status").as_deref() {
+                            Some("connected") => done(app, true, ""),
+                            Some("error") => match query_param(&callback, "reason").as_deref() {
+                                Some("authorization_denied") => done(app, false, CONNECT_CANCELLED),
+                                _ => done(app, false, CONNECT_FAILED),
+                            },
+                            _ => done(app, false, CONNECT_FAILED),
                         }
                     }
                     Err((499, _)) => done(app, false, ""),
@@ -180,10 +194,10 @@ mod tests {
 
     #[test]
     fn a_missing_or_unplanned_status_route_hides_notion() {
-        let missing = shapes::NotionConnection::from_value(&integration_value(Ok(None))).unwrap();
+        let missing = shapes::NotionConnection::from_value(&integration_value(Ok(None)).unwrap()).unwrap();
         assert!(!missing.enabled);
         let failure = failure_from(404, Some(&json!({ "error": { "code": "NOT_FOUND" } })), "");
-        let hidden = shapes::NotionConnection::from_value(&integration_value(Err(failure))).unwrap();
+        let hidden = shapes::NotionConnection::from_value(&integration_value(Err(failure)).unwrap()).unwrap();
         assert!(!hidden.enabled);
         assert!(!hidden.connected);
     }
@@ -276,5 +290,67 @@ mod tests {
         let (ok, error) = reply_parts(world.run(crate::app::kit::Boxed(flow)));
         assert!(ok, "{error}");
         assert_eq!(world.paths(), ["POST /integrations/notion/import", "DELETE /integrations/notion"]);
+    }
+
+    #[test]
+    fn a_failed_status_read_is_not_hidden_as_disabled() {
+        let failure = failure_from(500, Some(&json!({ "error": { "code": "INTERNAL" } })), "");
+        assert!(integration_value(Err(failure)).is_err());
+    }
+
+    #[test]
+    fn the_status_carries_needs_reauth_and_the_picked_pages() {
+        let body = json!({ "enabled": true, "connected": false, "needsReauth": true, "pageIds": ["a", "b"] });
+        let status = shapes::NotionConnection::from_value(&integration_value(Ok(Some(body))).unwrap()).unwrap();
+        assert!(status.enabled);
+        assert!(!status.connected);
+        assert!(status.needs_reauth);
+        assert_eq!(status.page_ids, ["a", "b"]);
+    }
+
+    fn connect_reply(url: &str) -> (bool, String) {
+        let url = url.to_string();
+        let mut world = World::new(&crate::app::world::signed_in(), move |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path == "/integrations/notion/connect" {
+                Some(reply(
+                    200,
+                    json!({ "data": { "authorizationUrl": "https://api.notion.com/v1/oauth/authorize", "state": "s1", "expiresAt": "x" } }),
+                ))
+            } else if r.is_auth() {
+                Some(callback(200, &url))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND", "message": "" } })))
+            }
+        });
+        reply_parts(world.run(NotionConnect::new()))
+    }
+
+    #[test]
+    fn callback_errors_map_cancel_exchange_and_unknown_reasons() {
+        assert_eq!(
+            connect_reply("push://integrations/notion/callback?status=error&reason=authorization_denied&state=s1"),
+            (false, "Notion 연결을 취소했어요. 다시 시도할 수 있어요".into())
+        );
+        assert_eq!(
+            connect_reply("push://integrations/notion/callback?status=error&reason=exchange_failed&state=s1"),
+            (false, "Notion을 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.".into())
+        );
+        assert_eq!(
+            connect_reply("push://integrations/notion/callback?status=error&reason=something_new&state=s1"),
+            (false, "Notion을 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.".into())
+        );
+    }
+
+    #[test]
+    fn a_callback_error_with_a_wrong_or_missing_state_is_a_normal_connect_failure() {
+        assert_eq!(
+            connect_reply("push://integrations/notion/callback?status=error&reason=authorization_denied&state=other"),
+            (false, "Notion을 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.".into())
+        );
+        assert_eq!(
+            connect_reply("push://integrations/notion/callback?status=error&reason=authorization_denied"),
+            (false, "Notion을 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.".into())
+        );
     }
 }

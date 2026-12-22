@@ -30,9 +30,11 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "net.fetch https://itunes.apple.com",
             "auth.session https://accounts.google.com",
             "auth.session https://github.com",
+            "auth.session https://api.notion.com",
             "auth.callback push://auth/callback",
             "auth.callback push://integrations/github/callback",
             "auth.callback push://integrations/google/callback",
+            "auth.callback push://integrations/notion/callback",
             "auth.apple app.push.bot",
             "device.notifications purpose.notifications",
             "device.push",
@@ -57,6 +59,20 @@ fn the_build_names_one_origin_and_the_grants_fetch_only_from_it() {
             "clipboard.read",
         ]
     );
+}
+
+#[test]
+fn every_integration_callback_has_an_auth_callback_grant() {
+    let grants = PushBot::default().grants().to_string();
+    let callbacks = [
+        crate::features::github::GITHUB_CALLBACK,
+        crate::features::my::GOOGLE_REDIRECT_URI,
+        crate::features::my::NOTION_CALLBACK,
+    ];
+    for callback in callbacks {
+        let grant = format!("auth.callback {callback}");
+        assert!(grants.lines().any(|line| line == grant), "missing grant: {grant}");
+    }
 }
 
 #[test]

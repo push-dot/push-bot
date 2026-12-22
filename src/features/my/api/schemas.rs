@@ -148,6 +148,7 @@ pub fn google_integration(v: &Json) -> GoogleIntegrationWire {
 pub struct NotionIntegrationWire {
     pub enabled: bool,
     pub connected: bool,
+    pub needs_reauth: bool,
     pub page_ids: Vec<String>,
 }
 
@@ -155,6 +156,7 @@ pub fn notion_integration(v: &Json) -> NotionIntegrationWire {
     NotionIntegrationWire {
         enabled: flag(v, "enabled"),
         connected: flag(v, "connected"),
+        needs_reauth: flag(v, "needsReauth"),
         page_ids: list(v.get("pageIds"), |id| id.as_str().map(str::to_string)),
     }
 }
