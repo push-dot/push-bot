@@ -674,6 +674,7 @@
   "connections.google": "Gmail & Calendar",
   "connections.calendar": "Calendar",
   "connections.none": "No services to connect right now",
+  "connections.consentRequired": "You need to agree before using this connection. Update the app to the latest version.",
   "connections.reauthNeeded": "Reconnect needed",
   "connections.reconnect": "Reconnect",
   "connections.disconnect": "Disconnect",

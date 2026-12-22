@@ -131,6 +131,7 @@ pub struct GoogleIntegrationWire {
     pub calendar_status: String,
     pub needs_reauth: bool,
     pub last_synced_at: Option<String>,
+    pub consent_required: bool,
 }
 
 pub fn google_integration(v: &Json) -> GoogleIntegrationWire {
@@ -141,6 +142,7 @@ pub fn google_integration(v: &Json) -> GoogleIntegrationWire {
         calendar_status: text(v, "calendarStatus"),
         needs_reauth: flag(v, "needsReauth"),
         last_synced_at: opt_text(v, "lastSyncedAt"),
+        consent_required: flag(v, "consentRequired"),
     }
 }
 
@@ -150,6 +152,7 @@ pub struct NotionIntegrationWire {
     pub connected: bool,
     pub needs_reauth: bool,
     pub page_ids: Vec<String>,
+    pub consent_required: bool,
 }
 
 pub fn notion_integration(v: &Json) -> NotionIntegrationWire {
@@ -158,5 +161,6 @@ pub fn notion_integration(v: &Json) -> NotionIntegrationWire {
         connected: flag(v, "connected"),
         needs_reauth: flag(v, "needsReauth"),
         page_ids: list(v.get("pageIds"), |id| id.as_str().map(str::to_string)),
+        consent_required: flag(v, "consentRequired"),
     }
 }

@@ -2,6 +2,7 @@ use crate::features::my::*;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::time::Zone;
+use serde_json::json;
 
 const CREDIT: f64 = 6000.0;
 const KST: Zone = Zone::new(540);
@@ -129,6 +130,19 @@ fn google_status_maps_to_a_display_state_and_unknown_is_safe() {
 }
 
 #[test]
+fn google_status_reads_consent_required_true_false_and_missing() {
+    let base =
+        json!({ "enabled": true, "connected": true, "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null });
+    let mut present = base.clone();
+    present["consentRequired"] = json!(true);
+    assert!(google_integration(&present).consent_required);
+    let mut absent = base.clone();
+    absent["consentRequired"] = json!(false);
+    assert!(!google_integration(&absent).consent_required);
+    assert!(!google_integration(&base).consent_required);
+}
+
+#[test]
 fn google_connection_state_prefers_reauth_then_unknown() {
     let wire = |gmail: &str, calendar: &str, needs_reauth: bool, connected: bool| GoogleIntegrationWire {
         enabled: true,
@@ -137,6 +151,7 @@ fn google_connection_state_prefers_reauth_then_unknown() {
         calendar_status: calendar.into(),
         needs_reauth,
         last_synced_at: None,
+        consent_required: false,
     };
     assert_eq!(
         google_connection_state(&wire("CONNECTED", "CONNECTED", false, true)),
@@ -174,6 +189,7 @@ fn a_disabled_gmail_status_leaves_the_calendar_state_to_decide() {
         calendar_status: calendar.into(),
         needs_reauth,
         last_synced_at: None,
+        consent_required: false,
     };
     assert_eq!(google_connection_state(&wire("DISABLED", "CONNECTED", false, true)), GoogleLinkState::Connected);
     assert_eq!(

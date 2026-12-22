@@ -900,28 +900,34 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
             let state = google_connection_state(&wire);
             shapes::GoogleConnection {
                 enabled: wire.enabled,
+                connected: wire.connected,
                 state: state.as_str().into(),
                 status: state.text_in(&app.language),
                 synced: google_synced_text_in(&app.language, wire.last_synced_at.as_deref(), now, zone),
                 gmail_disabled: wire.gmail_status == "DISABLED",
                 error: String::new(),
+                consent_required: wire.consent_required,
             }
         }
         Ok(None) => shapes::GoogleConnection {
             enabled: false,
+            connected: false,
             state: GoogleLinkState::Disconnected.as_str().into(),
             status: app_text(app, "common.notConnected", &[]),
             synced: String::new(),
             gmail_disabled: false,
             error: String::new(),
+            consent_required: false,
         },
         Err(_) => shapes::GoogleConnection {
             enabled: false,
+            connected: false,
             state: GoogleLinkState::Disconnected.as_str().into(),
             status: app_text(app, "common.notConnected", &[]),
             synced: String::new(),
             gmail_disabled: false,
             error: app_text(app, GOOGLE_STATUS_FAILED, &[]),
+            consent_required: false,
         },
     };
     value.to_value()

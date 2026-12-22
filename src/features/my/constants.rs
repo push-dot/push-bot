@@ -10,6 +10,8 @@ pub const TONE_AS_IS: &str = "as_is";
 pub const TONES: [&str; 6] = ["as_is", "professional", "confident", "concise", "technical", "friendly"];
 pub const ACCESS_MODES: [&str; 3] = ["ALWAYS_ASK", "AUTO", "BYPASS"];
 pub const DEFAULT_ACCESS_MODE: &str = "AUTO";
+pub const CONNECTION_CONSENT_REQUIRED: &str = "CONNECTION_CONSENT_REQUIRED";
+pub const CONNECTION_CONSENT_TEXT: &str = "connections.consentRequired";
 
 pub const LANGS: [&str; 2] = ["ko", "en"];
 pub const THEMES: [&str; 3] = ["light", "dark", "system"];

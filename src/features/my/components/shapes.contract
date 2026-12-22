@@ -42,6 +42,7 @@ shape GoogleLinkReply
 shape GoogleSyncReply
   ok: bool
   reauth: bool
+  consentRequired: bool
 
 shape MarketingReply
   ok: bool

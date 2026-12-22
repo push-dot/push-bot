@@ -70,6 +70,7 @@ component NotionPageRowView
     imported: bool
     importing: bool
     failed: bool
+    failedText: string
     toggle: action
     retry: action
     reimport: action
@@ -85,7 +86,7 @@ component NotionPageRowView
           if importing
             text t("notion.importing") class=c1 color="push.t3" testId=`notion-status-${r.id}`
           else if failed
-            text t("notion.importFailedShort") class=c1 color="push.red" testId=`notion-status-${r.id}`
+            text (failedText != "" ? failedText : t("notion.importFailedShort")) class=c1 color="push.red" testId=`notion-status-${r.id}`
           else if imported
             text t("notion.imported") class=c1 color="push.t3" testId=`notion-status-${r.id}`
           row min-height=34 padding="0 13px" border-radius=17 align-items="center" background-color=(checked ? "push.fill2" : "push.fill")
@@ -98,7 +99,7 @@ component NotionPageRowView
               text t("notion.reimport")
             button role="menuitem" press=askDelete popovertarget=`notion-menu-${scope}-${r.id}` popovertargetaction="hide" testId=`notion-delete-${r.id}`
               text t("notion.delete")
-      if failed
+      if failed and failedText == ""
         button press=retry testId=`notion-retry-${r.id}` min-height=44 margin="0 0 8px 20px" padding="8px 14px" background-color="push.fill" border-radius=16 align-self="flex-start"
           text t("common.retry") class=c1 font-weight=700 color="push.t1"
 
@@ -121,6 +122,7 @@ component NotionPagesScreen
   state reconnect = false
   state reconnectMessage = ""
   state toConnections = false
+  state consentRequired = false
   state selected: string[] = []
   state unpicked: string[] = []
   state keys: NotionKey[] = []
@@ -179,6 +181,7 @@ component NotionPagesScreen
     reconnect = false
     reconnectMessage = ""
     toConnections = false
+    consentRequired = false
     limitHit = false
     results = []
     send found = notionSearch(text.trim(), "", false)
@@ -212,6 +215,11 @@ component NotionPagesScreen
           reconnect = false
           reconnectMessage = ""
           commit()
+        else if r.error == t("connections.consentRequired")
+          consentRequired = true
+          loaded = true
+          failed = true
+          errorText = r.error
         else if r.error != ""
           toast = r.error
       case none
@@ -220,7 +228,14 @@ component NotionPagesScreen
     match found
       case some(r)
         if not r.stale
-          if r.toConnections
+          if r.error == t("connections.consentRequired")
+            loaded = true
+            failed = true
+            errorText = r.error
+            reconnect = false
+            toConnections = false
+            consentRequired = true
+          else if r.toConnections
             loaded = true
             failed = true
             errorText = r.error
@@ -269,7 +284,9 @@ component NotionPagesScreen
   action finishImport(done: NotionImportRow[])
     running = false
     importing = ""
-    if done.length > 0
+    if done.filter(r => r.error == t("connections.consentRequired")).length > 0
+      toast = t("connections.consentRequired")
+    else if done.length > 0
       if done.filter(r => not r.ok).length > 0
         toast = t("notion.importResult", success=done.filter(r => r.ok).length, failed=done.filter(r => not r.ok).length)
       else
@@ -285,7 +302,11 @@ component NotionPagesScreen
           running = false
           saveDone = false
           queue = []
-          if r.reconnect
+          if r.error == t("connections.consentRequired")
+            consentRequired = true
+            failed = true
+            errorText = r.error
+          else if r.reconnect
             reconnect = true
             reconnectMessage = r.error
             toast = r.error
@@ -317,6 +338,11 @@ component NotionPagesScreen
           kept = applyResults(kept, [r])
         if r.skipped
           running = false
+        else if r.error == t("connections.consentRequired")
+          consentRequired = true
+          queue = []
+          running = false
+          toast = t("connections.consentRequired")
         else if r.reconnect
           reconnect = true
           reconnectMessage = r.error
@@ -406,7 +432,7 @@ component NotionPagesScreen
           if toConnections
             button press=backToConnections testId="notion-back-connections" padding="8px 16px" background-color="push.fill" border-radius=16
               text t("notion.backToConnections") class=c1 font-weight=700 color="push.t1"
-          else
+          else if not consentRequired
             button press=retry testId="notion-search-retry" padding="8px 16px" background-color="push.fill" border-radius=16
               text t("common.retry") class=c1 font-weight=700 color="push.t1"
       else if not loaded
@@ -425,7 +451,7 @@ component NotionPagesScreen
       else
         list id="notion-pages" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=76 class=headerEdge testId="notion-pages" reachend=loadMore
           for r in rows key=r.id
-            NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
+            NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), failedText=(resultFor(results, r.id).error == t("connections.consentRequired") ? t("connections.consentRequired") : ""), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
           if pending(found) and loaded
             text t("common.loading") role="status" class=c1 color="push.t3" padding=12 testId="notion-paging"
           if limitReached

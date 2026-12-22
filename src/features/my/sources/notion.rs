@@ -5,8 +5,8 @@ use serde_json::{json, Value as Json};
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
-use crate::features::my::ago_text_in;
 use crate::features::my::api::{get_notion_connect, get_notion_pages_next, notion_integration, put_notion_pages_next};
+use crate::features::my::{ago_text_in, CONNECTION_CONSENT_REQUIRED, CONNECTION_CONSENT_TEXT};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_text;
@@ -38,6 +38,15 @@ fn done(app: &App, ok: bool, error_key: &str) -> Next {
     Next::Done(Reply::Answer(Ok(reply(ok, &error))))
 }
 
+fn connect_failed(app: &App, failure: &ApiFailure) -> Next {
+    if failure.code == CONNECTION_CONSENT_REQUIRED {
+        let error = catalog_text(&app.language, CONNECTION_CONSENT_TEXT, &[]);
+        Next::Done(Reply::Answer(Ok(reply(false, &error))))
+    } else {
+        done(app, false, CONNECT_FAILED)
+    }
+}
+
 fn query_param(callback: &str, name: &str) -> Option<String> {
     url::Url::parse(callback)
         .ok()?
@@ -52,9 +61,14 @@ pub fn normalize_id(id: &str) -> String {
 }
 
 fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> (String, bool, bool) {
-    let reconnect = failure.code == RECONNECT_REQUIRED;
-    let to_connections = failure.code == "FEATURE_DISABLED" || failure.code == "NOT_CONNECTED";
-    let message = failure.user_message.clone().unwrap_or_else(|| catalog_text(language, fallback_key, &[]));
+    let consent = failure.code == CONNECTION_CONSENT_REQUIRED;
+    let reconnect = !consent && failure.code == RECONNECT_REQUIRED;
+    let to_connections = !consent && (failure.code == "FEATURE_DISABLED" || failure.code == "NOT_CONNECTED");
+    let message = if consent {
+        catalog_text(language, CONNECTION_CONSENT_TEXT, &[])
+    } else {
+        failure.user_message.clone().unwrap_or_else(|| catalog_text(language, fallback_key, &[]))
+    };
     (message, reconnect, to_connections)
 }
 
@@ -64,6 +78,7 @@ pub fn integration_value(got: Fetched) -> Result<Value, ApiFailure> {
         connected: false,
         needs_reauth: false,
         page_ids: Vec::new(),
+        consent_required: false,
     };
     match got {
         Ok(Some(body)) => {
@@ -72,6 +87,7 @@ pub fn integration_value(got: Fetched) -> Result<Value, ApiFailure> {
             value.connected = wire.connected;
             value.needs_reauth = wire.needs_reauth;
             value.page_ids = wire.page_ids;
+            value.consent_required = wire.consent_required;
             Ok(value.to_value())
         }
         Ok(None) => Ok(value.to_value()),
@@ -253,7 +269,8 @@ impl Flow for NotionConnect {
                         self.step = Step::Authorizing;
                         Next::Need(Need::Native(open_auth_session(&url, CALLBACK, &state, false)))
                     }
-                    _ => done(app, false, CONNECT_FAILED),
+                    Ok(None) => done(app, false, CONNECT_FAILED),
+                    Err(failure) => connect_failed(app, &failure),
                 },
                 Got::Native(outcome) => match auth_reply(&outcome) {
                     Ok(callback) => {
@@ -856,5 +873,100 @@ mod tests {
         );
         let reimport = run_import_row(&mut reimport_world, "p1", "");
         assert_ne!(reimport.key, first.key);
+    }
+
+    fn consent_failure() -> ApiFailure {
+        failure_from(
+            403,
+            Some(&json!({ "error": { "code": "CONNECTION_CONSENT_REQUIRED", "message": "agree", "details": { "service": "notion", "version": 1 } } })),
+            "",
+        )
+    }
+
+    #[test]
+    fn consent_required_uses_the_agreement_text_without_reconnect_or_connections() {
+        let (ko, reconnect, to_connections) = failure_text("ko", &consent_failure(), SEARCH_FAILED);
+        assert_eq!(ko, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert!(!reconnect);
+        assert!(!to_connections);
+        let (en, reconnect, to_connections) = failure_text("en", &consent_failure(), SEARCH_FAILED);
+        assert_eq!(en, catalog_text("en", CONNECTION_CONSENT_TEXT, &[]));
+        assert!(!reconnect);
+        assert!(!to_connections);
+    }
+
+    #[test]
+    fn the_status_reads_consent_required_true_false_and_missing() {
+        let read = |body: Json| {
+            let value = integration_value(Ok(Some(body))).unwrap();
+            shapes::NotionConnection::from_value(&value).unwrap().consent_required
+        };
+        assert!(read(
+            json!({ "enabled": true, "connected": true, "needsReauth": false, "pageIds": [], "consentRequired": true })
+        ));
+        assert!(!read(
+            json!({ "enabled": true, "connected": true, "needsReauth": false, "pageIds": [], "consentRequired": false })
+        ));
+        assert!(!read(json!({ "enabled": true, "connected": true, "needsReauth": false, "pageIds": [] })));
+    }
+
+    #[test]
+    fn a_search_consent_failure_ends_with_the_agreement_text() {
+        let mut world = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path.starts_with("/integrations/notion/search") {
+                Some(reply(403, json!({ "error": { "code": "CONNECTION_CONSENT_REQUIRED", "message": "agree" } })))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND" } })))
+            }
+        });
+        let flow = search_flow(&mut world, "q", "", false);
+        let found = search_reply(world.run(crate::app::kit::Boxed(flow)));
+        assert!(!found.ok);
+        assert_eq!(found.error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert!(!found.reconnect);
+        assert!(!found.to_connections);
+    }
+
+    #[test]
+    fn an_import_consent_failure_ends_the_row_with_the_agreement_text() {
+        let row = shapes::NotionImportRow::from_value(&import_row("ko", "p1", "k1", Err(consent_failure()))).unwrap();
+        assert!(!row.ok);
+        assert_eq!(row.error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert!(!row.reconnect);
+        assert!(!row.to_connections);
+        assert!(!row.skipped);
+    }
+
+    #[test]
+    fn a_page_selection_consent_failure_ends_the_save() {
+        let mut world = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path == "/integrations/notion/pages" && r.method == "GET" {
+                Some(reply(403, json!({ "error": { "code": "CONNECTION_CONSENT_REQUIRED", "message": "agree" } })))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND" } })))
+            }
+        });
+        let saved = run_save(&mut world, &["p1"], &[]);
+        assert!(!saved.ok);
+        assert_eq!(saved.error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert!(!saved.reconnect);
+        assert!(!saved.to_connections);
+    }
+
+    #[test]
+    fn a_connect_consent_failure_says_the_agreement_text() {
+        let mut world = World::new(&crate::app::world::signed_in(), |r: &exact_runner::Request| {
+            let path = r.url.replace(BASE, "");
+            if path == "/integrations/notion/connect" {
+                Some(reply(403, json!({ "error": { "code": "CONNECTION_CONSENT_REQUIRED", "message": "agree" } })))
+            } else {
+                Some(reply(404, json!({ "error": { "code": "NOT_FOUND" } })))
+            }
+        });
+        let (ok, error) = reply_parts(world.run(NotionConnect::new()));
+        assert!(!ok);
+        assert_eq!(error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
     }
 }

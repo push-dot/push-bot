@@ -5,17 +5,20 @@ use GoogleLinkReply, GoogleSyncReply, Reply from "./shapes.contract"
 
 shape GoogleConnection
   enabled: bool
+  connected: bool
   state: string
   status: string
   synced: string
   gmailDisabled: bool
   error: string
+  consentRequired: bool
 
 shape NotionConnection
   enabled: bool
   connected: bool
   needsReauth: bool
   pageIds: string[]
+  consentRequired: bool
 
 component MyConnectionsScreen
   props
@@ -35,12 +38,16 @@ component MyConnectionsScreen
   state toast = ""
   state syncFailed = false
   state syncReauth = false
+  state googleConsent = false
+  state notionConsent = false
   state openPickerAfterConnect = false
   task reloadNotion when active key=active
     after(1, reloadNotion)
   action reloadNotion
     refresh notion
   derive googleState = syncReauth ? "reauth" : google.state
+  derive googleConsentRequired = google.consentRequired or googleConsent
+  derive notionConsentRequired = notion.consentRequired or notionConsent
   action reload
     refresh google
     refresh github
@@ -49,11 +56,18 @@ component MyConnectionsScreen
     if not pending(googleLinked)
       syncFailed = false
       syncReauth = false
+      googleConsent = false
       send googleLinked = meGoogleReconnect()
   action afterGoogleLinked
     match googleLinked
       case some(r)
-        if r.ok
+        if r.error == t("connections.consentRequired")
+          googleConsent = true
+          syncFailed = false
+          syncReauth = false
+          refresh google
+        else if r.ok
+          googleConsent = false
           syncFailed = r.syncFailed
           syncReauth = r.syncReauth
           refresh google
@@ -67,8 +81,14 @@ component MyConnectionsScreen
   action afterGoogleSynced
     match googleSynced
       case some(r)
-        syncFailed = not r.ok
-        syncReauth = r.reauth
+        if r.consentRequired
+          googleConsent = true
+          syncFailed = false
+          syncReauth = false
+        else
+          googleConsent = false
+          syncFailed = not r.ok
+          syncReauth = r.reauth
         refresh google
       case none
         toast = toast
@@ -83,6 +103,7 @@ component MyConnectionsScreen
         if r.ok
           syncFailed = false
           syncReauth = false
+          googleConsent = false
           refresh google
           toast = t("connections.googleDisconnected")
         else if r.error != ""
@@ -104,15 +125,19 @@ component MyConnectionsScreen
   action connectNotion
     if not pending(notionLinked)
       openPickerAfterConnect = not notion.connected and not notion.needsReauth
+      notionConsent = false
       send notionLinked = notionConnect()
   action afterNotionLinked
     match notionLinked
       case some(r)
         if r.ok
+          notionConsent = false
           refresh notion
           if openPickerAfterConnect
             openPickerAfterConnect = false
             open(path("notionPages"))
+        else if r.error == t("connections.consentRequired")
+          notionConsent = true
         else if r.error != ""
           toast = r.error
       case none
@@ -126,6 +151,7 @@ component MyConnectionsScreen
     match notionDisconnected
       case some(r)
         if r.ok
+          notionConsent = false
           refresh notion
           toast = t("connections.notionDisconnected")
         else if r.error != ""
@@ -156,7 +182,12 @@ component MyConnectionsScreen
                     column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
                       text "Google" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
                       text (google.gmailDisabled ? t("connections.calendar") : t("connections.google")) color="push.t3" class=c1 testId="connection-google-description"
-                    if googleState == "reauth"
+                    if googleConsentRequired
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        if google.connected
+                          button press=askGoogleDisconnect testId="connection-google-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                            text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                    else if googleState == "reauth"
                       row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
                         text t("connections.reauthNeeded") color="push.t2" class=b2 text-align="right" testId="connection-google-reauth"
                         button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
@@ -180,9 +211,11 @@ component MyConnectionsScreen
                         text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
                         button press=askGoogleDisconnect testId="connection-google-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
                           text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
-                  if pending(googleLinked) or pending(googleSynced)
+                  if googleConsentRequired
+                    text t("connections.consentRequired") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-google-consent"
+                  else if pending(googleLinked) or pending(googleSynced)
                     text t("connections.importing") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-google-syncing"
-                  else if syncFailed and not syncReauth
+                  else if syncFailed and not syncReauth and not googleConsentRequired
                     row display="flex" align-items="center" gap=8 padding="0 0 12px 0"
                       text t("connections.importFailed") color="push.t3" class=c1 flex=1 min-width=0 testId="connection-google-import-failed"
                       button press=retryGoogleSync disabled=pending(googleSynced) testId="connection-google-sync-retry" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
@@ -210,7 +243,12 @@ component MyConnectionsScreen
                       text "Notion" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
                       if notion.connected
                         text t("connections.notionPicked", count=notion.pageIds.length) color="push.t3" class=c1 testId="connection-notion-picked"
-                    if notion.needsReauth and not notion.connected
+                    if notionConsentRequired
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        if notion.connected
+                          button press=askNotionDisconnect testId="connection-notion-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                            text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                    else if notion.needsReauth and not notion.connected
                       row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
                         text t("connections.reauthNeeded") color="push.t2" class=b2 text-align="right" testId="connection-notion-reauth"
                         button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
@@ -227,6 +265,8 @@ component MyConnectionsScreen
                         text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
                         button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-connect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
                           text t("common.connect") class=c1 font-weight=700 color="push.t1"
+                    if notionConsentRequired
+                      text t("connections.consentRequired") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-notion-consent"
       dialog id=`google-disconnect-${scope}` role="alertdialog" aria-label=t("connections.googleDisconnectTitle")
         text t("connections.googleDisconnectBody") testId="google-disconnect-body"
         button press=disconnectGoogle destructive=true commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-confirm"
