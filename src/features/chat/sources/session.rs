@@ -24,6 +24,7 @@ pub struct Outgoing {
     pub chips: Option<Vec<String>>,
     pub key: String,
     pub tapped_at: f64,
+    pub known_turns: Option<HashSet<String>>,
 }
 
 impl Outgoing {
@@ -100,6 +101,7 @@ pub struct Session {
     pub consent_id: String,
     pub send_interrupted: bool,
     pub known: HashSet<String>,
+    pub claimed_turns: HashSet<String>,
     pub answer: Option<Pick>,
     pub seen: f64,
     pub cards: Edits,
@@ -142,6 +144,7 @@ impl Session {
             consent_id: String::new(),
             send_interrupted: false,
             known: HashSet::new(),
+            claimed_turns: HashSet::new(),
             answer: None,
             seen: 0.0,
             cards: Edits::new(),
@@ -284,6 +287,22 @@ impl Session {
         if self.pending.is_none() && self.consent.is_none() && self.idle() {
             if let Some(next) = self.held.pop_front() {
                 self.launch(next, now);
+            }
+        }
+    }
+
+    fn known_turn_ids(&self) -> HashSet<String> {
+        self.newest.iter().chain(self.older.iter()).map(|turn| turn.id.clone()).collect()
+    }
+
+    pub(super) fn snapshot_sending_turns(&mut self) {
+        if self.sending_started {
+            return;
+        }
+        let known = self.known_turn_ids();
+        if let Some(body) = self.sending.as_mut() {
+            if !self.sending_retry || body.known_turns.is_none() {
+                body.known_turns = Some(known);
             }
         }
     }
@@ -499,14 +518,27 @@ impl Session {
         let previous = self.state.liveness.clone();
         let previous_reread = self.state.liveness.reread_ms;
         let old_items = std::mem::take(&mut self.state.items);
-        let in_transcript = |body: &Outgoing| turns.iter().any(|turn| turn_has_message(turn, body));
-        if let Some(body) = self.sending.clone() {
-            if in_transcript(&body) {
-                let local = self.sending_id.clone();
-                self.accept_sending(&local, now, Some(200));
+        self.snapshot_sending_turns();
+        let mut used = self.claimed_turns.clone();
+        let mut candidates: Vec<(String, Outgoing)> = self.failed_sends.iter().map(|failed| (failed.id.clone(), failed.body.clone())).collect();
+        if let Some(body) = &self.sending {
+            candidates.push((self.sending_id.clone(), body.clone()));
+        }
+        candidates.sort_by_key(|(id, _)| local_order(id));
+        let mut accepted_now: HashSet<String> = HashSet::new();
+        for (id, body) in candidates {
+            if self.accepted.contains(&id) || claim_turn(&turns, &body, &mut used).is_none() {
+                continue;
+            }
+            accepted_now.insert(id.clone());
+            if self.sending_id == id && self.sending.is_some() {
+                self.accept_sending(&id, now, Some(200));
+            } else {
+                self.accepted.insert(id);
             }
         }
-        self.failed_sends.retain(|failed| !in_transcript(&failed.body));
+        self.claimed_turns = used;
+        self.failed_sends.retain(|failed| !accepted_now.contains(&failed.id));
         let mut local_items: Vec<ChatItem> = old_items
             .into_iter()
             .filter(|item| matches!(item, ChatItem::User { id, .. } if id.starts_with("local-") && !self.accepted.contains(id)))
@@ -645,11 +677,12 @@ impl Session {
         let user_message = match &action {
             ChatAction::Frame(StreamEvent {
                 frame: Frame::UserMessage { id, text, masked },
+                turn,
                 ..
-            }) => Some((id.clone(), text.clone(), *masked)),
+            }) => Some((id.clone(), text.clone(), *masked, turn.clone())),
             _ => None,
         };
-        if let (Some(local), Some((id, text, masked))) = (local, user_message) {
+        if let (Some(local), Some((id, text, masked, turn))) = (local, user_message) {
             let mine = self.sending_id == local && (self.sending.is_some() || self.accepted.contains(local));
             if !mine {
                 self.on_action(action, now);
@@ -662,6 +695,9 @@ impl Session {
                 masked,
             });
             self.accept_sending(local, now, Some(200));
+            if let Some(turn) = turn {
+                self.claimed_turns.insert(turn);
+            }
             self.state.liveness.last_byte_at = now;
             self.state.liveness.last_event_at = now;
             self.state.liveness.events = self.state.liveness.events.wrapping_add(1);
@@ -674,6 +710,9 @@ impl Session {
             let keepalive = matches!(&event.frame, Frame::Notice { text } if text.is_empty());
             if mine && !keepalive && event.turn.is_some() {
                 self.accept_sending(local, now, Some(200));
+                if let Some(turn) = &event.turn {
+                    self.claimed_turns.insert(turn.clone());
+                }
             }
         }
         self.on_action(action, now);
@@ -761,11 +800,24 @@ fn local_item(id: &str, body: &Outgoing) -> ChatItem {
     }
 }
 
+fn same_message_text(stored: &str, sent: &str) -> bool {
+    stored == sent || (stored.chars().count() == sent.chars().count() && stored.chars().zip(sent.chars()).all(|(stored, sent)| stored == '*' || stored == sent))
+}
+
+pub(crate) fn claim_turn<'a>(turns: &'a [Turn], body: &Outgoing, used: &mut HashSet<String>) -> Option<&'a Turn> {
+    let turn = turns.iter().find(|turn| !used.contains(&turn.id) && turn_has_message(turn, body))?;
+    used.insert(turn.id.clone());
+    Some(turn)
+}
+
 pub(crate) fn turn_has_message(turn: &Turn, body: &Outgoing) -> bool {
     let Some(user) = turn.user.as_ref() else {
         return false;
     };
-    if user.text != body.text {
+    if body.known_turns.as_ref().is_some_and(|known| known.contains(&turn.id)) {
+        return false;
+    }
+    if !same_message_text(&user.text, &body.text) {
         return false;
     }
     if body.attachments.is_empty() {

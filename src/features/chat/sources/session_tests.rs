@@ -2153,3 +2153,139 @@ fn a_generic_mock_bot_keeps_each_sent_message_and_its_reply() {
     assert_eq!(texts(&after_second_reload), rows);
     assert_eq!(texts(&reopen_with_transcript(&mut w, "musinsa")), rows);
 }
+
+#[test]
+fn an_old_turn_with_the_same_text_does_not_accept_a_failed_send_and_try_again_posts_it() {
+    let transcript = Rc::new(RefCell::new(vec![turn("t1", "네", "이전 답", 1.0)]));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let failed = push(&mut w, id, cut());
+    assert!(failed.rows.iter().any(|r| r.kind == "failed" && r.text == "네"));
+
+    let reread = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reread);
+    assert!(
+        v.rows.iter().any(|r| r.kind == "failed" && r.text == "네"),
+        "the old turn must not accept the failed send: {:?}",
+        texts(&v)
+    );
+
+    let before = streams(&w).len();
+    let retried: shapes::ChatView = ask(&mut w, "chatResend", &[s("b1")]);
+    assert!(retried.rows.iter().any(|r| r.kind == "sending" && r.text == "네"));
+    thread(&mut w, "b1", 2.0);
+    let calls = streams(&w);
+    assert_eq!(calls.len(), before + 1, "Try again posts the message");
+    assert_eq!(calls.last().unwrap().body, json!({ "text": "네" }));
+}
+
+#[test]
+fn two_equal_unsent_messages_and_one_new_turn_accept_one_and_leave_the_other_failed() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let first = thread(&mut w, "b1", 1.0);
+    assert!(push(&mut w, first, cut()).rows.iter().any(|r| r.kind == "failed"));
+    send(&mut w, "b1", "네");
+    let second = thread(&mut w, "b1", 2.0);
+    assert_eq!(push(&mut w, second, cut()).rows.iter().filter(|r| r.kind == "failed").count(), 2);
+
+    *transcript.borrow_mut() = vec![turn("t1", "네", "답", 1.0)];
+    let reread = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reread);
+    assert_eq!(
+        v.rows.iter().filter(|r| r.kind == "failed" && r.text == "네").count(),
+        1,
+        "one local message stays failed: {:?}",
+        texts(&v)
+    );
+    assert_eq!(
+        v.rows.iter().filter(|r| r.kind == "user" && r.text == "네").count(),
+        1,
+        "one turn accepts one local message: {:?}",
+        texts(&v)
+    );
+    assert_eq!(w.app.chat().sessions.of("b1").failed_sends.len(), 1);
+}
+
+#[test]
+fn a_429_does_not_accept_the_send_from_an_old_turn_with_the_same_text() {
+    let mut w = world(|r| {
+        if r.url.contains("/transcript") {
+            return page(vec![turn("t1", "네", "이전 답", 1.0)], None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "네");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(&mut w, id, refusal("RATE_LIMITED", json!({}), 429));
+    assert!(
+        v.rows.iter().any(|r| r.kind == "failed" && r.text == "네"),
+        "the old turn must not accept the 429 send: {:?}",
+        texts(&v)
+    );
+}
+
+#[test]
+fn a_masked_user_message_event_leaves_one_bubble_with_the_masked_text() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "900101-1234567");
+    let id = thread(&mut w, "b1", 1.0);
+    let v = push(
+        &mut w,
+        id,
+        raw(json!({ "type": "user_message", "id": "server-1", "text": "900101-1******", "masked": true })),
+    );
+    assert_eq!(texts(&v), ["user:900101-1******"]);
+
+    *transcript.borrow_mut() = vec![turn("t1", "900101-1******", "확인했어요", 1.0)];
+    let reread = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reread);
+    assert_eq!(texts(&v), ["user:900101-1******", "bot:확인했어요"]);
+}
+
+#[test]
+fn a_transcript_turn_with_masked_text_accepts_the_failed_send_and_leaves_one_bubble() {
+    let transcript = Rc::new(RefCell::new(Vec::<Json>::new()));
+    let seen = transcript.clone();
+    let mut w = world(move |r| {
+        if r.url.contains("/transcript") {
+            return page(seen.borrow().clone(), None, Json::Null);
+        }
+        empty()
+    });
+    thread(&mut w, "b1", 0.0);
+    send(&mut w, "b1", "900101-1234567");
+    let id = thread(&mut w, "b1", 1.0);
+    assert!(push(&mut w, id, cut()).rows.iter().any(|r| r.kind == "failed"));
+
+    *transcript.borrow_mut() = vec![turn("t1", "900101-1******", "확인했어요", 1.0)];
+    let reread = thread(&mut w, "b1", 0.0);
+    let v = answered(&w, reread);
+    assert_eq!(texts(&v), ["user:900101-1******", "bot:확인했어요"]);
+    assert!(!v.rows.iter().any(|r| r.kind == "failed"));
+}

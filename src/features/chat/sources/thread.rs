@@ -335,7 +335,7 @@ impl Thread {
                 let request = stream_request(app, &bot_path(&bot, "messages/stream"), vec![], Some((&body, &key)), token.as_deref());
                 self.stream(app, request, true, Some(local))
             }
-            Then::Send { body, stream, send, local } => {
+            Then::Send { mut body, stream, send, local } => {
                 let retry = {
                     let s = app.chat().sessions.of(&bot);
                     if s.stream != stream || s.send_seq != send {
@@ -361,6 +361,10 @@ impl Thread {
                     s.pending = Some(body);
                     s.pending_local = local;
                     return self.drain(app, now);
+                }
+                s.snapshot_sending_turns();
+                if let Some(sending) = &s.sending {
+                    body.known_turns = sending.known_turns.clone();
                 }
                 let json = body.body();
                 s.sending_key = key.clone();
@@ -535,7 +539,9 @@ impl ChatFlow for Thread {
                 let s = app.chat().sessions.of(&bot);
                 match read {
                     Ok(page) => {
-                        if page.turns.iter().any(|turn| super::session::turn_has_message(turn, &body)) {
+                        let mut used = s.claimed_turns.clone();
+                        if super::session::claim_turn(&page.turns, &body, &mut used).is_some() {
+                            s.claimed_turns = used;
                             s.accept_sending(&local, now, Some(status));
                             s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
                             match page.live {
@@ -768,25 +774,28 @@ impl ChatFlow for Resend {
         };
         let failed = self.failed.take().expect("a resend waits for its transcript read");
         match read {
-            Ok(page) if page.turns.iter().any(|turn| super::session::turn_has_message(turn, &failed.body)) => {
-                s.accept_sending(&failed.id, now, Some(200));
-                s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
-                if let Some(live) = page.live {
-                    s.state.link = Link::Resume {
-                        turn: Some(live.turn_id),
-                        seq: live.last_seq,
-                        retries: 0,
-                        delay_ms: 0.0,
-                        refresh: false,
-                    };
+            Ok(page) => {
+                let mut used = s.claimed_turns.clone();
+                if super::session::claim_turn(&page.turns, &failed.body, &mut used).is_some() {
+                    s.claimed_turns = used;
+                    s.accept_sending(&failed.id, now, Some(200));
+                    s.opened(page.turns, page.next_cursor, page.live.as_ref(), now);
+                    if let Some(live) = page.live {
+                        s.state.link = Link::Resume {
+                            turn: Some(live.turn_id),
+                            seq: live.last_seq,
+                            retries: 0,
+                            delay_ms: 0.0,
+                            refresh: false,
+                        };
+                    }
+                    s.version += 1.0;
+                    flush_sends(app, &self.bot);
+                    self.done(app, now)
+                } else {
+                    start_resend(s, failed, now);
+                    self.done(app, now)
                 }
-                s.version += 1.0;
-                flush_sends(app, &self.bot);
-                self.done(app, now)
-            }
-            Ok(_) => {
-                start_resend(s, failed, now);
-                self.done(app, now)
             }
             Err(_) => {
                 let at = self.failed_at.min(s.failed_sends.len());

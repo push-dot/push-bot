@@ -84,6 +84,7 @@ pub fn outgoing(app: &mut App, bot: &str, text: &str, quick: Option<(String, Str
         chips: (!staged.is_empty()).then(|| staged.iter().map(|a| a.title.clone()).collect()),
         key: String::new(),
         tapped_at: 0.0,
+        known_turns: None,
     }
 }
 
