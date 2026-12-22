@@ -161,7 +161,7 @@
   "bot.consent.gmailTiming": "보내는 시점과 방법: Gmail을 연결하고 메일을 분류할 때마다 암호화된 통신으로 받아요.",
   "bot.consent.readMore": "자세히 보기",
   "bot.consent.recipients": "받는 자",
-  "bot.consent.recipientsBody": "OpenRouter, Inc.(privacy@openrouter.ai, 미국): 요청을 AI 회사에 전달해요.\nAnthropic, PBC(privacy@anthropic.com, 미국): PRO, ULTRA, 기업 플랜 답변을 만들어요.\nTogether AI, Fireworks.ai, Novita AI(미국): FREE 플랜 답변을 만들어요.\nDeepInfra, Particle AI(미국): FREE 플랜 이미지·문서 글자 인식을 해요.\nOpenAI(privacy@openai.com, 미국): Code에서 GPT 모델을 고를 때 처리해요.\nExa Labs, Inc.(privacy@exa.ai, 미국): 웹 검색을 해요. 검색어만 보내요.",
+  "bot.consent.recipientsBody": "OpenRouter, Inc.(privacy@openrouter.ai, 미국): 요청을 AI 회사에 전달해요.\nAnthropic, PBC(privacy@anthropic.com, 미국): PRO, ULTRA, 기업 플랜 답변을 만들어요.\nTogether AI(privacy@together.ai, 미국), Fireworks.ai(privacy@fireworks.ai, 미국): FREE 플랜 답변을 만들어요. 모든 플랜에서 웹 검색, 여러 자료 읽기, 기억과 대화 요약 정리도 해요.\nDeepInfra, Inc.(policy@deepinfra.com, 미국): 모든 플랜에서 스캔한 PDF처럼 글자를 바로 읽을 수 없는 문서의 글자를 읽어요.\nOpenAI(privacy@openai.com, 미국): Code에서 GPT 모델을 고를 때 처리해요.\nExa Labs, Inc.(privacy@exa.ai, 미국): 웹 검색을 해요. 검색어만 보내요.",
   "bot.consent.referenceBody": "내 서류의 문장을 연락처, 링크, 숫자, 회사 이름을 가린 뒤 다른 이용자 Bot의 참고 예시로 써요. 사람 이름이나 학교 이름은 가려지지 않을 수 있어요. 동의하지 않아도 Bot을 그대로 쓸 수 있어요.",
   "bot.consent.referenceTitle": "참고 데이터 제공(선택)",
   "bot.consent.refusal": "거부 방법과 거부하면 결과",
