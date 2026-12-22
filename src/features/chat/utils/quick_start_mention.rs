@@ -1,16 +1,13 @@
 use crate::features::applications::brand_color;
 use crate::features::my::ago_text;
 use crate::shared::api::contract::LinkKind;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::hangul::search_hangul;
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::number::js_round;
 use crate::shared::utils::text::{initial_of, is_js_space};
 use crate::shared::utils::time::Zone;
 
-pub const MENTION_POSTINGS: &str = "북마크 공고";
-pub const MENTION_DOCS: &str = "보관함 › 서류";
-pub const MENTION_LINKS: &str = "내 링크";
-const DOC_AI_MADE: &str = "Bot으로 만듦";
 const BYTES_PER_KB: f64 = 1000.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,13 +65,13 @@ pub struct MentionSources {
     pub links: Vec<MentionLink>,
 }
 
-fn link_kind_label(kind: LinkKind) -> &'static str {
+fn link_kind_label(language: &str, kind: LinkKind) -> String {
     match kind {
-        LinkKind::Job => "공고",
-        LinkKind::Github => "GitHub",
-        LinkKind::Portfolio => "포트폴리오",
-        LinkKind::Blog => "블로그",
-        LinkKind::Other => "기타",
+        LinkKind::Job => catalog_text(language, "materials.link.kind.job", &[]),
+        LinkKind::Github => "GitHub".into(),
+        LinkKind::Portfolio => catalog_text(language, "materials.link.kind.portfolio", &[]),
+        LinkKind::Blog => catalog_text(language, "materials.link.kind.blog", &[]),
+        LinkKind::Other => catalog_text(language, "materials.link.kind.other", &[]),
     }
 }
 
@@ -83,10 +80,10 @@ fn bare_url(url: &str) -> &str {
     url.strip_suffix('/').unwrap_or(url)
 }
 
-fn doc_sub(d: &MentionDoc, now: f64, zone: Zone) -> String {
+fn doc_sub(language: &str, d: &MentionDoc, now: f64, zone: Zone) -> String {
     let ago = ago_text(&d.created_at, now, zone);
     if d.origin.as_deref() == Some("AI") {
-        format!("{DOC_AI_MADE} · {ago}")
+        format!("{} · {ago}", catalog_text(language, "chat.mention.doc.aiMade", &[]))
     } else {
         format!("{ago} · {}KB", js_round(d.size / BYTES_PER_KB))
     }
@@ -103,7 +100,7 @@ fn mention(id: &str, kind: MentionKind, title: String, sub: String) -> MentionIt
     }
 }
 
-pub fn mention_groups(src: &MentionSources, now: f64, zone: Zone) -> Vec<MentionGroup> {
+pub fn mention_groups(language: &str, src: &MentionSources, now: f64, zone: Zone) -> Vec<MentionGroup> {
     let postings = src
         .postings
         .iter()
@@ -116,7 +113,7 @@ pub fn mention_groups(src: &MentionSources, now: f64, zone: Zone) -> Vec<Mention
     let docs = src
         .docs
         .iter()
-        .map(|d| mention(&d.id, MentionKind::File, display_name(&d.file_name).into(), doc_sub(d, now, zone)))
+        .map(|d| mention(&d.id, MentionKind::File, display_name(&d.file_name).into(), doc_sub(language, d, now, zone)))
         .collect();
     let links = src
         .links
@@ -126,21 +123,21 @@ pub fn mention_groups(src: &MentionSources, now: f64, zone: Zone) -> Vec<Mention
                 &l.id,
                 MentionKind::Link,
                 l.title.clone(),
-                format!("{} · {}", link_kind_label(l.kind), bare_url(&l.url)),
+                format!("{} · {}", link_kind_label(language, l.kind), bare_url(&l.url)),
             )
         })
         .collect();
     vec![
         MentionGroup {
-            title: MENTION_POSTINGS.into(),
+            title: catalog_text(language, "chat.mention.group.postings", &[]),
             items: postings,
         },
         MentionGroup {
-            title: MENTION_DOCS.into(),
+            title: catalog_text(language, "chat.mention.group.docs", &[]),
             items: docs,
         },
         MentionGroup {
-            title: MENTION_LINKS.into(),
+            title: catalog_text(language, "chat.mention.group.links", &[]),
             items: links,
         },
     ]
@@ -182,6 +179,6 @@ pub fn first_mention(groups: &[MentionGroup], query: &str) -> Option<MentionItem
     groups.first()?.items.first().cloned()
 }
 
-pub fn mention_empty(query: &str) -> String {
-    format!("“{query}”에 맞는 항목이 없어요")
+pub fn mention_empty(language: &str, query: &str) -> String {
+    catalog_text(language, "chat.mention.empty", &[("query", query)])
 }

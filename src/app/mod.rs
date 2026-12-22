@@ -118,6 +118,7 @@ impl App {
 
     pub fn chat(&mut self) -> &mut Chat {
         self.chat.sync(self.auth.sessions.sign_in());
+        self.chat.set_language(&self.language);
         &mut self.chat
     }
 

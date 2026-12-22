@@ -622,6 +622,7 @@ pub struct ChatState {
     pub reconnecting_banner: bool,
     pub reconnect_failures: usize,
     pub reconnect_started_at: Option<f64>,
+    pub language: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]

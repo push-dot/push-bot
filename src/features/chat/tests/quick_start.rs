@@ -22,8 +22,11 @@ fn posting(id: &str, company: &str) -> QsPosting {
 
 #[test]
 fn recruiting_app_chips_stay_hidden_until_the_server_flag_exists() {
-    assert_eq!(quick_starts_for("push").iter().map(|q| q.key).collect::<Vec<_>>(), ["link", "exp", "post"]);
-    assert_eq!(quick_starts_for("company").iter().map(|q| q.key).collect::<Vec<_>>(), ["exp"]);
+    assert_eq!(
+        quick_starts_for("ko", "push").iter().map(|q| q.key).collect::<Vec<_>>(),
+        ["link", "exp", "post"]
+    );
+    assert_eq!(quick_starts_for("ko", "company").iter().map(|q| q.key).collect::<Vec<_>>(), ["exp"]);
     assert_eq!(
         HIDDEN_UNTIL_RECRUITING_APP,
         ["match", "gap", "fit", "boost", "deadline", "status", "calendar", "hub", "reply", "coffee"]
@@ -37,7 +40,7 @@ fn fit_lists_bookmarks_first_with_the_first_preselected_and_the_recent_postings_
         recent: Some(vec![posting("p3", "당근")]),
         ..QsSources::default()
     };
-    let data = items_of("fit", &sources, &now());
+    let data = items_of("ko", "fit", &sources, &now());
     assert_eq!(data.segments, ["북마크 2", "최근 본 공고"]);
     let got: Vec<(&str, usize, bool)> = data.items.iter().map(|i| (i.id.as_str(), i.seg, i.selected)).collect();
     assert_eq!(got, [("p1", 0, true), ("p2", 0, false), ("p3", 1, false)]);
@@ -61,7 +64,7 @@ fn status_splits_active_applications_from_all_and_preselects_the_ones_under_way(
         applications: Some(vec![app("a1", ApplicationStage::Applied), app("a2", ApplicationStage::Rejected)]),
         ..QsSources::default()
     };
-    let data = items_of("status", &sources, &now());
+    let data = items_of("ko", "status", &sources, &now());
     assert_eq!(data.segments, ["진행 중 1", "전체 2"]);
     assert_eq!(data.items.iter().filter(|i| i.seg == 0).map(|i| i.id.as_str()).collect::<Vec<_>>(), ["a1"]);
     assert_eq!(data.items.iter().filter(|i| i.selected).map(|i| i.id.as_str()).collect::<Vec<_>>(), ["a1"]);
@@ -83,7 +86,7 @@ fn reply_keeps_unanswered_offers_and_marks_a_new_one() {
         offers: Some(vec![offer("o1", "SENT"), offer("o2", "ACCEPTED"), offer("o3", "READ")]),
         ..QsSources::default()
     };
-    let data = items_of("reply", &sources, &now());
+    let data = items_of("ko", "reply", &sources, &now());
     let got: Vec<(&str, &str)> = data.items.iter().map(|i| (i.id.as_str(), i.badge.as_str())).collect();
     assert_eq!(got, [("o1", "새 제안"), ("o3", "")]);
 }
@@ -91,10 +94,13 @@ fn reply_keeps_unanswered_offers_and_marks_a_new_one() {
 #[test]
 fn the_hub_profile_leads_the_document_choices() {
     assert_eq!(
-        doc_choices(&[QsDoc {
-            id: "d1".into(),
-            file_name: "이력서.pdf".into()
-        }]),
+        doc_choices(
+            "ko",
+            &[QsDoc {
+                id: "d1".into(),
+                file_name: "이력서.pdf".into()
+            }]
+        ),
         [(HUB_DOC_ID.to_string(), "기본 프로필".to_string()), ("d1".to_string(), "이력서".to_string())]
     );
 }
@@ -103,6 +109,7 @@ fn the_hub_profile_leads_the_document_choices() {
 fn a_link_needs_a_real_address_and_names_the_document_with_the_right_particle() {
     assert_eq!(
         start_of(
+            "ko",
             "link",
             &QsInput {
                 url: "toss".into(),
@@ -112,6 +119,7 @@ fn a_link_needs_a_real_address_and_names_the_document_with_the_right_particle() 
         None
     );
     let sent = start_of(
+        "ko",
         "link",
         &QsInput {
             url: "https://toss.im/jobs/1".into(),
@@ -127,6 +135,7 @@ fn a_link_needs_a_real_address_and_names_the_document_with_the_right_particle() 
 #[test]
 fn boost_needs_a_job_and_a_document_and_carries_the_document_id() {
     let job = items_of(
+        "ko",
         "boost",
         &QsSources {
             bookmarks: Some(vec![posting("p1", "토스")]),
@@ -137,6 +146,7 @@ fn boost_needs_a_job_and_a_document_and_carries_the_document_id() {
     .items;
     assert_eq!(
         start_of(
+            "ko",
             "boost",
             &QsInput {
                 picked: job.clone(),
@@ -146,6 +156,7 @@ fn boost_needs_a_job_and_a_document_and_carries_the_document_id() {
         None
     );
     let sent = start_of(
+        "ko",
         "boost",
         &QsInput {
             picked: job,
@@ -163,9 +174,10 @@ fn boost_needs_a_job_and_a_document_and_carries_the_document_id() {
 
 #[test]
 fn deadline_sends_with_no_input_and_calendar_falls_back_to_the_week() {
-    assert_eq!(start_of("deadline", &QsInput::default()).unwrap().intent, "deadline_postings");
+    assert_eq!(start_of("ko", "deadline", &QsInput::default()).unwrap().intent, "deadline_postings");
     assert_eq!(
         start_of(
+            "ko",
             "calendar",
             &QsInput {
                 task: "이번 주 정리하기".into(),
@@ -196,6 +208,7 @@ fn groups() -> Vec<MentionGroup> {
         origin: origin.map(str::to_string),
     };
     mention_groups(
+        "ko",
         &MentionSources {
             postings: vec![
                 MentionPosting {
@@ -241,12 +254,12 @@ fn marks_take_whole_graphemes_and_fall_back_to_an_icon() {
         }]),
         ..QsSources::default()
     };
-    let fit = items_of("fit", &sources, &now());
+    let fit = items_of("ko", "fit", &sources, &now());
     assert_eq!(
         fit.items.iter().map(|i| (i.mark.as_str(), i.mark_icon.as_str())).collect::<Vec<_>>(),
         [("", "building"), ("🦊", "")]
     );
-    let reply = items_of("reply", &sources, &now());
+    let reply = items_of("ko", "reply", &sources, &now());
     assert_eq!(
         reply.items.iter().map(|i| (i.mark.as_str(), i.mark_icon.as_str())).collect::<Vec<_>>(),
         [("", "person")]
@@ -256,6 +269,7 @@ fn marks_take_whole_graphemes_and_fall_back_to_an_icon() {
 #[test]
 fn mention_marks_take_whole_graphemes_and_fall_back_to_a_company_icon() {
     let groups = mention_groups(
+        "ko",
         &MentionSources {
             postings: vec![
                 MentionPosting {
@@ -328,7 +342,7 @@ fn the_first_row_is_lit_only_once_something_is_typed() {
     let groups = groups();
     assert_eq!(first_mention(&filter_mentions(&groups, ""), ""), None);
     assert_eq!(first_mention(&filter_mentions(&groups, "디"), "디").unwrap().id, "p2");
-    assert_eq!(mention_empty("토"), "“토”에 맞는 항목이 없어요");
+    assert_eq!(mention_empty("ko", "토"), "“토”에 맞는 항목이 없어요");
 }
 
 fn picker_now() -> Local {
@@ -361,13 +375,16 @@ fn pick_posting(career_min: f64, career_max: Option<f64>, deadline: Option<&str>
 #[test]
 fn rows_read_as_fo_mobile_file_size_and_day_posting_place_career_and_d_day() {
     let now = picker_now();
-    assert_eq!(doc_meta(120_400.0, "2026-12-01T03:00:00Z", &now), "120KB · 12월 1일");
-    assert_eq!(doc_meta(2_340_000.0, "2026-12-01T03:00:00Z", &now), "2.3MB · 12월 1일");
-    assert_eq!(posting_meta(&pick_posting(3.0, Some(5.0), Some("2026-12-10")), &now), "서울 · 경력 3–5년 · D-7");
-    assert_eq!(posting_meta(&pick_posting(0.0, None, None), &now), "서울 · 신입");
-    assert_eq!(dday("2026-12-03T23:00:00", &now), "D-Day");
-    assert_eq!(dday("2026-12-01", &now), "마감");
-    let sections = pick_sections(&[doc("a", 120_400.0)], &[pick_posting(3.0, Some(5.0), Some("2026-12-10"))], &now);
+    assert_eq!(doc_meta("ko", 120_400.0, "2026-12-01T03:00:00Z", &now), "120KB · 12월 1일");
+    assert_eq!(doc_meta("ko", 2_340_000.0, "2026-12-01T03:00:00Z", &now), "2.3MB · 12월 1일");
+    assert_eq!(
+        posting_meta("ko", &pick_posting(3.0, Some(5.0), Some("2026-12-10")), &now),
+        "서울 · 경력 3–5년 · D-7"
+    );
+    assert_eq!(posting_meta("ko", &pick_posting(0.0, None, None), &now), "서울 · 신입");
+    assert_eq!(dday("ko", "2026-12-03T23:00:00", &now), "D-Day");
+    assert_eq!(dday("ko", "2026-12-01", &now), "마감");
+    let sections = pick_sections("ko", &[doc("a", 120_400.0)], &[pick_posting(3.0, Some(5.0), Some("2026-12-10"))], &now);
     let got: Vec<(&str, &str)> = sections.iter().map(|s| (s.title.as_str(), s.rows[0].title.as_str())).collect();
     assert_eq!(got, [("서류", "a"), ("북마크", "토스 · 서버 개발자")]);
 }
@@ -380,7 +397,7 @@ fn a_pick_joins_the_draft_after_a_space() {
 
 #[test]
 fn the_menu_names_the_material_and_offers_four_places() {
-    let v = change_view("menu", "포트폴리오.pdf", &[], &[], &picker_now());
+    let v = change_view("ko", "menu", "포트폴리오.pdf", &[], &[], &picker_now());
     assert_eq!((v.title.as_str(), v.message.as_str()), ("어떤 자료로 바꿀까요?", "포트폴리오"));
     let rows: Vec<(&str, bool)> = v.rows.iter().map(|r| (r.label.as_str(), r.chevron)).collect();
     assert_eq!(
@@ -396,11 +413,11 @@ fn the_menu_names_the_material_and_offers_four_places() {
 
 #[test]
 fn a_list_shows_its_three_newest_rows_and_more_past_them_an_empty_one_says_so() {
-    let docs = change_view("docs", "", &["a", "b", "c", "d"].map(|id| doc(id, 120_400.0)), &[], &picker_now());
+    let docs = change_view("ko", "docs", "", &["a", "b", "c", "d"].map(|id| doc(id, 120_400.0)), &[], &picker_now());
     assert_eq!(docs.rows.iter().map(|r| r.label.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
     assert!(docs.more);
     assert_eq!(
-        change_view("bookmarks", "", &[], &[], &picker_now()),
+        change_view("ko", "bookmarks", "", &[], &[], &picker_now()),
         ChangeView {
             title: "북마크한 공고".into(),
             message: "북마크한 공고가 아직 없어요".into(),
@@ -421,6 +438,7 @@ fn a_copied_link_is_one_web_address() {
 #[test]
 fn a_career_post_sends_no_document_even_when_one_was_picked_before() {
     let sent = start_of(
+        "ko",
         "post",
         &QsInput {
             custom: "이직 회고".into(),
@@ -430,4 +448,17 @@ fn a_career_post_sends_no_document_even_when_one_was_picked_before() {
     )
     .unwrap();
     assert_eq!((sent.intent.as_str(), sent.document_id.as_str()), ("career_post", ""));
+}
+
+#[test]
+fn english_quick_start_prompts_keep_the_korean_line_count() {
+    let input = QsInput {
+        url: "https://example.com/job".into(),
+        doc: "이력서".into(),
+        ..QsInput::default()
+    };
+    let ko = start_of("ko", "link", &input).unwrap();
+    let en = start_of("en", "link", &input).unwrap();
+    assert_eq!(ko.message.lines().count(), en.message.lines().count());
+    assert_eq!(en.message, "Update 이력서 to match the job posting at https://example.com/job");
 }

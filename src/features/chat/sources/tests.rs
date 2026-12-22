@@ -255,16 +255,19 @@ fn the_review_sheet_shows_the_lines_the_chat_put_there() {
     assert_eq!(page.title, "Push 프로필");
     assert_eq!(
         page.rows.len(),
-        crate::features::chat::review_view(&[
-            crate::features::chat::ReviewLine {
-                sign: "+".into(),
-                text: "## 경력".into()
-            },
-            crate::features::chat::ReviewLine {
-                sign: "-".into(),
-                text: "옛 줄".into()
-            },
-        ])
+        crate::features::chat::review_view(
+            "ko",
+            &[
+                crate::features::chat::ReviewLine {
+                    sign: "+".into(),
+                    text: "## 경력".into()
+                },
+                crate::features::chat::ReviewLine {
+                    sign: "-".into(),
+                    text: "옛 줄".into()
+                },
+            ]
+        )
         .len()
     );
     let none: shapes::ReviewPage = ask(&mut w, "chatReview", &[s("b2")]);
@@ -360,14 +363,14 @@ fn the_pick_list_and_the_change_sheet_leave_out_a_list_that_fails() {
 
 fn docs_free_title(w: &mut World) -> String {
     let local = w.app.zone.at(w.now);
-    crate::features::chat::change_view("menu", "이력서", &[], &[], &local).title
+    crate::features::chat::change_view("ko", "menu", "이력서", &[], &[], &local).title
 }
 
 #[test]
 fn chips_and_posting_links_answer_without_a_request() {
     let (mut w, calls) = world(|_, _| down());
     let chips: shapes::Chips = ask(&mut w, "chatChips", &[s("push")]);
-    assert_eq!(chips.items.len(), crate::features::chat::quick_starts_for("push").len());
+    assert_eq!(chips.items.len(), crate::features::chat::quick_starts_for("ko", "push").len());
     let link: shapes::PostingLink = ask(&mut w, "chatPostingLink", &[s("p 1")]);
     assert_eq!(link.app_url, "push://postings/p%201");
     let copied: shapes::CopiedLink = ask(&mut w, "chatCopiedLink", &[s("b1")]);
@@ -591,5 +594,5 @@ fn keys_typed_while_the_at_lists_are_out_ask_nothing_more_since_the_lists_keep_t
     let typed: shapes::MentionView = ask(&mut w, "chatMentions", &[s("토스"), read.to_value()]);
     assert_eq!(typed.first_id, "p1");
     let none: shapes::MentionView = ask(&mut w, "chatMentions", &[s("없는말"), read.to_value()]);
-    assert_eq!(none.empty, crate::features::chat::mention_empty("없는말"));
+    assert_eq!(none.empty, crate::features::chat::mention_empty("ko", "없는말"));
 }

@@ -33,7 +33,8 @@ impl ChatFlow for Change {
         if let Some(change) = self.change.take() {
             change(app, &self.bot, now);
         }
-        let view = app.chat().sessions.of(&self.bot).view(now, "");
+        let language = crate::shared::infra::language::app_language(app).to_string();
+        let view = app.chat().sessions.of(&self.bot).view(&language, now, "");
         crate::app::flow::Next::Done(crate::app::flow::Reply::Answer(Ok(view.to_value())))
     }
 }

@@ -346,7 +346,7 @@ fn a_send_posts_the_text_with_staged_materials_folds_tokens_and_resumes_after_a_
 fn quick(w: &mut World, bot: &str, text: &str, intent: &str, document: &str) -> shapes::ChatView {
     let body = super::core::outgoing(&mut w.app, bot, text, Some((intent.into(), document.into())));
     w.app.chat().sessions.of(bot).send(body, w.now);
-    w.app.chat().sessions.of(bot).view(w.now, "")
+    w.app.chat().sessions.of(bot).view("ko", w.now, "")
 }
 
 #[test]

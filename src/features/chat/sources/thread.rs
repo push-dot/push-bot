@@ -19,6 +19,7 @@ use crate::features::chat::{
 use crate::features::files::{upload_failure_kind, UploadFailure};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
+use crate::shared::infra::language::app_language;
 
 const HTTP_ACCEPTED: u16 = 202;
 const HTTP_NO_CONTENT: u16 = 204;
@@ -29,7 +30,8 @@ fn answer(v: impl ContractValue) -> Reply {
 }
 
 fn view_of(app: &mut App, bot: &str, now: f64, stop_error: &str) -> Reply {
-    answer(app.chat().sessions.of(bot).view(now, stop_error))
+    let language = app_language(app).to_string();
+    answer(app.chat().sessions.of(bot).view(&language, now, stop_error))
 }
 
 pub fn close_of(outcome: &Outcome) -> CloseReason {
@@ -521,20 +523,21 @@ impl ChatFlow for Stop {
         if got == Got::Start {
             return post_cancel(&self.bot);
         }
+        let language = app_language(app).to_string();
         let s = app.chat().sessions.of(&self.bot);
         match data_of(got) {
             Ok(done) => {
                 let resumable = done.as_ref().and_then(|d| d.get("resumable")).and_then(Json::as_bool).unwrap_or_default();
                 s.stream += 1;
                 s.dispatch(&ChatAction::Stopped { resumable });
-                Next::Done(answer(s.view(now, "")))
+                Next::Done(answer(s.view(&language, now, "")))
             }
             Err(f) if f.kind == ErrorKind::Conflict => {
                 s.stream += 1;
                 s.dispatch(&ChatAction::Stopped { resumable: false });
-                Next::Done(answer(s.view(now, "")))
+                Next::Done(answer(s.view(&language, now, "")))
             }
-            Err(f) => Next::Done(answer(s.view(now, stop_copy(f.kind)))),
+            Err(f) => Next::Done(answer(s.view(&language, now, &stop_copy(&language, f.kind)))),
         }
     }
 }
@@ -563,7 +566,10 @@ impl ChatFlow for Clear {
             return delete_transcript(&self.bot);
         }
         match data_of(got) {
-            Ok(_) => Next::Done(answer(app.chat().sessions.cleared(&self.bot).view(now, ""))),
+            Ok(_) => {
+                let language = app_language(app).to_string();
+                Next::Done(answer(app.chat().sessions.cleared(&self.bot).view(&language, now, "")))
+            }
             Err(f) => Next::Done(Reply::Answer(Err(f))),
         }
     }
@@ -650,9 +656,10 @@ impl PageBack {
     }
 
     fn found(&self, app: &mut App) -> bool {
+        let language = app_language(app).to_string();
         let s = app.chat().sessions.of(&self.bot);
         let mut rows = s.older_rows();
-        rows.extend(rows_of(&s.state.items, &CardContext::default()));
+        rows.extend(rows_of(&language, &s.state.items, &CardContext::default()));
         !s.focus_of(&rows, &self.want).is_empty()
     }
 
@@ -679,12 +686,13 @@ impl PageBack {
     }
 
     fn answer(&self, app: &mut App, now: f64) -> Reply {
+        let language = app_language(app).to_string();
         let s = app.chat().sessions.of(&self.bot);
         let older = s.older_rows();
         match &self.paged {
             Paged::Older => {
                 let mut all = older.clone();
-                all.extend(rows_of(&s.state.items, &CardContext::default()));
+                all.extend(rows_of(&language, &s.state.items, &CardContext::default()));
                 let focus = s.focus_of(&all, &self.want);
                 answer(shapes::OlderView {
                     rows: super::view::rows(older),
@@ -693,7 +701,7 @@ impl PageBack {
                 })
             }
             Paged::Marked { query, ordinal } => {
-                let newest = s.live_rows(s.thread(now).rows);
+                let newest = s.live_rows(s.thread(&language, now).rows);
                 let mut all = older;
                 all.extend(newest);
                 let focus = s.focus_of(&all, &self.want);

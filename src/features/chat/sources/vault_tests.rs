@@ -77,7 +77,7 @@ fn failing(status: u16, code: &str) -> Outcome {
 }
 
 fn everything_kept(w: &mut World) -> String {
-    let view = w.app.chat().sessions.of("b1").view(0.0, "");
+    let view = w.app.chat().sessions.of("b1").view("ko", 0.0, "");
     format!("{:?} {:?}", w.app.chat().sessions.of("b1").state, view.to_value())
 }
 
@@ -210,7 +210,7 @@ fn open_requests_come_back_as_cards_after_a_reload() {
     assert!(ask::<shapes::VaultReply>(&mut w, "chatVaultPending", &[s("b1"), s("e")]).ok);
     assert_eq!(status_of(&mut w, "r9"), "pending".to_string());
     assert_eq!(w.calls[0].path, "/vault/requests?status=pending");
-    assert!(!w.app.chat().sessions.of("b1").view(0.0, "").running);
+    assert!(!w.app.chat().sessions.of("b1").view("ko", 0.0, "").running);
 }
 
 #[test]

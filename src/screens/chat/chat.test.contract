@@ -874,6 +874,17 @@ test "an empty chat offers the quick start chips, and they go once there is a dr
   type "composer" "안녕"
   expect tree missing "chat-quick-start"
 
+test "the quick start chips use the English catalog on an English device"
+  locale "en-US"
+  at "/bots/b1"
+  pass source access
+  reload
+  clock data
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock data
+  expect tree has "chip-link"
+  expect text "chip-link" == "Match with a job link"
+
 test "the quick start chips stay on one line and scroll sideways instead of wrapping"
   prefer root-font-size "53"
   at "/bots/b1"

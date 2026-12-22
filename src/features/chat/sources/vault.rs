@@ -13,6 +13,8 @@ use crate::features::vault::{
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::infra::language::app_language;
+use crate::shared::utils::catalog::catalog_text;
 
 const REFUSED_CODE: &str = "SECRET_KIND_REFUSED";
 const IDENTITY_REFUSED_CODE: &str = "IDENTITY_NOT_ACCEPTED";
@@ -62,23 +64,23 @@ fn fields_of(kind: &str, args: &[Value]) -> Map<String, Json> {
         .collect()
 }
 
-fn sheet_title(card: &VaultCard) -> String {
+fn sheet_title(language: &str, card: &VaultCard) -> String {
     match card.kind.as_str() {
-        KIND_LOGIN => "로그인 정보".into(),
-        KIND_OTP => "인증 코드".into(),
-        _ if card.label.is_empty() => "보안 입력".into(),
+        KIND_LOGIN => catalog_text(language, "chat.vault.loginTitle", &[]),
+        KIND_OTP => catalog_text(language, "chat.vault.code", &[]),
+        _ if card.label.is_empty() => catalog_text(language, "agenda.kind.vaultRequest.fallbackTitle", &[]),
         _ => card.label.clone(),
     }
 }
 
-fn view(card: &VaultCard) -> shapes::VaultRequest {
+fn view(language: &str, card: &VaultCard) -> shapes::VaultRequest {
     shapes::VaultRequest {
         found: true,
         missing: false,
         flow: card.flow.clone(),
         kind: card.kind.clone(),
         label: card.label.clone(),
-        title: sheet_title(card),
+        title: sheet_title(language, card),
         site: site_line(&card.site_name, &card.site_domain),
         status: card.status.clone(),
         refused: is_refused_label(&card.label),
@@ -116,11 +118,16 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
     match source {
         "chatVaultRequest" => {
             let found = card_of(app, &bot, &request_id);
-            super::owned::now(found.as_ref().map_or_else(shapes::VaultRequest::default, view).to_value())
+            super::owned::now(
+                found
+                    .as_ref()
+                    .map_or_else(shapes::VaultRequest::default, |card| view(app_language(app), card))
+                    .to_value(),
+            )
         }
         "chatVaultFetchRequest" => {
             let request_id = text(args, 1);
-            run(Steps::new(vec![get_pending_requests()], move |_, _, _, got| {
+            run(Steps::new(vec![get_pending_requests()], move |app, _, _, got| {
                 Ok(pending_cards(&got, &bot)
                     .iter()
                     .find(|c| c.request_id == request_id)
@@ -129,7 +136,7 @@ pub fn start(app: &mut App, source: &str, args: &[Value]) -> Started {
                             missing: true,
                             ..Default::default()
                         },
-                        view,
+                        |card| view(app_language(app), card),
                     )
                     .to_value())
             }))

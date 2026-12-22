@@ -52,7 +52,7 @@ fn expire(w: &mut World) {
 
 fn next_chat(w: &mut World) -> (crate::shapes::ChatView, usize, usize, usize) {
     let s = w.app.chat().sessions.of("b1");
-    (s.view(w.now, ""), s.older_rows().len(), s.older_pages, w.calls.len())
+    (s.view("ko", w.now, ""), s.older_rows().len(), s.older_pages, w.calls.len())
 }
 
 fn switch(w: &mut World) {

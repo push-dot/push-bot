@@ -1,4 +1,5 @@
 use super::quick_start_items::QsPosting;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::display_name;
 use crate::shared::utils::number::{js_round, to_fixed};
 use crate::shared::utils::time::Local;
@@ -6,8 +7,6 @@ use crate::shared::utils::time::Local;
 const BYTES_PER_KB: f64 = 1000.0;
 const BYTES_PER_MB: f64 = 1_000_000.0;
 pub const MATERIAL_RECENT: usize = 3;
-pub const PICK_DOCS: &str = "서류";
-pub const PICK_BOOKMARKS: &str = "북마크";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PickRow {
@@ -52,12 +51,14 @@ pub struct ChangeView {
     pub more: bool,
 }
 
-pub fn dday(iso: &str, now: &Local) -> String {
-    let Some(at) = now.zone.parse(iso) else { return "마감".into() };
+pub fn dday(language: &str, iso: &str, now: &Local) -> String {
+    let Some(at) = now.zone.parse(iso) else {
+        return catalog_text(language, "chat.quickStart.deadline.closed", &[]);
+    };
     match now.zone.days_between(now, &at) {
         n if n > 0 => format!("D-{n}"),
         0 => "D-Day".into(),
-        _ => "마감".into(),
+        _ => catalog_text(language, "chat.quickStart.deadline.closed", &[]),
     }
 }
 
@@ -65,35 +66,47 @@ fn truthy(n: Option<f64>) -> Option<f64> {
     n.filter(|n| *n != 0.0 && !n.is_nan())
 }
 
-fn career_label(min: f64, max: Option<f64>) -> String {
+fn career_label(language: &str, min: f64, max: Option<f64>) -> String {
     match truthy(max) {
-        None if min == 0.0 => "신입".into(),
-        Some(max) => format!("{min}–{max}년"),
-        None => format!("{min}년+"),
+        None if min == 0.0 => catalog_text(language, "chat.quickStart.career.newcomer", &[]),
+        Some(max) => {
+            let min = min.to_string();
+            let max = max.to_string();
+            catalog_text(language, "chat.quickStart.career.range", &[("min", &min), ("max", &max)])
+        }
+        None => {
+            let min = min.to_string();
+            catalog_text(language, "chat.quickStart.career.minPlus", &[("min", &min)])
+        }
     }
 }
 
-pub fn doc_meta(size: f64, created_at: &str, now: &Local) -> String {
+pub fn doc_meta(language: &str, size: f64, created_at: &str, now: &Local) -> String {
     let size = if size >= BYTES_PER_MB {
         format!("{}MB", to_fixed(size / BYTES_PER_MB, 1))
     } else {
         format!("{}KB", js_round(size / BYTES_PER_KB).max(1.0))
     };
-    let day = now
-        .zone
-        .parse(created_at)
-        .map_or("NaN월 NaN일".into(), |at| format!("{}월 {}일", at.month, at.day));
+    let day = now.zone.parse(created_at).map_or_else(
+        || catalog_text(language, "chat.quickStart.date.unknown", &[]),
+        |at| {
+            let month = at.month.to_string();
+            let day = at.day.to_string();
+            catalog_text(language, "chat.quickStart.date.monthDay", &[("m", &month), ("d", &day)])
+        },
+    );
     format!("{size} · {day}")
 }
 
-pub fn posting_meta(p: &PickPosting, now: &Local) -> String {
+pub fn posting_meta(language: &str, p: &PickPosting, now: &Local) -> String {
     let q = &p.posting;
     let career = if q.career_min == 0.0 && truthy(q.career_max).is_none() {
-        career_label(q.career_min, q.career_max)
+        career_label(language, q.career_min, q.career_max)
     } else {
-        format!("경력 {}", career_label(q.career_min, q.career_max))
+        let career = career_label(language, q.career_min, q.career_max);
+        catalog_text(language, "chat.quickStart.career.withLabel", &[("career", &career)])
     };
-    let deadline = p.deadline.as_deref().filter(|d| !d.is_empty()).map(|d| dday(d, now));
+    let deadline = p.deadline.as_deref().filter(|d| !d.is_empty()).map(|d| dday(language, d, now));
     [Some(q.location.clone()), Some(career), deadline]
         .into_iter()
         .flatten()
@@ -102,36 +115,36 @@ pub fn posting_meta(p: &PickPosting, now: &Local) -> String {
         .join(" · ")
 }
 
-pub fn doc_rows(docs: &[PickDoc], now: &Local) -> Vec<PickRow> {
+pub fn doc_rows(language: &str, docs: &[PickDoc], now: &Local) -> Vec<PickRow> {
     docs.iter()
         .map(|d| PickRow {
             id: d.id.clone(),
             title: display_name(&d.file_name).into(),
-            meta: doc_meta(d.size, &d.created_at, now),
+            meta: doc_meta(language, d.size, &d.created_at, now),
         })
         .collect()
 }
 
-pub fn posting_rows(postings: &[PickPosting], now: &Local) -> Vec<PickRow> {
+pub fn posting_rows(language: &str, postings: &[PickPosting], now: &Local) -> Vec<PickRow> {
     postings
         .iter()
         .map(|p| PickRow {
             id: p.posting.id.clone(),
             title: format!("{} · {}", p.posting.company, p.posting.title),
-            meta: posting_meta(p, now),
+            meta: posting_meta(language, p, now),
         })
         .collect()
 }
 
-pub fn pick_sections(docs: &[PickDoc], postings: &[PickPosting], now: &Local) -> Vec<PickSection> {
+pub fn pick_sections(language: &str, docs: &[PickDoc], postings: &[PickPosting], now: &Local) -> Vec<PickSection> {
     vec![
         PickSection {
-            title: PICK_DOCS.into(),
-            rows: doc_rows(docs, now),
+            title: catalog_text(language, "chat.quickStart.pick.docs", &[]),
+            rows: doc_rows(language, docs, now),
         },
         PickSection {
-            title: PICK_BOOKMARKS.into(),
-            rows: posting_rows(postings, now),
+            title: catalog_text(language, "chat.quickStart.pick.bookmarks", &[]),
+            rows: posting_rows(language, postings, now),
         },
     ]
 }
@@ -171,24 +184,32 @@ fn change_row(id: &str, label: &str, chevron: bool) -> ChangeRow {
     }
 }
 
-pub fn change_view(step: &str, label: &str, docs: &[PickDoc], postings: &[PickPosting], now: &Local) -> ChangeView {
+pub fn change_view(language: &str, step: &str, label: &str, docs: &[PickDoc], postings: &[PickPosting], now: &Local) -> ChangeView {
     match step {
-        "docs" => list_of("내 서류", "올린 서류가 아직 없어요", doc_rows(docs, now)),
-        "bookmarks" => list_of("북마크한 공고", "북마크한 공고가 아직 없어요", posting_rows(postings, now)),
+        "docs" => list_of(
+            &catalog_text(language, "chat.quickStart.pick.docsTitle", &[]),
+            &catalog_text(language, "chat.quickStart.pick.docsEmpty", &[]),
+            doc_rows(language, docs, now),
+        ),
+        "bookmarks" => list_of(
+            &catalog_text(language, "chat.quickStart.pick.bookmarksTitle", &[]),
+            &catalog_text(language, "chat.quickStart.pick.bookmarksEmpty", &[]),
+            posting_rows(language, postings, now),
+        ),
         "link" => ChangeView {
-            title: "링크를 붙여넣어 주세요".into(),
+            title: catalog_text(language, "chat.quickStart.pick.linkTitle", &[]),
             message: String::new(),
             rows: vec![],
             more: false,
         },
         _ => ChangeView {
-            title: "어떤 자료로 바꿀까요?".into(),
+            title: catalog_text(language, "chat.quickStart.pick.changeTitle", &[]),
             message: display_name(label).into(),
             rows: vec![
-                change_row("docs", "내 서류에서", true),
-                change_row("bookmarks", "북마크한 공고에서", true),
-                change_row("file", "파일에서 고르기", false),
-                change_row("link", "링크 붙여넣기", true),
+                change_row("docs", &catalog_text(language, "chat.quickStart.pick.fromDocs", &[]), true),
+                change_row("bookmarks", &catalog_text(language, "chat.quickStart.pick.fromBookmarks", &[]), true),
+                change_row("file", &catalog_text(language, "chat.pick.fromFile", &[]), false),
+                change_row("link", &catalog_text(language, "chat.pick.pasteLink", &[]), true),
             ],
             more: false,
         },

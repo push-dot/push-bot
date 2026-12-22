@@ -24,7 +24,7 @@ pub use quick_start_items::*;
 pub use quick_start_mention::*;
 pub use quick_start_picker::*;
 pub use quick_start_start::*;
-pub use reducer::{empty_chat, reduce};
+pub use reducer::{empty_chat, empty_chat_in, reduce};
 pub use resume::{close_link, fail, IDLE};
 pub use review::*;
 pub use sse::{event_of, parse_data, vault_card};

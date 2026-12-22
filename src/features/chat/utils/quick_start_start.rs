@@ -1,4 +1,5 @@
 use super::quick_start_items::QsItem;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::names::has_batchim;
 use crate::shared::utils::text::{is_js_space, js_trim};
 
@@ -22,18 +23,20 @@ pub struct Sent {
     pub document_id: String,
 }
 
-const CALENDAR_ASKS: [(&str, &str); 3] = [
-    ("마감일 넣기", "북마크한 공고의 마감일을 캘린더에 넣어 주세요"),
-    ("면접·커피챗 잡기", "면접과 커피챗 일정을 캘린더에 잡아 주세요"),
-    ("준비 알림 만들기", "다가오는 일정마다 준비할 일을 알림으로 만들어 주세요"),
-];
-
 fn strip_scheme(url: &str) -> Option<&str> {
     url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))
 }
 
 pub fn eul_reul(word: &str) -> String {
     format!("{word}{}", if has_batchim(word) { "을" } else { "를" })
+}
+
+fn eul_reul_for(language: &str, word: &str) -> String {
+    if language.get(..2).is_some_and(|prefix| prefix.eq_ignore_ascii_case("en")) {
+        word.to_string()
+    } else {
+        eul_reul(word)
+    }
 }
 
 fn url_like(url: &str) -> bool {
@@ -64,112 +67,148 @@ fn topic_of(i: &QsInput) -> String {
     i.picked.first().map(|p| p.title.clone()).unwrap_or_default()
 }
 
-pub fn start_of(key: &str, i: &QsInput) -> Option<Sent> {
+fn calendar_ask(language: &str, task: &str) -> (String, String) {
+    let deadline = catalog_text(language, "chat.quick.task.deadline", &[]);
+    let interviews = catalog_text(language, "chat.quick.task.interviews", &[]);
+    let reminders = catalog_text(language, "chat.quick.task.reminders", &[]);
+    if task == deadline {
+        return (deadline, catalog_text(language, "chat.quickStart.prompt.calendar.deadlineAsk", &[]));
+    }
+    if task == interviews {
+        return (interviews, catalog_text(language, "chat.quickStart.prompt.calendar.interviewsAsk", &[]));
+    }
+    if task == reminders {
+        return (reminders, catalog_text(language, "chat.quickStart.prompt.calendar.remindersAsk", &[]));
+    }
+    (
+        catalog_text(language, "chat.quickStart.prompt.calendar.defaultTitle", &[]),
+        catalog_text(language, "chat.quickStart.prompt.calendar.defaultAsk", &[]),
+    )
+}
+
+pub fn start_of(language: &str, key: &str, i: &QsInput) -> Option<Sent> {
     let first = i.picked.first();
     let doc_id = i.document_id.as_str();
     match key {
-        "link" if url_like(js_trim(&i.url)) => sent(
-            format!("{} 공고 맞춤", host(&i.url)),
-            format!("{} 공고에 맞춰 {} 고쳐 주세요", js_trim(&i.url), eul_reul(&i.doc)),
-            "match_posting",
-            doc_id,
-        ),
+        "link" if url_like(js_trim(&i.url)) => {
+            let host = host(&i.url);
+            let url = js_trim(&i.url);
+            let doc = eul_reul_for(language, &i.doc);
+            sent(
+                catalog_text(language, "chat.quickStart.prompt.link.title", &[("host", host)]),
+                catalog_text(language, "chat.quickStart.prompt.link.message", &[("url", url), ("doc", &doc)]),
+                "match_posting",
+                doc_id,
+            )
+        }
         "match" if !i.chips.is_empty() => {
             let only_fit = if i.option {
-                ". 적합도 7점 이상인 공고만 보여 주세요"
+                format!(". {}", catalog_text(language, "chat.quickStart.prompt.match.fitOnly", &[]))
             } else {
-                ""
+                String::new()
             };
+            let chips = i.chips.join(" · ");
             sent(
-                "나에게 맞는 공고".into(),
-                format!("{} 조건으로 공고를 찾아 주세요{only_fit}", i.chips.join(" · ")),
+                catalog_text(language, "chat.quickStart.prompt.match.title", &[]),
+                catalog_text(language, "chat.quickStart.prompt.match.message", &[("chips", &chips), ("only_fit", &only_fit)]),
                 "find_postings",
                 doc_id,
             )
         }
         "gap" => first.and_then(|j| {
             sent(
-                format!("{} 부족한 점", j.over),
-                format!("{} {} 공고 요건에 비해 내 프로필에서 부족한 점을 알려 주세요", j.over, j.title),
+                catalog_text(language, "chat.quickStart.prompt.gap.title", &[("company", &j.over)]),
+                catalog_text(language, "chat.quickStart.prompt.gap.message", &[("company", &j.over), ("title", &j.title)]),
                 "gaps",
                 doc_id,
             )
         }),
         "fit" => first.and_then(|j| {
             sent(
-                format!("{} 적합도", j.over),
-                format!("{} {} 공고와 내 프로필을 비교해서 적합도와 부족한 점을 알려 주세요", j.over, j.title),
+                catalog_text(language, "chat.quickStart.prompt.fit.title", &[("company", &j.over)]),
+                catalog_text(language, "chat.quickStart.prompt.fit.message", &[("company", &j.over), ("title", &j.title)]),
                 "fit",
                 doc_id,
             )
         }),
         "boost" => first.filter(|_| !i.doc.is_empty()).and_then(|j| {
             sent(
-                format!("{} 점수 올리기", j.over),
-                format!("{} {} 공고에 맞춰 {} 점수를 올려 주세요", j.over, j.title, i.doc),
+                catalog_text(language, "chat.quickStart.prompt.boost.title", &[("company", &j.over)]),
+                catalog_text(
+                    language,
+                    "chat.quickStart.prompt.boost.message",
+                    &[("company", &j.over), ("title", &j.title), ("doc", &i.doc)],
+                ),
                 "boost",
                 doc_id,
             )
         }),
         "deadline" => sent(
-            "마감 임박 공고 정리".into(),
-            "북마크한 공고 중 일주일 안에 마감되는 공고와 준비할 일을 알려 주세요".into(),
+            catalog_text(language, "chat.quickStart.deadline.label", &[]),
+            catalog_text(language, "chat.quickStart.prompt.deadline.message", &[]),
             "deadline_postings",
             "",
         ),
         "status" if !i.picked.is_empty() => {
             let names = i.picked.iter().map(|p| p.over.as_str()).collect::<Vec<_>>().join(", ");
             sent(
-                "지원 현황 정리".into(),
-                format!("{names} 지원 현황을 정리하고 다음에 할 일을 알려 주세요"),
+                catalog_text(language, "chat.quickStart.status.label", &[]),
+                catalog_text(language, "chat.quickStart.prompt.status.message", &[("names", &names)]),
                 "applications",
                 "",
             )
         }
         "calendar" => {
-            let (title, ask) = CALENDAR_ASKS
-                .iter()
-                .find(|(t, _)| *t == i.task)
-                .copied()
-                .unwrap_or(("이번 주 일정 정리", "이번 주 일정을 정리해 주세요"));
-            sent(title.into(), format!("{}: {ask}", i.task), "calendar", "")
+            let (title, ask) = calendar_ask(language, &i.task);
+            sent(
+                title,
+                catalog_text(language, "chat.quickStart.prompt.calendar.message", &[("task", &i.task), ("ask", &ask)]),
+                "calendar",
+                "",
+            )
         }
         "hub" if !i.picked.is_empty() => {
             let parts = i.picked.iter().map(|p| p.title.as_str()).collect::<Vec<_>>().join(", ");
+            let parts = eul_reul_for(language, &parts);
             sent(
-                "기본 프로필 다듬기".into(),
-                format!("기본 프로필의 {} 다듬어 주세요", eul_reul(&parts)),
+                catalog_text(language, "chat.quickStart.hub.label", &[]),
+                catalog_text(language, "chat.quickStart.prompt.hub.message", &[("parts", &parts)]),
                 "hub_profile",
                 doc_id,
             )
         }
         "exp" => Some(topic_of(i)).filter(|t| !t.is_empty()).and_then(|topic| {
             sent(
-                format!("{topic} 프로젝트"),
-                format!("{topic}을 보여줄 작은 프로젝트를 기획해 주세요"),
+                catalog_text(language, "chat.quickStart.prompt.exp.title", &[("topic", &topic)]),
+                catalog_text(language, "chat.quickStart.prompt.exp.message", &[("topic", &topic)]),
                 "experience",
                 doc_id,
             )
         }),
         "reply" => first.and_then(|o| {
             sent(
-                format!("{} 님 제안 답장", o.title),
-                format!("{} 님의 제안 “{}”에 보낼 답장 초안을 써 주세요", o.title, o.body),
+                catalog_text(language, "chat.quickStart.prompt.reply.title", &[("name", &o.title)]),
+                catalog_text(language, "chat.quickStart.prompt.reply.message", &[("name", &o.title), ("body", &o.body)]),
                 "offer_reply",
                 "",
             )
         }),
         "coffee" => first.and_then(|w| {
             sent(
-                format!("{} 님께 커피챗", w.title),
-                format!("{} 님에게 보낼 커피챗 제안 글을 써 주세요", w.title),
+                catalog_text(language, "chat.quickStart.prompt.coffee.title", &[("name", &w.title)]),
+                catalog_text(language, "chat.quickStart.prompt.coffee.message", &[("name", &w.title)]),
                 "coffee_chat",
                 "",
             )
         }),
-        "post" => Some(topic_of(i))
-            .filter(|t| !t.is_empty())
-            .and_then(|topic| sent(topic.clone(), format!("“{topic}” 커리어 글 초안을 써 주세요"), "career_post", "")),
+        "post" => Some(topic_of(i)).filter(|t| !t.is_empty()).and_then(|topic| {
+            sent(
+                topic.clone(),
+                catalog_text(language, "chat.quickStart.prompt.post.message", &[("topic", &topic)]),
+                "career_post",
+                "",
+            )
+        }),
         _ => None,
     }
 }
