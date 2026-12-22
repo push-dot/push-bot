@@ -72,20 +72,20 @@ mod tests {
     fn free_and_pro_name_the_refill_day_and_offer_the_plan() {
         assert_eq!(
             credit_banner("ko", &billing(FREE), KST),
-            banner(true, "사용량을 모두 썼어요\n12월 31일에 채워져요", "플랜 업그레이드")
+            banner(true, "크레딧을 모두 썼어요\n12월 31일에 채워져요", "플랜 업그레이드")
         );
         let pro = BillingLike {
             credits_refill_at: None,
             ..billing(Some(PlanKey::Pro))
         };
-        assert_eq!(credit_banner("ko", &pro, KST), banner(true, "사용량을 모두 썼어요", "플랜 업그레이드"));
+        assert_eq!(credit_banner("ko", &pro, KST), banner(true, "크레딧을 모두 썼어요", "플랜 업그레이드"));
     }
 
     #[test]
     fn ultra_offers_credits_and_closed_payments_offer_nothing() {
         assert_eq!(
             credit_banner("ko", &billing(Some(PlanKey::Ultra)), KST),
-            banner(true, "사용량을 모두 썼어요", "크레딧 구매")
+            banner(true, "크레딧을 모두 썼어요", "크레딧 구매")
         );
         let closed = |plan| BillingLike {
             payments_enabled: Some(false),
@@ -115,7 +115,7 @@ mod tests {
         };
         assert!(!credit_banner("ko", &none, KST).spent);
         let unknown = credit_banner("ko", &billing(None), KST);
-        assert_eq!((unknown.text.as_str(), unknown.label.as_str()), ("사용량을 모두 썼어요", ""));
+        assert_eq!((unknown.text.as_str(), unknown.label.as_str()), ("크레딧을 모두 썼어요", ""));
     }
 
     #[test]

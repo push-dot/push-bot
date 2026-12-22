@@ -37,6 +37,8 @@ pub struct PlanCardView {
     pub buyable: bool,
     pub item_id: String,
     pub features: Vec<String>,
+    pub model_note: String,
+    pub model_note_after: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -93,13 +95,26 @@ fn plan_price_in(language: &str, key: PlanKey) -> (String, bool) {
     }
 }
 
-fn plan_features_in(language: &str, key: PlanKey) -> Vec<String> {
-    let keys: &[&str] = match key {
-        PlanKey::Ultra => &["billing.features.proAll", "billing.features.proCredits"],
-        PlanKey::Pro => &["billing.features.freeAll", "billing.features.freeCredits", "billing.features.code"],
-        PlanKey::Free => &["billing.features.basic"],
+fn plan_features_in(language: &str, key: PlanKey) -> (Vec<String>, String, f64) {
+    let (keys, credit): (&[&str], &str) = match key {
+        PlanKey::Ultra => (&["billing.features.proAll", "billing.features.proCredits"], "billing.features.proCredits"),
+        PlanKey::Pro => (
+            &["billing.features.freeAll", "billing.features.freeCredits", "billing.features.code"],
+            "billing.features.freeCredits",
+        ),
+        PlanKey::Free => (&["billing.features.basic"], ""),
     };
-    keys.iter().map(|key| catalog_text(language, key, &[])).collect()
+    let note_after = if credit.is_empty() {
+        -1.0
+    } else {
+        keys.iter().position(|k| *k == credit).map(|i| i as f64).unwrap_or(-1.0)
+    };
+    let note = if credit.is_empty() {
+        String::new()
+    } else {
+        catalog_text(language, "billing.features.modelNote", &[])
+    };
+    (keys.iter().map(|key| catalog_text(language, key, &[])).collect(), note, note_after)
 }
 
 pub fn credits_view() -> CreditsView {
@@ -186,11 +201,14 @@ pub fn plan_view_in(language: &str, b: &BillingSource) -> PlanView {
         .iter()
         .map(|key| {
             let (price_text, price_unavailable) = plan_price_in(language, *key);
+            let (features, model_note, model_note_after) = plan_features_in(language, *key);
             PlanCardView {
                 key: *key,
                 price_text,
                 price_unavailable,
-                features: plan_features_in(language, *key),
+                features,
+                model_note,
+                model_note_after,
                 badge: plan_badge_in(language, *key, plan),
                 current: *key == plan,
                 buyable: notice.is_none() && *key != PlanKey::Free && *key != plan,
@@ -433,7 +451,23 @@ mod tests {
         assert_eq!(v.header, catalog_text("ko", "billing.planHeader", &[]));
         assert_eq!(v.cards[0].features, ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]);
         assert_eq!(v.cards[1].features, ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]);
-        assert_eq!(v.cards[2].features, ["기본 사용량"]);
+        assert_eq!(v.cards[2].features, ["기본 크레딧"]);
+    }
+
+    #[test]
+    fn paid_cards_carry_the_model_note_under_the_credit_multiple_in_both_languages() {
+        let ko = plan_view(&billing(None, None, None));
+        assert_eq!(ko.cards[0].model_note, "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요");
+        assert_eq!(ko.cards[0].model_note_after, 1.0);
+        assert_eq!(ko.cards[1].model_note, "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요");
+        assert_eq!(ko.cards[1].model_note_after, 1.0);
+        assert_eq!(ko.cards[2].model_note, "");
+        assert_eq!(ko.cards[2].model_note_after, -1.0);
+
+        let en = plan_view_in("en", &billing(None, None, None));
+        assert_eq!(en.cards[0].model_note, "A stronger AI model uses more credits per chat");
+        assert_eq!(en.cards[1].model_note, "A stronger AI model uses more credits per chat");
+        assert_eq!(en.cards[2].model_note, "");
     }
 
     #[test]

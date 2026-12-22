@@ -1,4 +1,4 @@
-use h1, h2, h3, b1, b2, c1, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
+use h1, h2, h3, b1, b2, c1, c2, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
 use MyPage, MyGroup, MyTitle, MyNote from "./parts.contract"
 use Reply from "./shapes.contract"
 use Chevron from "../../../shared/components/chevron.contract"
@@ -58,6 +58,8 @@ shape MyPlanCard
   buyable: bool
   itemId: string
   features: string[]
+  modelNote: string
+  modelNoteAfter: number
 
 shape MyPlans
   header: string
@@ -406,6 +408,7 @@ component MyUsage
         if billing.topupText != ""
           MyNote(text=billing.topupText, testId="usage-topup")
         MyRefundNotice(testId="usage-refund")
+        MyPurchaseTerms(terms=billing.credits.terms, testId="usage-credit-terms")
         column padding="16px 20px 0 20px" display="flex" flex-direction="column"
           MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=billing.plan, open=billing.open, disabled=(not billing.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="usage-credits", done=reload, notify=notify, retryProducts=retryMissing)
             column min-height=52 padding="8px 16px" gap=2 align-items="center" justify-content="center" background-color="push.fill" class=radiusCard display="flex" flex-direction="column" box-sizing="border-box"
@@ -416,10 +419,9 @@ component MyUsage
             text t("billing.priceFailed") color="push.t2" class=c1 testId="usage-credits-failed"
             button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="usage-credits-retry"
               text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
-        MyPurchaseTerms(terms=billing.credits.terms, testId="usage-credit-terms")
         MyLegalLinks(testId="usage-legal")
 
-fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", priceText="", priceUnavailable=false, badge="", current=false, buyable=false, itemId="", features=[]) }
+fn cardAt(plans: MyPlans, i: number): MyPlanCard = match plans.cards.at(i) { case some(c) => c, case none => MyPlanCard(key="", priceText="", priceUnavailable=false, badge="", current=false, buyable=false, itemId="", features=[], modelNote="", modelNoteAfter=-1) }
 
 component MyPlanCardView
   props
@@ -433,10 +435,12 @@ component MyPlanCardView
           text p.badge color="push.acText" background-color="push.acSoft" class=c1 padding="2px 8px" border-radius=999 font-weight=700 testId=`plan-badge-${p.key}`
         text priceText flex=1 text-align="right" font-weight=700 class=b2 color="push.t1" testId=`plan-price-${p.key}`
       column gap=4 display="flex" flex-direction="column"
-        for f in p.features key=f
+        for f, i in p.features key=f
           row display="flex" align-items="center" gap=8
             image "symbol:checkmark" color="push.t1" font-size="0.875rem"
             text f color="push.t2" class=c1
+          if i == p.modelNoteAfter and p.modelNote != ""
+            text p.modelNote color="push.t3" class=c2 testId=`plan-model-note-${p.key}`
 
 component MyPlan
   props
@@ -487,6 +491,8 @@ component MyPlan
           else if plans.plan != ""
             text plans.header class=h2 text-align="center" white-space="pre-line" padding="10px 24px 16px 24px" testId="plan-header"
             MyRefundNotice(testId="plan-refund")
+            if plans.subscriptionTerms.length > 0
+              MyPurchaseTerms(terms=plans.subscriptionTerms, testId="plan-subscription-terms")
             column padding="0 20px" gap=8 display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId=cardAt(plans, 0).itemId, plan=plans.plan, open=plans.open, disabled=(not cardAt(plans, 0).buyable), priceCase=ultraCase, label=cardAt(plans, 0).key, testId=`plan-${cardAt(plans, 0).key}`, done=reload, notify=notify, retryProducts=retryMissing)
                 MyPlanCardView(p=cardAt(plans, 0), priceText=planPriceText(cardAt(plans, 0).priceText, items, cardAt(plans, 0).itemId, ultraCase))
@@ -499,6 +505,7 @@ component MyPlan
                 text t("billing.priceFailed") color="push.t2" class=c1 testId="plan-price-failed"
                 button press=retryPrices min-height=44 padding="8px 20px" border-radius=22 background-color="push.fill" display="flex" align-items="center" justify-content="center" testId="plan-price-retry"
                   text t("common.retry") class=c1 font-size="0.875rem" line-height="1.5rem" font-weight=700 color="push.t1"
+            MyPurchaseTerms(terms=plans.credits.terms, testId="plan-credit-terms")
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="push.bot.credits.topup", plan=plans.plan, open=plans.open, disabled=(not plans.credits.buyable), priceCase=topupCase, label=t("billing.buyCredits"), testId="plan-credits", done=reload, notify=notify, retryProducts=retryMissing)
                 row min-height=56 padding="0 16px" gap=12 align-items="center" background-color="push.bg2" class=radiusCard display="flex"
@@ -512,9 +519,6 @@ component MyPlan
                 if plans.manageUrl != ""
                   link href=plans.manageUrl testId="plan-manage"
                     text t("billing.manageSubscription") color="push.acText" class=b2 font-weight=700
-            if plans.subscriptionTerms.length > 0
-              MyPurchaseTerms(terms=plans.subscriptionTerms, testId="plan-subscription-terms")
-            MyPurchaseTerms(terms=plans.credits.terms, testId="plan-credit-terms")
             MyLegalLinks(testId="plan-legal")
             column margin="12px 20px 0 20px" display="flex" flex-direction="column"
               MyCheckout(scope=scope, itemId="", plan=plans.plan, open=true, disabled=false, priceCase="store", label=t("billing.restore"), testId="plan-restore", done=reload, notify=notify, retryProducts=retryMissing)

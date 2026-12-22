@@ -17,7 +17,7 @@ test "the 나 tab says it is loading until the profile arrives"
   expect tree missing "home-loading"
   expect text "my-plan" == "구독관리"
   expect text "my-account-name" == "김푸시"
-  expect text "my-usage" == "사용량 0%"
+  expect text "my-usage" == "크레딧 0% 사용"
 
 test "a failed billing read leaves the plan row out instead of showing FREE to a paying person"
   locale "ko-KR"

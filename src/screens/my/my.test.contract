@@ -1,10 +1,10 @@
 fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
 answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
-answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
 answer source meBilling with {"plan": "PRO", "hasUsage": true, "percent": 42, "percentText": "42%", "amountText": "630 / 1,500 크레딧", "planLine": "PRO · 이번 달", "refill": "12월 5일에 다시 채워져요.", "topupText": "", "open": true, "bots": [{"name": "이력서 Bot", "used": "200 크레딧", "percent": "30%"}], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}}
 answer source meUsage with {"hasUsage": true, "buckets": [{"label": "2026.07", "totalText": "1,000 크레딧"}, {"label": "2026.08", "totalText": "500 크레딧"}], "models": [{"model": "gpt-5", "creditsText": "900 크레딧", "inputTokens": "1,000", "outputTokens": "2,000"}, {"model": "claude-opus-5-5", "creditsText": "600 크레딧", "inputTokens": "300", "outputTokens": "400"}]}
 answer source meUsageCsv with {"ok": true, "path": "app:/cache/share/usage.csv", "name": "usage.csv", "errorTitle": "", "errorBody": ""}
-answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
+answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
 answer source meMemories with {"loaded": true, "items": [{"id": "m1", "text": "서울 근무를 원해요", "ago": "방금", "updatedAt": "2026-12-03T00:00:00Z", "source": ""}, {"id": "m2", "text": "스타트업 선호", "ago": "어제", "updatedAt": "2026-12-02T00:00:00Z", "source": ""}]}
 answer source meEditMemory with {"ok": true, "error": "", "updatedAt": "2026-12-03T00:00:00Z", "conflict": false, "serverText": "", "serverUpdatedAt": ""}
 answer source meRemoveMemory with {"ok": true, "error": ""}
@@ -41,7 +41,7 @@ test "the 마이 tab shows the account card, usage and subscription"
   expect tree missing "my-account-login"
   expect text "my-initial" == "김"
   expect text "my-plan" == "구독관리"
-  expect text "my-usage" == "사용량 42%"
+  expect text "my-usage" == "크레딧 42% 사용"
   expect text "my-profile-home" == "내 프로필"
   expect tree missing "my-profile"
   expect tree missing "my-applications"
@@ -452,14 +452,14 @@ test "home: the usage line is read again after the tab comes back"
   locale "ko-KR"
   tap "tab-my"
   clock data
-  expect text "my-usage" == "사용량 42%"
+  expect text "my-usage" == "크레딧 42% 사용"
   tap "tab-bots"
   clock settle
-  answer source meHome with {"name": "김푸시", "initial": "김", "role": "플랫폼 엔지니어", "tenure": "4년차", "plan": "PRO", "usage": "사용량 10%", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "플랫폼 엔지니어", "tenure": "4년차", "plan": "PRO", "usage": "크레딧 10% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
   tap "tab-my"
   clock settle
   clock data
-  expect text "my-usage" == "사용량 10%"
+  expect text "my-usage" == "크레딧 10% 사용"
   expect text "my-tone" == "말투그대로"
 test "profile hub: an empty profile says so and the switch and applications stay"
   locale "ko-KR"
@@ -582,7 +582,7 @@ test "home: a failed read says so and retries"
   clock data
   expect tree has "home-failed"
   expect tree missing "my-account-name"
-  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+  answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
   clock data
   expect text "my-account-name" == "김푸시"
 test "usage: a failed read says so and retries"
@@ -605,7 +605,7 @@ test "plan: a failed read says so and retries"
   clock settle
   clock data
   expect tree has "plan-failed"
-  answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"]}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"]}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 사용량"]}]}
+  answer source mePlans with {"header": "Push 업그레이드하기", "plan": "PRO", "open": true, "footer": "upgrade", "noticeTitle": "", "noticeBody": "", "manageUrl": "", "subscriptionTerms": ["PRO와 ULTRA는 1개월 구독이에요."], "credits": {"priceText": "₩14,000", "priceUnavailable": false, "buyable": true, "terms": ["크레딧은 한 번만 결제하는 상품이에요."]}, "cards": [{"key": "ULTRA", "priceText": "₩149,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "추천", "current": false, "buyable": true, "itemId": "push.bot.ultra.monthly", "features": ["PRO의 모든 혜택", "PRO의 4배 월간 크레딧"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "PRO", "priceText": "₩44,000 / 1개월 (부가세 포함)", "priceUnavailable": false, "badge": "지금 쓰는 중", "current": true, "buyable": false, "itemId": "push.bot.pro.monthly", "features": ["무료 플랜의 모든 혜택", "무료 플랜의 15배 월간 크레딧", "Push Code 사용"], "modelNote": "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요", "modelNoteAfter": 1}, {"key": "FREE", "priceText": "무료", "priceUnavailable": false, "badge": "", "current": false, "buyable": false, "itemId": "", "features": ["기본 크레딧"], "modelNote": "", "modelNoteAfter": -1}]}
   clock data
   expect tree has "plan-PRO"
 
@@ -880,9 +880,9 @@ test "the plan header is the upgrade line, centred"
   clock settle
   clock data
   expect text "plan-header" == "Push 업그레이드하기"
-  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧"
-  expect text "plan-card-PRO" == "PRO지금 쓰는 중₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧Push Code 사용"
-  expect text "plan-card-FREE" == "FREE무료기본 사용량"
+  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
+  expect text "plan-card-PRO" == "PRO지금 쓰는 중₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요Push Code 사용"
+  expect text "plan-card-FREE" == "FREE무료기본 크레딧"
   expect text "plan-restore" == "구매 항목 복원"
 test "the account card names the person and opens the account detail"
   locale "ko-KR"
@@ -905,7 +905,7 @@ test "the account card names the person and opens the account detail"
   expect text "title-my-legal" == "개인정보 처리방침"
 test "home: without a name the account card is left out"
   locale "ko-KR"
-  answer source meHome with {"name": "", "initial": "", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
+  answer source meHome with {"name": "", "initial": "", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "크레딧 42% 사용", "toneKey": "as_is", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": ""}
   tap "tab-my"
   clock data
   expect tree missing "my-account"

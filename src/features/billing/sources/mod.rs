@@ -114,6 +114,8 @@ fn plans_value(language: &str, got: Fetched) -> Result<Value, ApiFailure> {
                 buyable: c.buyable,
                 item_id: c.item_id,
                 features: c.features,
+                model_note: c.model_note,
+                model_note_after: c.model_note_after,
             })
             .collect(),
         footer: match view.footer {

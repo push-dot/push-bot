@@ -283,9 +283,9 @@ test "the plan page shows the StoreKit price for one month, how it renews and is
   expect text "plan-legal-privacy" == "개인정보 처리방침"
   expect text "plan-restore" == "구매 항목 복원"
   expect text "plan-header" == "Push 업그레이드하기"
-  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧"
-  expect text "plan-card-PRO" == "PRO₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧Push Code 사용"
-  expect text "plan-card-FREE" == "FREE지금 쓰는 중무료기본 사용량"
+  expect text "plan-card-ULTRA" == "ULTRA추천₩149,000 / 1개월 (부가세 포함)PRO의 모든 혜택PRO의 4배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
+  expect text "plan-card-PRO" == "PRO₩44,000 / 1개월 (부가세 포함)무료 플랜의 모든 혜택무료 플랜의 15배 월간 크레딧더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요Push Code 사용"
+  expect text "plan-card-FREE" == "FREE지금 쓰는 중무료기본 크레딧"
   tap "plan-restore"
   clock data
   clock settle
@@ -534,3 +534,63 @@ test "the web store keeps built-in prices and fake buys even when StoreKit fails
   clock data
   clock settle
   expect sent meFakeBuy.0 == "push.bot.credits.topup"
+
+test "plan notices come before the plan buttons (FREE)"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-refund-notice" bottom <= layout "plan-ULTRA" top
+  expect layout "plan-subscription-terms" bottom <= layout "plan-ULTRA" top
+  expect layout "plan-credit-terms" bottom <= layout "plan-credits" top
+
+test "usage notices come before the credits button (FREE)"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/usage"
+  clock data
+  expect layout "usage-refund-notice" bottom <= layout "usage-credits" top
+  expect layout "usage-credit-terms" bottom <= layout "usage-credits" top
+
+test "plan notices come before the plan buttons (PRO)"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-refund-notice" bottom <= layout "plan-ULTRA" top
+  expect layout "plan-subscription-terms" bottom <= layout "plan-ULTRA" top
+  expect layout "plan-credit-terms" bottom <= layout "plan-credits" top
+
+test "usage notices come before the credits button (PRO)"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "PRO", "monthlyMicroCredits": 9000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  at "/my/usage"
+  clock data
+  expect layout "usage-refund-notice" bottom <= layout "usage-credits" top
+  expect layout "usage-credit-terms" bottom <= layout "usage-credits" top
+
+test "plan notices come before the plan buttons (ULTRA)"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  at "/my/plan"
+  clock data
+  expect layout "plan-refund-notice" bottom <= layout "plan-ULTRA" top
+  expect layout "plan-subscription-terms" bottom <= layout "plan-ULTRA" top
+  expect layout "plan-credit-terms" bottom <= layout "plan-credits" top
+
+test "usage notices come before the credits button (ULTRA)"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "ULTRA", "monthlyMicroCredits": 36000000, "spentMicroCredits": 0, "paymentsEnabled": true, "source": "APP_STORE", "sourceBundleId": "app.push.bot"}}
+  at "/my/usage"
+  clock data
+  expect layout "usage-refund-notice" bottom <= layout "usage-credits" top
+  expect layout "usage-credit-terms" bottom <= layout "usage-credits" top
+
+test "paid plan cards carry the model note and FREE does not"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 0, "paymentsEnabled": true}}
+  at "/my/plan"
+  clock data
+  expect text "plan-model-note-ULTRA" == "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
+  expect text "plan-model-note-PRO" == "더 좋은 AI 모델을 써서 대화 한 번에 크레딧이 더 들어요"
+  expect tree missing "plan-model-note-FREE"

@@ -396,8 +396,8 @@ mod tests {
 
     #[test]
     fn the_home_row_names_the_percent_as_usage() {
-        assert_eq!(usage_line_text(42.0), "사용량 42%");
-        assert_eq!(usage_line_text(0.0), "사용량 0%");
+        assert_eq!(usage_line_text(42.0), "크레딧 42% 사용");
+        assert_eq!(usage_line_text(0.0), "크레딧 0% 사용");
     }
 
     #[test]
