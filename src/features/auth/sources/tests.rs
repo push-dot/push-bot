@@ -306,7 +306,7 @@ fn the_social_buttons_follow_apple_and_google_brand_rules() {
     let gate = include_str!("../components/gate.contract");
     assert!(!gate.contains("ids.providers.apple.active"));
     assert!(!gate.contains("getIdentityCapabilities"));
-    assert!(gate.contains("label=\"Google로 로그인\""));
+    assert!(gate.contains("label=t(\"auth.signIn.google\")"));
     assert!(gate.contains("bg=\"light-dark(#FFFFFF, #131314)\""));
     assert!(gate.contains("fg=\"light-dark(#1F1F1F, #E3E3E3)\""));
     assert!(gate.contains("borderColor=\"light-dark(#747775, #8E918F)\""));
@@ -315,7 +315,7 @@ fn the_social_buttons_follow_apple_and_google_brand_rules() {
 #[test]
 fn the_phone_step_explains_identity_and_duplicate_signup_checks() {
     let gate = include_str!("../components/gate.contract");
-    assert!(gate.contains("본인 확인과 중복 가입 방지에 쓰는 번호예요.\\n다른 사람에게는 보이지 않아요."));
+    assert!(gate.contains("t(\"auth.phone.purpose\")"));
 }
 
 #[test]

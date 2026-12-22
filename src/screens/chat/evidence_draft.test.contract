@@ -47,6 +47,7 @@ test "add answers the card and shows 경력에 넣었어요" on web
   expect text "evidence-state-card-e2" == "경력에 넣었어요"
 
 test "edit answers and opens the evidence editor" on web
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200

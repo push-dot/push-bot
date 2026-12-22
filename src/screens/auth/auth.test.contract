@@ -6,6 +6,7 @@ test "the start screen uses a fixed column instead of a scroll container"
   expect tree missing "welcome-scroll"
 
 test "the start screen asks for a phone number, which must be complete before a code is sent"
+  locale "ko-KR"
   expect text "title-signed-out" == "쌓아온 커리어,\nAI 에이전트 Bot이 대신 Push해요"
   expect tree missing "signed-out-benefit"
   tap "start-phone"
@@ -75,6 +76,7 @@ test "the start mascot blinks its eyes as the clock moves"
   expect tree has "mascot-eye-open"
 
 test "a right code logs in a returning person, who goes straight to the tabs"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": false, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null, "terms": {"version": "1.3", "age14At": "x", "serviceTermsAt": "x", "privacyAt": "x", "marketing": false, "marketingAt": null}}}
@@ -131,6 +133,7 @@ test "going back while the code request is out keeps the phone screen and says w
   expect text "phone-error" == "잠시 후 다시 시도해 주세요."
 
 test "a wrong code says so under the boxes, an expired one offers a new code"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 400 {"error": {"code": "PHONE_CODE_INVALID", "message": "wrong code"}}
   tap "start-phone"
@@ -150,6 +153,7 @@ test "a wrong code says so under the boxes, an expired one offers a new code"
   expect tree has "otp-resend"
 
 test "five wrong tries block the code until a new one is sent"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many attempts"}}
   tap "start-phone"
@@ -167,6 +171,7 @@ test "five wrong tries block the code until a new one is sent"
   expect tree missing "title-blocked"
 
 test "a new account must agree to the three required terms before it gets in"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 200 {"data": {"accessToken": "a", "refreshToken": "r", "expiresIn": 900, "created": true, "user": {"id": "u", "displayName": "u", "locale": "ko"}}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method GET with 200 {"data": {"referenceData": false, "updatedAt": null}}
@@ -241,11 +246,13 @@ test "the send button says it is sending until the code request answers"
   expect enabled "send-code"
 
 test "a full house puts a new account on the waiting list"
+  locale "ko-KR"
   answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
   expect text "title-waiting" == "입장 대기 중이에요"
   expect tree missing "invite-failed"
 
 test "a refused invite link is said so on the waiting screen"
+  locale "ko-KR"
   answer source access with {"kind": "waiting", "step": "", "inviteFailed": true}
   expect text "invite-failed" == "초대 링크를 쓸 수 없어요. 이미 쓴 링크이거나 없는 링크예요."
 
@@ -271,6 +278,7 @@ test "an invite link opened while signed out is kept, then redeemed at login ins
   expect tree has "bots-list"
 
 test "a waiting person can check again"
+  locale "ko-KR"
   answer source access with {"kind": "waiting", "step": "", "inviteFailed": false}
   expect tree has "waiting-recheck"
   tap "waiting-recheck"
@@ -418,6 +426,7 @@ test "the keyboard's return key cannot send a second code check while the first 
   expect sent verifyCode times == 1
 
 test "the otp screen opens before the code request answers, and one enter sends once"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}} after 500
   tap "start-phone"
   type "phone-input" "01012345678"
@@ -442,6 +451,7 @@ test "a code request the server refuses returns to the phone screen with its rea
   expect text "phone-error" == "잠시 후 다시 시도해 주세요."
 
 test "a blocked code can ask for a new one at once (fo-mobile), and a resend the server holds back keeps the blocked screen"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many attempts"}}
   tap "start-phone"
@@ -485,6 +495,7 @@ test "a resend held back counts down, and a later refusal says why instead of th
   expect text "otp-error" == "잠시 후 다시 시도해 주세요."
 
 test "the start screen offers Google, Apple and GitHub above the phone link, as fo-mobile's sign-in does" on web, ios
+  locale "ko-KR"
   size 393x852
   expect tree has "start-google"
   expect tree has "start-apple"
@@ -502,6 +513,7 @@ test "the start screen offers Google, Apple and GitHub above the phone link, as 
   expect layout "start-phone" bottom == 764 within 0.5
 
 test "each provider button asks its own sign-in, and a dismissed one leaves the start screen as it was"
+  locale "ko-KR"
   answer source signInWith with {"ok": false, "message": ""}
   tap "start-google"
   clock data
@@ -523,6 +535,7 @@ test "the Apple button stays visible even where the host reports no Apple sign-i
   expect tree has "start-apple"
 
 test "a failed sign-in says which provider failed in an alert that closes back to the start screen"
+  locale "ko-KR"
   answer source signInWith with {"ok": false, "message": "GitHub 로그인에 실패했어요"}
   tap "start-github"
   clock data
@@ -531,6 +544,7 @@ test "a failed sign-in says which provider failed in an alert that closes back t
   expect text "title-signed-out" == "쌓아온 커리어,\nAI 에이전트 Bot이 대신 Push해요"
 
 test "a signed-in social account with no verified phone is asked for one and links it to the account"
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
   expect text "title-phone" == "휴대폰 번호를 입력해 주세요"
   expect tree missing "start-google"
@@ -573,6 +587,7 @@ test "the phone step explains identity and duplicate-signup checks" on web, ios
   expect tree has "phone-purpose"
 
 test "a wrong code after social sign-in stays on the otp screen with its error" on web, ios
+  locale "ko-KR"
   answer source access with {"kind": "signedOut", "step": "contact", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/contact/phone" method POST with 400 {"error": {"code": "PHONE_CODE_INVALID", "message": "bad"}}

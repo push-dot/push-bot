@@ -75,15 +75,15 @@ component MyAccountScreen
             text t("common.retry")
       else if not current(settings) or not current(profile)
         column align-items="center" padding="40px 24px" display="flex" flex-direction="column" testId="account-loading"
-          progress aria-label="계정을 불러오는 중이에요"
+          progress aria-label=t("my.account.loading")
       else
         MyGroup()
-          MyFact(label="이름", value=profile.name, first=true, testId="account-name")
-          MyFact(label="전화번호", value=contact.phone, first=false, testId="account-phone")
+          MyFact(label=t("my.account.name"), value=profile.name, first=true, testId="account-name")
+          MyFact(label=t("my.account.phone"), value=contact.phone, first=false, testId="account-phone")
           if birthDate != ""
-            MyFact(label="생년월일", value=birthDate, first=false, testId="account-birth")
+            MyFact(label=t("my.account.birthDate"), value=birthDate, first=false, testId="account-birth")
           if country != ""
-            MyFact(label="사용 국가 설정", value=country, first=false, testId="account-country")
+            MyFact(label=t("my.account.country"), value=country, first=false, testId="account-country")
           column display="flex" flex-direction="column"
             column height=1 background-color="push.line"
             row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
@@ -93,27 +93,27 @@ component MyAccountScreen
               else if github.error != ""
                 text t("common.loadFailed") color="push.t3" class=b2 testId="account-github-status"
               else if github.connected
-                text (github.accountLogin != "" ? `연결됨 (${github.accountLogin})` : "연결됨") color="push.t2" class=b2 testId="account-github-status"
+                text (github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) color="push.t2" class=b2 testId="account-github-status"
                 button press=askGithubDisconnect testId="account-github-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16
-                  text "연결 해제" class=c1 font-weight=700 color="push.t1"
+                  text t("common.disconnect") class=c1 font-weight=700 color="push.t1"
               else
-                text "연결 안 됨" color="push.t2" class=b2 testId="account-github-status"
-          MySwitch(label="참고 데이터 제공(선택)", sub="내 서류의 문장을 가려서 다른 이용자 Bot의 참고 예시로 써요. AI 모델 학습에는 쓰지 않아요.", learn="자세히 알아보기", href=path("terms", "privacyPolicy"), on=settings.reference, first=false, testId="account-reference", toggle=toggleReference)
-          MySwitch(label="혜택·이벤트 알림", sub="할인, 이벤트, 새 기능 소식을 보내드려요", learn="자세히 알아보기", href=path("terms", "marketingConsent"), on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing)
+                text t("common.notConnected") color="push.t2" class=b2 testId="account-github-status"
+          MySwitch(label=t("my.account.reference"), sub=t("my.account.referenceSub"), learn=t("common.learnMore"), href=path("terms", "privacyPolicy"), on=settings.reference, first=false, testId="account-reference", toggle=toggleReference)
+          MySwitch(label=t("my.account.marketing"), sub=t("my.account.marketingSub"), learn=t("common.learnMore"), href=path("terms", "marketingConsent"), on=settings.marketing, first=false, testId="account-marketing", toggle=toggleMarketing)
           column display="flex" flex-direction="column"
             column height=1 background-color="push.line"
             button press=askLogout display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="account-logout"
-              text "로그아웃" flex=1 class=b1 line-height="1.375rem" color="push.red" text-align="left"
+              text t("my.account.logout") flex=1 class=b1 line-height="1.375rem" color="push.red" text-align="left"
             column height=1 background-color="push.line"
             link href=path("deleteAccount") display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" testId="account-delete"
-              text "회원 탈퇴" flex=1 class=b1 line-height="1.375rem" color="push.red"
-      dialog id=`github-disconnect-${scope}` role="alertdialog" aria-label="GitHub 연결을 해제할까요?"
+              text t("my.deleteAccount") flex=1 class=b1 line-height="1.375rem" color="push.red"
+      dialog id=`github-disconnect-${scope}` role="alertdialog" aria-label=t("github.disconnectTitle")
         button press=disconnectGithub destructive=true commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-confirm"
-          text "연결 해제"
+          text t("common.disconnect")
         button commandfor=`github-disconnect-${scope}` command="close" testId="github-disconnect-cancel"
-          text "취소"
-      dialog id=`logout-${scope}` role="alertdialog" aria-label="로그아웃할까요?"
+          text t("common.cancel")
+      dialog id=`logout-${scope}` role="alertdialog" aria-label=t("my.account.logoutTitle")
         button press=logout destructive=true commandfor=`logout-${scope}` command="close" testId="logout-confirm"
-          text "로그아웃"
+          text t("my.account.logout")
         button commandfor=`logout-${scope}` command="close" testId="logout-cancel"
-          text "취소"
+          text t("common.cancel")

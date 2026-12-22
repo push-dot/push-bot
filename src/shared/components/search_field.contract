@@ -25,6 +25,6 @@ component SearchField
         path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35" fill="none" stroke="push.t3" stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
       input id=testId type="search" value=value input=input autofocus=autofocus focus=focus blur=lostFocus placeholder=placeholder aria-label=label flex=1 min-width=0 class=b1 border="none" background-color="transparent" testId=testId
       if value != "" or alwaysClear
-        button press=clear pointerdown=keepFocus aria-label=`${label} 지우기` testId=`${testId}-clear` width=44 height=44 display="flex" align-items="center" justify-content="center"
+        button press=clear pointerdown=keepFocus aria-label=t("common.clearLabel", label=label) testId=`${testId}-clear` width=44 height=44 display="flex" align-items="center" justify-content="center"
           svg width=16 height=16 viewBox="0 0 24 24" aria-hidden="true"
             path d="M6 6l12 12M18 6 6 18" fill="none" stroke="push.t3" stroke-width=2.2 stroke-linecap="round"

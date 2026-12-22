@@ -146,6 +146,7 @@ test "a link to a screen the app does not have lands on Bot home"
   expect tree has "bots-list"
 
 test "an unknown route shows the Korean not-found state and its home button returns to Bot home"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   at "/nope"
   clock settle
@@ -367,6 +368,7 @@ test "a crash report the server cannot take hides the send button"
   expect tree has "crash-dismiss"
 
 test "a rate-limited crash report says it will send later"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source crashReport with {"pending": true, "canPrompt": true, "canSend": true, "appVersion": "1.2.3", "build": "45", "platform": "ios", "osVersion": "ios 25.0", "message": "forced panic", "stackPreview": "", "diagnostics": "", "phase": "idle", "notice": ""}
   clock data
@@ -379,3 +381,13 @@ test "a rate-limited crash report says it will send later"
   clock settle
   expect tree missing "crash-sheet"
   expect text "toast" == "잠시 뒤에 다시 보낼게요"
+
+test "an unknown route uses the English catalog on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  at "/nope"
+  clock settle
+  expect tree has "notfound-screen"
+  expect text "notfound-title" == "Page not found"
+  expect text "notfound-body" == "The address may have changed, or this page doesn't exist."
+  expect text "notfound-home" == "Go home"
