@@ -1,11 +1,31 @@
+use serde_json::Value as Json;
+
 use crate::features::chat::constants::NO_ANSWER;
 use crate::features::chat::types::{ChatItem, RunNotice, ServerError};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreditRefusal {
+    RunningTurns,
+    Balance,
+}
+
+pub fn credit_refusal(details: Option<&Json>) -> CreditRefusal {
+    match details.and_then(|d| d.get("reason")).and_then(Json::as_str) {
+        Some("RUNNING_TURNS") => CreditRefusal::RunningTurns,
+        _ => CreditRefusal::Balance,
+    }
+}
+
+pub fn usage_exhausted(error: &ServerError) -> bool {
+    match error.code.as_str() {
+        "FEATURE_DISABLED" => true,
+        "INSUFFICIENT_CREDITS" => credit_refusal(error.details.as_ref()) == CreditRefusal::Balance,
+        _ => false,
+    }
+}
+
 pub fn own_action(error: &ServerError) -> bool {
-    matches!(
-        error.code.as_str(),
-        "FEATURE_DISABLED" | "INSUFFICIENT_CREDITS" | "CONSENT_REQUIRED" | "NEEDS_PERSON"
-    )
+    usage_exhausted(error) || matches!(error.code.as_str(), "CONSENT_REQUIRED" | "NEEDS_PERSON")
 }
 
 pub fn answered(items: &[ChatItem], from: usize) -> bool {

@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use serde_json::Value as Json;
 
+use super::answer::{credit_refusal, usage_exhausted, CreditRefusal};
 use super::bot_text::{keep_block_words, plain_line, plain_of, split_bot_text, Block, Line};
 use crate::features::a2ui::{surface_view, CardInput, ModelEdit, SurfaceView, ViewInput};
 use crate::features::chat::constants::{MS_PER_SECOND, NEEDS_PERSON, STREAM_LOST, UPLOAD_FAILED, UPLOAD_QUOTA, UPLOAD_REJECTED, UPLOAD_TOO_LARGE};
@@ -19,7 +20,6 @@ use crate::shared::utils::names::display_name;
 use crate::shared::utils::text::{encode_uri_component, keep_hangul_words, split_paragraphs};
 
 pub const READ_OFF_CODE: &str = "FILES_READ_OFF";
-const USAGE_EXHAUSTED: [&str; 2] = ["FEATURE_DISABLED", "INSUFFICIENT_CREDITS"];
 const STORED_THINKING: [&str; 2] = ["생각 중", "생각하는 중…"];
 const QUEUE_BUSY: &str = "QUEUE_BUSY";
 const BILLING_LOCKED: &str = "BILLING_LOCKED";
@@ -327,6 +327,7 @@ pub struct ThreadView {
     pub newest_result: String,
     pub awaiting: bool,
     pub credits_out: bool,
+    pub credits_held: bool,
     pub failed: bool,
 }
 
@@ -449,6 +450,7 @@ pub fn error_text(language: &str, code: &str, details: Option<&Json>) -> String 
     match code {
         STREAM_LOST => catalog_text(language, "chat.error.lost", &[]),
         QUEUE_BUSY => queue_busy_text(language, details),
+        "INSUFFICIENT_CREDITS" if credit_refusal(details) == CreditRefusal::RunningTurns => catalog_text(language, "chat.error.runningTurns", &[]),
         UPLOAD_QUOTA => storage_quota_text(language, details)
             .map(|body| catalog_text(language, "chat.error.storageFull", &[("body", &body)]))
             .unwrap_or_else(|| error_text_of(language, code).unwrap_or_else(|| default_error(language))),
@@ -623,10 +625,12 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
                 ..ChatRow::new(&tool.id, RowKind::Tool)
             }
         }
-        ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
+        ChatItem::Error { error, .. } if usage_exhausted(error) => return None,
         ChatItem::Error { id, error, .. } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, &catalog_text(language, "chat.error.readOff", &[])),
         ChatItem::Error { id, error, retry, retry_turn } => {
-            let text = if *retry && !error.user_message.is_empty() {
+            let text = if error.code == "INSUFFICIENT_CREDITS" && credit_refusal(error.details.as_ref()) == CreditRefusal::RunningTurns {
+                error_row_text(language, error)
+            } else if *retry && !error.user_message.is_empty() {
                 error.user_message.clone()
             } else if *retry && !error.message.is_empty() {
                 error.message.clone()
@@ -755,7 +759,16 @@ pub fn turn_failed(items: &[ChatItem]) -> bool {
 }
 
 fn credits_refused(items: &[ChatItem]) -> bool {
-    matches!(items.last(), Some(ChatItem::Error { error, .. }) if USAGE_EXHAUSTED.contains(&error.code.as_str()))
+    matches!(items.last(), Some(ChatItem::Error { error, .. }) if usage_exhausted(error))
+}
+
+fn credits_held(items: &[ChatItem]) -> bool {
+    matches!(
+        items.last(),
+        Some(ChatItem::Error { error, .. })
+            if error.code == "INSUFFICIENT_CREDITS"
+                && credit_refusal(error.details.as_ref()) == CreditRefusal::RunningTurns
+    )
 }
 
 pub fn thread_of(language: &str, s: &ChatState, now: f64, edits: &Edits, queued: bool) -> ThreadView {
@@ -796,6 +809,7 @@ pub fn thread_of(language: &str, s: &ChatState, now: f64, edits: &Edits, queued:
         newest_result,
         awaiting: matches!(s.run, Run::Awaiting { awaiting: Some(_), .. }),
         credits_out: credits_refused(&s.items),
+        credits_held: credits_held(&s.items),
         failed: turn_failed(&s.items)
             || matches!(s.run, Run::Running { waiting_on: Some(_), .. })
             || matches!(s.run, Run::Awaiting { surface_id: Some(_), .. }),

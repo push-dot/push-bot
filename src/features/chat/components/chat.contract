@@ -292,7 +292,7 @@ component ChatScreen
   mutation undone as shape ChangeView refreshes changes then afterUndo
   derive undoError = match undone { case some(v) => v.error, case none => "" }
   derive working = view.running
-  derive limitOut = credits.spent or (view.creditsOut and not credits.cleared)
+  derive limitOut = not view.creditsHeld and (credits.spent or (view.creditsOut and not credits.cleared))
   derive canSend = draft.trim() != "" and not pending(sent) and not limitOut
   derive stopping = pending(stopped)
   derive stopError = working and not stopping ? (match stopped { case some(v) => v.stopError, case none => "" }) : ""

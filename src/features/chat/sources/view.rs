@@ -233,6 +233,7 @@ pub fn chat_view(t: &ThreadView, extra: Extra) -> shapes::ChatView {
         consent: extra.consent,
         awaiting: t.awaiting,
         credits_out: t.credits_out,
+        credits_held: t.credits_held,
         failed: t.failed,
         unaccepted: extra.unaccepted,
         accept_in_ms: extra.accept_in_ms,

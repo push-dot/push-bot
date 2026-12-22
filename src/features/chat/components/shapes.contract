@@ -130,6 +130,7 @@ shape ChatView
   consent: bool
   awaiting: bool
   creditsOut: bool
+  creditsHeld: bool
   failed: bool
   unaccepted: bool
   acceptInMs: number

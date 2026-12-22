@@ -4,9 +4,10 @@ use serde_json::{json, Value as Json};
 
 use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::features::chat::{
-    code_session_status_label, elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, restore_turns_with, run_outcome, thread_of,
-    tool_status_label, turn_failed, ChatAction, ChatItem, ChatState, Edits, EvidenceAnswer, EvidenceDraftCard, Mascot, RowKind, Run, RunOutcome, ServerError,
-    SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, VaultCard,
+    code_session_status_label, credit_refusal, elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, restore_turns_with,
+    run_outcome, thread_of, tool_status_label, turn_failed, ChatAction, ChatItem, ChatState, CreditRefusal, Edits, EvidenceAnswer, EvidenceDraftCard, Mascot,
+    RowKind, Run, RunOutcome, ServerError, SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState,
+    VaultCard,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
@@ -368,13 +369,61 @@ fn refused(code: &str) -> ChatState {
     with_frame(json!({ "type": "error", "error": { "code": code, "message": "no" } }))
 }
 
+fn refused_with(code: &str, details: Json) -> ChatState {
+    with_frame(json!({ "type": "error", "error": { "code": code, "message": "no", "details": details } }))
+}
+
 #[test]
 fn a_send_refused_for_credits_draws_no_line_and_marks_the_chat_out_of_credits() {
     let v = view(&refused("INSUFFICIENT_CREDITS"));
     assert_eq!(v.rows.iter().map(|r| r.kind).collect::<Vec<_>>(), [RowKind::User]);
     assert!(v.credits_out && v.failed);
+    assert!(!v.credits_held);
     assert!(view(&refused("FEATURE_DISABLED")).credits_out);
     assert!(!view(&running()).credits_out);
+}
+
+#[test]
+fn a_credit_refusal_reads_its_reason_in_ko_and_en() {
+    let running = json!({ "reason": "RUNNING_TURNS", "resetAt": "2026-12-31T03:00:00Z" });
+    assert_eq!(credit_refusal(Some(&running)), CreditRefusal::RunningTurns);
+    assert_eq!(credit_refusal(Some(&json!({ "reason": "BALANCE" }))), CreditRefusal::Balance);
+    assert_eq!(credit_refusal(Some(&json!({ "reason": "SOMETHING_ELSE" }))), CreditRefusal::Balance);
+    assert_eq!(credit_refusal(None), CreditRefusal::Balance);
+    assert_eq!(error_text("ko", "INSUFFICIENT_CREDITS", Some(&running)), "다른 답변이 끝나면 다시 보내 주세요.");
+    assert_eq!(
+        error_text("en", "INSUFFICIENT_CREDITS", Some(&running)),
+        "Please send it again when your other answers are done."
+    );
+    for details in [json!({ "reason": "BALANCE" }), json!({}), json!({ "reason": "SOMETHING_ELSE" })] {
+        assert_eq!(error_text("ko", "INSUFFICIENT_CREDITS", Some(&details)), "이번 달 크레딧을 모두 썼어요.");
+        assert_eq!(
+            error_text("en", "INSUFFICIENT_CREDITS", Some(&details)),
+            "You've used all your credits this month."
+        );
+    }
+    assert_eq!(error_text("ko", "INSUFFICIENT_CREDITS", None), "이번 달 크레딧을 모두 썼어요.");
+    assert_eq!(error_text("en", "INSUFFICIENT_CREDITS", None), "You've used all your credits this month.");
+}
+
+#[test]
+fn only_a_balance_credit_refusal_hides_the_line_and_locks_the_chat() {
+    let running = view(&refused_with("INSUFFICIENT_CREDITS", json!({ "reason": "RUNNING_TURNS" })));
+    assert_eq!(running.rows.iter().map(|r| r.kind).collect::<Vec<_>>(), [RowKind::User, RowKind::Notice]);
+    let row = running.rows.last().unwrap();
+    assert_eq!(row.text, "다른 답변이 끝나면 다시 보내 주세요.");
+    assert!(row.retry);
+    assert!(!running.credits_out);
+    assert!(running.credits_held);
+    for details in [json!({ "reason": "BALANCE" }), json!({}), json!({ "reason": "SOMETHING_ELSE" })] {
+        let v = view(&refused_with("INSUFFICIENT_CREDITS", details));
+        assert_eq!(v.rows.iter().map(|r| r.kind).collect::<Vec<_>>(), [RowKind::User]);
+        assert!(v.credits_out);
+        assert!(!v.credits_held);
+    }
+    let feature = view(&refused_with("FEATURE_DISABLED", json!({ "reason": "RUNNING_TURNS" })));
+    assert!(feature.credits_out);
+    assert!(!feature.credits_held);
 }
 
 #[test]

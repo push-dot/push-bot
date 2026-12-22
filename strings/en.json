@@ -967,6 +967,7 @@
   "chat.error.queueBusy": "We're getting a lot of requests. Please send it again in a moment.",
   "chat.error.readOff": "Reading your materials is off, so I can't read documents or bookmarked postings. Attach a document or turn on My › Permissions › Read my materials.",
   "chat.error.retrySuffix": "Please send it again in {n}s.",
+  "chat.error.runningTurns": "Please send it again when your other answers are done.",
   "chat.error.storageFull": "Storage is full. {body}",
   "chat.error.uploadFailed": "The file didn't upload. Check your network and try again.",
   "chat.error.uploadQuota": "You can't upload more files. You've used all your file slots or storage.",

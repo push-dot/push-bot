@@ -1195,6 +1195,21 @@ test "a send refused for spent credits shows fo-mobile's banner and locks the co
   clock settle
   expect tree has "profile-name"
 
+test "a send refused while other answers hold the credits keeps its retry and shows no credit banner"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 599000, "creditsRefillAt": "2026-12-31T03:00:00Z", "paymentsEnabled": true}}
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 402 {"error": {"code": "INSUFFICIENT_CREDITS", "message": "no credits", "details": {"reason": "RUNNING_TURNS", "resetAt": "2026-12-31T03:00:00Z"}}}
+  type "composer" "공고 봐 줘"
+  tap "composer-send"
+  clock data
+  clock data
+  expect text "notice-err-1" == "다⁠른 답⁠변⁠이 끝⁠나⁠면 다⁠시 보⁠내 주⁠세⁠요⁠."
+  expect tree has "user-retry-local-1"
+  expect tree missing "chat-credit-banner"
+  expect enabled "composer"
+
 test "a plan raised after a refusal opens the composer again when the chat shows"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/billing" with 200 {"data": {"plan": "FREE", "monthlyMicroCredits": 600000, "spentMicroCredits": 599000, "creditsRefillAt": "2026-12-31T03:00:00Z", "paymentsEnabled": true}}
   at "/bots/b1"
