@@ -2,7 +2,6 @@ mod session;
 mod upload;
 
 use exact_runner::{DataError, Store, Value};
-use serde_json::Value as Json;
 
 use crate::app::diagnostics::{note_dropped, DropLog};
 use crate::app::flow::Reply;
@@ -19,6 +18,7 @@ use crate::features::code::constants::{
     FILES_EMPTY, FILES_GITHUB_EMPTY, NO_PUBLISH, PLUGINS_FAILED, PLUGIN_ACTION_FAILED, PLUGIN_MISSING, PUBLISH_LOAD_FAILED,
 };
 use crate::shapes::{self, ContractValue};
+use crate::shared::api::contract::read::{transfer_notice, TransferNotice};
 use crate::shared::api::errors::ApiFailure;
 use crate::shared::utils::catalog::catalog_text;
 pub use session::Desk;
@@ -337,10 +337,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "codeSessions" => flow(DropLog::new(sessions())),
         "codeConsents" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
-            let off = match consents.get("aiTransfer") {
-                Some(transfer) => transfer.get("at").and_then(Json::as_str).is_none_or(|at| at.is_empty()),
-                None => consents.get("referenceData") == Some(&Json::Bool(false)),
-            };
+            let off = transfer_notice(&consents) == TransferNotice::Required;
             Ok(shapes::CodeConsent { off }.to_value())
         })),
         "codeThread" => owned(Thread::new(&id)),

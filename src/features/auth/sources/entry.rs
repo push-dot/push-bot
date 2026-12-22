@@ -380,13 +380,12 @@ impl Flow for AgreeTerms {
 
 #[derive(Debug)]
 pub struct AgreeGate {
-    reference: bool,
     saved: bool,
 }
 
 impl AgreeGate {
-    pub fn new(reference: bool) -> AgreeGate {
-        AgreeGate { reference, saved: false }
+    pub fn new() -> AgreeGate {
+        AgreeGate { saved: false }
     }
 }
 
@@ -394,7 +393,7 @@ impl Flow for AgreeGate {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         let done = |ok: bool| Next::Done(Reply::Answer(Ok(shapes::Done { ok }.to_value())));
         if got == Got::Start {
-            return put_consents(true, self.reference);
+            return put_consents(true);
         }
         if data_of(got).is_err() {
             return done(false);
@@ -414,7 +413,7 @@ pub struct GrantReference(Option<Result<Option<Value>, ApiFailure>>);
 impl Flow for GrantReference {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match (&self.0, got) {
-            (None, Got::Start) => put_consents(true, true),
+            (None, Got::Start) => put_consents(true),
             (None, got) => match data_of(got) {
                 Ok(consent) => {
                     self.0 = Some(Ok(consent));

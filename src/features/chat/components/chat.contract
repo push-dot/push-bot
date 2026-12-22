@@ -226,6 +226,7 @@ component ChatScreen
   mutation retried as shape ChatView then afterSend
   mutation retriedAnswer as shape ChatView
   mutation consentDeclined as shape ChatView
+  mutation consentNoticeDismissed as shape Done
   mutation reconnectTicked as shape ChatView
   mutation writeDiagnostics as shape ChatView
   mutation slowTicked as shape ChatView
@@ -326,6 +327,7 @@ component ChatScreen
   state sawAnswer = false
   state sheetOpened = false
   state consentAsked = false
+  state consentUpdated = false
   state warming = ""
   state menuOpen = false
   task noteAnswer when view.sending key=view.sending
@@ -607,11 +609,15 @@ component ChatScreen
     shownFor = view.version
     sheetOpened = true
     consentAsked = true
-    open(path("chatConsent", botId))
+    consentUpdated = consents.updated
+    open(path("chatConsent", botId) + (consents.updated ? "?updated=1" : ""))
   action afterSheet
     if consentAsked
       consentAsked = false
-      send consentDeclined = chatConsentDeclined(botId)
+      if consentUpdated
+        send consentNoticeDismissed = dismissTransferNotice(botId)
+      else
+        send consentDeclined = chatConsentDeclined(botId)
     sheetOpened = false
     step = step + 1
     send taken = chatDraftTake(botId, draft)

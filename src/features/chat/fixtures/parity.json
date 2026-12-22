@@ -216,7 +216,8 @@
         "greeting": "안⁠녕⁠하⁠세⁠요⁠. 토⁠스 Bot⁠이⁠에⁠요⁠. 프⁠론⁠트⁠엔⁠드 개⁠발⁠자 공⁠고⁠를 기⁠준⁠으⁠로 서⁠류⁠를 챙⁠길⁠게⁠요⁠. 무⁠엇⁠부⁠터 할⁠까⁠요⁠?"
       },
       {
-        "off": true
+        "off": true,
+        "updated": false
       },
       {
         "total": 2,
@@ -1769,7 +1770,8 @@
     ],
     "answers": [
       {
-        "off": false
+        "off": false,
+        "updated": false
       },
       {
         "draft": ""
@@ -4618,9 +4620,8 @@
         "path": "/me/consents",
         "authorization": "Bearer t",
         "body": {
-          "referenceData": false,
           "aiTransfer": true,
-          "aiTransferVersion": "1.0"
+          "aiTransferVersion": "2.0"
         }
       },
       {

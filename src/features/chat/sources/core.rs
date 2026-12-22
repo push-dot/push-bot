@@ -185,7 +185,7 @@ pub fn start(_app: &mut App, _store: &mut Store, source: &str, args: &[Value]) -
         }
         "chatStop" => flow(Stop::new(&bot)),
         "chatClear" => flow(Clear::new(&bot)),
-        "chatGrant" => flow(Grant::new(&bot, args.get(1).and_then(Value::as_bool).unwrap_or_default())),
+        "chatGrant" => flow(Grant::new(&bot)),
         "chatOlder" => plain(PageBack::new(&bot, number(args, 2), &text(args, 3), Paged::Older)),
         "chatMarked" => plain(PageBack::new(
             &bot,

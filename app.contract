@@ -324,9 +324,9 @@ component PushBot
     after(1, resetGate)
   action resetGate
     gateDismissed = false
-  action agreeGate(reference: bool)
+  action agreeGate()
     gateFailed = false
-    send gateAgreed = agreeConsents(reference)
+    send gateAgreed = agreeConsents()
   action afterGateAgree
     match gateAgreed
       case some(r)
@@ -642,7 +642,7 @@ component PushBot
                     else if e.name == "notfound"
                       NotFoundScreen(home=goHome)
                     else if ownsChat(e.name)
-                      ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
+                      ChatScreens(route=e.name, botId=e.params.botId, updated=(searchParam(e, "updated") == "1"), qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                     else if ownsBots(e.name)
                       BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                     else if ownsCode(e.name)
@@ -707,7 +707,7 @@ component PushBot
           SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true, termsVersion=access.termsVersion, language=deviceTime.resolvedLocale)
       if showConsentGate and not updateRequired
         column position="absolute" inset=0 z-index=50 display="flex" flex-direction="column" background-color="push.bg"
-          ConsentView(failed=gateFailed, busy=pending(gateAgreed), agree=agreeGate, decline=declineGate, readMore=openGateTerms)
+          ConsentView(failed=gateFailed, busy=pending(gateAgreed), updated=false, agree=agreeGate, decline=declineGate, readMore=openGateTerms)
       A2uiTestHarness()
       if crashToast != ""
         Toast(message=crashToast, dismiss=clearCrashToast, seq=crashToastSeq)

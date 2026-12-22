@@ -1,10 +1,23 @@
 use exact_runner::{Store, StoreError};
 
-use super::constants::SESSION_SECRET;
+use super::constants::{SESSION_SECRET, TRANSFER_NOTICE_SECRET};
 use crate::shared::api::session::{parse_session, session_json, Session};
+use crate::shared::utils::constants::AI_TRANSFER_VERSION;
 
 pub fn kept(store: &Store, name: &str) -> Option<String> {
     store.read(name).ok().flatten().filter(|v| !v.is_empty()).map(str::to_string)
+}
+
+fn transfer_notice_mark(user: &str) -> String {
+    format!("{user}:{AI_TRANSFER_VERSION}")
+}
+
+pub fn transfer_notice_dismissed(store: &Store, user: &str) -> bool {
+    kept(store, TRANSFER_NOTICE_SECRET).is_some_and(|mark| mark == transfer_notice_mark(user))
+}
+
+pub fn dismiss_transfer_notice(store: &mut Store, user: &str) {
+    let _ = store.set(TRANSFER_NOTICE_SECRET, &transfer_notice_mark(user));
 }
 
 #[derive(Debug, Default)]
@@ -43,7 +56,7 @@ impl Sessions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::infra::constants::{INVITE_SECRET, NOTICE_SECRET, PUSH_TOKEN_SECRET};
+    use crate::shared::infra::constants::{INVITE_SECRET, NOTICE_SECRET, PUSH_TOKEN_SECRET, TRANSFER_NOTICE_SECRET};
     use crate::shared::testing::store;
 
     fn session(access_token: &str) -> Session {
@@ -52,6 +65,15 @@ mod tests {
             refresh_token: "r".into(),
             access_expires_at: 1.0,
         }
+    }
+
+    #[test]
+    fn a_dismissed_transfer_notice_is_kept_per_account_and_version() {
+        let mut s = store(&[]);
+        assert!(!transfer_notice_dismissed(&s, "u1"));
+        dismiss_transfer_notice(&mut s, "u1");
+        assert!(transfer_notice_dismissed(&s, "u1"));
+        assert!(!transfer_notice_dismissed(&s, "u2"));
     }
 
     #[test]

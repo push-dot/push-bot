@@ -779,6 +779,7 @@ fn granting_reference_saves_the_consent_then_lets_the_bot_read_files() {
     );
     assert_eq!(world.run(GrantReference::default()), Reply::Granted(Ok(Some(json!({ "referenceData": true })))));
     assert_eq!(world.paths(), ["PUT /me/consents", "PATCH /me/settings"]);
+    assert_eq!(world.calls[0].body, json!({ "aiTransfer": true, "aiTransferVersion": "2.0" }));
     assert_eq!(world.calls[1].body, json!({ "allowAiReadMyFiles": true }));
 }
 

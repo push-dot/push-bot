@@ -9,7 +9,7 @@ answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/tr
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT with 200 {"data": {"referenceData": false, "aiTransfer": {"version": "1.0", "at": "2026-12-21T00:00:00Z"}}}
 answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/settings" method PATCH with 200 {"data": {}}
 
-test "the AI transfer is separate and reference data stays off by default"
+test "the AI transfer sheet has no reference data choice"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false}}
   at "/bots/b1"
   clock data
@@ -23,27 +23,14 @@ test "the AI transfer is separate and reference data stays off by default"
   expect tree has "consent-retention"
   expect tree has "consent-refuse"
   expect tree has "consent-contact"
+  expect tree missing "consent-reference-toggle"
+  expect tree missing "consent-reference"
   clock settle
   tap "consent-agree"
   clock data
   clock +1
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransfer == true
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.referenceData == false
-  expect tree missing "consent-sheet"
-
-test "turning reference data on sends it separately from the AI transfer"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" with 200 {"data": {"referenceData": false}}
-  at "/bots/b1"
-  clock data
-  clock +1
-  expect tree has "consent-reference-toggle"
-  clock settle
-  tap "consent-reference-toggle"
-  tap "consent-agree"
-  clock data
-  clock +1
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransfer == true
-  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.referenceData == true
+  expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents" method PUT body.aiTransferVersion == "2.0"
   expect tree missing "consent-sheet"
 
 test "reference data off does not block a Bot after the AI transfer is confirmed"

@@ -284,9 +284,9 @@ component CodeSession
     sentFiles = doneFiles
     sentIds = doneIds
     send sent = codeSend(sessionId, currentDraft.trim(), modelId(model), doneIds, doneFiles.map(a => a.name), doneFiles.map(a => a.kind), doneFiles.map(a => a.size))
-  action agreeConsent(reference: bool)
+  action agreeConsent()
     consentFailed = false
-    send granted = agreeConsents(reference)
+    send granted = agreeConsents()
   action afterGrant
     match granted
       case some(v)
@@ -411,4 +411,4 @@ component CodeSession
           text t("common.close")
       if consentOpen
         column position="absolute" inset=0 z-index=20 display="flex" flex-direction="column" background-color="push.sheet"
-          ConsentView(failed=consentFailed, busy=pending(granted), agree=agreeConsent, decline=declineConsent, readMore=readConsent)
+          ConsentView(failed=consentFailed, busy=pending(granted), updated=false, agree=agreeConsent, decline=declineConsent, readMore=readConsent)

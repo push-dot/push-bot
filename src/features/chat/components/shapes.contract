@@ -189,6 +189,7 @@ shape ReportReply
 
 shape ConsentState
   off: bool
+  updated: bool
 
 shape CreditBanner
   spent: bool

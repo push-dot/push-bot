@@ -1112,7 +1112,7 @@ fn a_send_refused_for_the_consent_is_held_and_posts_again_once_the_person_agrees
             (
                 "PUT".to_string(),
                 "/me/consents".to_string(),
-                json!({ "referenceData": false, "aiTransfer": true, "aiTransferVersion": "1.0" })
+                json!({ "aiTransfer": true, "aiTransferVersion": "2.0" })
             ),
             ("PATCH".to_string(), "/me/settings".to_string(), json!({ "allowAiReadMyFiles": true })),
         ]

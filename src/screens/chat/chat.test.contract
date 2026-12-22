@@ -482,7 +482,7 @@ test "a send the server refuses for the consent opens the sheet, and agreeing se
   clock +1
   clock +400
   expect text "consent-title" == "Bot이 내 정보를 해외 AI 회사로 보내요"
-  expect text "consent-reference" == "내 서류의 문장을 연락처, 링크, 숫자, 회사 이름을 가린 뒤 다른 이용자 Bot의 참고 예시로 써요. 사람 이름이나 학교 이름은 가려지지 않을 수 있어요. 동의하지 않아도 Bot을 그대로 쓸 수 있어요."
+  expect tree missing "consent-reference-toggle"
   expect tree has "consent-recipients"
   expect tree has "consent-decline"
   expect tree missing "consent-later"

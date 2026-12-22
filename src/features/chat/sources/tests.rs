@@ -300,6 +300,38 @@ fn chat_consent_reads_the_ai_transfer_when_the_server_sends_it() {
     });
     let consent: shapes::ConsentState = ask(&mut missing, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
     assert!(consent.off);
+    assert!(!consent.updated);
+    let (mut update, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "aiTransfer": { "version": "1.0", "aiTransferValid": false } })),
+        _ => data(json!({})),
+    });
+    let consent: shapes::ConsentState = ask(&mut update, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
+    assert!(consent.off);
+    assert!(consent.updated);
+    let (mut valid, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "aiTransfer": { "version": "2.0", "aiTransferValid": true } })),
+        _ => data(json!({})),
+    });
+    let consent: shapes::ConsentState = ask(&mut valid, "chatConsent", &[s("b 1"), Value::Number(0.0)]);
+    assert!(!consent.off);
+    assert!(!consent.updated);
+}
+
+#[test]
+fn a_dismissed_update_notice_stays_closed_for_that_account_only() {
+    let (mut w, _) = world(|_, path| match path {
+        "/me/consents" => data(json!({ "aiTransfer": { "version": "1.0", "aiTransferValid": false } })),
+        _ => data(json!({})),
+    });
+    w.app.user_id = "u1".into();
+    let first: shapes::ConsentState = ask(&mut w, "chatConsent", &[s("b1"), Value::Number(0.0)]);
+    assert!(first.off && first.updated);
+    ask::<shapes::DoneShapes>(&mut w, "dismissTransferNotice", &[s("b1")]);
+    let again: shapes::ConsentState = ask(&mut w, "chatConsent", &[s("b1"), Value::Number(0.0)]);
+    assert!(!again.off && again.updated);
+    w.app.user_id = "u2".into();
+    let other: shapes::ConsentState = ask(&mut w, "chatConsent", &[s("b1"), Value::Number(0.0)]);
+    assert!(other.off && other.updated);
 }
 
 #[test]

@@ -12,6 +12,7 @@ component ChatScreens
     route: string
     sessionChanged: action
     botId: string
+    updated: bool
     qs: string
     requestId: string
     at: string
@@ -58,7 +59,7 @@ component ChatScreens
     column flex=1 min-height=0 display="flex" flex-direction="column" position="relative"
       if chatDetent(route, qs) == "fit-content"
         if route == "chatConsent"
-          ConsentSheet(botId=botId, back=back, open=open)
+          ConsentSheet(botId=botId, updated=updated, back=back, open=open)
         else if route == "chatNotify"
           NotifySheet(back=back, askPush=askPush)
         else
@@ -70,7 +71,7 @@ component ChatScreens
           ChatScreen(botId=botId, at=at, back=back, open=open, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=plan, active=active, askPush=askPush, pushState=pushState, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=onFind, finding=finding, findQuery=findQuery, editFind=editFind, findWant=findWant, findOrdinal=findOrdinal, findCount=findCount, findLabel=findLabel, olderFind=olderFind, newerFind=newerFind, showUi=(route == "chat"), threadKick=threadKick, quickSendQs=quickSendQs, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, consumeQuickSend=consumeQuickSend)
           if route == "chatConsent"
             column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
-              ConsentSheet(botId=botId, back=back, open=open)
+              ConsentSheet(botId=botId, updated=updated, back=back, open=open)
           else if route == "chatReview"
             column position="absolute" inset=0 display="flex" flex-direction="column" z-index=1 background-color="push.bg"
               ReviewSheet(botId=botId, back=back)

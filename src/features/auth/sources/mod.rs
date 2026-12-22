@@ -115,7 +115,7 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 .to_value(),
             )))
         }
-        "agreeConsents" => flow(Box::new(AgreeGate::new(args.first().and_then(Value::as_bool).unwrap_or_default()))),
+        "agreeConsents" => flow(Box::new(AgreeGate::new())),
         "recheck" => {
             recheck(&mut app.auth);
             Some(Ok(Start::Now(done())))

@@ -5,19 +5,19 @@ component ConsentView
   props
     failed: bool
     busy: bool
+    updated: bool
     agree: action
     decline: action
     readMore: action
-  state reference = false
-  action toggleReference
-    reference = not reference
   action confirm
-    agree(reference)
+    agree()
   view
     column display="flex" flex-direction="column" flex-grow=1 min-height=0 background-color="push.sheet"
       SheetBody(title=t("bot.consent.title"), description="", titleId="consent-title", testId="consent-sheet", gap=14, page=false, closeId="", close=decline, actionLabel=t("bot.consent.agree"), action=confirm, actionId="consent-agree", actionDisabled=busy, secondaryLabel=t("bot.consent.decline"), secondary=decline, secondaryId="consent-decline", secondaryDisabled=busy, slimAction=false, actionTone="brand")
         scroll max-height="60vh" min-height=0
           column padding="0 0 12px" gap=12
+            if updated
+              text t("bot.consent.updated") class=b2 color="push.t2" testId="consent-updated"
             text t("bot.consent.transferNotice") class=h3 testId="consent-ai-transfer"
             text t("bot.consent.country") class=b2 color="push.t2" testId="consent-country"
             text t("bot.consent.recipients") class=h3 margin-top=8
@@ -52,12 +52,6 @@ component ConsentView
               text t("bot.consent.gmailRetention") class=b2 color="push.t2" testId="consent-gmail-retention"
               text t("bot.consent.gmailRefusal") class=b2 color="push.t2" testId="consent-gmail-refuse"
               text t("bot.consent.gmailContact") class=b2 color="push.t2" testId="consent-gmail-contact"
-            text t("bot.consent.referenceTitle") class=h3 margin-top=8
-            button press=toggleReference role="checkbox" aria-checked=reference testId="consent-reference-toggle" appearance="none" display="flex" flex-direction="row" align-items="flex-start" gap=12 padding="12px 0" min-height=48
-              column width=24 height=24 box-sizing="border-box" border-radius=8 align-items="center" justify-content="center" background-color=(reference ? "push.ac" : "transparent") border=(reference ? "2px solid push.ac" : "2px solid push.t3") testId="consent-reference-box"
-                if reference
-                  image "symbol:checkmark" color="push.onFill" font-size="0.875rem"
-              text t("bot.consent.referenceBody") class=b2 color="push.t2" flex=1 text-align="left" testId="consent-reference"
             button press=readMore aria-label=t("bot.consent.readMore") testId="consent-detail" align-self="flex-start" margin-top=5 padding=0 -exact-hit-slop=12
               text t("bot.consent.readMore") class=c1 font-weight=600 text-decoration-line="underline"
         if failed

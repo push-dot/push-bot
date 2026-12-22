@@ -22,14 +22,15 @@ use crate::features::chat::{credit_banner, header_of, refusal_cleared, review_vi
 use crate::features::files::{refusal_of, Picked, UploadPurpose};
 use crate::features::materials::Staged;
 use crate::shapes::{self, ContractValue};
-use crate::shared::api::contract::read::{list, number, text as read_text};
+use crate::shared::api::contract::read::{list, number, text as read_text, transfer_notice, TransferNotice};
 use crate::shared::api::contract::BotKind;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::infra::language::{app_language, app_text};
+use crate::shared::infra::secret::{dismiss_transfer_notice, transfer_notice_dismissed};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 56] = [
+pub const SOURCES: [&str; 57] = [
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -44,6 +45,7 @@ pub const SOURCES: [&str; 56] = [
     "chatSend",
     "chatResend",
     "chatConsentDeclined",
+    "dismissTransferNotice",
     "chatRetryAnswer",
     "chatReconnectTick",
     "chatWriteDiagnostics",
@@ -385,14 +387,21 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                 })
             }))
         }
-        "chatConsent" => flow(Steps::new(vec![get_consents()], |_, _, _, mut got| {
+        "chatConsent" => flow(Steps::new(vec![get_consents()], |app, store, _, mut got| {
             let consents = got.remove(0)?.unwrap_or_default();
-            let off = match consents.get("aiTransfer") {
-                Some(transfer) => transfer.get("at").and_then(Json::as_str).is_none_or(|at| at.is_empty()),
-                None => consents.get("referenceData") == Some(&Json::Bool(false)),
+            let notice = transfer_notice(&consents);
+            let updated = notice == TransferNotice::Updated;
+            let off = match notice {
+                TransferNotice::None => false,
+                TransferNotice::Required => true,
+                TransferNotice::Updated => !transfer_notice_dismissed(store, &app.user_id),
             };
-            answer(shapes::ConsentState { off })
+            answer(shapes::ConsentState { off, updated })
         })),
+        "dismissTransferNotice" => {
+            dismiss_transfer_notice(_store, &app.user_id);
+            now_value(shapes::DoneShapes { ok: true })
+        }
         "chatMatches" => flow(Steps::new(vec![get_matches(&bot, &text(args, 1))], |_, _, _, mut got| {
             let m = got.remove(0)?.unwrap_or_default();
             answer(shapes::Matches {

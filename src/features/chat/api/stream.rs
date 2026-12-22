@@ -109,8 +109,8 @@ pub fn delete_transcript(bot: &str) -> Next {
     need(Method::Delete, bot_path(bot, "transcript"), None)
 }
 
-pub fn put_consents(ai_transfer: bool, reference_data: bool) -> Next {
-    let mut body = json!({ "referenceData": reference_data, "aiTransfer": ai_transfer });
+pub fn put_consents(ai_transfer: bool) -> Next {
+    let mut body = json!({ "aiTransfer": ai_transfer });
     if ai_transfer {
         body["aiTransferVersion"] = json!(AI_TRANSFER_VERSION);
     }
