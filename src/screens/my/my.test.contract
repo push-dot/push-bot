@@ -170,7 +170,7 @@ test "usage: changing the period asks the summary again"
   expect fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/ai/usage/summary" times == 3
 
 test "usage: CSV export sends the chosen period and device zone"
-  answer source exactTime with {"utcOffset": 540, "timeZone": "Asia/Seoul"}
+  time-zone "Asia/Seoul"
   tap "tab-my"
   clock data
   tap "my-usage"
