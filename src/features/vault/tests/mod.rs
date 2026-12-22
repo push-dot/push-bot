@@ -1,7 +1,18 @@
+use exact_runner::DataError;
 use serde_json::json;
 
+use crate::app::flow::Reply;
+use crate::features::vault::shape;
 use crate::features::vault::sources::list_value;
 use crate::shared::utils::time::KOREA;
+
+#[test]
+fn a_failed_vault_load_is_english_on_an_english_device() {
+    let Err(DataError::Failed(_, _, message)) = shape("en", Reply::SignedOut) else {
+        panic!("expected a failed load");
+    };
+    assert_eq!(message, "Couldn't load");
+}
 
 #[test]
 fn the_my_list_reads_secrets_and_sites_without_a_value() {

@@ -1,6 +1,6 @@
 use exact_runner::{DataError, Store, Value};
 
-use super::{delete_secret, delete_site, get_secrets, get_sites, rows, site_line, FAILED_LOAD};
+use super::{delete_secret, delete_site, get_secrets, get_sites, rows, site_line};
 use crate::app::flow::{Flow, Reply};
 use crate::app::runtime::Start;
 use crate::app::steps::{Fetch, Steps};
@@ -83,9 +83,9 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
     }
 }
 
-pub fn shape(reply: Reply) -> Result<Value, DataError> {
+pub fn shape(language: &str, reply: Reply) -> Result<Value, DataError> {
     match reply {
         Reply::Answer(answer) => answer.map_err(|f: ApiFailure| data_failed(&f.message)),
-        _ => Err(data_failed(FAILED_LOAD)),
+        _ => Err(data_failed(&catalog_text(language, "common.loadFailed", &[]))),
     }
 }

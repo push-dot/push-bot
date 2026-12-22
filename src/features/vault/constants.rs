@@ -22,7 +22,6 @@ pub const NOTE_REFUSED_BODY: &str = "주민등록번호와 카드 번호는 받�
 pub const NOTE_IDENTITY_REFUSED_BODY: &str = "여권, 운전면허, 외국인등록번호는 받지 않아요. 여기에 입력하지 마세요.";
 pub const NOTICE_SECRET_IN_CHAT: &str = "비밀번호가 보여서 메시지에서 지웠어요. 비밀번호는 보안 입력 카드로 입력해 주세요.";
 
-pub const FAILED_LOAD: &str = "불러오지 못했어요";
 pub const FAILED_DELETE: &str = "지우지 못했어요. 다시 해 주세요";
 pub const FAILED_DISCONNECT: &str = "끊지 못했어요. 다시 해 주세요";
 pub const FAILED_SUBMIT: &str = "저장하지 못했어요. 다시 해 주세요";
