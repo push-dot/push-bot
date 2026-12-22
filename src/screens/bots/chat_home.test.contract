@@ -20,8 +20,9 @@ test "the home lists the Push Bot hero and company rows, and a row opens its cha
   answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "토스 Bot"}, "companies": [{"id": "b1", "name": "토스", "push": false, "mascot": "idle", "unreadDot": false, "line": "서류 마감이 내일이에요", "time": "30분 전", "a11y": "토스 Bot", "muted": false, "revision": 3, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "idle", "readA11y": "토스 Bot"}, {"id": "b2", "name": "당근", "push": false, "mascot": "work", "unreadDot": false, "line": "공고 읽는 중", "time": "30분 전", "a11y": "토스 Bot", "muted": true, "revision": 1, "body": "#8B6FE8", "foldDark": "#564590", "foldLight": "#C5B7F4", "readMascot": "work", "readA11y": "토스 Bot"}], "pollMs": 0, "hasLimit": true, "limitTitle": "Bot을 3개까지 만들 수 있어요", "limitBody": "지금 플랜의 Bot 3개를 모두 쓰고 있어요.", "limitRows": [{"plan": "FREE", "value": "3개", "current": true}, {"plan": "PRO", "value": "10개", "current": false}], "companyNames": ["토스", "당근"], "existing": [{"postingId": "p-old", "botId": "b9"}], "companyCount": "2"}
   clock data
   expect tree has "bot-hero"
-  expect tree has "home-account"
-  expect tree has "home-avatar"
+  expect tree missing "home-account"
+  expect tree missing "home-avatar"
+  expect tree has "home-drawer-open"
   expect tree has "home-new-bot"
   expect text "bot-row-b1" == "토스30분 전서류 마감이 내일이에요"
   expect layout "bot-row-b1" height >= 76
@@ -331,3 +332,43 @@ test "the bot list error and retry use the English catalog on an English device"
   clock data
   expect tree has "bots-error"
   expect text "bots-error-retry" == "Try again"
+
+test "the home drawer opens from the header button and closes from the dim"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer" right <= 0
+  tap "home-drawer-open"
+  clock settle
+  expect layout "home-drawer" width >= 1
+  expect layout "home-drawer" x == 0
+  expect layout "home-drawer-dim" width >= 1
+  tap "home-drawer-dim" at 380 450
+  clock settle
+  expect layout "home-drawer" width == 0
+  expect layout "home-drawer-dim" width == 0
+
+test "the home drawer labels are Korean on a Korean device"
+  locale "ko-KR"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "메뉴 열기"
+  clock settle
+  expect text "home-drawer-chat" == "채팅"
+  expect text "home-drawer-code" == "Code"
+  expect text "home-drawer-library" == "보관함"
+  expect text "home-drawer-connections" == "연결"
+
+test "the home drawer labels are English on an English device"
+  locale "en-US"
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 3, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+  clock data
+  tap "Open menu"
+  clock settle
+  expect text "home-drawer-chat" == "Chats"
+  expect text "home-drawer-code" == "Code"
+  expect text "home-drawer-library" == "Library"
+  expect text "home-drawer-connections" == "Connections"

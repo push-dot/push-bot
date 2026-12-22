@@ -66,6 +66,9 @@ shape UpdateGate
   known: bool
   required: bool
 
+shape PageHost
+  platform: string
+
 shape CrashReport
   pending: bool
   canPrompt: bool
@@ -186,6 +189,7 @@ component PushBot
   resource delivery = exactDelivery() as shape AppDelivery
   derive appVersion = delivery.version == "" ? "1.0.0" : delivery.version
   resource deviceTime = exactTime() as shape DeviceTime
+  resource pageHost = exactPage() as shape PageHost else empty()
   resource access = access(appVersion, delivery.buildNumber, deviceTime.resolvedLocale) as shape Access
   resource siteActions = siteActions() as shape SiteActions
   resource gate = legalGate() as shape LegalGate
@@ -310,6 +314,12 @@ component PushBot
   derive searching = searchTab != "" and searchTab == nav.tab
   action setSearching(v: bool)
     searchTab = v ? nav.tab : ""
+  state drawerOpen = false
+  action openDrawer
+    drawerOpen = true
+  action closeDrawer
+    drawerOpen = false
+  derive homeActive = access.kind == "admitted" and nav.tab == "bots" and top(nav).name == "bots" and not searching
   state findChat = false
   state findQuery = ""
   state findHit = 0
@@ -468,7 +478,7 @@ component PushBot
                     if e.name == "materials" and not searching
                       MaterialsHeader()
                     else if e.name == "bots" and not searching
-                      HomeNativeHeader(label=(me.name != "" ? me.name : t("my.account")), initial=me.initial, onAccount=follow(path("my")), onNew=follow(path("newBot")))
+                      HomeNativeHeader(onOpenMenu=openDrawer, onNew=follow(path("newBot")))
                     else if e.name == "chat" and findChat
                       ChatFindHeader(back=back)
                     else if e.name == "chat"
@@ -586,6 +596,21 @@ component PushBot
             image "assets/icons/tabs/materials.png" selected-image="assets/icons/tabs/materials-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "materials" ? "push.acText" : "push.t1") testId="tab-materials-icon"
           button role="tab" aria-controls="panel-my" aria-label=t("tab.my") aria-selected=(nav.tab == "my") press=pick("my") testId="tab-my" flex=1 min-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.97 -exact-hit-slop="4px 0px" padding="8px 0" color=(nav.tab == "my" ? "push.acText" : "push.t1")
             image "assets/icons/tabs/my.png" selected-image="assets/icons/tabs/my-fill.png" width=24 height=24 object-fit="contain" aria-hidden=true -exact-tint-color=(nav.tab == "my" ? "push.acText" : "push.t1") testId="tab-my-icon"
+      if access.kind == "admitted"
+        button press=closeDrawer aria-label=t("common.close") testId="home-drawer-dim" display=((drawerOpen and pageHost.platform != "ios") ? "flex" : "none") position="absolute" inset=0 z-index=40 background-color="light-dark(#000000, #000000)" opacity=0.4
+        column hatch="home-drawer" data-drawer=(drawerOpen ? "open" : "closed") data-home=(homeActive ? "true" : "false") id="home-drawer" testId="home-drawer" position="absolute" left=0 top=0 bottom=0 width="80%" max-width=320 z-index=41 display=((drawerOpen or pageHost.platform == "ios") ? "flex" : "none") flex-direction="column" transform=(drawerOpen ? "translateX(0%)" : "translateX(-100%)") pointer-events=(drawerOpen ? "auto" : "none") aria-hidden=(drawerOpen ? false : true)
+          column flex=1 width="100%" box-sizing="border-box" background-color="push.bg" padding-top="calc(var(--exact-safe-area-inset-top) + 8px)" padding-bottom="calc(var(--exact-safe-area-inset-bottom) + 8px)"
+            row display="flex" align-items="center" justify-content="flex-end" min-height=44 padding="0 8px"
+              button press=closeDrawer hatch="home-drawer" id="home-drawer-close" aria-label=t("common.close") testId="home-drawer-close" width=44 height=44 display="flex" align-items="center" justify-content="center"
+                image "symbol:close" font-size=20 aria-hidden=true
+            button aria-label=t("drawer.chat") testId="home-drawer-chat" appearance="none" display="flex" align-items="center" width="100%" height=48 padding="0 20px" color="push.t1" text-align="left"
+              text t("drawer.chat") font-size=16 color="push.t1"
+            button aria-label=t("tab.code") testId="home-drawer-code" appearance="none" display="flex" align-items="center" width="100%" height=48 padding="0 20px" color="push.t1" text-align="left"
+              text t("tab.code") font-size=16 color="push.t1"
+            button aria-label=t("tab.materials") testId="home-drawer-library" appearance="none" display="flex" align-items="center" width="100%" height=48 padding="0 20px" color="push.t1" text-align="left"
+              text t("tab.materials") font-size=16 color="push.t1"
+            button aria-label=t("my.connections") testId="home-drawer-connections" appearance="none" display="flex" align-items="center" width="100%" height=48 padding="0 20px" color="push.t1" text-align="left"
+              text t("my.connections") font-size=16 color="push.t1"
       if access.kind == "admitted" and gate.termsRequired and not updateRequired
         column position="absolute" inset=0 z-index=60 display="flex" flex-direction="column" background-color="push.bg"
           SignedOutScreen(step="terms", sessionEndReason=none, sessionChanged=sessionChanged, gate=true)

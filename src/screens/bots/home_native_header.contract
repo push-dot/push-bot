@@ -1,17 +1,11 @@
 component HomeNativeHeader
   props
-    label: string
-    initial: string
-    onAccount: action
+    onOpenMenu: action
     onNew: action
   view
     header display="flex" align-items="center" gap=8
-      button press=onAccount aria-label=label testId="home-account" width=32 height=32 border-radius=16 backgroundMaterial="glass"
-        column width=32 height=32 border-radius=16 background-color="push.t1" display="flex" align-items="center" justify-content="center" aria-hidden=true testId="home-avatar"
-          text initial class=avatarInk font-size=15 font-weight=700
+      button buttonStyle="glass" press=onOpenMenu hatch="home-drawer" id="home-drawer-open" aria-label=t("drawer.open") testId="home-drawer-open" width=44 height=44
+        image "symbol:reorder" font-size=20
       text "" role="heading" aria-level=2 flex=1
       button buttonStyle="glass" press=onNew aria-label=t("bot.home.newAria") testId="home-new-bot" width=44 height=44
         image "symbol:add" font-size=22
-
-style avatarInk
-  color="push.bg"

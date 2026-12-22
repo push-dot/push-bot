@@ -4,6 +4,8 @@
   "tab.chat": "Chat",
   "tab.materials": "Library",
   "tab.my": "My",
+  "drawer.chat": "Chats",
+  "drawer.open": "Open menu",
   "common.loadFailed": "Couldn't load",
   "common.screenLoadFailed": "We couldn't load this screen",
   "common.retry": "Try again",

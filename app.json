@@ -73,5 +73,9 @@
         "@exact/local-auth"
       ]
     }
+  },
+  "data": ["drawer", "home"],
+  "hatches": {
+    "home-drawer": ["ios"]
   }
 }

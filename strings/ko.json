@@ -5,6 +5,8 @@
   "tab.code": "Code",
   "tab.materials": "보관함",
   "tab.my": "마이",
+  "drawer.chat": "채팅",
+  "drawer.open": "메뉴 열기",
   "common.loadFailed": "불러오지 못했어요",
   "common.screenLoadFailed": "화면을 불러오지 못했어요",
   "common.retry": "다시 시도",
