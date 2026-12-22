@@ -1,4 +1,4 @@
-use b1, b2, c1, headerEdge, radiusLg from "../../../theme/tokens.contract"
+use b1, b2, c1, c2, headerEdge, radiusLg from "../../../theme/tokens.contract"
 use Block, BotBlockView from "../../chat/index.contract"
 use ConsentView from "../../bots/index.contract"
 use Done from "../../auth/index.contract"
@@ -14,6 +14,7 @@ shape CodeAttachment
   name: string
   kind: string
   size: string
+  notice: string
 
 shape CodeLine
   id: string
@@ -366,6 +367,8 @@ component CodeSession
                               row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
                                 image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
                                 text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                                if a.notice != ""
+                                  text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
                     else
                       column max-width="85%" align-items="flex-start" gap=4
                         for p, pi in codeParts(line) key=pi
@@ -379,6 +382,8 @@ component CodeSession
                                   row align-items="center" gap=6 max-width="100%" padding="4px 10px" border-radius=14 background-color="push.bg"
                                     image attachmentSymbol(a.kind) font-size=14 color=view.chipInk aria-hidden=true
                                     text `${a.name} · ${a.size}` class=c1 color=view.chipInk white-space="nowrap" overflow="hidden" text-overflow="ellipsis" flex-shrink=1 min-width=0 testId=`code-line-${line.id}-att-${a.id}`
+                                    if a.notice != ""
+                                      text a.notice class=c2 color=view.chipInk testId=`code-att-notice-${a.id}`
               if view.live != ""
                 row display="flex" justify-content="flex-start"
                   column max-width="85%" align-items="flex-start" gap=4

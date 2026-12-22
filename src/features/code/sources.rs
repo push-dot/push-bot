@@ -317,6 +317,7 @@ fn attachment_files(ids: &[String], names: Vec<String>, kinds: Vec<String>, size
             kind: kinds.get(i).cloned().unwrap_or_default(),
             size_bytes: sizes.get(i).copied().unwrap_or_default(),
             created_at: String::new(),
+            original_removed_reason: None,
         })
         .collect()
 }

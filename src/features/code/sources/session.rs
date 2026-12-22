@@ -371,6 +371,10 @@ fn attachment_shape_in(language: &str, attachment: &AttachmentWire) -> shapes::C
         name: attachment.name.clone(),
         kind: kind_label(language, &attachment.kind),
         size: size_label(attachment.size_bytes),
+        notice: match attachment.original_removed_reason.as_deref() {
+            Some("RESIDENT_NUMBER") => catalog_text(language, "upload.originalRemoved", &[]),
+            _ => String::new(),
+        },
     }
 }
 

@@ -66,6 +66,7 @@ pub struct AttachmentWire {
     pub kind: String,
     pub size_bytes: f64,
     pub created_at: String,
+    pub original_removed_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -142,6 +143,7 @@ pub fn attachment(v: &Json) -> Option<AttachmentWire> {
         kind: text(v, "kind"),
         size_bytes: v.get("sizeBytes").and_then(Json::as_f64).unwrap_or_default(),
         created_at: text(v, "createdAt"),
+        original_removed_reason: v.get("originalRemovedReason").and_then(Json::as_str).map(str::to_string),
     })
 }
 

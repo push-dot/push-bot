@@ -618,6 +618,7 @@ pub fn start(app: &mut App, _store: &mut Store, source: &str, args: &[Value]) ->
                                     id: r.id,
                                     title: r.title,
                                     meta: r.meta,
+                                    notice: r.notice,
                                 })
                                 .collect(),
                         })

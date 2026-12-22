@@ -247,6 +247,7 @@ shape PickRow
   id: string
   title: string
   meta: string
+  notice: string
 
 shape PickSection
   title: string

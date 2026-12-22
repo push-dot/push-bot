@@ -13,6 +13,7 @@ pub struct PickRow {
     pub id: String,
     pub title: String,
     pub meta: String,
+    pub notice: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -27,6 +28,7 @@ pub struct PickDoc {
     pub file_name: String,
     pub size: f64,
     pub created_at: String,
+    pub original_removed_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -121,6 +123,10 @@ pub fn doc_rows(language: &str, docs: &[PickDoc], now: &Local) -> Vec<PickRow> {
             id: d.id.clone(),
             title: display_name(&d.file_name).into(),
             meta: doc_meta(language, d.size, &d.created_at, now),
+            notice: match d.original_removed_reason.as_deref() {
+                Some("RESIDENT_NUMBER") => catalog_text(language, "upload.originalRemoved", &[]),
+                _ => String::new(),
+            },
         })
         .collect()
 }
@@ -132,6 +138,7 @@ pub fn posting_rows(language: &str, postings: &[PickPosting], now: &Local) -> Ve
             id: p.posting.id.clone(),
             title: format!("{} · {}", p.posting.company, p.posting.title),
             meta: posting_meta(language, p, now),
+            notice: String::new(),
         })
         .collect()
 }

@@ -104,6 +104,7 @@ pub enum Material {
         origin: Origin,
         created_by: Option<BotRef>,
         updated_at: String,
+        original_removed_reason: Option<String>,
     },
     Document {
         id: String,

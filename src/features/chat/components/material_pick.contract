@@ -25,6 +25,8 @@ component PickToggleRow
       column flex=1 min-width=0 gap=2
         text r.title class=b1 font-weight=600 line-height="1.3125rem"
         text r.meta class=c1 color="push.t3"
+        if r.notice != ""
+          text r.notice class=c2 color="push.t3" testId=`pick-notice-${r.id}`
       row min-height=34 padding="0 13px" border-radius=17 align-items="center" background-color=(picked ? "push.fill2" : "push.fill")
         text (picked ? t("chat.pick.selected") : t("chat.pick.select")) class=c1 font-weight=700 color="push.t1"
 

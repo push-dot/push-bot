@@ -355,6 +355,7 @@ fn doc(id: &str, size: f64) -> PickDoc {
         file_name: format!("{id}.pdf"),
         size,
         created_at: "2026-12-01T03:00:00Z".into(),
+        original_removed_reason: None,
     }
 }
 
@@ -519,4 +520,17 @@ fn english_quick_start_prompts_and_titles_carry_no_korean() {
         assert!(!has_hangul(&sent.title), "{key} title: {}", sent.title);
         assert!(!has_hangul(&sent.message), "{key} message: {}", sent.message);
     }
+}
+
+#[test]
+fn a_removed_original_doc_carries_the_notice_to_the_picker_row() {
+    let mut removed = doc("d1", 1200.0);
+    removed.original_removed_reason = Some("RESIDENT_NUMBER".into());
+    let rows = doc_rows("en", &[removed], &picker_now());
+    assert_eq!(
+        rows[0].notice,
+        "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."
+    );
+    let plain = doc_rows("ko", &[doc("d1", 1200.0)], &picker_now());
+    assert_eq!(plain[0].notice, "");
 }

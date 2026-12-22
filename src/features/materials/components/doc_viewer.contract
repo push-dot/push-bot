@@ -41,6 +41,7 @@ shape DocPreview
   state: string
   mimeType: string
   sizeLabel: string
+  notice: string
 
 shape DocView
   found: bool
@@ -143,6 +144,7 @@ component DocViewer
     after(1, reload)
   action reload
     refresh doc
+    refresh pv
   task poll when doc.making
     every(1500, reload)
   action retryPreview
@@ -265,6 +267,8 @@ component DocViewer
           text shareError class=c1 color="push.red" role="alert" text-align="center" padding="0 20px 8px" testId="doc-share-error"
         if file
           column flex=1 min-height=0 padding="0 0 112px 0" display="flex" flex-direction="column"
+            if pv.notice != ""
+              text pv.notice class=c2 color="push.t3" padding="0 20px 8px" testId="doc-original-removed"
             if pending(pv)
               column width="100%" height=420 background-color="push.fill2" animation=(media.prefersReducedMotion ? "none" : "breathe 1.6s ease-in-out infinite") opacity=(media.prefersReducedMotion ? 0.6 : 1) role="progressbar" aria-label=t("materials.loading") testId="doc-paper-loading"
             else if pv.state == "failed"

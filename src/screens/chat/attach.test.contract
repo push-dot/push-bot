@@ -284,3 +284,24 @@ test "the upload notice under 파일에서 고르기 is English on an English de
   clock data
   clock settle
   expect text "attach-file-notice" == "Hide your resident registration number before you upload."
+
+test "a file whose original was removed shows the notice in the chat picker"
+  locale "ko-KR"
+  answer source chatPickList with {"sections": [{"title": "서류", "rows": [{"id": "s1", "title": "이력서", "meta": "1KB · 12월 1일", "notice": "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요."}]}]}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect text "pick-notice-s1" == "주민등록번호가 있어서 원본 파일을 지웠어요. 번호를 가린 파일을 다시 올려 주세요."
+
+test "the chat picker's removed-original notice is English on an English device"
+  locale "en-US"
+  answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "en", "localeLabel": "English", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "As is", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+  answer source chatPickList with {"sections": [{"title": "Documents", "rows": [{"id": "s1", "title": "resume", "meta": "1KB · Dec 1", "notice": "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."}]}]}
+  at "/bots/b1"
+  clock data
+  tap "composer-attach"
+  clock data
+  clock settle
+  expect text "pick-notice-s1" == "We deleted the original because it contains a resident registration number. Please upload a file with the number hidden."
