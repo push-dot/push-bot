@@ -41,14 +41,35 @@ test "GitHub connected shows the account login"
   clock data
   expect text "connection-github-status" == "연결됨 (octocat)"
 
-test "a service the server disabled says it cannot be used now"
+test "services the server disabled are hidden and the empty line shows"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-status" == "지금은 쓸 수 없어요"
-  expect text "connection-github-status" == "지금은 쓸 수 없어요"
+  expect tree missing "connection-google-status"
+  expect tree missing "connection-github-status"
+  expect tree missing "connection-notion-status"
+  expect text "connections-none" == "지금 연결할 수 있는 서비스가 없어요"
+
+test "a disabled GitHub row is hidden while Google stays"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect tree has "connection-google-status"
+  expect tree missing "connection-github-status"
+
+test "Google with Gmail disabled shows the calendar-only line and stays connected"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-description" == "캘린더"
+  expect text "connection-google-status" == "연결됨"
+  expect tree missing "connection-google-connect"
 
 test "a failed status read shows the retry"
   at "/my/connections"

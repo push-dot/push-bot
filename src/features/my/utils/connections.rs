@@ -53,6 +53,9 @@ pub fn google_connection_state(wire: &GoogleIntegrationWire) -> GoogleLinkState 
     if gmail == GoogleLinkState::Unknown || calendar == GoogleLinkState::Unknown {
         return GoogleLinkState::Unknown;
     }
+    if wire.gmail_status == "DISABLED" {
+        return calendar;
+    }
     if wire.connected && gmail == GoogleLinkState::Connected && calendar == GoogleLinkState::Connected {
         return GoogleLinkState::Connected;
     }

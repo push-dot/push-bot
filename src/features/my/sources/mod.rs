@@ -897,6 +897,7 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
                 state: state.as_str().into(),
                 status: state.text_in(&app.language),
                 synced: google_synced_text_in(&app.language, wire.last_synced_at.as_deref(), now, zone),
+                gmail_disabled: wire.gmail_status == "DISABLED",
                 error: String::new(),
             }
         }
@@ -905,6 +906,7 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
             state: GoogleLinkState::Disconnected.as_str().into(),
             status: app_text(app, "common.notConnected", &[]),
             synced: String::new(),
+            gmail_disabled: false,
             error: String::new(),
         },
         Err(_) => shapes::GoogleConnection {
@@ -912,6 +914,7 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
             state: GoogleLinkState::Disconnected.as_str().into(),
             status: app_text(app, "common.notConnected", &[]),
             synced: String::new(),
+            gmail_disabled: false,
             error: app_text(app, GOOGLE_STATUS_FAILED, &[]),
         },
     };

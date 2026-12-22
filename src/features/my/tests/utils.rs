@@ -160,6 +160,28 @@ fn google_connection_state_prefers_reauth_then_unknown() {
 }
 
 #[test]
+fn a_disabled_gmail_status_leaves_the_calendar_state_to_decide() {
+    let wire = |gmail: &str, calendar: &str, needs_reauth: bool, connected: bool| GoogleIntegrationWire {
+        enabled: true,
+        connected,
+        gmail_status: gmail.into(),
+        calendar_status: calendar.into(),
+        needs_reauth,
+        last_synced_at: None,
+    };
+    assert_eq!(google_connection_state(&wire("DISABLED", "CONNECTED", false, true)), GoogleLinkState::Connected);
+    assert_eq!(
+        google_connection_state(&wire("DISABLED", "DISCONNECTED", false, true)),
+        GoogleLinkState::Disconnected
+    );
+    assert_eq!(google_connection_state(&wire("DISABLED", "NEEDS_REAUTH", false, true)), GoogleLinkState::Reauth);
+    assert_eq!(
+        google_connection_state(&wire("CONNECTED", "DISCONNECTED", false, true)),
+        GoogleLinkState::Disconnected
+    );
+}
+
+#[test]
 fn google_synced_text_prefixes_the_relative_time() {
     let now = KST.parse("2026-12-03T12:00:00Z").unwrap().ms;
     assert_eq!(google_synced_text(Some("2026-12-03T09:00:00Z"), now, KST), "마지막 동기화 3시간 전");
