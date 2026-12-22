@@ -407,6 +407,22 @@ fn a_credit_refusal_reads_its_reason_in_ko_and_en() {
 }
 
 #[test]
+fn a_sample_posting_refusal_uses_our_text_and_has_no_retry_in_ko_and_en() {
+    for (language, expected) in [
+        ("ko", "예시 공고라서 지원할 수 없어요."),
+        ("en", "This is a sample posting, so you can't apply."),
+    ] {
+        assert_eq!(error_text(language, "SAMPLE_POSTING", None), expected);
+        let s = with_frame(json!({ "type": "error", "error": { "code": "SAMPLE_POSTING", "message": "server says no", "userMessage": "server user" } }));
+        let v = thread_of(language, &s, 0.0, &Edits::new(), false);
+        let row = v.rows.last().unwrap();
+        assert_eq!(row.kind, RowKind::Notice);
+        assert_eq!(row.text, expected);
+        assert!(!row.retry);
+    }
+}
+
+#[test]
 fn only_a_balance_credit_refusal_hides_the_line_and_locks_the_chat() {
     let running = view(&refused_with("INSUFFICIENT_CREDITS", json!({ "reason": "RUNNING_TURNS" })));
     assert_eq!(running.rows.iter().map(|r| r.kind).collect::<Vec<_>>(), [RowKind::User, RowKind::Notice]);

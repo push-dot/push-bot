@@ -969,6 +969,7 @@
   "chat.error.readOff": "내 자료 읽기가 꺼져 있어서 보관함의 서류와 북마크 공고를 읽을 수 없어요. 서류를 직접 첨부하거나, 마이 › 권한에서 내 자료 읽기를 켜 주세요.",
   "chat.error.retrySuffix": "{n}초 뒤에 다시 보내 주세요.",
   "chat.error.runningTurns": "다른 답변이 끝나면 다시 보내 주세요.",
+  "chat.error.samplePosting": "예시 공고라서 지원할 수 없어요.",
   "chat.error.storageFull": "저장 공간이 가득 찼어요. {body}",
   "chat.error.uploadFailed": "파일을 올리지 못했어요. 네트워크를 확인하고 다시 올려 주세요.",
   "chat.error.uploadQuota": "파일을 더 올릴 수 없어요. 올릴 수 있는 파일 수나 용량을 다 썼어요.",

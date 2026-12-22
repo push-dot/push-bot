@@ -70,6 +70,40 @@ test "a bare https URL in a Bot reply is a link with the full href"
   expect text "bot-link-https://toss.im/career" == "https://toss.im/career"
   expect text "bot-j1:1" == "see https://toss.im/career"
 
+test "a Bot posting link shows the whole reply and its https address (ko)"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "토스 공고는 [토스 채용](https://toss.im/career/123)에서 볼 수 있어요.", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
+  type "composer" "공고 링크 줘"
+  tap "composer-send"
+  clock data
+  clock +100
+  clock data
+  expect text "bot-j1:1" == "토⁠스 공⁠고⁠는 토⁠스 채⁠용⁠에⁠서 볼 수 있⁠어⁠요⁠."
+  expect tree has "bot-link-https://toss.im/career/123"
+  expect text "bot-link-https://toss.im/career/123" == "토⁠스 채⁠용"
+  expect tree missing "bot-j1:2"
+
+test "a Bot posting link shows the whole reply and its https address (en)"
+  locale "en-US"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "token", "text": "You can read the posting at [Toss careers](https://toss.im/career/123) before applying.", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 100
+  type "composer" "Send the posting"
+  tap "composer-send"
+  clock data
+  clock +100
+  clock data
+  expect text "bot-j1:1" == "You can read the posting at Toss careers before applying."
+  expect tree has "bot-link-https://toss.im/career/123"
+  expect text "bot-link-https://toss.im/career/123" == "Toss careers"
+  expect tree missing "bot-j1:2"
+
 test "a Bot reply draws markdown https links and bare URLs as underlined links"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [{"id": "t1", "status": "DONE", "createdAt": "2026-12-03T00:00:00Z", "user": {"messageId": "m1", "text": "채용 공고 링크랑 파일명 확인해 줘", "attachments": []}, "answer": null, "events": [{"type": "token", "text": "브라운 채용 공고는 [토스 채용](https://toss.im/career)에서 볼 수 있어요.\n\n전체 공고는 https://toss.im/career/jobs 에 있어요. 참고 파일은 `qa-1.txt`예요.", "seq": 1, "at": "2026-12-03T00:00:01Z"}], "assistant": {"messageId": "a1", "text": "브라운 채용 공고는 [토스 채용](https://toss.im/career)에서 볼 수 있어요.\n\n전체 공고는 https://toss.im/career/jobs 에 있어요. 참고 파일은 `qa-1.txt`예요.", "sources": []}}], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"

@@ -43,6 +43,7 @@ fn error_text_of(language: &str, code: &str) -> Option<String> {
         "APPROVAL_ALREADY_RESOLVED" => catalog_text(language, "chat.error.approvalResolved", &[]),
         "APPROVAL_EXPIRED" => catalog_text(language, "chat.error.approvalExpired", &[]),
         "NOT_CONFIGURED" => catalog_text(language, "chat.error.notConfigured", &[]),
+        "SAMPLE_POSTING" => catalog_text(language, "chat.error.samplePosting", &[]),
         READ_OFF_CODE => catalog_text(language, "chat.error.readOff", &[]),
         UPLOAD_FAILED => catalog_text(language, "chat.error.uploadFailed", &[]),
         UPLOAD_REJECTED => catalog_text(language, "chat.error.uploadRejected", &[]),
@@ -628,7 +629,8 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
         ChatItem::Error { error, .. } if usage_exhausted(error) => return None,
         ChatItem::Error { id, error, .. } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, &catalog_text(language, "chat.error.readOff", &[])),
         ChatItem::Error { id, error, retry, retry_turn } => {
-            let text = if error.code == "INSUFFICIENT_CREDITS" && credit_refusal(error.details.as_ref()) == CreditRefusal::RunningTurns {
+            let sample = error.code == "SAMPLE_POSTING";
+            let text = if sample || (error.code == "INSUFFICIENT_CREDITS" && credit_refusal(error.details.as_ref()) == CreditRefusal::RunningTurns) {
                 error_row_text(language, error)
             } else if *retry && !error.user_message.is_empty() {
                 error.user_message.clone()
@@ -639,7 +641,7 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
             };
             ChatRow {
                 error_code: if error.code == NEEDS_PERSON { error.code.clone() } else { String::new() },
-                retry: *retry,
+                retry: *retry && !sample,
                 retry_turn: retry_turn.clone().unwrap_or_default(),
                 ..text_row(id, RowKind::Notice, &text)
             }

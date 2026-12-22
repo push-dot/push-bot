@@ -25,7 +25,7 @@ pub fn usage_exhausted(error: &ServerError) -> bool {
 }
 
 pub fn own_action(error: &ServerError) -> bool {
-    usage_exhausted(error) || matches!(error.code.as_str(), "CONSENT_REQUIRED" | "NEEDS_PERSON")
+    usage_exhausted(error) || matches!(error.code.as_str(), "CONSENT_REQUIRED" | "NEEDS_PERSON" | "SAMPLE_POSTING")
 }
 
 pub fn answered(items: &[ChatItem], from: usize) -> bool {
