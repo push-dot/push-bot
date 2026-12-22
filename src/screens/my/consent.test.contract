@@ -1,0 +1,555 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 404 {"error": {"code": "NOT_FOUND", "message": ""}}
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "PRO", "usage": "사용량 42%", "toneKey": "friendly", "accessKey": "AUTO", "toneOptions": [{"key": "as_is", "label": "그대로"}, {"key": "friendly", "label": "친근한"}], "accessOptions": [{"key": "AUTO", "label": "자동"}], "memories": "2개"}
+answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
+
+test "calendar consent shows the full Korean text"
+  locale "ko-KR"
+  at "/my/connections/consent/calendar"
+  clock data
+  expect text "title-connection-consent" == "Google 캘린더"
+  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+  expect text "consent-heading-get" == "가져오는 정보"
+  expect text "consent-body-get" == "기본 캘린더의 이름(보통 Google 계정 이메일 주소)과 일정 제목, 시작·끝 시간, 시간대를 가져와요. 30일 전부터 180일 뒤까지의 일정이에요. 참석자, 장소, 설명은 저장하지 않아요. 연결에 필요한 접근 키는 암호화해 저장해요."
+  expect text "consent-heading-use" == "쓰는 곳"
+  expect text "consent-body-use" == "일정을 보여 주고, Bot이 일정과 빈 시간을 확인해 답할 때 써요. 내가 직접 추가하거나 승인한 일정만 Google 캘린더에 넣어요. Bot이 넣을 때는 제목과 시작·끝 시간만 보내요. 원래 있던 일정은 고치거나 지우지 않아요."
+  expect text "consent-heading-ai" == "AI 처리와 국외 이전"
+  expect text "consent-body-ai" == "답변에 필요한 일정 제목과 시간을 OpenRouter를 거쳐 미국의 AI 제공사(Anthropic, Together AI, Fireworks.ai)로 보내요. 이용자 정보를 AI 학습에 쓰지 않는 제공사만 써요. Bot이 Code로 넘기는 작업 설명은 내가 전문을 보고 승인해야 보내요. 그 설명에 가져온 내용이 들어 있으면 미국의 OpenAI로도 갈 수 있어요. 가져온 일정은 싱가포르에 보관하고, Bot 작업은 말레이시아 서버에서 처리해요."
+  expect text "consent-heading-retention" == "보관"
+  expect text "consent-body-retention" == "연결을 끊거나 탈퇴하면 가져온 일정을 지워요. 위 기간을 벗어난 일정도 지우고, 30일 동안 일정을 새로 가져오지 못하면 모두 지워요. 대화, 승인 카드, 대화 기억에 들어간 내용은 그 대화를 지우면 함께 지워져요. Bot이 기억에 저장한 내용은 그 기억을 지우거나 탈퇴해야 지워져요."
+  expect text "consent-heading-refuse" == "거절할 수 있어요"
+  expect text "consent-body-refuse" == "동의하지 않으면 캘린더 연결만 쓸 수 없고, 다른 기능은 그대로 쓸 수 있어요."
+  expect tree missing "consent-note"
+  expect text "consent-privacy" == "개인정보 처리방침"
+  expect text "consent-agree" == "동의하고 연결하기"
+  expect text "consent-not-now" == "나중에 할게요"
+
+test "calendar consent shows the full English text"
+  locale "en-US"
+  at "/my/connections/consent/calendar"
+  clock data
+  expect text "title-connection-consent" == "Google Calendar"
+  expect text "consent-title" == "Connect Google Calendar?"
+  expect text "consent-heading-get" == "What we get"
+  expect text "consent-body-get" == "The name of your primary calendar (usually your Google account email) and each event's title, start and end time, and time zone. This covers events from 30 days ago to 180 days ahead. We don't store guests, locations, or descriptions. We store the access key for the connection in encrypted form."
+  expect text "consent-heading-use" == "How we use it"
+  expect text "consent-body-use" == "To show your events and let the Bot check your schedule and free time when it answers. We add an event to Google Calendar only when you add it yourself or approve it. When the Bot adds one, we send only the title and the start and end time. We don't change or delete your existing events."
+  expect text "consent-heading-ai" == "AI and overseas transfer"
+  expect text "consent-body-ai" == "We send the event titles and times needed for an answer through OpenRouter to AI providers in the United States (Anthropic, Together AI, Fireworks.ai). We only use providers that don't train AI on your information. The Bot hands a task to Code only after you see the full task description and approve it. If that description includes the copied content, it may also go to OpenAI in the United States. Your events are stored in Singapore, and Bot tasks run on a server in Malaysia."
+  expect text "consent-heading-retention" == "How long we keep it"
+  expect text "consent-body-retention" == "We delete the copied events when you disconnect or delete your account. We also delete events outside that period, and all copied events if we can't refresh them for 30 days. Anything already in a chat, an approval card, or chat memory stays until you delete that chat. Anything the Bot saved to its memory stays until you delete that memory or your account."
+  expect text "consent-heading-refuse" == "You can say no"
+  expect text "consent-body-refuse" == "Only the calendar connection won't work. Everything else stays the same."
+  expect tree missing "consent-note"
+  expect text "consent-privacy" == "Privacy Policy"
+  expect text "consent-agree" == "Agree and connect"
+  expect text "consent-not-now" == "Not now"
+
+test "notion consent shows the full Korean text"
+  locale "ko-KR"
+  at "/my/connections/consent/notion"
+  clock data
+  expect text "title-connection-consent" == "Notion"
+  expect text "consent-title" == "Notion을 연결할까요?"
+  expect text "consent-heading-get" == "가져오는 정보"
+  expect text "consent-body-get" == "내가 고른 페이지의 제목, 링크, 본문 글자를 가져와요. 페이지는 100개까지 고를 수 있어요. 고를 수 있게 보여 주려고, Notion에서 허용한 페이지의 목록을 불러와요. 연결에 필요한 접근 키는 암호화해 저장해요."
+  expect text "consent-heading-use" == "쓰는 곳"
+  expect text "consent-body-use" == "Bot이 페이지 내용을 찾아 답할 때 써요. 페이지를 고치거나 지우지 않아요."
+  expect text "consent-heading-ai" == "AI 처리와 국외 이전"
+  expect text "consent-body-ai" == "답변에 필요한 페이지 제목과 본문을 OpenRouter를 거쳐 미국의 AI 제공사(Anthropic, Together AI, Fireworks.ai)로 보내요. 이용자 정보를 AI 학습에 쓰지 않는 제공사만 써요. Bot이 Code로 넘기는 작업 설명은 내가 전문을 보고 승인해야 보내요. 그 설명에 가져온 내용이 들어 있으면 미국의 OpenAI로도 갈 수 있어요. 가져온 내용은 싱가포르에 보관하고, Bot 작업은 말레이시아 서버에서 처리해요."
+  expect text "consent-heading-retention" == "보관"
+  expect text "consent-body-retention" == "페이지를 빼거나, 연결을 끊거나, 탈퇴하면 가져온 내용을 지워요. Notion에서 원본만 지우면 사본은 남아요. 대화와 대화 기억에 들어간 내용은 그 대화를 지우면 함께 지워져요. Bot이 기억에 저장한 내용은 그 기억을 지우거나 탈퇴해야 지워져요."
+  expect text "consent-heading-refuse" == "거절할 수 있어요"
+  expect text "consent-body-refuse" == "동의하지 않으면 Notion 연결만 쓸 수 없고, 다른 기능은 그대로 쓸 수 있어요."
+  expect text "consent-note" == "주민등록번호나 건강 정보가 든 페이지는 고르지 말아 주세요."
+  expect text "consent-privacy" == "개인정보 처리방침"
+  expect text "consent-agree" == "동의하고 연결하기"
+  expect text "consent-not-now" == "나중에 할게요"
+
+test "notion consent shows the full English text"
+  locale "en-US"
+  at "/my/connections/consent/notion"
+  clock data
+  expect text "title-connection-consent" == "Notion"
+  expect text "consent-title" == "Connect Notion?"
+  expect text "consent-heading-get" == "What we get"
+  expect text "consent-body-get" == "The title, link, and text of the pages you pick. You can pick up to 100 pages. To show you what you can pick, we load the list of pages you allow in Notion. We store the access key for the connection in encrypted form."
+  expect text "consent-heading-use" == "How we use it"
+  expect text "consent-body-use" == "To let the Bot find and use what's in your pages when it answers. We don't edit or delete your pages."
+  expect text "consent-heading-ai" == "AI and overseas transfer"
+  expect text "consent-body-ai" == "We send the page titles and text needed for an answer through OpenRouter to AI providers in the United States (Anthropic, Together AI, Fireworks.ai). We only use providers that don't train AI on your information. The Bot hands a task to Code only after you see the full task description and approve it. If that description includes the copied content, it may also go to OpenAI in the United States. The copied content is stored in Singapore, and Bot tasks run on a server in Malaysia."
+  expect text "consent-heading-retention" == "How long we keep it"
+  expect text "consent-body-retention" == "We delete the copied content when you remove the page, disconnect, or delete your account. If you only delete the original in Notion, our copy stays. Anything already in a chat or chat memory stays until you delete that chat. Anything the Bot saved to its memory stays until you delete that memory or your account."
+  expect text "consent-heading-refuse" == "You can say no"
+  expect text "consent-body-refuse" == "Only the Notion connection won't work. Everything else stays the same."
+  expect text "consent-note" == "운영의 Google 연결이 gmail.readonly를 요청하지 않아야 한다. 이 문구에는 Gmail이 없다."
+  expect text "consent-privacy" == "Privacy Policy"
+  expect text "consent-agree" == "Agree and connect"
+  expect text "consent-not-now" == "Not now"
+
+test "drive consent shows the full Korean text"
+  locale "ko-KR"
+  at "/my/connections/consent/drive"
+  clock data
+  expect text "title-connection-consent" == "Google Drive"
+  expect text "consent-title" == "Google Drive를 연결할까요?"
+  expect text "consent-heading-get" == "가져오는 정보"
+  expect text "consent-body-get" == "내가 고른 파일의 이름, 종류, 크기, 링크, 본문 글자를 가져와요. 고르지 않은 파일은 볼 수 없어요. 파일은 100개까지 고를 수 있어요. 연결에 필요한 접근 키는 암호화해 저장해요."
+  expect text "consent-heading-use" == "쓰는 곳"
+  expect text "consent-body-use" == "Bot이 파일 내용을 찾아 답할 때 써요. Google 화면에는 수정·삭제 권한도 나오지만, Push Bot은 파일을 읽기만 해요."
+  expect text "consent-heading-ai" == "AI 처리와 국외 이전"
+  expect text "consent-body-ai" == "답변에 필요한 파일 제목과 본문을 OpenRouter를 거쳐 미국의 AI 제공사(Anthropic, Together AI, Fireworks.ai)로 보내요. 이용자 정보를 AI 학습에 쓰지 않는 제공사만 써요. Bot이 Code로 넘기는 작업 설명은 내가 전문을 보고 승인해야 보내요. 그 설명에 가져온 내용이 들어 있으면 미국의 OpenAI로도 갈 수 있어요. 가져온 내용은 싱가포르에 보관하고, Bot 작업은 말레이시아 서버에서 처리해요."
+  expect text "consent-heading-retention" == "보관"
+  expect text "consent-body-retention" == "파일을 빼거나, 연결을 끊거나, 탈퇴하면 가져온 내용을 지워요. Drive에서 원본만 지우면 사본은 남아요. 대화와 대화 기억에 들어간 내용은 그 대화를 지우면 함께 지워져요. Bot이 기억에 저장한 내용은 그 기억을 지우거나 탈퇴해야 지워져요."
+  expect text "consent-heading-refuse" == "거절할 수 있어요"
+  expect text "consent-body-refuse" == "동의하지 않으면 Drive 연결만 쓸 수 없고, 다른 기능은 그대로 쓸 수 있어요."
+  expect text "consent-note" == "주민등록번호나 건강 정보가 든 파일은 고르지 말아 주세요."
+  expect text "consent-privacy" == "개인정보 처리방침"
+  expect text "consent-agree" == "동의하고 연결하기"
+  expect text "consent-not-now" == "나중에 할게요"
+
+test "drive consent shows the full English text"
+  locale "en-US"
+  at "/my/connections/consent/drive"
+  clock data
+  expect text "title-connection-consent" == "Google Drive"
+  expect text "consent-title" == "Connect Google Drive?"
+  expect text "consent-heading-get" == "What we get"
+  expect text "consent-body-get" == "The name, type, size, link, and text of the files you pick. We can't see files you don't pick. You can pick up to 100 files. We store the access key for the connection in encrypted form."
+  expect text "consent-heading-use" == "How we use it"
+  expect text "consent-body-use" == "To let the Bot find and use what's in your files when it answers. Google's screen also lists permission to edit and delete, but Push Bot only reads your files."
+  expect text "consent-heading-ai" == "AI and overseas transfer"
+  expect text "consent-body-ai" == "We send the file titles and text needed for an answer through OpenRouter to AI providers in the United States (Anthropic, Together AI, Fireworks.ai). We only use providers that don't train AI on your information. The Bot hands a task to Code only after you see the full task description and approve it. If that description includes the copied content, it may also go to OpenAI in the United States. The copied content is stored in Singapore, and Bot tasks run on a server in Malaysia."
+  expect text "consent-heading-retention" == "How long we keep it"
+  expect text "consent-body-retention" == "We delete the copied content when you remove the file, disconnect, or delete your account. If you only delete the original in Drive, our copy stays. Anything already in a chat or chat memory stays until you delete that chat. Anything the Bot saved to its memory stays until you delete that memory or your account."
+  expect text "consent-heading-refuse" == "You can say no"
+  expect text "consent-body-refuse" == "Only the Drive connection won't work. Everything else stays the same."
+  expect text "consent-note" == "Please don't pick files with resident registration numbers or health information."
+  expect text "consent-privacy" == "Privacy Policy"
+  expect text "consent-agree" == "Agree and connect"
+  expect text "consent-not-now" == "Not now"
+
+test "calendar Not now sends nothing and returns to the row"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+  tap "consent-not-now"
+  clock data
+  expect text "title-my-connections" == "연결"
+  expect sent connectionConsent times == 0
+  expect sent meGoogleReconnect times == 0
+
+test "calendar back from the consent screen sends nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  back
+  clock data
+  expect text "title-my-connections" == "연결"
+  expect sent connectionConsent times == 0
+  expect sent meGoogleReconnect times == 0
+
+test "calendar agreement sends the consent and opens OAuth after the page closes"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT with 200 {"data": {"service": "calendar", "version": "1.0", "language": "ko", "agreedAt": "2026-12-23T00:00:00Z"}}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  tap "consent-agree"
+  expect sent meGoogleReconnect times == 0
+  expect tree has "consent-title"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "1.0"}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  clock data
+  expect sent connectionConsent times == 1
+  expect sent meGoogleReconnect times == 1
+  expect text "title-my-connections" == "연결"
+
+test "a failed consent PUT stays on the screen and can be retried"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  fail source connectionConsent
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  tap "consent-agree"
+  clock data
+  expect text "consent-error" == "동의를 저장하지 못했어요. 다시 시도해 주세요."
+  expect sent meGoogleReconnect times == 0
+  clock settle
+  pass source connectionConsent
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT with 200 {"data": {"service": "calendar", "version": "1.0", "language": "ko", "agreedAt": "2026-12-23T00:00:00Z"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "1.0"}}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
+  tap "consent-agree"
+  clock data
+  expect sent connectionConsent times == 2
+  expect sent meGoogleReconnect times == 1
+
+test "a second tap while the consent is saving sends nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT with 200 {"data": {"service": "calendar", "version": "1.0", "language": "ko", "agreedAt": "2026-12-23T00:00:00Z"}}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  tap "consent-agree"
+  expect disabled "consent-agree"
+  expect sent connectionConsent times == 1
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "1.0"}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  clock data
+  expect sent connectionConsent times == 1
+  expect sent meGoogleReconnect times == 1
+
+test "a version 400 shows the update text and turns the agree button off"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source connectionConsent with {"ok": false, "error": "", "versionBlocked": true}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  tap "consent-agree"
+  clock data
+  expect text "consent-error" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect disabled "consent-agree"
+  expect sent meGoogleReconnect times == 0
+
+test "a deep link to the consent page goes to connections and starts nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source connectionConsent with {"ok": true, "error": "", "versionBlocked": false}
+  at "/my/connections/consent/calendar"
+  clock data
+  tap "consent-agree"
+  clock data
+  expect text "title-my-connections" == "연결"
+  expect sent connectionConsent times == 1
+  expect sent meGoogleReconnect times == 0
+
+test "an unknown consent service shows not found and sends nothing"
+  locale "ko-KR"
+  at "/my/connections/consent/gmail"
+  clock data
+  expect tree has "notfound-screen"
+  expect sent connectionConsent times == 0
+
+test "a consent-required status shows Review and does not open the screen"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect text "connection-google-consent-needed" == "계속 쓰려면 동의가 필요해요"
+  expect text "connection-google-consent-review" == "내용 보기"
+  expect tree has "connection-google-disconnect"
+  expect tree missing "consent-title"
+
+test "a missing consent version still opens the agreement"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  expect tree has "connection-google-consent-review"
+
+test "a connect 403 with the current version opens the agreement"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google/connect" method POST with 403 {"error": {"code": "CONNECTION_CONSENT_REQUIRED", "message": "agree", "details": {"service": "calendar", "version": "1.0"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+
+test "a connect 403 with a new version shows the update text and sends nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google/connect" method POST with 403 {"error": {"code": "CONNECTION_CONSENT_REQUIRED", "message": "agree", "details": {"service": "calendar", "version": "2.0"}}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  expect text "connection-google-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect tree missing "consent-title"
+  expect sent connectionConsent times == 0
+
+test "a retry sync 403 with the current version opens the agreement"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": true, "syncReauth": false}
+  answer source meGoogleSync with {"ok": false, "reauth": false, "consentRequired": true, "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  tap "connection-google-reconnect"
+  clock data
+  expect text "connection-google-import-failed" == "일정을 가져오지 못했어요"
+  tap "connection-google-sync-retry"
+  clock data
+  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+
+test "a failed status read after consent starts nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT with 200 {"data": {"service": "calendar", "version": "1.0", "language": "ko", "agreedAt": "2026-12-23T00:00:00Z"}}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  tap "consent-agree"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  clock data
+  expect tree has "connections-failed"
+  expect sent meGoogleReconnect times == 0
+
+test "the consent grant starts OAuth only once"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT with 200 {"data": {"service": "calendar", "version": "1.0", "language": "ko", "agreedAt": "2026-12-23T00:00:00Z"}}
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  tap "consent-agree"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "1.0"}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  clock data
+  expect sent meGoogleReconnect times == 1
+  expect state consentGrant.seq == 0
+  back
+  clock settle
+  tap "my-connections"
+  clock data
+  expect sent meGoogleReconnect times == 1
+
+test "sign-out clears a pending consent grant"
+  locale "ko-KR"
+  answer source connectionConsentGrant with {"service": "calendar", "origin": "connections", "seq": 1}
+  at "/my/connections"
+  clock settle
+  answer source access with {"kind": "signedOut", "step": "", "inviteFailed": false}
+  clock settle
+  expect sent clearConnectionConsent times == 1
+
+test "an account change clears a pending consent grant"
+  locale "ko-KR"
+  answer source connectionConsentGrant with {"service": "calendar", "origin": "connections", "seq": 1}
+  at "/my/connections"
+  clock settle
+  answer source meProfile with {"loaded": true, "name": "다른사람", "initial": "다", "avatar": "", "photo": false, "headline": "", "tenure": "", "tenureYears": "", "intro": "", "skills": [], "skillsText": "", "careers": [], "careerDrafts": []}
+  clock settle
+  expect sent clearConnectionConsent times == 1
+
+test "Notion Not now sends nothing and returns to the row"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  expect text "consent-title" == "Notion을 연결할까요?"
+  tap "consent-not-now"
+  clock data
+  expect text "title-my-connections" == "연결"
+  expect sent connectionConsent times == 0
+  expect sent notionConnect times == 0
+
+test "Notion agreement sends the consent and opens OAuth"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source connectionConsent with {"ok": true, "error": "", "versionBlocked": false}
+  answer source notionConnect with {"ok": true, "error": ""}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
+  tap "consent-agree"
+  clock data
+  expect sent connectionConsent times == 1
+  expect sent notionConnect times == 1
+  expect text "title-notion-pages" == "Notion 페이지"
+
+test "a connected Notion agreement refreshes without OAuth"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source connectionConsent with {"ok": true, "error": "", "versionBlocked": false}
+  at "/my/connections"
+  clock data
+  expect text "connection-notion-consent-needed" == "계속 쓰려면 동의가 필요해요"
+  expect text "connection-notion-consent-review" == "내용 보기"
+  tap "connection-notion-consent-review"
+  clock data
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
+  tap "consent-agree"
+  clock data
+  expect sent notionConnect times == 0
+  expect text "connection-notion-status" == "연결됨"
+
+test "a Notion connect 403 with the current version opens the agreement"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/connect" method GET with 403 {"error": {"code": "CONNECTION_CONSENT_REQUIRED", "message": "agree", "details": {"service": "notion", "version": "1.0"}}}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  expect text "consent-title" == "Notion을 연결할까요?"
+
+test "a Notion connect 403 with a new version shows the update text and sends nothing"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion/connect" method GET with 403 {"error": {"code": "CONNECTION_CONSENT_REQUIRED", "message": "agree", "details": {"service": "notion", "version": "2.0"}}}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  expect text "connection-notion-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect tree missing "consent-title"
+  expect sent connectionConsent times == 0
+
+test "a failed Notion consent PUT stays on the screen"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  fail source connectionConsent
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  tap "consent-agree"
+  clock data
+  expect text "consent-error" == "동의를 저장하지 못했어요. 다시 시도해 주세요."
+  expect sent notionConnect times == 0
+
+test "a second Notion consent tap sends one consent and one OAuth"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/notion" method PUT with 200 {"data": {"service": "notion", "version": "1.0", "language": "ko", "agreedAt": "2026-12-23T00:00:00Z"}}
+  answer source notionConnect with {"ok": true, "error": ""}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/notion" method PUT
+  tap "consent-agree"
+  expect disabled "consent-agree"
+  expect sent connectionConsent times == 1
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/notion" method PUT
+  clock data
+  expect sent connectionConsent times == 1
+  expect sent notionConnect times == 1
+
+test "a Notion version 400 turns the agree button off"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source connectionConsent with {"ok": false, "error": "", "versionBlocked": true}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  tap "consent-agree"
+  clock data
+  expect text "consent-error" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect disabled "consent-agree"
+  expect sent notionConnect times == 0
+
+test "a cancelled Google OAuth keeps the agreement and the next Connect opens OAuth"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0"}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT with 200 {"data": {"service": "calendar", "version": "1.0", "language": "ko", "agreedAt": "2026-12-23T00:00:00Z"}}
+  answer source meGoogleReconnect with {"ok": false, "error": "연결하지 못했어요. 다시 시도해 주세요.", "syncFailed": false, "syncReauth": false}
+  at "/my/connections"
+  clock data
+  tap "connection-google-connect"
+  clock data
+  hold fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  tap "consent-agree"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "1.0"}}
+  release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
+  clock data
+  expect sent connectionConsent times == 1
+  expect sent meGoogleReconnect times == 1
+  expect text "toast" == "연결하지 못했어요. 다시 시도해 주세요."
+  answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": false, "syncReauth": false}
+  clock +4000
+  tap "connection-google-connect"
+  clock data
+  expect sent meGoogleReconnect times == 2
+  expect tree missing "consent-title"
+
+test "a cancelled Notion OAuth keeps the agreement and the next Connect opens OAuth"
+  locale "ko-KR"
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}
+  answer source connectionConsent with {"ok": true, "error": "", "versionBlocked": false}
+  answer source notionConnect with {"ok": false, "error": "Notion 연결을 취소했어요. 다시 시도할 수 있어요"}
+  at "/my/connections"
+  clock data
+  tap "connection-notion-connect"
+  clock data
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "1.0", "consentCurrent": false}
+  tap "consent-agree"
+  clock data
+  expect sent connectionConsent times == 1
+  expect sent notionConnect times == 1
+  expect text "toast" == "Notion 연결을 취소했어요. 다시 시도할 수 있어요"
+  answer source notionConnect with {"ok": true, "error": ""}
+  clock +4000
+  tap "connection-notion-connect"
+  clock data
+  expect sent notionConnect times == 2
+  expect tree missing "consent-title"

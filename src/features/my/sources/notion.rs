@@ -2,11 +2,12 @@ use exact_data::auth::{open_auth_session, reply as auth_reply};
 use exact_runner::{Store, Value};
 use serde_json::{json, Value as Json};
 
+use super::consent::consent_is_current;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::steps::{Fetched, Steps};
 use crate::app::App;
 use crate::features::my::api::{get_notion_connect, get_notion_pages_next, notion_integration, put_notion_pages_next};
-use crate::features::my::{ago_text_in, CONNECTION_CONSENT_REQUIRED, CONNECTION_CONSENT_TEXT};
+use crate::features::my::{ago_text_in, consent_version_is_current, CONNECTION_CONSENT_NEEDED_TEXT, CONNECTION_CONSENT_REQUIRED, CONNECTION_CONSENT_TEXT};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{malformed_failure, ApiFailure};
 use crate::shared::infra::language::app_text;
@@ -40,7 +41,12 @@ fn done(app: &App, ok: bool, error_key: &str) -> Next {
 
 fn connect_failed(app: &App, failure: &ApiFailure) -> Next {
     if failure.code == CONNECTION_CONSENT_REQUIRED {
-        let error = catalog_text(&app.language, CONNECTION_CONSENT_TEXT, &[]);
+        let key = if consent_is_current(failure) {
+            CONNECTION_CONSENT_NEEDED_TEXT
+        } else {
+            CONNECTION_CONSENT_TEXT
+        };
+        let error = catalog_text(&app.language, key, &[]);
         Next::Done(Reply::Answer(Ok(reply(false, &error))))
     } else {
         done(app, false, CONNECT_FAILED)
@@ -65,7 +71,12 @@ fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> (St
     let reconnect = !consent && failure.code == RECONNECT_REQUIRED;
     let to_connections = !consent && (failure.code == "FEATURE_DISABLED" || failure.code == "NOT_CONNECTED");
     let message = if consent {
-        catalog_text(language, CONNECTION_CONSENT_TEXT, &[])
+        let key = if consent_is_current(failure) {
+            CONNECTION_CONSENT_NEEDED_TEXT
+        } else {
+            CONNECTION_CONSENT_TEXT
+        };
+        catalog_text(language, key, &[])
     } else {
         failure.user_message.clone().unwrap_or_else(|| catalog_text(language, fallback_key, &[]))
     };
@@ -79,6 +90,8 @@ pub fn integration_value(got: Fetched) -> Result<Value, ApiFailure> {
         needs_reauth: false,
         page_ids: Vec::new(),
         consent_required: false,
+        consent_version: String::new(),
+        consent_current: false,
     };
     match got {
         Ok(Some(body)) => {
@@ -88,6 +101,8 @@ pub fn integration_value(got: Fetched) -> Result<Value, ApiFailure> {
             value.needs_reauth = wire.needs_reauth;
             value.page_ids = wire.page_ids;
             value.consent_required = wire.consent_required;
+            value.consent_version = wire.consent_version;
+            value.consent_current = wire.consent_required && consent_version_is_current(&value.consent_version);
             Ok(value.to_value())
         }
         Ok(None) => Ok(value.to_value()),
@@ -923,7 +938,7 @@ mod tests {
         let flow = search_flow(&mut world, "q", "", false);
         let found = search_reply(world.run(crate::app::kit::Boxed(flow)));
         assert!(!found.ok);
-        assert_eq!(found.error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert_eq!(found.error, catalog_text("ko", CONNECTION_CONSENT_NEEDED_TEXT, &[]));
         assert!(!found.reconnect);
         assert!(!found.to_connections);
     }
@@ -950,7 +965,7 @@ mod tests {
         });
         let saved = run_save(&mut world, &["p1"], &[]);
         assert!(!saved.ok);
-        assert_eq!(saved.error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert_eq!(saved.error, catalog_text("ko", CONNECTION_CONSENT_NEEDED_TEXT, &[]));
         assert!(!saved.reconnect);
         assert!(!saved.to_connections);
     }
@@ -967,6 +982,6 @@ mod tests {
         });
         let (ok, error) = reply_parts(world.run(NotionConnect::new()));
         assert!(!ok);
-        assert_eq!(error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert_eq!(error, catalog_text("ko", CONNECTION_CONSENT_NEEDED_TEXT, &[]));
     }
 }

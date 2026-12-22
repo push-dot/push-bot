@@ -205,6 +205,14 @@ pub fn put_consents(body: Json) -> Fetch {
     Fetch::new(Method::Put, "me/consents").body(body)
 }
 
+pub fn put_connection_consent(service: &str, language: &str) -> Next {
+    api(
+        Method::Put,
+        format!("me/consents/connections/{service}"),
+        Some(json!({ "version": crate::features::my::CONNECTION_CONSENT_VERSION, "language": language })),
+    )
+}
+
 pub fn put_terms_consent(body: Json) -> Fetch {
     Fetch::new(Method::Put, "me/consents/terms").body(body)
 }

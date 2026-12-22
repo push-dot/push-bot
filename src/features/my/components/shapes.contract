@@ -43,6 +43,21 @@ shape GoogleSyncReply
   ok: bool
   reauth: bool
   consentRequired: bool
+  consentCurrent: bool
+
+shape ConnectionConsentReply
+  ok: bool
+  error: string
+  versionBlocked: bool
+
+shape ConnectionGrant
+  service: string
+  origin: string
+  seq: number
+
+shape ConnectionGrantUse
+  ok: bool
+  service: string
 
 shape MarketingReply
   ok: bool

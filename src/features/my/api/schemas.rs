@@ -132,6 +132,7 @@ pub struct GoogleIntegrationWire {
     pub needs_reauth: bool,
     pub last_synced_at: Option<String>,
     pub consent_required: bool,
+    pub consent_version: String,
 }
 
 pub fn google_integration(v: &Json) -> GoogleIntegrationWire {
@@ -143,6 +144,7 @@ pub fn google_integration(v: &Json) -> GoogleIntegrationWire {
         needs_reauth: flag(v, "needsReauth"),
         last_synced_at: opt_text(v, "lastSyncedAt"),
         consent_required: flag(v, "consentRequired"),
+        consent_version: text(v, "consentVersion"),
     }
 }
 
@@ -153,6 +155,7 @@ pub struct NotionIntegrationWire {
     pub needs_reauth: bool,
     pub page_ids: Vec<String>,
     pub consent_required: bool,
+    pub consent_version: String,
 }
 
 pub fn notion_integration(v: &Json) -> NotionIntegrationWire {
@@ -162,5 +165,6 @@ pub fn notion_integration(v: &Json) -> NotionIntegrationWire {
         needs_reauth: flag(v, "needsReauth"),
         page_ids: list(v.get("pageIds"), |id| id.as_str().map(str::to_string)),
         consent_required: flag(v, "consentRequired"),
+        consent_version: text(v, "consentVersion"),
     }
 }

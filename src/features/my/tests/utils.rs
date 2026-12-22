@@ -152,6 +152,7 @@ fn google_connection_state_prefers_reauth_then_unknown() {
         needs_reauth,
         last_synced_at: None,
         consent_required: false,
+        consent_version: String::new(),
     };
     assert_eq!(
         google_connection_state(&wire("CONNECTED", "CONNECTED", false, true)),
@@ -190,6 +191,7 @@ fn a_disabled_gmail_status_leaves_the_calendar_state_to_decide() {
         needs_reauth,
         last_synced_at: None,
         consent_required: false,
+        consent_version: String::new(),
     };
     assert_eq!(google_connection_state(&wire("DISABLED", "CONNECTED", false, true)), GoogleLinkState::Connected);
     assert_eq!(

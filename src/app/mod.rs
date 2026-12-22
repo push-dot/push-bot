@@ -39,6 +39,13 @@ pub const ZONE_TOPIC: &str = "pushbot:zone";
 pub const UPDATE_TOPIC: &str = "pushbot:update";
 pub const GATE_TOPIC: &str = "pushbot:gate";
 
+pub struct ConnectionGrant {
+    pub user_id: String,
+    pub service: String,
+    pub origin: String,
+    pub seq: u64,
+}
+
 pub struct App {
     pub auth: Auth,
     pub bots: Bots,
@@ -58,6 +65,8 @@ pub struct App {
     pub gate: RequiredGate,
     pub notion_search_seq: u64,
     pub notion_importing: Vec<(String, f64)>,
+    pub connection_grant: Option<ConnectionGrant>,
+    pub connection_grant_seq: u64,
     pub logs: Vec<String>,
 }
 
@@ -82,6 +91,8 @@ impl App {
             gate: RequiredGate::default(),
             notion_search_seq: 0,
             notion_importing: Vec::new(),
+            connection_grant: None,
+            connection_grant_seq: 0,
             logs: Vec::new(),
         }
     }

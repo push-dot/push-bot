@@ -2,6 +2,7 @@ use exact_data::crypto::random_uuid;
 use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
+mod consent;
 mod feedback;
 mod google;
 mod notion;
@@ -31,10 +32,10 @@ use crate::features::auth::{AccountDeleted, SignOut};
 use crate::features::billing::{billing as billing_of, get_billing};
 use crate::features::materials::avatar_src;
 use crate::features::my::{
-    aggregate_models, ago_text, ago_text_in, career_period_in, careers_from_drafts, count_text_in, credits_text_in, current_role, google_connection_state,
-    google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in, skills_fit, skills_from_text, tenure_text, tenure_text_in,
-    to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft, GoogleLinkState,
-    MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
+    aggregate_models, ago_text, ago_text_in, career_period_in, careers_from_drafts, consent_version_is_current, count_text_in, credits_text_in, current_role,
+    google_connection_state, google_synced_text_in, has_usage, invites_left_text_in, parse_tenure, reduce_in, reply_for_in, skills_fit, skills_from_text,
+    tenure_text, tenure_text_in, to_career_draft, to_e164, usage_bucket_label, usage_line_text_in, usage_percent, usage_range, usage_tokens_text, CareerDraft,
+    GoogleLinkState, MemoryEditEvent, MemoryEditState, ServerMemory, Tenure, UsagePeriod, ACCESS_MODES, DEFAULT_ACCESS_MODE, INVITE_LIMIT, TONES,
 };
 use crate::features::my::{
     business_lines, failed_text_in, marketing_opt_in_notice_in, marketing_result_in, paid_lines, phone_text, support_body_in, support_mail_in, SupportContext,
@@ -50,7 +51,7 @@ use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::initial_of;
 use crate::shared::utils::time::Zone;
 
-pub const SOURCES: [&str; 39] = [
+pub const SOURCES: [&str; 44] = [
     "meHome",
     "meSetTalk",
     "meMemories",
@@ -79,6 +80,11 @@ pub const SOURCES: [&str; 39] = [
     "meGoogleReconnect",
     "meGoogleSync",
     "meGoogleDisconnect",
+    "connectionConsent",
+    "connectionConsentGrant",
+    "setConnectionConsentGrant",
+    "consumeConnectionConsent",
+    "clearConnectionConsent",
     "notionIntegration",
     "notionConnect",
     "notionDisconnect",
@@ -898,6 +904,7 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
         Ok(Some(body)) => {
             let wire = google_integration(&body);
             let state = google_connection_state(&wire);
+            let consent_current = wire.consent_required && consent_version_is_current(&wire.consent_version);
             shapes::GoogleConnection {
                 enabled: wire.enabled,
                 connected: wire.connected,
@@ -907,6 +914,8 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
                 gmail_disabled: wire.gmail_status == "DISABLED",
                 error: String::new(),
                 consent_required: wire.consent_required,
+                consent_version: wire.consent_version,
+                consent_current,
             }
         }
         Ok(None) => shapes::GoogleConnection {
@@ -918,6 +927,8 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
             gmail_disabled: false,
             error: String::new(),
             consent_required: false,
+            consent_version: String::new(),
+            consent_current: false,
         },
         Err(_) => shapes::GoogleConnection {
             enabled: false,
@@ -928,6 +939,8 @@ fn google_integration_value(app: &App, got: Fetched, now: f64, zone: Zone) -> Va
             gmail_disabled: false,
             error: app_text(app, GOOGLE_STATUS_FAILED, &[]),
             consent_required: false,
+            consent_version: String::new(),
+            consent_current: false,
         },
     };
     value.to_value()
@@ -1274,6 +1287,11 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
         "meGoogleDisconnect" => flow(Steps::new(vec![delete_google()], |app, _, _, mut got| {
             Ok(google::disconnect_value(&app.language, got.remove(0)))
         })),
+        "connectionConsent" => flow(consent::ConnectionConsent::new(text(args, 0))),
+        "connectionConsentGrant" => now_value(consent::grant_value(app)),
+        "setConnectionConsentGrant" => now_value(consent::set_grant(app, &text(args, 0), &text(args, 1))),
+        "consumeConnectionConsent" => now_value(consent::use_grant(app, &text(args, 0), &text(args, 1))),
+        "clearConnectionConsent" => now_value(consent::clear_grant(app)),
         "notionIntegration" => flow(Steps::new(vec![get_notion_integration()], |_, _, _, mut got| {
             notion::integration_value(got.remove(0))
         })),

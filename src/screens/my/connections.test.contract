@@ -97,7 +97,7 @@ test "a failed first sync shows the import failure and retry"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": true, "syncReauth": false}
-  answer source meGoogleSync with {"ok": true, "reauth": false, "consentRequired": false}
+  answer source meGoogleSync with {"ok": true, "reauth": false, "consentRequired": false, "consentCurrent": false}
   at "/my/connections"
   clock data
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": "2026-12-20T09:00:00+09:00"}}
@@ -222,13 +222,13 @@ test "Notion connects and shows the connected state"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
-  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false}
+  answer source notionIntegration with {"enabled": true, "connected": false, "needsReauth": false, "pageIds": [], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   answer source notionConnect with {"ok": true, "error": ""}
   at "/my/connections"
   clock data
   expect text "connection-notion-status" == "연결 안 됨"
   tap "connection-notion-connect"
-  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false}
+  answer source notionIntegration with {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}
   clock data
   expect text "title-notion-pages" == "Notion 페이지"
   back
@@ -310,13 +310,14 @@ test "Notion connect cancel is English on an English device"
   clock data
   expect text "toast" == "Notion connection canceled. You can try again"
 
-test "Google consentRequired shows the agreement text and keeps disconnect"
+test "Google consentRequired shows Review and keeps disconnect"
   locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
-  expect text "connection-google-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "connection-google-consent-needed" == "계속 쓰려면 동의가 필요해요"
+  expect text "connection-google-consent-review" == "내용 보기"
   expect tree has "connection-google-disconnect"
   expect tree missing "connection-google-reconnect"
   expect tree missing "connection-google-connect"
@@ -324,7 +325,7 @@ test "Google consentRequired shows the agreement text and keeps disconnect"
 
 test "Google consentRequired false keeps the normal row"
   locale "ko-KR"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null, "consentRequired": false, "consentVersion": "", "consentCurrent": false}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   at "/my/connections"
   clock data
@@ -340,7 +341,7 @@ test "Google consentRequired missing keeps the normal row"
   expect tree missing "connection-google-consent"
   expect text "connection-google-status" == "연결됨"
 
-test "Google connect consent shows the text and no connect button"
+test "Google connect consent opens the agreement"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": false, "scopes": [], "gmailStatus": "DISCONNECTED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google/connect" method POST with 403 {"error": {"code": "CONNECTION_CONSENT_REQUIRED", "message": "agree"}}
@@ -349,9 +350,8 @@ test "Google connect consent shows the text and no connect button"
   clock data
   tap "connection-google-connect"
   clock data
-  expect text "connection-google-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
-  expect tree missing "connection-google-connect"
-  expect tree missing "connection-google-reconnect"
+  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+  expect sent connectionConsent times == 0
 
 test "Google sync consent keeps the text on the row and no retry"
   locale "ko-KR"
@@ -368,33 +368,31 @@ test "Google sync consent keeps the text on the row and no retry"
   expect tree missing "connection-google-import-failed"
   expect tree missing "connection-google-sync-retry"
 
-test "Google sync retry consent keeps the text on the row and no retry"
+test "Google sync retry consent opens the agreement"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "NEEDS_REAUTH", "calendarStatus": "CONNECTED", "needsReauth": true, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": true, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
   answer source meGoogleReconnect with {"ok": true, "error": "", "syncFailed": true, "syncReauth": false}
-  answer source meGoogleSync with {"ok": false, "reauth": false, "consentRequired": true}
+  answer source meGoogleSync with {"ok": false, "reauth": false, "consentRequired": true, "consentCurrent": true}
   at "/my/connections"
   clock data
   tap "connection-google-reconnect"
   clock data
   expect text "connection-google-import-failed" == "일정을 가져오지 못했어요"
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": true, "connected": true, "scopes": [], "gmailStatus": "CONNECTED", "calendarStatus": "CONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   tap "connection-google-sync-retry"
   clock data
-  expect text "connection-google-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
-  expect tree has "connection-google-disconnect"
-  expect tree missing "connection-google-import-failed"
-  expect tree missing "connection-google-sync-retry"
+  expect text "consent-title" == "Google 캘린더를 연결할까요?"
+  expect sent connectionConsent times == 0
 
-test "Notion consentRequired shows the agreement text and keeps disconnect"
+test "Notion consentRequired shows Review and keeps disconnect"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}}
   at "/my/connections"
   clock data
-  expect text "connection-notion-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
+  expect text "connection-notion-consent-needed" == "계속 쓰려면 동의가 필요해요"
+  expect text "connection-notion-consent-review" == "내용 보기"
   expect tree has "connection-notion-disconnect"
   expect tree missing "connection-notion-pages"
   expect tree missing "connection-notion-connect"
@@ -404,7 +402,7 @@ test "Notion consentRequired false keeps the normal row"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": ["p1"], "consentRequired": false, "consentVersion": "", "consentCurrent": false}}
   at "/my/connections"
   clock data
   expect tree missing "connection-notion-consent"
@@ -420,7 +418,7 @@ test "Notion consentRequired missing keeps the normal row"
   expect tree missing "connection-notion-consent"
   expect tree has "connection-notion-pages"
 
-test "Notion connect consent shows the text and no connect button"
+test "Notion connect consent opens the agreement"
   locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
@@ -430,16 +428,16 @@ test "Notion connect consent shows the text and no connect button"
   clock data
   tap "connection-notion-connect"
   clock data
-  expect text "connection-notion-consent" == "이 연결을 쓰려면 동의가 필요해요. 앱을 최신 버전으로 업데이트해 주세요."
-  expect tree missing "connection-notion-connect"
-  expect tree missing "connection-notion-reconnect"
+  expect text "consent-title" == "Notion을 연결할까요?"
+  expect sent connectionConsent times == 0
 
-test "the consent text follows the app language"
+test "the consent review follows the app language"
   locale "en-US"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 200 {"data": {"enabled": false, "connected": false, "scopes": [], "gmailStatus": "DISABLED", "calendarStatus": "DISCONNECTED", "needsReauth": false, "lastSyncedAt": null}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/github" method GET with 200 {"data": {"enabled": false, "connected": false, "installationId": null, "accountLogin": null, "connectedAt": null, "userAuthorized": false, "userLogin": null}}
-  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": [], "consentRequired": true}}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/notion" method GET with 200 {"data": {"enabled": true, "connected": true, "needsReauth": false, "pageIds": [], "consentRequired": true, "consentVersion": "1.0", "consentCurrent": true}}
   at "/my/connections"
   clock data
-  expect text "connection-notion-consent" == "You need to agree before using this connection. Update the app to the latest version."
+  expect text "connection-notion-consent-needed" == "You need to agree to keep using this"
+  expect text "connection-notion-consent-review" == "Review"
 

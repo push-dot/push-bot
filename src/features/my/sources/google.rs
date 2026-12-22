@@ -3,12 +3,13 @@ use exact_data::crypto::{base64url, random_bytes};
 use exact_runner::{Store, Value};
 use serde_json::Value as Json;
 
+use super::consent::consent_is_current;
 use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::steps::Fetched;
 use crate::app::App;
 use crate::features::auth::{callback_code, pkce_challenge};
 use crate::features::my::api::{post_google_complete, post_google_connect, post_google_sync, GOOGLE_REDIRECT_URI};
-use crate::features::my::{CONNECTION_CONSENT_REQUIRED, CONNECTION_CONSENT_TEXT};
+use crate::features::my::{CONNECTION_CONSENT_NEEDED_TEXT, CONNECTION_CONSENT_REQUIRED, CONNECTION_CONSENT_TEXT};
 use crate::shapes::{self, ContractValue};
 use crate::shared::infra::language::app_text;
 use crate::shared::utils::catalog::catalog_text;
@@ -16,9 +17,13 @@ use crate::shared::utils::catalog::catalog_text;
 pub const RECONNECT_FAILED: &str = "my.google.reconnectFailed";
 pub const DISCONNECT_FAILED: &str = "my.google.disconnectFailed";
 
-fn reply_value(app: &App, ok: bool, sync_failed: bool, sync_reauth: bool, consent: bool) -> Value {
+fn reply_value(app: &App, ok: bool, sync_failed: bool, sync_reauth: bool, consent: bool, consent_current: bool) -> Value {
     let error = if consent {
-        app_text(app, CONNECTION_CONSENT_TEXT, &[])
+        if consent_current {
+            app_text(app, CONNECTION_CONSENT_NEEDED_TEXT, &[])
+        } else {
+            app_text(app, CONNECTION_CONSENT_TEXT, &[])
+        }
     } else if ok {
         String::new()
     } else {
@@ -33,8 +38,13 @@ fn reply_value(app: &App, ok: bool, sync_failed: bool, sync_reauth: bool, consen
     .to_value()
 }
 
-fn done(app: &App, ok: bool, sync_failed: bool, sync_reauth: bool, consent: bool) -> Next {
-    Next::Done(Reply::Answer(Ok(reply_value(app, ok, sync_failed, sync_reauth, consent))))
+fn done(app: &App, ok: bool, sync_failed: bool, sync_reauth: bool, consent: bool, consent_current: bool) -> Next {
+    Next::Done(Reply::Answer(Ok(reply_value(app, ok, sync_failed, sync_reauth, consent, consent_current))))
+}
+
+fn consent_flags(failure: &crate::shared::api::errors::ApiFailure) -> (bool, bool) {
+    let consent = failure.code == CONNECTION_CONSENT_REQUIRED;
+    (consent, consent && consent_is_current(failure))
 }
 
 pub fn sync_value(got: Fetched) -> Value {
@@ -43,14 +53,19 @@ pub fn sync_value(got: Fetched) -> Value {
             ok: true,
             reauth: false,
             consent_required: false,
+            consent_current: false,
         }
         .to_value(),
-        Err(failure) => shapes::GoogleSyncReply {
-            ok: false,
-            reauth: failure.code == "NEEDS_REAUTH",
-            consent_required: failure.code == CONNECTION_CONSENT_REQUIRED,
+        Err(failure) => {
+            let consent = failure.code == CONNECTION_CONSENT_REQUIRED;
+            shapes::GoogleSyncReply {
+                ok: false,
+                reauth: failure.code == "NEEDS_REAUTH",
+                consent_required: consent,
+                consent_current: consent && consent_is_current(&failure),
+            }
+            .to_value()
         }
-        .to_value(),
     }
 }
 
@@ -105,7 +120,7 @@ impl Flow for GoogleReconnect {
             Step::Start => {
                 let mut bytes = [0u8; 32];
                 if random_bytes(store, &mut bytes).is_err() {
-                    return done(_app, false, false, false, false);
+                    return done(_app, false, false, false, false, false);
                 }
                 let verifier = base64url(&bytes);
                 self.step = Step::Connecting(verifier.clone());
@@ -114,7 +129,7 @@ impl Flow for GoogleReconnect {
             Step::Connecting(verifier) => match data_of(got) {
                 Ok(Some(body)) => {
                     let (Some(url), Some(state)) = (body.get("authorizationUrl").and_then(Json::as_str), body.get("state").and_then(Json::as_str)) else {
-                        return done(_app, false, false, false, false);
+                        return done(_app, false, false, false, false, false);
                     };
                     self.step = Step::Authorizing {
                         verifier,
@@ -122,42 +137,51 @@ impl Flow for GoogleReconnect {
                     };
                     Next::Need(Need::Native(open_auth_session(url, GOOGLE_REDIRECT_URI, state, false)))
                 }
-                Ok(None) => done(_app, false, false, false, false),
-                Err(failure) => done(_app, false, false, false, failure.code == CONNECTION_CONSENT_REQUIRED),
+                Ok(None) => done(_app, false, false, false, false, false),
+                Err(failure) => {
+                    let (consent, current) = consent_flags(&failure);
+                    done(_app, false, false, false, consent, current)
+                }
             },
             Step::Authorizing { verifier, state } => match got {
                 Got::Native(outcome) => match auth_reply(&outcome) {
                     Ok(callback) => {
                         let (Some(code), Some(returned)) = (callback_code(&callback), query_param(&callback, "state")) else {
-                            return done(_app, false, false, false, false);
+                            return done(_app, false, false, false, false, false);
                         };
                         if returned != state {
-                            return done(_app, false, false, false, false);
+                            return done(_app, false, false, false, false, false);
                         }
                         self.step = Step::Completing;
                         post_google_complete(&code, &verifier)
                     }
-                    Err(_) => done(_app, false, false, false, false),
+                    Err(_) => done(_app, false, false, false, false, false),
                 },
-                _ => done(_app, false, false, false, false),
+                _ => done(_app, false, false, false, false, false),
             },
             Step::Completing => match data_of(got) {
                 Ok(Some(_)) => {
                     self.step = Step::Syncing;
                     post_google_sync()
                 }
-                Ok(None) => done(_app, false, false, false, false),
-                Err(failure) => done(_app, false, false, false, failure.code == CONNECTION_CONSENT_REQUIRED),
+                Ok(None) => done(_app, false, false, false, false, false),
+                Err(failure) => {
+                    let (consent, current) = consent_flags(&failure);
+                    done(_app, false, false, false, consent, current)
+                }
             },
             Step::Syncing => {
-                let (sync_failed, sync_reauth, consent) = match got {
-                    Got::Api(Ok(response)) if (200..300).contains(&response.status) => (false, false, false),
-                    Got::Api(Err(failure)) => (true, failure.code == "NEEDS_REAUTH", failure.code == CONNECTION_CONSENT_REQUIRED),
-                    _ => (true, false, false),
+                let (sync_failed, sync_reauth, consent, current) = match got {
+                    Got::Api(Ok(response)) if (200..300).contains(&response.status) => (false, false, false, false),
+                    Got::Api(Err(failure)) => {
+                        let (consent, current) = consent_flags(&failure);
+                        (true, failure.code == "NEEDS_REAUTH", consent, current)
+                    }
+                    _ => (true, false, false, false),
                 };
-                done(_app, true, sync_failed, sync_reauth, consent)
+                done(_app, true, sync_failed, sync_reauth, consent, current)
             }
-            Step::Done => done(_app, false, false, false, false),
+            Step::Done => done(_app, false, false, false, false, false),
         }
     }
 }
@@ -351,7 +375,7 @@ mod tests {
         });
         let (ok, error, sync_failed, sync_reauth) = answer(world.run(GoogleReconnect::new()));
         assert!(!ok);
-        assert_eq!(error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert_eq!(error, catalog_text("ko", CONNECTION_CONSENT_NEEDED_TEXT, &[]));
         assert!(!sync_failed);
         assert!(!sync_reauth);
     }
@@ -364,7 +388,7 @@ mod tests {
         );
         let (ok, error, _, _) = answer(world.run(GoogleReconnect::new()));
         assert!(!ok);
-        assert_eq!(error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert_eq!(error, catalog_text("ko", CONNECTION_CONSENT_NEEDED_TEXT, &[]));
     }
 
     #[test]
@@ -376,7 +400,7 @@ mod tests {
         );
         let (ok, error, sync_failed, sync_reauth) = answer(world.run(GoogleReconnect::new()));
         assert!(ok);
-        assert_eq!(error, catalog_text("ko", CONNECTION_CONSENT_TEXT, &[]));
+        assert_eq!(error, catalog_text("ko", CONNECTION_CONSENT_NEEDED_TEXT, &[]));
         assert!(sync_failed);
         assert!(!sync_reauth);
     }

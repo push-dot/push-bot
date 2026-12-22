@@ -1,6 +1,6 @@
 use b1, b2, c1, c2, h3, headerEdge, radiusCard, radiusPill from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
-use Reply from "./shapes.contract"
+use Reply, ConnectionGrant, ConnectionGrantUse from "./shapes.contract"
 use NotionConnection from "./connections.contract"
 
 shape NotionPageRow
@@ -110,6 +110,12 @@ component NotionPagesScreen
     active: bool
     open: action
     connectionsBelow: bool
+    consentGrant: ConnectionGrant
+    consumedGrant: ConnectionGrantUse
+    consumedGrantSeq: number
+    consumedGrantOrigin: string
+    consumeConsent: action
+    clearConsumed: action
   state text = ""
   state q = ""
   state rows: NotionPageRow[] = []
@@ -123,6 +129,7 @@ component NotionPagesScreen
   state reconnectMessage = ""
   state toConnections = false
   state consentRequired = false
+  state consentReview = false
   state selected: string[] = []
   state unpicked: string[] = []
   state keys: NotionKey[] = []
@@ -166,6 +173,19 @@ component NotionPagesScreen
     after(1, importFailedNow)
   task removeFailure when failed(removed)
     after(1, removeFailedNow)
+  task consumeGrant when active and consentGrant.seq > 0 and consentGrant.origin == "notionPages" key=consentGrant.seq
+    after(1, consumeConsentGrant)
+  task applyConsumed when consumedGrantOrigin == "notionPages" key=consumedGrantSeq
+    after(1, applyConsumedGrant)
+  action consumeConsentGrant
+    consumeConsent(consentGrant.service, "notionPages")
+  action applyConsumedGrant
+    if consumedGrant.ok
+      refresh integration
+      commit()
+    clearConsumed()
+  action openConsent
+    open(path("connectionConsent", "notion") + "?from=notionPages")
   action adoptIds
     serverIds = integration.pageIds
   action editSearch(v: string)
@@ -182,6 +202,7 @@ component NotionPagesScreen
     reconnectMessage = ""
     toConnections = false
     consentRequired = false
+    consentReview = false
     limitHit = false
     results = []
     send found = notionSearch(text.trim(), "", false)
@@ -215,8 +236,15 @@ component NotionPagesScreen
           reconnect = false
           reconnectMessage = ""
           commit()
+        else if r.error == t("connections.consentNeeded")
+          consentReview = true
+          consentRequired = false
+          loaded = true
+          failed = true
+          errorText = r.error
         else if r.error == t("connections.consentRequired")
           consentRequired = true
+          consentReview = false
           loaded = true
           failed = true
           errorText = r.error
@@ -228,13 +256,22 @@ component NotionPagesScreen
     match found
       case some(r)
         if not r.stale
-          if r.error == t("connections.consentRequired")
+          if r.error == t("connections.consentNeeded")
+            loaded = true
+            failed = true
+            errorText = r.error
+            reconnect = false
+            toConnections = false
+            consentReview = true
+            consentRequired = false
+          else if r.error == t("connections.consentRequired")
             loaded = true
             failed = true
             errorText = r.error
             reconnect = false
             toConnections = false
             consentRequired = true
+            consentReview = false
           else if r.toConnections
             loaded = true
             failed = true
@@ -284,7 +321,9 @@ component NotionPagesScreen
   action finishImport(done: NotionImportRow[])
     running = false
     importing = ""
-    if done.filter(r => r.error == t("connections.consentRequired")).length > 0
+    if done.filter(r => r.error == t("connections.consentNeeded")).length > 0
+      toast = t("connections.consentNeeded")
+    else if done.filter(r => r.error == t("connections.consentRequired")).length > 0
       toast = t("connections.consentRequired")
     else if done.length > 0
       if done.filter(r => not r.ok).length > 0
@@ -302,8 +341,14 @@ component NotionPagesScreen
           running = false
           saveDone = false
           queue = []
-          if r.error == t("connections.consentRequired")
+          if r.error == t("connections.consentNeeded")
+            consentReview = true
+            consentRequired = false
+            failed = true
+            errorText = r.error
+          else if r.error == t("connections.consentRequired")
             consentRequired = true
+            consentReview = false
             failed = true
             errorText = r.error
           else if r.reconnect
@@ -338,8 +383,15 @@ component NotionPagesScreen
           kept = applyResults(kept, [r])
         if r.skipped
           running = false
+        else if r.error == t("connections.consentNeeded")
+          consentReview = true
+          consentRequired = false
+          queue = []
+          running = false
+          toast = t("connections.consentNeeded")
         else if r.error == t("connections.consentRequired")
           consentRequired = true
+          consentReview = false
           queue = []
           running = false
           toast = t("connections.consentRequired")
@@ -429,7 +481,10 @@ component NotionPagesScreen
       if failed or searchFailure
         column flex=1 align-items="center" justify-content="center" gap=12 padding="40px 24px"
           text (searchFailure ? t("my.notion.searchFailed") : errorText) class=b1 color="push.t2" text-align="center" testId="notion-search-error"
-          if toConnections
+          if consentReview
+            button press=openConsent testId="notion-consent-review" padding="8px 16px" background-color="push.fill" border-radius=16
+              text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
+          else if toConnections
             button press=backToConnections testId="notion-back-connections" padding="8px 16px" background-color="push.fill" border-radius=16
               text t("notion.backToConnections") class=c1 font-weight=700 color="push.t1"
           else if not consentRequired
@@ -451,11 +506,16 @@ component NotionPagesScreen
       else
         list id="notion-pages" virtualized=true appearance="none" flex=1 min-height=0 estimated-item-height=76 class=headerEdge testId="notion-pages" reachend=loadMore
           for r in rows key=r.id
-            NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), failedText=(resultFor(results, r.id).error == t("connections.consentRequired") ? t("connections.consentRequired") : ""), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
+            NotionPageRowView(r=r, scope=scope, checked=checked.includes(r.id), disabled=(limitReached and not checked.includes(r.id)), imported=(r.sourceId != ""), importing=(importing == r.id), failed=(importing != r.id and resultFor(results, r.id).pageId != "" and not resultFor(results, r.id).ok), failedText=(resultFor(results, r.id).error == t("connections.consentRequired") ? t("connections.consentRequired") : resultFor(results, r.id).error == t("connections.consentNeeded") ? t("connections.consentNeeded") : ""), toggle=toggle(r.id, r.key), retry=retryImport(r.id), reimport=reimport(r.id), askDelete=askDelete(r.id))
           if pending(found) and loaded
             text t("common.loading") role="status" class=c1 color="push.t3" padding=12 testId="notion-paging"
           if limitReached
             text t("notion.limitReached") class=c1 color="push.t3" padding="12px 20px" testId="notion-limit"
+      if consentReview and not failed
+        row display="flex" align-items="center" gap=8 margin="0 20px 8px" padding="10px 12px" background-color="push.fill" class=radiusCard
+          text t("connections.consentNeeded") class=c1 color="push.t2" flex=1 min-width=0 testId="notion-consent-needed"
+          button press=openConsent testId="notion-consent-review" padding="8px 12px" background-color="push.fill2" border-radius=16 flex-shrink=0
+            text t("connections.consentReview") class=c1 font-weight=700 color="push.t1"
       row display="flex" align-items="center" padding="12px 20px" background-color="push.bg"
         button press=importPicked disabled=(not canImport) testId="notion-import" display="flex" align-items="center" justify-content="center" min-height=52 flex=1 class=radiusCard background-color="push.ac" opacity=(canImport ? 1 : 0.4)
           text t("notion.importCount", count=toImportIds.length) class=b1 font-weight=700 color="push.onFill"
