@@ -255,11 +255,11 @@ test "tabs use the English catalog on an English device"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   clock data
-  tap "Chat"
+  tap "tab-bots"
   expect state nav.tab == "bots"
-  tap "Library"
+  tap "tab-materials"
   expect state nav.tab == "materials"
-  tap "My"
+  tap "tab-my"
   expect state nav.tab == "my"
 
 test "a key missing from the English table falls back to the Korean base"
@@ -267,7 +267,7 @@ test "a key missing from the English table falls back to the Korean base"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   clock data
-  tap "Code"
+  tap "tab-code"
   expect state nav.tab == "code"
 
 test "tabs stay Korean on a Korean device"
@@ -275,13 +275,13 @@ test "tabs stay Korean on a Korean device"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeSessions with {"loaded": true, "error": "", "items": []}
   clock data
-  tap "채팅"
+  tap "tab-bots"
   expect state nav.tab == "bots"
-  tap "보관함"
+  tap "tab-materials"
   expect state nav.tab == "materials"
-  tap "마이"
+  tap "tab-my"
   expect state nav.tab == "my"
-  tap "Code"
+  tap "tab-code"
   expect state nav.tab == "code"
 
 test "my home, notification settings and common errors use the English catalog on an English device"

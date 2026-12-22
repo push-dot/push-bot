@@ -6,6 +6,7 @@
   "tab.my": "My",
   "drawer.chat": "Chats",
   "drawer.open": "Open menu",
+  "drawer.addBot": "Add bot",
   "common.loadFailed": "Couldn't load",
   "common.screenLoadFailed": "We couldn't load this screen",
   "common.retry": "Try again",
