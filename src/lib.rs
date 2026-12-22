@@ -62,6 +62,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "agenda",
     "moreAgenda",
     "setTaskStatus",
+    "suggestionAction",
+    "suggestionOutcome",
     "meHome",
     "meSetTalk",
     "meMemories",

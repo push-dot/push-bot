@@ -179,6 +179,129 @@ fn a_conflict_shows_the_server_user_message() {
     assert_eq!(status.error, "다른 곳에서 먼저 바뀌었어요. 새로 고친 뒤 다시 해 주세요.");
 }
 
+fn header<'a>(call: &'a crate::app::world::Call, name: &str) -> Option<&'a str> {
+    call.headers
+        .iter()
+        .find(|(key, _)| key.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.as_str())
+}
+
+fn suggestion_with_actions(actions: Json) -> Json {
+    let mut item = suggestion_item();
+    item["suggestion"]["actions"] = actions;
+    item
+}
+
+#[test]
+fn a_suggestion_action_posts_to_its_fixed_route() {
+    let mut world = World::new(&signed_in(), |_| Some(reply(200, json!({ "data": {} }))));
+    let reply = run(&mut world, "suggestionAction", &[Value::str("s1"), Value::str("done")]);
+    assert_eq!(world.calls[0].method, "POST");
+    assert_eq!(world.calls[0].path, "/me/suggestions/s1/done");
+    let Reply::Answer(Ok(value)) = reply else {
+        panic!("suggestion action failed: {reply:?}");
+    };
+    assert!(shapes::SuggestionReply::from_value(&value).unwrap().ok);
+}
+
+#[test]
+fn an_unknown_suggestion_action_is_refused_without_a_request() {
+    let mut world = World::new(&signed_in(), |_| Some(reply(200, json!({ "data": {} }))));
+    let reply = run(&mut world, "suggestionAction", &[Value::str("s1"), Value::str("later")]);
+    assert!(world.calls.is_empty());
+    let Reply::Answer(Ok(value)) = reply else {
+        panic!("suggestion action failed: {reply:?}");
+    };
+    assert!(!shapes::SuggestionReply::from_value(&value).unwrap().ok);
+}
+
+#[test]
+fn a_suggestion_action_shows_the_server_user_message() {
+    let mut world = World::new(&signed_in(), |_| {
+        Some(reply(
+            409,
+            json!({ "error": { "code": "SUGGESTION_CLOSED", "message": "closed", "userMessage": "이미 처리한 제안이에요." } }),
+        ))
+    });
+    let reply = run(&mut world, "suggestionAction", &[Value::str("s1"), Value::str("dismiss")]);
+    let Reply::Answer(Ok(value)) = reply else {
+        panic!("suggestion action failed: {reply:?}");
+    };
+    let result = shapes::SuggestionReply::from_value(&value).unwrap();
+    assert!(!result.ok);
+    assert_eq!(result.error, "이미 처리한 제안이에요.");
+}
+
+#[test]
+fn a_suggestion_outcome_uses_the_same_idempotency_key_for_the_same_outcome() {
+    let mut world = World::new(&signed_in(), |_| Some(reply(200, json!({ "data": {} }))));
+    for _ in 0..2 {
+        let reply = run(
+            &mut world,
+            "suggestionOutcome",
+            &[Value::str("s1"), Value::str("resume-polish"), Value::str("accepted")],
+        );
+        assert!(matches!(reply, Reply::Answer(Ok(_))), "{reply:?}");
+    }
+    assert_eq!(world.calls.len(), 2);
+    for call in &world.calls {
+        assert_eq!(call.method, "POST");
+        assert_eq!(call.path, "/me/suggestion-outcomes");
+        assert_eq!(call.body, json!({ "itemKey": "resume-polish", "outcome": "accepted" }));
+        assert_eq!(header(call, "Idempotency-Key"), Some("s1:accepted"));
+    }
+}
+
+#[test]
+fn a_failed_outcome_is_logged_and_not_shown() {
+    let mut world = World::new(&signed_in(), |_| {
+        Some(reply(500, json!({ "error": { "code": "INTERNAL", "message": "boom" } })))
+    });
+    let reply = run(
+        &mut world,
+        "suggestionOutcome",
+        &[Value::str("s1"), Value::str("resume-polish"), Value::str("started")],
+    );
+    let Reply::Answer(Ok(value)) = reply else {
+        panic!("outcome failed: {reply:?}");
+    };
+    assert!(!shapes::SuggestionReply::from_value(&value).unwrap().ok);
+    assert!(
+        world.app.logs.iter().any(|line| line.contains("suggestion outcome started failed")),
+        "{:?}",
+        world.app.logs
+    );
+}
+
+#[test]
+fn only_known_suggestion_actions_with_a_matching_path_are_offered() {
+    let item = suggestion_with_actions(json!([
+        { "id": "done", "label": "했어요", "method": "POST", "path": "/api/v1/me/suggestions/s1/done" },
+        { "id": "later", "label": "나중에", "method": "POST", "path": "/api/v1/me/suggestions/s1/later" },
+        { "id": "dismiss", "label": "관심 없어요", "method": "POST", "path": "/api/v1/me/suggestions/other/dismiss" }
+    ]));
+    let mut world = agenda_world(page(vec![item]));
+    let data = agenda(&mut world);
+    let actions = &data.sections[0].items[0].actions;
+    assert_eq!(actions.len(), 1);
+    assert_eq!(actions[0].id, "done");
+    assert_eq!(actions[0].label, "했어요");
+}
+
+#[test]
+fn a_suggestion_without_item_key_is_dropped_and_logged() {
+    let mut item = suggestion_item();
+    item["suggestion"].as_object_mut().unwrap().remove("itemKey");
+    let mut world = agenda_world(page(vec![item, task_item("t1", "open")]));
+    world.app.build = "7".into();
+    let data = agenda(&mut world);
+    assert_eq!(data.sections[0].items.len(), 1);
+    assert_eq!(data.sections[0].items[0].source, "task");
+    let bytes = world.stored.get(FILE).expect("the drop is written");
+    let value: Json = serde_json::from_slice(bytes).unwrap();
+    assert!(startup_diagnostics(&value).contains("drop chat 7 1"));
+}
+
 #[test]
 fn a_task_item_offers_only_the_actions_for_its_status() {
     let mut world = agenda_world(page(vec![task_item("t1", "waiting")]));

@@ -1,6 +1,6 @@
 use SignedOutScreen, WaitingScreen, AccessErrorScreen, Done, PushDevice from "./src/features/auth/index.contract"
 use BotsScreens, isBotsSheet, ownsBots, botsDetent from "./src/screens/bots/stack.contract"
-use ConsentView from "./src/features/bots/index.contract"
+use ConsentView, SuggestionReply from "./src/features/bots/index.contract"
 use ChatScreens, isChatSheet, ownsChat, chatDetent, isQuickInput from "./src/screens/chat/stack.contract"
 use MaterialsScreens, isMaterialsSheet, ownsMaterials, materialsDetent from "./src/screens/materials/stack.contract"
 use DocView from "./src/features/materials/index.contract"
@@ -388,6 +388,20 @@ component PushBot
   action clearPushError
     pushError = ""
   mutation opened as shape Opened then afterOpened
+  mutation outcomeSent as shape SuggestionReply
+  state startedSeq = 0
+  state startedId = ""
+  state startedKey = ""
+  action recordOutcome(suggestionId: string, itemKey: string, outcome: string)
+    send outcomeSent = suggestionOutcome(suggestionId, itemKey, outcome)
+  action noteStarted(suggestionId: string, itemKey: string)
+    startedId = suggestionId
+    startedKey = itemKey
+    startedSeq = startedSeq + 1
+  task sendStarted when startedSeq > 0 key=startedSeq
+    after(1, sendStartedOutcome)
+  action sendStartedOutcome
+    send outcomeSent = suggestionOutcome(startedId, startedKey, "started")
   task openLaunchInvite when top(nav).name == "invite"
     after(1, openLaunch)
   task openLaunchNotification when top(nav).name == "notificationOpen" and access.kind == "admitted"
@@ -548,7 +562,7 @@ component PushBot
                     else if ownsChat(e.name)
                       ChatScreens(route=e.name, botId=e.params.botId, qs=e.params.qs, requestId=e.params.requestId, at=searchParam(e, "at"), sessionChanged=sessionChanged, back=back, open=follow, openCodeSession=openCodeSession, openPlanScreen=openPlanScreen, plan=chatPlan.plan, swap=swap, active=(top(nav).name == e.name), askPush=askPush, pushState=pushPermission.state, pushPrompted=pushPrompted, markPushPrompted=markPushPrompted, onFind=setFinding, finding=findChat, findQuery=findQuery, editFind=editFinding, findWant=findWant, findOrdinal=findOrdinal, findCount=findHitIds.length, findLabel=findLabel, olderFind=olderFinding, newerFind=newerFinding, quickSendSeq=quickSendSeq, quickSendGo=quickSendGo, quickSendBot=quickSendBot, quickSendQs=quickSendQs, noteQuickSend=noteQuickSend, consumeQuickSend=consumeQuickSend)
                     else if ownsBots(e.name)
-                      BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
+                      BotsScreens(route=e.name, scope=`${e.id}`, botId=e.params.botId, postingId=e.params.postingId, color=e.params.color, sessionChanged=sessionChanged, active=(top(nav).name == e.name), back=back, open=follow, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted, openBot=openBot, openBotClosingSheet=openBotClosingSheet, toPlan=toPlan, pushState=pushPermission.state, askPush=askPush, organizing=organizingNewBot, setOrganizing=setOrganizingNewBot, onSearch=setSearching)
                     else if ownsCode(e.name)
                       CodeScreens(route=e.name, scope=`${e.id}`, sessionId=e.params.sessionId, askPush=askPush, plan=codePlan.plan, model=chosenModel(codePicks, e.params.sessionId), sessionModel=chosenModel(codeSessionModels, e.params.sessionId), pickedFiles=chosenPick(codePicked, e.params.sessionId).files, pickedSeq=chosenPick(codePicked, e.params.sessionId).seq, pickFiles=setCodePicked, clearPicked=clearCodePicked, pickModel=setCodeModel, rememberModel=setCodeSessionModel, open=openCode, follow=follow, openPlanScreen=openPlanScreen, swap=swap, back=back)
                     else if ownsMaterials(e.name)

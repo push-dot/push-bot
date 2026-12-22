@@ -17,6 +17,8 @@ component BotsScreens
     back: action
     open: action
     openApplications: action
+    recordOutcome: action
+    noteStarted: action
     openBot: action
     openBotClosingSheet: action
     toPlan: action
@@ -30,7 +32,7 @@ component BotsScreens
       if route == "bots"
         ChatHome(active=active, scope=scope, open=open, onSearch=onSearch)
       else if route == "agenda"
-        AgendaScreen(active=active, back=back, open=open, openApplications=openApplications)
+        AgendaScreen(active=active, back=back, open=open, openApplications=openApplications, recordOutcome=recordOutcome, noteStarted=noteStarted)
       else if route == "botProfile"
         BotProfile(id=botId, active=active, back=back, open=open)
       else if route == "botColor"

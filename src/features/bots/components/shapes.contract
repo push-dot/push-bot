@@ -189,3 +189,7 @@ shape TaskStatusReply
   conflict: bool
   unchanged: bool
   item: AgendaItem
+
+shape SuggestionReply
+  ok: bool
+  error: string

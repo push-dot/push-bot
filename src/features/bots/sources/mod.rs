@@ -9,8 +9,8 @@ use serde_json::{json, Value as Json};
 
 use super::api::{
     agenda_page, allow_read_files, delete_bot, delete_routine, delete_site_grant, get_agenda, get_bot, get_bots, get_notice, get_routines, patch_bot, post_bot,
-    post_bot_read, post_link_preview, post_task_status, put_consents, routines as read_routines, search_bots, search_postings, task_status,
-    AgendaItem as AgendaWireItem, AgendaPage, AgendaSection as AgendaWireSection, AgendaTask, RoutineWire,
+    post_bot_read, post_link_preview, post_suggestion_action, post_suggestion_outcome, post_task_status, put_consents, routines as read_routines, search_bots,
+    search_postings, task_status, AgendaItem as AgendaWireItem, AgendaPage, AgendaSection as AgendaWireSection, AgendaTask, RoutineWire,
 };
 use crate::app::diagnostics::{note_dropped, DropLog};
 use crate::app::flow::{Flow, Reply};
@@ -36,7 +36,7 @@ use crate::shared::utils::number::with_commas;
 use crate::shared::utils::text::{js_trim, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
-pub const SOURCES: [&str; 21] = [
+pub const SOURCES: [&str; 23] = [
     "bots",
     "botSwatches",
     "botSearch",
@@ -58,6 +58,8 @@ pub const SOURCES: [&str; 21] = [
     "agenda",
     "moreAgenda",
     "setTaskStatus",
+    "suggestionAction",
+    "suggestionOutcome",
 ];
 
 #[derive(Debug, Default)]
@@ -936,6 +938,66 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 };
                 Ok(reply.to_value())
             }))
+        }
+        "suggestionAction" => {
+            let id = text(args, 0);
+            let action = text(args, 1);
+            if id.is_empty() || (action != "done" && action != "dismiss") {
+                return now_value(
+                    shapes::SuggestionReply {
+                        ok: false,
+                        error: String::new(),
+                    }
+                    .to_value(),
+                );
+            }
+            flow(Steps::new(vec![post_suggestion_action(&id, &action)], move |_, _, _, mut got| {
+                let reply = match got.remove(0) {
+                    Ok(_) => shapes::SuggestionReply {
+                        ok: true,
+                        error: String::new(),
+                    },
+                    Err(failure) => shapes::SuggestionReply {
+                        ok: false,
+                        error: failure.user_message.clone().unwrap_or_default(),
+                    },
+                };
+                Ok(reply.to_value())
+            }))
+        }
+        "suggestionOutcome" => {
+            let id = text(args, 0);
+            let item_key = text(args, 1);
+            let outcome = text(args, 2);
+            if id.is_empty() || item_key.is_empty() || !["started", "accepted", "dismissed"].contains(&outcome.as_str()) {
+                return now_value(
+                    shapes::SuggestionReply {
+                        ok: false,
+                        error: String::new(),
+                    }
+                    .to_value(),
+                );
+            }
+            let key = format!("{id}:{outcome}");
+            flow(Steps::new(
+                vec![post_suggestion_outcome(&item_key, &outcome, &key)],
+                move |app, _, _, mut got| {
+                    let reply = match got.remove(0) {
+                        Ok(_) => shapes::SuggestionReply {
+                            ok: true,
+                            error: String::new(),
+                        },
+                        Err(failure) => {
+                            app.log(format!("suggestion outcome {outcome} failed: {}", failure.log_reason()));
+                            shapes::SuggestionReply {
+                                ok: false,
+                                error: String::new(),
+                            }
+                        }
+                    };
+                    Ok(reply.to_value())
+                },
+            ))
         }
         _ => None,
     }

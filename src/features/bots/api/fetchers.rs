@@ -85,3 +85,14 @@ pub fn get_agenda(tab: &str, cursor: &str) -> Fetch {
 pub fn post_task_status(id: &str, status: &str, revision: f64) -> Fetch {
     Fetch::new(Method::Post, format!("me/tasks/{}/status", encode_uri_component(id))).body(json!({ "status": status, "expectedRevision": revision }))
 }
+
+pub fn post_suggestion_action(id: &str, action: &str) -> Fetch {
+    Fetch::new(Method::Post, format!("me/suggestions/{}/{}", encode_uri_component(id), action)).lenient()
+}
+
+pub fn post_suggestion_outcome(item_key: &str, outcome: &str, key: &str) -> Fetch {
+    Fetch::new(Method::Post, "me/suggestion-outcomes")
+        .header("Idempotency-Key", key)
+        .body(json!({ "itemKey": item_key, "outcome": outcome }))
+        .lenient()
+}
