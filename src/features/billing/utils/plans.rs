@@ -146,7 +146,7 @@ pub fn credits_view_in(language: &str, prices: &[StorePrice]) -> CreditsView {
         ),
         price_unavailable: false,
         buyable: true,
-        terms: CREDIT_TERMS.iter().map(|t| t.to_string()).collect(),
+        terms: CREDIT_TERMS.iter().map(|key| catalog_text(language, key, &[])).collect(),
     }
 }
 
@@ -248,7 +248,7 @@ pub fn plan_view_in(language: &str, b: &BillingSource, prices: &[StorePrice]) ->
             String::new()
         },
         subscription_terms: if notice.is_none() {
-            SUBSCRIPTION_TERMS.iter().map(|t| t.to_string()).collect()
+            SUBSCRIPTION_TERMS.iter().map(|key| catalog_text(language, key, &[])).collect()
         } else {
             vec![]
         },
@@ -319,6 +319,10 @@ mod tests {
 
     const PRO: Option<PlanKey> = Some(PlanKey::Pro);
 
+    fn has_hangul(text: &str) -> bool {
+        text.chars().any(|c| ('\u{ac00}'..='\u{d7a3}').contains(&c))
+    }
+
     fn price(item_id: &str, title: &str, display_price: &str) -> StorePrice {
         StorePrice {
             item_id: item_id.into(),
@@ -346,6 +350,36 @@ mod tests {
         assert!(v.credits.buyable);
         assert_eq!(v.subscription_terms.len(), SUBSCRIPTION_TERMS.len());
         assert_eq!(v.credits.terms.len(), CREDIT_TERMS.len());
+    }
+
+    #[test]
+    fn the_subscription_and_credit_terms_follow_the_app_language() {
+        let en = plan_view_in("en", &billing(None, None, None), &priced());
+        let en_lines: Vec<&str> = en.subscription_terms.iter().chain(&en.credits.terms).map(String::as_str).collect();
+        assert_eq!(en_lines.len(), 10);
+        assert!(en_lines.iter().all(|line| !has_hangul(line)), "{en_lines:?}");
+
+        let ko = plan_view_in("ko", &billing(None, None, None), &priced());
+        assert_eq!(
+            ko.subscription_terms,
+            [
+                "PRO와 ULTRA는 1개월 구독이에요. 해지하지 않으면 매달 같은 금액이 자동으로 결제돼요.",
+                "해지는 iPhone 설정 › Apple ID › 구독에서 할 수 있어요. 해지해도 결제한 기간이 끝날 때까지 쓸 수 있어요.",
+                "결제한 날부터 7일 안에 청약을 철회할 수 있어요. 다만 이미 쓴 사용량은 디지털 콘텐츠라서 철회할 수 없어요.",
+                "환불은 App Store에 요청해 주세요.",
+                "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요.",
+                "크레딧은 Bot이 일한 양에 따라 줄어요. 플랜마다 쓰는 AI 모델이 달라서 같은 크레딧으로 할 수 있는 대화 수는 달라질 수 있어요.",
+            ]
+        );
+        assert_eq!(
+            ko.credits.terms,
+            [
+                "크레딧은 한 번만 결제하는 상품이에요. 사용 기한이 없고 플랜이 끝나도 남아 있어요.",
+                "결제한 날부터 7일 안에 쓰지 않은 크레딧은 철회할 수 있어요. 이미 쓴 크레딧은 철회할 수 없어요.",
+                "환불되면 그 결제로 받은 크레딧만큼 잔액에서 회수해요.",
+                "미성년자가 법정대리인의 동의 없이 결제하면 본인이나 법정대리인이 결제를 취소할 수 있어요.",
+            ]
+        );
     }
 
     #[test]

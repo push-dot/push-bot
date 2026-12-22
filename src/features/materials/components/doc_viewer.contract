@@ -1,4 +1,4 @@
-use h1, h3, b1, b2, c1, c2, radiusButtonIos, radiusPill, radiusXs from "../../../theme/tokens.contract"
+use h1, h3, b1, b2, c1, c2, headerEdge, radiusButtonIos, radiusPill, radiusXs from "../../../theme/tokens.contract"
 use Reply from "./home.contract"
 use SavedFile from "../../files/index.contract"
 use keepWords from "../../../shared/components/text.contract"
@@ -286,7 +286,7 @@ component DocViewer
                 button press=showOriginal min-height=48 padding="0 22px" background-color="push.fill" class=radiusPill testId="doc-original-open"
                   text t("materials.viewOriginal") class=b1 font-weight=700
         else
-          scroll flex=1 min-height=0
+          scroll flex=1 min-height=0 class=headerEdge
             column padding="0 0 120px 0" display="flex" flex-direction="column"
               column align-items="center" gap=8 padding=(doc.hasPosting ? "0 20px 0" : "4px 20px 0") display="flex" flex-direction="column" testId="doc-profile"
                 DocAvatar(url=doc.avatar, name=doc.name, size=84)

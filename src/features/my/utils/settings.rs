@@ -95,7 +95,7 @@ pub fn paid_lines() -> Vec<String> {
     crate::features::billing::SUBSCRIPTION_TERMS
         .into_iter()
         .chain(crate::features::billing::CREDIT_TERMS)
-        .map(str::to_string)
+        .map(|key| catalog_text("ko", key, &[]))
         .collect()
 }
 

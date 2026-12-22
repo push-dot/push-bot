@@ -1,4 +1,4 @@
-use b1, b2, c1 from "../../../theme/tokens.contract"
+use b1, b2, c1, headerEdge from "../../../theme/tokens.contract"
 use ScreenError from "../../../shared/components/screen_error.contract"
 use ProGate from "../../billing/index.contract"
 use searchDock, searchDockBottom from "../../../shared/components/search_dock.contract"
@@ -37,7 +37,7 @@ component CodeHome
       else if sessions.items.length == 0
         EmptyState(areaId="code-empty-area", testId="code-empty", title=t("code.empty.title"), body=t("code.empty.body"), actionLabel=t("code.session.new"), actionTestId="code-empty-action", act=open(newSessionPath(plan)))
       else
-        scroll flex=1 min-height=0 testId="code-sessions"
+        scroll flex=1 min-height=0 class=headerEdge testId="code-sessions"
           column display="flex" flex-direction="column" padding="8px 16px" padding-bottom=150
             for s in sessions.items key=s.id
               button press=open(path("session", s.id)) appearance="none" width="100%" min-height=64 display="flex" flex-direction="column" align-items="flex-start" justify-content="center" gap=2 padding="12px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" -exact-press-scale=0.97 testId=`code-session-row-${s.id}`

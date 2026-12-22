@@ -107,3 +107,6 @@ style radiusPhoneIos
 
 style radiusPhoneAndroid
   border-radius=40
+
+style headerEdge
+  -exact-scroll-edge-effect-style="top right bottom left hard"

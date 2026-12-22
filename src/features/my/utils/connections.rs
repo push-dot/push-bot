@@ -6,6 +6,8 @@ use crate::shared::utils::time::Zone;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GoogleLinkState {
     Connected,
+    CalendarOnly,
+    GmailOnly,
     Disconnected,
     Reauth,
     Unknown,
@@ -15,6 +17,8 @@ impl GoogleLinkState {
     pub fn as_str(self) -> &'static str {
         match self {
             GoogleLinkState::Connected => "connected",
+            GoogleLinkState::CalendarOnly => "calendarOnly",
+            GoogleLinkState::GmailOnly => "gmailOnly",
             GoogleLinkState::Disconnected => "disconnected",
             GoogleLinkState::Reauth => "reauth",
             GoogleLinkState::Unknown => "unknown",
@@ -28,6 +32,8 @@ impl GoogleLinkState {
     pub fn text_in(self, language: &str) -> String {
         match self {
             GoogleLinkState::Connected => catalog_text(language, "common.connected", &[]),
+            GoogleLinkState::CalendarOnly => catalog_text(language, "connections.calendarOnly", &[]),
+            GoogleLinkState::GmailOnly => catalog_text(language, "connections.gmailOnly", &[]),
             GoogleLinkState::Disconnected => catalog_text(language, "common.notConnected", &[]),
             GoogleLinkState::Reauth => catalog_text(language, "connections.reauthShort", &[]),
             GoogleLinkState::Unknown => catalog_text(language, "connections.unknown", &[]),
@@ -53,8 +59,16 @@ pub fn google_connection_state(wire: &GoogleIntegrationWire) -> GoogleLinkState 
     if gmail == GoogleLinkState::Unknown || calendar == GoogleLinkState::Unknown {
         return GoogleLinkState::Unknown;
     }
-    if wire.connected && gmail == GoogleLinkState::Connected && calendar == GoogleLinkState::Connected {
-        return GoogleLinkState::Connected;
+    if wire.gmail_status == "DISABLED" {
+        return calendar;
+    }
+    if wire.connected {
+        return match (gmail, calendar) {
+            (GoogleLinkState::Connected, GoogleLinkState::Connected) => GoogleLinkState::Connected,
+            (GoogleLinkState::Connected, GoogleLinkState::Disconnected) => GoogleLinkState::GmailOnly,
+            (GoogleLinkState::Disconnected, GoogleLinkState::Connected) => GoogleLinkState::CalendarOnly,
+            _ => GoogleLinkState::Disconnected,
+        };
     }
     GoogleLinkState::Disconnected
 }

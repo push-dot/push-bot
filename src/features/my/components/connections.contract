@@ -1,13 +1,14 @@
 use b1, b2, c1 from "../../../theme/tokens.contract"
 use MyPage, MyGroup from "./parts.contract"
 use GitHubStatus, GitHubReply from "../../github/index.contract"
-use Reply from "./shapes.contract"
+use GoogleLinkReply, GoogleSyncReply, Reply from "./shapes.contract"
 
 shape GoogleConnection
   enabled: bool
   state: string
   status: string
   synced: string
+  gmailDisabled: bool
   error: string
 
 shape NotionConnection
@@ -29,24 +30,61 @@ component MyConnectionsScreen
   resource google = meGoogleIntegration() as shape GoogleConnection else empty()
   resource github = githubIntegration() as shape GitHubStatus else empty()
   resource notion = notionIntegration() as shape NotionConnection else empty()
-  mutation googleLinked as shape Reply then afterGoogleLinked
+  mutation googleLinked as shape GoogleLinkReply then afterGoogleLinked
+  mutation googleSynced as shape GoogleSyncReply then afterGoogleSynced
+  mutation googleDisconnected as shape Reply then afterGoogleDisconnected
   mutation githubLinked as shape GitHubReply then afterGithubLinked
   mutation notionLinked as shape Reply then afterNotionLinked
   mutation notionDisconnected as shape Reply then afterNotionDisconnected
   state toast = ""
+  state syncFailed = false
+  state syncReauth = false
+  derive googleState = syncReauth ? "reauth" : google.state
   action reload
     refresh google
     refresh github
     refresh notion
   action connectGoogle
     if not pending(googleLinked)
+      syncFailed = false
+      syncReauth = false
       send googleLinked = meGoogleReconnect()
   action afterGoogleLinked
     match googleLinked
       case some(r)
         if r.ok
+          syncFailed = r.syncFailed
+          syncReauth = r.syncReauth
           refresh google
         else
+          toast = r.error
+      case none
+        toast = toast
+  action retryGoogleSync
+    if not pending(googleSynced)
+      send googleSynced = meGoogleSync()
+  action afterGoogleSynced
+    match googleSynced
+      case some(r)
+        syncFailed = not r.ok
+        syncReauth = r.reauth
+        refresh google
+      case none
+        toast = toast
+  action askGoogleDisconnect
+    showModal(`google-disconnect-${scope}`)
+  action disconnectGoogle
+    if not pending(googleDisconnected)
+      send googleDisconnected = meGoogleDisconnect()
+  action afterGoogleDisconnected
+    match googleDisconnected
+      case some(r)
+        if r.ok
+          syncFailed = false
+          syncReauth = false
+          refresh google
+          toast = t("connections.googleDisconnected")
+        else if r.error != ""
           toast = r.error
       case none
         toast = toast
@@ -103,50 +141,81 @@ component MyConnectionsScreen
           progress aria-label=t("connections.loading")
       else
         MyGroup()
-          column display="flex" flex-direction="column"
-            row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
-              column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
-                text "Google" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
-                text t("connections.google") color="push.t3" class=c1
-              if not google.enabled
-                text t("connections.unavailable") color="push.t2" class=b2 text-align="right" testId="connection-google-status"
-              else if google.state == "reauth"
-                text t("connections.reauthNeeded") color="push.t2" class=b2 text-align="right" testId="connection-google-reauth"
-                button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16
-                  text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
-              else if google.state == "disconnected"
-                text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
-                button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-connect" padding="8px 12px" background-color="push.fill" border-radius=16
-                  text t("common.connect") class=c1 font-weight=700 color="push.t1"
-              else
-                text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
-            if google.synced != ""
-              text google.synced color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-google-synced"
-          column height=1 background-color="push.line"
-          column display="flex" flex-direction="column"
-            row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
-              text "GitHub" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
-              if not github.enabled
-                text t("connections.unavailable") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
-              else if github.connected
-                text (github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) color="push.t2" class=b2 text-align="right" testId="connection-github-status"
-              else
-                text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
-                button press=connectGithub disabled=pending(githubLinked) testId="connection-github-connect" padding="8px 12px" background-color="push.fill" border-radius=16
-                  text t("common.connect") class=c1 font-weight=700 color="push.t1"
-            if notion.enabled
-              column height=1 background-color="push.line"
-              column display="flex" flex-direction="column"
-                row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
-                  text "Notion" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
-                  if notion.connected
-                    text t("common.connected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
-                    button press=askNotionDisconnect testId="connection-notion-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16
-                      text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
-                  else
-                    text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
-                    button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-connect" padding="8px 12px" background-color="push.fill" border-radius=16
-                      text t("common.connect") class=c1 font-weight=700 color="push.t1"
+          if not google.enabled and not github.enabled and not notion.enabled
+            text t("connections.none") color="push.t3" class=b1 padding="16px 0" testId="connections-none"
+          else
+            column display="flex" flex-direction="column"
+              if google.enabled
+                column display="flex" flex-direction="column"
+                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box" flex-wrap="wrap"
+                    column flex=1 min-width=0 display="flex" flex-direction="column" gap=2
+                      text "Google" class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+                      text (google.gmailDisabled ? t("connections.calendar") : t("connections.google")) color="push.t3" class=c1 testId="connection-google-description"
+                    if googleState == "reauth"
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text t("connections.reauthNeeded") color="push.t2" class=b2 text-align="right" testId="connection-google-reauth"
+                        button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+                        button press=askGoogleDisconnect testId="connection-google-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                    else if googleState == "calendarOnly" or googleState == "gmailOnly"
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+                        button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-reconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.reconnect") class=c1 font-weight=700 color="push.t1"
+                        button press=askGoogleDisconnect testId="connection-google-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                    else if googleState == "disconnected"
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+                        button press=connectGoogle disabled=pending(googleLinked) testId="connection-google-connect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("common.connect") class=c1 font-weight=700 color="push.t1"
+                    else
+                      row display="flex" align-items="center" gap=8 flex-wrap="wrap" justify-content="flex-end"
+                        text google.status color="push.t2" class=b2 text-align="right" testId="connection-google-status"
+                        button press=askGoogleDisconnect testId="connection-google-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                          text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                  if pending(googleLinked) or pending(googleSynced)
+                    text t("connections.importing") color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-google-syncing"
+                  else if syncFailed and not syncReauth
+                    row display="flex" align-items="center" gap=8 padding="0 0 12px 0"
+                      text t("connections.importFailed") color="push.t3" class=c1 flex=1 min-width=0 testId="connection-google-import-failed"
+                      button press=retryGoogleSync disabled=pending(googleSynced) testId="connection-google-sync-retry" padding="8px 12px" background-color="push.fill" border-radius=16 flex-shrink=0
+                        text t("common.retry") class=c1 font-weight=700 color="push.t1"
+                  else if google.synced != ""
+                    text google.synced color="push.t3" class=c1 padding="0 0 12px 0" testId="connection-google-synced"
+              if github.enabled
+                if google.enabled
+                  column height=1 background-color="push.line"
+                column display="flex" flex-direction="column"
+                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+                    text "GitHub" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+                    if github.connected
+                      text (github.accountLogin != "" ? t("common.connectedWith", login=github.accountLogin) : t("common.connected")) color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+                    else
+                      text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-github-status"
+                      button press=connectGithub disabled=pending(githubLinked) testId="connection-github-connect" padding="8px 12px" background-color="push.fill" border-radius=16
+                        text t("common.connect") class=c1 font-weight=700 color="push.t1"
+              if notion.enabled
+                if google.enabled or github.enabled
+                  column height=1 background-color="push.line"
+                column display="flex" flex-direction="column"
+                  row display="flex" align-items="center" gap=12 min-height=56 padding="8px 0" box-sizing="border-box"
+                    text "Notion" flex=1 class=b1 line-height="1.375rem" color="push.t1" text-align="left"
+                    if notion.connected
+                      text t("common.connected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
+                      button press=askNotionDisconnect testId="connection-notion-disconnect" padding="8px 12px" background-color="push.fill" border-radius=16
+                        text t("connections.disconnect") class=c1 font-weight=700 color="push.t1"
+                    else
+                      text t("common.notConnected") color="push.t2" class=b2 text-align="right" testId="connection-notion-status"
+                      button press=connectNotion disabled=pending(notionLinked) testId="connection-notion-connect" padding="8px 12px" background-color="push.fill" border-radius=16
+                        text t("common.connect") class=c1 font-weight=700 color="push.t1"
+      dialog id=`google-disconnect-${scope}` role="alertdialog" aria-label=t("connections.googleDisconnectTitle")
+        text t("connections.googleDisconnectBody") testId="google-disconnect-body"
+        button press=disconnectGoogle destructive=true commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-confirm"
+          text t("common.disconnectConfirm")
+        button commandfor=`google-disconnect-${scope}` command="close" testId="google-disconnect-cancel"
+          text t("common.cancel")
       dialog id=`notion-disconnect-${scope}` role="alertdialog" aria-label=t("connections.notionDisconnectTitle")
         text t("connections.notionDisconnectBody") testId="notion-disconnect-body"
         button press=disconnectNotion destructive=true commandfor=`notion-disconnect-${scope}` command="close" testId="notion-disconnect-confirm"

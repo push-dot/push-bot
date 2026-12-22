@@ -90,6 +90,8 @@ pub const RUST_SOURCES: &[&str] = &[
     "meDesk",
     "meGoogleIntegration",
     "meGoogleReconnect",
+    "meGoogleSync",
+    "meGoogleDisconnect",
     "notionIntegration",
     "notionConnect",
     "notionDisconnect",

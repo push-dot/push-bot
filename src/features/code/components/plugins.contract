@@ -1,4 +1,4 @@
-use b1, b2, c1, h3, radiusPill from "../../../theme/tokens.contract"
+use b1, b2, c1, h3, headerEdge, radiusPill from "../../../theme/tokens.contract"
 use GitHubStatus, GitHubReply, GitHubRepos, githubUserLine from "../../github/index.contract"
 use SheetBody from "../../../shared/components/sheet_body.contract"
 
@@ -225,7 +225,7 @@ component CodePlugins
         column flex=1 align-items="center" justify-content="center" display="flex" flex-direction="column" testId="code-plugins-empty"
           text t("code.plugins.empty") class=b2 color="push.t3"
       else
-        scroll flex=1 min-height=0 testId="code-plugins-list"
+        scroll flex=1 min-height=0 class=headerEdge testId="code-plugins-list"
           column display="flex" flex-direction="column" padding="8px 16px 24px"
             for p in plugins.items key=p.id
               column display="flex" flex-direction="column" gap=8 padding="16px 0" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="push.line" testId=`plugin-${p.id}`

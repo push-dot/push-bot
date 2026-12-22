@@ -33,6 +33,16 @@ shape Reply
   ok: bool
   error: string
 
+shape GoogleLinkReply
+  ok: bool
+  error: string
+  syncFailed: bool
+  syncReauth: bool
+
+shape GoogleSyncReply
+  ok: bool
+  reauth: bool
+
 shape MarketingReply
   ok: bool
   error: string

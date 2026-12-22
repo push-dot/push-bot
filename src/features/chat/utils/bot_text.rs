@@ -31,6 +31,7 @@ pub enum BlockKind {
     Ordered,
     List,
     Table,
+    Code,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -442,12 +443,39 @@ fn mark_code_lines(text: &str) -> Vec<(&str, bool)> {
     out
 }
 
-fn split_text(text: &str, inline_code: bool, autolink: bool) -> Vec<Block> {
+fn raw_line(text: &str) -> Line {
+    Line { parts: vec![plain_part(text)] }
+}
+
+fn split_text(text: &str, inline_code: bool, autolink: bool, fences: bool) -> Vec<Block> {
     let mut blocks: Vec<Block> = vec![];
     let lines = mark_code_lines(text);
     let mut at = 0;
     while at < lines.len() {
         let (line, in_code) = lines[at];
+        if fences && in_code {
+            if let Some(fence) = fence_open(line) {
+                let mut code_lines = Vec::new();
+                let mut end = at + 1;
+                while end < lines.len() {
+                    let (inner, _) = lines[end];
+                    if is_fence_close(inner, fence) {
+                        end += 1;
+                        break;
+                    }
+                    code_lines.push(raw_line(inner.strip_suffix('\r').unwrap_or(inner)));
+                    end += 1;
+                }
+                if !code_lines.is_empty() {
+                    blocks.push(Block {
+                        lines: code_lines,
+                        ..block(BlockKind::Code)
+                    });
+                }
+                at = end;
+                continue;
+            }
+        }
         let code = inline_code && !in_code;
         let links = autolink && !in_code;
         if is_table(line) && is_table_rule(lines.get(at + 1).copied().map_or("", |(l, _)| l)) {
@@ -521,11 +549,11 @@ fn split_text(text: &str, inline_code: bool, autolink: bool) -> Vec<Block> {
 }
 
 pub fn split_bot_text(text: &str) -> Vec<Block> {
-    split_text(text, true, true)
+    split_text(text, true, true, true)
 }
 
 pub fn split_user_text(text: &str) -> Vec<Block> {
-    split_text(text, false, false)
+    split_text(text, false, false, false)
 }
 
 pub fn inline_lines(text: &str) -> Vec<Line> {
@@ -562,6 +590,9 @@ pub fn keep_line_words(line: &Line) -> Line {
 }
 
 pub fn keep_block_words(block: &Block) -> Block {
+    if block.kind == BlockKind::Code {
+        return block.clone();
+    }
     Block {
         lines: block.lines.iter().map(keep_line_words).collect(),
         head: block.head.iter().map(|h| keep_hangul_words(h)).collect(),
@@ -766,6 +797,61 @@ mod tests {
             assert!(parts.iter().all(|p| p.route.is_empty()));
             assert!(parts.iter().all(|p| !p.code));
         }
+    }
+
+    #[test]
+    fn a_fenced_code_block_keeps_its_lines_literal_without_the_fences() {
+        let blocks = split_bot_text("```text\n# 제목\n- 항목\n\n  들여쓰기 **굵게** [링크](/x)\n```");
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].kind, BlockKind::Code);
+        let lines: Vec<String> = blocks[0].lines.iter().map(line_text).collect();
+        assert_eq!(lines, ["# 제목", "- 항목", "", "  들여쓰기 **굵게** [링크](/x)"]);
+        assert!(blocks[0]
+            .lines
+            .iter()
+            .all(|line| line.parts.iter().all(|p| !p.bold && p.route.is_empty() && !p.code)));
+    }
+
+    #[test]
+    fn an_unclosed_fence_is_code_to_the_end_and_an_empty_one_draws_nothing() {
+        let blocks = split_bot_text("앞\n```sh\ncargo test");
+        let kinds: Vec<BlockKind> = blocks.iter().map(|b| b.kind).collect();
+        assert_eq!(kinds, [BlockKind::Paragraph, BlockKind::Code]);
+        assert_eq!(line_text(&blocks[1].lines[0]), "cargo test");
+        assert!(split_bot_text("```sh\n```").is_empty());
+    }
+
+    #[test]
+    fn prose_before_and_after_a_fence_stays_outside_the_code_block() {
+        let blocks = split_bot_text("본문\n```text\n코드\n```\n뒤");
+        let kinds: Vec<BlockKind> = blocks.iter().map(|b| b.kind).collect();
+        assert_eq!(kinds, [BlockKind::Paragraph, BlockKind::Code, BlockKind::Paragraph]);
+        assert_eq!(line_text(&blocks[0].lines[0]), "본문");
+        assert_eq!(line_text(&blocks[1].lines[0]), "코드");
+        assert_eq!(line_text(&blocks[2].lines[0]), "뒤");
+    }
+
+    #[test]
+    fn an_indented_fence_opens_a_block_but_a_fence_after_text_stays_plain() {
+        let indented = split_bot_text("  ```text\n  code\n  ```");
+        assert_eq!(indented[0].kind, BlockKind::Code);
+        assert_eq!(line_text(&indented[0].lines[0]), "  code");
+        let joined = split_bot_text("앞 ```text\ncode\n```");
+        assert!(joined.iter().all(|b| b.kind != BlockKind::Code));
+    }
+
+    #[test]
+    fn user_text_keeps_its_fences_as_plain_lines() {
+        let blocks = split_user_text("```\ncode\n```");
+        assert!(blocks.iter().all(|b| b.kind != BlockKind::Code));
+        let lines: Vec<String> = blocks.iter().flat_map(|b| b.lines.iter().map(line_text)).collect();
+        assert_eq!(lines, ["```", "code", "```"]);
+    }
+
+    #[test]
+    fn keep_block_words_leaves_a_code_block_byte_identical() {
+        let block = &split_bot_text("```\n한국어 단어\n```")[0];
+        assert_eq!(line_text(&keep_block_words(block).lines[0]), "한국어 단어");
     }
 
     #[test]

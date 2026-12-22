@@ -1,5 +1,5 @@
 use MyOption from "./shapes.contract"
-use h1, h2, h3, b1, b2, c1, c2, radiusCard, button from "../../../theme/tokens.contract"
+use h1, h2, h3, b1, b2, c1, c2, headerEdge, radiusCard, button from "../../../theme/tokens.contract"
 use Toast from "../../../shared/components/toast.contract"
 use Chevron from "../../../shared/components/chevron.contract"
 
@@ -12,7 +12,7 @@ component MyPage
     column flex=1 min-height=0 display="flex" flex-direction="column" background-color="push.bg" color="push.t1" accent-color="push.ac"
       if toast != ""
         Toast(message=toast, dismiss=dismiss, seq=0)
-      scroll flex=1 min-height=0
+      scroll flex=1 min-height=0 class=headerEdge
         column padding="0 0 24px 0" display="flex" flex-direction="column"
           children
 
