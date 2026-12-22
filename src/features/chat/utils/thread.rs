@@ -37,6 +37,7 @@ pub fn awaiting_text(language: &str, awaiting: Awaiting) -> String {
 fn error_text_of(language: &str, code: &str) -> Option<String> {
     Some(match code {
         "FEATURE_DISABLED" | "INSUFFICIENT_CREDITS" => catalog_text(language, "chat.error.usageBody", &[]),
+        "NO_ANSWER" => catalog_text(language, "chat.error.noAnswer", &[]),
         "PLAN_REQUIRED" => catalog_text(language, "chat.error.planRequired", &[]),
         QUEUE_BUSY => catalog_text(language, "chat.error.queueBusy", &[]),
         "APPROVAL_ALREADY_RESOLVED" => catalog_text(language, "chat.error.approvalResolved", &[]),
@@ -54,6 +55,7 @@ fn error_text_of(language: &str, code: &str) -> Option<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowKind {
     User,
+    Sending,
     Failed,
     Bot,
     Notice,
@@ -236,6 +238,8 @@ pub struct ChatRow {
     pub text: String,
     pub error_code: String,
     pub retryable: bool,
+    pub retry: bool,
+    pub retry_turn: String,
     pub blocks: Arc<Vec<Block>>,
     pub paragraphs: Arc<Vec<Vec<Block>>>,
     pub sources: Vec<SourceLink>,
@@ -265,6 +269,8 @@ impl ChatRow {
             text: String::new(),
             error_code: String::new(),
             retryable: true,
+            retry: false,
+            retry_turn: String::new(),
             blocks: Arc::new(vec![]),
             paragraphs: Arc::new(vec![]),
             sources: vec![],
@@ -618,11 +624,22 @@ fn row_of(language: &str, item: &ChatItem, ctx: &CardContext) -> Option<ChatRow>
             }
         }
         ChatItem::Error { error, .. } if USAGE_EXHAUSTED.contains(&error.code.as_str()) => return None,
-        ChatItem::Error { id, error } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, &catalog_text(language, "chat.error.readOff", &[])),
-        ChatItem::Error { id, error } => ChatRow {
-            error_code: if error.code == NEEDS_PERSON { error.code.clone() } else { String::new() },
-            ..text_row(id, RowKind::Notice, &error_row_text(language, error))
-        },
+        ChatItem::Error { id, error, .. } if error.code == READ_OFF_CODE => text_row(id, RowKind::ReadOff, &catalog_text(language, "chat.error.readOff", &[])),
+        ChatItem::Error { id, error, retry, retry_turn } => {
+            let text = if *retry && !error.user_message.is_empty() {
+                error.user_message.clone()
+            } else if *retry && !error.message.is_empty() {
+                error.message.clone()
+            } else {
+                error_row_text(language, error)
+            };
+            ChatRow {
+                error_code: if error.code == NEEDS_PERSON { error.code.clone() } else { String::new() },
+                retry: *retry,
+                retry_turn: retry_turn.clone().unwrap_or_default(),
+                ..text_row(id, RowKind::Notice, &text)
+            }
+        }
         ChatItem::ToolAction { card, answer } => ChatRow {
             tool_action: Some(tool_action_view(card, *answer, ctx.answerable == card.id)),
             ..ChatRow::new(&card.id, RowKind::ToolAction)
@@ -694,6 +711,7 @@ fn status_of(language: &str, s: &ChatState) -> (String, Mascot) {
         Run::Awaiting { awaiting: Some(awaiting), .. } => (awaiting_text(language, *awaiting), Mascot::Help),
         Run::Running { status, waiting_on, .. } => match status {
             _ if waiting_on.is_some() => (status.as_ref().map(|s| s.text.clone()).unwrap_or_default(), Mascot::Help),
+            _ if s.liveness.slow && status.as_ref().is_none_or(|st| st.ahead.is_none()) => (catalog_text(language, "chat.status.slow", &[]), Mascot::Work),
             None => (catalog_text(language, "chat.status.thinking", &[]), Mascot::Think),
             Some(st) if STORED_THINKING.contains(&st.text.as_str()) => (catalog_text(language, "chat.status.thinking", &[]), Mascot::Think),
             Some(st) => match st.ahead {

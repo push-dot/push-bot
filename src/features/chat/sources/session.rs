@@ -3,10 +3,10 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use serde_json::{json, Value as Json};
 
 use super::view::{chat_view, Extra};
-use crate::features::chat::constants::{CONSENT_REQUIRED, MATERIAL_KINDS};
+use crate::features::chat::constants::{ANSWER_LOST_MS, CONSENT_REQUIRED, MATERIAL_KINDS, NO_ANSWER, SEND_ACCEPT_MS};
 use crate::features::chat::{
-    empty_chat, fail, message_ids_of, reduce, restore_turns, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow, ChatState, CloseReason,
-    Edits, Frame, HandoverStatus, RowKind, Run, ServerError, StreamEvent, ThreadView,
+    empty_chat, fail, message_ids_of, reduce, restore_turns, restore_turns_with, rows_of, text_row, thread_of, CardContext, ChatAction, ChatItem, ChatRow,
+    ChatState, CloseReason, Edits, Frame, HandoverStatus, Link, RowKind, Run, ServerError, StreamEvent, ThreadView, IDLE,
 };
 use crate::features::files::Picked;
 use crate::features::materials::Staged;
@@ -15,13 +15,15 @@ use crate::shared::api::contract::Turn;
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::catalog::catalog_text;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Outgoing {
     pub text: String,
     pub attachments: Vec<(String, String)>,
     pub intent: Option<String>,
     pub file: Option<Picked>,
     pub chips: Option<Vec<String>>,
+    pub key: String,
+    pub tapped_at: f64,
 }
 
 impl Outgoing {
@@ -50,6 +52,16 @@ pub struct FailedSend {
     pub body: Outgoing,
     pub key: String,
     pub retryable: bool,
+    pub needs_consent: bool,
+    pub fresh_key: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SendDiag {
+    pub started: bool,
+    pub status: Option<u16>,
+    pub error: Option<String>,
+    pub ms: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -72,8 +84,21 @@ pub struct Session {
     pub inflight_key: String,
     pub inflight_local: String,
     pub retry_key: Option<String>,
-    pub failed_send: Option<FailedSend>,
+    pub failed_sends: Vec<FailedSend>,
+    pub sending: Option<Outgoing>,
+    pub sending_id: String,
+    pub sending_key: String,
+    pub sending_started: bool,
+    pub sending_retry: bool,
+    pub sending_accept_at: f64,
+    pub sending_tap_at: f64,
+    pub accepted: HashSet<String>,
+    pub send_diag: Option<SendDiag>,
+    pub completed_diags: Vec<SendDiag>,
+    pub retrying: bool,
     pub consent: Option<Outgoing>,
+    pub consent_id: String,
+    pub send_interrupted: bool,
     pub known: HashSet<String>,
     pub answer: Option<Pick>,
     pub seen: f64,
@@ -101,8 +126,21 @@ impl Session {
             inflight_key: String::new(),
             inflight_local: String::new(),
             retry_key: None,
-            failed_send: None,
+            failed_sends: vec![],
+            sending: None,
+            sending_id: String::new(),
+            sending_key: String::new(),
+            sending_started: false,
+            sending_retry: false,
+            sending_accept_at: 0.0,
+            sending_tap_at: 0.0,
+            accepted: HashSet::new(),
+            send_diag: None,
+            completed_diags: vec![],
+            retrying: false,
             consent: None,
+            consent_id: String::new(),
+            send_interrupted: false,
             known: HashSet::new(),
             answer: None,
             seen: 0.0,
@@ -148,17 +186,25 @@ impl Session {
     pub fn view(&self, language: &str, now: f64, stop_error: &str) -> shapes::ChatView {
         let mut thread = self.thread(language, now);
         let mut rows = self.live_rows(std::mem::take(&mut thread.rows));
-        if let Some(failed) = &self.failed_send {
-            for row in &mut rows {
-                if row.id == failed.id && row.kind == RowKind::User {
+        for row in &mut rows {
+            if let Some(failed) = self.failed_sends.iter().find(|failed| failed.id == row.id) {
+                if row.kind == RowKind::User {
                     row.kind = RowKind::Failed;
                     row.retryable = failed.retryable;
                 }
+            } else if self.sending.is_some() && row.id == self.sending_id && row.kind == RowKind::User {
+                row.kind = RowKind::Sending;
             }
         }
         rows.extend(self.queued_rows());
         let interrupted = matches!(self.state.run, Run::Idle { interrupted: true });
-        chat_view(
+        let unaccepted = self.sending.is_some();
+        let accept_in_ms = if unaccepted && self.consent.is_none() && self.sending_accept_at > 0.0 {
+            (self.sending_accept_at - now).max(0.0)
+        } else {
+            -1.0
+        };
+        let mut view = chat_view(
             &thread,
             Extra {
                 rows,
@@ -167,12 +213,21 @@ impl Session {
                 flushable: !self.held.is_empty() && self.pending.is_none() && self.consent.is_none() && self.idle() && !interrupted,
                 stop_error: stop_error.into(),
                 consent: self.consent.is_some(),
+                unaccepted,
+                accept_in_ms,
+                retrying: self.retrying,
+                reread_ms: self.state.liveness.reread_ms,
+                reread_key: self.state.liveness.reread_key,
             },
-        )
+        );
+        view.last_event_at = self.state.liveness.last_event_at;
+        view.last_byte_at = self.state.liveness.last_byte_at;
+        view.byte_seq = self.state.liveness.bytes as f64;
+        view.event_seq = self.state.liveness.events as f64;
+        view
     }
 
-    fn launch(&mut self, body: Outgoing, now: f64) {
-        self.failed_send = None;
+    fn launch(&mut self, mut body: Outgoing, now: f64) {
         self.retry_key = None;
         if let Run::Awaiting {
             surface_id: Some(surface_id), ..
@@ -187,6 +242,23 @@ impl Session {
         }
         self.sent += 1;
         let local = format!("local-{}", self.sent);
+        if body.tapped_at <= 0.0 {
+            body.tapped_at = now;
+        }
+        self.sending = Some(body.clone());
+        self.sending_id = local.clone();
+        self.sending_key = body.key.clone();
+        self.sending_started = false;
+        self.sending_retry = false;
+        self.sending_tap_at = body.tapped_at;
+        self.sending_accept_at = if body.file.is_some() { 0.0 } else { now + SEND_ACCEPT_MS };
+        self.send_diag = Some(SendDiag {
+            started: false,
+            status: None,
+            error: None,
+            ms: 0.0,
+        });
+        self.send_interrupted = false;
         self.dispatch(&ChatAction::Send {
             id: local.clone(),
             text: body.text.clone(),
@@ -197,7 +269,8 @@ impl Session {
         self.pending = Some(body);
     }
 
-    pub fn send(&mut self, body: Outgoing, now: f64) {
+    pub fn send(&mut self, mut body: Outgoing, now: f64) {
+        body.tapped_at = now;
         if self.pending.is_none() && !matches!(self.state.run, Run::Running { .. }) && self.held.is_empty() && self.consent.is_none() {
             self.launch(body, now);
         } else {
@@ -212,6 +285,161 @@ impl Session {
             if let Some(next) = self.held.pop_front() {
                 self.launch(next, now);
             }
+        }
+    }
+
+    pub fn take_failed(&mut self, id: &str) -> Option<FailedSend> {
+        let at = if id.is_empty() {
+            self.failed_sends.len().checked_sub(1)?
+        } else {
+            self.failed_sends.iter().position(|failed| failed.id == id)?
+        };
+        Some(self.failed_sends.remove(at))
+    }
+
+    pub fn note_bytes(&mut self, now: f64) {
+        self.state.liveness.last_byte_at = now;
+        self.state.liveness.bytes = self.state.liveness.bytes.wrapping_add(1);
+    }
+
+    fn finish_diag(&mut self, now: f64, started: bool, status: Option<u16>, error: Option<String>) {
+        let Some(mut diag) = self.send_diag.take() else {
+            return;
+        };
+        diag.started = started;
+        diag.status = status;
+        diag.error = error;
+        diag.ms = (now - self.sending_tap_at).max(0.0).round();
+        self.completed_diags.push(diag);
+    }
+
+    pub fn take_send_diags(&mut self) -> Vec<SendDiag> {
+        std::mem::take(&mut self.completed_diags)
+    }
+
+    pub fn accept_sending(&mut self, local: &str, now: f64, status: Option<u16>) {
+        self.accepted.insert(local.into());
+        self.failed_sends.retain(|failed| failed.id != local);
+        if self.sending_id == local {
+            self.sending = None;
+            self.sending_accept_at = 0.0;
+            self.sending_retry = false;
+            self.send_interrupted = false;
+            self.finish_diag(now, self.sending_started, status, None);
+            if let Link::Open { turn, seq, retries, .. } = &self.state.link {
+                self.state.link = Link::Open {
+                    turn: turn.clone(),
+                    seq: *seq,
+                    retries: *retries,
+                    resend: false,
+                };
+            }
+        }
+        self.inflight = None;
+    }
+
+    pub fn fail_sending(&mut self, now: f64, status: Option<u16>, error: Option<String>, needs_consent: bool) {
+        let Some(body) = self.sending.take() else {
+            return;
+        };
+        let id = self.sending_id.clone();
+        if !self.failed_sends.iter().any(|failed| failed.id == id) {
+            self.failed_sends.push(FailedSend {
+                id,
+                body,
+                key: self.sending_key.clone(),
+                retryable: true,
+                needs_consent,
+                fresh_key: false,
+            });
+        }
+        self.sending_accept_at = 0.0;
+        self.sending_retry = false;
+        self.inflight = None;
+        self.pending = None;
+        self.send_interrupted = false;
+        self.state.run = IDLE;
+        self.state.link = Link::Closed;
+        self.state.liveness.reread_ms = 0.0;
+        self.state.liveness.slow = false;
+        self.finish_diag(now, self.sending_started, status, error);
+        self.version += 1.0;
+    }
+
+    pub fn fail_body(&mut self, id: String, body: Outgoing, now: f64, status: Option<u16>, error: Option<String>, needs_consent: bool) {
+        if !self.failed_sends.iter().any(|failed| failed.id == id) {
+            self.failed_sends.push(FailedSend {
+                id: id.clone(),
+                body: body.clone(),
+                key: body.key.clone(),
+                retryable: true,
+                needs_consent,
+                fresh_key: false,
+            });
+        }
+        if !self.state.items.iter().any(|item| item.id() == id) {
+            self.state.items.push(local_item(&id, &body));
+        }
+        let ms = (now - body.tapped_at.max(0.0)).max(0.0).round();
+        self.completed_diags.push(SendDiag {
+            started: false,
+            status,
+            error,
+            ms,
+        });
+    }
+
+    pub fn fail_unaccepted(&mut self, id: String, body: Outgoing, key: String, now: f64, status: Option<u16>, error: Option<String>, fresh_key: bool) {
+        if self.sending_id == id && self.sending.is_some() {
+            self.fail_sending(now, status, error, false);
+            if let Some(failed) = self.failed_sends.iter_mut().find(|failed| failed.id == id) {
+                failed.fresh_key = fresh_key;
+            }
+            return;
+        }
+        if self.accepted.contains(&id) || self.failed_sends.iter().any(|failed| failed.id == id) {
+            return;
+        }
+        if !self.state.items.iter().any(|item| item.id() == id) {
+            self.state.items.push(local_item(&id, &body));
+        }
+        let ms = (now - body.tapped_at.max(0.0)).max(0.0).round();
+        self.completed_diags.push(SendDiag {
+            started: true,
+            status,
+            error,
+            ms,
+        });
+        self.failed_sends.push(FailedSend {
+            id,
+            body,
+            key,
+            retryable: true,
+            needs_consent: false,
+            fresh_key,
+        });
+        self.version += 1.0;
+    }
+
+    pub fn tick_at(&mut self, now: f64, relative: f64) {
+        const FAR_MS: f64 = 10.0 * 365.0 * 24.0 * 60.0 * 60.0 * 1000.0;
+        let zero_clock = self.state.liveness.last_event_at == 0.0 && self.state.liveness.last_byte_at == 0.0;
+        let relative_clock = (zero_clock && now > FAR_MS)
+            || (self.state.liveness.last_event_at > 0.0 && now - self.state.liveness.last_event_at > FAR_MS)
+            || (self.state.liveness.last_byte_at > 0.0 && now - self.state.liveness.last_byte_at > FAR_MS)
+            || (self.sending_accept_at > 0.0 && now - self.sending_accept_at > FAR_MS);
+        self.tick(if relative_clock { relative } else { now });
+    }
+
+    pub fn tick(&mut self, now: f64) {
+        let before = self.state.clone();
+        self.state = reduce(&self.state, &ChatAction::Tick { at: now });
+        if self.state != before {
+            self.version += 1.0;
+        }
+        if self.sending.is_some() && self.consent.is_none() && self.sending_accept_at > 0.0 && now >= self.sending_accept_at {
+            let started = self.sending_started;
+            self.fail_sending(now, None, Some(if started { "timeout".into() } else { "not_started".into() }), false);
         }
     }
 
@@ -266,15 +494,69 @@ impl Session {
         self.version += 1.0;
     }
 
-    pub fn opened(&mut self, turns: Vec<Turn>, next_cursor: Option<String>, live: Option<&crate::shared::api::contract::Live>) {
+    pub fn opened(&mut self, turns: Vec<Turn>, next_cursor: Option<String>, live: Option<&crate::shared::api::contract::Live>, now: f64) {
         self.seen = live.map_or(self.seen, |l| l.last_seq);
-        self.state = restore_turns(&turns, live);
+        let previous = self.state.liveness.clone();
+        let previous_reread = self.state.liveness.reread_ms;
+        let old_items = std::mem::take(&mut self.state.items);
+        let in_transcript = |body: &Outgoing| turns.iter().any(|turn| turn_has_message(turn, body));
+        if let Some(body) = self.sending.clone() {
+            if in_transcript(&body) {
+                let local = self.sending_id.clone();
+                self.accept_sending(&local, now, Some(200));
+            }
+        }
+        self.failed_sends.retain(|failed| !in_transcript(&failed.body));
+        let mut local_items: Vec<ChatItem> = old_items
+            .into_iter()
+            .filter(|item| matches!(item, ChatItem::User { id, .. } if id.starts_with("local-") && !self.accepted.contains(id)))
+            .collect();
+        for failed in &self.failed_sends {
+            if !local_items.iter().any(|item| item.id() == failed.id) {
+                local_items.push(local_item(&failed.id, &failed.body));
+            }
+        }
+        if let Some(body) = &self.sending {
+            if !local_items.iter().any(|item| item.id() == self.sending_id) {
+                local_items.push(local_item(&self.sending_id, body));
+            }
+        }
+        local_items.sort_by_key(|item| local_order(item.id()));
+        let has_local = !self.failed_sends.is_empty() || self.sending.is_some();
+        let mut restored = restore_turns_with(&turns, live, previous_reread, previous.clone());
+        if has_local {
+            restored
+                .items
+                .retain(|item| !matches!(item, ChatItem::Error { error, .. } if error.code == NO_ANSWER));
+        }
+        for item in local_items {
+            if !restored.items.iter().any(|existing| existing.id() == item.id()) {
+                restored.items.push(item);
+            }
+        }
+        if self.sending.is_some() {
+            if !matches!(restored.run, Run::Running { .. }) {
+                restored.run = Run::Running {
+                    started_at: now,
+                    status: None,
+                    waiting_on: None,
+                    after: Some(self.sending_id.clone()),
+                };
+            }
+            restored.liveness.reread_ms = 0.0;
+        } else if previous.slow && matches!(restored.run, Run::Running { .. }) {
+            restored.liveness.slow = true;
+            restored.liveness.last_event_at = previous.last_event_at;
+            restored.liveness.last_lost_read_at = previous.last_lost_read_at;
+            restored.liveness.reread_ms = ANSWER_LOST_MS;
+            restored.liveness.reread_key = previous.reread_key + 1.0;
+        }
+        self.state = restored;
         self.newest = turns;
         self.older = vec![];
         self.older_pages = 0;
         self.cursor = next_cursor;
         self.known = rows_of("ko", &self.state.items, &CardContext::default()).into_iter().map(|r| r.id).collect();
-        self.failed_send = None;
         self.loaded = true;
         self.version += 1.0;
     }
@@ -322,40 +604,72 @@ impl Session {
         }
     }
 
-    pub fn on_action(&mut self, action: ChatAction) {
+    pub fn on_action(&mut self, action: ChatAction, now: f64) {
+        let refusal = matches!(&action, ChatAction::Closed(CloseReason::Rejected(e)) if e.code == CONSENT_REQUIRED);
+        if refusal && self.inflight.is_some() {
+            self.consent = self.inflight.take();
+            self.consent_id = self.sending_id.clone();
+            self.sending_accept_at = 0.0;
+            self.state.liveness.reread_ms = 0.0;
+            self.dispatch(&ChatAction::Paused);
+            self.state.run = Run::Running {
+                started_at: now,
+                status: None,
+                waiting_on: None,
+                after: Some(self.sending_id.clone()),
+            };
+            return;
+        }
         if let ChatAction::Frame(event) = &action {
             if let Some(seq) = event.seq {
                 self.seen = self.seen.max(seq);
             }
-        }
-        let refusal = matches!(&action, ChatAction::Closed(CloseReason::Rejected(e)) if e.code == CONSENT_REQUIRED);
-        if self.inflight.is_some() && refusal {
-            self.consent = self.inflight.take();
-            self.dispatch(&ChatAction::Paused);
-        } else {
+            let keepalive = matches!(&event.frame, Frame::Notice { text } if text.is_empty());
             self.dispatch(&action);
+            self.state.liveness.last_byte_at = now;
+            if !keepalive {
+                self.state.liveness.last_event_at = now;
+                self.state.liveness.events = self.state.liveness.events.wrapping_add(1);
+                self.state.liveness.slow = false;
+                self.state.liveness.last_lost_read_at = 0.0;
+                if let Some(turn) = &event.turn {
+                    self.state.liveness.turn = Some(turn.clone());
+                }
+            }
+            return;
         }
+        self.dispatch(&action);
     }
 
-    pub fn on_stream_action(&mut self, action: ChatAction, local: Option<&str>) {
-        if let (
-            Some(local),
+    pub fn on_stream_action(&mut self, action: ChatAction, local: Option<&str>, now: f64) {
+        let user_message = match &action {
             ChatAction::Frame(StreamEvent {
                 frame: Frame::UserMessage { id, text, masked },
                 ..
-            }),
-        ) = (local, &action)
-        {
+            }) => Some((id.clone(), text.clone(), *masked)),
+            _ => None,
+        };
+        if let (Some(local), Some((id, text, masked))) = (local, user_message) {
+            let mine = self.sending_id == local && self.sending.is_some();
+            if !mine {
+                self.on_action(action, now);
+                return;
+            }
             self.dispatch(&ChatAction::UserMessage {
                 local: local.into(),
-                id: id.clone(),
-                text: text.clone(),
-                masked: *masked,
+                id,
+                text,
+                masked,
             });
-            self.inflight = None;
+            self.accept_sending(local, now, Some(200));
+            self.state.liveness.last_byte_at = now;
+            self.state.liveness.last_event_at = now;
+            self.state.liveness.events = self.state.liveness.events.wrapping_add(1);
+            self.state.liveness.slow = false;
+            self.state.liveness.last_lost_read_at = 0.0;
             return;
         }
-        self.on_action(action);
+        self.on_action(action, now);
     }
 
     pub fn turns_shown(&self) -> Vec<Turn> {
@@ -426,6 +740,32 @@ impl Sessions {
         self.by_bot.insert(bot.into(), s);
         self.of(bot)
     }
+}
+
+fn local_order(id: &str) -> u64 {
+    id.strip_prefix("local-").and_then(|n| n.parse().ok()).unwrap_or(u64::MAX)
+}
+
+fn local_item(id: &str, body: &Outgoing) -> ChatItem {
+    ChatItem::User {
+        id: id.into(),
+        text: body.text.clone(),
+        chips: body.chips.clone().filter(|chips| !chips.is_empty()),
+    }
+}
+
+pub(crate) fn turn_has_message(turn: &Turn, body: &Outgoing) -> bool {
+    let Some(user) = turn.user.as_ref() else {
+        return false;
+    };
+    if user.text != body.text {
+        return false;
+    }
+    if body.attachments.is_empty() {
+        return true;
+    }
+    let actual: Vec<(String, String)> = user.attachments.iter().map(|a| (a.kind.clone(), a.id.clone())).collect();
+    actual == body.attachments
 }
 
 pub fn error_of(f: &ApiFailure) -> ServerError {

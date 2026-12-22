@@ -131,7 +131,10 @@ pub fn send(w: &mut World, bot: &str, text: &str) -> shapes::ChatView {
 }
 
 pub fn texts(v: &shapes::ChatView) -> Vec<String> {
-    v.rows.iter().map(|r| format!("{}:{}", r.kind, r.text)).collect()
+    v.rows
+        .iter()
+        .map(|r| format!("{}:{}", if r.kind == "sending" { "user" } else { r.kind.as_str() }, r.text))
+        .collect()
 }
 
 pub fn streams(w: &World) -> Vec<&Call> {
@@ -221,9 +224,39 @@ fn an_upload_that_fails_ends_the_run_with_its_words_and_sends_nothing() {
         let id = thread(&mut w, "b1", 1.0);
         let v = answered(&w, id);
         assert!(streams(&w).is_empty());
-        assert_eq!(texts(&v), ["user:봐 줘".to_string(), format!("notice:{text}")]);
+        assert_eq!(texts(&v), ["failed:봐 줘".to_string(), format!("notice:{text}")]);
         assert!(!v.running);
     }
+}
+
+#[test]
+fn an_upload_that_takes_a_minute_does_not_fail_the_send_before_it_starts() {
+    let session = json!({ "accessToken": "old", "refreshToken": "r1", "accessExpiresAt": NOW + 600_000.0 }).to_string();
+    let uploaded = Rc::new(RefCell::new(false));
+    let done = uploaded.clone();
+    let mut w = World::new(&[("session", session)], move |r| {
+        if r.url.contains("/sources") {
+            if *done.borrow() {
+                Some(reply(201, json!({ "data": { "id": "s9" } })))
+            } else {
+                None
+            }
+        } else {
+            Some(empty())
+        }
+    });
+    thread(&mut w, "b1", 0.0);
+    stage_file(&mut w, "b1");
+    send(&mut w, "b1", "봐 줘");
+    let _id = thread(&mut w, "b1", 1.0);
+    w.now += 60_000.0;
+    let v: shapes::ChatView = ask(&mut w, "chatReconnectTick", &[s("b1")]);
+    assert!(v.rows.iter().any(|r| r.kind == "sending" && r.text == "봐 줘"));
+    assert!(v.running);
+    *uploaded.borrow_mut() = true;
+    w.settle();
+    assert_eq!(streams(&w).len(), 1);
+    assert_eq!(streams(&w)[0].body, json!({ "text": "봐 줘", "attachments": [{ "kind": "file", "id": "s9" }] }));
 }
 
 #[test]
@@ -247,7 +280,7 @@ fn a_storage_quota_upload_says_the_used_and_limit_sizes() {
     assert_eq!(
         texts(&v),
         [
-            "user:봐 줘".to_string(),
+            "failed:봐 줘".to_string(),
             "notice:저장 공간이 가득 찼어요. 1.0GB 중 1.0GB를 쓰고 있어요. 파일을 지우고 다시 올려 주세요.".to_string()
         ]
     );
@@ -379,7 +412,7 @@ fn a_quick_start_with_a_full_stage_still_sends_its_document_within_push_bes_10_a
         .collect();
     assert_eq!(ids, ["p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "d1"]);
     let label = (4..=12).map(|n| format!("공고 {n}")).collect::<Vec<_>>().join(", ");
-    assert_eq!(sent.rows.iter().find(|r| r.kind == "user").unwrap().label, label);
+    assert_eq!(sent.rows.iter().find(|r| r.kind == "sending").unwrap().label, label);
 }
 
 #[test]
@@ -493,7 +526,7 @@ fn a_401_renews_the_session_before_reattaching_and_a_204_rereads_the_transcript(
     assert_eq!(header(streams(&w)[1], "Authorization").as_deref(), Some("Bearer new"));
     assert_eq!(push(&mut w, second, status(204)).link, "reload");
     let reread = thread(&mut w, "b1", 3.0);
-    assert_eq!(texts(&answered(&w, reread)), ["user:안녕", "bot:끝났어요"]);
+    assert_eq!(texts(&answered(&w, reread)), ["user:안녕", "bot:끝났어요", "user:계속"]);
 }
 
 pub fn gated(open: Rc<RefCell<bool>>, fail: Rc<RefCell<bool>>, rest: impl Fn(&Request) -> Outcome + 'static) -> World {
@@ -603,13 +636,13 @@ fn a_sign_out_while_the_token_renews_for_a_resend_posts_nothing() {
 }
 
 #[test]
-fn a_401_after_a_frame_without_a_seq_is_not_a_refused_send_and_ends_without_posting_again() {
+fn a_status_frame_does_not_accept_the_send_and_a_401_marks_it_failed() {
     let mut w = world(|_| empty());
     thread(&mut w, "b1", 0.0);
     send(&mut w, "b1", "해 줘");
     let id = thread(&mut w, "b1", 1.0);
     let status_frame = json!({ "type": "status", "text": "읽는 중", "phase": "working", "at": AT, "turn": "job-1" });
-    push(
+    let mid = push(
         &mut w,
         id,
         Outcome::Message(Message {
@@ -618,8 +651,10 @@ fn a_401_after_a_frame_without_a_seq_is_not_a_refused_send_and_ends_without_post
             ..Message::default()
         }),
     );
+    assert!(mid.rows.iter().any(|r| r.kind == "sending" && r.text == "해 줘"));
     let ended = push(&mut w, id, status(401));
     assert_eq!((ended.link.as_str(), ended.running), ("closed", false));
+    assert!(ended.rows.iter().any(|r| r.kind == "failed" && r.text == "해 줘"));
     thread(&mut w, "b1", 2.0);
     assert_eq!(streams(&w).len(), 1);
 }
@@ -937,7 +972,7 @@ fn a_send_with_a_material_held_behind_a_run_keeps_its_chip_queued_plain_then_nam
     let last = next.rows.last().unwrap();
     assert_eq!(
         (last.kind.as_str(), last.text.as_str(), last.label.as_str()),
-        ("user", "이것도 봐 줘", "이력서")
+        ("sending", "이것도 봐 줘", "이력서")
     );
     thread(&mut w, "b1", 2.0);
     assert_eq!(
@@ -959,7 +994,7 @@ fn a_send_with_a_material_refused_for_the_consent_keeps_its_chip_and_posts_again
             .iter()
             .map(|r| (r.kind.as_str(), r.text.as_str(), r.label.as_str()))
             .collect::<Vec<_>>(),
-        [("user", "서류 봐 줘", "이력서")]
+        [("sending", "서류 봐 줘", "이력서")]
     );
     assert!(ask::<shapes::DoneShapes>(&mut w, "chatGrant", &[s("b1")]).ok);
     let second = thread(&mut w, "b1", 2.0);
@@ -977,7 +1012,7 @@ fn a_send_refused_for_the_consent_is_held_and_posts_again_once_the_person_agrees
     send(&mut w, "b1", "서류 봐 줘");
     let first = thread(&mut w, "b1", 1.0);
     let held = push(&mut w, first, refusal("CONSENT_REQUIRED", json!({}), 403));
-    assert_eq!((held.consent, held.running, held.link.as_str(), held.flushable), (true, false, "closed", false));
+    assert_eq!((held.consent, held.running, held.link.as_str(), held.flushable), (true, true, "closed", false));
     assert_eq!(texts(&held), ["user:서류 봐 줘"]);
     assert!(ask::<shapes::DoneShapes>(&mut w, "chatGrant", &[s("b1")]).ok);
     let tail: Vec<(String, String, Json)> = w
@@ -1061,7 +1096,7 @@ fn a_consent_that_cannot_be_saved_keeps_the_message_held_for_another_try() {
     push(&mut w, first, refusal("CONSENT_REQUIRED", json!({}), 403));
     assert!(!ask::<shapes::DoneShapes>(&mut w, "chatGrant", &[s("b1")]).ok);
     let v: shapes::ChatView = ask(&mut w, "chatFlush", &[s("b1")]);
-    assert_eq!((v.consent, v.running), (true, false));
+    assert_eq!((v.consent, v.running), (true, true));
 }
 
 #[test]

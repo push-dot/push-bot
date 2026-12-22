@@ -29,7 +29,7 @@ use crate::shared::infra::language::{app_language, app_text};
 use crate::shared::utils::links::posting_links;
 use crate::shared::utils::names::display_name;
 
-pub const SOURCES: [&str; 53] = [
+pub const SOURCES: [&str; 56] = [
     "chatVaultRequest",
     "chatVaultFetchRequest",
     "chatVaultSubmit",
@@ -43,7 +43,10 @@ pub const SOURCES: [&str; 53] = [
     "chatThread",
     "chatSend",
     "chatResend",
+    "chatConsentDeclined",
+    "chatRetryAnswer",
     "chatReconnectTick",
+    "chatWriteDiagnostics",
     "chatAnswer",
     "chatHandover",
     "chatEvidenceAnswer",
@@ -100,7 +103,7 @@ fn now_value(value: impl ContractValue) -> Started {
 }
 
 fn flow(f: impl ChatFlow + 'static) -> Started {
-    owned(f)
+    super::owned::owned(f)
 }
 
 fn needs_of(key: &str) -> &'static [&'static str] {

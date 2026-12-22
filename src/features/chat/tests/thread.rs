@@ -4,15 +4,17 @@ use serde_json::{json, Value as Json};
 
 use crate::features::a2ui::{surface_view, CardInput, EditKind, ModelEdit, PressKind, ViewInput};
 use crate::features::chat::{
-    code_session_status_label, elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, run_outcome, thread_of, tool_status_label,
-    turn_failed, ChatAction, ChatItem, ChatState, Edits, EvidenceAnswer, EvidenceDraftCard, Mascot, RowKind, RunOutcome, ServerError, SourceLink,
-    ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, VaultCard,
+    code_session_status_label, elapsed_text, empty_chat, error_text, event_of, header_of, reduce, restore_turns, restore_turns_with, run_outcome, thread_of,
+    tool_status_label, turn_failed, ChatAction, ChatItem, ChatState, Edits, EvidenceAnswer, EvidenceDraftCard, Mascot, RowKind, Run, RunOutcome, ServerError,
+    SourceLink, ToolActionArgs, ToolActionCard, ToolActionOption, ToolActionRow, ToolAnswer, ToolItem, ToolState, VaultCard,
 };
 use crate::features::files::{upload_failure_of, UploadPurpose};
 use crate::shared::api::contract::{Attachment, Turn, TurnAssistant, TurnUser};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
 use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::keep_hangul_words;
+
+use super::reducer::run;
 
 const AT: &str = "2026-11-25T21:00:00Z";
 
@@ -584,6 +586,8 @@ fn a_turn_failure_counts_only_after_the_last_message() {
             user_message: String::new(),
             details: None,
         },
+        retry: false,
+        retry_turn: None,
     };
     let user = |text: &str| ChatItem::User {
         id: "u".into(),
@@ -941,4 +945,215 @@ fn english_header_copy_comes_from_the_catalog() {
     assert_eq!(header.profile_label, "View 모아페이 Bot profile");
     assert_eq!(header.placeholder, "Ask 모아페이 Bot");
     assert_eq!(header.clear_title, "Delete your conversation with 모아페이 Bot?");
+}
+
+fn turn_with(id: &str, status: &str, user: &str, answer: Option<&str>, events: Vec<Json>) -> Turn {
+    Turn {
+        id: id.into(),
+        status: status.into(),
+        created_at: AT.into(),
+        user: Some(TurnUser {
+            message_id: format!("m-{id}"),
+            text: user.into(),
+            attachments: vec![],
+        }),
+        answer: None,
+        events,
+        assistant: answer.map(|text| TurnAssistant {
+            message_id: format!("a-{id}"),
+            text: text.into(),
+            sources: vec![],
+        }),
+    }
+}
+
+fn no_answer(items: &[ChatItem]) -> Vec<&ChatItem> {
+    items
+        .iter()
+        .filter(|item| matches!(item, ChatItem::Error { error, .. } if error.code == "NO_ANSWER"))
+        .collect()
+}
+
+#[test]
+fn a_done_with_tools_only_gets_one_no_answer_row_with_a_retry_button() {
+    let s = run(
+        &[
+            send("u1", "해 줘", 0.0),
+            frame(json!({ "type": "tool", "name": "read", "state": "ok", "summary": "읽음" }), 1.0, "t1"),
+            frame(json!({ "type": "done", "operation": null }), 2.0, "t1"),
+        ],
+        empty_chat(),
+    );
+    let errors = no_answer(&s.items);
+    assert_eq!(errors.len(), 1);
+    assert!(matches!(errors[0], ChatItem::Error { retry: true, retry_turn: Some(turn), .. } if turn == "t1"));
+    assert!(matches!(s.run, Run::Idle { .. }));
+}
+
+#[test]
+fn a_live_failed_turn_keeps_the_server_error_text_and_gets_one_retry_row() {
+    let s = run(
+        &[
+            send("u1", "해 줘", 0.0),
+            frame(
+                json!({ "type": "error", "error": { "code": "TURN_FAILED", "message": "서버 오류", "userMessage": "서버 오류" } }),
+                1.0,
+                "t1",
+            ),
+            frame(json!({ "type": "done", "operation": null }), 2.0, "t1"),
+        ],
+        empty_chat(),
+    );
+    let errors: Vec<_> = s.items.iter().filter(|item| matches!(item, ChatItem::Error { .. })).collect();
+    assert_eq!(errors.len(), 1);
+    assert!(matches!(errors[0], ChatItem::Error { retry: true, retry_turn: Some(turn), .. } if turn == "t1"));
+    let v = view(&s);
+    let row = v.rows.iter().find(|r| r.retry).expect("the retry row");
+    assert_eq!(row.text, "서버 오류");
+}
+
+#[test]
+fn a_live_error_with_its_own_action_keeps_it_and_gets_no_retry_row() {
+    let s = run(
+        &[
+            send("u1", "해 줘", 0.0),
+            frame(
+                json!({ "type": "error", "error": { "code": "NEEDS_PERSON", "message": "사람이 필요해요", "userMessage": "사람이 필요해요" } }),
+                1.0,
+                "t1",
+            ),
+        ],
+        empty_chat(),
+    );
+    let errors: Vec<_> = s.items.iter().filter(|item| matches!(item, ChatItem::Error { .. })).collect();
+    assert_eq!(errors.len(), 1);
+    assert!(matches!(errors[0], ChatItem::Error { retry: false, .. }));
+}
+
+#[test]
+fn a_done_without_any_user_message_adds_no_no_answer_row() {
+    let s = run(&[frame(json!({ "type": "done", "operation": null }), 1.0, "t1")], empty_chat());
+    assert!(no_answer(&s.items).is_empty());
+}
+
+#[test]
+fn a_done_with_a_file_or_a_code_session_has_no_no_answer_row() {
+    for frame_body in [
+        json!({ "type": "file", "name": "a.pdf", "mime": "application/pdf", "fileId": "f1", "downloadUrl": "u" }),
+        json!({ "type": "codeSession", "sessionId": "c1", "title": "Code", "status": "ready", "createdAt": AT }),
+    ] {
+        let s = run(
+            &[
+                send("u1", "해 줘", 0.0),
+                frame(frame_body, 1.0, "t1"),
+                frame(json!({ "type": "done", "operation": null }), 2.0, "t1"),
+            ],
+            empty_chat(),
+        );
+        assert!(no_answer(&s.items).is_empty());
+    }
+}
+
+#[test]
+fn a_stopped_turn_keeps_its_notice_and_has_no_no_answer_row() {
+    let s = run(
+        &[send("u1", "해 줘", 0.0), frame(json!({ "type": "cancelled", "resumable": false }), 1.0, "t1")],
+        empty_chat(),
+    );
+    assert!(no_answer(&s.items).is_empty());
+    assert!(s.items.iter().any(|item| matches!(item, ChatItem::Notice { .. })));
+}
+
+#[test]
+fn a_restored_newest_turn_without_an_answer_gets_the_error_and_an_older_one_does_not() {
+    let newest = turn_with("t2", "DONE", "두 번째", None, vec![]);
+    let older = turn_with("t1", "DONE", "첫 번째", None, vec![]);
+    let s = restore_turns(&[newest, older.clone()], None);
+    let errors = no_answer(&s.items);
+    assert_eq!(errors.len(), 1);
+    assert!(matches!(errors[0], ChatItem::Error { retry_turn: Some(turn), .. } if turn == "t2"));
+
+    let answered_newest = turn_with(
+        "t2",
+        "DONE",
+        "두 번째",
+        Some("네"),
+        vec![json!({ "type": "token", "text": "네", "seq": 1, "at": AT })],
+    );
+    let s = restore_turns(&[answered_newest, older], None);
+    assert!(no_answer(&s.items).is_empty());
+}
+
+#[test]
+fn a_failed_turn_with_fixed_text_keeps_one_error_row_and_gets_the_button() {
+    let failed = turn_with(
+        "t1",
+        "FAILED",
+        "해 줘",
+        Some("잠시 뒤에 다시 시도해 주세요."),
+        vec![
+            json!({ "type": "token", "text": "잠시 뒤에 다시 시도해 주세요.", "seq": 1, "at": AT }),
+            json!({ "type": "error", "error": { "code": "TURN_FAILED", "message": "잠시 뒤에 다시 시도해 주세요.", "userMessage": "잠시 뒤에 다시 시도해 주세요." }, "seq": 2, "at": AT }),
+        ],
+    );
+    let s = restore_turns(&[failed], None);
+    let errors: Vec<_> = s.items.iter().filter(|item| matches!(item, ChatItem::Error { .. })).collect();
+    assert_eq!(errors.len(), 1);
+    assert!(matches!(errors[0], ChatItem::Error { retry: true, retry_turn: Some(turn), .. } if turn == "t1"));
+}
+
+#[test]
+fn a_pending_turn_without_live_keeps_the_working_row_and_backs_off_rereads() {
+    let pending = turn_with("t1", "PENDING", "해 줘", None, vec![]);
+    let first = restore_turns(&[pending.clone()], None);
+    assert!(matches!(first.run, Run::Running { .. }));
+    assert_eq!(first.liveness.reread_ms, 2_000.0);
+    assert_eq!(first.liveness.reread_key, 1.0);
+    assert!(no_answer(&first.items).is_empty());
+    let second = restore_turns_with(&[pending.clone()], None, first.liveness.reread_ms, first.liveness.clone());
+    assert_eq!(second.liveness.reread_ms, 4_000.0);
+    let third = restore_turns_with(&[pending.clone()], None, second.liveness.reread_ms, second.liveness.clone());
+    assert_eq!(third.liveness.reread_ms, 8_000.0);
+    let fourth = restore_turns_with(&[pending], None, third.liveness.reread_ms, third.liveness.clone());
+    assert_eq!(fourth.liveness.reread_ms, 15_000.0);
+}
+
+#[test]
+fn a_late_frame_of_the_old_turn_does_not_land_under_the_new_message() {
+    let first = run(
+        &[
+            send("u1", "첫 번째", 0.0),
+            frame(json!({ "type": "token", "text": "옛날 답", "seq": 1 }), 1.0, "t1"),
+            frame(json!({ "type": "done", "operation": null }), 2.0, "t1"),
+        ],
+        empty_chat(),
+    );
+    let second = reduce(
+        &first,
+        &ChatAction::Send {
+            id: "u2".into(),
+            text: "두 번째".into(),
+            at: 3_000.0,
+            chips: None,
+        },
+    );
+    let late = reduce(&second, &frame(json!({ "type": "token", "text": "늦은 답", "seq": 3 }), 3.0, "t1"));
+    assert_eq!(late, second);
+    let fresh = reduce(&late, &frame(json!({ "type": "token", "text": "새 답", "seq": 1 }), 4.0, "t2"));
+    assert!(texts_of(&fresh).contains(&"새 답".to_string()));
+}
+
+fn texts_of(s: &ChatState) -> Vec<String> {
+    s.items
+        .iter()
+        .filter_map(|item| match item {
+            ChatItem::AgentText { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_no_answer_copy_comes_from_the_english_catalog() {
+    assert_eq!(catalog_text("en", "chat.error.noAnswer", &[]), "No answer came back. Please try again.");
 }

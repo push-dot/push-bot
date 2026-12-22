@@ -26,6 +26,8 @@ pub fn fail(s: &ChatState, error: ServerError) -> ChatState {
     items.push(ChatItem::Error {
         id: format!("err-{}", s.items.len()),
         error,
+        retry: false,
+        retry_turn: None,
     });
     ChatState {
         items,
@@ -35,6 +37,7 @@ pub fn fail(s: &ChatState, error: ServerError) -> ChatState {
         reconnect_failures: 0,
         reconnect_started_at: None,
         language: s.language.clone(),
+        liveness: s.liveness.clone(),
     }
 }
 
@@ -64,6 +67,10 @@ pub fn close_link(s: &ChatState, reason: &CloseReason) -> ChatState {
                 reconnecting_banner: false,
                 reconnect_failures: 0,
                 reconnect_started_at: None,
+                liveness: crate::features::chat::types::Liveness {
+                    reread_ms: 0.0,
+                    ..s.liveness.clone()
+                },
                 ..s.clone()
             };
         }

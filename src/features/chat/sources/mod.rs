@@ -1,5 +1,7 @@
 mod card;
 mod core;
+#[cfg(test)]
+mod gap_tests;
 mod owned;
 #[cfg(test)]
 mod parity;
@@ -24,8 +26,7 @@ use std::collections::HashMap;
 use crate::features::chat::ReviewLine;
 use crate::features::chat::{MentionGroup, QsData};
 use crate::features::my::BillingLike;
-use session::Outgoing;
-
+pub use session::{Outgoing, SendDiag};
 pub use sources::{shape, SOURCES};
 
 pub fn start(

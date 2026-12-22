@@ -89,6 +89,8 @@ shape ChatRow
   text: string
   errorCode: string
   retryable: bool
+  retry: bool
+  retryTurn: string
   blocks: Block[]
   paragraphs: Block[][]
   sources: SourceLink[]
@@ -129,6 +131,16 @@ shape ChatView
   awaiting: bool
   creditsOut: bool
   failed: bool
+  unaccepted: bool
+  acceptInMs: number
+  retrying: bool
+  rereadMs: number
+  rereadKey: number
+  diagnosticsPending: bool
+  lastEventAt: number
+  lastByteAt: number
+  byteSeq: number
+  eventSeq: number
 
 shape OlderView
   rows: ChatRow[]

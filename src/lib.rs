@@ -163,7 +163,10 @@ pub const RUST_SOURCES: &[&str] = &[
     "chatThread",
     "chatSend",
     "chatResend",
+    "chatConsentDeclined",
+    "chatRetryAnswer",
     "chatReconnectTick",
+    "chatWriteDiagnostics",
     "chatAnswer",
     "chatHandover",
     "chatEvidenceAnswer",
@@ -375,7 +378,8 @@ impl DataSource for PushBot {
         {
             Some(start) => {
                 let language = crate::shared::infra::language::app_language(&self.0.app).to_string();
-                self.0.start(target, store, source, start?, |source, reply| shape(&language, source, reply))
+                self.0
+                    .start_with_args(target, store, source, args, start?, |source, reply| shape(&language, source, reply))
             }
             None => self.query(source, args).map(Answer::Now),
         }

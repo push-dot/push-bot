@@ -184,6 +184,20 @@ component UserBubble
               image "symbol:document" color=chipInk font-size=16 aria-hidden=true
               text keepWords(row.label) class=c1 font-weight=600 line-height="1.4375rem" color=chipInk flex-shrink=1 min-width=0
 
+component SendingUserBubble
+  props
+    row: ChatRow
+    live: bool
+    xl: bool
+    bubble: string
+    ink: string
+    chipInk: string
+  view
+    column align-items="flex-end"
+      column opacity=0.55
+        UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk)
+      text t("chat.bubble.sending") class=c1 color="push.t3" margin-top=6 testId=`user-sending-${row.id}`
+
 component FailedUserBubble
   props
     row: ChatRow
@@ -199,7 +213,7 @@ component FailedUserBubble
       row align-items="center" gap=8 margin-top=6
         text t("chat.bubble.sendFailed") class=c1 color="push.t2" testId=`user-failed-${row.id}`
         if row.retryable
-          button press=retry min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
+          button press=retry(row.id) min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
             text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
 
 component BotBubble
@@ -237,10 +251,20 @@ component NoticeBubble
     live: bool
     xl: bool
     ink: string
+    retry: action
+    retryBusy: bool
   view
     row justify-content="flex-start" testId=`row-${row.id}`
       column max-width="88%" padding="11px 15px" box-sizing="border-box" class=radiusLg background-color="push.fill" color=ink animation=bubbleMotion(live) transform-origin="right bottom" testId=`notice-${row.id}`
-        if row.errorCode == "NEEDS_PERSON" and row.text == ""
+        if row.retry
+          column testId="answer-error"
+            if row.errorCode == "NEEDS_PERSON" and row.text == ""
+              text t("error.needsPerson") class=b1 color=ink testId=`notice-text-${row.id}`
+            else
+              RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
+          button press=retry(row.retryTurn) disabled=retryBusy min-height=32 padding="0 10px" border-radius=16 background-color="push.bg" margin-top=8 testId="answer-retry"
+            text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
+        else if row.errorCode == "NEEDS_PERSON" and row.text == ""
           text t("error.needsPerson") class=b1 color=ink testId=`notice-text-${row.id}`
         else
           RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)

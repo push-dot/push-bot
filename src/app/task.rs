@@ -94,6 +94,8 @@ pub struct Task {
     wait: Wait,
     rest: Option<Rest>,
     streams: usize,
+    stream_deadline: Option<f64>,
+    stream_timeout: Option<f64>,
     serial: Option<Serial>,
     one_at_a_time: bool,
 }
@@ -110,6 +112,8 @@ impl Task {
             wait: Wait::Idle,
             rest: None,
             streams: 0,
+            stream_deadline: None,
+            stream_timeout: None,
             serial: None,
             one_at_a_time: cfg!(target_arch = "wasm32"),
         }
@@ -146,9 +150,24 @@ impl Task {
             rest.results[rest.current] = Some(result.clone());
             return self.retry(app, store, now);
         }
-        let streaming = matches!(got, Got::Message(_));
+        let silent = matches!(got, Got::Silent);
+        let streaming = silent || matches!(got, Got::Message(_));
+        if matches!(got, Got::Message(_)) {
+            if let Some(ms) = self.stream_timeout {
+                self.stream_deadline = Some(now + ms);
+            }
+        } else if matches!(got, Got::Ended(_)) {
+            self.stream_deadline = None;
+            self.stream_timeout = None;
+        }
         match self.flow.step(app, store, now, got) {
-            Next::Emit(reply) | Next::Done(reply) if streaming => {
+            Next::Halt(reply) => Want::Done(reply),
+            Next::Emit(reply) if streaming => {
+                self.wait = Wait::Stream;
+                Want::Emit(reply)
+            }
+            Next::Done(reply) if silent => Want::Done(reply),
+            Next::Done(reply) if streaming => {
                 self.wait = Wait::Stream;
                 Want::Emit(reply)
             }
@@ -224,6 +243,28 @@ impl Task {
             }
             Need::Stream(request) => {
                 self.streams += 1;
+                self.stream_deadline = None;
+                self.stream_timeout = None;
+                if mock::enabled() {
+                    for message in mock::frames(&request, now) {
+                        self.resume(app, store, now, Got::Message(message));
+                    }
+                    let end = mock::stream_end();
+                    if let Outcome::Response(response) = &end {
+                        app.gate.observe(response);
+                    }
+                    return self.resume(app, store, now, Got::Ended(end));
+                }
+                self.wait = Wait::Stream;
+                Want::Stream(Request {
+                    fetch: Some(self.stream_fetch()),
+                    ..request
+                })
+            }
+            Need::StreamTimed(request, ms) => {
+                self.streams += 1;
+                self.stream_deadline = Some(now + ms);
+                self.stream_timeout = Some(ms);
                 if mock::enabled() {
                     for message in mock::frames(&request, now) {
                         self.resume(app, store, now, Got::Message(message));
@@ -453,6 +494,7 @@ impl Task {
             Wait::Hold(Need::Await(run), _) => app.billing.purchases.finished(*run),
             Wait::Hold(Need::Read(read), until) => app.chat.read_settled(*read) || now >= *until,
             Wait::Hold(Need::Drained(before), until) => app.auth.push.drained(*before) || now >= *until,
+            Wait::Stream => self.stream_deadline.is_some_and(|until| now >= until),
             Wait::Hold(_, until) => now >= *until,
             Wait::Retry(_, until) | Wait::RetryAll(until) => now >= *until,
             _ => false,
@@ -474,6 +516,11 @@ impl Task {
                 self.exchanged(app, store, now, exchange, Step::Send(request))
             }
             Wait::RetryAll(_) => self.retry(app, store, now),
+            Wait::Stream => {
+                self.stream_deadline = None;
+                self.stream_timeout = None;
+                self.resume(app, store, now, Got::Silent)
+            }
             _ => self.resume(app, store, now, Got::Settled),
         }
     }
@@ -507,6 +554,7 @@ impl Task {
             Wait::Hold(Need::Await(_), _) => None,
             Wait::Hold(_, until) => Some(*until),
             Wait::Retry(_, until) | Wait::RetryAll(until) => Some(*until),
+            Wait::Stream => self.stream_deadline,
             _ => None,
         }
     }

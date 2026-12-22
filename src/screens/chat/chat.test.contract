@@ -503,7 +503,7 @@ test "declining the AI consent closes the sheet and sends nothing"
   clock +400
   expect tree missing "consent-sheet"
 
-test "closing the sheet keeps the message, and the next send opens the sheet again"
+test "closing the sheet marks the message failed, and the next send opens the sheet again"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 403 {"error": {"code": "CONSENT_REQUIRED", "message": "consent", "details": {}}}
@@ -525,7 +525,13 @@ test "closing the sheet keeps the message, and the next send opens the sheet aga
   clock data
   clock +1
   expect tree has "consent-sheet"
-  expect tree has "queued-queued-1"
+  expect tree has "user-failed-local-1"
+  expect tree missing "queued-queued-1"
+  back
+  clock data
+  clock +1
+  expect tree missing "consent-sheet"
+  expect tree has "user-failed-local-2"
 
 test "a consent that cannot be saved says why and keeps the sheet"
   locale "ko-KR"
@@ -1405,7 +1411,7 @@ test "a send that fails before any frame shows a retry under its bubble and send
   type "composer" "안녕"
   tap "composer-send"
   clock data
-  expect text "user-failed-local-1" == "메시지를 보내지 못했어요"
+  expect text "user-failed-local-1" == "보내지 못했어요"
   expect tree has "user-retry-local-1"
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
     event {"type": "token", "text": "네", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"}
@@ -1786,3 +1792,105 @@ test "the change sheet shows the upload notice in English"
   clock data
   clock settle
   expect text "change-file-notice" == "Hide your resident registration number before you upload."
+
+test "a sent message shows sending and the working row until the server accepts it"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "user_message", "id": "server-1", "text": "안녕", "masked": false} after 100
+    event {"type": "token", "text": "네", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"} after 200
+    event {"type": "done", "operation": null, "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"} after 300
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  expect text "user-sending-local-1" == "보내는 중"
+  expect tree has "chat-status"
+  clock +100
+  clock data
+  expect tree missing "user-sending-local-1"
+  expect tree has "user-server-1"
+  expect tree has "chat-status"
+  clock +100
+  clock data
+  expect text "bot-j1:1" == "네"
+  clock +100
+  clock data
+  expect tree missing "chat-status"
+
+test "an ended turn without an answer shows one retry row and no working row"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "user_message", "id": "server-1", "text": "안녕", "masked": false}
+    event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"} after 100
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock +100
+  clock data
+  expect tree has "answer-error"
+  expect text "answer-retry" == "다시 시도"
+  expect tree missing "chat-status"
+
+test "an unanswered turn shows the English retry copy on an English device"
+  locale "en-US"
+  at "/bots/b1"
+  pass source access
+  reload
+  clock data
+  answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "user_message", "id": "server-1", "text": "Hello", "masked": false}
+    event {"type": "done", "operation": null, "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"} after 100
+  type "composer" "Hello"
+  tap "composer-send"
+  clock data
+  clock +100
+  clock data
+  expect text "answer-error" == "No answer came back. Please try again."
+  expect text "answer-retry" == "Try again"
+
+test "an accepted stream that goes quiet shows the slow line after 30 seconds"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "user_message", "id": "server-1", "text": "안녕", "masked": false}
+    event {"type": "token", "text": "네", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"} after 31000
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock +30000
+  clock data
+  expect text "chat-status-text" == "답변이 늦어지고 있어요"
+  expect tree has "composer-stop"
+  clock +1000
+  clock data
+  expect text "bot-j1:1" == "네"
+  expect text "chat-status-text" == "생각 중"
+
+test "a stream with no bytes for 45 seconds resumes from the last frame"
+  locale "ko-KR"
+  at "/bots/b1"
+  clock data
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
+    event {"type": "user_message", "id": "server-1", "text": "안녕", "masked": false}
+    event {"type": "token", "text": "첫 답", "seq": 1, "at": "2026-12-03T00:00:01Z", "turn": "j1"} after 100
+  answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/stream?after=1" with 200
+    event {"type": "token", "text": " 이어서", "seq": 2, "at": "2026-12-03T00:00:02Z", "turn": "j1"}
+    event {"type": "done", "operation": null, "seq": 3, "at": "2026-12-03T00:00:03Z", "turn": "j1"} after 100
+  type "composer" "안녕"
+  tap "composer-send"
+  clock data
+  clock +100
+  clock data
+  expect text "bot-j1:1" == "첫 답"
+  clock +45000
+  clock +1000
+  clock +1000
+  clock data
+  expect text "bot-j1:1" == "첫 답 이⁠어⁠서"
+  expect tree missing "chat-status"

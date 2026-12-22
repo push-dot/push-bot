@@ -145,6 +145,7 @@ fn a_stream_asked_again_lets_the_old_one_go_and_its_late_messages_never_reach_th
     );
     let new = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
     assert_ne!(old, new);
+    assert_eq!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)), "none");
     let args = [Value::str("b1"), Value::Number(1.0)];
     let listed = [InFlight {
         target: target.clone(),
@@ -155,7 +156,7 @@ fn a_stream_asked_again_lets_the_old_one_go_and_its_late_messages_never_reach_th
         call: None,
     }];
     runtime.forgotten(&listed, |_| false);
-    assert!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)).starts_with("err"));
+    assert_eq!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)), "none");
     assert_eq!(
         answered(runtime.parse(target.clone(), Some(new), &mut store, message("new one"), shape)),
         "new one"
@@ -237,8 +238,8 @@ fn a_let_go_streams_late_message_and_end_never_reach_a_new_call_still_renewing_i
         call: None,
     }];
     runtime.forgotten(&listed, |_| false);
-    assert!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)).starts_with("err"));
-    assert!(answered(runtime.parse(target.clone(), Some(old), &mut store, cut(), shape)).starts_with("err"));
+    assert_eq!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)), "none");
+    assert_eq!(answered(runtime.parse(target.clone(), Some(old), &mut store, cut(), shape)), "none");
     let opened = runtime.parse(target.clone(), Some(refresh), &mut store, refreshed(), shape);
     match opened {
         Ok(Some(Answer::Later(r))) => {
@@ -434,4 +435,84 @@ fn a_call_that_opens_its_stream_again_never_reads_the_old_streams_late_message_a
         Ok(None)
     ));
     assert_eq!(answered(runtime.parse(target, reopened.fetch, &mut store, message("new"), shape)), "new");
+}
+
+#[test]
+fn a_resumed_stream_replaces_the_old_one_and_ignores_its_late_messages_and_abort() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let target = Target::Resource(7);
+    let old = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    let new = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    assert_ne!(old, new);
+    assert_eq!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)), "none");
+    assert_eq!(answered(runtime.parse(target.clone(), Some(old), &mut store, cut(), shape)), "none");
+    assert_eq!(answered(runtime.parse(target.clone(), Some(new), &mut store, message("new"), shape)), "new");
+    assert_eq!(answered(runtime.parse(target.clone(), Some(new), &mut store, cut(), shape)), "ended");
+    assert_eq!(runtime.running_count(), 0);
+}
+
+#[test]
+fn on_the_web_host_a_resumed_stream_replaces_the_old_one_and_ignores_its_late_messages_and_abort() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app).on_the_web_host();
+    let target = Target::Resource(8);
+    let old = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    let new = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    assert_ne!(old, new);
+    assert_eq!(answered(runtime.parse(target.clone(), Some(old), &mut store, message("late"), shape)), "none");
+    assert_eq!(answered(runtime.parse(target.clone(), Some(old), &mut store, cut(), shape)), "none");
+    assert_eq!(answered(runtime.parse(target.clone(), None, &mut store, message("new"), shape)), "new");
+    assert_eq!(answered(runtime.parse(target.clone(), None, &mut store, cut(), shape)), "ended");
+    assert_eq!(runtime.running_count(), 0);
+}
+
+#[test]
+fn two_resource_targets_and_two_mutations_of_one_target_run_side_by_side() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let first_target = Target::Resource(1);
+    let second_target = Target::Resource(2);
+    let first = stream_fetch(runtime.start(first_target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    let second = stream_fetch(runtime.start(second_target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    assert_eq!(answered(runtime.parse(first_target, Some(first), &mut store, message("first"), shape)), "first");
+    assert_eq!(
+        answered(runtime.parse(second_target, Some(second), &mut store, message("second"), shape)),
+        "second"
+    );
+
+    let mutation = Target::Mutation(0);
+    let one = stream_fetch(runtime.start(mutation.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    let two = stream_fetch(runtime.start(mutation.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    assert_ne!(one, two);
+    assert_eq!(answered(runtime.parse(mutation.clone(), Some(one), &mut store, message("one"), shape)), "one");
+    assert_eq!(answered(runtime.parse(mutation, Some(two), &mut store, message("two"), shape)), "two");
+    assert_eq!(runtime.running_count(), 4);
+}
+
+#[test]
+fn a_forgotten_stream_with_no_fetch_in_flight_is_kept_for_its_target() {
+    let w = World::new(&signed_in(), |_| None);
+    let mut store = w.store;
+    let mut runtime = Runtime::new(w.app);
+    let target = Target::Resource(3);
+    let fetch = stream_fetch(runtime.start(target.clone(), &mut store, "chatThread", Start::Flow(Box::new(echo(false))), shape));
+    let args: [Value; 0] = [];
+    let listed = [InFlight {
+        target: target.clone(),
+        source: "chatThread",
+        args: &args,
+        fetch: None,
+        continuation: None,
+        call: None,
+    }];
+    runtime.forgotten(&listed, |_| false);
+    assert_eq!(runtime.running_count(), 1);
+    assert_eq!(
+        answered(runtime.parse(target, Some(fetch), &mut store, message("still here"), shape)),
+        "still here"
+    );
 }

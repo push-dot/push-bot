@@ -487,6 +487,8 @@ pub enum ChatItem {
     Error {
         id: String,
         error: ServerError,
+        retry: bool,
+        retry_turn: Option<String>,
     },
 }
 
@@ -614,6 +616,20 @@ impl Link {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Liveness {
+    pub last_byte_at: f64,
+    pub last_event_at: f64,
+    pub last_lost_read_at: f64,
+    pub slow: bool,
+    pub reread_ms: f64,
+    pub reread_key: f64,
+    pub turn: Option<String>,
+    pub previous_turn: Option<String>,
+    pub bytes: u64,
+    pub events: u64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChatState {
     pub items: Vec<ChatItem>,
@@ -623,6 +639,7 @@ pub struct ChatState {
     pub reconnect_failures: usize,
     pub reconnect_started_at: Option<f64>,
     pub language: String,
+    pub liveness: Liveness,
 }
 
 #[derive(Debug, Clone, PartialEq)]
