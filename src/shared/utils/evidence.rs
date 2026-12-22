@@ -1,15 +1,21 @@
+use crate::shared::utils::catalog::catalog_text;
+
 const REPO_LABEL: &str = "저장소: ";
 const PR_LABEL: &str = "PR: ";
 const FILES_LABEL: &str = "바뀐 파일 ";
 
 pub fn evidence_summary_lines(raw: &str) -> String {
+    evidence_summary_lines_in("ko", raw)
+}
+
+pub fn evidence_summary_lines_in(language: &str, raw: &str) -> String {
     if raw.contains('\n') {
-        return raw.split('\n').map(format_part).collect::<Vec<_>>().join("\n");
+        return raw.split('\n').map(|part| format_part_in(language, part)).collect::<Vec<_>>().join("\n");
     }
     match label_parts(raw) {
         Some(parts) => parts
             .iter()
-            .map(|part| format_part(part))
+            .map(|part| format_part_in(language, part))
             .filter(|line| !line.is_empty())
             .collect::<Vec<_>>()
             .join("\n"),
@@ -63,10 +69,14 @@ fn label_parts(raw: &str) -> Option<Vec<String>> {
 }
 
 fn format_part(part: &str) -> String {
+    format_part_in("ko", part)
+}
+
+fn format_part_in(language: &str, part: &str) -> String {
     let trimmed = part.trim();
     if let Some(repo) = trimmed.strip_prefix(REPO_LABEL) {
         if !repo.is_empty() && !repo.contains(' ') {
-            return format!("저장소 {repo}");
+            return catalog_text(language, "shared.evidence.repo", &[("repo", repo)]);
         }
         return part.into();
     }
@@ -78,12 +88,12 @@ fn format_part(part: &str) -> String {
     }
     if let Some(facts) = trimmed.strip_prefix(FILES_LABEL) {
         if facts == "없음" {
-            return "바뀐 파일 없음".into();
+            return catalog_text(language, "shared.evidence.noFiles", &[]);
         }
         if let Some((count, list)) = facts.split_once(": ") {
             if let Some(number) = count.strip_suffix('개') {
                 if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) && !list.is_empty() {
-                    return format!("바뀐 파일 {count}");
+                    return catalog_text(language, "shared.evidence.files", &[("count", count)]);
                 }
             }
         }

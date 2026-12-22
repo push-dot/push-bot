@@ -52,8 +52,6 @@ fn render(primary: &HashMap<String, String>, fallback: &HashMap<String, String>,
     out
 }
 
-/// The app's catalog text for `key` in `language` ("en" or "ko", anything else reads Korean),
-/// with `{name}` placeholders filled from `values`. A key missing from English falls back to Korean.
 pub fn catalog_text(language: &str, key: &str, values: &[(&str, &str)]) -> String {
     let primary = table(language);
     let fallback = table("ko");
@@ -171,8 +169,6 @@ mod tests {
         let Some(first) = chars.next() else {
             return false;
         };
-        first.is_ascii_lowercase()
-            && literal.contains('.')
-            && literal.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
+        first.is_ascii_lowercase() && literal.contains('.') && literal.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
     }
 }

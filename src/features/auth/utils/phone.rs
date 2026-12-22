@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use crate::shared::api::errors::ApiFailure;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::constants::{
     COOLDOWN_FALLBACK_SEC, OTP_EXPIRED, OTP_INVALID, PENDING_EXPIRED, PHONE_TAKEN, PHONE_UNAVAILABLE, TOO_MANY_ATTEMPTS, TRY_AGAIN,
 };
@@ -69,6 +70,18 @@ pub fn phone_failure_line(failure: PhoneAuthFailure) -> &'static str {
         PhoneAuthFailure::PendingExpired => PENDING_EXPIRED,
         _ => TRY_AGAIN,
     }
+}
+
+pub fn phone_failure_line_in(language: &str, failure: PhoneAuthFailure) -> String {
+    let key = match failure {
+        PhoneAuthFailure::Invalid => "auth.otp.invalid",
+        PhoneAuthFailure::Expired => "auth.otp.expired",
+        PhoneAuthFailure::Unavailable => "shared.phone.unavailable",
+        PhoneAuthFailure::Taken => "shared.phone.taken",
+        PhoneAuthFailure::PendingExpired => "shared.pending.expired",
+        _ => "common.tryAgainLater",
+    };
+    catalog_text(language, key, &[])
 }
 
 #[cfg(test)]

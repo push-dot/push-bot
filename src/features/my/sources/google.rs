@@ -8,19 +8,20 @@ use crate::app::App;
 use crate::features::auth::{callback_code, pkce_challenge};
 use crate::features::my::api::{post_google_complete, post_google_connect, GOOGLE_REDIRECT_URI};
 use crate::shapes::{self, ContractValue};
+use crate::shared::infra::language::app_text;
 
-pub const RECONNECT_FAILED: &str = "연결하지 못했어요. 다시 시도해 주세요.";
+pub const RECONNECT_FAILED: &str = "my.google.reconnectFailed";
 
-fn reply_value(ok: bool) -> Value {
+fn reply_value(app: &App, ok: bool) -> Value {
     shapes::ReplyShapes {
         ok,
-        error: if ok { String::new() } else { RECONNECT_FAILED.into() },
+        error: if ok { String::new() } else { app_text(app, RECONNECT_FAILED, &[]) },
     }
     .to_value()
 }
 
-fn done(ok: bool) -> Next {
-    Next::Done(Reply::Answer(Ok(reply_value(ok))))
+fn done(app: &App, ok: bool) -> Next {
+    Next::Done(Reply::Answer(Ok(reply_value(app, ok))))
 }
 
 fn query_param(callback: &str, name: &str) -> Option<String> {
@@ -58,7 +59,7 @@ impl Flow for GoogleReconnect {
             Step::Start => {
                 let mut bytes = [0u8; 32];
                 if random_bytes(store, &mut bytes).is_err() {
-                    return done(false);
+                    return done(_app, false);
                 }
                 let verifier = base64url(&bytes);
                 self.step = Step::Connecting(verifier.clone());
@@ -67,7 +68,7 @@ impl Flow for GoogleReconnect {
             Step::Connecting(verifier) => match data_of(got) {
                 Ok(Some(body)) => {
                     let (Some(url), Some(state)) = (body.get("authorizationUrl").and_then(Json::as_str), body.get("state").and_then(Json::as_str)) else {
-                        return done(false);
+                        return done(_app, false);
                     };
                     self.step = Step::Authorizing {
                         verifier,
@@ -75,29 +76,29 @@ impl Flow for GoogleReconnect {
                     };
                     Next::Need(Need::Native(open_auth_session(url, GOOGLE_REDIRECT_URI, state, false)))
                 }
-                _ => done(false),
+                _ => done(_app, false),
             },
             Step::Authorizing { verifier, state } => match got {
                 Got::Native(outcome) => match auth_reply(&outcome) {
                     Ok(callback) => {
                         let (Some(code), Some(returned)) = (callback_code(&callback), query_param(&callback, "state")) else {
-                            return done(false);
+                            return done(_app, false);
                         };
                         if returned != state {
-                            return done(false);
+                            return done(_app, false);
                         }
                         self.step = Step::Completing;
                         post_google_complete(&code, &verifier)
                     }
-                    Err(_) => done(false),
+                    Err(_) => done(_app, false),
                 },
-                _ => done(false),
+                _ => done(_app, false),
             },
             Step::Completing => match data_of(got) {
-                Ok(Some(_)) => done(true),
-                _ => done(false),
+                Ok(Some(_)) => done(_app, true),
+                _ => done(_app, false),
             },
-            Step::Done => done(false),
+            Step::Done => done(_app, false),
         }
     }
 }
@@ -190,17 +191,26 @@ mod tests {
             callback(200, "push://integrations/google/callback?code=c1&state=s1"),
             reply(401, json!({ "error": { "code": "UNAUTHENTICATED", "message": "bad code" } })),
         );
-        assert_eq!(answer(world.run(GoogleReconnect::new())), (false, RECONNECT_FAILED.into()));
+        assert_eq!(
+            answer(world.run(GoogleReconnect::new())),
+            (false, "연결하지 못했어요. 다시 시도해 주세요.".into())
+        );
         assert!(world.paths().iter().any(|path| path == "POST /integrations/google/complete"));
     }
 
     #[test]
     fn a_cancelled_or_mismatched_callback_never_calls_complete() {
         let mut cancelled = world(callback(499, "cancelled"), connected());
-        assert_eq!(answer(cancelled.run(GoogleReconnect::new())), (false, RECONNECT_FAILED.into()));
+        assert_eq!(
+            answer(cancelled.run(GoogleReconnect::new())),
+            (false, "연결하지 못했어요. 다시 시도해 주세요.".into())
+        );
         assert!(!cancelled.paths().iter().any(|path| path.ends_with("/complete")));
         let mut mismatched = world(callback(200, "push://integrations/google/callback?code=c1&state=other"), connected());
-        assert_eq!(answer(mismatched.run(GoogleReconnect::new())), (false, RECONNECT_FAILED.into()));
+        assert_eq!(
+            answer(mismatched.run(GoogleReconnect::new())),
+            (false, "연결하지 못했어요. 다시 시도해 주세요.".into())
+        );
         assert!(!mismatched.paths().iter().any(|path| path.ends_with("/complete")));
     }
 }

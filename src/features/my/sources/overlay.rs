@@ -1,8 +1,10 @@
 use exact_runner::{Overlaid, Value, Write};
 
+use crate::features::my::sources::{language_option_key, tone_option_key};
 use crate::features::my::TONES;
-use crate::features::my::{tone_row_label, LANGS, READ_FILES_KEY};
+use crate::features::my::{LANGS, READ_FILES_KEY};
 use crate::shapes::{self, ContractValue};
+use crate::shared::utils::catalog::catalog_text;
 
 fn text(args: &[Value], at: usize) -> String {
     args.get(at).and_then(Value::as_str).unwrap_or_default().to_string()
@@ -18,7 +20,7 @@ fn refused(write: &Write<'_>) -> bool {
         .is_some_and(|reply| matches!(reply, Value::Record(fields) if fields.first().and_then(Value::as_bool) == Some(false)))
 }
 
-fn applied(mut shown: shapes::MySettings, write: &Write<'_>) -> shapes::MySettings {
+fn applied(language: &str, mut shown: shapes::MySettings, write: &Write<'_>) -> shapes::MySettings {
     match write.source {
         "meSetReference" => shown.reference = flag(write.args, 0),
         "meSetConversationMemory" => shown.conversation_memory = flag(write.args, 0),
@@ -27,10 +29,11 @@ fn applied(mut shown: shapes::MySettings, write: &Write<'_>) -> shapes::MySettin
             let (key, value) = (text(write.args, 0), text(write.args, 1));
             if let (true, Some(locale)) = (key == "locale", LANGS.iter().find(|l| l.0 == value)) {
                 shown.locale_key = locale.0.into();
-                shown.locale_label = locale.1.into();
+                shown.locale_label = catalog_text(language, &language_option_key(locale.0), &[]);
             } else if let (true, Some(tone)) = (key == "defaultTone", TONES.iter().find(|t| t.0 == value)) {
                 shown.tone_key = tone.0.into();
-                shown.tone_label = tone_row_label(tone.1);
+                let label = catalog_text(language, &tone_option_key(tone.0), &[]);
+                shown.tone_label = catalog_text(language, "my.support.tone", &[("label", &label)]);
             }
         }
         "meSetNotify" => {
@@ -48,11 +51,14 @@ fn applied(mut shown: shapes::MySettings, write: &Write<'_>) -> shapes::MySettin
     shown
 }
 
-pub fn overlay(source: &str, answer: &Value, writes: &[Write<'_>]) -> Option<Overlaid> {
+pub fn overlay(language: &str, source: &str, answer: &Value, writes: &[Write<'_>]) -> Option<Overlaid> {
     if source != "meSettings" {
         return None;
     }
-    let shown = writes.iter().filter(|w| !refused(w)).fold(shapes::MySettings::from_value(answer)?, applied);
+    let shown = writes
+        .iter()
+        .filter(|w| !refused(w))
+        .fold(shapes::MySettings::from_value(answer)?, |shown, write| applied(language, shown, write));
     Some(Overlaid {
         value: shown.to_value(),
         keep: vec![],
@@ -87,7 +93,7 @@ mod tests {
             ..Default::default()
         }
         .to_value();
-        shapes::MySettings::from_value(&overlay("meSettings", &answer, writes).unwrap().value).unwrap()
+        shapes::MySettings::from_value(&overlay("ko", "meSettings", &answer, writes).unwrap().value).unwrap()
     }
 
     fn notify_ai_done(writes: &[Write<'_>]) -> bool {
@@ -123,7 +129,7 @@ mod tests {
         }
         .to_value();
         let shown = |writes: &[Write<'_>]| {
-            shapes::MySettings::from_value(&overlay("meSettings", &answer, writes).unwrap().value)
+            shapes::MySettings::from_value(&overlay("ko", "meSettings", &answer, writes).unwrap().value)
                 .unwrap()
                 .marketing
         };
@@ -141,5 +147,24 @@ mod tests {
         let on = [Value::str("notifyAiDone"), Value::Bool(true)];
         assert!(!notify_ai_done(&[write("meSetNotify", &on, None), write("meSetNotify", &off, None)]));
         assert!(notify_ai_done(&[write("meSetNotify", &off, None), write("meSetNotify", &on, None)]));
+    }
+    #[test]
+    fn an_english_device_shows_english_language_and_tone_labels() {
+        let ok = Value::Record(vec![Value::Bool(true)].into());
+        let locale = [Value::str("locale"), Value::str("en")];
+        let tone = [Value::str("defaultTone"), Value::str("friendly")];
+        let answer = shapes::MySettings {
+            loaded: true,
+            locale_key: "ko".into(),
+            locale_label: "한국어".into(),
+            tone_key: "as_is".into(),
+            tone_label: "말투 그대로".into(),
+            ..Default::default()
+        }
+        .to_value();
+        let writes = [write("meSetTalk", &locale, Some(&ok)), write("meSetTalk", &tone, Some(&ok))];
+        let shown = shapes::MySettings::from_value(&overlay("en", "meSettings", &answer, &writes).unwrap().value).unwrap();
+        assert_eq!(shown.locale_label, "English");
+        assert_eq!(shown.tone_label, "Friendly tone");
     }
 }

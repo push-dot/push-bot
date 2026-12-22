@@ -410,7 +410,8 @@ impl DataSource for PushBot {
     }
 
     fn overlay(&mut self, source: &str, args: &[Value], answer: &Value, writes: &[Write<'_>]) -> Result<Option<Overlaid>, DataError> {
-        Ok(features::bots::overlay(source, args, answer, writes).or_else(|| features::my::overlay(source, answer, writes)))
+        Ok(features::bots::overlay(source, args, answer, writes)
+            .or_else(|| features::my::overlay(crate::shared::infra::language::app_language(&self.0.app), source, answer, writes)))
     }
 
     fn dispatch(&mut self, token: u64, _store: &Store) -> Dispatch {

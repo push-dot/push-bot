@@ -102,10 +102,8 @@ impl App {
         } else {
             "ko"
         };
-        if self.language == normalized {
-            return;
-        }
         self.language = normalized.into();
+        self.code.set_language(normalized);
         self.auth.refresher.set_language(normalized);
     }
 

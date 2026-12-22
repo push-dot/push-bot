@@ -1,5 +1,6 @@
 use crate::features::my::constants::*;
 use crate::features::terms::{Business, LegalOperator};
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::encode_uri_component;
 use crate::shared::utils::time::Local;
 
@@ -12,40 +13,74 @@ pub struct SupportContext<'a> {
 }
 
 pub fn support_body(context: &SupportContext<'_>) -> String {
+    support_body_in("ko", context)
+}
+
+pub fn support_body_in(language: &str, context: &SupportContext<'_>) -> String {
     let mut lines = vec![
         String::new(),
-        "(여기에 내용을 적어 주세요)".to_string(),
+        catalog_text(language, "my.support.placeholder", &[]),
         String::new(),
-        format!("앱 버전: {}", context.version),
-        format!("빌드: {}", context.build),
-        format!("화면: {}", context.screen),
-        format!("OS 버전: {}", context.os),
+        catalog_text(language, "my.support.appVersion", &[("version", context.version)]),
+        catalog_text(language, "my.support.build", &[("build", context.build)]),
+        catalog_text(language, "my.support.screen", &[("screen", context.screen)]),
+        catalog_text(language, "my.support.os", &[("os", context.os)]),
     ];
     let diagnostics = context.diagnostics.trim();
     if !diagnostics.is_empty() {
-        lines.push("시작 진단:".into());
+        lines.push(catalog_text(language, "my.support.diagnostics", &[]));
         lines.push(diagnostics.into());
     }
     lines.join("\n")
 }
 
 pub fn tone_row_label(label: &str) -> String {
-    format!("말투 {label}")
+    tone_row_label_in("ko", label)
+}
+
+pub fn tone_row_label_in(language: &str, label: &str) -> String {
+    catalog_text(language, "my.support.tone", &[("label", label)])
 }
 
 pub fn failed_text(title: &str) -> String {
-    format!("{title}. {RETRY_BODY}")
+    failed_text_in("ko", title)
+}
+
+pub fn failed_text_in(language: &str, title_key: &str) -> String {
+    format!("{}. {}", catalog_text(language, title_key, &[]), catalog_text(language, "my.retryBody", &[]))
 }
 
 pub fn marketing_result(on: bool, iso: Option<&str>, now: &Local) -> String {
+    marketing_result_in("ko", on, iso, now)
+}
+
+pub fn marketing_result_in(language: &str, on: bool, iso: Option<&str>, now: &Local) -> String {
     let d = iso.filter(|i| !i.is_empty()).and_then(|i| now.zone.parse(i)).unwrap_or(*now);
-    let answer = if on { "받기로" } else { "받지 않기로" };
-    format!("{}년 {}월 {}일, Push 혜택·이벤트 알림을 {answer} 했어요", d.year, d.month, d.day)
+    let date = catalog_text(
+        language,
+        "my.date.ymd",
+        &[("year", &d.year.to_string()), ("month", &d.month.to_string()), ("day", &d.day.to_string())],
+    );
+    let answer = if on {
+        catalog_text(language, "my.marketing.on", &[])
+    } else {
+        catalog_text(language, "my.marketing.off", &[])
+    };
+    catalog_text(language, "my.marketing.notice", &[("date", &date), ("answer", &answer)])
 }
 
 pub fn marketing_opt_in_notice(iso: Option<&str>, now: &Local) -> String {
+    marketing_opt_in_notice_in("ko", iso, now)
+}
+
+pub fn marketing_opt_in_notice_in(language: &str, iso: Option<&str>, now: &Local) -> String {
     let d = iso.filter(|i| !i.is_empty()).and_then(|i| now.zone.parse(i)).unwrap_or(*now);
-    format!("{}년 {}월 {}일, 광고성 정보 수신에 동의했어요", d.year, d.month, d.day)
+    let date = catalog_text(
+        language,
+        "my.date.ymd",
+        &[("year", &d.year.to_string()), ("month", &d.month.to_string()), ("day", &d.day.to_string())],
+    );
+    catalog_text(language, "my.marketing.optIn", &[("date", &date)])
 }
 
 pub fn phone_text(raw: &str) -> String {
@@ -69,7 +104,16 @@ pub fn paid_lines() -> Vec<String> {
 }
 
 pub fn support_mail(op: &LegalOperator, context: &SupportContext<'_>) -> String {
-    format!("{}{}?body={}", MAILTO, op.contact_email(), encode_uri_component(&support_body(context)))
+    support_mail_in("ko", op, context)
+}
+
+pub fn support_mail_in(language: &str, op: &LegalOperator, context: &SupportContext<'_>) -> String {
+    format!(
+        "{}{}?body={}",
+        MAILTO,
+        op.contact_email(),
+        encode_uri_component(&support_body_in(language, context))
+    )
 }
 
 pub fn business_lines(op: &LegalOperator) -> Vec<String> {

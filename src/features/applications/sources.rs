@@ -5,7 +5,7 @@ use super::api::{fetch, page, page_from, raw_page_from, Page};
 use crate::app::cache::{self, CacheRead};
 use crate::app::flow::{Flow, Got, Next, Reply};
 use crate::app::App;
-use crate::features::applications::{posting_id_of, row_of, Application};
+use crate::features::applications::{posting_id_of, row_of_in, Application};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{is_aborted, ApiFailure, ErrorKind};
 use crate::shared::infra::secret::Sessions;
@@ -38,11 +38,11 @@ impl Feed {
         self.total = page.total;
     }
 
-    fn view(&self, epoch: f64) -> shapes::ApplicationsView {
+    fn view(&self, language: &str, epoch: f64) -> shapes::ApplicationsView {
         let jobs = jobs_links();
         shapes::ApplicationsView {
             epoch,
-            rows: self.items.iter().map(item).collect(),
+            rows: self.items.iter().map(|a| item(language, a)).collect(),
             total: self.total.unwrap_or(self.items.len() as f64),
             has_more: self.cursor.is_some(),
             jobs_app_url: jobs.app,
@@ -52,7 +52,7 @@ impl Feed {
     }
 }
 
-fn item(a: &Application) -> shapes::ApplicationItem {
+fn item(language: &str, a: &Application) -> shapes::ApplicationItem {
     let posting_id = posting_id_of(a);
     let (app_url, web_url) = if posting_id.is_empty() {
         (String::new(), String::new())
@@ -60,7 +60,7 @@ fn item(a: &Application) -> shapes::ApplicationItem {
         let links = posting_links(&posting_id);
         (links.app, links.web)
     };
-    let row = row_of(a);
+    let row = row_of_in(language, a);
     shapes::ApplicationItem {
         id: row.id,
         source_url: row.source_url,
@@ -113,9 +113,9 @@ impl Load {
         }
     }
 
-    fn start(&mut self, feed: &Feed) -> Next {
+    fn start(&mut self, language: &str, feed: &Feed) -> Next {
         if feed.epoch == Some(self.epoch) {
-            return answer(feed.view(self.epoch));
+            return answer(feed.view(language, self.epoch));
         }
         self.started = feed.generation;
         self.wanted = feed.items.len();
@@ -132,8 +132,8 @@ impl Load {
                     cached.append(page);
                 }
             }
-            let mut view = cached.view(self.epoch);
-            view.updated_at = cache::updated_line(entry.saved_at, app.time_zone(store));
+            let mut view = cached.view(&app.language, self.epoch);
+            view.updated_at = cache::updated_line_in(&app.language, entry.saved_at, app.time_zone(store));
             return answer(view);
         }
         Next::Done(Reply::Answer(Err(failure)))
@@ -145,8 +145,9 @@ impl Flow for Load {
         if got == Got::Start {
             let _ = app.library();
             if app.user_id.is_empty() {
+                let language = app.language.clone();
                 let feed = &mut app.library().applications;
-                return self.start(feed);
+                return self.start(&language, feed);
             }
             self.cache_started = true;
             return Next::Need(self.cache.start(app));
@@ -166,8 +167,9 @@ impl Flow for Load {
             if let Some(failure) = self.failure.take() {
                 return self.cached_or(failure, app, store);
             }
+            let language = app.language.clone();
             let feed = &mut app.library().applications;
-            return self.start(feed);
+            return self.start(&language, feed);
         }
         let (raw, page) = match raw_page_from(got) {
             Ok(pair) => pair,
@@ -184,6 +186,7 @@ impl Flow for Load {
                 return Next::Need(self.cache.start(app));
             }
         };
+        let language = app.language.clone();
         let feed = &mut app.library().applications;
         let stuck = !self.pages.is_empty() && (page.items.is_empty() || page.next_cursor == self.next);
         self.next = if stuck { None } else { page.next_cursor.clone() };
@@ -198,7 +201,7 @@ impl Flow for Load {
             return fetch(Some(&next));
         }
         if self.started != feed.generation {
-            return self.start(feed);
+            return self.start(&language, feed);
         }
         feed.items.clear();
         for page in self.pages.drain(..) {
@@ -206,7 +209,7 @@ impl Flow for Load {
         }
         feed.list += 1;
         feed.epoch = Some(self.epoch);
-        let mut view = feed.view(self.epoch);
+        let mut view = feed.view(&language, self.epoch);
         view.updated_at = String::new();
         let raw = Json::Array(self.raw_pages.clone());
         if let Some(need) = self.cache.save(cache::APPLICATIONS, "", raw, now, &app.version, &app.user_id) {

@@ -10,7 +10,7 @@ fn the_my_list_reads_secrets_and_sites_without_a_value() {
         { "domain": "saramin.co.kr", "name": "사람인", "method": "password", "connectedAt": "2026-12-01T00:00:00Z", "lastLoginAt": null },
         { "domain": "wanted.co.kr", "name": "원티드", "method": "google", "connectedAt": "2026-12-01T00:00:00Z", "lastLoginAt": "2026-12-02T00:00:00Z" }
     ] });
-    let list = list_value(Some(secrets), Some(sites), 1_796_000_000_000.0, KOREA);
+    let list = list_value("ko", Some(secrets), Some(sites), 1_796_000_000_000.0, KOREA);
     assert!(list.loaded && !list.failed);
     assert_eq!(list.secrets[0].note, "사람인 · saramin.co.kr · 아직 쓰지 않았어요");
     assert_eq!(list.secrets[0].delete_title, "사람인 로그인을 지울까요?");
@@ -19,5 +19,5 @@ fn the_my_list_reads_secrets_and_sites_without_a_value() {
 
 #[test]
 fn nothing_loaded_is_a_failure_not_an_empty_list() {
-    assert!(list_value(None, None, 0.0, KOREA).failed);
+    assert!(list_value("ko", None, None, 0.0, KOREA).failed);
 }

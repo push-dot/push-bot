@@ -11,7 +11,7 @@ use crate::features::auth::constants::{KEPT_ON_REDEEM_FAILURE, PUSH_APP, SHARE_D
 use crate::features::auth::needs_terms;
 use crate::features::auth::{access_of, needs_consent, needs_contact, needs_phone, phone_verified, session_end_of, session_ended, Access, AccessKind};
 use crate::features::auth::{link_destination, link_path, Destination};
-use crate::features::auth::{map_phone_auth_error, phone_failure_line, PhoneAuthFailure};
+use crate::features::auth::{map_phone_auth_error, phone_failure_line_in, PhoneAuthFailure};
 use crate::features::auth::{status_of, BotAccessStatus};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{ApiFailure, ErrorKind};
@@ -55,12 +55,12 @@ pub fn recheck(auth: &mut Auth) {
     auth.entry.sync(&auth.sessions).waiting_at = None;
 }
 
-fn phone_reply(failure: &ApiFailure) -> PhoneReply {
+fn phone_reply(language: &str, failure: &ApiFailure) -> PhoneReply {
     let mapped = map_phone_auth_error(failure);
     PhoneReply {
         ok: false,
         kind: mapped.kind(),
-        message: phone_failure_line(mapped).into(),
+        message: phone_failure_line_in(language, mapped),
         retry_after_sec: if let PhoneAuthFailure::Cooldown(wait) = mapped { wait } else { 0.0 },
     }
 }
@@ -248,12 +248,12 @@ impl Flow for AccessFlow {
 pub struct SendCode(pub String);
 
 impl Flow for SendCode {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
             Got::Start => post_phone_send(&self.0),
             got => Next::Done(Reply::Phone(match data_of(got) {
                 Ok(sent) => ok_reply(sent.and_then(|s| s.get("cooldownSeconds").and_then(Value::as_f64)).unwrap_or_default()),
-                Err(failure) => phone_reply(&failure),
+                Err(failure) => phone_reply(&app.language, &failure),
             })),
         }
     }
@@ -280,7 +280,7 @@ impl Flow for VerifyCode {
         let saved = value.and_then(|v| session_of(&v, now)).map(|session| auth.sessions.save(store, &session));
         Next::Done(Reply::Phone(match saved {
             Ok(_) => ok_reply(0.0),
-            Err(failure) => phone_reply(&failure),
+            Err(failure) => phone_reply(&app.language, &failure),
         }))
     }
 }
@@ -291,12 +291,12 @@ pub struct LinkPhone {
 }
 
 impl Flow for LinkPhone {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match got {
             Got::Start => post_contact_phone(&self.phone, &self.code),
             got => Next::Done(Reply::Phone(match data_of(got) {
                 Ok(_) => ok_reply(0.0),
-                Err(failure) => phone_reply(&failure),
+                Err(failure) => phone_reply(&app.language, &failure),
             })),
         }
     }
@@ -318,7 +318,7 @@ impl Flow for AgreeTerms {
                     message: if ok {
                         String::new()
                     } else {
-                        phone_failure_line(PhoneAuthFailure::Unknown).into()
+                        phone_failure_line_in(&app.language, PhoneAuthFailure::Unknown)
                     },
                 })
             }
@@ -360,7 +360,7 @@ impl Flow for AgreeGate {
 pub struct GrantReference(Option<Result<Option<Value>, ApiFailure>>);
 
 impl Flow for GrantReference {
-    fn step(&mut self, _app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
+    fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, got: Got) -> Next {
         match (&self.0, got) {
             (None, Got::Start) => put_consents(true, true),
             (None, got) => match data_of(got) {

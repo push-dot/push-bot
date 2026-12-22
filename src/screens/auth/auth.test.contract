@@ -118,6 +118,7 @@ test "a right code reaches the tabs after one more round trip, not two"
   expect tree missing "title-otp"
 
 test "going back while the code request is out keeps the phone screen and says why"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "slow down"}} after 500
   tap "start-phone"
   type "phone-input" "01012345678"
@@ -360,6 +361,7 @@ test "a table in the legal text is drawn as a table"
   expect text "terms-row-9-0" == "상호"
 
 test "signing in opens the tabs while the purchase recovery's verify is still out"
+  locale "ko-KR"
   answer source meHome with {"name": "김푸시", "initial": "김", "role": "백엔드 개발자", "tenure": "3년차", "plan": "FREE", "usage": "", "toneKey": "as_is", "toneOptions": [], "accessKey": "AUTO", "accessOptions": [], "memories": ""}
   answer source meSettings with {"loaded": true, "name": "김푸시", "initial": "김", "profilePublic": true, "notifications": [], "marketing": false, "reference": true, "conversationMemory": false, "readFiles": true, "localeKey": "ko", "localeLabel": "한국어", "localeOptions": [], "themeOptions": [], "toneKey": "as_is", "toneLabel": "말투 그대로", "toneOptions": [], "supportUrl": "mailto:support@push.devcyjoon.tech", "supportBody": "", "business": []}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
@@ -439,6 +441,7 @@ test "the otp screen opens before the code request answers, and one enter sends 
   expect sent sendCode times == 1
 
 test "a code request the server refuses returns to the phone screen with its reason"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 500 {"error": {"code": "INTERNAL", "message": "x"}} after 500
   tap "start-phone"
   type "phone-input" "01012345678"
@@ -473,6 +476,7 @@ test "a blocked code can ask for a new one at once (fo-mobile), and a resend the
   expect sent sendCode times == 2
 
 test "a resend held back counts down, and a later refusal says why instead of the old countdown"
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/send" method POST with 200 {"data": {"cooldownSeconds": 60, "expiresAt": "2026-12-03T00:00:00Z"}}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/auth/phone/verify" method POST with 429 {"error": {"code": "RATE_LIMITED", "message": "too many attempts"}}
   tap "start-phone"

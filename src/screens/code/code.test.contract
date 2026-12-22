@@ -841,6 +841,7 @@ test "the Code @ menu explains a missing GitHub connection"
   expect tree missing "code-mention-file-title"
 
 test "the Code @ menu says when the session has no files"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/code/sessions/new/files" with 200 {"data": []}
   at "/code/new"
