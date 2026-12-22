@@ -11,6 +11,7 @@ use super::runtime::Start;
 use super::App;
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::redact_secrets;
+use crate::shared::infra::language::app_text;
 use crate::shared::utils::constants::DAY_MS;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::shared::utils::time::iso_string;
@@ -30,9 +31,9 @@ const MAX_STACK_BYTES: usize = 65536;
 const MAX_CRUMBS: usize = 50;
 const MAX_CRUMB_CHARS: usize = 500;
 const STACK_PREVIEW: usize = 600;
-const RETRY_NOTICE: &str = "잠시 뒤에 다시 보낼게요";
-const BLOCKED_NOTICE: &str = "지금은 보낼 수 없어요.";
-const FAILED_NOTICE: &str = "보내지 못했어요. 잠시 뒤에 다시 시도해 주세요.";
+const RETRY_NOTICE: &str = "crash.retryNotice";
+const BLOCKED_NOTICE: &str = "crash.blocked";
+const FAILED_NOTICE: &str = "crash.failed";
 const REPORT_KEYS: [&str; 8] = ["appVersion", "build", "platform", "osVersion", "message", "stack", "breadcrumbs", "occurredAt"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -340,13 +341,15 @@ impl Flow for SendCrash {
                 app.crash.blocked = matches!(got, Got::Storage(Ok(_)));
                 if app.crash.blocked {
                     app.crash.phase = Phase::Unavailable;
-                    app.crash.notice = BLOCKED_NOTICE.into();
+                    let notice = app_text(app, BLOCKED_NOTICE, &[]);
+                    app.crash.notice = notice;
                     self.stage = SendStage::Done;
                     return done(app, now);
                 }
                 if now < app.crash.retry_at {
                     app.crash.phase = Phase::Retry;
-                    app.crash.notice = RETRY_NOTICE.into();
+                    let notice = app_text(app, RETRY_NOTICE, &[]);
+                    app.crash.notice = notice;
                     self.stage = SendStage::Done;
                     return done(app, now);
                 }
@@ -381,7 +384,8 @@ impl Flow for SendCrash {
                     let retry_at = now + secs as f64 * 1000.0;
                     app.crash.retry_at = retry_at;
                     app.crash.phase = Phase::Retry;
-                    app.crash.notice = RETRY_NOTICE.into();
+                    let notice = app_text(app, RETRY_NOTICE, &[]);
+                    app.crash.notice = notice;
                     self.stage = SendStage::WriteRetry;
                     Next::Need(Need::Storage(
                         "fs.atomicWriteFile",
@@ -398,7 +402,8 @@ impl Flow for SendCrash {
                 Got::Api(Err(failure)) if failure.status == 404 || failure.status == 501 => {
                     app.crash.blocked = true;
                     app.crash.phase = Phase::Unavailable;
-                    app.crash.notice = BLOCKED_NOTICE.into();
+                    let notice = app_text(app, BLOCKED_NOTICE, &[]);
+                    app.crash.notice = notice;
                     self.stage = SendStage::WriteBlocked;
                     Next::Need(Need::Storage(
                         "fs.atomicWriteFile",
@@ -407,7 +412,8 @@ impl Flow for SendCrash {
                 }
                 Got::Api(Err(_)) => {
                     app.crash.phase = Phase::Failed;
-                    app.crash.notice = FAILED_NOTICE.into();
+                    let notice = app_text(app, FAILED_NOTICE, &[]);
+                    app.crash.notice = notice;
                     self.stage = SendStage::Done;
                     done(app, now)
                 }

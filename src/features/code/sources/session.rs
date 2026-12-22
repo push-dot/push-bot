@@ -22,6 +22,8 @@ use crate::features::code::constants::{
 };
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::errors::{malformed_failure, ApiFailure};
+use crate::shared::infra::language::app_text;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::text::split_paragraphs;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -65,6 +67,7 @@ fn plan_heading(body: &str) -> Option<String> {
 
 #[derive(Debug, Clone, PartialEq)]
 struct View {
+    language: String,
     loaded: bool,
     id: String,
     title: String,
@@ -93,10 +96,19 @@ struct View {
 
 impl View {
     fn fresh(route: &str) -> View {
+        View::fresh_in("ko", route)
+    }
+
+    fn fresh_in(language: &str, route: &str) -> View {
         View {
+            language: language.into(),
             loaded: route == "new",
             id: String::new(),
-            title: if route == "new" { "새 세션".into() } else { String::new() },
+            title: if route == "new" {
+                catalog_text(language, "code.session.new", &[])
+            } else {
+                String::new()
+            },
             status: "idle".into(),
             error: String::new(),
             error_code: String::new(),
@@ -145,7 +157,7 @@ impl View {
                     body: line.body.clone(),
                     blocks: line.blocks.iter().cloned().map(block_shape).collect(),
                     paragraphs: line.paragraphs.iter().map(|p| p.iter().cloned().map(block_shape).collect()).collect(),
-                    attachments: line.attachments.iter().map(attachment_shape).collect(),
+                    attachments: line.attachments.iter().map(|a| attachment_shape_in(&self.language, a)).collect(),
                     plan: line.plan,
                     plan_title: line.plan_title.clone(),
                 })
@@ -196,8 +208,12 @@ struct Slot {
 
 impl Slot {
     fn fresh(route: &str) -> Slot {
+        Slot::fresh_in("ko", route)
+    }
+
+    fn fresh_in(language: &str, route: &str) -> Slot {
         Slot {
-            view: View::fresh(route),
+            view: View::fresh_in(language, route),
             pending: None,
             pending_model: String::new(),
             pending_attachments: Vec::new(),
@@ -215,10 +231,15 @@ impl Slot {
 #[derive(Debug, Default)]
 pub struct Desk {
     sign_in: u64,
+    language: String,
     slots: HashMap<String, Slot>,
 }
 
 impl Desk {
+    pub fn set_language(&mut self, language: &str) {
+        self.language = language.into();
+    }
+
     pub fn sync(&mut self, sign_in: u64) {
         if self.sign_in != sign_in {
             self.slots.clear();
@@ -227,7 +248,7 @@ impl Desk {
     }
 
     fn slot(&mut self, route: &str) -> &mut Slot {
-        self.slots.entry(route.to_string()).or_insert_with(|| Slot::fresh(route))
+        self.slots.entry(route.to_string()).or_insert_with(|| Slot::fresh_in(&self.language, route))
     }
 
     pub fn rename_slot(&mut self, from: &str, to: &str) {
@@ -249,9 +270,9 @@ fn emit(view: &View) -> Next {
     Next::Emit(Reply::Answer(Ok(view.value())))
 }
 
-fn failure_text(failure: &ApiFailure, fallback: &str) -> String {
+fn failure_text(language: &str, failure: &ApiFailure, fallback_key: &str) -> String {
     if failure.message.is_empty() {
-        fallback.to_string()
+        catalog_text(language, fallback_key, &[])
     } else {
         failure.message.clone()
     }
@@ -293,18 +314,18 @@ fn is_attachment_failure(failure: &ApiFailure) -> bool {
     detail(failure, "field") == Some("attachments") || failure.code == "ATTACHMENT_IN_USE"
 }
 
-fn send_failure(failure: &ApiFailure) -> (String, String) {
+fn send_failure(language: &str, failure: &ApiFailure) -> (String, String) {
     let id = detail(failure, "id").unwrap_or_default().to_string();
     if detail(failure, "field") == Some("attachments") {
-        return (ATTACHMENTS_REJECTED.into(), id);
+        return (catalog_text(language, ATTACHMENTS_REJECTED, &[]), id);
     }
     if failure.code == "ATTACHMENT_IN_USE" {
-        return (ATTACHMENT_IN_USE_MESSAGE.into(), id);
+        return (catalog_text(language, ATTACHMENT_IN_USE_MESSAGE, &[]), id);
     }
     if failure.status == 413 {
-        return (ATTACHMENTS_TOO_BIG.into(), String::new());
+        return (catalog_text(language, ATTACHMENTS_TOO_BIG, &[]), String::new());
     }
-    (failure_text(failure, SEND_FAILED), String::new())
+    (failure_text(language, failure, SEND_FAILED), String::new())
 }
 
 fn model_rejected_outcome(outcome: &exact_runner::Outcome) -> bool {
@@ -325,11 +346,11 @@ fn accept(slot: &mut Slot) {
     }
 }
 
-fn kind_label(kind: &str) -> String {
+fn kind_label(language: &str, kind: &str) -> String {
     match kind {
-        "image" => "이미지".into(),
+        "image" => catalog_text(language, "code.session.kind.image", &[]),
         "pdf" => "PDF".into(),
-        "text" => "텍스트".into(),
+        "text" => catalog_text(language, "code.session.kind.text", &[]),
         other => other.into(),
     }
 }
@@ -344,24 +365,24 @@ fn size_label(bytes: f64) -> String {
     }
 }
 
-fn attachment_shape(attachment: &AttachmentWire) -> shapes::CodeAttachment {
+fn attachment_shape_in(language: &str, attachment: &AttachmentWire) -> shapes::CodeAttachment {
     shapes::CodeAttachment {
         id: attachment.id.clone(),
         name: attachment.name.clone(),
-        kind: kind_label(&attachment.kind),
+        kind: kind_label(language, &attachment.kind),
         size: size_label(attachment.size_bytes),
     }
 }
 
-fn note_of(kind: &str, text: &str, name: &str) -> String {
+fn note_of(language: &str, kind: &str, text: &str, name: &str) -> String {
     if !text.is_empty() {
         return text.to_string();
     }
     match kind {
-        "status" if name == "planning" => "계획을 세우는 중".into(),
-        "status" if name == "plugins" => "플러그인을 준비하는 중".into(),
-        "status" if name == "waiting_input" => "입력을 기다리고 있어요".into(),
-        "tool" if !name.is_empty() => format!("도구 {name}"),
+        "status" if name == "planning" => catalog_text(language, "code.session.note.planning", &[]),
+        "status" if name == "plugins" => catalog_text(language, "code.session.note.plugins", &[]),
+        "status" if name == "waiting_input" => catalog_text(language, "code.session.note.waiting", &[]),
+        "tool" if !name.is_empty() => catalog_text(language, "code.session.tool", &[("name", name)]),
         _ => String::new(),
     }
 }
@@ -410,7 +431,7 @@ enum Frame {
     },
 }
 
-fn frame_of(data: &str) -> Option<Frame> {
+fn frame_of(language: &str, data: &str) -> Option<Frame> {
     let v: Json = serde_json::from_str(data).ok()?;
     let kind = v.get("type").and_then(Json::as_str)?;
     let seq = v.get("seq").and_then(Json::as_f64).unwrap_or(0.0);
@@ -422,11 +443,11 @@ fn frame_of(data: &str) -> Option<Frame> {
         "status" if phase == "network_blocked" => Frame::NetworkBlocked { seq },
         "status" => Frame::Status {
             seq,
-            note: note_of("status", text, phase),
+            note: note_of(language, "status", text, phase),
         },
         "tool" => Frame::Tool {
             seq,
-            note: note_of("tool", text, name),
+            note: note_of(language, "tool", text, name),
         },
         "diff" => Frame::Diff {
             seq,
@@ -461,8 +482,7 @@ fn frame_of(data: &str) -> Option<Frame> {
                 .get("message")
                 .and_then(Json::as_str)
                 .or_else(|| v.get("error").and_then(|e| e.get("message")).and_then(Json::as_str))
-                .unwrap_or(SEND_FAILED)
-                .to_string(),
+                .map_or_else(|| catalog_text(language, SEND_FAILED, &[]), str::to_string),
             user_message: v
                 .get("userMessage")
                 .and_then(Json::as_str)
@@ -475,12 +495,12 @@ fn frame_of(data: &str) -> Option<Frame> {
     })
 }
 
-fn push_network_blocked(lines: &mut Vec<Line>, seq: f64) {
+fn push_network_blocked(language: &str, lines: &mut Vec<Line>, seq: f64) {
     let id = format!("network-blocked-{}", seq_text(seq));
     if lines.iter().any(|line| line.id == id) {
         return;
     }
-    let body = NETWORK_BLOCKED_LINE.to_string();
+    let body = catalog_text(language, NETWORK_BLOCKED_LINE, &[]);
     lines.push(Line {
         id,
         role: "assistant".into(),
@@ -493,7 +513,7 @@ fn push_network_blocked(lines: &mut Vec<Line>, seq: f64) {
     });
 }
 
-fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
+fn apply_saved(language: &str, view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWire>) {
     let from_bot_plan = view.from_bot_plan;
     let mut first_user = true;
     view.lines = messages
@@ -531,7 +551,7 @@ fn apply_saved(view: &mut View, messages: Vec<MessageWire>, events: Vec<EventWir
     for event in events {
         view.seq = view.seq.max(event.seq);
         if event.kind == "status" && event.phase == "network_blocked" {
-            push_network_blocked(&mut view.lines, event.seq);
+            push_network_blocked(language, &mut view.lines, event.seq);
         } else if event.kind == "token" {
             view.live.push_str(&event.text);
         } else if (event.kind == "status" || event.kind == "tool") && !event.text.is_empty() {
@@ -563,7 +583,7 @@ fn fold_live(view: &mut View) {
     });
 }
 
-fn apply_frame(view: &mut View, frame: Frame) -> bool {
+fn apply_frame(language: &str, view: &mut View, frame: Frame) -> bool {
     match frame {
         Frame::Token { seq, text } => {
             view.seq = view.seq.max(seq);
@@ -581,7 +601,7 @@ fn apply_frame(view: &mut View, frame: Frame) -> bool {
         }
         Frame::NetworkBlocked { seq } => {
             view.seq = view.seq.max(seq);
-            push_network_blocked(&mut view.lines, seq);
+            push_network_blocked(language, &mut view.lines, seq);
             view.running = true;
             false
         }
@@ -751,7 +771,7 @@ impl Thread {
         slot.view.link.clear();
         slot.view.running = true;
         if id.is_empty() {
-            slot.view.error = SEND_FAILED.into();
+            slot.view.error = catalog_text(&slot.view.language, SEND_FAILED, &[]);
             slot.view.running = false;
             return self.done(app);
         }
@@ -760,6 +780,7 @@ impl Thread {
     }
 
     fn begin_send(&mut self, app: &mut App, store: &Store, token: Option<&str>, text: String) -> Next {
+        let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
         slot.terminal = false;
         slot.cancel = false;
@@ -810,7 +831,7 @@ impl Thread {
         }
         slot.view.running = false;
         slot.view.link.clear();
-        slot.view.error = STREAM_LOST.into();
+        slot.view.error = catalog_text(&slot.view.language, STREAM_LOST, &[]);
         slot.view.bump();
         answer(&slot.view.clone())
     }
@@ -871,10 +892,11 @@ impl crate::app::flow::Flow for Thread {
             (Step::Creating, Got::Api(result)) => match data_of(Got::Api(result)) {
                 Ok(Some(body)) => match read_session(&body) {
                     Some(session) => {
+                        let default_title = app_text(app, "code.session.new", &[]);
                         let (cancel, session_id) = {
                             let slot = app.code().slot(&route);
                             slot.view.id = session.id.clone();
-                            if slot.view.title.is_empty() || slot.view.title == "새 세션" {
+                            if slot.view.title.is_empty() || slot.view.title == default_title {
                                 slot.view.title = session.title.clone();
                             }
                             slot.view.status = session.outcome.clone().unwrap_or_else(|| session.status.clone());
@@ -890,21 +912,27 @@ impl crate::app::flow::Flow for Thread {
                         }
                         self.token(Then::Follow)
                     }
-                    None => self.fail_send(app, "", SEND_FAILED.into(), None),
+                    None => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 },
-                Ok(None) => self.fail_send(app, "", SEND_FAILED.into(), None),
+                Ok(None) => self.fail_send(app, "", app_text(app, SEND_FAILED, &[]), None),
                 Err(failure) => {
                     if is_attachment_failure(&failure) || failure.status == 413 {
-                        let (message, id) = send_failure(&failure);
+                        let (message, id) = send_failure(&app.language, &failure);
                         let slot = app.code().slot(&route);
                         slot.view.error_attachment = id;
                         self.fail_send(app, "", message, None)
                     } else if model_rejection(&failure.code) {
+                        let message = app_text(app, MODEL_NOT_ALLOWED_MESSAGE, &[]);
                         let slot = app.code().slot(&route);
                         slot.view.model_rejected = true;
-                        self.fail_send(app, "", MODEL_NOT_ALLOWED_MESSAGE.into(), None)
+                        self.fail_send(app, "", message, None)
                     } else {
-                        self.fail_send(app, &failure.code, failure_text(&failure, SEND_FAILED), failure.user_message.clone())
+                        self.fail_send(
+                            app,
+                            &failure.code,
+                            failure_text(&app.language, &failure, SEND_FAILED),
+                            failure.user_message.clone(),
+                        )
                     }
                 }
             },
@@ -918,7 +946,8 @@ impl crate::app::flow::Flow for Thread {
                         if let Some(session) = session.as_ref() {
                             fill_session(&mut slot.view, session);
                         }
-                        apply_saved(&mut slot.view, messages, events);
+                        let language = slot.view.language.clone();
+                        apply_saved(&language, &mut slot.view, messages, events);
                         slot.view.loaded = true;
                         slot.view.error.clear();
                         slot.view.error_code.clear();
@@ -947,7 +976,7 @@ impl crate::app::flow::Flow for Thread {
                 Ok(None) => {
                     let slot = app.code().slot(&route);
                     slot.view.loaded = true;
-                    slot.view.error = SESSIONS_FAILED.into();
+                    slot.view.error = catalog_text(&slot.view.language, SESSIONS_FAILED, &[]);
                     self.done(app)
                 }
                 Err(failure) => {
@@ -957,7 +986,7 @@ impl crate::app::flow::Flow for Thread {
                     slot.view.error = if slot.view.plan_gate {
                         String::new()
                     } else {
-                        failure_text(&failure, SESSIONS_FAILED)
+                        failure_text(&slot.view.language, &failure, SESSIONS_FAILED)
                     };
                     self.done(app)
                 }
@@ -1017,7 +1046,7 @@ impl crate::app::flow::Flow for Thread {
                     app.code().slot(&route).view.running = false;
                     return self.show(app);
                 }
-                if let Some(frame) = frame_of(&message.data) {
+                if let Some(frame) = frame_of(&app.language, &message.data) {
                     let pending = matches!(&frame, Frame::PublishPending { .. });
                     let action_pending = matches!(&frame, Frame::ActionPending { .. });
                     let slot = app.code().slot(&route);
@@ -1028,7 +1057,8 @@ impl crate::app::flow::Flow for Thread {
                         slot.actions_dirty = true;
                     }
                     accept(slot);
-                    slot.terminal = apply_frame(&mut slot.view, frame);
+                    let language = slot.view.language.clone();
+                    slot.terminal = apply_frame(&language, &mut slot.view, frame);
                 }
                 self.at = Step::Streaming;
                 self.show(app)
@@ -1060,7 +1090,7 @@ impl crate::app::flow::Flow for Thread {
                 }
                 if let Some(failure) = outcome_failure(&outcome) {
                     if is_attachment_failure(&failure) || failure.status == 413 {
-                        let (message, id) = send_failure(&failure);
+                        let (message, id) = send_failure(&slot.view.language, &failure);
                         slot.view.error_attachment = id;
                         return self.fail_send(app, "", message, None);
                     }
@@ -1070,7 +1100,7 @@ impl crate::app::flow::Flow for Thread {
                 }
                 if model_rejected_outcome(&outcome) {
                     slot.view.model_rejected = true;
-                    slot.view.error = MODEL_NOT_ALLOWED_MESSAGE.into();
+                    slot.view.error = catalog_text(&slot.view.language, MODEL_NOT_ALLOWED_MESSAGE, &[]);
                     slot.view.running = false;
                     slot.view.link.clear();
                     slot.view.bump();
@@ -1129,6 +1159,7 @@ impl Send {
 
 impl crate::app::flow::Flow for Send {
     fn step(&mut self, app: &mut App, _store: &mut Store, _now: f64, _got: Got) -> Next {
+        let default_title = app_text(app, "code.session.new", &[]);
         let slot = app.code().slot(&self.route);
         slot.view.lines.push(Line {
             id: format!("local-{}", slot.view.lines.len() + 1),
@@ -1140,7 +1171,7 @@ impl crate::app::flow::Flow for Send {
             plan: false,
             plan_title: String::new(),
         });
-        if slot.view.title.is_empty() || slot.view.title == "새 세션" {
+        if slot.view.title.is_empty() || slot.view.title == default_title {
             slot.view.title = title_of(&self.text);
         }
         slot.pending = Some(self.text.clone());
@@ -1206,7 +1237,7 @@ impl crate::app::flow::Flow for Stop {
                             slot.view.error = if failure.code == NEEDS_PERSON {
                                 failure.user_message.clone().unwrap_or_default()
                             } else {
-                                failure_text(&failure, SEND_FAILED)
+                                failure_text(&slot.view.language, &failure, SEND_FAILED)
                             };
                         }
                     }
@@ -1259,30 +1290,30 @@ impl PublishAction {
     }
 
     fn fail(&self, app: &mut App, failure: &ApiFailure) -> Next {
+        let not_connected = app_text(app, PUBLISH_GITHUB_NOT_CONNECTED, &[]);
+        let push_failed = app_text(app, PUBLISH_PUSH_FAILED, &[]);
+        let network = app_text(app, PUBLISH_NETWORK, &[]);
+        let discard_failed = app_text(app, PUBLISH_DISCARD_FAILED, &[]);
         let slot = app.code().slot(&self.route);
         if failure.code == GITHUB_NOT_CONNECTED {
-            slot.view.publish_error = PUBLISH_GITHUB_NOT_CONNECTED.into();
+            slot.view.publish_error = not_connected;
         } else if failure.code == GITHUB_PUSH_FAILED || (self.approve && failure.status == 502) {
             if slot.view.has_publish {
                 slot.view.publish.status = "FAILED".into();
                 slot.view.publish.error = PublishErrorWire {
                     code: GITHUB_PUSH_FAILED.into(),
-                    message: PUBLISH_PUSH_FAILED.into(),
+                    message: push_failed,
                 };
                 slot.view.publish_error.clear();
             } else {
-                slot.view.publish_error = PUBLISH_PUSH_FAILED.into();
+                slot.view.publish_error = push_failed;
             }
         } else if failure.status == 0 {
-            slot.view.publish_error = PUBLISH_NETWORK.into();
+            slot.view.publish_error = network;
         } else if !failure.message.is_empty() {
             slot.view.publish_error = failure.message.clone();
         } else {
-            slot.view.publish_error = if self.approve {
-                PUBLISH_PUSH_FAILED.into()
-            } else {
-                PUBLISH_DISCARD_FAILED.into()
-            };
+            slot.view.publish_error = if self.approve { push_failed } else { discard_failed };
         }
         slot.view.bump();
         self.done(app)
@@ -1317,9 +1348,9 @@ impl crate::app::flow::Flow for PublishAction {
                         }
                         None => {
                             slot.view.publish_error = if self.approve {
-                                PUBLISH_PUSH_FAILED.into()
+                                catalog_text(&slot.view.language, PUBLISH_PUSH_FAILED, &[])
                             } else {
-                                PUBLISH_DISCARD_FAILED.into()
+                                catalog_text(&slot.view.language, PUBLISH_DISCARD_FAILED, &[])
                             };
                         }
                     }
@@ -1327,12 +1358,13 @@ impl crate::app::flow::Flow for PublishAction {
                     self.done(app)
                 }
                 Ok(None) => {
-                    let slot = app.code().slot(&route);
-                    slot.view.publish_error = if self.approve {
-                        PUBLISH_PUSH_FAILED.into()
+                    let text = if self.approve {
+                        app_text(app, PUBLISH_PUSH_FAILED, &[])
                     } else {
-                        PUBLISH_DISCARD_FAILED.into()
+                        app_text(app, PUBLISH_DISCARD_FAILED, &[])
                     };
+                    let slot = app.code().slot(&route);
+                    slot.view.publish_error = text;
                     slot.view.bump();
                     self.done(app)
                 }
@@ -1367,35 +1399,39 @@ fn set_action_client_error(view: &mut View, id: &str, text: String) {
     }
 }
 
-fn set_action_failure(view: &mut View, id: &str, approve: bool, failure: &ApiFailure) {
+fn set_action_failure(language: &str, view: &mut View, id: &str, approve: bool, failure: &ApiFailure) {
     let Some(action) = action_mut(view, id) else {
         return;
     };
     if failure.code == GITHUB_NOT_CONNECTED {
-        action.client_error = ACTION_GITHUB_NOT_CONNECTED.into();
+        action.client_error = catalog_text(language, ACTION_GITHUB_NOT_CONNECTED, &[]);
     } else if failure.code == PR_NOT_FROM_SESSION {
-        action.client_error = ACTION_PR_NOT_FROM_SESSION.into();
+        action.client_error = catalog_text(language, ACTION_PR_NOT_FROM_SESSION, &[]);
     } else if failure.code == PR_NOT_MERGEABLE {
-        action.client_error = ACTION_PR_NOT_MERGEABLE.into();
+        action.client_error = catalog_text(language, ACTION_PR_NOT_MERGEABLE, &[]);
     } else if failure.code == CHECKS_FAILING {
-        action.client_error = ACTION_CHECKS_FAILING.into();
+        action.client_error = catalog_text(language, ACTION_CHECKS_FAILING, &[]);
     } else if failure.code == BRANCH_PROTECTED {
-        action.client_error = ACTION_BRANCH_PROTECTED.into();
+        action.client_error = catalog_text(language, ACTION_BRANCH_PROTECTED, &[]);
     } else if failure.code == GITHUB_PERMISSION_REQUIRED {
-        action.client_error = ACTION_GITHUB_PERMISSION_REQUIRED.into();
+        action.client_error = catalog_text(language, ACTION_GITHUB_PERMISSION_REQUIRED, &[]);
     } else if failure.code == GITHUB_REPO_NOT_ALLOWED {
-        action.client_error = ACTION_GITHUB_REPO_NOT_ALLOWED.into();
+        action.client_error = catalog_text(language, ACTION_GITHUB_REPO_NOT_ALLOWED, &[]);
     } else if failure.code == GITHUB_CALL_FAILED || failure.status == 502 {
         action.status = "FAILED".into();
         action.error = ActionErrorWire {
             code: GITHUB_CALL_FAILED.into(),
-            message: ACTION_GITHUB_CALL_FAILED.into(),
+            message: catalog_text(language, ACTION_GITHUB_CALL_FAILED, &[]),
         };
         action.client_error.clear();
     } else if failure.status == 0 {
-        action.client_error = ACTION_NETWORK.into();
+        action.client_error = catalog_text(language, ACTION_NETWORK, &[]);
     } else {
-        action.client_error = if approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+        action.client_error = if approve {
+            catalog_text(language, ACTION_FAILED, &[])
+        } else {
+            catalog_text(language, ACTION_DISCARD_FAILED, &[])
+        };
     }
 }
 
@@ -1431,8 +1467,9 @@ impl ActionDecision {
     }
 
     fn fail(&self, app: &mut App, failure: &ApiFailure) -> Next {
+        let language = app.language.clone();
         let slot = app.code().slot(&self.route);
-        set_action_failure(&mut slot.view, &self.action_id, self.approve, failure);
+        set_action_failure(&language, &mut slot.view, &self.action_id, self.approve, failure);
         slot.view.bump();
         self.done(app)
     }
@@ -1467,7 +1504,11 @@ impl crate::app::flow::Flow for ActionDecision {
                             }
                         }
                         None => {
-                            let text = if self.approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
+                            let text = if self.approve {
+                                catalog_text(&slot.view.language, ACTION_FAILED, &[])
+                            } else {
+                                catalog_text(&slot.view.language, ACTION_DISCARD_FAILED, &[])
+                            };
                             set_action_client_error(&mut slot.view, &self.action_id, text);
                         }
                     }
@@ -1475,8 +1516,12 @@ impl crate::app::flow::Flow for ActionDecision {
                     self.done(app)
                 }
                 Ok(None) => {
+                    let text = if self.approve {
+                        app_text(app, ACTION_FAILED, &[])
+                    } else {
+                        app_text(app, ACTION_DISCARD_FAILED, &[])
+                    };
                     let slot = app.code().slot(&route);
-                    let text = if self.approve { ACTION_FAILED.into() } else { ACTION_DISCARD_FAILED.into() };
                     set_action_client_error(&mut slot.view, &self.action_id, text);
                     slot.view.bump();
                     self.done(app)
@@ -1502,7 +1547,7 @@ impl crate::app::flow::Flow for ActionDecision {
     }
 }
 
-pub fn list_view_counted(body: Result<Option<Json>, ApiFailure>) -> Result<(Value, usize), ApiFailure> {
+pub fn list_view_counted(language: &str, body: Result<Option<Json>, ApiFailure>) -> Result<(Value, usize), ApiFailure> {
     let (items, error, dropped) = match body {
         Ok(Some(body)) => {
             if !body.is_array() {
@@ -1520,7 +1565,7 @@ pub fn list_view_counted(body: Result<Option<Json>, ApiFailure>) -> Result<(Valu
             (rows, String::new(), dropped)
         }
         Ok(None) => return Err(malformed_failure(200)),
-        Err(failure) => (Vec::new(), failure_text(&failure, SESSIONS_FAILED), 0),
+        Err(failure) => (Vec::new(), failure_text(language, &failure, SESSIONS_FAILED), 0),
     };
     Ok((shapes::CodeSessions { loaded: true, items, error }.to_value(), dropped))
 }
@@ -1548,14 +1593,14 @@ mod tests {
         let mut view = View::fresh("s1");
         view.from_bot_plan = true;
         view.title = "세션 제목".into();
-        apply_saved(&mut view, vec![message("본문만 있어요")], Vec::new());
+        apply_saved("ko", &mut view, vec![message("본문만 있어요")], Vec::new());
         assert!(!view.lines[0].plan);
         assert_eq!(view.lines[0].plan_title, "");
 
         let mut view = View::fresh("s1");
         view.from_bot_plan = true;
         view.title = "세션 제목".into();
-        apply_saved(&mut view, vec![message("# 포트폴리오\n\n본문")], Vec::new());
+        apply_saved("ko", &mut view, vec![message("# 포트폴리오\n\n본문")], Vec::new());
         assert!(view.lines[0].plan);
         assert_eq!(view.lines[0].plan_title, "포트폴리오");
     }
@@ -1572,13 +1617,14 @@ mod tests {
     #[test]
     fn a_network_blocked_status_adds_a_log_line_and_does_not_replace_the_status_note() {
         let mut view = View::fresh("s1");
-        assert!(!apply_frame(&mut view, Frame::NetworkBlocked { seq: 1.0 }));
+        assert!(!apply_frame("ko", &mut view, Frame::NetworkBlocked { seq: 1.0 }));
         assert_eq!(view.lines.len(), 1);
-        assert_eq!(view.lines[0].body, NETWORK_BLOCKED_LINE);
+        assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
         assert_eq!(view.lines[0].id, "network-blocked-1");
         assert!(view.note.is_empty());
 
         assert!(!apply_frame(
+            "ko",
             &mut view,
             Frame::Status {
                 seq: 2.0,
@@ -1587,9 +1633,9 @@ mod tests {
         ));
         assert_eq!(view.note, "계획을 세우는 중");
         assert_eq!(view.lines.len(), 1);
-        assert_eq!(view.lines[0].body, NETWORK_BLOCKED_LINE);
+        assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
 
-        apply_frame(&mut view, Frame::NetworkBlocked { seq: 1.0 });
+        apply_frame("ko", &mut view, Frame::NetworkBlocked { seq: 1.0 });
         assert_eq!(view.lines.len(), 1);
     }
 
@@ -1602,9 +1648,9 @@ mod tests {
             text: String::new(),
             phase: "network_blocked".into(),
         }];
-        apply_saved(&mut view, Vec::new(), events);
+        apply_saved("ko", &mut view, Vec::new(), events);
         assert_eq!(view.lines.len(), 1);
-        assert_eq!(view.lines[0].body, NETWORK_BLOCKED_LINE);
+        assert_eq!(view.lines[0].body, "허용되지 않은 주소라 막았어요");
         assert_eq!(view.lines[0].id, "network-blocked-3");
         assert!(view.note.is_empty());
     }
@@ -1615,7 +1661,7 @@ mod tests {
             { "id": "s1", "title": "취소한 작업", "status": "idle", "outcome": "cancelled" },
             { "id": "s2", "title": "새 작업", "status": "idle", "outcome": null }
         ]);
-        let value = list_view_counted(Ok(Some(body))).unwrap().0;
+        let value = list_view_counted("ko", Ok(Some(body))).unwrap().0;
         let parsed = shapes::CodeSessions::from_value(&value).unwrap();
         assert_eq!(parsed.items[0].status, "cancelled");
         assert_eq!(parsed.items[1].status, "idle");
@@ -1623,13 +1669,14 @@ mod tests {
 
     #[test]
     fn a_session_list_body_that_is_not_an_array_is_malformed() {
-        assert_eq!(list_view_counted(Ok(Some(json!({ "items": [] })))).unwrap_err().code, "INVALID_RESPONSE");
-        assert_eq!(list_view_counted(Ok(None)).unwrap_err().code, "INVALID_RESPONSE");
+        assert_eq!(list_view_counted("ko", Ok(Some(json!({ "items": [] })))).unwrap_err().code, "INVALID_RESPONSE");
+        assert_eq!(list_view_counted("ko", Ok(None)).unwrap_err().code, "INVALID_RESPONSE");
     }
 
     #[test]
     fn a_publish_pending_frame_parses_its_id_files_and_totals() {
         let frame = frame_of(
+            "ko",
             r#"{"type":"publish_pending","publishId":"p1","seq":2,"files":[{"path":"src/a.rs","status":"modified","added":2,"removed":1}],"totals":{"files":1,"added":2,"removed":1}}"#,
         );
         match frame {
@@ -1667,7 +1714,7 @@ mod tests {
                 removed: 1.0,
             },
         };
-        assert!(!apply_frame(&mut view, frame));
+        assert!(!apply_frame("ko", &mut view, frame));
         assert_eq!(view.publish.status, "PENDING");
         assert_eq!(view.publish.title, "기존 제목");
         assert_eq!(view.publish.files.len(), 1);
@@ -1699,7 +1746,7 @@ mod tests {
                 ..ActionWire::default()
             },
         };
-        assert!(!apply_frame(&mut view, first));
+        assert!(!apply_frame("ko", &mut view, first));
         assert_eq!(view.actions.len(), 1);
         let duplicate = Frame::ActionPending {
             seq: 2.0,
@@ -1711,7 +1758,7 @@ mod tests {
                 ..ActionWire::default()
             },
         };
-        apply_frame(&mut view, duplicate);
+        apply_frame("ko", &mut view, duplicate);
         assert_eq!(view.actions.len(), 1);
         assert_eq!(view.actions[0].title, "첫 제안");
         assert_eq!(view.seq, 2.0);
@@ -1742,17 +1789,17 @@ mod tests {
             ..ActionWire::default()
         });
         let conflict = crate::shared::api::errors::failure_from(409, Some(&json!({ "error": { "code": "CHECKS_FAILING", "message": "checks failed" } })), "");
-        set_action_failure(&mut view, "a1", true, &conflict);
-        assert_eq!(view.actions[0].client_error, ACTION_CHECKS_FAILING);
+        set_action_failure("ko", &mut view, "a1", true, &conflict);
+        assert_eq!(view.actions[0].client_error, "체크가 끝나야 머지할 수 있어요.");
         assert_eq!(view.actions[0].status, "PENDING");
         let failed = crate::shared::api::errors::failure_from(
             502,
             Some(&json!({ "error": { "code": "GITHUB_CALL_FAILED", "message": "GitHub call failed" } })),
             "",
         );
-        set_action_failure(&mut view, "a1", true, &failed);
+        set_action_failure("ko", &mut view, "a1", true, &failed);
         assert_eq!(view.actions[0].status, "FAILED");
-        assert_eq!(view.actions[0].error.message, ACTION_GITHUB_CALL_FAILED);
+        assert_eq!(view.actions[0].error.message, "GitHub에서 처리하지 못했어요.");
         assert_eq!(view.actions[0].client_error, "");
     }
 
@@ -1776,8 +1823,8 @@ mod tests {
         });
         assert!(!model_rejected_outcome(&outcome));
         let failure = outcome_failure(&outcome).unwrap();
-        let (message, id) = send_failure(&failure);
-        assert_eq!(message, ATTACHMENTS_REJECTED);
+        let (message, id) = send_failure("ko", &failure);
+        assert_eq!(message, "보낼 수 없는 파일이 있어요. 표시된 파일을 빼고 다시 올려 주세요.");
         assert_eq!(id, "att-1");
     }
 
@@ -1791,8 +1838,8 @@ mod tests {
         });
         assert!(!ended_no_active_stream(&outcome));
         let failure = outcome_failure(&outcome).unwrap();
-        let (message, id) = send_failure(&failure);
-        assert_eq!(message, ATTACHMENT_IN_USE_MESSAGE);
+        let (message, id) = send_failure("ko", &failure);
+        assert_eq!(message, "이미 다른 메시지에 쓴 파일이에요. 파일을 다시 올려 주세요.");
         assert_eq!(id, "att-1");
     }
 
@@ -1819,14 +1866,17 @@ mod tests {
             user_message: None,
             details: None,
         };
-        assert_eq!(send_failure(&failure).0, ATTACHMENTS_TOO_BIG);
+        assert_eq!(
+            send_failure("ko", &failure).0,
+            "한 번에 25MB까지 보낼 수 있어요. 파일을 줄여서 다시 보내 주세요."
+        );
     }
 
     #[test]
     fn attachment_labels_are_short_korean_sizes() {
-        assert_eq!(kind_label("image"), "이미지");
-        assert_eq!(kind_label("pdf"), "PDF");
-        assert_eq!(kind_label("text"), "텍스트");
+        assert_eq!(kind_label("ko", "image"), "이미지");
+        assert_eq!(kind_label("ko", "pdf"), "PDF");
+        assert_eq!(kind_label("ko", "text"), "텍스트");
         assert_eq!(size_label(500.0), "500B");
         assert_eq!(size_label(2048.0), "2KB");
         assert_eq!(size_label(5.0 * 1024.0 * 1024.0), "5.0MB");

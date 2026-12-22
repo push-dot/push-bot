@@ -1,5 +1,6 @@
 use crate::features::applications::constants::BOARD_PALETTE;
 use crate::features::materials::is_web_url;
+use crate::shared::utils::catalog::catalog_text;
 use crate::shared::utils::number::js_number;
 use crate::shared::utils::text::initial_of;
 
@@ -66,6 +67,19 @@ pub fn stage_badge(stage: ApplicationStage) -> &'static str {
     }
 }
 
+pub fn stage_badge_in(language: &str, stage: ApplicationStage) -> String {
+    use ApplicationStage::*;
+    let key = match stage {
+        Discovered | Preparing | Ready => "applications.stage.preparing",
+        Applied => "applications.stage.applied",
+        Screening => "applications.stage.screening",
+        Interview => "applications.stage.interview",
+        Offer | Accepted => "applications.stage.passed",
+        Rejected | Withdrawn => "applications.stage.rejected",
+    };
+    catalog_text(language, key, &[])
+}
+
 pub fn stage_solid(stage: ApplicationStage) -> bool {
     matches!(stage, ApplicationStage::Offer | ApplicationStage::Accepted)
 }
@@ -84,26 +98,38 @@ pub fn brand_color(name: &str) -> &'static str {
 }
 
 pub fn month_day(iso: Option<&str>) -> String {
+    month_day_in("ko", iso)
+}
+
+pub fn month_day_in(language: &str, iso: Option<&str>) -> String {
     let Some(iso) = iso.filter(|i| !i.is_empty()) else { return String::new() };
     let head = String::from_utf16_lossy(&iso.encode_utf16().take(10).collect::<Vec<_>>());
     let mut parts = head.split('-').skip(1).map(js_number);
     let truthy = |n: Option<f64>| n.filter(|n| *n != 0.0 && !n.is_nan());
     match (truthy(parts.next()), truthy(parts.next())) {
-        (Some(month), Some(day)) => format!("{month}월 {day}일"),
+        (Some(month), Some(day)) => catalog_text(language, "applications.date", &[("month", &month.to_string()), ("day", &day.to_string())]),
         _ => String::new(),
     }
 }
 
 pub fn row_of(a: &Application) -> ApplicationRow {
-    let badge = stage_badge(a.stage);
+    row_of_in("ko", a)
+}
+
+pub fn row_of_in(language: &str, a: &Application) -> ApplicationRow {
+    let badge = stage_badge_in(language, a.stage);
     ApplicationRow {
         id: a.id.clone(),
         source_url: source_url_of(a),
         initial: initial_of(&a.company),
         brand: brand_color(&a.company).into(),
         title: a.title.clone(),
-        meta: format!("{} · {}", a.company, month_day(Some(a.applied_at.as_deref().unwrap_or(&a.created_at)))),
-        badge: badge.into(),
+        meta: format!(
+            "{} · {}",
+            a.company,
+            month_day_in(language, Some(a.applied_at.as_deref().unwrap_or(&a.created_at)))
+        ),
+        badge: badge.clone(),
         solid: stage_solid(a.stage),
         label: format!("{} {} {badge}", a.company, a.title),
     }

@@ -6,7 +6,7 @@ use crate::app::flow::{data_of, Flow, Got, Need, Next, Reply};
 use crate::app::App;
 use crate::features::auth::api::{get_oauth_start, post_apple_native, post_exchange};
 use crate::features::auth::constants::{APPLE_CANCELLED, APPLE_CLIENT_ID, APPLE_CONFIG_URL, AUTH_CALLBACK, AUTH_CANCELLED};
-use crate::features::auth::{callback_code, login_failed, pkce_challenge, sha256_hex, Provider};
+use crate::features::auth::{callback_code, login_failed_in, pkce_challenge, sha256_hex, Provider};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::session::session_of;
 use crate::shared::infra::native::sign_in::{IdentityCredentialRequestOptions, IdentityOptions, IdentityProviderParams, IdentityProviderRequestOptions};
@@ -30,7 +30,7 @@ fn finish(app: &mut App, store: &mut Store, now: f64, got: Got, provider: Provid
     let saved = value.and_then(|v| session_of(&v, now)).map(|session| app.auth.sessions.save(store, &session));
     match saved {
         Ok(Ok(())) => signed_in(true, String::new()),
-        _ => signed_in(false, login_failed(provider)),
+        _ => signed_in(false, login_failed_in(&app.language, provider)),
     }
 }
 
@@ -56,8 +56,8 @@ impl OAuthSignIn {
         }
     }
 
-    fn failed(&self) -> Next {
-        signed_in(false, login_failed(self.provider))
+    fn failed(&self, app: &App) -> Next {
+        signed_in(false, login_failed_in(&app.language, self.provider))
     }
 }
 
@@ -73,7 +73,7 @@ impl Flow for OAuthSignIn {
             (OAuthStep::Started(verifier), got) => {
                 let started = data_of(got).ok().flatten().unwrap_or_default();
                 let (Some(url), Some(state)) = (started["authorizationUrl"].as_str(), started["state"].as_str()) else {
-                    return self.failed();
+                    return self.failed(app);
                 };
                 let session = open_auth_session(url, AUTH_CALLBACK, state, false);
                 self.step = OAuthStep::Authorizing(verifier);
@@ -82,12 +82,12 @@ impl Flow for OAuthSignIn {
             (OAuthStep::Authorizing(verifier), Got::Native(outcome)) => match auth_reply(&outcome) {
                 Ok(callback) => match callback_code(&callback) {
                     Some(code) => post_exchange(&code, &verifier),
-                    None => self.failed(),
+                    None => self.failed(app),
                 },
                 Err((AUTH_CANCELLED, _)) => signed_in(false, String::new()),
-                Err(_) => self.failed(),
+                Err(_) => self.failed(app),
             },
-            (OAuthStep::Authorizing(_), _) => self.failed(),
+            (OAuthStep::Authorizing(_), _) => self.failed(app),
             (OAuthStep::Exchanging, got) => finish(app, store, now, got, self.provider),
         }
     }
@@ -161,21 +161,21 @@ impl Default for AppleSignIn {
     }
 }
 
-fn apple_failed() -> Next {
-    signed_in(false, login_failed(Provider::Apple))
+fn apple_failed(app: &App) -> Next {
+    signed_in(false, login_failed_in(&app.language, Provider::Apple))
 }
 
-fn apple_answer(outcome: &Outcome, nonce: &str) -> Next {
+fn apple_answer(app: &App, outcome: &Outcome, nonce: &str) -> Next {
     match exact_data::modules::reply("sign-in.identity", outcome) {
         Ok(credential) => {
             let token = apple_token(&credential);
             match token["authorization"]["id_token"].as_str().filter(|t| !t.is_empty()) {
                 Some(identity_token) => post_apple_native(identity_token, nonce, apple_full_name(&token)),
-                None => apple_failed(),
+                None => apple_failed(app),
             }
         }
         Err(error) if APPLE_CANCELLED.contains(&error.code.as_str()) => signed_in(false, String::new()),
-        Err(_) => apple_failed(),
+        Err(_) => apple_failed(app),
     }
 }
 
@@ -189,11 +189,11 @@ impl Flow for AppleSignIn {
                         self.0 = AppleStep::Asking(nonce);
                         Next::Need(Need::Native(request))
                     }
-                    None => apple_failed(),
+                    None => apple_failed(app),
                 }
             }
-            (AppleStep::Asking(nonce), Got::Native(outcome)) => apple_answer(&outcome, &nonce),
-            (AppleStep::Asking(_), _) => apple_failed(),
+            (AppleStep::Asking(nonce), Got::Native(outcome)) => apple_answer(app, &outcome, &nonce),
+            (AppleStep::Asking(_), _) => apple_failed(app),
             (AppleStep::Exchanging, got) => finish(app, store, now, got, Provider::Apple),
         }
     }
