@@ -42,6 +42,7 @@ test "a stage change card without a note shows only the posting and stage" on we
   expect tree missing "tool-action-row-card-stage-no-note-2"
 
 test "an already resolved stage change answer closes quietly" on web
+  locale "ko-KR"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/transcript" method GET with 200 {"data": [], "page": {"nextCursor": null, "hasMore": false}, "live": null}
   at "/bots/b1"
   clock data

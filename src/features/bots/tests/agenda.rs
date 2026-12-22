@@ -313,3 +313,14 @@ fn a_task_item_offers_only_the_actions_for_its_status() {
     assert!(item.can_open);
     assert_eq!(item.target_id, "t1");
 }
+
+#[test]
+fn a_code_title_is_replaced_by_the_kind_label_key() {
+    let mut item = task_item("t1", "open");
+    item["title"] = json!("NEEDS_PERSON");
+    item["task"]["title"] = json!("NEEDS_PERSON");
+    let mut world = agenda_world(page(vec![item]));
+    let data = agenda(&mut world);
+    assert_eq!(data.sections[0].items.len(), 1);
+    assert_eq!(data.sections[0].items[0].title, "agenda.kind.task.fallbackTitle");
+}

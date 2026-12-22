@@ -2,7 +2,7 @@ use b2, c1, radiusLg from "../../../theme/tokens.contract"
 use EvidenceDraftView from "./shapes.contract"
 use A2uiPushButton, A2uiTitle from "../../a2ui/index.contract"
 
-fn answeredText(answer: string): string = answer == "added" ? "경력에 넣었어요" : answer == "skipped" ? "넣지 않았어요" : answer == "edited" ? "자료함에서 고칠 수 있어요" : answer == "resolved" ? "이미 답한 요청이에요." : ""
+fn answeredText(answer: string): string = answer == "added" ? t("chat.evidence.added") : answer == "skipped" ? t("chat.evidence.skipped") : answer == "edited" ? t("chat.evidence.edited") : answer == "resolved" ? t("chat.evidence.resolved") : ""
 
 component EvidenceCard
   props

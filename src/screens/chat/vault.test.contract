@@ -23,6 +23,7 @@ test "a site login request is hidden while site actions are off"
   expect tree missing "vault-open-r1"
 
 test "an otp request has one masked code field and a send button"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200
@@ -40,6 +41,7 @@ test "an otp request has one masked code field and a send button"
   expect text "secure-save" == "보내기"
 
 test "a request for a 주민등록번호 renders the refusal and no input"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets/cancel" method POST with 200 {"data": {}}
@@ -56,6 +58,7 @@ test "a request for a 주민등록번호 renders the refusal and no input"
   expect sent chatVaultCancel times == 1
 
 test "a 고유식별정보 request is refused and never shows the consent card"
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/vault/secrets/cancel" method POST with 200 {"data": {}}
@@ -161,6 +164,7 @@ test "a cancelled device check sends nothing and leaves the card open" on ios
   expect tree has "vault-approve-u2"
 
 test "a secret use card shows its title and denies without a device check" on web
+  locale "ko-KR"
   at "/bots/b1"
   clock data
   answer stream "https://push-be-staging.youngjoon568.workers.dev/api/v1/bots/b1/messages/stream" method POST with 200

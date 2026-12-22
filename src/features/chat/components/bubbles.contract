@@ -187,10 +187,10 @@ component FailedUserBubble
     column align-items="flex-end"
       UserBubble(row=row, live=live, xl=xl, bubble=bubble, ink=ink, chipInk=chipInk)
       row align-items="center" gap=8 margin-top=6
-        text "메시지를 보내지 못했어요" class=c1 color="push.t2" testId=`user-failed-${row.id}`
+        text t("chat.bubble.sendFailed") class=c1 color="push.t2" testId=`user-failed-${row.id}`
         if row.retryable
           button press=retry min-height=32 padding="0 10px" border-radius=16 background-color="push.fill" testId=`user-retry-${row.id}`
-            text "다시 보내기" class=c1 font-weight=600 color="push.t1"
+            text t("chat.bubble.resend") class=c1 font-weight=600 color="push.t1"
 
 component BotBubble
   props
@@ -216,7 +216,7 @@ component BotBubble
                   ProfileUndo(changeId=row.undo, state=changeState, busy=undoBusy, undo=undo, ink=ink)
                 if row.sources.length > 0
                   row flex-wrap="wrap" column-gap=10 row-gap=6 testId=`sources-${row.id}`
-                    text "출처:" font-size="0.875rem" line-height="1.25rem" color=ink opacity=0.6
+                    text t("chat.bubble.sources") font-size="0.875rem" line-height="1.25rem" color=ink opacity=0.6
                     for s in row.sources key=s.key
                       link appearance="none" href=s.path font-size="0.875rem" line-height="1.25rem" color=ink text-decoration-line="underline" testId=`source-${s.key}`
                         text s.title
@@ -269,9 +269,9 @@ component ReadOffBubble
           RichText(line=row.marked, size="b1", weight=400, color=ink, linkColor=ink, xl=xl, opacity=1)
         row gap=8 margin-top=12
           button press=attach min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-attach-${row.id}`
-            text "서류 첨부" class=c1 font-size="0.875rem" font-weight=700 color=ink
+            text t("chat.bubble.attachDoc") class=c1 font-size="0.875rem" font-weight=700 color=ink
           button press=open(path("my")) min-height=40 padding="0 14px" background-color="push.bg" class=radiusButtonSmIos testId=`read-off-settings-${row.id}`
-            text "설정 열기" class=c1 font-size="0.875rem" font-weight=700 color=ink
+            text t("settings.notifications.openSettings") class=c1 font-size="0.875rem" font-weight=700 color=ink
 
 component QueuedBubble
   props
@@ -294,14 +294,14 @@ component ProfileUndo
   view
     column align-items="flex-start"
       if state == "done"
-        text "되돌렸어요" class=b2 color=ink opacity=0.6 testId=`undone-${changeId}`
+        text t("chat.bubble.undone") class=b2 color=ink opacity=0.6 testId=`undone-${changeId}`
       else if state != "gone"
-        button press=undo(changeId) disabled=busy aria-label="되돌리기" testId=`undo-${changeId}` padding="10px 10px 10px 0" margin="-10px 0"
-          text "되돌리기" class=b2 font-weight=600 color=ink
+        button press=undo(changeId) disabled=busy aria-label=t("materials.restore.confirm") testId=`undo-${changeId}` padding="10px 10px 10px 0" margin="-10px 0"
+          text t("materials.restore.confirm") class=b2 font-weight=600 color=ink
 
 fn codeCardTitle(title: string): string = title != "" ? title : "Code"
 fn codeStatusLine(status: string, label: string): string = (status == "failed" or status == "archived") ? label : ""
-fn codeCardLabel(row: ChatRow): string = `${codeCardTitle(row.text)}${row.repoLabel != "" ? ` · ${row.repoLabel}` : ""}${codeStatusLine(row.codeStatus, row.label) != "" ? ` · ${codeStatusLine(row.codeStatus, row.label)}` : row.label != "" ? ` · ${row.label}` : ""} Code 세션 열기`
+fn codeCardLabel(row: ChatRow): string = t("chat.bubble.codeOpen", label=`${codeCardTitle(row.text)}${row.repoLabel != "" ? ` · ${row.repoLabel}` : ""}${codeStatusLine(row.codeStatus, row.label) != "" ? ` · ${codeStatusLine(row.codeStatus, row.label)}` : row.label != "" ? ` · ${row.label}` : ""}`)
 
 component CodeSessionCard
   props
@@ -329,8 +329,8 @@ component FileCard
       column flex=1 min-width=0 gap=4
         text keepWords(row.label) class=b2 font-weight=700 testId=`file-name-${row.id}`
       button press=save(row.url, row.text) disabled=busy min-height=40 padding="0 14px" background-color="push.fill" class=radiusButtonSmIos testId=`file-preview-${row.id}`
-        text "미리보기" class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
-      button press=save(row.url, row.text) disabled=busy aria-label="공유" width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`file-share-${row.id}`
+        text t("chat.bubble.preview") class=c1 font-size="0.875rem" font-weight=700 color="push.t1"
+      button press=save(row.url, row.text) disabled=busy aria-label=t("chat.bubble.share") width=44 height=44 display="flex" align-items="center" justify-content="center" testId=`file-share-${row.id}`
         image "symbol:share" color="push.t2" width=20 height=20
 
 component SurfaceRow

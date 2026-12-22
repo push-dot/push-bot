@@ -337,6 +337,7 @@ test "a Code session with no messages shows an empty state"
   expect text "code-session-empty-title" == "아직 메시지가 없어요"
 
 test "a new Code session waits for the AI transfer notice and creates once after agreeing"
+  locale "ko-KR"
   answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
   answer source codeConsents with {"off": true}
   answer source agreeConsents with {"ok": true}

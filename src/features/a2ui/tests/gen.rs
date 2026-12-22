@@ -476,7 +476,7 @@ fn interaction_test(title: &str, fixture: &str, steps: &[String], version: A2uiV
 
 pub fn tests_source() -> String {
     let launch = format!("fail fetch \"{}/api/v1/\"", crate::shared::infra::constants::STAGING_ORIGIN);
-    let mut parts = vec![HEADER.to_string(), String::new(), launch, String::new()];
+    let mut parts = vec![HEADER.to_string(), String::new(), launch, "locale \"ko-KR\"".to_string(), String::new()];
     let names = fixture_names();
     for version in A2uiVersion::ALL {
         parts.extend(names.iter().map(|n| render_test(n, version)));

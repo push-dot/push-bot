@@ -17,16 +17,16 @@ component A2uiPushFit
         text fit.sentence class=b2 color="push.t2" flex=1 min-width=0 testId=`a2ui-${id}-sentence`
       if fit.summary != ""
         text fit.summary class=b2 color="push.t2" testId=`a2ui-${id}-summary`
-      A2uiCaption(text="AI가 만든 내용이에요", testId=`a2ui-${id}-ai-generated`)
+      A2uiCaption(text=t("a2ui.aiGenerated"), testId=`a2ui-${id}-ai-generated`)
       if fit.locked
         column opacity=0.45 testId=`a2ui-${id}-examples`
           A2uiFitBars(id=id, bars=fit.bars)
         row width="100%"
-          A2uiPushButton(label="ULTRA로 업그레이드", primary=true, press=press(fit.upgrade), testId=`a2ui-${id}-upgrade`)
+          A2uiPushButton(label=t("a2ui.upgradeUltra"), primary=true, press=press(fit.upgrade), testId=`a2ui-${id}-upgrade`)
       else if fit.bars.length > 0
         if showItems
           A2uiFitBars(id=id, bars=fit.bars)
-        A2uiPushLink(label=(showItems ? "항목별 점수 접기" : "항목별 점수 보기"), press=toggleItems, testId=`a2ui-${id}-items`)
+        A2uiPushLink(label=(showItems ? t("a2ui.hideScores") : t("a2ui.showScores")), press=toggleItems, testId=`a2ui-${id}-items`)
       for r, i in fit.rounds key=i
         row gap=8 align-items="flex-start" testId=`a2ui-${id}-round-${i}`
           image "symbol:checkmark" color="push.green" font-size="0.75rem" font-weight=700 padding-top=4 aria-hidden=true

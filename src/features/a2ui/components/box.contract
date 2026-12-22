@@ -32,4 +32,4 @@ component A2uiBox
         for b in node.button key=node.id
           button position="absolute" inset=0 padding=0 background-color="transparent" press=press(b.press) aria-label=b.label testId=`a2ui-${node.id}-press`
         if node.type == "Modal" and modalOpen
-          A2uiPushLink(label="닫기", press=toggleModal, testId=`a2ui-${node.id}-close`)
+          A2uiPushLink(label=t("a2ui.close"), press=toggleModal, testId=`a2ui-${node.id}-close`)

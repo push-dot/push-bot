@@ -3,6 +3,8 @@ use AgendaSection, AgendaItem, AgendaData, TaskStatusReply, SuggestionReply from
 
 fn sectionTitle(key: string): string = key == "needs_me" ? t("agenda.section.needsMe") : key == "in_progress" ? t("agenda.section.inProgress") : t("agenda.section.doneToday")
 
+fn itemTitle(title: string): string = title == "agenda.kind.task.fallbackTitle" ? t("agenda.kind.task.fallbackTitle") : title == "agenda.kind.operation.fallbackTitle" ? t("agenda.kind.operation.fallbackTitle") : title == "agenda.kind.suggestion.fallbackTitle" ? t("agenda.kind.suggestion.fallbackTitle") : title == "agenda.kind.vaultRequest.fallbackTitle" ? t("agenda.kind.vaultRequest.fallbackTitle") : title == "agenda.kind.applicationCheck.fallbackTitle" ? t("agenda.kind.applicationCheck.fallbackTitle") : title
+
 fn emptySection(key: string): AgendaSection = AgendaSection(section=key, items=[], nextCursor="", ok=true, error="")
 
 fn sectionOf(sections: AgendaSection[], key: string): AgendaSection = match first(sections.filter(s => s.section == key)) { case some(s) => s, case none => emptySection(key) }
@@ -173,7 +175,7 @@ component AgendaRow
   view
     column display="flex" flex-direction="column" padding="4px 20px" testId=`agenda-row-${item.id}`
       button press=openItem(item) disabled=(not item.canOpen) appearance="none" color="push.t1" width="100%" display="flex" flex-direction="column" align-items="flex-start" gap=2 padding="8px 0" text-align="left" -exact-press-scale=0.97 testId=`agenda-item-${item.id}`
-        text item.title class=b1 font-weight=700 testId=`agenda-title-${item.id}`
+        text itemTitle(item.title) class=b1 font-weight=700 testId=`agenda-title-${item.id}`
         if item.company != ""
           text item.company class=c1 color="push.t3"
         if item.source == "suggestion" and item.body != ""

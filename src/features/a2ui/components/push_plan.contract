@@ -14,7 +14,7 @@ component A2uiPushPlan
         A2uiCaption(text=plan.caption, testId=`a2ui-${id}-caption`)
       if plan.title != ""
         A2uiTitle(text=plan.title, testId=`a2ui-${id}-title`)
-      A2uiCaption(text="AI가 만든 내용이에요", testId=`a2ui-${id}-ai-generated`)
+      A2uiCaption(text=t("a2ui.aiGenerated"), testId=`a2ui-${id}-ai-generated`)
       column
         for r, i in plan.rows key=i
           column

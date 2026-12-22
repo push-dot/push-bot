@@ -20,11 +20,11 @@ use crate::app::App;
 use crate::features::auth::failed as data_failed;
 use crate::features::bots::constants::{BOT_PREFIX, BOT_SUFFIX, CONSENT_REQUIRED_CODE, CONSENT_SAVE_FAILED, CONVERSATIONS};
 use crate::features::bots::visible_notice;
+use crate::features::bots::{agenda_title, palette_of, Palette};
 use crate::features::bots::{as_link, color_a11y, limit_copy, link_result, posting_row, LinkResult, PostingRow};
 use crate::features::bots::{bot_reply_of, ok_bot_reply, BotReply};
 use crate::features::bots::{bot_row, home_view, poll_ms_of, row_time, to_bots, Bot, BotRow};
 use crate::features::bots::{company_names, profile_groups, to_profile, ProfileGroupsInput};
-use crate::features::bots::{palette_of, Palette};
 use crate::shapes::{self, ContractValue};
 use crate::shared::api::contract::read::{self, list, list_counted};
 use crate::shared::api::contract::{BotColor, BotKind};
@@ -200,8 +200,8 @@ fn agenda_item_shape(item: AgendaWireItem) -> shapes::AgendaItem {
     shapes::AgendaItem {
         id: item.id,
         target_id: item.target_id,
-        source: item.source,
-        title: item.title,
+        source: item.source.clone(),
+        title: agenda_title(&item.source, &item.title),
         section: item.section,
         at: item.at,
         bot_id: item.bot_id,
