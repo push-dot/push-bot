@@ -8,8 +8,9 @@ use exact_runner::{DataError, Store, Value};
 use serde_json::{json, Value as Json};
 
 use super::api::{
-    allow_read_files, delete_bot, delete_routine, delete_site_grant, get_bot, get_bots, get_notice, get_routines, patch_bot, post_bot, post_bot_read,
-    post_link_preview, put_consents, routines as read_routines, search_bots, search_postings, RoutineWire,
+    agenda_page, allow_read_files, delete_bot, delete_routine, delete_site_grant, get_agenda, get_bot, get_bots, get_notice, get_routines, patch_bot, post_bot,
+    post_bot_read, post_link_preview, post_task_status, put_consents, routines as read_routines, search_bots, search_postings, task_status,
+    AgendaItem as AgendaWireItem, AgendaPage, AgendaSection as AgendaWireSection, AgendaTask, RoutineWire,
 };
 use crate::app::diagnostics::{note_dropped, DropLog};
 use crate::app::flow::{Flow, Reply};
@@ -35,7 +36,7 @@ use crate::shared::utils::number::with_commas;
 use crate::shared::utils::text::{js_trim, keep_hangul_words};
 use crate::shared::utils::time::{Local, Zone};
 
-pub const SOURCES: [&str; 18] = [
+pub const SOURCES: [&str; 21] = [
     "bots",
     "botSwatches",
     "botSearch",
@@ -54,6 +55,9 @@ pub const SOURCES: [&str; 18] = [
     "dismissNotice",
     "botRoutines",
     "deleteRoutine",
+    "agenda",
+    "moreAgenda",
+    "setTaskStatus",
 ];
 
 #[derive(Debug, Default)]
@@ -141,6 +145,134 @@ fn routine_shape(routine: RoutineWire) -> shapes::RoutineView {
         interval_minutes: routine.interval_minutes,
         enabled: routine.enabled,
         next_run_at: routine.next_run_at.unwrap_or_default(),
+    }
+}
+
+fn agenda_action_shape(action: super::api::SuggestionAction) -> shapes::AgendaAction {
+    shapes::AgendaAction {
+        id: action.id,
+        label: action.label,
+    }
+}
+
+fn agenda_item_shape(item: AgendaWireItem) -> shapes::AgendaItem {
+    let (suggestion_id, item_key, body, source_kind, source_id, actions) = match item.suggestion {
+        Some(suggestion) => {
+            let actions = suggestion
+                .actions
+                .iter()
+                .filter(|action| {
+                    action.method == "POST"
+                        && (action.id == "done" || action.id == "dismiss")
+                        && action.path == format!("/api/v1/me/suggestions/{}/{}", suggestion.id, action.id)
+                })
+                .cloned()
+                .map(agenda_action_shape)
+                .collect();
+            (
+                suggestion.id,
+                suggestion.item_key,
+                suggestion.body,
+                suggestion.source_kind,
+                suggestion.source_id,
+                actions,
+            )
+        }
+        None => (String::new(), String::new(), String::new(), String::new(), String::new(), Vec::new()),
+    };
+    let can_open = match item.source.as_str() {
+        "task" | "operation" | "suggestion" => !item.bot_id.is_empty(),
+        "vault_request" => !item.bot_id.is_empty() && !item.request_id.is_empty(),
+        "application_check" => true,
+        _ => false,
+    };
+    let (can_finish, can_stop, can_reopen) = if item.source == "task" {
+        match item.status.as_str() {
+            "open" | "waiting" => (true, true, false),
+            "done" | "canceled" => (false, false, true),
+            _ => (false, false, false),
+        }
+    } else {
+        (false, false, false)
+    };
+    shapes::AgendaItem {
+        id: item.id,
+        target_id: item.target_id,
+        source: item.source,
+        title: item.title,
+        section: item.section,
+        at: item.at,
+        bot_id: item.bot_id,
+        conversation_id: item.conversation_id,
+        request_id: item.request_id,
+        application_id: item.application_id,
+        company: item.company,
+        status: item.status,
+        revision: item.revision,
+        can_open,
+        can_finish,
+        can_stop,
+        can_reopen,
+        suggestion_id,
+        item_key,
+        body,
+        source_kind,
+        source_id,
+        actions,
+    }
+}
+
+fn agenda_section_shape(section: AgendaWireSection) -> shapes::AgendaSection {
+    shapes::AgendaSection {
+        section: section.section,
+        items: section.items.into_iter().map(agenda_item_shape).collect(),
+        next_cursor: section.next_cursor.unwrap_or_default(),
+        ok: true,
+        error: String::new(),
+    }
+}
+
+fn agenda_data_shape(page: AgendaPage) -> shapes::AgendaData {
+    shapes::AgendaData {
+        loaded: true,
+        failed: false,
+        counts: shapes::AgendaCounts {
+            needs_me: page.needs_me,
+            in_progress: page.in_progress,
+            done_today: page.done_today,
+        },
+        sections: page.sections.into_iter().map(agenda_section_shape).collect(),
+    }
+}
+
+fn task_reply_shape(task: AgendaTask, unchanged: bool) -> shapes::TaskStatusReply {
+    let item = AgendaWireItem {
+        id: task.id.clone(),
+        target_id: task.id,
+        source: "task".into(),
+        title: task.title,
+        status: task.status,
+        revision: task.revision,
+        bot_id: task.bot_id,
+        conversation_id: task.conversation_id,
+        ..Default::default()
+    };
+    shapes::TaskStatusReply {
+        ok: true,
+        error: String::new(),
+        conflict: false,
+        unchanged,
+        item: agenda_item_shape(item),
+    }
+}
+
+fn task_failure(failure: &ApiFailure) -> shapes::TaskStatusReply {
+    shapes::TaskStatusReply {
+        ok: false,
+        error: failure.user_message.clone().unwrap_or_default(),
+        conflict: failure.status == 409,
+        unchanged: false,
+        item: Default::default(),
     }
 }
 
@@ -700,6 +832,110 @@ pub fn start(app: &mut App, store: &mut Store, source: &str, args: &[Value]) -> 
                 ..Default::default()
             });
             now_value(taken.to_value())
+        }
+        "agenda" => {
+            let tab = {
+                let tab = text(args, 0);
+                if tab.is_empty() {
+                    "all".to_string()
+                } else {
+                    tab
+                }
+            };
+            let cursor = text(args, 1);
+            flow(DropLog::new(Steps::new(vec![get_agenda(&tab, &cursor)], move |app, _, _, mut got| {
+                match got.remove(0) {
+                    Ok(Some(data)) => match agenda_page(&data) {
+                        Some((page, dropped)) => {
+                            if dropped > 0 {
+                                note_dropped(app, "chat", dropped);
+                            }
+                            Ok(agenda_data_shape(page).to_value())
+                        }
+                        None => Err(malformed_failure(200)),
+                    },
+                    Ok(None) => Err(malformed_failure(200)),
+                    Err(_) => Ok(shapes::AgendaData {
+                        loaded: false,
+                        failed: true,
+                        ..Default::default()
+                    }
+                    .to_value()),
+                }
+            })))
+        }
+        "moreAgenda" => {
+            let section = text(args, 0);
+            let cursor = text(args, 1);
+            let wanted = section.clone();
+            flow(DropLog::new(Steps::new(vec![get_agenda(&section, &cursor)], move |app, _, _, mut got| {
+                let reply = match got.remove(0) {
+                    Ok(Some(data)) => match agenda_page(&data) {
+                        Some((page, dropped)) => {
+                            if dropped > 0 {
+                                note_dropped(app, "chat", dropped);
+                            }
+                            page.sections
+                                .into_iter()
+                                .find(|item| item.section == wanted)
+                                .map(agenda_section_shape)
+                                .unwrap_or_else(|| shapes::AgendaSection {
+                                    section: wanted.clone(),
+                                    ok: true,
+                                    ..Default::default()
+                                })
+                        }
+                        None => shapes::AgendaSection {
+                            section: wanted.clone(),
+                            ok: false,
+                            ..Default::default()
+                        },
+                    },
+                    Ok(None) => shapes::AgendaSection {
+                        section: wanted.clone(),
+                        ok: false,
+                        ..Default::default()
+                    },
+                    Err(failure) => shapes::AgendaSection {
+                        section: wanted.clone(),
+                        ok: false,
+                        error: failure.user_message.clone().unwrap_or_default(),
+                        ..Default::default()
+                    },
+                };
+                Ok(reply.to_value())
+            })))
+        }
+        "setTaskStatus" => {
+            let id = text(args, 0);
+            let status = text(args, 1);
+            let revision = number(args, 2);
+            if id.is_empty() || !["open", "done", "canceled"].contains(&status.as_str()) {
+                return now_value(
+                    shapes::TaskStatusReply {
+                        ok: false,
+                        ..Default::default()
+                    }
+                    .to_value(),
+                );
+            }
+            flow(Steps::new(vec![post_task_status(&id, &status, revision)], move |_, _, _, mut got| {
+                let reply = match got.remove(0) {
+                    Ok(Some(data)) => match task_status(&data) {
+                        Some(parsed) => task_reply_shape(parsed.task, parsed.unchanged),
+                        None => shapes::TaskStatusReply {
+                            ok: false,
+                            ..Default::default()
+                        },
+                    },
+                    Ok(None) => shapes::TaskStatusReply {
+                        ok: false,
+                        ..Default::default()
+                    },
+                    Err(failure) => task_failure(&failure),
+                };
+                Ok(reply.to_value())
+            }))
         }
         _ => None,
     }

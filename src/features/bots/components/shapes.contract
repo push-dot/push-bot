@@ -135,3 +135,57 @@ shape CreateReply
   title: string
   body: string
   botId: string
+
+shape AgendaCounts
+  needsMe: number
+  inProgress: number
+  doneToday: number
+
+shape AgendaAction
+  id: string
+  label: string
+
+shape AgendaItem
+  id: string
+  targetId: string
+  source: string
+  title: string
+  section: string
+  at: string
+  botId: string
+  conversationId: string
+  requestId: string
+  applicationId: string
+  company: string
+  status: string
+  revision: number
+  canOpen: bool
+  canFinish: bool
+  canStop: bool
+  canReopen: bool
+  suggestionId: string
+  itemKey: string
+  body: string
+  sourceKind: string
+  sourceId: string
+  actions: AgendaAction[]
+
+shape AgendaSection
+  section: string
+  items: AgendaItem[]
+  nextCursor: string
+  ok: bool
+  error: string
+
+shape AgendaData
+  loaded: bool
+  failed: bool
+  counts: AgendaCounts
+  sections: AgendaSection[]
+
+shape TaskStatusReply
+  ok: bool
+  error: string
+  conflict: bool
+  unchanged: bool
+  item: AgendaItem

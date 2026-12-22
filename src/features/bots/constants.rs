@@ -41,6 +41,7 @@ pub const ROW_TIME_HOUR_MS: f64 = 60.0 * ROW_TIME_MINUTE_MS;
 pub const ROW_TIME_DAY_MS: f64 = 24.0 * ROW_TIME_HOUR_MS;
 pub const LIVE_POLL_MS: f64 = 3000.0;
 pub const POSTING_SEARCH_LIMIT: usize = 20;
+pub const AGENDA_PAGE_SIZE: usize = 20;
 pub const AM: &str = "오전";
 pub const PM: &str = "오후";
 pub const LIMIT_TITLE: &str = "Bot을 더 만들 수 없어요";

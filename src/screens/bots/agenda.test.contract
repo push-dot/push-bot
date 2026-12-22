@@ -1,0 +1,99 @@
+fail fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/"
+answer source access with {"kind": "admitted", "step": "", "inviteFailed": false}
+answer source meProfile with {"loaded": true, "name": "김푸시", "initial": "김", "avatar": "", "photo": false, "headline": "백엔드 개발자", "tenure": "3년차", "tenureYears": "3", "intro": "", "skills": ["Go"], "skillsText": "Go", "careers": [], "careerDrafts": []}
+answer source bots with {"loaded": true, "failed": false, "hasPush": true, "push": {"id": "p", "name": "Push Bot", "push": true, "mascot": "idle", "unreadDot": false, "line": "", "time": "방금", "a11y": "Push Bot", "muted": false, "revision": 1, "body": "push.t1", "foldDark": "push.fill2", "foldLight": "push.t2", "readMascot": "idle", "readA11y": "Push Bot"}, "companies": [], "pollMs": 0, "hasLimit": false, "limitTitle": "", "limitBody": "", "limitRows": [], "companyNames": [], "existing": [], "companyCount": "0"}
+
+test "the pinned row shows the needsMe count"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 2, "inProgress": 1, "doneToday": 0}, "sections": []}
+  clock data
+  expect tree has "agenda-row"
+  expect text "agenda-row-count" == "2"
+
+test "the pinned row stays with a zero count when later sections have items"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 0, "inProgress": 1, "doneToday": 0}, "sections": []}
+  clock data
+  expect tree has "agenda-row"
+  expect text "agenda-row-count" == "0"
+
+test "the pinned row hides when every count is zero"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 0, "inProgress": 0, "doneToday": 0}, "sections": []}
+  clock data
+  expect tree missing "agenda-row"
+
+test "the agenda screen shows all three sections"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "서류 내기", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 2, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  tap "agenda-row"
+  clock settle
+  expect tree has "agenda-screen"
+  expect tree has "agenda-section-needs_me"
+  expect tree has "agenda-section-in_progress"
+  expect tree has "agenda-section-done_today"
+  expect tree has "agenda-item-t1"
+
+test "더 보기 asks the next cursor and appends the page"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "첫 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 2, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "cur-1", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/agenda?tab=needs_me&limit=20&cursor=cur-1" method GET with 200 {"data": {"counts": {"needsMe": 2, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"source": "task", "id": "t2", "title": "두 번째 할 일", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "task": {"id": "t2", "title": "두 번째 할 일", "status": "open", "revision": 1, "botId": "b1", "conversationId": "c1", "applicationId": null, "dueAt": null, "waitingSince": null, "createdAt": "2026-12-22T00:00:00Z", "updatedAt": "2026-12-22T00:00:00Z"}}], "nextCursor": null}]}}
+  clock data
+  tap "agenda-row"
+  clock settle
+  tap "agenda-more-needs_me"
+  clock data
+  clock settle
+  expect tree has "agenda-item-t1"
+  expect tree has "agenda-item-t2"
+
+test "a task item opens its Bot chat"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "t1", "targetId": "t1", "source": "task", "title": "서류 내기", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "open", "revision": 2, "canOpen": true, "canFinish": true, "canStop": true, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  tap "agenda-row"
+  clock settle
+  tap "agenda-item-t1"
+  clock settle
+  expect tree has "chat"
+
+test "an operation item opens its Bot chat"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "o1", "targetId": "o1", "source": "operation", "title": "브라우저에서 로그인", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "c1", "requestId": "", "applicationId": "", "company": "", "status": "RUNNING", "revision": 0, "canOpen": true, "canFinish": false, "canStop": false, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  tap "agenda-row"
+  clock settle
+  tap "agenda-item-o1"
+  clock settle
+  expect tree has "chat"
+
+test "a vault request opens the secure input sheet"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "v1", "targetId": "r1", "source": "vault_request", "title": "사람인 로그인", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "b1", "conversationId": "", "requestId": "r1", "applicationId": "", "company": "", "status": "pending", "revision": 0, "canOpen": true, "canFinish": false, "canStop": false, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  answer source chatVaultRequest with {"found": true, "missing": false, "flow": "secureInput", "kind": "login", "label": "사람인 로그인", "title": "로그인 정보", "site": "saramin.co.kr", "status": "pending", "refused": false}
+  clock data
+  tap "agenda-row"
+  clock settle
+  tap "agenda-item-v1"
+  clock settle
+  expect tree has "secure-sheet"
+
+test "an application check opens the applications list"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [{"id": "a1:check", "targetId": "a1", "source": "application_check", "title": "서류 합격", "section": "needs_me", "at": "2026-12-22T00:00:00Z", "botId": "", "conversationId": "", "requestId": "", "applicationId": "a1", "company": "토스", "status": "", "revision": 0, "canOpen": true, "canFinish": false, "canStop": false, "canReopen": false, "suggestionId": "", "itemKey": "", "body": "", "sourceKind": "", "sourceId": "", "actions": []}], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  tap "agenda-row"
+  clock settle
+  tap "agenda-item-a1:check"
+  clock settle
+  expect tree has "title-applications"
+
+test "a failed agenda read shows an in-screen error and retry"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  tap "agenda-row"
+  clock settle
+  fail source agenda
+  reload
+  clock data
+  expect tree has "agenda-error"
+  tap "agenda-retry"
+  clock data
+  expect tree has "agenda-error"
+  answer source agenda with {"loaded": true, "failed": false, "counts": {"needsMe": 1, "inProgress": 0, "doneToday": 0}, "sections": [{"section": "needs_me", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "in_progress", "items": [], "nextCursor": "", "ok": true, "error": ""}, {"section": "done_today", "items": [], "nextCursor": "", "ok": true, "error": ""}]}
+  clock data
+  clock settle
+  expect tree missing "agenda-error"
+  expect tree has "agenda-section-needs_me"

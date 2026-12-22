@@ -81,5 +81,18 @@
   "materials.restore.confirm": "Restore",
   "materials.restore.failed": "Couldn't restore the version",
   "common.cancel": "Cancel",
-  "materials.versions.loading": "Loading versions"
+  "materials.versions.loading": "Loading versions",
+  "agenda.title": "To-dos",
+  "agenda.section.needsMe": "Needs review",
+  "agenda.section.inProgress": "In progress",
+  "agenda.section.doneToday": "Done today",
+  "agenda.more": "Show more",
+  "agenda.empty": "Nothing to take care of",
+  "agenda.loading": "Loading your to-dos",
+  "agenda.loadFailed": "We couldn't load your to-dos",
+  "agenda.moreFailed": "We couldn't load more",
+  "agenda.action.finish": "Finish",
+  "agenda.action.stop": "Stop",
+  "agenda.action.reopen": "Reopen",
+  "agenda.actionFailed": "We couldn't process that"
 }

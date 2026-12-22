@@ -82,5 +82,18 @@
   "materials.restore.confirm": "되돌리기",
   "materials.restore.failed": "버전을 되돌리지 못했어요",
   "common.cancel": "취소",
-  "materials.versions.loading": "버전을 불러오는 중이에요"
+  "materials.versions.loading": "버전을 불러오는 중이에요",
+  "agenda.title": "챙길 일",
+  "agenda.section.needsMe": "확인이 필요해요",
+  "agenda.section.inProgress": "진행 중",
+  "agenda.section.doneToday": "오늘 끝났어요",
+  "agenda.more": "더 보기",
+  "agenda.empty": "챙길 일이 없어요",
+  "agenda.loading": "챙길 일을 불러오는 중이에요",
+  "agenda.loadFailed": "챙길 일을 불러오지 못했어요",
+  "agenda.moreFailed": "더 불러오지 못했어요",
+  "agenda.action.finish": "끝내기",
+  "agenda.action.stop": "멈추기",
+  "agenda.action.reopen": "다시 열기",
+  "agenda.actionFailed": "처리하지 못했어요"
 }
