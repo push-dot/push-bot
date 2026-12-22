@@ -331,7 +331,7 @@ test "a failed status read after consent starts nothing"
   answer fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/integrations/google" method GET with 500 {"error": {"code": "INTERNAL", "message": "x"}}
   release fetch "https://push-be-staging.youngjoon568.workers.dev/api/v1/me/consents/connections/calendar" method PUT
   clock data
-  expect tree has "connections-failed"
+  expect tree has "connection-google-error"
   expect sent meGoogleReconnect times == 0
 
 test "the consent grant starts OAuth only once"
