@@ -159,7 +159,7 @@ test "the Google disconnect dialog is English on an English device"
   clock data
   tap "connection-google-disconnect"
   clock settle
-  expect text "google-disconnect-body" == "Mail, events, and files imported to Push will also be deleted. The originals in Google stay as they are"
+  expect text "google-disconnect-body" == "Mail and events imported to Push will also be deleted. The originals in Google stay as they are"
 
 test "a failed status read shows the retry"
   at "/my/connections"

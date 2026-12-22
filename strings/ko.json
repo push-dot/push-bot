@@ -678,7 +678,7 @@
   "connections.calendarOnly": "캘린더만 연결됨",
   "connections.gmailOnly": "Gmail만 연결됨",
   "connections.googleDisconnectTitle": "Google 연결을 끊을까요?",
-  "connections.googleDisconnectBody": "Push로 가져온 메일, 일정, 파일도 지워져요. Google에 있는 원본은 그대로예요",
+  "connections.googleDisconnectBody": "Push로 가져온 메일과 일정도 지워져요. Google에 있는 원본은 그대로예요",
   "connections.googleDisconnected": "Google 연결을 끊었어요",
   "connections.notionDisconnectTitle": "Notion 연결을 끊을까요?",
   "connections.notionDisconnectBody": "가져온 자료도 지워져요",
